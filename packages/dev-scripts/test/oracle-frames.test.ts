@@ -19,18 +19,18 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
 import {
+  estimateNarration,
+  g2p,
+  narrationScript,
   OP,
   type SceneInfo,
-  type SceneSampler,
   sceneInfo,
   sceneLayers,
-  estimateNarration,
-  narrationScript,
-  type EngineCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type SceneSampler,
+  type AssetsCapability,
+  type RunStorageCapability,
+  sampler as samplerOf,
 } from "aula-engine";
-import { compileSampler } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -38,12 +38,15 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { host, inputsOf, loadEntry } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
   fs: { ...fs, existsSync, readFileSync, statSync },
 });
 
@@ -439,7 +442,7 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 }
 
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const projects = await Promise.all(
@@ -448,7 +451,7 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
     ),
   );
   expect(projects.length).toBeGreaterThan(0);
-  const sampler = await compileSampler((url) => fs.readFile(url));
+  const sampler = await samplerOf(await nodeEngine());
   const problems: string[] = [];
   for (const project of projects) {
     const h = host(capabilities, engine, ROOT, []);

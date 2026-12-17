@@ -17,12 +17,12 @@ import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
 import {
-  type ScriptCue,
-  type EngineCapability,
-  type G2pCapability,
+  g2p,
+  type RunStorageCapability,
   Lazy,
-  type LaziesCapability,
-  type TaggerCapability,
+  type ScriptCue,
+  type AssetsCapability,
+  memoryStorage,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -32,11 +32,14 @@ import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
 import { spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
-const node = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+/** The engine of the tests. */
+const engine = await g2p(await nodeEngine());
+
+const node = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;
@@ -96,7 +99,7 @@ function soundSpan(audio: Float32Array): { start: number; end: number } | null |
  * the token batches of the sentence (with the pad token at both ends, one after the other), or
  * Phonon's sound. */
 async function rawSound(
-  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   voice: "aula/aula" | typeof PHONON_TEST_VOICE,
 ): Promise<(text: string) => Promise<Float32Array>> {
   const parts = narratorParts(capabilities, options);
@@ -131,8 +134,9 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   { timeout: 600_000 },
   async (voice) => {
     await using lazies = Lazy.scope();
-    const raw = await rawSound({ ...node, lazies }, voice);
-    const narrator = narrators({ ...node, lazies }, options).of(voice, "en");
+    await using runStorage = memoryStorage();
+    const raw = await rawSound({ ...node, runStorage }, voice);
+    const narrator = narrators({ ...node, runStorage }, options).of(voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
     const trail = Math.round(TRAIL_MARGIN * RATE);
     for (const sentence of SENTENCES) {
@@ -162,7 +166,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
     const words = "He has a plan. Shapes move.".split(" ");
     const text = { plain: words, sentences: [0, 4], sentencePause: 1 };
     const speech = await narrator.speak(words, text);
-    const fresh = narrators({ ...node, lazies }, options).of(voice, "en");
+    const fresh = narrators({ ...node, runStorage }, options).of(voice, "en");
     const timing = await fresh.time(words, text);
     const again = await fresh.speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
@@ -182,8 +186,8 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   "%s: a wait at the first word of a later sentence comes before the margin of that sentence",
   { timeout: 600_000 },
   async (voice) => {
-    await using lazies = Lazy.scope();
-    const narrator = narrators({ ...node, lazies }, options).of(voice, "en");
+    await using runStorage = memoryStorage();
+    const narrator = narrators({ ...node, runStorage }, options).of(voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
     for (const second of SENTENCES) {
       const words = ["It", "runs.", ...second.split(" ")];

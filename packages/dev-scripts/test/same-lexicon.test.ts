@@ -19,14 +19,14 @@ import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import {
+  g2p,
   narrationScript,
   phonemize,
   type ScriptCue,
-  words,
-  type EngineCapability,
   type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  words,
+  type AssetsCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
@@ -39,17 +39,20 @@ import type { LoadUserModuleCapability } from "../../aula-cli/src/capabilities.t
 import { recommendedVoice, videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";
 const DISK = Capabilities.create<
-  EngineCapability | FsCapability | G2pCapability | LoadUserModuleCapability | TaggerCapability | TexCapability
+  AssetsCapability | FsCapability | RunStorageCapability | LoadUserModuleCapability | TexCapability
 >({
-  ...nodeEngine(),
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: loadUserModule(nodeEngine()),
+  loadUserModule: loadUserModule(await nodeEngine()),
 });
 
 /** The cues of the CLI's script. */
@@ -140,7 +143,7 @@ const written = (script: ScriptCue[][]): ScriptCue[][] =>
   script.map((cues) => cues.map((c) => ({ ...c, words: words(engine, c.text) })));
 
 test("the CLI and the browser give the same phonemes for the video lexicon and pronounce", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const [nodeCues, browserCues] = [await cli(), await browser()];
   const [inNode, inBrowser] = [spoken(nodeCues), spoken(browserCues)];
   expect(inBrowser).toEqual(inNode);

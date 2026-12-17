@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { narrationScript, type EngineCapability, type G2pCapability, type TaggerCapability } from "aula-engine";
+import { g2p, narrationScript, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -35,14 +35,17 @@ import { testFs } from "./fixtures/capabilities.ts";
 import { type Bitmap, decodePng, encodePng } from "./png.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
   fs: testFs,
 });
 
@@ -131,13 +134,13 @@ function diff(actual: Bitmap, expected: Bitmap, threshold: number): { image: Bit
 }
 
 test.skipIf(UPDATE)("frames.json lists each golden file, and each golden file is listed", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const files = (await fs.readdir(GOLDEN)).filter((f) => f.endsWith(".png")).toSorted();
   expect(files).toEqual(FRAMES.map((g) => `${g.name}.png`).toSorted());
 });
 
 test.each(FRAMES)("the export draws the golden frame $name: $shows", { timeout: 120_000 }, async (golden) => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const file = path.join(GOLDEN, `${golden.name}.png`);
   const actual = await draw(golden);
   if (UPDATE) {

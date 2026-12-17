@@ -17,7 +17,7 @@
     "@beff/aula": "workspace:*",
     "aula-engine": "workspace:*",
     "@beff/client": "^1.0.1",
-    "@beff/diy": "^0.0.37",
+    "@beff/diy": "^0.0.38",
     "phonon-tts": "0.8.5"
   }
 }

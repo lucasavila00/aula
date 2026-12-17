@@ -2,14 +2,15 @@
 // time the cues while the order pass runs its checks, and the order pass pauses between chapters
 // (`clock.pause`) so that the pool can send them. An error of the order pass is still the result,
 // with the same output, while cues are in work.
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { oneNarrator, type Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "../src/commands.ts";
@@ -18,6 +19,10 @@ import notes from "./fixtures/notes/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { stillClock } from "./fixtures/clock.ts";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -36,29 +41,26 @@ function capabilities(
   out: string[],
   answer: (words: readonly string[]) => Promise<Timing>,
 ): Capabilities<
-  | EngineCapability
-  | TexCapability
+  | AssetsCapability
   | ClockCapability
   | FsCapability
+  | RunStorageCapability
   | LogCapability
   | NarratorCapability
-  | G2pCapability
-  | TaggerCapability
+  | TexCapability
 > {
   return Capabilities.create<
-    | EngineCapability
-    | TexCapability
+    | AssetsCapability
     | ClockCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
-    | G2pCapability
-    | TaggerCapability
+    | TexCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     clock: {
-      now: () => 0,
-      timeout: () => new AbortController().signal,
+      ...stillClock,
       pause: () => {
         events.push("pause");
         return Promise.resolve();
@@ -85,7 +87,7 @@ function capabilities(
 }
 
 test("check: the first cue reaches the narrator before the order pass ends", async () => {
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   const events: string[] = [];
   const out: string[] = [];
   expect(
@@ -117,7 +119,7 @@ for (const [command, run] of [
   ["timeline", timeline],
 ] as const) {
   test(`${command}: an error of the order pass is the result, with the same output, while cues are in work`, async () => {
-    await using opened = await videoRun(nodeEngine());
+    await using opened = await videoRun(await nodeEngine());
     const outputs = new Map<string, string>();
     for (const [name, answer] of Object.entries(answers)) {
       const events: string[] = [];

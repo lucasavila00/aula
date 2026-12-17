@@ -6,7 +6,7 @@ The TypeScript of aula loads its large resources (the engine, the G2P data, the 
 
 ## Decision
 
-1. **One scope for each entry.** An entry (the CLI, a worker, the page) makes one `Lazy.scope()` with `await using` (`packages/aula-engine/src/lazy.ts`). It puts the scope in its bag as `lazies`. A function that makes a lazy calls `capabilities.lazies`.
+1. **A value of the run is kept in `capabilities.runStorage`; `Lazy.scope` is only local.** A value that lives as long as the run (the engine, a tagger, a voice model) is kept with `once(capabilities, key, make)` in the run storage of the entry ([ADR 19](19-capabilities-are-io.md)). An owner opens a `Lazy.scope()` with `await using` (`packages/aula-engine/src/lazy.ts`) only for values of a shorter lifetime. A scope is never in a bag.
 2. **Three kinds of lazy.** `async` gives one promise. `keyed` gives one promise for each key (a string, a number or a symbol). `sync` gives one value.
 3. **The rules are the same for each lazy:**
    - `make` runs one time, on the first call. A call before the first one settles gets the same promise.
@@ -14,10 +14,9 @@ The TypeScript of aula loads its large resources (the engine, the G2P data, the 
    - The close waits for each pending `make`. Then it closes each made value (`Symbol.asyncDispose`, else `Symbol.dispose`), newest first.
    - A call after the close throws.
 4. **No global state.** A scope holds only what its lazies made.
-5. **DIY does not change.** The scope is an ordinary capability, `lazies`, as a clock is. If other projects use it, it can become a library of its own.
+5. **DIY does not change.** If other projects use the scope, it can become a library of its own.
 
 ## Consequences
 
 - The sub-issues [#1687](https://github.com/lucasavila00/aula/issues/1687) to [#1692](https://github.com/lucasavila00/aula/issues/1692) move the places of #1674 to the scope.
-- A bag cannot refer to itself in TypeScript: `const bag = { getG2p: lazies.async(async () => g2p(await bag.getEngine())), ... }` does not compile. Use one `const` for each lazy, and make the bag from them.
-- The engine, its G2P data and its taggers are capabilities: each entry makes `getEngine`, and `getG2p` and `getTagger(language)` with `textData`, from its scope.
+- A value of the run is kept in `capabilities.runStorage`; `Lazy.scope` is only local. The engine, its G2P data and its taggers are plain functions of the bag: `engine(capabilities)`, `g2p(capabilities)`, `tagger(capabilities, language)`.

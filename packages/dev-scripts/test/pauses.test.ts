@@ -14,12 +14,13 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import {
+  g2p,
+  Lazy,
   narrationScript,
   stackFrames,
-  type EngineCapability,
-  type G2pCapability,
-  Lazy,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
 } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
@@ -31,11 +32,14 @@ import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+/** The engine of the tests. */
+const engine = await g2p(await nodeEngine());
+
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;
@@ -107,15 +111,16 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   "%s: the pauses that the viewer hears are the set pauses",
   { timeout: 600_000 },
   async (voice) => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const cues = await paragraphs();
     expect(cues.map((cue) => [cue.sentences.length, cue.sentencePause])).toEqual([
       [2, 1],
       [2, 1],
     ]);
     expect(cues[0]?.pause).toBe(2);
-    const narrator = narrators({ ...capabilities, lazies }, options).of(voice, "en");
+    const narrator = narrators({ ...capabilities, runStorage }, options).of(voice, "en");
     const chapters = await narrateScript(
       engine,
       (words, text) => narrator.speak(words, text),

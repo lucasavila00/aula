@@ -1,5 +1,5 @@
 import { Capabilities } from "@beff/diy";
-import { Lazy, type EngineCapability, type TexCapability } from "aula-engine";
+import { type AssetsCapability, type RunStorageCapability, Lazy, type TexCapability, memoryStorage } from "aula-engine";
 import { requireTex } from "aula-engine/node";
 import { expect, test } from "vitest";
 
@@ -10,64 +10,62 @@ test("the authoring API works only in an open aula run", async () => {
   const outside = "the authoring API (m.*) ran outside an aula run";
   expect(() => m.Circle()).toThrow(outside);
   {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(m.Circle().width).toBeCloseTo(2);
   }
   expect(() => m.Circle()).toThrow(outside);
 });
 
 test("a run inside a run of the same engine keeps the engine until the outer run closes", async () => {
-  await using outer = await videoRun(nodeEngine());
+  await using outer = await videoRun(await nodeEngine());
   {
-    await using inner = await videoRun(nodeEngine());
+    await using inner = await videoRun(await nodeEngine());
   }
   expect(m.Square().width).toBeCloseTo(2);
 });
 
 test("a run of a second engine while a run is open is a fault", async () => {
-  await using run = await videoRun(nodeEngine());
-  const other = Capabilities.create<EngineCapability | TexCapability>({
-    getEngine: async () => ({ ...(await nodeEngine().getEngine()) }),
-    tex: nodeEngine().tex,
-  });
+  const bag = await nodeEngine();
+  await using run = await videoRun(bag);
+  await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
+  const other = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({ ...bag, runStorage });
   await expect(videoRun(other)).rejects.toThrow("a second engine");
 });
 
 test("a run calls its tex only at a formula, and a sync tex makes MathJax one time", async () => {
-  await using lazies = Lazy.scope();
-  let makes = 0;
+  const bag = await nodeEngine();
+  await using runStorage = memoryStorage();
   let calls = 0;
-  const made = lazies.sync(() => {
-    makes += 1;
-    return requireTex();
-  });
-  const counted = Capabilities.create<EngineCapability | TexCapability>({
-    getEngine: nodeEngine().getEngine,
+  const counted = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
+    ...bag,
+    runStorage,
     tex: {
       sync: () => {
         calls += 1;
-        return made();
+        return requireTex();
       },
     },
   });
   await using run = await videoRun(counted);
   m.Circle();
   m.Text("no formula");
-  expect({ makes, calls }).toEqual({ makes: 0, calls: 0 });
+  expect(calls).toBe(0);
   for (const tex of ["x^2", "y_1", "\\frac{a}{b}"]) m.MathTex(tex);
-  expect({ makes, calls }).toEqual({ makes: 1, calls: 3 });
+  expect(calls).toBe(1);
 });
 
 test("a run awaits an async tex when it opens, and its formulas use that client", async () => {
+  const bag = await nodeEngine();
+  await using runStorage = memoryStorage();
   let loads = 0;
-  const client = nodeEngine().tex;
-  if (!("sync" in client)) throw new Error("the tex of nodeEngine is sync");
-  const loaded = Capabilities.create<EngineCapability | TexCapability>({
-    getEngine: nodeEngine().getEngine,
+  const loaded = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
+    ...bag,
+    runStorage,
     tex: {
       async: () => {
         loads += 1;
-        return Promise.resolve(client.sync());
+        return Promise.resolve(requireTex());
       },
     },
   });

@@ -2,6 +2,7 @@
 // they ask the narrators capability only for `aula/aula`, never call `speak` (nor the clock of the
 // sound, `time`/`tryTime`), and never read the narrator of the theme. So `check` and `timeline`
 // give the same result with a Phonon narrator in the theme and with none (aula-voice, the default).
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -15,9 +16,9 @@ import type { PoolCapability } from "aula-project";
 import { fakePool, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
@@ -26,6 +27,9 @@ import { videoOf } from "./root-video.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** The video `voice-phonon` of the root `fixtures/` (its theme narrator is `phonon/maeve`), loaded
@@ -33,8 +37,8 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * (boundary.test.ts), so the root goes through `loadEntry` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
   const caps = Capabilities.extend(
-    Capabilities.create<EngineCapability | TexCapability | FsCapability | G2pCapability | TaggerCapability>({
-      ...nodeEngine(),
+    Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+      ...tested,
       fs: testFs,
     }),
     userCode(),
@@ -53,9 +57,8 @@ const timing = (words: readonly string[]): Timing => ({
 });
 
 type Draw =
-  | EngineCapability
-  | G2pCapability
-  | TaggerCapability
+  | AssetsCapability
+  | RunStorageCapability
   | TexCapability
   | ClockCapability
   | EnvCapability
@@ -103,7 +106,7 @@ function counting() {
 /** The capabilities of a command with the counting narrators `state` and the output `out`. */
 function capabilities(state: ReturnType<typeof counting>, out: string[], temp: string): Capabilities<Draw> {
   return Capabilities.create<Draw>({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,
@@ -122,7 +125,7 @@ function expectPredictorOnly(state: ReturnType<typeof counting>): void {
 }
 
 test("check, timeline and preview of voice-phonon ask only for aula-voice and never speak", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const phonon = await voicePhonon();
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-only-"));
 
@@ -142,7 +145,7 @@ test("check, timeline and preview of voice-phonon ask only for aula-voice and ne
 });
 
 test("check and timeline give the same result with a Phonon narrator in the theme and with none", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const phonon = await voicePhonon();
   // The example recommends `phonon/maeve` in its theme. With no narrator in the theme, the voice
   // is aula-voice, the default of `m.theme`: the same theme with `aula/aula` in that place.

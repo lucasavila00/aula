@@ -29,7 +29,7 @@ const check = (argv: string[]) => checkOptions("/work", parseArgs("check", argv)
 
 describe("aula CLI", () => {
   test("check counts the open moves of the given chapters only", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const at = { file: "c.ts", line: 1, col: 1 };
     const chapter = (done: boolean[]): ChapterText => ({
       place: at,
@@ -60,7 +60,7 @@ describe("aula CLI", () => {
   });
 
   test("aula site: the root, the output folder, the base path and --copy-assets", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(options(["out"])).toEqual({
       folder: "/work",
       out: "/work/out",
@@ -82,7 +82,7 @@ describe("aula CLI", () => {
   });
 
   test("aula web: the root, port and host (127.0.0.1 by default)", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(web([])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
     expect(web(["--root", "fixtures", "--port", "8080"])).toEqual({
       root: "/work/fixtures",
@@ -101,7 +101,7 @@ describe("aula CLI", () => {
   });
 
   test("check: the root, and the chapters", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(check([])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
     expect(check(["01-a"])).toEqual({
       root: "/work",
@@ -112,7 +112,7 @@ describe("aula CLI", () => {
   });
 
   test("export file paths accept good endings and reject bad endings", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(fileArgument("/work", "out/video.mp4", { extensions: [".mp4"], what: "video" })).toBe("/work/out/video.mp4");
     expect(fileArgument("/work", "/abs/clip.mp4", { extensions: [".mp4"], what: "video" })).toBe("/abs/clip.mp4");
     expect(() => fileArgument("/work", "out/video.mov", { extensions: [".mp4"], what: "video" }))
@@ -124,8 +124,7 @@ describe("aula CLI", () => {
           "message": "the video path must end with .mp4",
           "related": [],
           "severity": "error",
-          "stack": [],
-        },
+          "stack": [] },
       ]
     `);
     expect(fileArgument("/work", "captions.srt", { extensions: [".srt"], what: "SRT" })).toBe("/work/captions.srt");
@@ -138,8 +137,7 @@ describe("aula CLI", () => {
           "message": "the SRT path must end with .srt",
           "related": [],
           "severity": "error",
-          "stack": [],
-        },
+          "stack": [] },
       ]
     `);
     expect(() => fileArgument("/work", "a.mp4", { extensions: [".srt"], what: "SRT" })).toThrow(
@@ -151,7 +149,7 @@ describe("aula CLI", () => {
   });
 
   test("a project: its id, its chapter names and its storyboard header", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const chapter = AulaChapter({
       id: "who-absorbs-the-loss",
       heading: say`Who absorbs the loss?`,
@@ -177,7 +175,7 @@ describe("aula CLI", () => {
     "--root from another folder: the sources of a paragraph are paths from the root, not from the working directory",
     { timeout: 60_000 },
     async () => {
-      await using run = await videoRun(nodeEngine());
+      await using run = await videoRun(await nodeEngine());
       // The sources of the bank fixture are paths from fixtures/; the command runs in the repository root.
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
       const argv = ["check", "1", "--video", "bank-funding-and-solvency", "--json"];
@@ -196,7 +194,7 @@ describe("aula CLI", () => {
     "another version of @beff/aula stops each command with version-mismatch; --version still prints",
     { timeout: 60_000 },
     async () => {
-      await using run = await videoRun(nodeEngine());
+      await using run = await videoRun(await nodeEngine());
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
       await using root = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-mismatch-"));
       const folder = path.join(root.path, "node_modules", "@beff", "aula");
@@ -230,7 +228,7 @@ describe("aula CLI", () => {
     "a closed output pipe does not stop a command: it runs to the end, with no error",
     { timeout: 60_000 },
     async () => {
-      await using run = await videoRun(nodeEngine());
+      await using run = await videoRun(await nodeEngine());
       // As `aula timeline --video first-video | head -0` in fixtures: the reader closes stdout before the first line.
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
       const child = spawn("node", [cli, "timeline", "--video", "first-video"], {

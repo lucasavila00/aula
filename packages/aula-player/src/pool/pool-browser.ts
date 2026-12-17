@@ -5,7 +5,7 @@
 // task protocol, the errors) is the one of the CLI.
 //
 // - Shared values: a worker asks the page for a value by its name (`shared`) on its first use, for
-//   example the compiled modules of the engine (`compileEngine` of aula-engine) or the
+//   example the compiled modules of the engine (`engineModules` of aula-engine) or the
 //   weight file of the narrator. The page makes each value once and posts it to each worker that
 //   asks. A `WebAssembly.Module` and a `SharedArrayBuffer` go with no copy; an `ArrayBuffer` is
 //   copied for each worker (a page that is not cross-origin isolated has no `SharedArrayBuffer`).
@@ -23,7 +23,8 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Narrators } from "aula-voice";
-import { Lazy, type EngineCapability, type SamplerCapability, type TexCapability } from "aula-engine";
+import type { ClockCapability } from "aula-engine/capability";
+import { Lazy, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { createPool, poolSize, type Pool, type WorkerMessage } from "aula-project";
 
 import type { FromWorker, ToWorker } from "./messages.ts";
@@ -38,7 +39,7 @@ export type VoiceWeightsCapability = Capability<"getVoiceWeights", () => Promise
 /** What a task of the player may use: the engine, MathJax, the sampler and the narrator of its
  * worker. It has no pool. */
 export type BrowserTaskCapabilities = Capabilities<
-  EngineCapability | NarratorCapability | SamplerCapability | TexCapability
+  AssetsCapability | ClockCapability | RunStorageCapability | NarratorCapability | TexCapability
 >;
 
 /** True in a worker of the pool (`markWorker`): `run` throws `task-in-task`. */

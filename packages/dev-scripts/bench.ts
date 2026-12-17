@@ -12,7 +12,7 @@
 // `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The workflow
 // `.github/workflows/bench.yml` runs it by hand.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { type Profiler, Session } from "node:inspector/promises";
 import os from "node:os";
@@ -30,13 +30,16 @@ import {
   nodeHost,
   renderDiagnostic,
   type ScriptCue,
+  engine as engineOf,
+  memoryStorage,
+  type PinnedFile,
 } from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { declaredRoot, writtenBundle } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { cachedNarrators, cachedText } from "../aula-cli/src/aula-voice.ts";
-import { nodeCapabilities } from "../aula-cli/src/node-capabilities.ts";
+import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
+import { packagedFiles, requireTex } from "aula-engine/node";
 import { loadEntry } from "../aula-cli/src/video.ts";
 import { loadUserModule } from "../aula-cli/src/load-user.ts";
 import { narratedChapter } from "aula-voice";
@@ -56,16 +59,31 @@ const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 const models = assetCache(process.env, os.homedir());
 await using lazies = Lazy.scope();
-const entryBag = { lazies, log };
-const node = { ...entryBag, ...nodeCapabilities(entryBag) };
+await using runStorage = memoryStorage();
+const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 const effects = {
-  ...node,
-  ...cachedText(node, fetch, models),
-  clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
+  runStorage,
+  log,
+  fs: nodeFs,
+  assets: {
+    ...packagedFiles((url) => fs.readFile(url)),
+    hosted: (file: PinnedFile) => Promise.reject(new Error(`the bench reads no hosted file (${file.name})`)),
+  },
+  tex: { sync: requireTex },
+  clock: {
+    now: () => performance.now(),
+    wall: () => Date.now(),
+    timeout: (seconds: number) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
+    pause: () => new Promise<void>((done) => setImmediate(done)),
+    after: (seconds: number, then: () => void) => {
+      const timeout = setTimeout(then, seconds * 1000);
+      return { [Symbol.dispose]: () => clearTimeout(timeout) };
+    },
+  },
   spawn,
-  loadUserModule: loadUserModule(node),
+  loadUserModule: loadUserModule({ runStorage }),
 };
-const engine = await effects.getEngine();
+const engine = await engineOf(effects);
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>

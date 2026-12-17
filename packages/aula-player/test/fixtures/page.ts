@@ -10,7 +10,6 @@ import type { Root } from "react-dom/client";
 import { Capabilities } from "@beff/diy";
 
 import type { NarrationLanguage } from "@beff/aula";
-import type { EngineModulesCapability } from "aula-engine";
 import { uiStrings } from "aula-site";
 
 import { markup } from "../../src/markup.ts";
@@ -170,9 +169,7 @@ export function pageBag(
     },
   });
   const capabilities = page.shell(
-    Capabilities.create<
-      StillsCapability | SlidesCapability | SplashCapability | ChangesCapability | EngineModulesCapability
-    >({
+    Capabilities.create<ChangesCapability | SlidesCapability | SplashCapability | StillsCapability>({
       getStills: () => stills,
       getSlides: () => slides,
       splash: {
@@ -181,7 +178,6 @@ export function pageBag(
         },
       },
       changes: { changed: () => undefined },
-      getEngineModules: () => Promise.reject(new Error("the page used the engine")),
     }),
     { tag: "test-tag", commit: "" },
   );

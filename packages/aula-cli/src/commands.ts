@@ -11,6 +11,7 @@
 // `preview` draws on it; `export` draws on the narration. Work files (the scene files) go to a
 // temporary folder that the command removes. A result goes to the path that the command takes.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
@@ -51,12 +52,13 @@ import {
   diagnosticsOf,
   type TokenBatch,
   videoTimeline as timedVideo,
-  type EngineCapability,
-  type G2pCapability,
-  type TaggerCapability,
   type TexCapability,
   type VideoFormat,
   planned,
+  type AssetsCapability,
+  type RunStorageCapability,
+  engine as engineOf,
+  tagger,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
 import { type NarratedChapter, wav, projectNarrator } from "aula-voice";
@@ -76,11 +78,9 @@ import { stillPng } from "./still-png.ts";
 import { diskPath, inputsOf, type LoadedEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type {
-  ClockCapability,
   CueGroupCapability,
   EnvCapability,
   LoadUserModuleCapability,
-  LogCapability,
   MusicCapability,
   NarratorCapability,
   SourceMapsCapability,
@@ -100,12 +100,13 @@ import { rootPartFindings } from "./workspace-load.ts";
 /** The capabilities of the commands that draw frames. */
 type Draw =
   | ClockCapability
-  | EngineCapability
+  | AssetsCapability
   | EnvCapability
   | FsCapability
   | LogCapability
   | NarratorCapability
   | PoolCapability
+  | RunStorageCapability
   | TexCapability;
 
 /** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
@@ -145,7 +146,7 @@ type Drawn =
 /** Draws chapter `index` against its `narration`, and writes its scene file to `scene`. An
  * open move runs as a hold. The callers report the problems that stopped it, and go on. */
 async function drawChapter(
-  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -153,7 +154,7 @@ async function drawChapter(
   narration: Narration,
   scene: string,
 ): Promise<Drawn> {
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   await using run = await videoRun(capabilities);
   const built = renderChapter(project, index, { host: rootHost(capabilities, engine, root, folder), narration });
   if (!built.ok || built.value == null) return { ok: false, findings: built.diagnostics };
@@ -211,23 +212,23 @@ function printCounts(capabilities: Capabilities<LogCapability>, engine: EngineCl
  * of the theme is not read. */
 async function modelOf(
   capabilities: Capabilities<
-    ClockCapability | EngineCapability | TaggerCapability | TexCapability | FsCapability | NarratorCapability
+    AssetsCapability | ClockCapability | FsCapability | RunStorageCapability | NarratorCapability | TexCapability
   >,
   root: string,
   folder: string,
   project: ResolvedVideo,
   given: readonly string[],
 ): Promise<VideoTimeline> {
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   await using run = await videoRun(capabilities);
   return await videoTimeline(
-    capabilities.getTagger,
+    capabilities,
     engine,
     capabilities.narrator,
     project,
     rootHost(capabilities, engine, root, folder),
     given,
-    capabilities.clock.pause,
+    () => capabilities.clock.pause(),
     [],
     false,
   );
@@ -245,13 +246,13 @@ async function modelOf(
  * has the diagnostics of the lazy parts, which the caller runs (ADR 16). */
 export async function check(
   capabilities: Capabilities<
+    | AssetsCapability
     | ClockCapability
-    | EngineCapability
-    | TaggerCapability
-    | TexCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
+    | TexCapability
   >,
   root: string,
   folder: string,
@@ -260,16 +261,16 @@ export async function check(
   json: boolean,
   parts: readonly Diagnostic[],
 ): Promise<boolean> {
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   await using run = await videoRun(capabilities);
   const model = await checkModel(
-    capabilities.getTagger,
+    capabilities,
     engine,
     capabilities.narrator,
     project,
     rootHost(capabilities, engine, root, folder),
     only,
-    capabilities.clock.pause,
+    () => capabilities.clock.pause(),
     parts,
   );
   if (json) {
@@ -291,7 +292,7 @@ interface CheckSlot {
 /** Runs `check` in this process and captures its stdout lines, to print them when it finishes. */
 async function checkCaptured(
   capabilities: Capabilities<
-    ClockCapability | EngineCapability | TaggerCapability | TexCapability | FsCapability | NarratorCapability
+    AssetsCapability | ClockCapability | FsCapability | RunStorageCapability | NarratorCapability | TexCapability
   >,
   cwd: string,
   folder: string,
@@ -318,13 +319,13 @@ async function checkCaptured(
 /** A video `name` of a series whose check stopped with `error` (a cue that failed): a failed
  * check, with the diagnostics of the error as its lines (with `json`, one JSON object). */
 async function failedCheck(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   cwd: string,
   name: string,
   json: boolean,
   error: Error,
 ): Promise<CheckSlot> {
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   const diagnostics = diagnosticsOf(engine, error, host(capabilities, engine, cwd));
   if (json) return { ok: false, lines: [await findingsJson(capabilities, name, diagnostics)], skipped: false };
   const text: string[] = [];
@@ -334,7 +335,7 @@ async function failedCheck(
 
 /** The videos of the entry `root`, each as its root gives it, in an aula run. */
 async function resolvedVideos(
-  capabilities: Capabilities<EngineCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
   root: LoadedEntry,
 ): Promise<ReturnType<typeof resolveVideos>> {
   await using run = await videoRun(capabilities);
@@ -359,16 +360,15 @@ async function resolvedVideos(
  * draws no thumbnail: the page draws them. */
 export async function checkRoot(
   capabilities: Capabilities<
+    | AssetsCapability
     | ClockCapability
     | CueGroupCapability
-    | EngineCapability
-    | G2pCapability
-    | TaggerCapability
-    | TexCapability
     | FsCapability
+    | RunStorageCapability
     | LoadUserModuleCapability
     | LogCapability
     | SourceMapsCapability
+    | TexCapability
   >,
   cwd: string,
   folder: string,
@@ -379,7 +379,7 @@ export async function checkRoot(
   site?: boolean | null | undefined,
 ): Promise<boolean> {
   const root = await loadEntry(capabilities, cwd, folder);
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   const listed = await resolvedVideos(capabilities, root);
   // The videos of the check (the engine's `runVideos`): with `--video <id>` only that one, as the
   // commands of one video pick theirs; a draft is skipped with its line unless `includeDrafts`.
@@ -517,13 +517,13 @@ export async function checkRoot(
  * have an error. */
 export async function timeline(
   capabilities: Capabilities<
+    | AssetsCapability
     | ClockCapability
-    | EngineCapability
-    | TaggerCapability
-    | TexCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
+    | TexCapability
   >,
   root: string,
   folder: string,
@@ -532,7 +532,7 @@ export async function timeline(
   json: boolean,
 ): Promise<boolean> {
   const model = await modelOf(capabilities, root, folder, project, given);
-  const { engine } = await capabilities.getEngine();
+  const { engine } = await engineOf(capabilities);
   capabilities.log.write(json ? engine.timelineJson(model) : engine.timelineText(model));
   return model.errors === 0;
 }
@@ -554,7 +554,7 @@ export async function preview(
   given: readonly string[],
   noGuides: boolean,
 ): Promise<boolean> {
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   const plan = planned(engine, () => engine.engine.runTargets(chapterNames(project), [...given], true));
   if (plan.targets.length === 0) return previewThumbnail(capabilities, root, folder, project, out);
   const only = plan.chapters == null ? null : [...plan.chapters];
@@ -566,7 +566,7 @@ export async function preview(
     project,
     files,
     only,
-    capabilities.clock.pause,
+    () => capabilities.clock.pause(),
     async (cues) =>
       clock(engine, await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, files), cues, only),
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
@@ -641,12 +641,12 @@ export async function preview(
 /** The scene of the thumbnail of `project`: its thunk imports its module in Node, and the module
  * draws one frame. A Left has the diagnostics. */
 async function nativeThumbnail(
-  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
 ): Promise<Either<Diagnostic[], Uint8Array<ArrayBuffer>>> {
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   const files = rootHost(capabilities, engine, root, folder);
   const module = await thumbnailModule(engine, project, files);
   if (module._tag === "Left") return module;
@@ -657,7 +657,7 @@ async function nativeThumbnail(
 /** `aula preview <out> thumbnail`: draws the thumbnail of the video into
  * `<out>/thumbnail.png` and prints its path, or prints its errors. */
 async function previewThumbnail(
-  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -689,7 +689,7 @@ async function previewThumbnail(
  * gives the files and the ffmpeg arguments; the file has the notice in its `comment` and
  * `copyright` tags. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability | TaggerCapability>,
+  capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -700,7 +700,7 @@ export async function exportVideo(
   const voice = project.theme.narration.narrator;
   if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
   const names = chapterNames(project);
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   const files = rootHost(capabilities, engine, root, folder);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
   // not stop it.
@@ -710,7 +710,7 @@ export async function exportVideo(
     return false;
   }
   await using run = await videoRun(capabilities);
-  const checked = await exportCheck(engine, project, files, capabilities.clock.pause);
+  const checked = await exportCheck(engine, project, files, () => capabilities.clock.pause());
   if (checked.errors > 0) {
     // After `check`, the errors left are the open moves.
     await printDiagnostics(capabilities, root, checked.findings.filter(isError), (text) => capabilities.log.out(text));
@@ -750,7 +750,7 @@ export async function exportVideo(
     // The audio: each chapter mixed by the engine, with the waits of its narration and its music.
     const { samples, sampleRate } = await videoAudio(capabilities, project, narrated, drawn);
     capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
-    await capabilities.getTagger(project.language);
+    await tagger(capabilities, project.language);
     const video = timedVideo(
       engine,
       drawn.map((val) => ({ tag: "drawn", val })),
@@ -815,7 +815,7 @@ export async function exportVideo(
 /** The audio of a video (`exportAudio`): each chapter's narration with its waits and the music
  * bed of `project`, mixed by the engine, and the chapters joined. */
 async function videoAudio(
-  capabilities: Capabilities<EngineCapability | LogCapability | MusicCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability | MusicCapability>,
   project: ResolvedVideo,
   narrated: readonly NarratedChapter[],
   drawn: readonly DrawnTimeline[],
@@ -825,7 +825,7 @@ async function videoAudio(
     if (!chapter) throw new Error(`no narration of chapter ${String(i)}`);
     return { timeline: placed, speeches: chapter.speeches };
   });
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   if (project.music === false) return exportAudio(engine, null, chapters);
   const { track } = project.music;
   const files = pickBed(engine, track, project.music.seed);

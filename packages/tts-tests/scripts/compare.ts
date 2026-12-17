@@ -12,8 +12,8 @@
 // (and `student_durations`, if the graph takes `given_durations`: then each cue also runs with them).
 import { readFile } from "node:fs/promises";
 
-import { engineClient } from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
+import { engine as engineOf, memoryStorage } from "aula-engine";
+import { packagedFiles } from "aula-engine/node";
 import * as ort from "onnxruntime-web";
 
 import { difference, sha256 } from "../src/fixtures.ts";
@@ -25,7 +25,10 @@ if (onnxPath == null || weightsPath == null || cuesPath == null) {
 }
 const parity = process.env["PARITY"] === "1";
 ort.env.wasm.numThreads = 1;
-const engine = await engineClient(await compileEngine((url) => readFile(url)));
+const engine = await engineOf({
+  assets: { ...packagedFiles((url) => readFile(url)), hosted: () => Promise.reject(new Error("no hosted file")) },
+  runStorage: memoryStorage(),
+});
 const narrator = load(engine, new Uint8Array(await readFile(weightsPath)));
 narrator.setParity(parity);
 const level = parity ? "disabled" : "all";

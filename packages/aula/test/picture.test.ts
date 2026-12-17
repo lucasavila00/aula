@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { fileAsset, type Host, stackFrames } from "aula-engine";
+import { fileAsset, g2p, type Host, stackFrames } from "aula-engine";
 import {
   checkChapter,
   AulaChapter,
@@ -23,7 +23,7 @@ import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const FIXTURE = new URL("../../../fixtures/image-scene/pictures/", import.meta.url);
 const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURE)));
@@ -140,18 +140,18 @@ async function sized(scale: number): Promise<string[]> {
 
 describe("aula check", () => {
   test("a picture of the video folder is checked with no problem", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(await check("pictures/photo.png")).toEqual([]);
     expect(await check("pictures/diagram.svg")).toEqual([]);
   });
 
   test("an SVG with a linear gradient is a picture", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(await check("pictures/logo.svg")).toEqual([]);
   });
 
   test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const [broken] = await check("broken.svg");
     expect(broken).toMatch(/^error 78: video pictures, chapter 1: Image: "broken\.svg" does not parse as SVG: /);
     const [empty] = await check("empty.svg");
@@ -159,7 +159,7 @@ describe("aula check", () => {
   });
 
   test("a missing file, a file that is not a picture and a file that is too large are errors at the call", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(await check("pictures/missing.png")).toMatchInlineSnapshot(`
       [
         "error 78: video pictures, chapter 1: m.Image: no file "pictures/missing.png"",
@@ -178,14 +178,14 @@ describe("aula check", () => {
   });
 
   test("the facts of a picture give the pixels of each side in the export, with the most zoom of the camera", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     // 2 units high and 4 wide: 360 pixels across in the 720p export (60.05 a unit), times 1.04 for
     // the most zoom of the camera. The rule picture-too-large of @beff/aula-method reads them.
     expect(await sized(30)).toEqual(["pictures/logo.svg: 11241×5620"]);
   });
 
   test("a picture made where no chapter runs is an error", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(() => m.Image(fileAsset("pictures/photo.png"))).toThrow("called outside a chapter");
   });
 });

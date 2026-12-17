@@ -44,8 +44,11 @@ import {
   type SiteFilesOptions as EngineSiteFilesOptions,
   videoMarkdown,
   wrongArgument,
-  type EngineCapability,
-  type G2pCapability,
+  type AssetsCapability,
+  engine as engineOf,
+  hasTagger,
+  type RunStorageCapability,
+  TAGGER_FILES,
   type TexCapability,
 } from "aula-engine";
 import {
@@ -57,7 +60,7 @@ import {
   type Voice,
   voices,
 } from "@beff/aula";
-import { hasTagger, TAGGER_FILES, voiceFiles } from "aula-voice";
+import { voiceFiles } from "aula-voice";
 import { pickBed } from "aula-music";
 import { printErrors } from "@beff/client";
 import {
@@ -71,7 +74,8 @@ import {
 } from "aula-project";
 import { type Listing, type SiteBundleJson, uiStrings, viewOf, VIEWS, viewsOf } from "aula-site";
 
-import type { HostedFilesCapability, LogCapability, SourceMapsCapability } from "./capabilities.ts";
+import type { HostedFilesCapability, SourceMapsCapability } from "./capabilities.ts";
+import type { LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
@@ -170,7 +174,7 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
 
 /** The diagnostics of the scripts of `projects` that do not read, in an aula run. */
 async function scriptProblems(
-  capabilities: Capabilities<EngineCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
   projects: readonly LocalVideo[],
 ): Promise<Diagnostic[]> {
   await using run = await videoRun(capabilities);
@@ -243,14 +247,16 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
  * the hosted files in the site (`hosts: "site"`), their copies. With diagnostics, the site has
  * only the page and the bundle, which carries them. */
 export async function siteFiles(
-  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | HostedFilesCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | HostedFilesCapability | RunStorageCapability | TexCapability
+  >,
   folder: string,
   resolved: Resolved,
   options: SiteFilesOptions,
 ): Promise<Site> {
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   const common = {
     ...HOSTED,
     ...(options.base == null ? {} : { base: options.base }),
@@ -460,8 +466,8 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * stderr, and the result is false. */
 export async function site(
   capabilities: Capabilities<
-    | EngineCapability
-    | G2pCapability
+    | AssetsCapability
+    | RunStorageCapability
     | TexCapability
     | FsCapability
     | HostedFilesCapability
@@ -504,7 +510,7 @@ export async function site(
   // The video pages of an older run: the videos of its site bundle, each with every view and its
   // Markdown file, and the pages of its series, at their paths (`sitePaths` of the engine).
   const older = await olderVideos(capabilities, out);
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   const olderPaths = engine.site.sitePaths(
     older.videos.map((id) => ({ id, views: VIEWS.map((view) => view.path), markdown: true })),
     { build: "", series: older.series, hosted: [], localAssets: false },

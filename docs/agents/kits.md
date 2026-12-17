@@ -154,7 +154,7 @@ import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 test("equity is derived", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const sheet = kit.BalanceSheet(loans(), deposits());
   expect(sheet.equity()).toBe(15.0);
 });

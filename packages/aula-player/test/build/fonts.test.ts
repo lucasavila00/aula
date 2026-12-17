@@ -16,12 +16,12 @@ import { expect, test } from "vitest";
 
 import { renderChapter, videoRun } from "@beff/aula";
 import {
+  g2p,
   narrationScript,
   type ScriptCue,
-  type EngineCapability,
   type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type WorkspaceBundle } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
@@ -34,8 +34,20 @@ import { buildHost } from "../../src/build/host.ts";
 import type { FilesAnswer, FilesQuestion, ToBuild } from "../../src/build/protocol.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
+/** The clock of the tests: the time stands still. */
+const stillClock = {
+  now: () => 0,
+  wall: () => 0,
+  timeout: () => new AbortController().signal,
+  pause: () => Promise.resolve(),
+  after: () => ({ [Symbol.dispose]: () => undefined }),
+};
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(tested);
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
@@ -123,7 +135,7 @@ test(
     timeout: 240_000,
   },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "aula-fonts-web-"));
     const asked: string[] = [];
     const scenes = new Map<number, Uint8Array>();
@@ -136,49 +148,50 @@ test(
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
     const bundle = bundled.right.bundle;
 
-    const send = buildHost({
-      ...nodeEngine(),
-      post: (message) => {
-        switch (message.kind) {
-          case "files":
-            void answer(message.question, bundle, asked).then((given) => {
-              const reply: ToBuild = { kind: "files", id: message.id, answer: given };
-              send(reply);
-            });
-            return;
-          case "state":
-            building = message.state.building;
-            count = message.count;
-            errors.push(...message.state.errors.map((e) => e.message));
-            for (const [index, chapter] of message.chapters) {
-              if (chapter?.scene) scenes.set(index, new Uint8Array(chapter.scene));
-            }
-            return;
-          default:
-            return;
-        }
-      },
-      // The files of the bundle, written with the provided packages, as `aula site` writes them.
-      load: await writtenBundle(
-        Capabilities.create<EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability>({
-          ...nodeEngine(),
-          fs: { ...fs, existsSync, statSync, readFileSync },
-        }),
-        path.join(scratch, "bundle"),
-        bundle.files,
-        {
-          "@beff/aula": import.meta.resolve("@beff/aula"),
-          "@beff/aula-method": pathToFileURL(path.join(ROOT, "packages/aula-method/src/index.ts")).href,
+    const send = buildHost(
+      { ...tested, clock: stillClock },
+      {
+        post: (message) => {
+          switch (message.kind) {
+            case "files":
+              void answer(message.question, bundle, asked).then((given) => {
+                const reply: ToBuild = { kind: "files", id: message.id, answer: given };
+                send(reply);
+              });
+              return;
+            case "state":
+              building = message.state.building;
+              count = message.count;
+              errors.push(...message.state.errors.map((e) => e.message));
+              for (const [index, chapter] of message.chapters) {
+                if (chapter?.scene) scenes.set(index, new Uint8Array(chapter.scene));
+              }
+              return;
+            default:
+              return;
+          }
         },
-        (url) => import(/* @vite-ignore */ url),
-      ),
-      musicStems: () => () => Promise.reject(new Error("the example has no music")),
-      narrator: channel.port1,
-      voices: { picked: null },
-      workers: { aulaVoice: 4, phonon: 1 },
-      sendSlides: () => undefined,
-      now: () => 0,
-    });
+        // The files of the bundle, written with the provided packages, as `aula site` writes them.
+        load: await writtenBundle(
+          Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+            ...tested,
+            fs: { ...fs, existsSync, statSync, readFileSync },
+          }),
+          path.join(scratch, "bundle"),
+          bundle.files,
+          {
+            "@beff/aula": import.meta.resolve("@beff/aula"),
+            "@beff/aula-method": pathToFileURL(path.join(ROOT, "packages/aula-method/src/index.ts")).href,
+          },
+          (url) => import(/* @vite-ignore */ url),
+        ),
+        musicStems: () => () => Promise.reject(new Error("the example has no music")),
+        narrator: channel.port1,
+        voices: { picked: null },
+        workers: { aulaVoice: 4, phonon: 1 },
+        sendSlides: () => undefined,
+      },
+    );
 
     // The build draws the chapter at the place and the next one; a seek draws the last one.
     send({ kind: "watch", watch: 1, name: NAME });
@@ -197,10 +210,8 @@ test(
     ]);
 
     // aula export: the same project from the disk, on the same clock of each cue.
-    const capabilities = Capabilities.create<
-      EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
-    >({
-      ...nodeEngine(),
+    const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+      ...tested,
       fs: { ...fs, existsSync, statSync, readFileSync },
     });
     const project = await loadVideo(

@@ -26,12 +26,10 @@ import {
   type Diagnostic,
   estimateNarration,
   paragraphTexts,
-  type EngineCapability,
-  type G2pCapability,
-  type NarrationLanguage,
-  type TaggerCapability,
   type TexCapability,
-  type TexSource,
+  type AssetsCapability,
+  type RunStorageCapability,
+  engine as engineOf,
 } from "aula-engine";
 import {
   entryVideos,
@@ -42,7 +40,6 @@ import {
   type LoadFile,
   type LocalVideo,
   localVideos,
-  type NowCapability,
   thumbnailModule,
   thumbnailScene,
   type WorkspaceCapability,
@@ -53,6 +50,7 @@ import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import { plainFrames } from "aula-video";
 
 import type { BuiltWorkspace } from "../capabilities.ts";
+import type { ClockCapability } from "aula-engine/capability";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import {
   type ChapterMessage,
@@ -98,17 +96,10 @@ export interface BuildHostEnv {
   voices: VoiceChoice;
   /** The workers of the page that speak the cues of each family of voices. */
   workers: NarratorWorkers;
-  /** The time now, in milliseconds (`performance.now`): the build measures its requests with it. */
-  now: () => number;
-  /** The engine of this worker (`getEngine` of `EngineCapability`). */
-  getEngine: () => Promise<EngineClient>;
-  /** The engine with its G2P data (`getG2p` of `G2pCapability`). */
-  getG2p: () => Promise<EngineClient>;
-  /** The engine with the tagger of a language (`getTagger` of `TaggerCapability`). */
-  getTagger: (language: NarrationLanguage) => Promise<EngineClient>;
-  /** MathJax of this worker (`tex` of `TexCapability`). */
-  tex: TexSource;
 }
+
+/** The root bag of the build's worker: the engine's files, the clock, the lazies and MathJax. */
+type BuildHostCapabilities = Capabilities<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability>;
 
 /** The files that the engine reads of `files` (the clips of the `embed` items, the pictures of
  * `m.Image`, the font files): it reads their headers at once, so the build reads the files first.
@@ -139,23 +130,17 @@ function reader(files: { bytes(path: string): Promise<Uint8Array | null | undefi
 }
 
 /** The build over the page's workspace: give it each message of the page. */
-export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
+export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv): (message: ToBuild) => void {
   /** The engine and MathJax: what a read of the words of a chapter waits for. The G2P data and
    * the taggers load on the first text of their language. MathJax loads after the engine: it does
    * not take the bandwidth of the engine's wasm (#626). */
   const words = async (): Promise<EngineClient> => {
-    const engine = await env.getEngine();
-    if ("async" in env.tex) await env.tex.async();
+    const engine = await engineOf(capabilities);
+    if ("async" in capabilities.tex) await capabilities.tex.async();
     return engine;
   };
   // The engine, then MathJax, load at once: a thumbnail waits for them, and for nothing else.
   void words();
-  /** The engine and MathJax as capabilities: the code of the videos runs in a `videoRun` of them. */
-  const engineCapabilities = Capabilities.create<EngineCapability | G2pCapability | TexCapability>({
-    getEngine: env.getEngine,
-    getG2p: env.getG2p,
-    tex: env.tex,
-  });
   /** The player's setting of the voice now: a `voices` message changes it, and the build loads
    * again, so each video is resolved for the voice that speaks it (#1461). */
   let voices = env.voices;
@@ -210,7 +195,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
     const [prebuilt, engine] = await Promise.all([
       files.bundle(),
-      env.getEngine().then((made) => {
+      engineOf(capabilities).then((made) => {
         env.post({ kind: "stage", stage: "engine" }, []);
         return made;
       }),
@@ -229,7 +214,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
     const loaded = await loadBuiltVideos(
-      engineCapabilities,
+      capabilities,
       prebuilt.right,
       workspaceHost(plainFrames(engine), media),
       env.load,
@@ -261,13 +246,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
           ...one,
           readScript: async (pauses?: Pauses | null | undefined) => {
             await words();
-            await using run = await videoRun(engineCapabilities);
+            await using run = await videoRun(capabilities);
             return await read(() => one.script(pauses));
           },
           readChapter: async (index: number): Promise<void> => {
             if (walked.has(index)) return;
             await words();
-            await using run = await videoRun(engineCapabilities);
+            await using run = await videoRun(capabilities);
             await read(() => one.walk?.(index));
             walked.add(index);
           },
@@ -297,7 +282,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const found = await loadedProject(name, "stills");
     if (found == null) return null;
     const { engine, project } = found;
-    await using run = await videoRun(engineCapabilities);
+    await using run = await videoRun(capabilities);
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter + 1);
@@ -327,7 +312,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = reader(files);
     const host = workspaceHost(plainFrames(engine), media);
-    const entry = await entryVideos(engineCapabilities, prebuilt.right, host, env.load, (recommended, language) =>
+    const entry = await entryVideos(capabilities, prebuilt.right, host, env.load, (recommended, language) =>
       effectiveVoice(recommended, voices, language),
     );
     if (entry._tag === "Left") return failed(entry.left);
@@ -335,7 +320,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (video == null) return failed([]);
     const module = await thumbnailModule(engine, video, host);
     if (module._tag === "Left") return failed(module.left);
-    await using run = await videoRun(engineCapabilities);
+    await using run = await videoRun(capabilities);
     const drawn = await read(() => thumbnailScene(video, module.right, host));
     return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right, problem: null };
   };
@@ -347,7 +332,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const found = await loadedProject(name, "slides");
     if (found == null) return null;
     const { engine, project } = found;
-    await using run = await videoRun(engineCapabilities);
+    await using run = await videoRun(capabilities);
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter);
@@ -380,25 +365,19 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     };
   };
   const built = localVideos(
-    Capabilities.create<
-      | EngineCapability
-      | MusicCapability
-      | NowCapability
-      | TaggerCapability
-      | TexCapability
-      | VoiceCapability
-      | WorkspaceCapability
-    >({
-      getEngine: env.getEngine,
-      getTagger: env.getTagger,
-      tex: env.tex,
-      // The URL of a stem, from the files of the last load: a change of the workspace (`aula web`)
-      // can list other stems.
-      musicStems: env.musicStems((file) => filesOf(trees - 1).hostedUrl(file)),
-      now: env.now,
-      voice: portNarrator(env.narrator, env.workers),
-      getProjects: projects,
-    }),
+    Capabilities.extend<
+      AssetsCapability | ClockCapability | RunStorageCapability | TexCapability,
+      MusicCapability | VoiceCapability | WorkspaceCapability
+    >(
+      capabilities,
+      Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+        // The URL of a stem, from the files of the last load: a change of the workspace (`aula web`)
+        // can list other stems.
+        musicStems: env.musicStems((file) => filesOf(trees - 1).hostedUrl(file)),
+        voice: portNarrator(env.narrator, env.workers),
+        getProjects: projects,
+      }),
+    ),
   );
 
   /** The chapters that the page has of the current watch. */
@@ -449,15 +428,17 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       speeches: state.speeches,
       paragraphs: state.paragraphs,
     });
-    posting = posting.then(env.getEngine).then((engine) => {
-      env.post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
-    });
+    posting = posting
+      .then(() => engineOf(capabilities))
+      .then((engine) => {
+        env.post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
+      });
   };
 
   return (message) => {
     switch (message.kind) {
       case "show":
-        void env.getEngine().then((engine) => {
+        void engineOf(capabilities).then((engine) => {
           env.post({ kind: "shown", id: message.id, diagnostics: shown(engine, message.diagnostics) }, []);
         });
         return;

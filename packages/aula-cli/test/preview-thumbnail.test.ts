@@ -1,5 +1,6 @@
 // `aula preview <out> thumbnail` (#1642): the thumbnail of the video as `<out>/thumbnail.png`,
 // with no chapter drawn.
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -11,15 +12,18 @@ import type { PoolCapability } from "aula-project";
 import { fakePool } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { testFs } from "./fixtures/capabilities.ts";
 import { preview } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -41,18 +45,17 @@ const video = (thumbnail: AulaThumbnail) =>
 /** The preview capabilities, with no narrator and no renderer: a thumbnail needs neither. */
 function capabilitiesOf(temp: string, lines: string[]) {
   return Capabilities.create<
-    | EngineCapability
-    | TexCapability
+    | AssetsCapability
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
     | PoolCapability
-    | G2pCapability
-    | TaggerCapability
+    | TexCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,
@@ -69,7 +72,7 @@ function capabilitiesOf(temp: string, lines: string[]) {
 }
 
 test("aula preview <out> thumbnail writes the thumbnail as one PNG, and an invalid thumbnail is its error", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-thumb-"));
   const lines: string[] = [];
   const out = path.join(temp.path, "out");

@@ -12,6 +12,7 @@
 // It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
 // It runs the model. `pnpm test` runs it with the narration tests.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -20,17 +21,14 @@ import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import {
+  g2p,
+  type RunStorageCapability,
   narrationScript,
   type ScriptCue,
-  type EngineCapability,
   type TexCapability,
-  type EngineModulesCapability,
-  type G2pCapability,
-  type TaggerCapability,
-  Lazy,
-  type LaziesCapability,
+  type AssetsCapability,
+  memoryStorage,
 } from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter } from "aula-voice";
@@ -38,30 +36,26 @@ import { aulaVoice, type FsCapability, timeEachCue } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import type { Pool, PoolCapability } from "aula-project";
-import { readFile } from "node:fs/promises";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
-import type {
-  CueTimesCapability,
-  FreeMemoryCapability,
-  LogCapability,
-  ThreadCapability,
-  TimerCapability,
-} from "../../aula-cli/src/capabilities.ts";
+import type { CueTimesCapability, FreeMemoryCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
 
 const files = Capabilities.create<
-  EngineCapability | FsCapability | LogCapability | TexCapability | G2pCapability | TaggerCapability
+  AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
 >({
-  ...nodeEngine(),
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
 });
@@ -81,10 +75,18 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
   }
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<EngineModulesCapability | FreeMemoryCapability | ThreadCapability | TimerCapability>({
-      getEngineModules: () => compileEngine((url) => readFile(url)),
+    Capabilities.create<
+      AssetsCapability | FreeMemoryCapability | RunStorageCapability | ThreadCapability | ClockCapability
+    >({
+      ...tested,
       freeMemory: () => Number.POSITIVE_INFINITY,
-      timer: () => ({ [Symbol.dispose]: () => undefined }),
+      clock: {
+        now: () => 0,
+        wall: () => 0,
+        timeout: () => new AbortController().signal,
+        pause: () => Promise.resolve(),
+        after: () => ({ [Symbol.dispose]: () => undefined }),
+      },
       thread: (entry, options) => {
         const worker = new CountedWorker(entry, options);
         const thread = { done: false };
@@ -112,8 +114,8 @@ const isTask = (message: unknown): boolean => kindOf(message) === "task";
 /** True when `message` is the result or the error of a task, from a worker. */
 const isAnswer = (message: unknown): boolean => kindOf(message) === "result" || kindOf(message) === "fail";
 
-/** The narrator of the CLI on the pool of `capabilities`, with its lazies. */
-const voiceOn = (capabilities: Capabilities<LaziesCapability | PoolCapability>) => {
+/** The narrator of the CLI on the pool of `capabilities`. */
+const voiceOn = (capabilities: Capabilities<PoolCapability>) => {
   const bag = Capabilities.extend(capabilities, files);
   return pooledNarrators(
     Capabilities.extend(bag, Capabilities.create<CueTimesCapability>({ cueTimes: timeEachCue })),
@@ -144,8 +146,7 @@ async function narrated(
 ): Promise<{ chapters: NarratedChapter[]; mostBusy: number }> {
   const { pool: workers, mostBusy } = poolOf(size);
   await using pool = workers;
-  await using lazies = Lazy.scope();
-  const voice = voiceOn({ lazies, pool });
+  const voice = voiceOn({ pool });
   const result = await narrateScript(
     engine,
     (words, text) => voice.speak(words, text),
@@ -165,13 +166,13 @@ test(
   "the cues of a video give the same bytes with 1 and 4 workers, and 4 workers run cues at the same time",
   { timeout: 900_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
-    await using lazies = Lazy.scope();
+    await using run = await videoRun(await nodeEngine());
+    await using runStorage = memoryStorage();
     const chapters = [(await script()).flat().slice(0, 8)];
     expect(chapters.flat().length).toBe(8);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
-    const here = aulaVoice({ ...files, lazies }, TEST_DOWNLOAD, "en");
+    const here = aulaVoice({ ...files, runStorage }, TEST_DOWNLOAD, "en");
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(
@@ -189,7 +190,7 @@ test(
 );
 
 test("a cue that fails stops the narration with its error, and no worker is left", { timeout: 300_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapters = await script();
   const cues = chapters.flat();
   // A cue with no phonemes: the narrator cannot say it.
@@ -198,8 +199,7 @@ test("a cue that fails stops the narration with its error, and no worker is left
   const { pool: workers, ended } = poolOf(4);
   {
     await using pool = workers;
-    await using lazies = Lazy.scope();
-    const voice = voiceOn({ lazies, pool });
+    const voice = voiceOn({ pool });
     await expect(
       narrateScript(
         engine,

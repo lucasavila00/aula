@@ -1,3 +1,4 @@
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -12,9 +13,9 @@ import type { PoolCapability } from "aula-project";
 import { fakePool, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
@@ -22,22 +23,24 @@ import unloaded from "./fixtures/unloaded/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** `aula check` on the fixture project, whose chapter 2 does not load: its result and output. */
 async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    | EngineCapability
+    | AssetsCapability
     | ClockCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
     | TexCapability
-    | G2pCapability
-    | TaggerCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -57,12 +60,12 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
 }
 
 test("check of a chapter by number: it prints the findings of that chapter, and does not run the chapter that does not load", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await checkUnloaded(["1"])).toMatchSnapshot();
 });
 
 test("check of the whole video: it reports the chapter that does not load, and checks the others", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await checkUnloaded([])).toMatchSnapshot();
 });
 
@@ -100,24 +103,23 @@ function recordingNarrator(timed: string[]): Narrator {
 }
 
 test("preview and timeline of a named chapter succeed when another chapter does not load, without timing the other chapters", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-unloaded-preview-"));
   const work = workFolder.path;
   const out: string[] = [];
   const timed: string[] = [];
   const capabilities = Capabilities.create<
-    | EngineCapability
+    | AssetsCapability
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
     | PoolCapability
     | TexCapability
-    | G2pCapability
-    | TaggerCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     env: { variables: {}, temp: work, parallelism: 2 },
     fs: testFs,
@@ -138,16 +140,15 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const timelineOut: string[] = [];
   const timelineTimed: string[] = [];
   const timelineCaps = Capabilities.create<
-    | EngineCapability
+    | AssetsCapability
     | ClockCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
     | TexCapability
-    | G2pCapability
-    | TaggerCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator(timelineTimed)),
@@ -160,19 +161,18 @@ test("preview and timeline of a named chapter succeed when another chapter does 
 });
 
 test("timeline of the whole video prints the chapter that does not load with its error, and no items", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    | EngineCapability
+    | AssetsCapability
     | ClockCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
     | TexCapability
-    | G2pCapability
-    | TaggerCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),
@@ -193,7 +193,7 @@ test("timeline of the whole video prints the chapter that does not load with its
 });
 
 test("parallel previews of separate chapters on one project succeed while a third chapter is broken", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-parallel-preview-"));
   const work = workFolder.path;
   const alpha = AulaChapter({
@@ -243,18 +243,17 @@ test("parallel previews of separate chapters on one project succeed while a thir
     const out: string[] = [];
     const timed: string[] = [];
     const capabilities = Capabilities.create<
-      | EngineCapability
+      | AssetsCapability
       | ClockCapability
       | EnvCapability
       | FsCapability
+      | RunStorageCapability
       | LogCapability
       | NarratorCapability
       | PoolCapability
       | TexCapability
-      | G2pCapability
-      | TaggerCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       clock: stillClock,
       env: { variables: {}, temp: work, parallelism: 2 },
       fs: testFs,
@@ -277,7 +276,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
 });
 
 test("check of a chapter by number does not call the timeline of another chapter", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   let called = 0;
   const named = AulaChapter({
     id: "named",
@@ -308,16 +307,15 @@ test("check of a chapter by number does not call the timeline of another chapter
   );
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    | EngineCapability
+    | AssetsCapability
     | ClockCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
     | TexCapability
-    | G2pCapability
-    | TaggerCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),
@@ -329,7 +327,7 @@ test("check of a chapter by number does not call the timeline of another chapter
 });
 
 test("timeline on a chapter with an unpronounceable paragraph prints the error under its item, with no seconds", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const silent = AulaChapter({
     id: "silent",
     heading: say`Silent`,
@@ -349,16 +347,15 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
   );
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    | EngineCapability
+    | AssetsCapability
     | ClockCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
     | TexCapability
-    | G2pCapability
-    | TaggerCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),

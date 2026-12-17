@@ -15,12 +15,12 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, narrationScript } from "aula-engine";
+import { estimateNarration, g2p, narrationScript } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: m.ThemePart = {
   picture: {
@@ -36,7 +36,7 @@ const theme: m.ThemePart = {
 };
 
 test("shuffle gives the same order in each run of a chapter", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const orders: string[] = [];
   const project = await resolvedVideo(
     AulaVideo({

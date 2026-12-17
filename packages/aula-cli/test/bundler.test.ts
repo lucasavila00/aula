@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { Lazy, type EngineCapability } from "aula-engine";
+import { g2p, Lazy, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { diskPath, host } from "aula-project/node";
 import { expect, test } from "vitest";
 
@@ -17,10 +17,10 @@ import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 test("a build error in the scope of a bundler stops esbuild", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   let stops = 0;
   const esbuild = {
     build: () => Promise.reject(new Error("the build stopped")),
@@ -39,7 +39,7 @@ test("a build error in the scope of a bundler stops esbuild", async () => {
 });
 
 test("a nested package is the copy the host loaded, in the tree and in diskPath", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-diskpath-"));
   const root = folder.path;
   const nested = path.join(root, "node_modules", "kit-a", "node_modules", "nested-copy-pkg");
@@ -48,8 +48,8 @@ test("a nested package is the copy the host loaded, in the tree and in diskPath"
   await fs.mkdir(top, { recursive: true });
   await fs.writeFile(path.join(nested, "logo.svg"), "nested");
   await fs.writeFile(path.join(top, "logo.svg"), "top");
-  const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-    getEngine: nodeEngine().getEngine,
+  const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+    ...(await nodeEngine()),
     fs: testFs,
   });
   const tree = nodeTree(capabilities, root);

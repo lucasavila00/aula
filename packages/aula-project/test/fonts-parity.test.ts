@@ -21,15 +21,15 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withProjectFonts, videoRun } from "@beff/aula";
 import {
-  type Host,
-  fileAsset,
   estimateNarration,
+  fileAsset,
+  g2p,
+  type Host,
   type Narration,
   narrationScript,
-  type EngineCapability,
   type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -38,15 +38,16 @@ import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -133,7 +134,7 @@ test(
   "fixtures/video-fonts: aula check passes, and with no fonts each chapter draws another scene",
   { timeout: 120_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -167,7 +168,7 @@ test(
 );
 
 test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   const project = await loadVideo(
     capabilities,
     (url) => import(url),

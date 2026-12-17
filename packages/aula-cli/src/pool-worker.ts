@@ -8,50 +8,98 @@
 // nice 10 (`LOW_PRIORITY`, #1221): on Linux nice is per thread.
 
 import { spawn } from "node:child_process";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import os from "node:os";
 import { parentPort, workerData } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { type EngineModules, fault, Lazy, type LaziesCapability } from "aula-engine";
-import { assetCache } from "aula-voice/node";
+import {
+  type AssetsCapability,
+  type EngineModules,
+  fault,
+  Lazy,
+  type RunStorageCapability,
+  type TexCapability,
+  memoryStorage,
+} from "aula-engine";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
+import { requireTex } from "aula-engine/node";
+import { assetCache, type FsCapability } from "aula-voice/node";
 import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
 
-import type { FfmpegCapability, LogCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
-import { cachedNarrators, cachedText } from "./aula-voice.ts";
+import type { FfmpegCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
+import { cachedNarrators, hostedBytes } from "./aula-voice.ts";
 import { ffmpegFed } from "./media.ts";
-import { nodeCapabilities } from "./node-capabilities.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";
 
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 
 /** The `workerData` that `nodePool` starts this worker with, written by the main thread of
  * this process in the same run: read as its type, with no check. Its `engine` is the
- * compiled core modules of the main thread. */
+ * compiled core modules of the main thread (`engineModules`), by the `href` of each file. */
 interface PoolWorkerData {
   readonly engine: EngineModules;
 }
 const data: PoolWorkerData = workerData;
 
-// The lazies of this worker: it lives until the pool stops it, so its scope is never closed.
+// The values of this worker, and its task modules: it lives until the pool stops it, so they are
+// never closed.
+const runStorage = memoryStorage();
 const lazies = Lazy.scope();
-const entryBag = Capabilities.create<LaziesCapability | LogCapability>({
-  lazies,
-  log: {
-    out: (line) => process.stderr.write(`${line}\n`),
-    write: (text) => process.stderr.write(text),
-    err: (line) => process.stderr.write(`${line}\n`),
+const nodeFs = { ...fs, existsSync, statSync, readFileSync };
+const log = {
+  out: (line: string) => process.stderr.write(`${line}\n`),
+  write: (text: string) => process.stderr.write(text),
+  err: (line: string) => process.stderr.write(`${line}\n`),
+};
+// The tagger of each language loads from the asset cache on its first use only.
+const cache = assetCache(process.env, os.homedir());
+const base: Capabilities<
+  | AssetsCapability
+  | ClockCapability
+  | FsCapability
+  | RunStorageCapability
+  | LogCapability
+  | SpawnCapability
+  | TexCapability
+> = Capabilities.create<
+  | AssetsCapability
+  | ClockCapability
+  | FsCapability
+  | RunStorageCapability
+  | LogCapability
+  | SpawnCapability
+  | TexCapability
+>({
+  runStorage,
+  spawn,
+  log,
+  fs: nodeFs,
+  assets: {
+    packaged: (url) => nodeFs.readFile(new URL(url.href)),
+    hosted: (file) => hostedBytes(base, fetch, cache, file),
+    // The core modules that the main thread compiled.
+    wasm: async (url) =>
+      data.engine[url.href] ?? fault(`the main thread shares no compiled module ${url.href}`, "report it"),
+  },
+  tex: { sync: requireTex },
+  clock: {
+    now: () => performance.now(),
+    wall: () => Date.now(),
+    timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
+    pause: () => new Promise((done) => setImmediate(done)),
+    after: (seconds, then) => {
+      const timeout = setTimeout(then, seconds * 1000);
+      return { [Symbol.dispose]: () => clearTimeout(timeout) };
+    },
   },
 });
-const node = Capabilities.extend(entryBag, nodeCapabilities(entryBag, data.engine));
-const cache = assetCache(process.env, os.homedir());
-// The tagger of each language of the engine loads from the asset cache on its first use only.
-const base = Capabilities.extend(node, cachedText(node, fetch, cache));
-const spawning = Capabilities.create<SpawnCapability>({ spawn });
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<FfmpegCapability | NarratorCapability>({
     narrator: cachedNarrators(base, fetch, cache),
-    ffmpeg: (args, input) => ffmpegFed(spawning, args, input),
+    ffmpeg: (args, input) => ffmpegFed(base, args, input),
   }),
 );
 

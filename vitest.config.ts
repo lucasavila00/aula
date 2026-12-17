@@ -9,7 +9,7 @@ import { aulaFiles } from "./packages/aula/src/node.ts";
 // (oxlint.config.ts): tests pass plain fake DIY capabilities.
 //
 // Three projects. "node": every test in Node; a test that runs the authoring API opens its own
-// aula run (`await using run = await videoRun(nodeEngine())`). "dom": the
+// aula run (`await using run = await videoRun(await nodeEngine())`). "dom": the
 // render tests of the app (`*.dom.test.ts`, #1049) in happy-dom, a DOM with no browser; they do
 // not use the engine, so they do not load it. "narration": the long tests that run the voice
 // model. `pnpm test vitest` runs the three projects in one run, so the long narration files share

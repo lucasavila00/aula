@@ -1,3 +1,12 @@
+import {
+  g2p,
+  TAGGER_FILES,
+  type TexCapability,
+  type PinnedFile,
+  type RunStorageCapability,
+  type AssetsCapability,
+} from "aula-engine";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -9,19 +18,12 @@ import { Capabilities } from "@beff/diy";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
-import { AULA_VOICE_WEIGHTS, aulaVoiceOf, TAGGER_FILES, VOICES } from "aula-voice";
+import { AULA_VOICE_WEIGHTS, aulaVoiceOf, VOICES } from "aula-voice";
 import { assetCache } from "aula-voice/node";
 import { PAGE_DATA_ID, type SiteBundle, type SiteBundleJson, VIEWS } from "aula-site";
-import type {
-  ClockCapability,
-  LogCapability,
-  HostedFilesCapability,
-  SourceMapsCapability,
-  WatchCapability,
-} from "../../src/capabilities.ts";
+import type { HostedFilesCapability, SourceMapsCapability, WatchCapability } from "../../src/capabilities.ts";
 import { sourceMaps } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability, TexCapability, G2pCapability, PinnedFile, TaggerCapability } from "aula-engine";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
@@ -31,8 +33,11 @@ import { openHost, serve, sitePath } from "../../src/web/server.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 /** The URL path of the copy of `file` on `aula web` (`site-paths` of the engine). */
 function servedAt(file: PinnedFile): string {
@@ -71,7 +76,7 @@ async function writeRoot(root: string, entry: string): Promise<void> {
 
 describe("aula web", () => {
   test("a URL path is the path of a file of the site: a folder is its index.html", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(sitePath("/")).toBe("index.html");
     expect(sitePath("/demo/")).toBe("demo/index.html");
     expect(sitePath("/media/a%20b/c.png")).toBe("media/a b/c.png");
@@ -79,7 +84,7 @@ describe("aula web", () => {
   });
 
   test("openHost maps all-interfaces binds to a loopback URL host", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(openHost("127.0.0.1")).toBe("127.0.0.1");
     expect(openHost("0.0.0.0")).toBe("127.0.0.1");
     expect(openHost("::")).toBe("[::1]");
@@ -89,7 +94,7 @@ describe("aula web", () => {
   });
 
   test("serves the files of the site: the pages, the site bundle and the media files, and 404 for each other path", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-"));
     const root = rootFolder.path;
     await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
@@ -112,18 +117,17 @@ describe("aula web", () => {
     const hosted: string[] = [];
     const stop = new AbortController();
     const capabilities = Capabilities.create<
-      | EngineCapability
-      | TexCapability
+      | AssetsCapability
       | ClockCapability
       | FsCapability
-      | LogCapability
       | HostedFilesCapability
+      | RunStorageCapability
+      | LogCapability
       | SourceMapsCapability
+      | TexCapability
       | WatchCapability
-      | G2pCapability
-      | TaggerCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       sourceMaps: sourceMaps(),
       clock: stillClock,
       fs: testFs,
@@ -223,7 +227,7 @@ describe("aula web", () => {
   });
 
   test("listens on --host and prints a loopback URL when binding 0.0.0.0", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-host-"));
     const root = rootFolder.path;
     await fs.mkdir(path.join(root, "01-demo"), { recursive: true });
@@ -237,18 +241,17 @@ describe("aula web", () => {
     const lines: string[] = [];
     const stop = new AbortController();
     const capabilities = Capabilities.create<
-      | EngineCapability
-      | TexCapability
+      | AssetsCapability
       | ClockCapability
       | FsCapability
-      | LogCapability
       | HostedFilesCapability
+      | RunStorageCapability
+      | LogCapability
       | SourceMapsCapability
+      | TexCapability
       | WatchCapability
-      | G2pCapability
-      | TaggerCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       sourceMaps: sourceMaps(),
       clock: stillClock,
       fs: testFs,
@@ -271,7 +274,7 @@ describe("aula web", () => {
   });
 
   test("prints each change that it sees: the files of a video, a video added, a new order, a video removed", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-changes-"));
     const root = rootFolder.path;
     /** Writes the video `id` in the folder `folder`; its `index.ts` imports `intro.ts`. */
@@ -302,18 +305,17 @@ describe("aula web", () => {
     let changed: ((file: string) => void) | undefined | null;
     const stop = new AbortController();
     const capabilities = Capabilities.create<
-      | EngineCapability
-      | TexCapability
+      | AssetsCapability
       | ClockCapability
       | FsCapability
-      | LogCapability
       | HostedFilesCapability
+      | RunStorageCapability
+      | LogCapability
       | SourceMapsCapability
+      | TexCapability
       | WatchCapability
-      | G2pCapability
-      | TaggerCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       sourceMaps: sourceMaps(),
       clock: {
         ...stillClock,
@@ -422,25 +424,24 @@ describe("aula web in fixtures", () => {
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
     const base = Capabilities.create<
-      EngineCapability | TexCapability | FsCapability | LogCapability | G2pCapability | TaggerCapability
+      AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       fs: testFs,
       log: lineLog(lines, lines),
     });
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        | EngineCapability
-        | TexCapability
+        | AssetsCapability
         | ClockCapability
         | HostedFilesCapability
+        | RunStorageCapability
         | SourceMapsCapability
+        | TexCapability
         | WatchCapability
-        | G2pCapability
-        | TaggerCapability
       >({
-        ...nodeEngine(),
+        ...tested,
         sourceMaps: sourceMaps(),
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
@@ -469,7 +470,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("each file of the site of fixtures has the same bytes on aula web, apart from the hosts of the pages", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const paths = (await fs.readdir(out(), { recursive: true }))
       .filter((file) => statSync(path.join(out(), file)).isFile())
       .map((file) => file.split(path.sep).join("/"));
@@ -502,7 +503,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("the list page and the page of each video are HTML, with their titles and Open Graph tags", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const index = await fetch(`${url}/`);
     expect(index.status).toBe(200);
     expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
@@ -537,7 +538,7 @@ describe("aula web in fixtures", () => {
   // The Markdown of a video (#1263) and `llms.txt`: the same bytes as `aula site` writes (the
   // test above compares each file), served as Markdown and plain text.
   test("the Markdown of a video and llms.txt are served as Markdown and plain text (#1263)", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const markdown = await fetch(`${url}/start-here/index.md`);
     expect(markdown.status).toBe(200);
     expect(markdown.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
@@ -550,7 +551,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("the site bundle is JSON with the workspace; each media file of its list is served, and no other file of the folder", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const response = await fetch(`${url}/${await bundleNameAt(url)}`);
     expect(response.headers.get("content-type")).toBe("application/json");
     const json: SiteBundleJson = JSON.parse(await response.text());
@@ -566,7 +567,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("the app pages of the site are the pages of its paths (`paths` of its bundle), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out(), await bundleFileIn(out())), "utf8"));
     const right = rightOf(json);
     const pages = [
@@ -598,7 +599,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("a path that is not a file of the site is 404: a name that is not a video, a missing asset, a missing file", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const others = [
       "/nothing/",
       "/nothing",
@@ -613,7 +614,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("each answer has the headers of cross-origin isolation (#933): the page is isolated on its first load", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const script = /<script type="module"[^>]*src="([^"]+)"/.exec(await (await fetch(`${url}/`)).text())?.[1];
     if (script == null) throw new Error("the list page has no module script");
     const bundleId = script.replace(/^\.\//, "").split("/").at(-2);
@@ -639,7 +640,7 @@ describe("aula web in fixtures", () => {
   });
 
   test("the server serves the weight file of the asset cache, and has no narration routes", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     // The CLI's npm package carries the build of the app (web/site/): no model file.
     expect(readdirSync(PAGE_ASSETS).filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
     const response = await fetch(`${url}${servedAt(AULA_VOICE_WEIGHTS)}`);
@@ -653,7 +654,7 @@ describe("aula web in fixtures", () => {
   // A bare video/article path, with no trailing slash, is the same page as with one, as a static
   // host serves it; a genuinely missing path is still 404.
   test("a video path without a trailing slash serves the same page as with one", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const video = await fetch(`${url}/start-here`);
     expect(video.status).toBe(200);
     expect(video.headers.get("content-type")).toBe("text/html; charset=utf-8");

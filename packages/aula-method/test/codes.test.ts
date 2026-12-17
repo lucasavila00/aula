@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show, videoRun } from "@beff/aula";
-import { stackFrames } from "aula-engine";
+import { g2p, stackFrames } from "aula-engine";
 
 import { paragraph, rules } from "../src/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -27,7 +27,7 @@ const theme: m.ThemePart = {
 };
 
 test("a paragraph with no mechanism has code method-no-mechanism", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -60,7 +60,7 @@ test("a paragraph with no mechanism has code method-no-mechanism", async () => {
 });
 
 test("a missing source path has code method-missing-source", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -97,7 +97,7 @@ test("a missing source path has code method-missing-source", async () => {
 });
 
 test("RULES.md tags each rule of the method with its code", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const text = readFileSync(new URL("../RULES.md", import.meta.url), "utf8");
   expect(rules.map((rule) => rule.id).filter((id) => !text.includes(`\`${id}\``))).toEqual([]);
 });

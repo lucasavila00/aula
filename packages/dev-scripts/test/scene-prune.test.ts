@@ -16,19 +16,19 @@ import { gzipSync } from "node:zlib";
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
+  estimateNarration,
+  g2p,
   KIND,
   LAYER,
-  SLOT,
-  type SceneInfo,
-  type SceneKey,
-  sceneInfo,
-  sceneLayers,
-  estimateNarration,
   narrationScript,
-  type EngineCapability,
+  type SceneInfo,
+  sceneInfo,
+  type SceneKey,
+  sceneLayers,
+  SLOT,
   type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -37,14 +37,15 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  ...tested,
   fs: { ...fs, existsSync, readFileSync, statSync },
 });
 
@@ -216,7 +217,7 @@ const folders = ["bank-funding-and-solvency", "image-scene"].map((name) => path.
 const mb = (bytes: number): string => (bytes / 1e6).toFixed(2);
 
 test("the fixture videos play the same from the pruned scene as from the full one", { timeout: 900_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(folders.length).toBe(2);
   const rows: string[] = [];
   for (const folder of folders) {

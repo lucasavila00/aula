@@ -14,7 +14,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import type { EngineCapability } from "aula-engine";
+import type { RunStorageCapability, AssetsCapability } from "aula-engine";
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
 import { aulaVoiceWeightFile, type FsCapability, hostedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
@@ -25,18 +25,22 @@ import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { fit } from "../src/residual.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { g2p } from "aula-engine";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const TEXT = "Every run of the model gives the same sound, with no noise and no sampling.";
 const RATE = 24_000;
 /** The samples of the fade at the outer end of each margin: 10 ms. */
 const FADE = RATE / 100;
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
-  getEngine: nodeEngine().getEngine,
+  ...tested,
 });
 
 /** The place of `inner` in `whole`: the lag where they are the same samples, or -1. */

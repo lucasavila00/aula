@@ -1,6 +1,7 @@
 // A chapter with a slow move: the warning of a rule of the clock appears in `aula check`, and the
 // page markup has no `.warnings` box (#612). Timing warnings are not reported through `aula web`.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -12,16 +13,19 @@ import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 
-import type { ClockCapability, LogCapability, NarratorCapability } from "../../src/capabilities.ts";
+import type { NarratorCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
 import { collectingLog, testFs } from "../fixtures/capabilities.ts";
 import { clock } from "../fixtures/rules.ts";
 import { check } from "../../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const theme = {
   ruleSet: [clock],
@@ -85,7 +89,7 @@ function fakeClock(): Narrator {
 
 describe("aula check timing warnings", () => {
   test("a rule of the clock warns in aula check; the page has no .warnings", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const markup = await fs.readFile(
       path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../aula-player/src/markup.ts"),
       "utf8",
@@ -97,16 +101,15 @@ describe("aula check timing warnings", () => {
     const work = workFolder.path;
     const checkOut: string[] = [];
     const capabilities = Capabilities.create<
-      | EngineCapability
+      | AssetsCapability
       | ClockCapability
       | FsCapability
+      | RunStorageCapability
       | LogCapability
       | NarratorCapability
       | TexCapability
-      | G2pCapability
-      | TaggerCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       clock: stillClock,
       fs: testFs,
       log: collectingLog(checkOut, checkOut),

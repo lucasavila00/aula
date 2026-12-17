@@ -8,10 +8,13 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { nodeEngine } from "@beff/aula/node";
-import type { EngineCapability } from "aula-engine";
+import type { RunStorageCapability, AssetsCapability } from "aula-engine";
 import { MUSIC_HOST, type StemFile } from "../src/music.ts";
 import { assetCache, type FsCapability } from "aula-voice/node";
 import { musicStemFiles } from "../src/node.ts";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: StemFile = {
@@ -21,8 +24,8 @@ const FILE: StemFile = {
   sha256: createHash("sha256").update(BYTES).digest("hex"),
 };
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: nodeEngine().getEngine,
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -87,8 +90,8 @@ test("a stem that cannot be moved in place is an error, and leaves no temporary 
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
   const cache = cacheFolder.path;
   // A disk where the last step of the write (the rename) fails.
-  const failing = Capabilities.create<EngineCapability | FsCapability>({
-    getEngine: capabilities.getEngine,
+  const failing = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+    ...capabilities,
     fs: { ...fs, existsSync, statSync, readFileSync, rename: () => Promise.reject(new Error("the disk is full")) },
   });
   const options = {

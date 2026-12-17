@@ -9,7 +9,7 @@
   "dependencies": {
     "aula-project": "workspace:*",
     "aula-engine": "workspace:*",
-    "@beff/diy": "^0.0.37",
+    "@beff/diy": "^0.0.38",
     "es-check": "^9.9.1",
     "esbuild-wasm": "^0.28.2",
     "phonon-tts": "0.8.5",

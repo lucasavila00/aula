@@ -1,6 +1,7 @@
 // The errors of the voice of a run (#934): a voice that is not in the table is `voice-unknown`
 // where it was given, and a file of the voice that cannot be had is `voice-download` at the
 // project's AulaVideo call, with the URL and the HTTP status.
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -11,16 +12,15 @@ import { Capabilities } from "@beff/diy";
 import { narrators } from "aula-voice/node";
 import {
   Lazy,
-  type LaziesCapability,
+  type RunStorageCapability,
   Problems,
-  type EngineCapability,
   type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type AssetsCapability,
+  memoryStorage,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
@@ -31,11 +31,14 @@ import { resolvedVideo } from "./test-inputs.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes/index.ts";
 
 test("--voice with a name that is not a voice is voice-unknown, and lists the voices", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(voiceOption(new Map())).toBeUndefined();
   expect(voiceOption(new Map([["--voice", "aula/aula"]]))).toBe("aula/aula");
   expect(() => voiceOption(new Map([["--voice", "nope"]]))).toThrow(Problems);
@@ -43,28 +46,28 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 });
 
 test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];
   const capabilities = Capabilities.create<
-    | EngineCapability
+    | AssetsCapability
     | ClockCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
     | TexCapability
-    | G2pCapability
-    | TaggerCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     fs: testFs,
     log: silentLog,
     narrator: narrators(
-      Capabilities.create<EngineCapability | FsCapability | G2pCapability | LaziesCapability | TaggerCapability>({
-        ...nodeEngine(),
-        lazies,
+      Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+        ...tested,
+        runStorage,
         fs: testFs,
       }),
       {

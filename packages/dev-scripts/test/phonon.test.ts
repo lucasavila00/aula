@@ -9,12 +9,13 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import {
+  g2p,
+  Lazy,
   narrationScript,
   stackFrames,
-  type EngineCapability,
-  type G2pCapability,
-  Lazy,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
 } from "aula-engine";
 import {
   AulaChapter,
@@ -39,11 +40,14 @@ import { TEST_DOWNLOAD, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "../assets
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+/** The engine of the tests. */
+const engine = await g2p(await nodeEngine());
+
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the models, as the CLI gives them. */
@@ -86,7 +90,7 @@ test(
   "the runtime speaks a sentence of CHUNK_WORDS of the longest words in one piece",
   { timeout: 300_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const [weights, tokenizer, config, voice] = await Promise.all([0, 1, 2, 3].map(file));
     if (!weights || !tokenizer || !config || !voice) throw new Error("a file is missing");
     const model = await runtime.Model.load(weights, tokenizer, config, "q8", "en", "default", [], "cpu");
@@ -102,11 +106,12 @@ test(
   "a cue of three sentences gets each word start within 120 ms of a forced aligner",
   { timeout: 600_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const words = LONG.split(" ");
     const sentences = [0, 19, 30];
-    const speech = await narrators({ ...capabilities, lazies }, options)
+    const speech = await narrators({ ...capabilities, runStorage }, options)
       .of(PHONON_TEST_VOICE, "en")
       .speak(words, { plain: words, sentences, sentencePause: 1 });
     expect(speech.words).toHaveLength(words.length);
@@ -119,14 +124,14 @@ test(
   "a cue gives the same samples in a new narrator, and its clock is the clock of its speech",
   { timeout: 600_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
-    await using lazies = Lazy.scope();
+    await using run = await videoRun(await nodeEngine());
+    await using runStorage = memoryStorage();
     const words = ["It", "runs.", "Then", "it", "stops."];
     const text = { plain: words, sentences: [0, 2], sentencePause: 1 };
-    const first = narrators({ ...capabilities, lazies }, options).of(PHONON_TEST_VOICE, "en");
+    const first = narrators({ ...capabilities, runStorage }, options).of(PHONON_TEST_VOICE, "en");
     const timing = await first.time(words, text);
     const speech = await first.speak(words, text);
-    const again = await narrators({ ...capabilities, lazies }, options)
+    const again = await narrators({ ...capabilities, runStorage }, options)
       .of(PHONON_TEST_VOICE, "en")
       .speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
@@ -148,8 +153,8 @@ test(
   "the script cue of a project gives the narrator its plain words and its sentences",
   { timeout: 600_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
-    await using lazies = Lazy.scope();
+    await using run = await videoRun(await nodeEngine());
+    await using runStorage = memoryStorage();
     const host = {
       frames: (made: Error) => stackFrames(engine, made),
       name: (name: string) => path.basename(name),
@@ -175,7 +180,7 @@ test(
     if (read.value == null) throw new Error("the chapter did not read");
     const cue = narrationScript(engine, project, [read.value])[1]?.[1];
     if (cue == null) throw new Error("the script has no paragraph");
-    const speech = await narrators({ ...capabilities, lazies }, options)
+    const speech = await narrators({ ...capabilities, runStorage }, options)
       .of(PHONON_TEST_VOICE, "en")
       .speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
@@ -211,8 +216,8 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
 // A reading has a say for every provider and phonemes for aula (#1132): the voices of aula speak
 // the phonemes, and the voices of Phonon the say.
 test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
-  await using lazies = Lazy.scope();
+  await using run = await videoRun(await nodeEngine());
+  await using runStorage = memoryStorage();
   const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
   const both = await cueOf(say`Felix runs.`, lexicon);
   const written = await cueOf(say`Felix runs.`, {});
@@ -221,7 +226,7 @@ test("each voice speaks the reading of the lexicon for its provider", { timeout:
   const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
     hash(
       (
-        await narrators({ ...capabilities, lazies }, options)
+        await narrators({ ...capabilities, runStorage }, options)
           .of(voice, "en")
           .speak(cue.words, cue)
       ).samples,
@@ -241,15 +246,13 @@ test(
   "the narrators of one worker speak Maeve, then Hugh, with one runtime and one model",
   { timeout: 600_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
-    await using lazies = Lazy.scope();
+    await using run = await videoRun(await nodeEngine());
+    await using runStorage = memoryStorage();
     const files = narratorParts(capabilities, options);
     let runtimes = 0;
     /** The reads of each file, by its path. */
     const reads = new Map<string, number>();
     const parts: NarratorParts = {
-      getEngine: files.getEngine,
-      getG2p: files.getG2p,
       aulaVoice: (language) => files.aulaVoice(language),
       file: (pinned) => {
         reads.set(pinned.sha256, (reads.get(pinned.sha256) ?? 0) + 1);
@@ -260,7 +263,7 @@ test(
         return files.phonon();
       },
     };
-    const worker = narratorsOf({ lazies }, parts);
+    const worker = narratorsOf({ ...tested, runStorage }, parts);
     const words = ["It", "runs."];
     const text = { plain: words, sentences: [0], sentencePause: 1 };
     const maeve = await worker.of(PHONON_TEST_VOICE, "en").speak(words, text);

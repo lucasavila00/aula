@@ -8,7 +8,7 @@ const loans = () => [kit.row("loans", 60.0, kit.ASSET)];
 const deposits = () => [kit.row("deposits", 45.0, kit.LIAB)];
 
 test("equity is derived", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const sheet = kit.BalanceSheet(loans(), deposits());
   expect(sheet.equity()).toBe(15.0);
   const [bottom, top] = sheet.span("equity");
@@ -17,7 +17,7 @@ test("equity is derived", async () => {
 });
 
 test("unbalanced columns are flagged", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const sheet = kit.BalanceSheet(loans(), deposits());
   // Stage only the deposits: the equity cap stays hidden.
   sheet.block("equity").setOpacity(0.0);
@@ -26,7 +26,7 @@ test("unbalanced columns are flagged", async () => {
 });
 
 test("to grows new rows", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const sheet = kit.BalanceSheet([], []);
   const anims = sheet.to({ assets: loans() });
   // loans, equity and shortfall
@@ -36,7 +36,7 @@ test("to grows new rows", async () => {
 });
 
 test("withdraw detaches", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const sheet = kit.BalanceSheet(loans(), deposits());
   const [gone, anims] = sheet.withdraw(["deposits"], { liabilities: [] }, [3.0, 0.0], []);
   expect(gone.submobjects.length).toBe(1);
@@ -46,7 +46,7 @@ test("withdraw detaches", async () => {
 });
 
 test("a wrong row or block name fails with the names", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const sheet = kit.BalanceSheet(loans(), deposits());
   expect(() => sheet.block("lons")).toThrow(/no block "lons"/);
   expect(() => sheet.span("lons")).toThrow(/no row "lons"/);

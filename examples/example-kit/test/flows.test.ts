@@ -4,7 +4,7 @@ import { kit } from "../index.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 test("stream reads its rate and opacity trackers", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const s = kit.Stream(
     [
       [0.0, 0.0],
@@ -34,7 +34,7 @@ test("stream reads its rate and opacity trackers", async () => {
 });
 
 test("rope follows", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const r = m.Rectangle({ width: 0.2, height: 0.2 }).moveTo([1.0, 0.0]);
   const line = kit.rope(
     () => [0.0, 0.0],

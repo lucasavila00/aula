@@ -5,7 +5,7 @@ import { kit } from "../index.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 test("three panels at most", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const [a, b, c] = [
     m.Rectangle({ width: 1.0, height: 1.0 }),
     m.Rectangle({ width: 2.0, height: 1.0 }),
@@ -18,7 +18,7 @@ test("three panels at most", async () => {
 });
 
 test("a sheet follows its recap panel", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const sheet = kit.BalanceSheet([kit.row("loans", 60, kit.ASSET)], [kit.row("deposits", 40, kit.LIAB)]);
   kit.placeRecap([sheet]);
   const loans = sheet.block("loans").submobjects[0];

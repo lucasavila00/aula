@@ -4,7 +4,8 @@
 // reads it only with `--video`). This entry point builds the capabilities once and runs one command.
 
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, watch } from "node:fs";
+import { existsSync, readFileSync, statSync, watch } from "node:fs";
+import * as fs from "node:fs/promises";
 import module from "node:module";
 import net from "node:net";
 import { Worker } from "node:worker_threads";
@@ -14,25 +15,24 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
 import type { LazyVideo } from "@beff/aula";
-import type { LaziesCapability } from "aula-engine";
+import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
+import type { FsCapability } from "aula-voice/node";
 import type { PoolCapability } from "aula-project";
 import type { RunCommandCapability } from "aula-project/node";
 
 import type {
-  ClockCapability,
   CueGroupCapability,
   CueTimesCapability,
   EnvCapability,
   FreeMemoryCapability,
   HostedFilesCapability,
   LoadUserModuleCapability,
-  LogCapability,
   MusicCapability,
   NarratorCapability,
   SourceMapsCapability,
   SpawnCapability,
   ThreadCapability,
-  TimerCapability,
   WatchCapability,
 } from "./capabilities.ts";
 import type { Args, CommandName } from "./args.ts";
@@ -55,7 +55,7 @@ const { LOW_PRIORITY, nodePool, POOL_WORKER, physicalCores, WORKER_MEMORY } = aw
 // responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
 // process that already runs at a lower priority keeps it.
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
-const { cachedText, hostedFileBytes, musicStemSamples, pooledNarrators } = await import("./aula-voice.ts");
+const { hostedFileBytes, hostedBytes, musicStemSamples, pooledNarrators } = await import("./aula-voice.ts");
 const { refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -90,35 +90,60 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, Lazy, planned } = await import("aula-engine");
-const { nodeCapabilities } = await import("./node-capabilities.ts");
+const { diagnosticsOf, engine: engineOf, Lazy, memoryStorage, planned } = await import("aula-engine");
+const { packagedFiles, requireTex } = await import("aula-engine/node");
 const { loadUserModule } = await import("./load-user.ts");
 const { sourceMaps } = await import("aula-video");
 
-// The lazies of this run: the engine, the module hooks of the user's code, and the files of
+// The values of this run: the engine, the module hooks of the user's code, and the files of
 // `aula web`. They close when the command ends, after the worker pool.
+await using runStorage = memoryStorage();
+// The local lazies of a command.
 await using lazies = Lazy.scope();
-const entryBag = Capabilities.create<LaziesCapability | LogCapability>({ lazies, log: output.log });
-const node = Capabilities.extend(entryBag, nodeCapabilities(entryBag));
+const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 // The narrators of each voice and the taggers have their files in the asset cache (`AULA_CACHE`,
 // or ~/.cache/aula/assets). The tagger of each language loads on its first use only.
 const cache = assetCache(process.env, os.homedir());
-const base = Capabilities.extend(
-  Capabilities.extend(node, cachedText(node, fetch, cache)),
-  Capabilities.create<
-    ClockCapability | EnvCapability | LoadUserModuleCapability | SourceMapsCapability | SpawnCapability
-  >({
-    loadUserModule: loadUserModule(node),
-    sourceMaps: sourceMaps(),
-    clock: {
-      now: () => performance.now(),
-      timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
-      pause: () => new Promise((done) => setImmediate(done)),
+const base = Capabilities.create<
+  | AssetsCapability
+  | ClockCapability
+  | EnvCapability
+  | FreeMemoryCapability
+  | FsCapability
+  | RunStorageCapability
+  | LoadUserModuleCapability
+  | LogCapability
+  | SourceMapsCapability
+  | SpawnCapability
+  | TexCapability
+  | ThreadCapability
+>({
+  runStorage,
+  log: output.log,
+  fs: nodeFs,
+  // aula's own files: its packages, and the hosted files (the taggers') in the asset cache.
+  assets: {
+    ...packagedFiles((url) => nodeFs.readFile(url)),
+    hosted: (file): Promise<Uint8Array> => hostedBytes(base, fetch, cache, file),
+  },
+  tex: { sync: requireTex },
+  loadUserModule: loadUserModule({ runStorage }),
+  sourceMaps: sourceMaps(),
+  clock: {
+    now: () => performance.now(),
+    wall: () => Date.now(),
+    timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
+    pause: () => new Promise((done) => setImmediate(done)),
+    after: (seconds, then) => {
+      const timeout = setTimeout(then, seconds * 1000);
+      return { [Symbol.dispose]: () => clearTimeout(timeout) };
     },
-    env: { variables: process.env, temp: os.tmpdir(), parallelism: sizedWorkers.size },
-    spawn,
-  }),
-);
+  },
+  env: { variables: process.env, temp: os.tmpdir(), parallelism: sizedWorkers.size },
+  spawn,
+  thread: (entry, options) => new Worker(entry, options),
+  freeMemory: () => os.freemem(),
+});
 
 const { printDiagnostics } = await import("./problems.ts");
 const { host, loadEntry } = await import("./video.ts");
@@ -128,23 +153,7 @@ const { checkOptions, noticeOption, rootOf, run, siteOptions, voiceOption, webOp
 // The worker pool of this process: up to one worker thread for each core, started by need, each
 // one only when the free memory holds it now.
 // The cues of the narration and the chapters of a render are its tasks. It closes when the command ends, also after an error (`await using`).
-await using workerPool = nodePool(
-  Capabilities.extend(
-    base,
-    Capabilities.create<FreeMemoryCapability | ThreadCapability | TimerCapability>({
-      thread: (entry, options) => new Worker(entry, options),
-      freeMemory: () => os.freemem(),
-      timer: (seconds, then) => {
-        const timeout = setTimeout(then, seconds * 1000);
-        return { [Symbol.dispose]: () => clearTimeout(timeout) };
-      },
-    }),
-  ),
-  base.env.parallelism,
-  POOL_WORKER,
-  sizedWorkers.cores,
-);
-const pool = Capabilities.create<PoolCapability>({ pool: workerPool });
+await using workerPool = nodePool(base, base.env.parallelism, POOL_WORKER, sizedWorkers.cores);
 // The narrators of each voice, one cue for each task of the pool. Each worker loads a voice on its
 // first cue of that voice.
 // The result of timing each cue, kept between runs of one aula install: in
@@ -154,16 +163,6 @@ const pool = Capabilities.create<PoolCapability>({ pool: workerPool });
 const here = fileURLToPath(import.meta.url);
 const install = here.indexOf(`${sep}node_modules${sep}`);
 const { cliVersion } = await import("./package.ts");
-const cueTimes = Capabilities.create<CueTimesCapability>({
-  cueTimes:
-    install < 0
-      ? timeEachCue
-      : keptCueTimes(
-          base,
-          join(here.slice(0, install), "node_modules", ".cache", "aula", "cues"),
-          await cliVersion(base, PACKAGE),
-        ),
-});
 // The downloads of the asset cache connect to one address of the host, in the order of the
 // system's resolver (which puts IPv4 first on a host with no global IPv6 address). Node's default
 // tries each address of the host for 250 ms (happy eyeballs), on a timer of this event loop: while
@@ -171,17 +170,28 @@ const cueTimes = Capabilities.create<CueTimesCapability>({
 // connection is made, and the download fails with ETIMEDOUT (the cold web caches of CI, where IPv6
 // is unreachable).
 net.setDefaultAutoSelectFamily(false);
-const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache);
-const capabilities = Capabilities.extend(
+const pooled = Capabilities.extend(
   base,
-  Capabilities.extend(
-    pool,
-    Capabilities.create<CueGroupCapability | MusicCapability | NarratorCapability>({
-      narrator,
-      cueGroup: () => narrator.group(),
-      music: (files) => musicStemSamples(base, fetch, cache, files),
-    }),
-  ),
+  Capabilities.create<CueTimesCapability | PoolCapability>({
+    pool: workerPool,
+    cueTimes:
+      install < 0
+        ? timeEachCue
+        : keptCueTimes(
+            base,
+            join(here.slice(0, install), "node_modules", ".cache", "aula", "cues"),
+            await cliVersion(base, PACKAGE),
+          ),
+  }),
+);
+const narrator = pooledNarrators(pooled, fetch, cache);
+const capabilities = Capabilities.extend(
+  pooled,
+  Capabilities.create<CueGroupCapability | MusicCapability | NarratorCapability>({
+    narrator,
+    cueGroup: () => narrator.group(),
+    music: (files) => musicStemSamples(base, fetch, cache, files),
+  }),
 );
 
 /** The commands that narrate (or time the narration): their first tasks are cues. */
@@ -340,9 +350,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   // `preview` takes its out folder first.
   const targets = command === "preview" ? args.positional.slice(1) : args.positional;
   const only =
-    command === "export"
-      ? null
-      : targetChapters(await capabilities.getEngine(), picked, targets, command === "preview");
+    command === "export" ? null : targetChapters(await engineOf(capabilities), picked, targets, command === "preview");
   const video = await lazies.async(() => resolveChapters(picked, only))();
   return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
@@ -358,7 +366,7 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Laz
   await using opened = await videoRun(capabilities);
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   const [picked] = planned(engine, () =>
     engine.engine.runVideos(
       {
@@ -381,7 +389,7 @@ try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
   // An error of a user module is at its line, from the working directory.
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   await printDiagnostics(capabilities, cwd, diagnosticsOf(engine, e, host(capabilities, engine, cwd)), (text) =>
     capabilities.log.err(text.trimEnd()),
   );

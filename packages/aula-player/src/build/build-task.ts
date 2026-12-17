@@ -8,18 +8,14 @@
 // modules at their URLs in the site. An error that no code handles goes to the handler of the pool worker, which
 // gives it to the page with its stack as the browser gives it.
 
-import type { Capabilities } from "@beff/diy";
-import {
-  type EngineCapability,
-  type G2pCapability,
-  type LaziesCapability,
-  type TaggerCapability,
-  type TexCapability,
-} from "aula-engine";
 import type { LoadFile } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
 import type { NarratorWorkers } from "../narrator/port.ts";
+
+import type { Capabilities } from "@beff/diy";
+import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
+import type { ClockCapability } from "aula-engine/capability";
 
 import { buildHost } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
@@ -45,7 +41,7 @@ export interface BuildStart {
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
 export function open(
-  capabilities: Capabilities<EngineCapability | G2pCapability | LaziesCapability | TaggerCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability>,
   start: BuildStart,
 ): Promise<void> {
   const { port, folder } = start;
@@ -62,7 +58,7 @@ export function open(
     const url = new URL(path, root).href;
     return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
   };
-  const host = buildHost({
+  const host = buildHost(capabilities, {
     post: (message: FromBuild, transfer: Transferable[]) => {
       port.postMessage(message, transfer);
     },
@@ -71,11 +67,6 @@ export function open(
     },
     load,
     musicStems,
-    now: () => performance.now(),
-    getEngine: capabilities.getEngine,
-    getG2p: capabilities.getG2p,
-    getTagger: capabilities.getTagger,
-    tex: capabilities.tex,
     narrator: start.narrator,
     voices: start.voices,
     workers: start.workers,

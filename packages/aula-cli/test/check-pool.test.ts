@@ -8,6 +8,7 @@
 // It gets aula-voice's files as the CLI does: from the asset cache, downloaded there on first use.
 // The real pool runs the model. `pnpm test` runs it with the narration tests.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,22 +19,9 @@ import { assetCache, CUE_TASK, timeEachCue } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { pooledNarrators } from "../src/aula-voice.ts";
-import type {
-  ClockCapability,
-  CueGroupCapability,
-  CueTimesCapability,
-  EnvCapability,
-  LogCapability,
-} from "../src/capabilities.ts";
+import type { CueGroupCapability, CueTimesCapability, EnvCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import {
-  type EngineCapability,
-  Lazy,
-  type LaziesCapability,
-  type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
-} from "aula-engine";
+import { Lazy, type RunStorageCapability, type TexCapability, type AssetsCapability, memoryStorage } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
@@ -41,6 +29,9 @@ import { fakePool, type Reply, testPool } from "./fixtures/test-pool.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 /** The line of `aula check` for the draft `wip` that it skips. */
 const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts to check it)";
@@ -50,8 +41,8 @@ const SERIES = path.join(ROOT, "fixtures/series");
 const VIDEOS = ["start-here", "next-steps", "wip"];
 const ASSETS = assetCache(process.env, os.homedir());
 
-const files = Capabilities.create<EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  ...tested,
   fs: testFs,
 });
 
@@ -65,16 +56,17 @@ async function checkOn(
 ): Promise<{ ok: boolean; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
-  const log = Capabilities.create<EngineCapability | LogCapability | TexCapability | G2pCapability | TaggerCapability>({
-    ...nodeEngine(),
+  const log = Capabilities.create<AssetsCapability | RunStorageCapability | LogCapability | TexCapability>({
+    ...tested,
     log: collectingLog(out, err),
   });
   await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const narrators = pooledNarrators(
     Capabilities.extend(
       Capabilities.extend(files, log),
-      Capabilities.create<CueTimesCapability | LaziesCapability | PoolCapability>({
-        lazies,
+      Capabilities.create<CueTimesCapability | RunStorageCapability | PoolCapability>({
+        runStorage,
         pool,
         cueTimes: timeEachCue,
       }),
@@ -85,15 +77,9 @@ async function checkOn(
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
     Capabilities.create<
-      | EngineCapability
-      | ClockCapability
-      | CueGroupCapability
-      | EnvCapability
-      | TexCapability
-      | G2pCapability
-      | TaggerCapability
+      AssetsCapability | ClockCapability | CueGroupCapability | EnvCapability | RunStorageCapability | TexCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       clock: stillClock,
       env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
       cueGroup: () => narrators.group(),
@@ -140,7 +126,7 @@ async function heldReaches(held: () => number, count: number): Promise<void> {
 }
 
 test("a series: every cue of every video is in the pool before any task ends", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const first = await oneVideo(VIDEOS[0] ?? "");
   const second = await oneVideo(VIDEOS[1] ?? "");
   const all = [...first.cues, ...second.cues].toSorted();
@@ -168,7 +154,7 @@ test("a series: every cue of every video is in the pool before any task ends", {
 });
 
 test("a series: a cue that fails fails only its video", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const first = await oneVideo(VIDEOS[0] ?? "");
   const second = await oneVideo(VIDEOS[1] ?? "");
   const failing = first.cues.find((cue) => !second.cues.includes(cue));
@@ -192,7 +178,7 @@ test(
   "a series on a real pool of 1 and of 4 workers: the same lines each time, and the same as each video",
   { timeout: 300_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const pool = testPool(4, () => undefined);
     const each: string[] = [];
     for (const video of VIDEOS) {

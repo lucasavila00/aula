@@ -1,4 +1,5 @@
 // The temporary folders of the commands: an error that stops a command removes its folder.
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -11,7 +12,7 @@ import type { PoolCapability } from "aula-project";
 import { fakePool, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
@@ -20,20 +21,21 @@ import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "../src/temp.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 test("an error in the scope of a temporary folder removes the folder", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using parent = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-"));
-  const capabilities = Capabilities.create<
-    EngineCapability | TexCapability | FsCapability | G2pCapability | TaggerCapability
-  >({
-    ...nodeEngine(),
+  const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+    ...tested,
     fs: testFs,
   });
   let made = "";
@@ -49,7 +51,7 @@ test("an error in the scope of a temporary folder removes the folder", async () 
 });
 
 test("a preview that a render error stops removes its work folder", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-preview-"));
   await using out = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-out-"));
   const chapter = AulaChapter({
@@ -70,18 +72,17 @@ test("a preview that a render error stops removes its work folder", async () => 
     }),
   );
   const capabilities = Capabilities.create<
-    | EngineCapability
-    | TexCapability
+    | AssetsCapability
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | NarratorCapability
     | PoolCapability
-    | G2pCapability
-    | TaggerCapability
+    | TexCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     env: { variables: {}, temp: temp.path, parallelism: 1 },
     fs: testFs,
@@ -104,7 +105,7 @@ test("a preview that a render error stops removes its work folder", async () => 
 });
 
 test("a project that does not load removes the folder of its loader", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using root = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-root-"));
   await fs.writeFile(path.join(root.path, "index.ts"), 'throw new Error("the project stopped");\n');
   await fs.writeFile(
@@ -114,9 +115,9 @@ test("a project that does not load removes the folder of its loader", async () =
   await fs.writeFile(path.join(root.path, "theme.ts"), "export default {};\n");
   const removed: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | TexCapability | FsCapability | LogCapability | G2pCapability | TaggerCapability
+    AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
   >({
-    ...nodeEngine(),
+    ...tested,
     fs: {
       ...testFs,
       rm: (folder, options) => {

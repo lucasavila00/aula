@@ -17,14 +17,14 @@ import { expect, test } from "vitest";
 
 import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
 import {
-  Lazy,
-  sceneInfo,
   estimateNarration,
+  g2p,
+  Lazy,
   narrationScript,
-  type EngineCapability,
+  sceneInfo,
   type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import {
   bundleWorkspace,
@@ -45,21 +45,24 @@ import type { LoadUserModuleCapability } from "../../aula-cli/src/capabilities.t
 import { inputsOf, writtenBundle } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 /** The engine as a capability. */
-const engineCapabilities = nodeEngine();
+const engineCapabilities = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
 const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | G2pCapability | LoadUserModuleCapability | TaggerCapability | TexCapability
+  AssetsCapability | FsCapability | RunStorageCapability | LoadUserModuleCapability | TexCapability
 >({
-  ...nodeEngine(),
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: loadUserModule(nodeEngine()),
+  loadUserModule: loadUserModule(await nodeEngine()),
 });
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -68,7 +71,7 @@ test(
   "the web app's load and the host of Node draw the same scenes with the kit's logo",
   { timeout: 120_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     // The host of Node.
     const series = await loadEntry(capabilities, ROOT, path.join(ROOT, FIXTURES));
     const listed = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
@@ -139,8 +142,8 @@ test(
       bundled.right.bundle,
       web,
       await writtenBundle(
-        Capabilities.create<EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability>({
-          ...nodeEngine(),
+        Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+          ...tested,
           fs: { ...fs, existsSync, statSync, readFileSync },
         }),
         modules,

@@ -4,11 +4,10 @@
 // the waits of the drawing into the audio and writes it. It is the narration of `aula web`: each
 // cue is spoken alone, and `joinChapter` places it.
 
+import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 import { type NarratedChapter, type Narrator, narrateScript } from "aula-voice";
 import type { EngineClient, ScriptCue } from "aula-engine";
-
-import type { LogCapability } from "./capabilities.ts";
 
 /** Narrates the script `chapters` with `narrator`: the audio and the narration of each chapter. */
 export function narrate(

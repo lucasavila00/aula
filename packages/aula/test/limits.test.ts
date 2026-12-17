@@ -15,12 +15,12 @@ import {
   videoRun,
 } from "../src/index.ts";
 import type { TimelineItem } from "../src/index.ts";
-import { chapterNarration, narrationScript } from "aula-engine";
+import { chapterNarration, g2p, narrationScript } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: m.ThemePart = {
   picture: {
@@ -101,7 +101,7 @@ const GROUP_FIX =
   "add the objects to one group as a flat list; do not put the group in a new group at each step of a loop";
 
 test("a group nested 500 levels deep draws, and one more level is an error at the call", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await firstError(() => moving((s) => s.play(m.FadeIn(chain(500)))), 1)).toBeUndefined();
   let line = 0;
   const made = await firstError(() => {
@@ -140,7 +140,7 @@ function nested(levels: number): m.Animation {
 }
 
 test("animations nested 100 levels deep play, and one more level is an error at the call", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await firstError(() => moving((s) => s.play(nested(100))), 1)).toBeUndefined();
   let line = 0;
   const found = await firstError(
@@ -163,7 +163,7 @@ test("animations nested 100 levels deep play, and one more level is an error at 
 const points = (count: number): m.Point[] => Array.from({ length: count }, (_, i) => [-6 + (12 * i) / count, 0]);
 
 test("a path of 100 000 curves draws, and one more curve is an error at the call", { timeout: 120_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(
     await firstError(() => moving((s) => s.add(m.VMobject().setPointsAsCorners(points(100_001)))), 1),
   ).toBeUndefined();
@@ -190,7 +190,7 @@ test(
   "a move that shows 20 000 shapes draws, and one more shape is an error at the play",
   { timeout: 120_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(await firstError(() => moving((s) => s.play(m.FadeIn(m.VGroup(...grid(20_000))))), 1)).toBeUndefined();
     let line = 0;
     const found = await firstError(
@@ -211,7 +211,7 @@ test(
 );
 
 test("a recording over 1 GiB is an error at the play that goes over", { timeout: 300_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   let line = 0;
   // A curve of 25 000 points that an updater turns on each frame for 20 s: the recording keeps
   // one outline for each frame, over 1 GiB.

@@ -1,12 +1,13 @@
 // The sampler of a scene: `using` frees it at the end of the scope, also after an error.
-import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
-import { OP, sceneInfo, type FrameCommands, type SceneSampler } from "aula-engine";
-import { compileSampler } from "aula-engine/capability";
+import { OP, sampler as samplerOf, sceneInfo, type FrameCommands, type SceneSampler, memoryStorage } from "aula-engine";
 import { nodeEngine } from "../src/node.ts";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 interface Fill {
   id: number;
@@ -66,11 +67,13 @@ function fills(frame: FrameCommands): Fill[] {
 }
 
 test("an error in the scope of a sampler frees the sampler", async () => {
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
-  const module = await compileSampler((url) => readFile(url));
+  // A module of its own: the use after the free below stops the module.
+  await using runStorage = memoryStorage();
+  const module = await samplerOf({ ...tested, runStorage });
   let kept: SceneSampler | undefined | null;
   const sample = (): void => {
     using sampler = module.load(run.scene);
@@ -84,7 +87,7 @@ test("an error in the scope of a sampler frees the sampler", async () => {
 });
 
 test("a slide frame splits in two: its picture scaled into the top, its text in a solid band (#1262, #1311)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const picture = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: "#FF0000" })), { runTime: 1 });
   }, {});
@@ -93,7 +96,7 @@ test("a slide frame splits in two: its picture scaled into the top, its text in 
     s.add(m.Text("Hello", { color: m.WHITE }));
     s.wait(0.1);
   }, {});
-  const module = await compileSampler((url) => readFile(url));
+  const module = await samplerOf(await nodeEngine());
   using pic = module.load(picture.scene);
   using words = module.load(text.scene);
   const info = sceneInfo(picture.scene);

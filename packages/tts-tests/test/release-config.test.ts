@@ -9,7 +9,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import type { EngineCapability } from "aula-engine";
+import type { RunStorageCapability, AssetsCapability } from "aula-engine";
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE } from "aula-voice";
 import { type FsCapability, hostedFiles } from "aula-voice/node";
 import { expect, test } from "vitest";
@@ -19,13 +19,17 @@ import { randomWeights } from "../src/fixtures.ts";
 import { load } from "../src/narrator.ts";
 import { releaseFile } from "../src/release-files.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { g2p } from "aula-engine";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
-  getEngine: nodeEngine().getEngine,
+  ...tested,
 });
 
 /** The pinned release's config.json, from the asset cache. Its SHA-256 is the pinned one. */

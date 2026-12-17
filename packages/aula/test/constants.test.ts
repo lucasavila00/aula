@@ -3,11 +3,11 @@
 import { expect, test } from "vitest";
 
 import * as E from "../src/engine.ts";
-import { FPS } from "aula-engine";
+import { FPS, g2p } from "aula-engine";
 import { nodeEngine } from "../src/node.ts";
 
 test("the constants are the engine's", async () => {
-  const { engine } = await nodeEngine().getEngine();
+  const { engine } = await g2p(await nodeEngine());
   const c = engine.constants();
   expect({
     origin: E.ORIGIN,

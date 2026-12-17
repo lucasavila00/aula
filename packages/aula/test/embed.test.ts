@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { fileAsset, type Host, stackFrames } from "aula-engine";
+import { fileAsset, g2p, type Host, stackFrames } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -24,7 +24,7 @@ import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {
@@ -89,7 +89,7 @@ async function diagnostics(timeline: () => TimelineItem[]): Promise<string[]> {
 }
 
 test("a clip after a say is read with its length, and a sound with a picture or alone is read", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(
     await diagnostics(() => [
       paragraph({}, {}),
@@ -102,7 +102,7 @@ test("a clip after a say is read with its length, and a sound with a picture or 
 });
 
 test("a file that is missing, or that is not a clip, is an error at the embed line", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
       "error 71: embed: no file "clips/missing.mp4"",
@@ -126,7 +126,7 @@ test("a file that is missing, or that is not a clip, is an error at the embed li
 });
 
 test("an embed with no say before it, or a second embed after one say, is an error", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`]))
     .toMatchInlineSnapshot(`
       [

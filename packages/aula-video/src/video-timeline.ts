@@ -7,6 +7,7 @@
 // the run. No sound is made and no other voice runs. The engine joins what the runs give
 // (`video-check`) and writes its texts.
 
+import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
@@ -25,6 +26,9 @@ import {
   type UnclearWord,
   type Diagnostic,
   planned,
+  tagger,
+  type AssetsCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import type { Narrators } from "aula-voice";
 import { checkTimed, type Clocked, clockPredicted, narrationAt, type Pause } from "./check.ts";
@@ -114,7 +118,7 @@ function clockRuns(
  * The counts are those of the chapters of the targets. Throws Problems for a wrong target. The cues
  * go to the narrator during the order pass, which calls `pause` before each chapter. */
 export async function videoTimeline(
-  getTagger: (language: NarrationLanguage) => Promise<EngineClient>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   engine: EngineClient,
   narrators: Narrators,
   project: ResolvedVideo,
@@ -143,7 +147,7 @@ export async function videoTimeline(
   );
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
   // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
-  if (timed != null) await getTagger(project.language);
+  if (timed != null) await tagger(capabilities, project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
@@ -196,7 +200,7 @@ export async function videoTimeline(
  * `aula check` prints it, and every command that builds output (`site`, `export`) runs it first
  * and stops on an error (ADR 10). */
 export function checkModel(
-  getTagger: (language: NarrationLanguage) => Promise<EngineClient>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   engine: EngineClient,
   narrators: Narrators,
   project: ResolvedVideo,
@@ -205,5 +209,5 @@ export function checkModel(
   pause: Pause,
   parts: readonly Diagnostic[],
 ): Promise<VideoTimeline> {
-  return videoTimeline(getTagger, engine, narrators, project, host, given, pause, parts, project.warningsAreErrors);
+  return videoTimeline(capabilities, engine, narrators, project, host, given, pause, parts, project.warningsAreErrors);
 }

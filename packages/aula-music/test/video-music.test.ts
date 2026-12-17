@@ -1,6 +1,6 @@
 import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula";
-import { type Host } from "aula-engine";
+import { g2p, type Host } from "aula-engine";
 import { bedName, pickBed } from "../src/music.ts";
 import { beforeAll, expect, test } from "vitest";
 
@@ -9,7 +9,7 @@ import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 beforeAll(async () => {});
 
@@ -48,7 +48,7 @@ const video = (id: string, title: SayTimelineItem, music: false | { seed: string
   );
 
 test("the series hook of each rule runs one time with the facts of every video", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const seen: VideoFacts[][] = [];
   const rule = keeping(seen);
   const videos = await Promise.all([
@@ -72,7 +72,7 @@ test("the series hook of each rule runs one time with the facts of every video",
 });
 
 test("videos with no rule give no finding", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const videos = await Promise.all([video("a", say`a`, { seed: "same" }), video("b", say`b`, { seed: "same" })]);
   expect(seriesChecks(engine, videos, host)).toEqual([]);
 });

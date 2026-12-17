@@ -8,11 +8,9 @@
 //   `[Symbol.dispose]`, last made first. It waits for a pending `make` first. After that, a call
 //   throws.
 //
-// Each entry opens one scope and puts it in its bag as `lazies` (`LaziesCapability`). A function
-// that makes a lazy of the entry's lifetime takes it from the bag. A scope of a shorter lifetime
-// is a local scope of its owner: a helper gets the lazy, not the scope.
-
-import type { Capability } from "@beff/diy";
+// A scope is local: its owner opens it for values of a shorter lifetime than the run, and a helper
+// gets the lazy, not the scope. It is never in a bag: the values of the run are in `runStorage`
+// (run-storage.ts).
 
 /** The lazies of one scope. Close it with `await using`. */
 export interface LazyScope extends AsyncDisposable {
@@ -23,9 +21,6 @@ export interface LazyScope extends AsyncDisposable {
   /** One value, made on the first call. */
   sync<T>(make: () => T): () => T;
 }
-
-/** The scope of the entry, in its bag. */
-export type LaziesCapability = Capability<"lazies", LazyScope>;
 
 type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
 
@@ -137,7 +132,7 @@ function scope(): LazyScope {
  *
  * ```ts
  * await using lazies = Lazy.scope();
- * const getEngine = lazies.async(async () => engineClient(await getEngineModules()));
+ * const getPage = lazies.async(() => loadPage());
  * ```
  */
 export const Lazy = {

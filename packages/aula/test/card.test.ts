@@ -18,7 +18,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, narrationScript } from "aula-engine";
+import { estimateNarration, g2p, narrationScript } from "aula-engine";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "../src/card.ts";
 import { theme } from "../src/theme.ts";
@@ -26,13 +26,13 @@ import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 /** The heading of #333: 28 characters. */
 const LONG = say`A buffer for each column set`;
 
 test("the card and the docked heading are where the engine put them", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const big = chapterCard("A bank in two columns", "01 / 01", theme);
   expect(big.submobjects[0]?.getY()).toBeCloseTo(0.2, 9);
   expect(big.submobjects[1]?.getY()).toBeCloseTo(0.967, 2);
@@ -106,7 +106,7 @@ async function frames(played: Card): Promise<Seen[]> {
 }
 
 test("the number keeps its gap on each frame while a long heading docks", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const seen = await frames(card);
   // The frames of the dock, where the number fades in.
   const docking = seen.filter((f) => f.opacity < 0.999);
@@ -138,7 +138,7 @@ const before: Card = (s: m.Scene, heading: Heading) => {
 };
 
 test("the test sees a number that fades in at its docked place (the card before #333)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const gaps = (await frames(before)).map((f) => f.gap);
   expect(Math.min(...gaps)).toBeLessThan(NUMBER_GAP - 0.05);
 });

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { Problems, type EngineCapability, type G2pCapability, type TaggerCapability } from "aula-engine";
+import { Problems, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { attempt } from "aula-project";
 import { declaredRoot } from "aula-project/node";
 
@@ -23,10 +23,13 @@ import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.extend(
-  Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-    ...nodeEngine(),
+  Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+    ...tested,
     fs: testFs,
   }),
   userCode(),
@@ -41,21 +44,21 @@ async function refused(folder: string) {
 }
 
 test("the root is the current folder, or the folder of --root from it", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(rootOf("/work/fixtures", parseArgs("check", []))).toBe("/work/fixtures");
   expect(rootOf("/work", parseArgs("check", ["--root", "fixtures"]))).toBe("/work/fixtures");
   expect(rootOf("/work", parseArgs("preview", ["out", "--root", "/abs"]))).toBe("/abs");
 });
 
 test("a video folder under a root is no-aula-json: no search of the parent folders", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await expect(loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures/first-video"))).rejects.toMatchObject({
     diagnostics: [{ code: "no-aula-json", message: "no aula.json in fixtures/first-video" }],
   });
 });
 
 test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-no-root-"));
   await writeFile(path.join(temp.path, "index.ts"), "export default 1;\n");
   await expect(loadEntry(capabilities, temp.path, temp.path)).rejects.toMatchObject({
@@ -70,7 +73,7 @@ test("a folder with no aula.json is no-aula-json, with the aula.json to create",
 });
 
 test("the pt-BR and es roots pass, and a language other than en, pt-BR and es is bad-aula-json naming aula.json", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   // The declared pt-BR (#1429) and es (#1418) roots themselves pass.
   for (const folder of ["fixtures/language-pt-br", "fixtures/language-es"]) {
     expect((await declaredRoot(capabilities, ROOT, path.join(ROOT, folder)))?.folder).toBe(path.join(ROOT, folder));
@@ -101,7 +104,7 @@ test("the pt-BR and es roots pass, and a language other than en, pt-BR and es is
 });
 
 test("a malformed aula.json stops the command with bad-aula-json", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-"));
   const base = temp.path;
   await writeFile(

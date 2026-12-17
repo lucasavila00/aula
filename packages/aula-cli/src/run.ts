@@ -1,6 +1,7 @@
 // The options of each command from its parsed arguments (args.ts), and the dispatch to the
 // commands of one video.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
@@ -9,22 +10,16 @@ import type { ResolvedVideo, Voice } from "@beff/aula";
 import {
   wrongArgument,
   type CaptionsMode,
-  type EngineCapability,
   type EngineClient,
-  type TaggerCapability,
   type TexCapability,
   type VideoFormat,
+  type AssetsCapability,
+  type RunStorageCapability,
+  engine as engineOf,
 } from "aula-engine";
 import type { PoolCapability } from "aula-project";
 import { voiceArgument } from "aula-voice";
-import type {
-  ClockCapability,
-  EnvCapability,
-  MusicCapability,
-  NarratorCapability,
-  LogCapability,
-  SpawnCapability,
-} from "./capabilities.ts";
+import type { EnvCapability, MusicCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";
@@ -127,16 +122,16 @@ export function noticeOption(values: ReadonlyMap<string, number | string>): stri
  * working directory of the command line: paths are relative to it. `folder` is the root. */
 export async function run(
   capabilities: Capabilities<
+    | AssetsCapability
     | ClockCapability
-    | EngineCapability
     | EnvCapability
     | FsCapability
+    | RunStorageCapability
+    | LogCapability
     | MusicCapability
     | NarratorCapability
-    | LogCapability
     | PoolCapability
     | SpawnCapability
-    | TaggerCapability
     | TexCapability
   >,
   cwd: string,
@@ -162,7 +157,7 @@ export async function run(
       );
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
-      const format = exportFormat(await capabilities.getEngine(), values);
+      const format = exportFormat(await engineOf(capabilities), values);
       return commands.exportVideo(capabilities, cwd, folder, project, file, format, captionsMode(values));
     }
     case "timeline":

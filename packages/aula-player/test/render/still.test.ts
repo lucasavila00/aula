@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 
 import {
@@ -14,8 +13,16 @@ import {
   show,
   videoRun,
 } from "@beff/aula";
-import { fileAsset, stackFrames, type Host, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
-import { compileSampler } from "aula-engine/capability";
+import {
+  estimateNarration,
+  fileAsset,
+  g2p,
+  type Host,
+  narrationScript,
+  sceneInfo,
+  stackFrames,
+  sampler,
+} from "aula-engine";
 import { slideTextScene } from "aula-site";
 import { expect, test } from "vitest";
 
@@ -24,8 +31,11 @@ import { paintStills, STILL_SIZE, type StillSurface } from "../../src/render/sti
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(tested);
 
 /** A path that records its calls, as in paint.test.ts. */
 class Path implements PathLike {
@@ -139,18 +149,12 @@ function cssRgb(hex: string): string {
 }
 
 test("paintStills paints each frame of a scene on its canvas, a frame two times one time, and a frame past the end as the last (#1265)", async () => {
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
   const { made, painted, closed } = surface();
-  const blobs = await paintStills(
-    await compileSampler((url) => readFile(url)),
-    run.scene,
-    [0, 0, 9999],
-    STILL_SIZE,
-    made,
-  );
+  const blobs = await paintStills(await sampler(tested), run.scene, [0, 0, 9999], STILL_SIZE, made);
   expect(blobs).toHaveLength(3);
   const [first, again, past] = blobs;
   expect(first?.type).toBe("image/png");
@@ -165,7 +169,7 @@ test("paintStills paints each frame of a scene on its canvas, a frame two times 
 });
 
 test("a still has no docked heading: the title and its chapter number do not paint, and the picture of the paragraph does (#1284)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank in two columns`,
@@ -197,13 +201,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");
   const { made } = surface();
-  const blobs = await paintStills(
-    await compileSampler((url) => readFile(url)),
-    scene,
-    [sceneInfo(scene).frames - 1],
-    STILL_SIZE,
-    made,
-  );
+  const blobs = await paintStills(await sampler(tested), scene, [sceneInfo(scene).frames - 1], STILL_SIZE, made);
   const text = await blobs[0]?.text();
   // No docked heading (the title, in the docked colour) and no chapter number (in the accent).
   expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
@@ -248,16 +246,10 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
 }
 
 test("a still of a video with a notice paints the notice, in the docked colour, with the picture of the paragraph (#1344)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const scene = await dotScene(true);
   const { made } = surface();
-  const blobs = await paintStills(
-    await compileSampler((url) => readFile(url)),
-    scene,
-    [sceneInfo(scene).frames - 1],
-    STILL_SIZE,
-    made,
-  );
+  const blobs = await paintStills(await sampler(tested), scene, [sceneInfo(scene).frames - 1], STILL_SIZE, made);
   const text = await blobs[0]?.text();
   // Without the chrome, a still has no docked heading ("a still has no docked heading"
   // above): the fills in the docked colour are the notice, which every frame draws.
@@ -266,9 +258,9 @@ test("a still of a video with a notice paints the notice, in the docked colour, 
 });
 
 test("a paragraph slide of a video with a notice paints the notice with its picture, before the band (#1344)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const scene = await dotScene(true);
-  const module = await compileSampler((url) => readFile(url));
+  const module = await sampler(tested);
   using pic = module.load(scene);
   using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
   const { made } = surface();
@@ -303,7 +295,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
 });
 
 test("a slide paints its paragraph's text in a solid band in the same frame as its picture, with no chrome and no shadow (#1262, #1311)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank in two columns`,
@@ -333,7 +325,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   });
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");
-  const module = await compileSampler((url) => readFile(url));
+  const module = await sampler(tested);
   using pic = module.load(scene);
   using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
   const { made } = surface();
@@ -370,14 +362,12 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
 });
 
 test("a still whose picture does not decode fails with the decode message, instead of a PNG without the picture (#1326)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { good, bad } = await photoScenes();
   const { made } = surface();
   // The good scene paints its picture (the fake bitmap), so the corruption is the cause.
   const last = sceneInfo(good).frames - 1;
-  const goodBlobs = await paintStills(await compileSampler((url) => readFile(url)), good, [last], STILL_SIZE, made);
+  const goodBlobs = await paintStills(await sampler(tested), good, [last], STILL_SIZE, made);
   expect(await goodBlobs[0]?.text()).toContain("picture bitmap");
-  await expect(
-    paintStills(await compileSampler((url) => readFile(url)), bad, [last], STILL_SIZE, made),
-  ).rejects.toThrow(/^picture 0: PNG:/);
+  await expect(paintStills(await sampler(tested), bad, [last], STILL_SIZE, made)).rejects.toThrow(/^picture 0: PNG:/);
 });

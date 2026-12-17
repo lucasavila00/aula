@@ -2,44 +2,35 @@
 // test ends, with its workers as threads of this process; and a pool of fake workers that answer
 // each task at once.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { createPool, type Pool, type TaskRequest, type Transport, type WorkerListener } from "aula-project";
 import { onTestFinished } from "vitest";
-import type { EngineCapability, EngineModulesCapability } from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
-import { readFile } from "node:fs/promises";
+import type { AssetsCapability, RunStorageCapability } from "aula-engine";
 
-import type {
-  FreeMemoryCapability,
-  LogCapability,
-  Pictures,
-  ThreadCapability,
-  TimerCapability,
-} from "../../src/capabilities.ts";
+import type { FreeMemoryCapability, Pictures, ThreadCapability } from "../../src/capabilities.ts";
 import { silentLog } from "./capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../src/pool-node.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { stillClock } from "./clock.ts";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 /** A pool of `size` workers that closes at the end of the test. The lines of the workers' output
  * go to `err`. */
 export function testPool(size: number, err: (line: string) => void): Pool {
   const capabilities = Capabilities.create<
-    | EngineModulesCapability
-    | EngineCapability
-    | FreeMemoryCapability
-    | LogCapability
-    | ThreadCapability
-    | TimerCapability
+    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >({
-    getEngineModules: () => compileEngine((url) => readFile(url)),
-    getEngine: nodeEngine().getEngine,
+    ...tested,
     log: { ...silentLog, err },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
-    timer: () => ({ [Symbol.dispose]: () => undefined }),
+    clock: stillClock,
   });
   const pool = nodePool(capabilities, size, POOL_WORKER, undefined);
   onTestFinished(() => pool.close());

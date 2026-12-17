@@ -19,12 +19,13 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import {
+  g2p,
+  Lazy,
   narrationScript,
   words as wordsOf,
-  type EngineCapability,
-  type G2pCapability,
-  Lazy,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
 } from "aula-engine";
 import { resolveChapters, recommendedVoice, resolveVideos, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
@@ -36,13 +37,16 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { host, inputsOf, loadEntry } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */
@@ -60,9 +64,10 @@ const clockOf = (speech: Speech): Timing => ({
 });
 
 test("the clock of each cue of fixtures/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using lazies = Lazy.scope();
-  const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
+  await using runStorage = memoryStorage();
+  const narrator = aulaVoice({ ...capabilities, runStorage }, options, "en");
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const found = await Promise.all(
@@ -109,7 +114,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
       text: "¿Por qué el backend tarda 50 ms en responder? ¡La lluvia cae sobre el cerro!",
     },
   ]) {
-    const localNarrator = aulaVoice({ ...capabilities, lazies }, options, language);
+    const localNarrator = aulaVoice({ ...capabilities, runStorage }, options, language);
     const words = wordsOf(engine, text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const timing = await localNarrator.time(words, cue);

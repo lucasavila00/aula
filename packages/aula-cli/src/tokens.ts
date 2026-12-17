@@ -4,14 +4,14 @@
 
 import type { Lexicon, NarrationLanguage } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
-import type { TokenBatch, EngineCapability, G2pCapability } from "aula-engine";
+import type { TokenBatch, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { textTokens } from "aula-voice/node";
 import { isNarrationLanguage, NARRATION_LANGUAGES, wrongArgument } from "aula-engine";
 
 /** The token ids of each model run of a text in `language`, with the video lexicon `lexicon`
  * (an empty one for the training data): the G2P of the language, then Kokoro's token table. */
 export function tokensFor(
-  capabilities: Capabilities<EngineCapability | G2pCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
   lexicon: Lexicon,
 ): (text: string) => Promise<TokenBatch[]> {

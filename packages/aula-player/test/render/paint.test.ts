@@ -1,7 +1,5 @@
-import { readFile } from "node:fs/promises";
 import { m, renderScene, videoRun } from "@beff/aula";
-import { type FrameCommands, OP, type SceneInfo, sceneInfo } from "aula-engine";
-import { compileSampler } from "aula-engine/capability";
+import { type FrameCommands, OP, type SceneInfo, sceneInfo, sampler as samplerOf } from "aula-engine";
 import { expect, test } from "vitest";
 
 import {
@@ -13,6 +11,9 @@ import {
   type Tools,
 } from "../../src/render/paint.ts";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 /** A path that records its calls. */
 class Path implements PathLike {
@@ -53,11 +54,11 @@ function context() {
 }
 
 test("the painter clears the frame, then strokes a circle that fades in, and keeps its path", async () => {
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
-  using sampler = (await compileSampler((url) => readFile(url))).load(run.scene);
+  using sampler = (await samplerOf(tested)).load(run.scene);
   const info = sceneInfo(run.scene);
   const scene: PaintedScene<Path, string> = { info, paths: new Map(), textures: [] };
   const fit = fitOf(info.width, info.height, 1280, 720);
@@ -98,8 +99,8 @@ function pictureFrame(transform: number[], opacity: number): FrameCommands {
 }
 
 test("a picture draws the level at its size, or blends the two levels around it, as the export picks them", async () => {
-  await using run = await videoRun(nodeEngine());
-  const module = await compileSampler((url) => readFile(url));
+  await using run = await videoRun(await nodeEngine());
+  const module = await samplerOf(tested);
   const info: SceneInfo = {
     width: 854,
     height: 480,

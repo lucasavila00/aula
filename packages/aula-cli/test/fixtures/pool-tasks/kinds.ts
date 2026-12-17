@@ -1,23 +1,21 @@
 // Test tasks of the worker pool (pool-node.test.ts): tasks with results that do not depend on the
 // worker: typed arrays, an error, a task that puts a task on the pool, and the priority of the worker.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import os from "node:os";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { AulaError, type EngineCapability, type EngineModulesCapability } from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
+import { AulaError, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { taskRef } from "aula-project";
-import { readFile } from "node:fs/promises";
 
-import type {
-  FreeMemoryCapability,
-  LogCapability,
-  ThreadCapability,
-  TimerCapability,
-} from "../../../src/capabilities.ts";
+import type { FreeMemoryCapability, ThreadCapability } from "../../../src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../../src/pool-node.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { stillClock } from "../clock.ts";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 /** A signal of `n` samples, and its sum: the same on any worker. */
 export function signal(
@@ -43,19 +41,13 @@ export function fail(_worker: unknown, message: string): Promise<never> {
 /** Puts a task on a new pool, as a task must not: the code of the error. */
 export async function nested(): Promise<string> {
   const capabilities = Capabilities.create<
-    | EngineModulesCapability
-    | EngineCapability
-    | FreeMemoryCapability
-    | LogCapability
-    | ThreadCapability
-    | TimerCapability
+    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >({
-    getEngineModules: () => compileEngine((url) => readFile(url)),
-    getEngine: nodeEngine().getEngine,
+    ...tested,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
-    timer: () => ({ [Symbol.dispose]: () => undefined }),
+    clock: stillClock,
   });
   await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   try {

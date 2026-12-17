@@ -1,6 +1,8 @@
 // The lines of a download (aula-voice.ts): one `Downloading …` line, and no retry (#1530). A
 // failed download is the error that names the file and its URL. The fake fetch answers at once:
 // no network.
+import { g2p } from "aula-engine";
+import type { LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -10,7 +12,6 @@ import { Capabilities } from "@beff/diy";
 import { MUSIC_HOST, type StemFile } from "aula-music";
 import { expect, test } from "vitest";
 
-import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { hostedFileBytes } from "../src/aula-voice.ts";
@@ -24,12 +25,12 @@ const STEM: StemFile = {
   bytes: BYTES.length,
   sha256: createHash("sha256").update(BYTES).digest("hex"),
 };
-const [FILE] = (await nodeEngine().getEngine()).site.hostedFiles([STEM]);
+const [FILE] = (await g2p(await nodeEngine())).site.hostedFiles([STEM]);
 if (FILE == null) throw new Error("no hosted file");
 const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${STEM.sha256}/pulse-0.wav`;
 
 test("an HTTP 404 logs the start line, asks once, and fails with the file and its URL", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];
   const capabilities = Capabilities.create<FsCapability | LogCapability>({
@@ -49,7 +50,7 @@ test("an HTTP 404 logs the start line, asks once, and fails with the file and it
 });
 
 test("a download that succeeds logs only the start line", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];
   const capabilities = Capabilities.create<FsCapability | LogCapability>({

@@ -42,7 +42,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import type { EngineCapability } from "aula-engine";
+import type { RunStorageCapability, AssetsCapability } from "aula-engine";
 import {
   AULA_VOICE_FILES,
   AULA_VOICE_FILES_ES,
@@ -66,9 +66,13 @@ import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { g2p } from "aula-engine";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
  * longer than one model call. */
@@ -187,9 +191,9 @@ function sentenceStarts(words: readonly string[]): number[] {
   return words.flatMap((_, i) => (i === 0 || /[.?!]$/.test(words[i - 1] ?? "") ? [i] : []));
 }
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
-  getEngine: nodeEngine().getEngine,
+  ...tested,
 });
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");

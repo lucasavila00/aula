@@ -22,7 +22,7 @@
 
 import { Capabilities, type Capability } from "@beff/diy";
 
-import type { EngineModulesCapability, LaziesCapability } from "aula-engine";
+import { type RunStorageCapability, once } from "aula-engine";
 import type { PoolCapability } from "aula-project";
 
 import type { NarrationLanguage, Voice } from "@beff/aula";
@@ -125,11 +125,10 @@ export type AppCapability =
   | CopyCapability
   | DocumentCapability
   | DropUrlCapability
-  | EngineModulesCapability
   | FrameCapability
   | IsolationFailedCapability
   | LanguageCapability
-  | LaziesCapability
+  | RunStorageCapability
   | NarratorPortCapability
   | OnErrorCapability
   | OpenBuildCapability
@@ -361,20 +360,21 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
   }
   /** The slides of the videos (#1262): the build draws a chapter's slides on demand, and the
    * render task paints the current slide live. The slide show follows the URL and the keys. */
-  const getSlides = capabilities.lazies.sync(() =>
-    videoSlides({
-      ask: (name, chapter, key) => built.slides(name, chapter, key),
-      paint: (message) => paintSlide(capabilities, message),
-      frame: () =>
-        new Promise((resolve) => {
-          capabilities.frame(resolve);
-        }),
-      side: page.side,
-      settled: () => {
-        capabilities.splash.end();
-      },
-    }),
-  );
+  const getSlides = () =>
+    once(capabilities, "slides", () =>
+      videoSlides({
+        ask: (name, chapter, key) => built.slides(name, chapter, key),
+        paint: (message) => paintSlide(capabilities, message),
+        frame: () =>
+          new Promise((resolve) => {
+            capabilities.frame(resolve);
+          }),
+        side: page.side,
+        settled: () => {
+          capabilities.splash.end();
+        },
+      }),
+    );
   page.wire(player, (level) => {
     all.audio.volume(level);
   });
@@ -432,17 +432,18 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
     page.videos(listing);
   }
   /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
-  const getStills = capabilities.lazies.sync(() =>
-    articleStills({
-      ask: (name, chapter) => built.stills(name, chapter),
-      // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.
-      thumbnail: (name) => built.thumbnail(name),
-      paint: (scene, frames) => paintStills(capabilities, scene, frames),
-      paintThumbnail: (scene) => paintThumbnail(capabilities, scene),
-      url: capabilities.blobUrl,
-      drop: capabilities.dropUrl,
-    }),
-  );
+  const getStills = () =>
+    once(capabilities, "stills", () =>
+      articleStills({
+        ask: (name, chapter) => built.stills(name, chapter),
+        // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.
+        thumbnail: (name) => built.thumbnail(name),
+        paint: (scene, frames) => paintStills(capabilities, scene, frames),
+        paintThumbnail: (scene) => paintThumbnail(capabilities, scene),
+        url: capabilities.blobUrl,
+        drop: capabilities.dropUrl,
+      }),
+    );
   /** The listeners of the changes of the files: the React part of the page (`changes`). */
   const changes: (() => void)[] = [];
   files.files()?.watch(() => {
@@ -452,9 +453,7 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
     for (const changed of changes) changed();
   });
   const shell = page.shell(
-    Capabilities.create<
-      StillsCapability | SlidesCapability | SplashCapability | ChangesCapability | EngineModulesCapability
-    >({
+    Capabilities.create<ChangesCapability | SlidesCapability | SplashCapability | StillsCapability>({
       getStills,
       getSlides,
       splash: {
@@ -467,7 +466,6 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
           changes.push(listener);
         },
       },
-      getEngineModules: capabilities.getEngineModules,
     }),
     { tag, commit },
   );

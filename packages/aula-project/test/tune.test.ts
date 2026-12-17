@@ -15,22 +15,25 @@ import { expect, test } from "vitest";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, Tuning, VoiceCapability } from "aula-site";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
-import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
+import { localVideos, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+import { fakeClock } from "./clock.ts";
+import type { ClockCapability } from "aula-engine/capability";
+import { g2p } from "aula-engine";
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const tested = await nodeEngine();
+const engine = await g2p(tested);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -68,18 +71,17 @@ async function build() {
   const asked: { sentencePause: number }[] = [];
   const built = localVideos(
     Capabilities.create<
-      | EngineCapability
+      | AssetsCapability
+      | RunStorageCapability
       | MusicCapability
-      | NowCapability
+      | ClockCapability
+      | TexCapability
       | VoiceCapability
       | WorkspaceCapability
-      | TexCapability
-      | G2pCapability
-      | TaggerCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
-      now: () => 0,
+      clock: fakeClock(() => 0),
       voice: {
         speak: (cue) => {
           asked.push(cue);
@@ -125,7 +127,7 @@ const gaps = (cues: readonly { at: number; length: number }[]): number[] =>
   cues.slice(1).map((cue, i) => cue.at - ((cues[i]?.at ?? 0) + (cues[i]?.length ?? 0)));
 
 test("a new pause gives a narration with that pause, from the place that plays", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { local, asked, chapter, tune } = await build();
   expect(local.pauses).toEqual({ paragraphPauseSeconds: 2, sentencePauseSeconds: 1 });
   const before = await chapter();
@@ -146,7 +148,7 @@ test("a new pause gives a narration with that pause, from the place that plays",
 });
 
 test("a new mix gives other music; aula's mix again gives the same samples", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { chapter, tune } = await build();
   const before = await chapter();
   tune({ pauses: null, mix: { ...MUSIC_MIX, levelDb: MUSIC_MIX.levelDb - 10 } });

@@ -22,9 +22,13 @@
 // paths, then for each path the number of points, 1 when it is closed, and the points (x, y): the
 // start, then the two handles and the end of each cubic. The transform places the outline.
 
-import type { Capability } from "@beff/diy";
+import type { Capabilities } from "@beff/diy";
 
+import { SAMPLER } from "./capability.ts";
 import { fault } from "./errors.ts";
+import type { AssetsCapability } from "./files.ts";
+import { once, type RunStorageCapability } from "./run-storage.ts";
+import type { CoreModule } from "./load.ts";
 
 /** The ops of the commands. */
 export const OP = { CLEAR: 0, FILL: 1, STROKE: 2, PICTURE: 3 } as const;
@@ -148,7 +152,7 @@ export interface TextureLevel {
 /** The part of the WebAssembly API that the load uses (the lib of this package has no
  * WebAssembly types, and it runs in Node and in the browser). */
 declare const WebAssembly: {
-  instantiate(bytes: Uint8Array | ArrayBuffer): Promise<{ instance: { exports: unknown } }>;
+  instantiate(module: CoreModule): Promise<{ exports: unknown }>;
 };
 
 /** The commands of one frame, in the memory of the sampler. `words` and `floats` are views of all
@@ -173,9 +177,9 @@ export class SamplerModule {
     this.#exports = exports;
   }
 
-  /** The module from its bytes (`compileSampler` gives them). */
-  static async instantiate(bytes: Uint8Array | ArrayBuffer): Promise<SamplerModule> {
-    const { instance } = await WebAssembly.instantiate(bytes);
+  /** The module from its compiled core module (`sampler`). */
+  static async instantiate(module: CoreModule): Promise<SamplerModule> {
+    const instance = await WebAssembly.instantiate(module);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the exports of crates/aula-sampler
     return new SamplerModule(instance.exports as SamplerExports);
   }
@@ -329,8 +333,10 @@ export class SceneSampler implements Disposable {
   }
 }
 
-/** The sampler module of a worker, made on its first use (`compileSampler`). */
-export type SamplerCapability = Capability<"getSampler", () => Promise<SamplerModule>>;
+/** The sampler module of the run: made one time, on the first call (`assets.wasm`). */
+export function sampler(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<SamplerModule> {
+  return once(capabilities, "sampler", async () => SamplerModule.instantiate(await capabilities.assets.wasm(SAMPLER)));
+}
 
 /** The tracks of a `RAW` segment, by their place in its data. */
 export const SLOT = {

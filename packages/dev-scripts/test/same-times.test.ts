@@ -26,17 +26,21 @@ import {
   fault,
   type PinnedFile,
   words as wordsOf,
-  type EngineCapability,
-  type G2pCapability,
   Lazy,
-  type TaggerCapability,
+  type RunStorageCapability,
+  type AssetsCapability,
+  g2p,
+  memoryStorage,
 } from "aula-engine";
 import { aulaVoice, cachedAsset, type FsCapability } from "aula-voice/node";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call
@@ -51,8 +55,8 @@ const TEXTS: string[] = [
   "A bank keeps only a part of its deposits as cash. It lends the rest to borrowers, and those loans become deposits at other banks. Those banks lend again, so the money supply grows. In 2023, a deposit insurance fund covered $250,000 per depositor, per bank. A run starts when many savers ask for their money at the same time.",
 ];
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */
@@ -70,7 +74,8 @@ const weights = kept(AULA_VOICE_WEIGHTS);
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
   await using lazies = Lazy.scope();
-  const cli = aulaVoice({ ...capabilities, lazies }, options, "en");
+  await using runStorage = memoryStorage();
+  const cli = aulaVoice({ ...capabilities, runStorage }, options, "en");
   // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
   const model = aulaVoiceModel(engine, new Uint8Array(readFileSync(weights)));
@@ -115,7 +120,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
       text: "¿Por qué el backend tarda 50 ms en responder?",
     },
   ]) {
-    const localCli = aulaVoice({ ...capabilities, lazies }, options, language);
+    const localCli = aulaVoice({ ...capabilities, runStorage }, options, language);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
     const localModel = aulaVoiceModel(engine, new Uint8Array(readFileSync(kept(weightFile))));
     const words = wordsOf(engine, text);

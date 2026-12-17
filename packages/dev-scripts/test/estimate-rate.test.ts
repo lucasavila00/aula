@@ -24,12 +24,13 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import {
   estimateNarration,
-  narrationScript,
-  type EngineCapability,
+  g2p,
   Lazy,
+  narrationScript,
   type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -40,8 +41,11 @@ import { host, loadVideo } from "aula-project/node";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 /** The seconds of sound that the engine keeps before the first sound and after the last sound of a
  * cue (`LEAD_MARGIN` and `TRAIL_MARGIN` of crates/aula-script/src/pace.rs). */
@@ -49,10 +53,8 @@ const MARGINS = 0.15 + 0.2;
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;
@@ -67,9 +69,10 @@ test(
   "the estimate of the paragraphs of the fixture videos is within 2 % of the narrator's clock",
   { timeout: 1_200_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
-    const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
+    await using runStorage = memoryStorage();
+    const narrator = aulaVoice({ ...capabilities, runStorage }, options, "en");
     const found = projects();
     expect(found.length).toBeGreaterThan(0);
     let characters = 0;

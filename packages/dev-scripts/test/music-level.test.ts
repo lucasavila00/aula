@@ -28,12 +28,13 @@ import { Capabilities } from "@beff/diy";
 import { TRACKS, videoRun } from "@beff/aula";
 import {
   type DrawnTimeline,
-  narrationScript,
-  type EngineCapability,
+  g2p,
   Lazy,
+  narrationScript,
   type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -47,16 +48,17 @@ import { host, loadVideo } from "aula-project/node";
 import { bandLevels, loudness, truePeak } from "../loudness.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;
@@ -88,8 +90,9 @@ test(
   "the bed is under the narration in loudness, in the voice band, after the heading and in true peak",
   { timeout: 1_200_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -104,7 +107,7 @@ test(
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
-    const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
+    const narrator = aulaVoice({ ...capabilities, runStorage }, options, "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     const { narration } = narratedChapter(engine, cues, speeches);

@@ -103,10 +103,12 @@ import {
   type ScriptCue,
   soundStart,
   videoTimeline,
-  type EngineCapability,
-  type TaggerCapability,
+  tagger,
   type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
 } from "aula-engine";
+import type { ClockCapability } from "aula-engine/capability";
 import {
   DEFAULT_VOICE,
   type NarrationLanguage,
@@ -164,15 +166,11 @@ export interface ListedWorkspace {
  * the workspace's code. */
 export type WorkspaceCapability = Capability<"getProjects", () => Promise<Either<Diagnostic[], ListedWorkspace>>>;
 
-/** The time now, in milliseconds of a clock that only goes forward (`performance.now`): the build
- * measures the time of each request to the narrator with it. */
-export type NowCapability = Capability<"now", () => number>;
-
 export type BuildCapabilities = Capabilities<
-  | EngineCapability
+  | AssetsCapability
+  | RunStorageCapability
   | MusicCapability
-  | NowCapability
-  | TaggerCapability
+  | ClockCapability
   | TexCapability
   | VoiceCapability
   | WorkspaceCapability
@@ -995,7 +993,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (!fresh()) return null;
     if (script._tag === "Left") return script;
     // The video timeline of the build has the captions, whose line breaks may need a tagger.
-    build.client = await capabilities.getTagger(project.language);
+    build.client = await tagger(capabilities, project.language);
     if (!fresh()) return null;
     return { _tag: "Right", right: [project, script.right.script] };
   };
@@ -1095,7 +1093,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     const key = keyOf(cue, voice, build.language());
     // The clock of a cue is its speech. The build keeps both until the video or the voice changes,
     // also when the cue is no longer in the kept part: a seek back needs them (#1106).
-    const asked = capabilities.now();
+    const asked = capabilities.clock.now();
     const speaking = unlessDropped(
       capabilities.voice
         .speak(
@@ -1111,7 +1109,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         .then((speech) => {
           // The work for one second of speech of this voice (`Build.dues`).
           if (voice === build.voice) {
-            build.totals.spent += (capabilities.now() - asked) / 1000;
+            build.totals.spent += (capabilities.clock.now() - asked) / 1000;
             build.totals.spoken += speech.samples.length / speech.sampleRate;
           }
           const timing = {

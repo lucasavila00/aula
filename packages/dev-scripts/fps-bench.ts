@@ -17,7 +17,7 @@
 //   only.
 // It writes a Markdown table to stdout and the numbers to `.cache/fps-bench/fps-<rate>.json`.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
@@ -28,11 +28,20 @@ import { gzipSync } from "node:zlib";
 import { Capabilities } from "@beff/diy";
 import { chromium } from "@playwright/test";
 
-import { Lazy, sceneLayers, type Diagnostic, type Narration, renderDiagnostic } from "aula-engine";
+import {
+  Lazy,
+  sceneLayers,
+  type Diagnostic,
+  type Narration,
+  renderDiagnostic,
+  engine as engineOf,
+  memoryStorage,
+  type PinnedFile,
+} from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { cachedNarrators, cachedText } from "../aula-cli/src/aula-voice.ts";
-import { nodeCapabilities } from "../aula-cli/src/node-capabilities.ts";
+import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
+import { packagedFiles, requireTex } from "aula-engine/node";
 import { narratedChapter } from "aula-voice";
 import { assetCache, type FsCapability } from "aula-voice/node";
 import { writtenBundle } from "aula-project/node";
@@ -42,16 +51,31 @@ const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "")
 const out = path.join(root, ".cache/fps-bench");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 await using lazies = Lazy.scope();
+await using runStorage = memoryStorage();
 const models = assetCache(process.env, os.homedir());
-const entryBag = { lazies, log };
-const nodeBag = { ...entryBag, ...nodeCapabilities(entryBag) };
+const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 const effects = {
-  ...nodeBag,
-  ...cachedText(nodeBag, fetch, models),
-  clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
+  runStorage,
+  log,
+  fs: nodeFs,
+  assets: {
+    ...packagedFiles((url) => fs.readFile(url)),
+    hosted: (file: PinnedFile) => Promise.reject(new Error(`the bench reads no hosted file (${file.name})`)),
+  },
+  tex: { sync: requireTex },
+  clock: {
+    now: () => performance.now(),
+    wall: () => Date.now(),
+    timeout: (seconds: number) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
+    pause: () => new Promise<void>((done) => setImmediate(done)),
+    after: (seconds: number, then: () => void) => {
+      const timeout = setTimeout(then, seconds * 1000);
+      return { [Symbol.dispose]: () => clearTimeout(timeout) };
+    },
+  },
   spawn,
 };
-const engine = await effects.getEngine();
+const engine = await engineOf(effects);
 const narrator = cachedNarrators(effects, fetch, models).of("aula/aula", "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;

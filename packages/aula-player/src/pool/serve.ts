@@ -9,7 +9,7 @@
 // goes to the page as `crash`, with its message and its stack; the page stops the worker.
 
 import type { Capabilities } from "@beff/diy";
-import type { LaziesCapability } from "aula-engine";
+import { type RunStorageCapability, once } from "aula-engine";
 import { serveTasks } from "aula-project";
 
 import type { Crash } from "../crash.ts";
@@ -38,7 +38,7 @@ export interface ServeOptions {
 
 /** Serves the tasks of the page in the worker of `scope`. */
 export function serveWorker(
-  capabilities: Capabilities<LaziesCapability>,
+  capabilities: Capabilities<RunStorageCapability>,
   scope: WorkerScope,
   options: ServeOptions,
 ): void {
@@ -61,17 +61,18 @@ export function serveWorker(
   });
   /** The asks that the page did not answer yet, by name. */
   const pending = new Map<string, PromiseWithResolvers<unknown>>();
-  const shared = capabilities.lazies.keyed((name: string) => {
-    const reply = Promise.withResolvers<unknown>();
-    pending.set(name, reply);
-    post({ kind: "want", name });
-    return reply.promise;
-  });
+  const shared = (name: string): Promise<unknown> =>
+    once(capabilities, `shared:${name}`, () => {
+      const reply = Promise.withResolvers<unknown>();
+      pending.set(name, reply);
+      post({ kind: "want", name });
+      return reply.promise;
+    });
   const serve = serveTasks(
     options.services(shared),
     post,
     () => 0,
-    capabilities.lazies.keyed((module: string) => options.load(module)),
+    (module: string) => once(capabilities, `task-module:${module}`, () => options.load(module)),
   );
   // One task at a time, in the order they came.
   let chain = Promise.resolve(true);

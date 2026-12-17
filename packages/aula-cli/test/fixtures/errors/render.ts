@@ -2,6 +2,9 @@
 // drawing it on its estimated narration), then of loading the broken project module, as JSON (a
 // list of strings). runner.test.ts runs it under plain Node: Vitest transforms modules, so its stack
 // lines and columns would not be the chapter's.
+import type { LogCapability } from "aula-engine/capability";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { AulaVideo, checkTitle, m, readChapter, renderChapter, say, videoRun } from "@beff/aula";
@@ -12,16 +15,14 @@ import {
   type Diagnostic,
   diagnosticsOf,
   importUserModule,
-  Lazy,
-  type LaziesCapability,
-  type EngineCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type RunStorageCapability,
+  type AssetsCapability,
+  engine as engineOf,
+  type TexCapability,
 } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { nodeEngine } from "@beff/aula/node";
-import type { LogCapability } from "../../../src/capabilities.ts";
-import { nodeCapabilities } from "../../../src/node-capabilities.ts";
+import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../../../src/video.ts";
 import { printDiagnostics } from "../../../src/problems.ts";
 import badTitle from "./bad-title.ts";
@@ -31,21 +32,19 @@ import { resolvedVideo } from "../../test-inputs.ts";
 import { userCode } from "../../user-code.ts";
 
 let printed: string[] = [];
-await using lazies = Lazy.scope();
-// The engine of the test helpers (`resolvedVideo`): one engine for the whole run.
-const entryBag = Capabilities.create<LaziesCapability | LogCapability>({
-  lazies,
+const tested = await nodeEngine();
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
+>({
+  ...tested,
+  fs: { ...fs, existsSync, statSync, readFileSync },
   log: {
     out: (line) => void printed.push(line),
     write: () => undefined,
     err: () => undefined,
   },
 });
-const capabilities = Capabilities.extend(
-  Capabilities.extend(entryBag, nodeCapabilities(entryBag)),
-  Capabilities.create<EngineCapability | G2pCapability | TaggerCapability>(nodeEngine()),
-);
-const engine = await capabilities.getEngine();
+const engine = await engineOf(capabilities);
 await using run = await videoRun(capabilities);
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const h = host(capabilities, engine, ROOT);

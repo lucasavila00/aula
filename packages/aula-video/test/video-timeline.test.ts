@@ -13,11 +13,12 @@ import {
   type ChapterText,
   type Diagnostic,
   type Pace,
+  g2p,
 } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const { engine } = await nodeEngine().getEngine();
+const { engine } = await g2p(await nodeEngine());
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 

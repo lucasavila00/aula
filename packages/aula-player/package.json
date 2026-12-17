@@ -16,7 +16,7 @@
     "@babel/core": "^8.1.5",
     "@beff/aula": "workspace:*",
     "@beff/client": "^1.0.1",
-    "@beff/diy": "^0.0.37",
+    "@beff/diy": "^0.0.38",
     "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-router": "^1.171.0",

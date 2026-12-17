@@ -15,7 +15,7 @@ import { createStore } from "@tanstack/store";
 import { Capabilities } from "@beff/diy";
 import { flushSync } from "react-dom";
 
-import { type CaptionBlock, type EngineModulesCapability, Lazy, sceneInfo, type SitePaths } from "aula-engine";
+import { type CaptionBlock, Lazy, sceneInfo, type SitePaths } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -357,9 +357,7 @@ export class Page implements View {
 
   /** The bag of the page: this island, and what the app gives in `capabilities` and `tag`. */
   shell(
-    capabilities: Capabilities<
-      StillsCapability | SlidesCapability | SplashCapability | ChangesCapability | EngineModulesCapability
-    >,
+    capabilities: Capabilities<ChangesCapability | SlidesCapability | SplashCapability | StillsCapability>,
     tag: { tag: string; commit: string },
   ): Capabilities<PageCapability> {
     return Capabilities.create<PageCapability>({
@@ -385,7 +383,6 @@ export class Page implements View {
       splash: capabilities.splash,
       build: { tag: tag.tag, commit: tag.commit, voice: this.voiceInUse },
       changes: capabilities.changes,
-      getEngineModules: capabilities.getEngineModules,
     });
   }
 

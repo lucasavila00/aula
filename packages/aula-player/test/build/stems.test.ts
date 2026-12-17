@@ -1,7 +1,7 @@
 import { createHash, webcrypto } from "node:crypto";
 
 import { MUSIC_LIBRARY, type StemFile } from "aula-music";
-import { Lazy } from "aula-engine";
+import { Lazy, memoryStorage } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { hostedStems } from "../../src/build/stems.ts";
@@ -73,9 +73,10 @@ const store = { caches: undefined, subtle: webcrypto.subtle };
 
 test("the build asks for all the stems of a bed at the same time, and gives them in the order of the bed", async () => {
   await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const host = heldHost((_url: string) => 200);
   const counts: number[] = [];
-  const loading = hostedStems({ lazies }, store, host.fetcher)(hostedUrl)(
+  const loading = hostedStems({ runStorage }, store, host.fetcher)(hostedUrl)(
     STEMS.map((s) => s.file),
     (done) => counts.push(done),
   );
@@ -93,9 +94,9 @@ test("the build asks for all the stems of a bed at the same time, and gives them
 test("a stem that the host does not give is an error with its URL", async () => {
   const missing = STEMS[2]?.file;
   if (!missing) throw new Error("no third stem");
-  await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const host = heldHost((url) => (url.endsWith(missing.name) ? 404 : 200));
-  const loading = hostedStems({ lazies }, store, host.fetcher)(hostedUrl)(
+  const loading = hostedStems({ runStorage }, store, host.fetcher)(hostedUrl)(
     STEMS.map((s) => s.file),
     () => undefined,
   );
@@ -107,9 +108,9 @@ test("a stem that the host does not give is an error with its URL", async () => 
 test("a stem that the page loaded for one bed is not downloaded again for another, and a failed one is kept", async () => {
   const missing = STEMS[0]?.file;
   if (!missing) throw new Error("no stem");
-  await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const host = heldHost((url: string) => (url.endsWith(missing.name) ? 404 : 200));
-  const music = hostedStems({ lazies }, store, host.fetcher)(hostedUrl);
+  const music = hostedStems({ runStorage }, store, host.fetcher)(hostedUrl);
   // Two beds at the same time, which share the second stem: each stem is asked for one time.
   const one = music(
     STEMS.slice(1, 3).map((s) => s.file),

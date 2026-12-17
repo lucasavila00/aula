@@ -1,11 +1,14 @@
-// The names of the shared values of the page (`BrowserPoolOptions.shared`) that hold hosted files:
-// the files of the voices that are not aula-voice (#934) and of the pt-BR tagger. The page
-// downloads a file when a worker asks for it.
+// The names of the shared values of the page (`BrowserPoolOptions.shared`) that hold aula's own
+// files: the files of its packages, their compiled modules, and the hosted files of the voices that
+// are not aula-voice and of the taggers. The page reads a file when a worker asks for it.
 
-import type { PinnedFile } from "aula-voice";
+import type { FileUrl, PinnedFile } from "aula-engine";
 
-/** The name of the shared value that holds the bytes of the G2P data file `name` of the engine. */
-export const g2pFileName = (name: string): string => `g2p-file:${name}`;
+/** The name of the shared value that holds the bytes of the file of aula's packages at `url`. */
+export const packagedName = (url: FileUrl): string => `packaged:${url.href}`;
+
+/** The name of the shared value that holds the compiled module of the wasm file at `url`. */
+export const wasmName = (url: FileUrl): string => `wasm:${url.href}`;
 
 /** The name of the shared value that holds the bytes of the hosted file `file`, by its SHA-256. */
 export const hostedFileName = (file: PinnedFile): string => `hosted-file:${file.sha256}`;

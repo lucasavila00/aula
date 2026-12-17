@@ -3,6 +3,7 @@
 // A series prints progress and a short summary on stderr (#677). Each result prints as its video
 // finishes, with its time on stderr; a draft's skip line prints at once (#1367). With
 // `--video <id>` (#1426) it checks only that video, loaded from the series module.
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -12,11 +13,9 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type {
-  ClockCapability,
   CueGroupCapability,
   EnvCapability,
   LoadUserModuleCapability,
-  LogCapability,
   SourceMapsCapability,
   SpawnCapability,
 } from "../src/capabilities.ts";
@@ -29,10 +28,14 @@ import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
+import { stillClock } from "./fixtures/clock.ts";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 /** The line of `aula check` for the draft `wip` that it skips. */
 const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts to check it)";
@@ -53,18 +56,17 @@ const STRICT_PLAYLIST = path.join(CHECK_VIDEO, "strict-playlist");
 const INTRO = path.join(CHECK_VIDEO, "intro");
 
 type Caps = Capabilities<
-  | EngineCapability
-  | TexCapability
+  | AssetsCapability
   | ClockCapability
   | CueGroupCapability
   | EnvCapability
   | FsCapability
+  | RunStorageCapability
   | LoadUserModuleCapability
   | LogCapability
   | SourceMapsCapability
   | SpawnCapability
-  | G2pCapability
-  | TaggerCapability
+  | TexCapability
 >;
 
 async function withCaps<T>(
@@ -77,18 +79,17 @@ async function withCaps<T>(
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-series-"));
   const work = workFolder.path;
   const base = Capabilities.create<
-    | EngineCapability
-    | TexCapability
+    | AssetsCapability
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | SpawnCapability
-    | G2pCapability
-    | TaggerCapability
+    | TexCapability
   >({
-    ...nodeEngine(),
-    clock: { now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
+    ...tested,
+    clock: { ...stillClock, now },
     env: { variables: {}, temp: work, parallelism },
     fs: testFs,
     log: collectingLog(out, err),
@@ -117,16 +118,15 @@ async function withCaps<T>(
 /** `aula check --json` on `root`, as the CLI runs it: its exit code. */
 function checkJson(
   capabilities: Capabilities<
-    | EngineCapability
-    | TexCapability
+    | AssetsCapability
     | ClockCapability
     | CueGroupCapability
     | FsCapability
-    | G2pCapability
-    | TaggerCapability
+    | RunStorageCapability
     | LoadUserModuleCapability
     | LogCapability
     | SourceMapsCapability
+    | TexCapability
   >,
   root: string,
 ): Promise<number> {
@@ -278,18 +278,17 @@ async function gatedCheck(
   };
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-gated-"));
   const base = Capabilities.create<
-    | EngineCapability
-    | TexCapability
+    | AssetsCapability
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RunStorageCapability
     | LogCapability
     | SpawnCapability
-    | G2pCapability
-    | TaggerCapability
+    | TexCapability
   >({
-    ...nodeEngine(),
-    clock: { now: () => now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
+    ...tested,
+    clock: { ...stillClock, now: () => now },
     env: { variables: {}, temp: workFolder.path, parallelism: 4 },
     fs: testFs,
     log,
@@ -349,7 +348,7 @@ async function gatedCheck(
 const checkArgs = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
 test("check options: the root, chapters, --video, --json, --include-drafts, --root", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(checkArgs([])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false, video: undefined });
   expect(checkArgs(["--root", "fixtures", "--json", "--include-drafts"])).toEqual({
     root: "/work/fixtures",
@@ -371,7 +370,7 @@ test("check options: the root, chapters, --video, --json, --include-drafts, --ro
 });
 
 test("--video <id> <chapter> on a series checks only that video and chapter, with the theme of the series root (#1426, #1433)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["1"], false, false, "intro"),
     () => 0,
@@ -399,7 +398,7 @@ test("--video <id> <chapter> on a series checks only that video and chapter, wit
 });
 
 test("a series with no --video still checks every video, with no chapters (#1426)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, undefined),
     () => 0,
@@ -416,7 +415,7 @@ test("a series with no --video still checks every video, with no chapters (#1426
 });
 
 test("chapters on a series with no --video keep an error, with a hint to give --video and the ids (#1426)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await expect(
     withCaps(
       (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["1"], true, false, undefined),
@@ -434,7 +433,7 @@ test("chapters on a series with no --video keep an error, with a hint to give --
 });
 
 test("an unknown --video id is an error that lists the ids, on a series and on one video (#1426)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await expect(
     withCaps(
       (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, "nope"),
@@ -461,7 +460,7 @@ test("an unknown --video id is an error that lists the ids, on a series and on o
 });
 
 test("--video naming the one video of a folder works, with only its own theme (#1426, #1433)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, INTRO, ["1"], false, false, "intro"),
     () => 0,
@@ -476,7 +475,7 @@ test("--video naming the one video of a folder works, with only its own theme (#
 });
 
 test("warningsAreErrors of aula.json applies under --video (#1426, #1652)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, STRICT_PLAYLIST, ["1"], false, false, "intro"),
     () => 0,
@@ -488,7 +487,7 @@ test("warningsAreErrors of aula.json applies under --video (#1426, #1652)", asyn
 });
 
 test("--video naming a draft needs --include-drafts, as in the commands of one video (#1426)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await expect(
     withCaps(
       (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, "wip"),
@@ -506,7 +505,7 @@ test("--video naming a draft needs --include-drafts, as in the commands of one v
 });
 
 test("multi list: skips drafts with the shared message and checks the rest", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
     () => 0,
@@ -535,7 +534,7 @@ test("multi list: skips drafts with the shared message and checks the rest", asy
 });
 
 test("singleton list: skips a draft project folder with the shared message and exits 0", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true, false, undefined),
     () => 0,
@@ -547,7 +546,7 @@ test("singleton list: skips a draft project folder with the shared message and e
 });
 
 test("singleton list: --include-drafts checks a draft project folder", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true, true),
     () => 0,
@@ -560,7 +559,7 @@ test("singleton list: --include-drafts checks a draft project folder", async () 
 });
 
 test("a chapter that an import statement brings in is chapter-static-import, at the chapter (ADR 16)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, STATIC_CHAPTER, [], true, false, undefined),
     () => 0,
@@ -580,7 +579,7 @@ test("a chapter that an import statement brings in is chapter-static-import, at 
 });
 
 test("multi list: --include-drafts keeps draft projects in the list", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok: resolved } = await withCaps(
     (capabilities) => resolveRootProjects(capabilities, SERIES, true),
     () => 0,
@@ -590,7 +589,7 @@ test("multi list: --include-drafts keeps draft projects in the list", async () =
 });
 
 test("a theme from a package specifier loads in aula check and its rules run (#1444)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await kitSpecifierRoot();
   const { ok, out } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, temp.path, [], false, false, undefined),
@@ -604,7 +603,7 @@ test("a theme from a package specifier loads in aula check and its rules run (#1
 });
 
 test("a theme from a package specifier bundles (site/web) from the declared root and applies (#1444)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await kitSpecifierRoot();
   const { ok: resolved } = await withCaps(
     (capabilities) => resolveRootProjects(capabilities, temp.path, false),
@@ -619,7 +618,7 @@ test("a theme from a package specifier bundles (site/web) from the declared root
 });
 
 test("a series: the order of videos, not of the folder names; false when any video fails", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, FAILING, [], true, false, undefined),
     () => 0,
@@ -647,7 +646,7 @@ test("a series: the order of videos, not of the folder names; false when any vid
 });
 
 test("multi list: progress and summary stay on stderr with --json", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
     () => 0,
@@ -663,7 +662,7 @@ test("multi list: progress and summary stay on stderr with --json", async () => 
 });
 
 test("multi list: summary uses the clock for total time", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   let calls = 0;
   const { err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
@@ -674,7 +673,7 @@ test("multi list: summary uses the clock for total time", async () => {
 });
 
 test("multi list: a total of 119.6 seconds is 2 min 0 s, never 60 seconds", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   let calls = 0;
   const { err } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
@@ -685,7 +684,7 @@ test("multi list: a total of 119.6 seconds is 2 min 0 s, never 60 seconds", asyn
 });
 
 test("a series: each result prints as its video finishes, with its time; a draft prints at once", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   // SERIES order: start-here (slow), next-steps (fast), wip (draft).
   const slow = gate(false);
   const fast = gate(false);
@@ -723,7 +722,7 @@ test("a series: each result prints as its video finishes, with its time; a draft
 });
 
 test("a series: a fast failure prints before a slow pass; the result stays false", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const slow = gate(false);
   const fast = gate(true);
   const { ok, out, err } = await gatedCheck(
@@ -754,7 +753,7 @@ test("a series: a fast failure prints before a slow pass; the result stays false
 });
 
 test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-empty-"));
   const root = rootFolder.path;
   await fs.writeFile(path.join(root, "index.ts"), "export default 1;\n");
@@ -784,7 +783,7 @@ test("a folder with no aula.json is no-aula-json, with the aula.json to create",
 });
 
 test("an entry module that exports something else is not-entry, naming the file and its aula.json", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-other-"));
   const root = rootFolder.path;
   await fs.writeFile(path.join(root, "aula.json"), '{"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}');
@@ -802,7 +801,7 @@ test("an entry module that exports something else is not-entry, naming the file 
 });
 
 test("with --json, a chapter that imports a file outside its folder is one JSON object with the bundle-error of that chapter", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-outside-"));
   const root = path.join(tempFolder.path, "root");
   await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
@@ -862,7 +861,7 @@ test("with --json, a chapter that imports a file outside its folder is one JSON 
 });
 
 test("with --json, a video module that throws an AulaError while it runs is one JSON object with that error", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-throws-"));
   const root = path.join(tempFolder.path, "root");
   await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
@@ -913,7 +912,7 @@ test("with --json, a video module that throws an AulaError while it runs is one 
 });
 
 test("with --json, a wrong argument is one JSON object with the wrong-argument finding", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok: code, out } = await withCaps(
     (capabilities) =>
       runJson(capabilities, ROOT, "check-video", async () =>
@@ -933,7 +932,7 @@ test("with --json, a wrong argument is one JSON object with the wrong-argument f
 });
 
 test("a check of the whole root reports each part that does not load at its place, and checks the rest", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok, out } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, ISOLATED, [], false, false, undefined),
     () => 0,
@@ -951,7 +950,7 @@ test("a check of the whole root reports each part that does not load at its plac
 });
 
 test("--video <id> loads no part of another video, and <chapter> loads no other chapter", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   for (const [only, count] of [
     [[], "alpha: 1 errors, 1 warnings, 0 open moves"],
     [["1"], "alpha: 0 errors, 1 warnings, 0 open moves"],
@@ -969,7 +968,7 @@ test("--video <id> loads no part of another video, and <chapter> loads no other 
 });
 
 test("the videos of aula web load when a chapter of one of them does not load: the error is that video's", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { ok: resolved } = await withCaps(
     (capabilities) => resolveRootProjects(capabilities, ISOLATED, false),
     () => 0,
@@ -1023,7 +1022,7 @@ async function syntaxErrorRoot() {
 }
 
 test("a chapter module that does not parse is an error of that chapter: the other videos check", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await syntaxErrorRoot();
   // The error of the chapter is Node's (vite's, under vitest): only its place is the same.
   const beta = ["error: video beta, chapter 1", "beta: 1 errors, 0 warnings, 0 open moves"];
@@ -1048,7 +1047,7 @@ test("a chapter module that does not parse is an error of that chapter: the othe
 });
 
 test("the videos of aula web load when a chapter module of one of them does not parse: the error is that chapter's", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await syntaxErrorRoot();
   const { ok: resolved } = await withCaps(
     (capabilities) => resolveRootProjects(capabilities, folder.path, false),

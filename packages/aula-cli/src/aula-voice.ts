@@ -2,19 +2,10 @@
 // model of the browser too) and its weight file, with the effects of the CLI: the files, the
 // download, and the line that names a download.
 
-import { Capabilities } from "@beff/diy";
+import type { LogCapability } from "aula-engine/capability";
+import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import {
-  fault,
-  textData,
-  type EngineCapability,
-  type G2pCapability,
-  type HostedFile,
-  type LaziesCapability,
-  type TaggerCapability,
-  type TextFilesCapability,
-} from "aula-engine";
-import { readG2pFile } from "aula-engine/capability";
+import { type AssetsCapability, fault, type HostedFile, type RunStorageCapability, type PinnedFile } from "aula-engine";
 import { AULA_VOICE_WEIGHT_FILES, type TextCue, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
@@ -26,15 +17,15 @@ import {
   type AulaVoiceOptions,
   hostedFiles,
   keepingCueTimes,
+  pinnedFiles,
   placed,
-  taggerFiles,
   type FsCapability,
 } from "aula-voice/node";
 import { musicStems } from "aula-music/node";
 import type * as cue from "aula-voice/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "aula-project";
 
-import type { CueTimesCapability, LogCapability } from "./capabilities.ts";
+import type { CueTimesCapability } from "./capabilities.ts";
 import { nodeTask } from "./pool-node.ts";
 
 /** The options of the CLI: the files in the asset cache `cache`, and a line for each download of
@@ -55,35 +46,25 @@ function options(
 }
 
 /** The narrators of each voice, with their files in the asset cache: the narrators of a worker,
- * lazies of `capabilities.lazies`. */
+ * lazies of `capabilities.runStorage`. */
 export function cachedNarrators(
-  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LaziesCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
 ): Narrators {
   return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"));
 }
 
-/** The G2P data of the engine of this process or worker, from the files of aula-engine, and the
- * tagger of each language, from the asset cache. Nothing downloads until the engine first needs
- * the tags of a language (`getTagger`). */
-export function cachedText(
-  capabilities: Capabilities<EngineCapability | FsCapability | LaziesCapability | LogCapability>,
+/** The bytes of the pinned file `file` of aula's hosts (a tagger's file), in the asset cache: the
+ * first call downloads it. A file that cannot be had is an error that names the URL and the reason. */
+export async function hostedBytes(
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
-): Capabilities<G2pCapability | TaggerCapability> {
-  return textData(
-    Capabilities.extend(
-      capabilities,
-      Capabilities.create<TextFilesCapability>({
-        textFiles: {
-          g2pFile: (name) => readG2pFile((url) => capabilities.fs.readFile(url), name),
-          taggerFiles: (language) =>
-            taggerFiles(capabilities, options(capabilities, fetch, cache, `the ${language} tagger`), language),
-        },
-      }),
-    ),
-  );
+  file: PinnedFile,
+): Promise<Uint8Array> {
+  const [bytes] = await pinnedFiles(capabilities, options(capabilities, fetch, cache, file.name), [file]);
+  return bytes ?? fault(`no hosted file ${file.name}`);
 }
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
@@ -112,7 +93,7 @@ export interface PooledNarrators extends Narrators {
  * and `tryTime` and `predict` keep their results in `cueTimes`: a kept cue is not timed again. */
 export function pooledNarrators(
   capabilities: Capabilities<
-    CueTimesCapability | EngineCapability | FsCapability | LaziesCapability | LogCapability | PoolCapability
+    AssetsCapability | CueTimesCapability | FsCapability | RunStorageCapability | LogCapability | PoolCapability
   >,
   fetch: Fetch,
   cache: string,
@@ -179,7 +160,7 @@ export function pooledNarrators(
 
 /** The samples of stem files of the music library, in the asset cache: the first call downloads them. */
 export function musicStemSamples(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
   files: readonly StemFile[],

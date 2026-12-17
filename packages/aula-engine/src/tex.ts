@@ -1,9 +1,9 @@
 // LaTeX to glyph paths for m.MathTex and m.Tex. MathJax lives in `tex-mathjax.ts`, and it loads
 // only when a formula needs it: a video or a test with no math does not pay for it (#626).
 // `MathTex` and `Tex` are sync, so the first formula cannot await a load. In Node, the entry
-// gives `{ sync: lazies.sync(requireTex) }` (node.ts): the first formula loads MathJax with
-// `require`. A browser has no sync load: there the entry gives `{ async: lazies.async(importTex) }`,
-// and the run awaits it when it opens, before the sync chapter code.
+// gives `{ sync: requireTex }` (node.ts): the first formula loads MathJax with `require`. A browser
+// has no sync load: there the entry gives `{ async: importTex }`, and the run awaits it when it
+// opens, before the sync chapter code. `videoRun` keeps the client in `runStorage`.
 import type { Capability } from "@beff/diy";
 
 import { fault } from "./errors.ts";
@@ -26,8 +26,8 @@ export interface TexClient {
   ): Glyph[][];
 }
 
-/** The MathJax client of a run. `sync`: the first formula calls it, so a run with no formula does
- * not load MathJax. `async`: the run awaits it when it opens. */
+/** The load of MathJax: a new client on each call. `sync`: the first formula of a run calls it,
+ * so a run with no formula does not load MathJax. `async`: the run awaits it when it opens. */
 export type TexSource = { readonly sync: () => TexClient } | { readonly async: () => Promise<TexClient> };
 
 /** The MathJax client of a run (`TexSource`). */

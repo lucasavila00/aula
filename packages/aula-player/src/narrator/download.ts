@@ -2,7 +2,7 @@
 // length of the file. The weight file of aula-voice reports both to the page's splash; the files of
 // a Phonon voice (#934) report them to the indicator of the load of the voice.
 
-import type { PinnedFile } from "aula-voice";
+import type { PinnedFile } from "aula-engine";
 import { attempt } from "aula-project";
 
 import { type AssetStore, assetResponse, keepAsset } from "../asset-cache.ts";

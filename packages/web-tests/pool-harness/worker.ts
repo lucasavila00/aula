@@ -2,7 +2,7 @@
 // (aula-player's serve.ts), with the test tasks (tasks.ts), and the player's text of a crash.
 
 import { Capabilities } from "@beff/diy";
-import { Lazy, type LaziesCapability } from "aula-engine";
+import { type RunStorageCapability, memoryStorage } from "aula-engine";
 
 import { crashOf } from "../../aula-player/src/crash.ts";
 import { serveWorker } from "../../aula-player/src/pool/serve.ts";
@@ -10,7 +10,7 @@ import * as tasks from "./tasks.ts";
 
 serveWorker(
   // The lazies of the worker: they live as long as the worker.
-  Capabilities.create<LaziesCapability>({ lazies: Lazy.scope() }),
+  Capabilities.create<RunStorageCapability>({ runStorage: memoryStorage() }),
   {
     postMessage: (message, transfer) => {
       self.postMessage(message, { transfer });

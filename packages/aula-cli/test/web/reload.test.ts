@@ -1,8 +1,10 @@
+import type { ClockCapability } from "aula-engine/capability";
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import type { ClockCapability, WatchCapability } from "../../src/capabilities.ts";
+import type { WatchCapability } from "../../src/capabilities.ts";
 import { QUIET, watcher } from "../../src/web/reload.ts";
+import { stillClock } from "../fixtures/clock.ts";
 
 /** A clock whose timeouts fire when the test calls `pass()`, and a watcher that the test drives
  * with `touch()`. */
@@ -13,7 +15,7 @@ function setup() {
   let listener: ((path: string) => void) | null | undefined = null;
   const capabilities = Capabilities.create<ClockCapability | WatchCapability>({
     clock: {
-      now: () => 0,
+      ...stillClock,
       timeout: (seconds) => {
         const controller = new AbortController();
         timers.push({ seconds, controller });

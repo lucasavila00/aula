@@ -13,9 +13,12 @@ import { expect, test } from "vitest";
 
 import { MUSIC_HOST, type StemFile } from "../src/music.ts";
 import { type Fetch, type FsCapability, narrators } from "aula-voice/node";
-import { type EngineCapability, type G2pCapability, Lazy, type TaggerCapability } from "aula-engine";
+import { Lazy, type RunStorageCapability, type AssetsCapability, memoryStorage } from "aula-engine";
 import { musicStemFiles } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: StemFile = {
@@ -26,8 +29,8 @@ const FILE: StemFile = {
 };
 const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -160,8 +163,9 @@ test("two workers that ask for the same file at once both download it, and one w
 test("voiceFileChecks keeps a failed check: a later voice does not download the file again", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
-  const voices = narrators({ ...capabilities, lazies }, optionsFor(cacheFolder.path, got.fetch, []));
+  const voices = narrators({ ...capabilities, runStorage }, optionsFor(cacheFolder.path, got.fetch, []));
   const first = await voices.files("aula/aula", "en");
   const second = await voices.files("aula/aula", "en");
   expect(first).toEqual({

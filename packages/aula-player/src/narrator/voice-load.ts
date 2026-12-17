@@ -5,7 +5,8 @@
 // model and makes the first answer. It ends with the answer to the first cue of the voice.
 
 import type { Voice } from "@beff/aula";
-import { type PinnedFile, VOICES } from "aula-voice";
+import type { PinnedFile } from "aula-engine";
+import { VOICES } from "aula-voice";
 
 /** A voice that loads: its files download (`received` of `total` bytes), or every file is here and
  * the voice starts. */

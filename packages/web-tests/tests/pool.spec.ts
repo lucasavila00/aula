@@ -1,3 +1,4 @@
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -15,17 +16,12 @@ import { siteUrl } from "../hosts.ts";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
-import type { EngineModulesCapability } from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
-import type {
-  FreeMemoryCapability,
-  LogCapability,
-  ThreadCapability,
-  TimerCapability,
-} from "../../aula-cli/src/capabilities.ts";
+import { type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
+import type { FreeMemoryCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 import { waitForPage } from "../test.ts";
+import { packagedFiles } from "aula-engine/node";
 
 // The browser transport of the worker pool (#939), in each browser, on the origin of `aula web`
 // (the node group: the server has aula-voice's weight file). The harness (pool-harness/) puts the
@@ -82,13 +78,23 @@ const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser
 /** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
 async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> {
   const capabilities = Capabilities.create<
-    EngineModulesCapability | FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability
+    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >({
-    getEngineModules: () => compileEngine((url) => readFile(url)),
+    runStorage: memoryStorage(),
+    assets: {
+      ...packagedFiles((url) => readFile(url)),
+      hosted: () => Promise.reject(new Error("no hosted file in this test")),
+    },
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
-    timer: () => ({ [Symbol.dispose]: () => undefined }),
+    clock: {
+      now: () => 0,
+      wall: () => 0,
+      timeout: () => new AbortController().signal,
+      pause: () => Promise.resolve(),
+      after: () => ({ [Symbol.dispose]: () => undefined }),
+    },
   });
   await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };

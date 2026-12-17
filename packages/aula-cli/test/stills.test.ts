@@ -1,3 +1,4 @@
+import type { LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -23,15 +24,14 @@ import {
   estimateNarration,
   narrationScript,
   paragraphFrames,
-  type EngineCapability,
   type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  g2p,
 } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 
 import { render } from "../src/generated/aula-render.js";
-import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { decodePng } from "./png.ts";
 import { testFs, lineLog } from "./fixtures/capabilities.ts";
@@ -42,8 +42,11 @@ import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {
@@ -62,7 +65,7 @@ const theme: ThemePart = {
 // starts (also in the next paragraph), or the end of the chapter. The tiles take 8 seconds, and
 // their still is after them, not 1.5 seconds in.
 test("the still of a move is just before the next move", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "tiles",
     heading: say`Tiles`,
@@ -125,12 +128,12 @@ test(
   "the still frames computed by the CLI exclude the next move: its clock keeps the method lead",
   { timeout: 180_000 },
   async () => {
-    await using opened = await videoRun(nodeEngine());
+    await using opened = await videoRun(await nodeEngine());
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
     const capabilities = Capabilities.create<
-      EngineCapability | TexCapability | FsCapability | LogCapability | G2pCapability | TaggerCapability
+      AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       fs: testFs,
       log: lineLog([], null),
     });
@@ -163,7 +166,7 @@ test(
 // guides each still is the frame itself, as `png` draws it: the guide pixels of the
 // guided still are absent, and no other pixel changes.
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

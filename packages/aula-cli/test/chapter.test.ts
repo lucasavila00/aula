@@ -7,12 +7,12 @@ import { expect, test } from "vitest";
 import { readChapter, renderChapter, videoRun } from "@beff/aula";
 import {
   type ChapterText,
+  g2p,
   type Narration,
   sceneInfo,
   sceneLayers,
-  type EngineCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
@@ -21,8 +21,11 @@ import { videoOf } from "./root-video.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = 24_000;
@@ -48,10 +51,10 @@ function narrate(text: ChapterText): Narration {
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to a scene against a fake narration", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const capabilities = Capabilities.extend(
-    Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-      ...nodeEngine(),
+    Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+      ...tested,
       fs: testFs,
     }),
     userCode(),

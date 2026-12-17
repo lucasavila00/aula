@@ -25,22 +25,24 @@
 // Each other path is a file of the site (`<path>/` is `<path>/index.html`), or 404. Every `GET`
 // route answers `HEAD` too.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { AulaError, Problems, type EngineCapability, type G2pCapability, type TexCapability } from "aula-engine";
+import {
+  AulaError,
+  Problems,
+  type AssetsCapability,
+  type RunStorageCapability,
+  type TexCapability,
+  engine as engineOf,
+} from "aula-engine";
 import type { LocalVideo } from "aula-project";
 
 import { nodeTree } from "../bundler.ts";
-import type {
-  ClockCapability,
-  LogCapability,
-  WatchCapability,
-  HostedFilesCapability,
-  SourceMapsCapability,
-} from "../capabilities.ts";
+import type { WatchCapability, HostedFilesCapability, SourceMapsCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { exists } from "../video.ts";
 import { type Resolved, type Site, siteFiles, within } from "../site.ts";
@@ -49,12 +51,12 @@ import { resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
 
 type WebCapabilities = Capabilities<
+  | AssetsCapability
   | ClockCapability
-  | EngineCapability
   | FsCapability
-  | G2pCapability
-  | LogCapability
   | HostedFilesCapability
+  | RunStorageCapability
+  | LogCapability
   | SourceMapsCapability
   | TexCapability
   | WatchCapability
@@ -259,7 +261,7 @@ export async function serve(
   // The headers of cross-origin isolation (#933): the page of `aula web` is isolated on its first
   // load, so a narrator can use WebAssembly threads. A static host cannot send them: there, the
   // page's service worker adds them (packages/aula-player/src/isolation/).
-  const isolation: Headers = Object.fromEntries((await capabilities.getEngine()).site.isolationHeaders());
+  const isolation: Headers = Object.fromEntries((await engineOf(capabilities)).site.isolationHeaders());
   // The files of the site now: made when the server starts, and again after each change.
   const watching = changes(capabilities, isolation, (paths) => {
     site = make(paths);

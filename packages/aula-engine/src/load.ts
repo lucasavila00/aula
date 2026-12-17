@@ -1,10 +1,10 @@
 // The engine component. An import of @beff/aula does no async work: a module that imports it (a
-// worker, a test, a project) is ready at once. The entry compiles the core wasm files of the
-// component (`compileEngine` of capability.ts), or gets them from its parent thread, and makes the
-// client (`engineClient`) on its first use: `getEngine` of `EngineCapability`. The engine's
-// functions are synchronous, so an operation awaits `getEngine()` before it calls them.
+// worker, a test, a project) is ready at once. `engine(capabilities)` makes the client
+// (`engineClient`) on its first use, from the core modules that `assets.wasm` gives (compiled from
+// the files, or the modules of the parent thread). The engine's functions are synchronous, so an
+// operation awaits `engine(capabilities)` before it calls them.
 
-import { Capabilities, type Capability } from "@beff/diy";
+import type { Capabilities } from "@beff/diy";
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
@@ -12,8 +12,11 @@ import type * as MusicExports from "./generated/interfaces/aula-engine-music.js"
 import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
+import { CORE, G2P_DATA } from "./capability.ts";
 import { fault } from "./errors.ts";
-import type { LaziesCapability } from "./lazy.ts";
+import type { AssetsCapability } from "./files.ts";
+import { once, type RunStorageCapability } from "./run-storage.ts";
+import { TAGGER_FILES } from "./tagger-files.ts";
 import type { NarrationLanguage } from "./voices.ts";
 
 type Root = Awaited<ReturnType<typeof instantiate>>;
@@ -57,8 +60,9 @@ export interface EngineClient {
   memoryBytes(): number;
 }
 
-/** The compiled core modules of the engine, by file name. A `WebAssembly.Module` can be posted to
- * a thread: a worker gets them from its parent, and does not compile them again. */
+/** The compiled core modules of the engine, by the `href` of each file (`engineModules`). A
+ * `WebAssembly.Module` can be posted to a thread: a worker gets them from its parent, and does not
+ * compile them again. */
 export type EngineModules = Readonly<Record<string, unknown>>;
 
 /** Where there is no JSPI, `WebAssembly.promising` is a function that gives its argument back until
@@ -74,8 +78,7 @@ function jspiShim(): Disposable | undefined | null {
   };
 }
 
-/** A new instance of the engine from its compiled core modules (`compileEngine`, or the modules
- * that a parent thread posted). It keeps no state outside the client.
+/** A new instance of the engine from its compiled core modules (`engineModules`). It keeps no state outside the client.
  *
  * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
  * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Firefox,
@@ -85,7 +88,7 @@ function jspiShim(): Disposable | undefined | null {
 export async function engineClient(modules: EngineModules): Promise<EngineClient> {
   const memories = new Set<CoreMemory>();
   const coreModule = (name: string): CoreModule => {
-    const module = modules[name];
+    const module = modules[CORE[name]?.href ?? name];
     if (!(module instanceof WebAssembly.Module)) fault(`the engine has no compiled core module ${name}`);
     return module;
   };
@@ -127,94 +130,78 @@ const G2P_ORDER = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin",
  * pt-BR and `es_core_news_sm` for es. */
 export type TaggerLanguage = "pt-BR" | "es";
 
-/** The files of the tagger of a language that the asset host serves: its weights and its labels. */
-export interface TaggerFiles {
-  weights: Uint8Array;
-  labels: Uint8Array;
+/** The bytes of the G2P data file `name` of this package. */
+const g2pFile = (capabilities: Capabilities<AssetsCapability>, name: string): Promise<Uint8Array> =>
+  capabilities.assets.packaged(G2P_DATA[name] ?? fault(`the G2P data has no file ${name}`));
+
+/** The compiled core modules of the engine, by the `href` of each file: made one time for the run
+ * (`assets.wasm`). The main thread gives them to its workers. */
+export function engineModules(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+): Promise<EngineModules> {
+  return once(capabilities, "engine-modules", async () => {
+    const urls = Object.values(CORE);
+    const compiled = await Promise.all(urls.map((url) => capabilities.assets.wasm(url)));
+    return Object.fromEntries(urls.map((url, i) => [url.href, compiled[i]]));
+  });
 }
 
-/** Where an entry reads the files of the text data. Each is read only when the engine first needs
- * it. */
-export interface TextFiles {
-  /** A G2P data file, by its name (`G2P_FILES`). */
-  readonly g2pFile: (name: string) => Promise<Uint8Array>;
-  /** The asset-host files of the tagger of a language. */
-  readonly taggerFiles: (language: TaggerLanguage) => Promise<TaggerFiles>;
+/** The engine of the run: made one time, on the first call. */
+export function engine(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<EngineClient> {
+  return once(capabilities, "engine", async () => engineClient(await engineModules(capabilities)));
 }
 
-/** Where the entry reads the files of the text data (`textData`). */
-export type TextFilesCapability = Capability<"textFiles", TextFiles>;
-
-/** The engine with the G2P data in it (English's text rules and tagger): each entry makes it one
- * time, on the first call (`textData`). The engine's G2P functions fail without the data. */
-export type G2pCapability = Capability<"getG2p", () => Promise<EngineClient>>;
-
-/** The engine with the tagger of a language in it, for the line breaks of captions: each entry
- * makes it one time for each language, on the first call for the language (`textData`). */
-export type TaggerCapability = Capability<"getTagger", (language: NarrationLanguage) => Promise<EngineClient>>;
-
-/** The G2P data and the taggers of the engine of `capabilities`, as lazies of its `lazies`
- * (`taggers`). */
-export function textData(
-  capabilities: Capabilities<EngineCapability | LaziesCapability | TextFilesCapability>,
-): Capabilities<G2pCapability | TaggerCapability> {
-  const getG2p = capabilities.lazies.async(async () => {
-    const [client, [gold, silver, spacy, tagger, symbols]] = await Promise.all([
-      capabilities.getEngine(),
-      Promise.all(G2P_ORDER.map((name) => capabilities.textFiles.g2pFile(name))),
+/** The engine with the G2P data in it (English's text rules and tagger): loaded one time, on the
+ * first call. The engine's G2P functions fail without the data. */
+export function g2p(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<EngineClient> {
+  return once(capabilities, "g2p", async () => {
+    const [client, [gold, silver, spacy, taggerFile, symbols]] = await Promise.all([
+      engine(capabilities),
+      Promise.all(G2P_ORDER.map((name) => g2pFile(capabilities, name))),
     ]);
     client.engine.loadG2pData(
       gold ?? fault("no G2P file gb_gold.bin"),
       silver ?? fault("no G2P file gb_silver.bin"),
       spacy ?? fault("no G2P file spacy_en.bin"),
-      tagger ?? fault("no G2P file tagger.bin"),
+      taggerFile ?? fault("no G2P file tagger.bin"),
       symbols ?? fault("no G2P file symbols.bin"),
     );
     return client;
   });
-  return {
-    getG2p,
-    getTagger: taggers(Capabilities.extend(capabilities, Capabilities.create<G2pCapability>({ getG2p }))),
-  };
 }
 
-/** The taggers of the engine of `capabilities` as a keyed lazy of its `lazies`. English's tagger
- * is in the G2P data (`getG2p`). The tagger of pt-BR or es reads its files, its tokenizer table
- * and the symbol table, and no file of English. */
-export function taggers(
-  capabilities: Capabilities<EngineCapability | G2pCapability | LaziesCapability | TextFilesCapability>,
-): (language: NarrationLanguage) => Promise<EngineClient> {
-  const load = async (language: TaggerLanguage, spacy: string): Promise<EngineClient> => {
-    const [client, { weights, labels }, spacyBytes, symbols] = await Promise.all([
-      capabilities.getEngine(),
-      capabilities.textFiles.taggerFiles(language),
-      capabilities.textFiles.g2pFile(spacy),
-      capabilities.textFiles.g2pFile("symbols.bin"),
+/** The tokenizer table of the tagger of each language. */
+const SPACY: Readonly<Record<TaggerLanguage, string>> = { "pt-BR": "spacy_pt.bin", es: "spacy_es.bin" };
+
+/** The engine with the tagger of `language` in it, for the line breaks of captions: loaded one
+ * time for each language, on the first call for it. English's tagger is in the G2P data (`g2p`).
+ * The tagger of pt-BR or es reads its files of the asset host, its tokenizer table and the symbol
+ * table, and no file of English. */
+export function tagger(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  language: NarrationLanguage,
+): Promise<EngineClient> {
+  if (language === "en") return g2p(capabilities);
+  return once(capabilities, `tagger:${language}`, async () => {
+    const files = TAGGER_FILES[language];
+    const [client, weights, labels, spacy, symbols] = await Promise.all([
+      engine(capabilities),
+      capabilities.assets.hosted(files.weights),
+      capabilities.assets.hosted(files.labels),
+      g2pFile(capabilities, SPACY[language]),
+      g2pFile(capabilities, "symbols.bin"),
     ]);
-    client.engine.loadTagger(language, spacyBytes, weights, labels, symbols);
+    client.engine.loadTagger(language, spacy, weights, labels, symbols);
     return client;
-  };
-  const made: Readonly<Record<NarrationLanguage, () => Promise<EngineClient>>> = {
-    en: capabilities.getG2p,
-    "pt-BR": () => load("pt-BR", "spacy_pt.bin"),
-    es: () => load("es", "spacy_es.bin"),
-  };
-  return capabilities.lazies.keyed((language: NarrationLanguage) => made[language]());
+  });
 }
 
 /** The engine with what it reads the text of `language` with: English's G2P data (misaki), or
  * nothing more for pt-BR and es, whose text eSpeak NG in the engine reads. Call it where text of
  * the language is first read (the load of a root, a narrator). */
 export function textEngine(
-  capabilities: Capabilities<EngineCapability | G2pCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
 ): Promise<EngineClient> {
-  return language === "en" ? capabilities.getG2p() : capabilities.getEngine();
+  return language === "en" ? g2p(capabilities) : engine(capabilities);
 }
-
-/** The engine as a capability: each entry makes it one time, on the first call. */
-export type EngineCapability = Capability<"getEngine", () => Promise<EngineClient>>;
-
-/** The compiled core modules of the engine as a capability: the main thread and the page make
- * them one time, on the first call, for their workers. */
-export type EngineModulesCapability = Capability<"getEngineModules", () => Promise<EngineModules>>;

@@ -9,13 +9,16 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import { type EngineCapability, type G2pCapability, Lazy, type TaggerCapability } from "aula-engine";
+import { type AssetsCapability, Lazy, type RunStorageCapability, memoryStorage } from "aula-engine";
 
 import { type FsCapability, narrators } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -28,8 +31,9 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
   const urls: string[] = [];
   const downloading: string[] = [];
   await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const voices = narrators(
-    { ...capabilities, lazies },
+    { ...capabilities, runStorage },
     {
       fetch: (url) => {
         urls.push(url);
@@ -50,9 +54,9 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
 test("two Phonon voices fetch the three shared model files once each", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-files-"));
   const urls: string[] = [];
-  await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const voices = narrators(
-    { ...capabilities, lazies },
+    { ...capabilities, runStorage },
     {
       fetch: (url) => {
         urls.push(url);
