@@ -13,7 +13,8 @@ import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { CORE, G2P_DATA } from "./capability.ts";
-import { fault } from "./errors.ts";
+import { diagnosticErrors } from "./engine-errors.ts";
+import { AulaError, fault } from "./errors.ts";
 import type { AssetsCapability } from "./files.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 import { TAGGER_FILES } from "./tagger-files.ts";
@@ -52,8 +53,9 @@ export interface EngineClient {
   readonly tts: typeof TtsExports;
   readonly music: typeof MusicExports;
   readonly site: typeof SiteExports;
-  /** True when `value` is the error of a WIT `result` of this engine (jco's ComponentError). */
-  isComponentError(value: unknown): value is Error & { readonly payload: unknown };
+  /** True when `value` is the AulaError of the `diagnostic` that a WIT `result` of this engine
+   * returned: each call of the engine throws that diagnostic as an AulaError. */
+  isEngineError(value: unknown): value is AulaError;
   /** The bytes of the wasm memories of this engine now, all core instances together. A wasm
    * memory does not get smaller, so after a call this is the peak of that call and of the calls
    * before it. For aula's own stress bench. */
@@ -108,13 +110,15 @@ export async function engineClient(modules: EngineModules): Promise<EngineClient
       },
     ),
   );
+  const thrown = new WeakSet<AulaError>();
+  // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives it
+  const surface = diagnosticErrors((value) => root._util.isComponentError(value), thrown);
   return {
-    engine: root.engine,
-    tts: root.tts,
-    music: root.music,
-    site: root.site,
-    // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives it
-    isComponentError: (value) => root._util.isComponentError(value),
+    engine: surface(root.engine),
+    tts: surface(root.tts),
+    music: surface(root.music),
+    site: surface(root.site),
+    isEngineError: (value): value is AulaError => value instanceof AulaError && thrown.has(value),
     memoryBytes: () => {
       let sum = 0;
       for (const memory of memories) sum += memory.buffer.byteLength;

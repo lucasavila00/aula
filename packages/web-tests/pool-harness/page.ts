@@ -3,11 +3,12 @@
 // `page.evaluate`.
 
 import { PACKAGED_FILES, WASM_FILES } from "aula-engine/capability";
-import { packagedName, wasmName } from "../../aula-player/src/pool/voice-files.ts";
+import { hostedFileName, packagedName, wasmName } from "../../aula-player/src/pool/voice-files.ts";
 import { browserPool } from "../../aula-player/src/pool/pool-browser.ts";
 import { compileWasm, PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import type { TaskRef } from "aula-project";
 import type { Cue } from "aula-voice/cue-task";
+import { AULA_VOICE_WEIGHTS } from "aula-voice";
 
 /** The hex SHA-256 of `bytes`. */
 async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -67,7 +68,8 @@ function pool(url: string, size: number, weights: string | null | undefined, fil
           },
         ]),
       ),
-      weights: async () => {
+      // aula-voice's English weight file, by its shared name.
+      [hostedFileName(AULA_VOICE_WEIGHTS)]: async () => {
         if (weights == null) throw new Error("no weight file in this test");
         const response = await fetch(weights);
         return response.arrayBuffer();

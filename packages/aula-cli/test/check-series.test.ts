@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { CueGroupCapability, EnvCapability, LoadUserModuleCapability } from "../src/capabilities.ts";
+import type { EnvCapability, LoadUserModuleCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "aula-voice";
 import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
@@ -53,7 +54,7 @@ const INTRO = path.join(CHECK_VIDEO, "intro");
 type Caps = Capabilities<
   | AssetsCapability
   | ClockCapability
-  | CueGroupCapability
+  | NarratorCapability
   | EnvCapability
   | FsCapability
   | RunStorageCapability
@@ -93,17 +94,16 @@ async function withCaps<T>(
   });
   const capabilities = Capabilities.extend(
     Capabilities.extend(base, userCode()),
-    Capabilities.create<CueGroupCapability>({
-      cueGroup: () =>
-        oneNarrator({
-          speak: () => Promise.reject(new Error("check does not speak")),
-          time: () => Promise.reject(new Error("check does not time the sound")),
-          tryTime: () => Promise.reject(new Error("check does not time the sound")),
-          predict: async (words) => ({
-            _tag: "Right" as const,
-            right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
-          }),
+    Capabilities.create<NarratorCapability>({
+      narrator: oneNarrator({
+        speak: () => Promise.reject(new Error("check does not speak")),
+        time: () => Promise.reject(new Error("check does not time the sound")),
+        tryTime: () => Promise.reject(new Error("check does not time the sound")),
+        predict: async (words) => ({
+          _tag: "Right" as const,
+          right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
         }),
+      }),
     }),
   );
   return { ok: await run(capabilities, out, err), out, err };
@@ -114,7 +114,7 @@ function checkJson(
   capabilities: Capabilities<
     | AssetsCapability
     | ClockCapability
-    | CueGroupCapability
+    | NarratorCapability
     | FsCapability
     | RunStorageCapability
     | LoadUserModuleCapability
@@ -237,8 +237,8 @@ interface GatedControls {
   err: string[];
 }
 
-/** `checkRoot` on `folder` with a mutable fake clock and one gated narrator per cue group, in
- * series order: group `i` waits `gates[i]`. `drive` runs while the check is in flight: it waits
+/** `checkRoot` on `folder` with a mutable fake clock and a gated narrator: the cues of video `i`
+ * of the series fixture wait `gates[i]`. `drive` runs while the check is in flight: it waits
  * for stderr lines (promises, no timers), sets the clock and opens gates, so completion order is
  * the test's choice, not the scheduler's. */
 async function gatedCheck(
@@ -289,40 +289,43 @@ async function gatedCheck(
       throw new Error("check-series tests do not spawn");
     },
   });
-  let groups = 0;
+  /** The gate of the video of a cue of the series fixture: the cues of `01-start-here` say "Start
+   * Here" and "A dot appears", those of `02-next-steps` "Next Steps" and "A dot moves". */
+  const gateOf = (words: readonly string[]): { wait: Promise<void>; fail: boolean } => {
+    const current = gates[words.some((word) => /^(Start|appears)/.test(word)) ? 0 : 1];
+    return { wait: current?.wait ?? Promise.resolve(), fail: current?.fail ?? false };
+  };
   const capabilities = Capabilities.extend(
     Capabilities.extend(base, userCode()),
-    Capabilities.create<CueGroupCapability>({
-      cueGroup: () => {
-        const current = gates[groups++];
-        const waitGate = current?.wait ?? Promise.resolve();
-        const fail = current?.fail ?? false;
-        return oneNarrator({
-          speak: () => Promise.reject(new Error("check does not speak")),
-          time: async (words) => {
-            await waitGate;
-            if (fail) throw new Error("the cue failed");
-            return { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null };
-          },
-          tryTime: async (words) => {
-            await waitGate;
-            if (fail) throw new Error("the cue failed");
-            return {
-              _tag: "Right" as const,
-              right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
-            };
-          },
-          // `aula check` times the cues with the predicted clock (#1364): it waits at the same gate.
-          predict: async (words) => {
-            await waitGate;
-            if (fail) throw new Error("the cue failed");
-            return {
-              _tag: "Right" as const,
-              right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
-            };
-          },
-        });
-      },
+    Capabilities.create<NarratorCapability>({
+      narrator: oneNarrator({
+        speak: () => Promise.reject(new Error("check does not speak")),
+        time: async (words) => {
+          const { wait, fail } = gateOf(words);
+          await wait;
+          if (fail) throw new Error("the cue failed");
+          return { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null };
+        },
+        tryTime: async (words) => {
+          const { wait, fail } = gateOf(words);
+          await wait;
+          if (fail) throw new Error("the cue failed");
+          return {
+            _tag: "Right" as const,
+            right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+          };
+        },
+        // `aula check` times the cues with the predicted clock: it waits at the gate of its video.
+        predict: async (words) => {
+          const { wait, fail } = gateOf(words);
+          await wait;
+          if (fail) throw new Error("the cue failed");
+          return {
+            _tag: "Right" as const,
+            right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+          };
+        },
+      }),
     }),
   );
   const checking = checkRoot(capabilities, ROOT, folder, [], true, false, undefined);

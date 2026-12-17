@@ -7,7 +7,7 @@
 // the run. No sound is made and no other voice runs. The engine joins what the runs give
 // (`video-check`) and writes its texts.
 
-import type { Capabilities, Capability } from "@beff/diy";
+import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
@@ -29,7 +29,6 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import type { Narrators } from "aula-voice";
 import {
   checkedChapter,
   checkTimed,
@@ -40,10 +39,7 @@ import {
   type Pause,
 } from "./check.ts";
 
-import { projectNarrator } from "aula-voice";
-
-/** The narrators of each voice: the entry gives them. */
-type NarratorCapability = Capability<"narrator", Narrators>;
+import { type NarratorCapability, projectNarrator } from "aula-voice";
 
 /** What the model of a video uses: aula's files, the values of the run and the narrators. */
 type TimelineCapabilities = Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>;
@@ -92,7 +88,7 @@ async function predictedClock(
   only: readonly number[] | null | undefined,
 ): Promise<Clocked | null | undefined> {
   if (timedChapters(project, only).length === 0) return null;
-  const narrator = await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, host);
+  const narrator = await projectNarrator(capabilities, project, DEFAULT_VOICE, host);
   return clockPredicted(capabilities, project.language, narrator, cues, only);
 }
 

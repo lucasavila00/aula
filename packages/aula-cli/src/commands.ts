@@ -60,8 +60,8 @@ import {
   getEngineMemoized,
   getTaggerMemoized,
 } from "aula-engine";
-import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
-import { type NarratedChapter, projectNarrator } from "aula-voice";
+import { bedName, loadMusicBed, musicStems, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
+import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   checkTimed,
   clock,
@@ -78,14 +78,7 @@ import { attempt, thumbnailModule, thumbnailScene } from "aula-project";
 import { stillPng } from "./still-png.ts";
 import { diskPath, inputsOf, type LoadedEntry, type SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import type {
-  CueGroupCapability,
-  EnvCapability,
-  LoadUserModuleCapability,
-  MusicCapability,
-  NarratorCapability,
-  ThreadCapability,
-} from "./capabilities.ts";
+import type { EnvCapability, LoadUserModuleCapability, ThreadCapability } from "./capabilities.ts";
 
 import { duration, ffmpeg, hasAudio } from "./media.ts";
 import { narrate } from "./narrate.ts";
@@ -341,8 +334,7 @@ async function resolvedVideos(
  * series, and takes no chapters. A series of more than one video prints progress
  * and a short summary on stderr. All the videos run `check` in this process at the same time, and
  * each cue is one task of the pool: the queue of the pool is the only limit (ADR 02, rule 3).
- * Each video has its own cue group (`cueGroup`), so in a series a cue that fails fails only its
- * video, and the other videos give their results. A pool that fails stops the check. Each result
+ * In a series a cue that fails fails only its video, and the other videos give their results. A pool that fails stops the check. Each result
  * prints as its video finishes (a draft's skip line at once), headed on stderr by its
  * `checked N/M <id>, <time>` line (or `skipped ...` for a draft), so a finished video is never
  * hidden behind an earlier one that is still running. With `site` (the checks of `aula site`), it
@@ -351,7 +343,7 @@ export async function checkRoot(
   capabilities: Capabilities<
     | AssetsCapability
     | ClockCapability
-    | CueGroupCapability
+    | NarratorCapability
     | FsCapability
     | RunStorageCapability
     | LoadUserModuleCapability
@@ -443,18 +435,10 @@ export async function checkRoot(
           unloadedInNode,
         );
   const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
-    const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
     const checking = chapters(video.id).then((project) =>
-      checkLines(
-        Capabilities.extend(capabilities, narrator),
-        cwd,
-        folder,
-        project,
-        only,
-        json,
-        parts.get(project.id) ?? [],
-        false,
-      ).then((checked): CheckSlot => ({ ...checked, skipped: false })),
+      checkLines(capabilities, cwd, folder, project, only, json, parts.get(project.id) ?? [], false).then(
+        (checked): CheckSlot => ({ ...checked, skipped: false }),
+      ),
     );
     // One video: its error goes up as it is.
     if (!progress) return await checking;
@@ -556,8 +540,7 @@ export async function preview(
     files,
     only,
     () => capabilities.clock.pause(),
-    async (cues) =>
-      clock(capabilities, await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, files), cues, only),
+    async (cues) => clock(capabilities, await projectNarrator(capabilities, project, DEFAULT_VOICE, files), cues, only),
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
     [],
   );
@@ -678,7 +661,7 @@ async function previewThumbnail(
  * gives the files and the ffmpeg arguments; the file has the notice in its `comment` and
  * `copyright` tags. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
+  capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -708,7 +691,7 @@ export async function exportVideo(
 
   return withWork(capabilities, async (work) => {
     const cues = narrationScript(engine, project, texts(project, files));
-    const narrator = await projectNarrator(capabilities.narrator, project, voice, files);
+    const narrator = await projectNarrator(capabilities, project, voice, files);
     const narrated = await narrate(capabilities, engine, narrator, cues);
     const scenes = names.map((name) => path.join(work, `${name}.scene`));
     const drawn: DrawnTimeline[] = [];
@@ -800,7 +783,7 @@ export async function exportVideo(
 /** The audio of a video (`exportAudio`): each chapter's narration with its waits and the music
  * bed of `project`, mixed by the engine, and the chapters joined. */
 async function videoAudio(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability | MusicCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability>,
   project: ResolvedVideo,
   narrated: readonly NarratedChapter[],
   drawn: readonly DrawnTimeline[],
@@ -814,7 +797,7 @@ async function videoAudio(
   if (project.music === false) return exportAudio(engine, null, chapters);
   const { track } = project.music;
   const files = pickBed(engine, track, project.music.seed);
-  const bed = loadMusicBed(engine, track, await capabilities.music(files), MUSIC_MIX);
+  const bed = loadMusicBed(engine, track, await musicStems(capabilities, files), MUSIC_MIX);
   const music = { bed: bedName(track, files), seed: project.music.seed };
   capabilities.log.out(engine.engine.exportLine({ tag: "music", val: music }));
   return exportAudio(engine, bed, chapters);

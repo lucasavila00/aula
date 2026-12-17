@@ -10,25 +10,18 @@
 //   with nothing else.
 // The limits come from the measured values (#1109): 69.3 dB SNR, -64.6 dB peak and -74 dB in the
 // loudest 1 kHz band of the residual, each with a margin.
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 
-import { Capabilities } from "@beff/diy";
-import type { RunStorageCapability, AssetsCapability } from "aula-engine";
-import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
-import { aulaVoiceWeightFile, type FsCapability, hostedFiles } from "aula-voice/node";
+import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, aulaVoiceOf, speakCue } from "aula-voice";
+import { hostedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
-import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
+import { ASSETS, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { fit } from "../src/residual.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getG2pMemoized } from "aula-engine";
-
-/** The root bag of a test. */
-const tested = await nodeEngine();
+import { getG2pMemoized, memoryStorage } from "aula-engine";
 
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
@@ -38,10 +31,9 @@ const RATE = 24_000;
 /** The samples of the fade at the outer end of each margin: 10 ms. */
 const FADE = RATE / 100;
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
-  fs: { ...fs, existsSync, statSync, readFileSync },
-  ...tested,
-});
+/** The bag of the tests: the hosted files in the asset cache, as the CLI gets them. The values
+ * of the run live as long as the test file. */
+const capabilities = voiceBag(memoryStorage());
 
 /** The place of `inner` in `whole`: the lag where they are the same samples, or -1. */
 function placeOf(inner: Float32Array, whole: Float32Array): number {
@@ -57,22 +49,20 @@ test(
   "the narration goes from the model to the mixer with only the cut, the fades and the gain",
   { timeout: 120_000 },
   async () => {
-    const [rawModel, rawConfig] = await hostedFiles(capabilities, TEST_DOWNLOAD, [
+    const [rawModel, rawConfig] = await hostedFiles(capabilities, ASSETS, [
       releaseFile(engine, AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
       releaseFile(engine, AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
     ]);
     if (!rawModel || !rawConfig) throw new Error("no raw release files");
     const float32 = load(engine, engine.tts.weightFile(rawModel, rawConfig));
-    const model = load(engine, await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, "en"));
+    const model = load(engine, await capabilities.assets.hosted(aulaVoiceOf("en")));
     const batches = engine.tts.tokenBatches(TEXT, "en", []);
     expect(batches).toHaveLength(1);
     const ids = [0, ...(batches[0]?.ids ?? []), 0];
 
     // (a) The reference: ONNX Runtime Web.
     ort.env.wasm.numThreads = 1;
-    const [onnx] = await hostedFiles(capabilities, TEST_DOWNLOAD, [
-      releaseFile(engine, AULA_VOICE_ONNX, AULA_VOICE_RELEASE),
-    ]);
+    const [onnx] = await hostedFiles(capabilities, ASSETS, [releaseFile(engine, AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
     if (!onnx) throw new Error("no ONNX export");
     const session = await ort.InferenceSession.create(onnx, {
       executionProviders: ["wasm"],

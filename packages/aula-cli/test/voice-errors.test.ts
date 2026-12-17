@@ -9,9 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { narrators } from "aula-voice/node";
+import { checkVoiceFiles } from "aula-voice/node";
 import {
-  Lazy,
   type RunStorageCapability,
   Problems,
   type TexCapability,
@@ -20,7 +19,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import type { NarratorCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
@@ -47,7 +46,6 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 
 test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using lazies = Lazy.scope();
   await using runStorage = memoryStorage();
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];
@@ -64,21 +62,27 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
     clock: stillClock,
     fs: testFs,
     log: silentLog,
-    narrator: narrators(
-      Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
-        ...tested,
-        runStorage,
-        fs: testFs,
-      }),
-      {
-        fetch: (url) => {
-          asked.push(url);
-          return Promise.resolve(new Response("not here", { status: 404 }));
-        },
-        cache,
-        downloading: () => undefined,
+    narrator: {
+      of: () => {
+        throw new Error("the check stops at the download of the voice");
       },
-    ),
+      files: (voice, language) =>
+        checkVoiceFiles(
+          {
+            ...tested,
+            runStorage,
+            fs: testFs,
+            log: silentLog,
+            http: (url) => {
+              asked.push(url);
+              return Promise.resolve(new Response("not here", { status: 404 }));
+            },
+          },
+          cache,
+          voice,
+          language,
+        ),
+    },
   });
   const line =
     readFileSync(path.join(ROOT, FIXTURE), "utf8")

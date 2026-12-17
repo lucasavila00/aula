@@ -11,7 +11,8 @@ import { Capabilities } from "@beff/diy";
 import { fakeThreads } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { testFs } from "./fixtures/capabilities.ts";

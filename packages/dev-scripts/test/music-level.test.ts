@@ -38,11 +38,10 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { narratedChapter, type Speech } from "aula-voice";
-import { loadMusicBed, pickBed, MUSIC_MIX } from "aula-music";
-import { aulaVoice, type FsCapability } from "aula-voice/node";
-import { musicStems } from "aula-music/node";
-import { TEST_DOWNLOAD } from "../assets.ts";
+import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
+import { loadMusicBed, pickBed, MUSIC_MIX, musicStems } from "aula-music";
+import { type FsCapability } from "aula-voice/node";
+import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import { bandLevels, loudness, truePeak } from "../loudness.ts";
@@ -61,7 +60,6 @@ const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunSt
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
-const options = TEST_DOWNLOAD;
 
 /** The samples of `samples` that are in `spans`, one after the other. */
 function inside(samples: Float32Array, spans: readonly { start: number; end: number }[]): Float32Array {
@@ -107,7 +105,7 @@ test(
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
-    const narrator = aulaVoice({ ...capabilities, runStorage }, options, "en");
+    const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     const { narration } = narratedChapter(engine, cues, speeches);
@@ -198,7 +196,7 @@ test(
       const bed = loadMusicBed(
         engine,
         track,
-        await musicStems(capabilities, options, pickBed(engine, track, seed)),
+        await musicStems(voiceBag(runStorage), pickBed(engine, track, seed)),
         MUSIC_MIX,
       );
       const all = levels(bed, 4);
