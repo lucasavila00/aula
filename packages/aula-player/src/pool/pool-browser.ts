@@ -24,7 +24,7 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Narrators } from "aula-voice";
 import type { ClockCapability } from "aula-engine/capability";
-import { Lazy, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import { Lazy, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { createPool, poolSize, type Pool, type WorkerMessage } from "aula-project";
 
 import type { FromWorker, ToWorker } from "./messages.ts";
@@ -39,7 +39,7 @@ export type VoiceWeightsCapability = Capability<"getVoiceWeights", () => Promise
 /** What a task of the player may use: the engine, MathJax, the sampler and the narrator of its
  * worker. It has no pool. */
 export type BrowserTaskCapabilities = Capabilities<
-  AssetsCapability | ClockCapability | LaziesCapability | NarratorCapability | TexCapability
+  AssetsCapability | ClockCapability | RunStorageCapability | NarratorCapability | TexCapability
 >;
 
 /** True in a worker of the pool (`markWorker`): `run` throws `task-in-task`. */
@@ -157,15 +157,18 @@ export function browserPool(options: BrowserPoolOptions): Pool {
           },
           kill() {
             end({ type: "exit", code: null, signal: "terminate", stderr: [] });
-          } };
-      } },
+          },
+        };
+      },
+    },
     {
       size: Math.max(1, options.size),
       recycleAt: Number.POSITIVE_INFINITY,
       inWorker,
       log: (line) => {
         options.log(line);
-      } },
+      },
+    },
   );
   const close = async (): Promise<void> => {
     await pool.close();

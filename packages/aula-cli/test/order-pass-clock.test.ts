@@ -5,7 +5,7 @@
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { oneNarrator, type Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -31,7 +31,8 @@ const timing = (words: readonly string[]): Timing => ({
   samples: words.join(" ").length * 6,
   sampleRate: 100,
   sentences: null,
-  words: null });
+  words: null,
+});
 
 /** The capabilities of a command: `events` gets "pause" for each pause of the order pass and "cue"
  * for each cue that the narrator gets, `out` the output. The narrator answers a cue with `answer`. */
@@ -39,15 +40,32 @@ function capabilities(
   events: string[],
   out: string[],
   answer: (words: readonly string[]) => Promise<Timing>,
-): Capabilities<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability> {
-  return Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+): Capabilities<
+  | AssetsCapability
+  | ClockCapability
+  | FsCapability
+  | RunStorageCapability
+  | LogCapability
+  | NarratorCapability
+  | TexCapability
+> {
+  return Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: {
       ...stillClock,
       pause: () => {
         events.push("pause");
         return Promise.resolve();
-      } },
+      },
+    },
     fs: testFs,
     log: collectingLog(out, out),
     narrator: oneNarrator({
@@ -63,7 +81,9 @@ function capabilities(
       predict: async (words) => {
         events.push("cue");
         return { _tag: "Right" as const, right: await answer(words) };
-      } }) });
+      },
+    }),
+  });
 }
 
 test("check: the first cue reaches the narrator before the order pass ends", async () => {
@@ -91,7 +111,8 @@ test("check: the first cue reaches the narrator before the order pass ends", asy
 const answers: Record<string, (words: readonly string[]) => Promise<Timing>> = {
   answers: (words) => Promise.resolve(timing(words)),
   "never answers": () => new Promise<Timing>(() => undefined),
-  fails: () => Promise.reject(new Error("the narrator broke")) };
+  fails: () => Promise.reject(new Error("the narrator broke")),
+};
 
 for (const [command, run] of [
   ["check", check],

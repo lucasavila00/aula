@@ -10,7 +10,7 @@ import { Worker, type WorkerOptions } from "node:worker_threads";
 import { Capabilities } from "@beff/diy";
 import { PoolFailure, poolSize, taskRef } from "aula-project";
 import { describe, expect, test } from "vitest";
-import type { AssetsCapability, LaziesCapability } from "aula-engine";
+import type { AssetsCapability, RunStorageCapability } from "aula-engine";
 
 import type { FreeMemoryCapability, ThreadCapability } from "../src/capabilities.ts";
 import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
@@ -99,7 +99,8 @@ describe("tasks on worker processes", () => {
       const pool = testPool(1, () => undefined);
       await expect(pool.run(FAIL, "the cue has no sound", {})).rejects.toMatchObject({
         message: "the cue has no sound",
-        stack: expect.stringContaining("kinds.ts") });
+        stack: expect.stringContaining("kinds.ts"),
+      });
       expect((await pool.run(SIGNAL, 2, {})).samples).toHaveLength(2);
     },
   );
@@ -169,7 +170,9 @@ function threadsOf(
   free: number,
   timer: (seconds: number, then: () => void) => Disposable,
 ): {
-  capabilities: Capabilities<AssetsCapability | FreeMemoryCapability | LaziesCapability | LogCapability | ThreadCapability | ClockCapability>;
+  capabilities: Capabilities<
+    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
+  >;
   ended: () => boolean[];
   heard: (line: string) => Promise<void>;
   lines: () => string[];
@@ -177,7 +180,9 @@ function threadsOf(
   const threads: { done: boolean }[] = [];
   const err: string[] = [];
   const listeners: Array<{ line: string; resolve: () => void }> = [];
-  const capabilities = Capabilities.create<AssetsCapability | FreeMemoryCapability | LaziesCapability | LogCapability | ThreadCapability | ClockCapability>({
+  const capabilities = Capabilities.create<
+    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
+  >({
     ...tested,
     freeMemory: () => free,
     clock: { ...stillClock, after: timer },
@@ -189,14 +194,16 @@ function threadsOf(
           if (listener.line === line) listener.resolve();
           else listeners.push(listener);
         }
-      } },
+      },
+    },
     thread: (entry, options) => {
       const worker = start(entry, options);
       const thread = { done: false };
       threads.push(thread);
       worker.once("exit", () => (thread.done = true));
       return worker;
-    } });
+    },
+  });
   const heard = (line: string): Promise<void> =>
     err.includes(line) ? Promise.resolve() : new Promise((resolve) => listeners.push({ line, resolve }));
   return { capabilities, ended: () => threads.map((t) => t.done), heard, lines: () => [...err] };

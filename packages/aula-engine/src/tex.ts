@@ -3,7 +3,7 @@
 // `MathTex` and `Tex` are sync, so the first formula cannot await a load. In Node, the entry
 // gives `{ sync: requireTex }` (node.ts): the first formula loads MathJax with `require`. A browser
 // has no sync load: there the entry gives `{ async: importTex }`, and the run awaits it when it
-// opens, before the sync chapter code. `videoRun` keeps the client with `lazies.once`.
+// opens, before the sync chapter code. `videoRun` keeps the client in `runStorage`.
 import type { Capability } from "@beff/diy";
 
 import { fault } from "./errors.ts";

@@ -28,7 +28,16 @@ import { gzipSync } from "node:zlib";
 import { Capabilities } from "@beff/diy";
 import { chromium } from "@playwright/test";
 
-import { Lazy, sceneLayers, type Diagnostic, type Narration, renderDiagnostic, engine as engineOf } from "aula-engine";
+import {
+  Lazy,
+  sceneLayers,
+  type Diagnostic,
+  type Narration,
+  renderDiagnostic,
+  engine as engineOf,
+  memoryStorage,
+  type PinnedFile,
+} from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
@@ -42,15 +51,16 @@ const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "")
 const out = path.join(root, ".cache/fps-bench");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 await using lazies = Lazy.scope();
+await using runStorage = memoryStorage();
 const models = assetCache(process.env, os.homedir());
 const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 const effects = {
-  lazies,
+  runStorage,
   log,
   fs: nodeFs,
   assets: {
     ...packagedFiles((url) => fs.readFile(url)),
-    hosted: (file) => Promise.reject(new Error(`the bench reads no hosted file (${file.name})`)),
+    hosted: (file: PinnedFile) => Promise.reject(new Error(`the bench reads no hosted file (${file.name})`)),
   },
   tex: { sync: requireTex },
   clock: {
@@ -291,7 +301,7 @@ function residentMemory(): number {
     for (const [p, parent] of rows) if (tree.has(parent)) tree.add(p);
     grew = tree.size > before;
   }
-  for (const [p, rss] of rows) if (p !== pid && tree.has(p)) size += rss;
+  for (const [p, , rss] of rows) if (p !== pid && tree.has(p)) size += rss;
   return size / 1024;
 }
 

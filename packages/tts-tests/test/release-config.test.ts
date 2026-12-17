@@ -9,7 +9,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import type { LaziesCapability, AssetsCapability } from "aula-engine";
+import type { RunStorageCapability, AssetsCapability } from "aula-engine";
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE } from "aula-voice";
 import { type FsCapability, hostedFiles } from "aula-voice/node";
 import { expect, test } from "vitest";
@@ -27,9 +27,10 @@ const tested = await nodeEngine();
 /** The engine of the tests. */
 const engine = await g2p(await nodeEngine());
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
-  ...tested });
+  ...tested,
+});
 
 /** The pinned release's config.json, from the asset cache. Its SHA-256 is the pinned one. */
 async function pinnedConfig(): Promise<Uint8Array> {

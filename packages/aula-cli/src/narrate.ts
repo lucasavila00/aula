@@ -9,7 +9,6 @@ import type { Capabilities } from "@beff/diy";
 import { type NarratedChapter, type Narrator, narrateScript } from "aula-voice";
 import type { EngineClient, ScriptCue } from "aula-engine";
 
-
 /** Narrates the script `chapters` with `narrator`: the audio and the narration of each chapter. */
 export function narrate(
   capabilities: Capabilities<LogCapability>,

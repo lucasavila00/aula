@@ -38,7 +38,10 @@ export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
     card: {
       name: "aula-voice",
       source: `https://github.com/lucasavila00/aula-voice/releases/tag/${AULA_VOICE_RELEASE}`,
-      license: "Apache-2.0" } } };
+      license: "Apache-2.0",
+    },
+  },
+};
 
 /** The pinned files of `voice` speaking `language` (#1429, #1418): `aula/aula` is a voice of every
  * language with the same id, and the language of the video gives its files (`aulaVoiceOf`: the

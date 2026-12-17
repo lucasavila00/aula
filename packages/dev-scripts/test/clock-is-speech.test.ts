@@ -18,7 +18,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { g2p, Lazy, narrationScript, words as wordsOf, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  g2p,
+  Lazy,
+  narrationScript,
+  words as wordsOf,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
+} from "aula-engine";
 import { resolveChapters, recommendedVoice, resolveVideos, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
@@ -37,9 +45,10 @@ const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync } });
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 /** The download and the files of the model, as the CLI gives them. */
 const options = TEST_DOWNLOAD;
 
@@ -51,12 +60,14 @@ const clockOf = (speech: Speech): Timing => ({
   sentences: speech.sentences,
   sounds: speech.sounds,
   words: speech.words,
-  ...(speech.spoken == null ? {} : { spoken: speech.spoken }) });
+  ...(speech.spoken == null ? {} : { spoken: speech.spoken }),
+});
 
 test("the clock of each cue of fixtures/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
   await using lazies = Lazy.scope();
-  const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
+  await using runStorage = memoryStorage();
+  const narrator = aulaVoice({ ...capabilities, runStorage }, options, "en");
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const found = await Promise.all(
@@ -85,7 +96,8 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
       const place = `${project.id}, chapter ${String(index)}`;
       expect({ place, narration: timeChapter(engine, chapter, timings) }).toEqual({
         place,
-        narration: narratedChapter(engine, chapter, speeches).narration });
+        narration: narratedChapter(engine, chapter, speeches).narration,
+      });
     }
   }
   console.log(`clock-is-speech: ${String(cues)} cues of ${String(found.length)} projects`);
@@ -99,9 +111,10 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
     { language: "pt-BR" as const, text: "Por que o backend demora 50 ms para responder?" },
     {
       language: "es" as const,
-      text: "¿Por qué el backend tarda 50 ms en responder? ¡La lluvia cae sobre el cerro!" },
+      text: "¿Por qué el backend tarda 50 ms en responder? ¡La lluvia cae sobre el cerro!",
+    },
   ]) {
-    const localNarrator = aulaVoice({ ...capabilities, lazies }, options, language);
+    const localNarrator = aulaVoice({ ...capabilities, runStorage }, options, language);
     const words = wordsOf(engine, text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const timing = await localNarrator.time(words, cue);

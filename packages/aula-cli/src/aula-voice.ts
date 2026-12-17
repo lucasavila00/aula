@@ -5,7 +5,7 @@
 import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import { type AssetsCapability, fault, type HostedFile, type LaziesCapability, type PinnedFile } from "aula-engine";
+import { type AssetsCapability, fault, type HostedFile, type RunStorageCapability, type PinnedFile } from "aula-engine";
 import { AULA_VOICE_WEIGHT_FILES, type TextCue, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
@@ -18,7 +18,9 @@ import {
   hostedFiles,
   keepingCueTimes,
   pinnedFiles,
-  type FsCapability } from "aula-voice/node";
+  placed,
+  type FsCapability,
+} from "aula-voice/node";
 import { musicStems } from "aula-music/node";
 import type * as cue from "aula-voice/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "aula-project";
@@ -39,13 +41,14 @@ function options(
     cache,
     downloading: (file) => {
       capabilities.log.err(`Downloading ${file} of ${what}`);
-    } };
+    },
+  };
 }
 
 /** The narrators of each voice, with their files in the asset cache: the narrators of a worker,
- * lazies of `capabilities.lazies`. */
+ * lazies of `capabilities.runStorage`. */
 export function cachedNarrators(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
 ): Narrators {
@@ -55,7 +58,7 @@ export function cachedNarrators(
 /** The bytes of the pinned file `file` of aula's hosts (a tagger's file), in the asset cache: the
  * first call downloads it. A file that cannot be had is an error that names the URL and the reason. */
 export async function hostedBytes(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
   file: PinnedFile,
@@ -89,7 +92,9 @@ export interface PooledNarrators extends Narrators {
  * are not done: they fail with its error. The engine of a worker keeps the readings of its cues,
  * and `tryTime` and `predict` keep their results in `cueTimes`: a kept cue is not timed again. */
 export function pooledNarrators(
-  capabilities: Capabilities<AssetsCapability | CueTimesCapability | FsCapability | LaziesCapability | LogCapability | PoolCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | CueTimesCapability | FsCapability | RunStorageCapability | LogCapability | PoolCapability
+  >,
   fetch: Fetch,
   cache: string,
 ): PooledNarrators {
@@ -121,7 +126,8 @@ export function pooledNarrators(
         words,
         voice,
         language,
-        text: { plain: [...plain], sentences: Array.from(sentences), sentencePause } });
+        text: { plain: [...plain], sentences: Array.from(sentences), sentencePause },
+      });
     };
     return keepingCueTimes(
       {
@@ -131,8 +137,10 @@ export function pooledNarrators(
           tryTime: (words, text) => run(TRY_TIME, voice, language, words, text),
           // The predicted clock is aula-voice's, whatever the voice of the run (#1362): the task
           // needs only aula-voice's weight file, of the language of the video.
-          predict: (words, text) => run(PREDICT, DEFAULT_VOICE, language, words, text) }),
-        files: checked },
+          predict: (words, text) => run(PREDICT, DEFAULT_VOICE, language, words, text),
+        }),
+        files: checked,
+      },
       capabilities.cueTimes,
     );
   };
@@ -146,12 +154,13 @@ export function pooledNarrators(
         capabilities.pool.warm(1, PREPARE);
       }
     },
-    group: grouped };
+    group: grouped,
+  };
 }
 
 /** The samples of stem files of the music library, in the asset cache: the first call downloads them. */
 export function musicStemSamples(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
   files: readonly StemFile[],

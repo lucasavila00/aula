@@ -8,7 +8,15 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { g2p, Lazy, narrationScript, stackFrames, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  g2p,
+  Lazy,
+  narrationScript,
+  stackFrames,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
+} from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -21,7 +29,8 @@ import {
   say,
   show,
   AulaThumbnail,
-  videoRun } from "@beff/aula";
+  videoRun,
+} from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
@@ -37,9 +46,10 @@ const tested = await nodeEngine();
 /** The engine of the tests. */
 const engine = await g2p(await nodeEngine());
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync } });
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 /** The download and the files of the models, as the CLI gives them. */
 const options = TEST_DOWNLOAD;
 
@@ -98,9 +108,10 @@ test(
   async () => {
     await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const words = LONG.split(" ");
     const sentences = [0, 19, 30];
-    const speech = await narrators({ ...capabilities, lazies }, options)
+    const speech = await narrators({ ...capabilities, runStorage }, options)
       .of(PHONON_TEST_VOICE, "en")
       .speak(words, { plain: words, sentences, sentencePause: 1 });
     expect(speech.words).toHaveLength(words.length);
@@ -114,13 +125,13 @@ test(
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const words = ["It", "runs.", "Then", "it", "stops."];
     const text = { plain: words, sentences: [0, 2], sentencePause: 1 };
-    const first = narrators({ ...capabilities, lazies }, options).of(PHONON_TEST_VOICE, "en");
+    const first = narrators({ ...capabilities, runStorage }, options).of(PHONON_TEST_VOICE, "en");
     const timing = await first.time(words, text);
     const speech = await first.speak(words, text);
-    const again = await narrators({ ...capabilities, lazies }, options)
+    const again = await narrators({ ...capabilities, runStorage }, options)
       .of(PHONON_TEST_VOICE, "en")
       .speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
@@ -129,7 +140,8 @@ test(
       sampleRate: 24_000,
       words: speech.words,
       sentences: speech.sentences,
-      sounds: speech.sounds });
+      sounds: speech.sounds,
+    });
     // Each word has a start, in order, inside the speech.
     const starts = speech.words;
     expect(starts).toEqual(starts.toSorted((a, b) => a - b));
@@ -142,30 +154,33 @@ test(
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const host = {
       frames: (made: Error) => stackFrames(engine, made),
       name: (name: string) => path.basename(name),
-      exists: () => true };
+      exists: () => true,
+    };
     const chapter = AulaChapter({
       id: "units",
       heading: say`Units`,
       metaphor: "a pipe",
       camera: "off",
-      timeline: () => [paragraph({}, {}), say`It takes 50 ms. Then it stops.`, show`a hold``25%`] });
+      timeline: () => [paragraph({}, {}), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
+    });
     const project = await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "pipes",
         music: false,
         title: say`Pipes`,
-        chapters: [lazy(chapter)] }),
+        chapters: [lazy(chapter)],
+      }),
     );
     const read = readChapter(project, 1, { host });
     if (read.value == null) throw new Error("the chapter did not read");
     const cue = narrationScript(engine, project, [read.value])[1]?.[1];
     if (cue == null) throw new Error("the script has no paragraph");
-    const speech = await narrators({ ...capabilities, lazies }, options)
+    const speech = await narrators({ ...capabilities, runStorage }, options)
       .of(PHONON_TEST_VOICE, "en")
       .speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
@@ -177,7 +192,8 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
   const host = {
     frames: (made: Error) => stackFrames(engine, made),
     name: (name: string) => path.basename(name),
-    exists: () => true };
+    exists: () => true,
+  };
   const timeline = () => [paragraph({}, {}), item, show`a hold``25%`];
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });
   const project = await resolvedVideo(
@@ -187,7 +203,8 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
       music: false,
       title: say`Names`,
       theme: { narration: { lexicon } },
-      chapters: [lazy(chapter)] }),
+      chapters: [lazy(chapter)],
+    }),
   );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
@@ -200,7 +217,7 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
 // the phonemes, and the voices of Phonon the say.
 test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
-  await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
   const both = await cueOf(say`Felix runs.`, lexicon);
   const written = await cueOf(say`Felix runs.`, {});
@@ -209,7 +226,7 @@ test("each voice speaks the reading of the lexicon for its provider", { timeout:
   const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
     hash(
       (
-        await narrators({ ...capabilities, lazies }, options)
+        await narrators({ ...capabilities, runStorage }, options)
           .of(voice, "en")
           .speak(cue.words, cue)
       ).samples,
@@ -230,7 +247,7 @@ test(
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const files = narratorParts(capabilities, options);
     let runtimes = 0;
     /** The reads of each file, by its path. */
@@ -244,8 +261,9 @@ test(
       phonon: () => {
         runtimes += 1;
         return files.phonon();
-      } };
-    const worker = narratorsOf({ ...tested, lazies }, parts);
+      },
+    };
+    const worker = narratorsOf({ ...tested, runStorage }, parts);
     const words = ["It", "runs."];
     const text = { plain: words, sentences: [0], sentencePause: 1 };
     const maeve = await worker.of(PHONON_TEST_VOICE, "en").speak(words, text);

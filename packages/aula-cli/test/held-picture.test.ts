@@ -4,7 +4,7 @@
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
@@ -36,7 +36,8 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
   const timed = await narrator.predict(words, {
     plain: [words.join(" ")],
     sentences: [0, 5],
-    sentencePause: 1 });
+    sentencePause: 1,
+  });
   if (timed._tag === "Left" || timed.right.words == null) throw new Error("no word times");
   const { samples, sampleRate, words: times } = timed.right;
   // The hold is both says: from the first word to the end of the speech.
@@ -44,7 +45,15 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
   expect(seconds).toBeGreaterThan(14);
 
   const out: string[] = [];
-  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  const capabilities = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
@@ -53,7 +62,9 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
       speak: () => Promise.reject(new Error("check does not speak")),
       time: () => Promise.reject(new Error("check uses predict")),
       tryTime: () => Promise.reject(new Error("check uses predict")),
-      predict: (cue, text) => narrator.predict(cue, text) }) });
+      predict: (cue, text) => narrator.predict(cue, text),
+    }),
+  });
   await check(capabilities, ROOT, ROOT, await resolvedVideo(project), [], true, []);
   const parsed: unknown = JSON.parse(out.join(""));
   const findings: unknown = typeof parsed === "object" && parsed != null ? Reflect.get(parsed, "findings") : [];

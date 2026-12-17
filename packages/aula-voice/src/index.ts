@@ -20,7 +20,8 @@ export {
   AULA_VOICE_WEIGHT_FILES,
   LANGUAGE_PIPES,
   aulaVoiceOf,
-  aulaVoiceUrl } from "./aula-voice.ts";
+  aulaVoiceUrl,
+} from "./aula-voice.ts";
 export type { ModelFile, Timing } from "./aula-voice.ts";
 export { narratorsOf, oneNarrator } from "./narrator.ts";
 export type { Narrator, NarratorParts, Narrators, Speech, TextCue } from "./narrator.ts";

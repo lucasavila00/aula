@@ -22,9 +22,10 @@ import {
   engine,
   importTex,
   Lazy,
-  type LaziesCapability,
+  type RunStorageCapability,
   type PinnedFile,
   type TexCapability,
+  memoryStorage,
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import { narratorsOf } from "aula-voice";
@@ -42,7 +43,8 @@ const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]
   cue: () => import("aula-voice/cue-task"),
   "cue-threads": () => import("aula-voice/cue-task"),
   build: () => import("../build/build-task.ts"),
-  render: () => import("../render/render-task.ts") };
+  render: () => import("../render/render-task.ts"),
+};
 
 const isModule = (name: string): name is keyof TaskModules => Object.hasOwn(MODULES, name);
 
@@ -61,8 +63,8 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
 /** The `shared` of the page: `services` gives it. */
 const page = Promise.withResolvers<(name: string) => Promise<unknown>>();
 
-/** The lazies of this worker: they live as long as the worker. */
-const lazies = Lazy.scope();
+/** The values of this worker: they live as long as the worker. */
+const runStorage = memoryStorage();
 
 /** The bytes of the shared value `name` of the page. */
 const sharedBytes = async (name: string): Promise<Uint8Array> => bytesOf(await (await page.promise)(name));
@@ -74,8 +76,8 @@ const shared = async (name: string): Promise<unknown> => (await page.promise)(na
 let threads = false;
 
 /** The page's files, the clock, the lazies and MathJax of this worker. */
-const root: Capabilities<AssetsCapability | ClockCapability | LaziesCapability | TexCapability> = {
-  lazies,
+const root: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability> = {
+  runStorage,
   assets: {
     packaged: (url) => sharedBytes(packagedName(url)),
     wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
@@ -110,15 +112,18 @@ const parts = {
   file: async (file: PinnedFile) => bytesOf(await shared(hostedFileName(file))),
   phonon: () =>
     threads
-      ? threadRuntime(compiled(PHONON_WASM.threads), navigator.hardwareConcurrency, THREADS, () =>
-          import("phonon-tts/raw-threads"),
+      ? threadRuntime(
+          compiled(PHONON_WASM.threads),
+          navigator.hardwareConcurrency,
+          THREADS,
+          () => import("phonon-tts/raw-threads"),
         )
       : oneThreadRuntime(compiled(PHONON_WASM.one)),
 };
 
 /** The root bag of this worker. */
 const capabilities = Capabilities.create<
-  AssetsCapability | ClockCapability | LaziesCapability | NarratorCapability | TexCapability
+  AssetsCapability | ClockCapability | RunStorageCapability | NarratorCapability | TexCapability
 >({ ...root, narrator: narratorsOf(root, parts) });
 
 /** Serves the tasks of this worker. `early` are the messages that came before this module
@@ -138,7 +143,8 @@ export function start(early: readonly MessageEvent[]): void {
       },
       close: () => {
         self.close();
-      } },
+      },
+    },
     {
       load: async (module) => {
         if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
@@ -149,6 +155,7 @@ export function start(early: readonly MessageEvent[]): void {
         page.resolve(pageShared);
         return capabilities;
       },
-      describe: (error) => workerCrash(() => engine(capabilities), error) },
+      describe: (error) => workerCrash(() => engine(capabilities), error),
+    },
   );
 }

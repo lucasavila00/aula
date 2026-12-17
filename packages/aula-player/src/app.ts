@@ -22,7 +22,7 @@
 
 import { Capabilities, type Capability } from "@beff/diy";
 
-import type { LaziesCapability, AssetsCapability } from "aula-engine";
+import { type RunStorageCapability, type AssetsCapability, once } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import type { PoolCapability } from "aula-project";
 
@@ -38,7 +38,8 @@ import type {
   PageCapability,
   SlidesCapability,
   SplashCapability,
-  StillsCapability } from "./shell.ts";
+  StillsCapability,
+} from "./shell.ts";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import type { NarratorProgress } from "./narrator/protocol.ts";
@@ -59,7 +60,8 @@ import {
   next,
   start as startWorkspace,
   type Workspace,
-  type WorkspaceEvent } from "./workspace.ts";
+  type WorkspaceEvent,
+} from "./workspace.ts";
 
 /** The page's document. */
 type DocumentCapability = Capability<"document", Document>;
@@ -129,7 +131,7 @@ export type AppCapability =
   | FrameCapability
   | IsolationFailedCapability
   | LanguageCapability
-  | LaziesCapability
+  | RunStorageCapability
   | NarratorPortCapability
   | OnErrorCapability
   | OpenBuildCapability
@@ -196,7 +198,8 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
       },
       useTuning: (value) => {
         built.tune(value, player.place());
-      } },
+      },
+    },
     () => poolRenderer(capabilities),
     strings,
     capabilities.language,
@@ -208,7 +211,8 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
   // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
-    settings: readSettings(capabilities.settings, capabilities.language) });
+    settings: readSettings(capabilities.settings, capabilities.language),
+  });
   const narrator = capabilities.narratorPort(
     (report) => {
       capabilities.splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
@@ -243,9 +247,12 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
             page.send({ type: "video", name, theme: now.theme });
             page.notice(now.theme?.notice);
             watching.changed(now);
-          } });
-      } },
-    holdWake: capabilities.holdWake });
+          },
+        });
+      },
+    },
+    holdWake: capabilities.holdWake,
+  });
   const player = createPlayer(all, page, strings);
   /** The player and the build play at `speed` (#1151): the player waits at its place until the
    * build's sound is at it. */
@@ -324,8 +331,10 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
                 voice: `${voiceInUse ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "recommended"})`,
                 browser: capabilities.browser,
                 crash: first,
-                later }),
-            copy: capabilities.copy },
+                later,
+              }),
+            copy: capabilities.copy,
+          },
           strings,
         );
       }
@@ -354,19 +363,21 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
   }
   /** The slides of the videos (#1262): the build draws a chapter's slides on demand, and the
    * render task paints the current slide live. The slide show follows the URL and the keys. */
-  const getSlides = capabilities.lazies.sync(() =>
-    videoSlides({
-      ask: (name, chapter, key) => built.slides(name, chapter, key),
-      paint: (message) => paintSlide(capabilities, message),
-      frame: () =>
-        new Promise((resolve) => {
-          capabilities.frame(resolve);
-        }),
-      side: page.side,
-      settled: () => {
-        capabilities.splash.end();
-      } }),
-  );
+  const getSlides = () =>
+    once(capabilities, "slides", () =>
+      videoSlides({
+        ask: (name, chapter, key) => built.slides(name, chapter, key),
+        paint: (message) => paintSlide(capabilities, message),
+        frame: () =>
+          new Promise((resolve) => {
+            capabilities.frame(resolve);
+          }),
+        side: page.side,
+        settled: () => {
+          capabilities.splash.end();
+        },
+      }),
+    );
   page.wire(player, (level) => {
     all.audio.volume(level);
   });
@@ -424,16 +435,18 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
     page.videos(listing);
   }
   /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
-  const getStills = capabilities.lazies.sync(() =>
-    articleStills({
-      ask: (name, chapter) => built.stills(name, chapter),
-      // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.
-      thumbnail: (name) => built.thumbnail(name),
-      paint: (scene, frames) => paintStills(capabilities, scene, frames),
-      paintThumbnail: (scene) => paintThumbnail(capabilities, scene),
-      url: capabilities.blobUrl,
-      drop: capabilities.dropUrl }),
-  );
+  const getStills = () =>
+    once(capabilities, "stills", () =>
+      articleStills({
+        ask: (name, chapter) => built.stills(name, chapter),
+        // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.
+        thumbnail: (name) => built.thumbnail(name),
+        paint: (scene, frames) => paintStills(capabilities, scene, frames),
+        paintThumbnail: (scene) => paintThumbnail(capabilities, scene),
+        url: capabilities.blobUrl,
+        drop: capabilities.dropUrl,
+      }),
+    );
   /** The listeners of the changes of the files: the React part of the page (`changes`). */
   const changes: (() => void)[] = [];
   files.files()?.watch(() => {
@@ -449,11 +462,14 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
       splash: {
         settled: () => {
           capabilities.splash.end();
-        } },
+        },
+      },
       changes: {
         changed: (listener) => {
           changes.push(listener);
-        } } }),
+        },
+      },
+    }),
     { tag, commit },
   );
   return {
@@ -481,5 +497,6 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
         page.listing(true);
         void list();
       }
-    } };
+    },
+  };
 }

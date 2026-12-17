@@ -12,7 +12,7 @@
 // (and `student_durations`, if the graph takes `given_durations`: then each cue also runs with them).
 import { readFile } from "node:fs/promises";
 
-import { engine as engineOf, Lazy } from "aula-engine";
+import { engine as engineOf, Lazy, memoryStorage } from "aula-engine";
 import { packagedFiles } from "aula-engine/node";
 import * as ort from "onnxruntime-web";
 
@@ -27,7 +27,7 @@ const parity = process.env["PARITY"] === "1";
 ort.env.wasm.numThreads = 1;
 const engine = await engineOf({
   assets: { ...packagedFiles((url) => readFile(url)), hosted: () => Promise.reject(new Error("no hosted file")) },
-  lazies: Lazy.scope(),
+  runStorage: memoryStorage(),
 });
 const narrator = load(engine, new Uint8Array(await readFile(weightsPath)));
 narrator.setParity(parity);

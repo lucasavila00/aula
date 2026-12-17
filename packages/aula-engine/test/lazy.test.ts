@@ -1,4 +1,3 @@
-import { g2p, tagger } from "aula-engine";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
@@ -13,7 +12,8 @@ function asyncValue(closed: Closed, name: string): AsyncDisposable & { readonly 
     name,
     async [Symbol.asyncDispose]() {
       closed.push(name);
-    } };
+    },
+  };
 }
 
 function counting<Args extends unknown[], T>(
@@ -25,7 +25,8 @@ function counting<Args extends unknown[], T>(
     make: (...args) => {
       calls += 1;
       return make(...args);
-    } };
+    },
+  };
 }
 
 function ignore(): void {}
@@ -182,11 +183,13 @@ describe("close", () => {
         },
         [Symbol.dispose]() {
           closed.push("both: sync");
-        } }))();
+        },
+      }))();
       lazies.sync(() => ({
         [Symbol.dispose]() {
           closed.push("only sync");
-        } }))();
+        },
+      }))();
     }
     expect(closed).toEqual(["only sync", "both: async"]);
   });
@@ -244,7 +247,8 @@ describe("close", () => {
         ? {
             async [Symbol.asyncDispose]() {
               throw error;
-            } }
+            },
+          }
         : asyncValue(closed, key),
     )("bad");
     await one.async(async () => asyncValue(closed, "good"))();
@@ -255,7 +259,8 @@ describe("close", () => {
     const getFailing = many.keyed(async (key: string) => ({
       [Symbol.dispose]() {
         throw new Error(`close ${key} failed`);
-      } }));
+      },
+    }));
     await getFailing("a");
     await getFailing("b");
     const closing = many[Symbol.asyncDispose]();
@@ -275,59 +280,11 @@ test("the types: a lazy is a plain function, a key is a property key, and async 
     readonly getTagger: (language: string) => Promise<number>;
     readonly getTex: () => string;
   } = { getG2p, getTagger, getTex };
-  expect(await g2p(capabilities)).toBe("g2p ran");
-  expect(await tagger(capabilities, "es")).toBe(2);
+  expect(await capabilities.getG2p()).toBe("g2p ran");
+  expect(await capabilities.getTagger("es")).toBe(2);
   expect(capabilities.getTex()).toBe("tex");
   // @ts-expect-error -- a lazy key is a string, a number or a symbol.
   lazies.keyed(async (key: { id: string }) => key.id);
   // @ts-expect-error -- `async` takes a function that gives a promise.
   lazies.async(() => "value");
-});
-
-describe("once", () => {
-  test("one make for each owner and key, also for calls before the first one settles", async () => {
-    await using lazies = Lazy.scope();
-    const made = counting(async (name: string) => name);
-    const owner = (): void => {};
-    const other = (): void => {};
-    const calls = [
-      lazies.once(owner, () => made.make("a")),
-      lazies.once(owner, () => made.make("b")),
-      lazies.once(owner, () => made.make("pt"), "pt"),
-      lazies.once(owner, () => made.make("pt again"), "pt"),
-      lazies.once(other, () => made.make("other")),
-    ];
-    expect(await Promise.all(calls)).toEqual(["a", "a", "pt", "pt", "other"]);
-    expect(calls[1]).toBe(calls[0]);
-    expect(made.calls()).toBe(3);
-  });
-
-  test("a failure is kept: each call gives it, and make does not run again", async () => {
-    await using lazies = Lazy.scope();
-    const failed = new Error("no file");
-    const rejected = counting(async () => Promise.reject(failed));
-    const thrown = counting((): number => {
-      throw failed;
-    });
-    const owner = (): void => {};
-    await expect(lazies.once(owner, rejected.make)).rejects.toBe(failed);
-    await expect(lazies.once(owner, rejected.make)).rejects.toBe(failed);
-    expect(() => lazies.once(thrown, thrown.make)).toThrow(failed);
-    expect(() => lazies.once(thrown, thrown.make)).toThrow(failed);
-    expect(rejected.calls()).toBe(1);
-    expect(thrown.calls()).toBe(1);
-  });
-
-  test("the close closes each made value, last made first, and a later call throws", async () => {
-    const closed: Closed = [];
-    const owner = (): void => {};
-    const lazies = Lazy.scope();
-    lazies.once(owner, () => ({ [Symbol.dispose]: () => closed.push("sync") }));
-    await lazies.once(owner, async () => asyncValue(closed, "async"), "async");
-    const late = lazies.once(owner, async () => asyncValue(closed, "late"), "late");
-    await lazies[Symbol.asyncDispose]();
-    await late;
-    expect(() => lazies.once(owner, () => 1, "after")).toThrow(/after its scope closed/);
-    expect(closed).toEqual(["late", "async", "sync"]);
-  });
 });

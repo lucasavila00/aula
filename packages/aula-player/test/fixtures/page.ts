@@ -22,7 +22,8 @@ import type {
   PageCapability,
   SlidesCapability,
   SplashCapability,
-  StillsCapability } from "../../src/shell.ts";
+  StillsCapability,
+} from "../../src/shell.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import type { ToSlide } from "../../src/render/protocol.ts";
 import { type Slides, videoSlides } from "../../src/slides.ts";
@@ -54,7 +55,8 @@ const fakePlayer: Player = {
   expect: () => undefined,
   speed: () => undefined,
   tick: () => null,
-  visible: () => undefined };
+  visible: () => undefined,
+};
 
 /** What the app gives the page, with no voice. */
 const outside: Outside = {
@@ -65,7 +67,8 @@ const outside: Outside = {
   useVoice: noVoice,
   crash: noVoice,
   useSpeed: noVoice,
-  useTuning: noVoice };
+  useTuning: noVoice,
+};
 
 /** The text of a loaded video that the stills of the fixture paint: the titles of its timeline
  * (the title card first, then each heading) and the text of each paragraph of each chapter, by
@@ -123,7 +126,8 @@ export function pageBag(
     paint: (_scene, frames) => Promise.resolve(frames.map((frame) => new Blob([String(frame)]))),
     paintThumbnail: () => Promise.resolve({ width: 640, height: 360, close: () => undefined }),
     url: () => Promise.resolve(`still:${String((painted.count += 1))}`),
-    drop: () => undefined });
+    drop: () => undefined,
+  });
   const slid: TestPage["slid"] = { asked: [], shown: [] };
   /** The gates of the chapters a test holds: their slides answer only at `releaseSlides`. */
   const gates = new Map<number, { promise: Promise<void>; release: () => void }>(
@@ -146,7 +150,8 @@ export function pageBag(
         windows: paragraphs.map((_, p) => [p, p + 1] as [number, number]),
         alts: paragraphs.map((_, p) => `notes of ${String(chapter)}.${String(p)}`),
         embeds: paragraphs.map(() => false),
-        textKeys: paragraphs.map(() => null) };
+        textKeys: paragraphs.map(() => null),
+      };
     },
     paint: (message) => {
       if (message.kind === "show") slid.shown.push(message);
@@ -161,7 +166,8 @@ export function pageBag(
     side: page.side,
     settled: () => {
       settled.count += 1;
-    } });
+    },
+  });
   const capabilities = page.shell(
     Capabilities.create<ChangesCapability | SlidesCapability | SplashCapability | StillsCapability>({
       getStills: () => stills,
@@ -169,8 +175,10 @@ export function pageBag(
       splash: {
         settled: () => {
           settled.count += 1;
-        } },
-      changes: { changed: () => undefined } }),
+        },
+      },
+      changes: { changed: () => undefined },
+    }),
     { tag: "test-tag", commit: "" },
   );
   return {
@@ -180,7 +188,8 @@ export function pageBag(
     settled: () => settled.count,
     stilled,
     slid,
-    releaseSlides: (chapter) => gates.get(chapter)?.release() };
+    releaseSlides: (chapter) => gates.get(chapter)?.release(),
+  };
 }
 
 /** The page at `path` of the site (from its root, as `start-here/`), with the bag of `pageBag`. The
@@ -228,7 +237,8 @@ export async function openPage(
     settled: bag.settled,
     stilled: bag.stilled,
     slid: bag.slid,
-    releaseSlides: bag.releaseSlides };
+    releaseSlides: bag.releaseSlides,
+  };
 }
 
 /** Runs `change` (a call of the island, or an event of the viewer), and shows its result in the

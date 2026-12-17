@@ -17,7 +17,8 @@ import type {
   EnvCapability,
   LoadUserModuleCapability,
   SourceMapsCapability,
-  SpawnCapability } from "../src/capabilities.ts";
+  SpawnCapability,
+} from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "./fixtures/thumbnail-module.ts";
@@ -27,7 +28,7 @@ import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
@@ -54,7 +55,19 @@ const PLAYLIST = CHECK_VIDEO;
 const STRICT_PLAYLIST = path.join(CHECK_VIDEO, "strict-playlist");
 const INTRO = path.join(CHECK_VIDEO, "intro");
 
-type Caps = Capabilities<AssetsCapability | ClockCapability | CueGroupCapability | EnvCapability | FsCapability | LaziesCapability | LoadUserModuleCapability | LogCapability | SourceMapsCapability | SpawnCapability | TexCapability>;
+type Caps = Capabilities<
+  | AssetsCapability
+  | ClockCapability
+  | CueGroupCapability
+  | EnvCapability
+  | FsCapability
+  | RunStorageCapability
+  | LoadUserModuleCapability
+  | LogCapability
+  | SourceMapsCapability
+  | SpawnCapability
+  | TexCapability
+>;
 
 async function withCaps<T>(
   run: (capabilities: Caps, out: string[], err: string[]) => Promise<T>,
@@ -65,7 +78,16 @@ async function withCaps<T>(
   const err: string[] = [];
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-series-"));
   const work = workFolder.path;
-  const base = Capabilities.create<AssetsCapability | ClockCapability | EnvCapability | FsCapability | LaziesCapability | LogCapability | SpawnCapability | TexCapability>({
+  const base = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | SpawnCapability
+    | TexCapability
+  >({
     ...tested,
     clock: { ...stillClock, now },
     env: { variables: {}, temp: work, parallelism },
@@ -73,7 +95,8 @@ async function withCaps<T>(
     log: collectingLog(out, err),
     spawn: () => {
       throw new Error("check-series tests do not spawn");
-    } });
+    },
+  });
   const capabilities = Capabilities.extend(
     Capabilities.extend(base, userCode()),
     Capabilities.create<CueGroupCapability>({
@@ -84,14 +107,27 @@ async function withCaps<T>(
           tryTime: () => Promise.reject(new Error("check does not time the sound")),
           predict: async (words) => ({
             _tag: "Right" as const,
-            right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null } }) }) }),
+            right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+          }),
+        }),
+    }),
   );
   return { ok: await run(capabilities, out, err), out, err };
 }
 
 /** `aula check --json` on `root`, as the CLI runs it: its exit code. */
 function checkJson(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | CueGroupCapability | FsCapability | LaziesCapability | LoadUserModuleCapability | LogCapability | SourceMapsCapability | TexCapability>,
+  capabilities: Capabilities<
+    | AssetsCapability
+    | ClockCapability
+    | CueGroupCapability
+    | FsCapability
+    | RunStorageCapability
+    | LoadUserModuleCapability
+    | LogCapability
+    | SourceMapsCapability
+    | TexCapability
+  >,
   root: string,
 ): Promise<number> {
   return runJson(capabilities, ROOT, "root", async () =>
@@ -238,9 +274,19 @@ async function gatedCheck(
           resolve();
         }
       }
-    } };
+    },
+  };
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-gated-"));
-  const base = Capabilities.create<AssetsCapability | ClockCapability | EnvCapability | FsCapability | LaziesCapability | LogCapability | SpawnCapability | TexCapability>({
+  const base = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | SpawnCapability
+    | TexCapability
+  >({
     ...tested,
     clock: { ...stillClock, now: () => now },
     env: { variables: {}, temp: workFolder.path, parallelism: 4 },
@@ -248,7 +294,8 @@ async function gatedCheck(
     log,
     spawn: () => {
       throw new Error("check-series tests do not spawn");
-    } });
+    },
+  });
   let groups = 0;
   const capabilities = Capabilities.extend(
     Capabilities.extend(base, userCode()),
@@ -269,7 +316,8 @@ async function gatedCheck(
             if (fail) throw new Error("the cue failed");
             return {
               _tag: "Right" as const,
-              right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null } };
+              right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+            };
           },
           // `aula check` times the cues with the predicted clock (#1364): it waits at the same gate.
           predict: async (words) => {
@@ -277,9 +325,12 @@ async function gatedCheck(
             if (fail) throw new Error("the cue failed");
             return {
               _tag: "Right" as const,
-              right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null } };
-          } });
-      } }),
+              right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+            };
+          },
+        });
+      },
+    }),
   );
   const checking = checkRoot(capabilities, ROOT, folder, [], true, false, undefined);
   await drive({
@@ -289,7 +340,8 @@ async function gatedCheck(
     },
     open: (index) => gates[index]?.open(),
     out,
-    err });
+    err,
+  });
   return { ok: await checking, out, err };
 }
 
@@ -303,13 +355,15 @@ test("check options: the root, chapters, --video, --json, --include-drafts, --ro
     only: [],
     json: true,
     includeDrafts: true,
-    video: undefined });
+    video: undefined,
+  });
   expect(checkArgs(["1", "--video", "intro"])).toEqual({
     root: "/work",
     only: ["1"],
     json: false,
     includeDrafts: false,
-    video: "intro" });
+    video: "intro",
+  });
   // The help shows --video, in the usage of #1426.
   expect(usageLine("check")).toBe("aula check [<chapter> ...] [--video <id>] [--include-drafts] [--json]");
   expect(commandHelp("check").split("\n")[0]).toBe(usageLine("check"));
@@ -372,8 +426,10 @@ test("chapters on a series with no --video keep an error, with a hint to give --
     diagnostics: [
       {
         message: `aula check needs one video for its chapters: ${path.relative(ROOT, PLAYLIST)}/index.ts is a series; give --video <id>`,
-        hint: "the ids of the videos: intro, outro" },
-    ] });
+        hint: "the ids of the videos: intro, outro",
+      },
+    ],
+  });
 });
 
 test("an unknown --video id is an error that lists the ids, on a series and on one video (#1426)", async () => {
@@ -388,8 +444,10 @@ test("an unknown --video id is an error that lists the ids, on a series and on o
     diagnostics: [
       {
         message: `aula check: ${path.relative(ROOT, PLAYLIST)}/index.ts has no video nope`,
-        hint: "the ids of the videos: intro, outro" },
-    ] });
+        hint: "the ids of the videos: intro, outro",
+      },
+    ],
+  });
 
   // On a folder that gives one video, --video must name that video, as in `timeline`.
   await expect(
@@ -514,8 +572,10 @@ test("a chapter that an import statement brings in is chapter-static-import, at 
       expect.objectContaining({
         code: "chapter-static-import",
         location: expect.objectContaining({ file: "chapter.ts", line: 3 }),
-        hint: expect.stringContaining('() => import("./chapter.ts")') }),
-    ]) });
+        hint: expect.stringContaining('() => import("./chapter.ts")'),
+      }),
+    ]),
+  });
 });
 
 test("multi list: --include-drafts keeps draft projects in the list", async () => {
@@ -709,8 +769,10 @@ test("a folder with no aula.json is no-aula-json, with the aula.json to create",
       {
         code: "no-aula-json",
         message: `no aula.json in ${shown}`,
-        hint: expect.stringContaining(`create ${shown}/aula.json: {"entry": "./video.ts"`) },
-    ] });
+        hint: expect.stringContaining(`create ${shown}/aula.json: {"entry": "./video.ts"`),
+      },
+    ],
+  });
   await expect(
     withCaps(
       (capabilities) => resolveRootProjects(capabilities, root, false),
@@ -791,9 +853,11 @@ test("with --json, a chapter that imports a file outside its folder is one JSON 
         severity: "error",
         code: "bundle-error",
         message: 'video outside, chapter 1: "../outside.ts" is outside the folder you opened',
-        location: { file: "chapter.ts", line: 2 } },
+        location: { file: "chapter.ts", line: 2 },
+      },
     ],
-    notes: [] });
+    notes: [],
+  });
 });
 
 test("with --json, a video module that throws an AulaError while it runs is one JSON object with that error", async () => {
@@ -840,9 +904,11 @@ test("with --json, a video module that throws an AulaError while it runs is one 
         severity: "error",
         code: "api-error",
         message: "say: write the text as it is; a ${…} can only be pronounce(written, reading)",
-        hint: "the text in the source is the text that is spoken" },
+        hint: "the text in the source is the text that is spoken",
+      },
     ],
-    notes: [] });
+    notes: [],
+  });
 });
 
 test("with --json, a wrong argument is one JSON object with the wrong-argument finding", async () => {
@@ -861,7 +927,8 @@ test("with --json, a wrong argument is one JSON object with the wrong-argument f
   expect(parsed).toMatchObject({
     name: "check-video",
     errors: 1,
-    findings: [{ severity: "error", code: "wrong-argument", hint: "the ids of the videos: intro, outro" }] });
+    findings: [{ severity: "error", code: "wrong-argument", hint: "the ids of the videos: intro, outro" }],
+  });
 });
 
 test("a check of the whole root reports each part that does not load at its place, and checks the rest", async () => {
@@ -937,7 +1004,8 @@ async function syntaxErrorRoot() {
       'export default AulaChapter({ id: "one", heading: say`One`, metaphor: "none", camera: "off", timeline: () => [paragraph({}, {}), say`One.`] });',
       "",
     ].join("\n"),
-    "beta/chapter.ts": "const x = ;\n" };
+    "beta/chapter.ts": "const x = ;\n",
+  };
   for (const id of ["alpha", "beta"]) {
     files[`${id}/thumbnail.ts`] = THUMBNAIL_MODULE;
     files[`${id}/index.ts`] = [
@@ -995,6 +1063,8 @@ test("the videos of aula web load when a chapter module of one of them does not 
       {
         code: "bundle-error",
         message: 'video beta, chapter 1: Unexpected ";"',
-        location: { file: "beta/chapter.ts", line: 1, col: 11 } },
-    ] });
+        location: { file: "beta/chapter.ts", line: 1, col: 11 },
+      },
+    ],
+  });
 });

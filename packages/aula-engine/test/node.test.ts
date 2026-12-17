@@ -12,13 +12,14 @@ function inNode(body: string): unknown {
   const script = `
     import { createRequire } from "node:module";
     import { readFile } from "node:fs/promises";
-    import { engine as engineOf, Lazy } from ${JSON.stringify(`${SRC}/index.ts`)};
+    import { engine as engineOf, once, memoryStorage } from ${JSON.stringify(`${SRC}/index.ts`)};
     import { packagedFiles, requireTex } from ${JSON.stringify(`${SRC}/node.ts`)};
     const mathjax = () =>
       Object.keys(createRequire(${JSON.stringify(`${SRC}/`)}).cache).some((file) => file.endsWith("tex-mathjax.ts"));
-    const lazies = Lazy.scope();
-    const engine = await engineOf({ assets: packagedFiles((url) => readFile(url)), lazies });
-    const tex = () => lazies.once(requireTex, requireTex);
+    const runStorage = memoryStorage();
+    const bag = { assets: packagedFiles((url) => readFile(url)), runStorage };
+    const engine = await engineOf(bag);
+    const tex = () => once(bag, "tex", requireTex);
     ${body}
   `;
   const run = spawnSync("node", ["--input-type=module", "-e", script], { encoding: "utf8" });
@@ -28,7 +29,7 @@ function inNode(body: string): unknown {
 }
 
 test(
-  "with requireTex kept by lazies.once, the first formula loads MathJax, and not the code before it",
+  "with requireTex kept in runStorage, the first formula loads MathJax, and not the code before it",
   { timeout: 30_000 },
   () => {
     expect(

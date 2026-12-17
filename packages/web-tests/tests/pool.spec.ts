@@ -16,7 +16,7 @@ import { siteUrl } from "../hosts.ts";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
-import { type AssetsCapability, Lazy, type LaziesCapability } from "aula-engine";
+import { type AssetsCapability, Lazy, type RunStorageCapability, memoryStorage } from "aula-engine";
 import type { FreeMemoryCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
@@ -77,11 +77,14 @@ const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser
 
 /** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
 async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> {
-  const capabilities = Capabilities.create<AssetsCapability | FreeMemoryCapability | LaziesCapability | LogCapability | ThreadCapability | ClockCapability>({
-    lazies: Lazy.scope(),
+  const capabilities = Capabilities.create<
+    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
+  >({
+    runStorage: memoryStorage(),
     assets: {
       ...packagedFiles((url) => readFile(url)),
-      hosted: () => Promise.reject(new Error("no hosted file in this test")) },
+      hosted: () => Promise.reject(new Error("no hosted file in this test")),
+    },
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
@@ -90,7 +93,9 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
       wall: () => 0,
       timeout: () => new AbortController().signal,
       pause: () => Promise.resolve(),
-      after: () => ({ [Symbol.dispose]: () => undefined }) } });
+      after: () => ({ [Symbol.dispose]: () => undefined }),
+    },
+  });
   await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
   const speech = await pool.run(
@@ -99,7 +104,8 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
       words: WORDS,
       voice,
       language: "en",
-      text },
+      text,
+    },
     {},
   );
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
@@ -107,12 +113,14 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
     sha256: createHash("sha256").update(bytes).digest("hex"),
     count: speech.samples.length,
     sampleRate: speech.sampleRate,
-    words: speech.words };
+    words: speech.words,
+  };
 }
 
 test("a sentence of Phonon gives the same bytes in Node, and with the one-thread and the thread build in a Web Worker", async ({
   page,
-  browserName }) => {
+  browserName,
+}) => {
   // The thread build in Chromium (#934, #968): the other browsers run the same code.
   test.skip(browserName !== "chromium", "Chromium only");
   test.setTimeout(5 * 60_000);

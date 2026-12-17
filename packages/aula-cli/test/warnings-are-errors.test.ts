@@ -21,7 +21,8 @@ import {
   resolveVideos,
   type ResolvedVideo,
   AulaThumbnail,
-  videoRun } from "@beff/aula";
+  videoRun,
+} from "@beff/aula";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -35,7 +36,7 @@ import notes from "./fixtures/notes/index.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { check, timeline } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
@@ -51,7 +52,15 @@ async function runCheck(
   json: boolean,
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  const capabilities = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
@@ -62,7 +71,10 @@ async function runCheck(
       tryTime: () => Promise.reject(new Error("check does not time the sound")),
       predict: async (words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null } }) }) });
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+      }),
+    }),
+  });
   const ok = await check(capabilities, ROOT, ROOT, project, only, json, []);
   return { ok, out };
 }
@@ -70,7 +82,15 @@ async function runCheck(
 /** `aula timeline` on `project` with the same fake clock: its result and its text. */
 async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text: string }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  const capabilities = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
@@ -81,7 +101,10 @@ async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text:
       tryTime: () => Promise.reject(new Error("timeline does not time the sound")),
       predict: async (words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null } }) }) });
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+      }),
+    }),
+  });
   const ok = await timeline(capabilities, ROOT, ROOT, project, [], false);
   return { ok, text: out.join("") };
 }
@@ -111,7 +134,8 @@ function jsonOf(out: string[]): {
       if (typeof finding !== "object" || finding == null) throw new Error("a finding is not an object");
       return { severity: Reflect.get(finding, "severity"), code: Reflect.get(finding, "code") };
     }),
-    notes: parsedNotes.map((note: unknown) => note) };
+    notes: parsedNotes.map((note: unknown) => note),
+  };
 }
 
 // One warning and nothing else: the warning rule below (`ruleProject`, defined below with the
@@ -154,7 +178,8 @@ test("the field of aula.json applies to every video of a library (#1652)", async
     series: [
       AulaSeries({ id: "strict-series", title: "Strict series", videos: [warnVideo("first")] }),
       AulaSeries({ id: "other", title: "Other", videos: [warnVideo("second")] }),
-    ] });
+    ],
+  });
   const strict = resolveVideos(root, STRICT).videos;
   expect(strict.map((each) => each.warningsAreErrors)).toEqual([true, true]);
   for (const video of strict) {
@@ -172,7 +197,9 @@ const rule: Rule = {
   id: "one-warning-rule",
   options: {},
   create: () => ({
-    chapter: (_chapter, report) => report({ message: "one warning from a rule" }) }) };
+    chapter: (_chapter, report) => report({ message: "one warning from a rule" }),
+  }),
+};
 
 const warnChapter = AulaChapter({
   id: "one",
@@ -185,7 +212,8 @@ const warnChapter = AulaChapter({
     show`a square fades in``25%`((s) => {
       s.play(m.FadeIn(m.Square({ sideLength: 1 })));
     }),
-  ] });
+  ],
+});
 
 /** The inputs of a root whose `aula.json` has `"warningsAreErrors": true`. */
 const STRICT = { ...EN, warningsAreErrors: true };
@@ -204,7 +232,8 @@ const warnVideo = (id: string): AulaVideoType =>
     title: say`Warn`,
     music: false,
     theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
-    chapters: [lazy(warnChapter)] });
+    chapters: [lazy(warnChapter)],
+  });
 
 const ruleVideo = warnVideo("rule-warning");
 

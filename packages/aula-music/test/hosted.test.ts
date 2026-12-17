@@ -3,7 +3,8 @@
 // uses and that the site does not bundle is an error.
 import { beforeAll, expect, test } from "vitest";
 
-import { TAGGER_FILES, voiceFiles, VOICES } from "aula-voice";
+import { TAGGER_FILES } from "aula-engine";
+import { voiceFiles, VOICES } from "aula-voice";
 import { type Track, voices } from "@beff/aula";
 
 import { pickBed } from "../src/music.ts";
@@ -27,7 +28,8 @@ const video = (
     music: seed == null ? false : { seed, track },
     narrator,
     voice: narrator,
-    language: "en" }) as const;
+    language: "en",
+  }) as const;
 
 /** The SHA-256 of each of `files`. */
 const paths = (files: readonly { sha256: string }[]): string[] => files.map((file) => file.sha256);

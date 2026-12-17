@@ -42,7 +42,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import type { LaziesCapability, AssetsCapability } from "aula-engine";
+import type { RunStorageCapability, AssetsCapability } from "aula-engine";
 import {
   AULA_VOICE_FILES,
   AULA_VOICE_FILES_ES,
@@ -54,7 +54,8 @@ import {
   AULA_VOICE_WEIGHTS_PT,
   AULA_VOICE_RELEASE,
   type ModelFile,
-  speakCue } from "aula-voice";
+  speakCue,
+} from "aula-voice";
 import { aulaVoiceWeightFile, type FsCapability, hostedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
@@ -178,7 +179,8 @@ function logMelDifference(ours: ArrayLike<number>, reference: ArrayLike<number>)
   const sorted = frames.toSorted((x, y) => x - y);
   return {
     mean: frames.reduce((sum, v) => sum + v, 0) / Math.max(frames.length, 1),
-    p99: sorted[Math.min(sorted.length - 1, Math.floor(0.99 * sorted.length))] ?? 0 };
+    p99: sorted[Math.min(sorted.length - 1, Math.floor(0.99 * sorted.length))] ?? 0,
+  };
 }
 
 /** The quality gates of the hosted (quantized) file against the float32 file of the same release. */
@@ -189,9 +191,10 @@ function sentenceStarts(words: readonly string[]): number[] {
   return words.flatMap((_, i) => (i === 0 || /[.?!]$/.test(words[i - 1] ?? "") ? [i] : []));
 }
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
-  ...tested });
+  ...tested,
+});
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -217,7 +220,8 @@ test(
         cues: CUES,
         onnxFile: AULA_VOICE_ONNX,
         release: AULA_VOICE_RELEASE,
-        full: true },
+        full: true,
+      },
       {
         name: "pt-BR",
         files: AULA_VOICE_FILES_PT,
@@ -227,7 +231,8 @@ test(
         cues: CUES_PT,
         onnxFile: AULA_VOICE_ONNX_PT,
         release: AULA_VOICE_RELEASE_PT,
-        full: false },
+        full: false,
+      },
       {
         name: "es",
         files: AULA_VOICE_FILES_ES,
@@ -237,7 +242,8 @@ test(
         cues: CUES_ES,
         onnxFile: AULA_VOICE_ONNX_ES,
         release: AULA_VOICE_RELEASE_ES,
-        full: false },
+        full: false,
+      },
     ];
     for (const kase of cases) {
       const avw = await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, kase.language);
@@ -268,7 +274,8 @@ test(
                 {
                   fetch: localFetch,
                   cache: cold,
-                  downloading: () => undefined },
+                  downloading: () => undefined,
+                },
                 kase.language,
               ),
             ),
@@ -289,14 +296,16 @@ test(
         model.setParity(parity);
         const session = await ort.InferenceSession.create(reference, {
           executionProviders: ["wasm"],
-          graphOptimizationLevel: parity ? "disabled" : "all" });
+          graphOptimizationLevel: parity ? "disabled" : "all",
+        });
         for (const ids of calls) {
           const ours = model.speak(Uint32Array.from(ids), options({}));
           const out = await session.run({
             input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
             voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
             // The engine always speaks at speed 1 (issue #527).
-            speed: new ort.Tensor("float32", Float32Array.of(1), [1]) });
+            speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
+          });
           const audio = out["audio"]?.data;
           const durations = out["durations"]?.data;
           if (!(audio instanceof Float32Array) || !(durations instanceof BigInt64Array)) {
@@ -310,7 +319,8 @@ test(
             tokens: ids.length,
             equalDurations: equal,
             ...(parity ? { medianFrameSnrAtLeast100: frameSnr >= 100 } : { medianFrameSnrAtLeast50: frameSnr >= 50 }),
-            snrAtLeast40: snr >= 40 });
+            snrAtLeast40: snr >= 40,
+          });
           console.log(
             `${kase.name} ${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB` +
               (equal && sha256(ours.audio) === sha256(audio) ? ", same bytes" : ""),
@@ -339,7 +349,8 @@ test(
           medianFrameSnr: frameSnr >= GATES.medianFrameSnr,
           wholeSnr: wholeSnr >= GATES.wholeSnr,
           logMelMean: mel.mean <= GATES.logMelMean,
-          logMelP99: mel.p99 <= GATES.logMelP99 }).toEqual({ equalDurations: true, medianFrameSnr: true, wholeSnr: true, logMelMean: true, logMelP99: true });
+          logMelP99: mel.p99 <= GATES.logMelP99,
+        }).toEqual({ equalDurations: true, medianFrameSnr: true, wholeSnr: true, logMelMean: true, logMelP99: true });
       }
       for (const text of kase.cues) {
         const words = text.split(" ");
@@ -360,7 +371,8 @@ test(
           ...result,
           equalDurations: true,
           snrAtLeast40: true,
-          ...(result.build === "parity" ? { medianFrameSnrAtLeast100: true } : { medianFrameSnrAtLeast50: true }) });
+          ...(result.build === "parity" ? { medianFrameSnrAtLeast100: true } : { medianFrameSnrAtLeast50: true }),
+        });
       }
     }
   },

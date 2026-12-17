@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { g2p, narrationScript, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import { g2p, narrationScript, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -44,9 +44,10 @@ const engine = await g2p(await nodeEngine());
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...tested,
-  fs: testFs });
+  fs: testFs,
+});
 
 /** `AULA_GOLDEN=update` writes the files again instead of comparing. */
 const UPDATE = process.env["AULA_GOLDEN"] === "update";
@@ -90,7 +91,8 @@ const clock = (words: readonly string[]): Timing => ({
   samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)),
   sampleRate: 24_000,
   sentences: null,
-  words: words.map((_, i) => i * 7200) });
+  words: words.map((_, i) => i * 7200),
+});
 
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
 async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {

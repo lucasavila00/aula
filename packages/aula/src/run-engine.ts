@@ -9,9 +9,10 @@ import {
   engine as engineOf,
   type EngineClient,
   fault,
-  type LaziesCapability,
+  type RunStorageCapability,
   type TexCapability,
   type TexClient,
+  once,
 } from "aula-engine";
 
 /** A seeded generator of numbers from 0 to 1: mulberry32. */
@@ -45,7 +46,7 @@ const OUTSIDE_HINT =
  * `checkChapter`, `renderChapter`, …) work only while it is open. Close it with `await using run = await videoRun(capabilities)`. A run inside a run of the
  * same engine is permitted; a run of another engine while one is open is a fault. */
 export async function videoRun(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
 ): Promise<AsyncDisposable> {
   const given = await engineOf(capabilities);
   if (run != null && run.engine !== given) {
@@ -54,8 +55,8 @@ export async function videoRun(
   const source = capabilities.tex;
   const tex =
     "sync" in source
-      ? () => capabilities.lazies.once(videoRun, source.sync)
-      : constant(await capabilities.lazies.once(videoRun, source.async));
+      ? () => once(capabilities, "tex", source.sync)
+      : constant(await once(capabilities, "tex", source.async));
   run ??= { engine: given, tex, open: 0, random: seededRandom(0) };
   const opened = run;
   opened.open += 1;

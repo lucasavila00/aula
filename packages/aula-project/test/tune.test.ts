@@ -15,7 +15,7 @@ import { expect, test } from "vitest";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, Tuning, VoiceCapability } from "aula-site";
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { localVideos, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
@@ -32,7 +32,7 @@ const engine = await g2p(tested);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
@@ -72,7 +72,7 @@ async function build() {
   const built = localVideos(
     Capabilities.create<
       | AssetsCapability
-      | LaziesCapability
+      | RunStorageCapability
       | MusicCapability
       | ClockCapability
       | TexCapability

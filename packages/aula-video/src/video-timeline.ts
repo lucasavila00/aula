@@ -28,7 +28,7 @@ import {
   planned,
   tagger,
   type AssetsCapability,
-  type LaziesCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import type { Narrators } from "aula-voice";
 import { checkTimed, type Clocked, clockPredicted, narrationAt, type Pause } from "./check.ts";
@@ -104,7 +104,8 @@ function clockRuns(
       timeline: value?.timeline,
       pace: value?.pace,
       errors: run.diagnostics.filter(isError),
-      warnings: run.diagnostics.filter((d) => !isError(d)) });
+      warnings: run.diagnostics.filter((d) => !isError(d)),
+    });
   }
   return { runs, unclear, unspoken };
 }
@@ -117,7 +118,7 @@ function clockRuns(
  * The counts are those of the chapters of the targets. Throws Problems for a wrong target. The cues
  * go to the narrator during the order pass, which calls `pause` before each chapter. */
 export async function videoTimeline(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   engine: EngineClient,
   narrators: Narrators,
   project: ResolvedVideo,
@@ -134,7 +135,8 @@ export async function videoTimeline(
   const {
     checked,
     cues,
-    timed: clocked } = await checkTimed(
+    timed: clocked,
+  } = await checkTimed(
     engine,
     project,
     host,
@@ -164,7 +166,8 @@ export async function videoTimeline(
         ...(run?.warnings ?? []),
       ],
       ...(run?.timeline == null ? {} : { timeline: run.timeline }),
-      ...(run?.pace == null ? {} : { pace: run.pace }) };
+      ...(run?.pace == null ? {} : { pace: run.pace }),
+    };
   });
   const checkTargets: CheckTarget[] = targets.flatMap((target) => {
     const chapter = indexes.indexOf(target.chapter);
@@ -188,7 +191,8 @@ export async function videoTimeline(
     ...(unclear == null ? {} : { unclear: unclear.map((chapter) => chapter.map((cue) => [...cue])) }),
     language: project.language,
     wordData: hasWordData(project.language),
-    warningsAreErrors });
+    warningsAreErrors,
+  });
 }
 
 /** The model of `aula check` of `project` for the targets `given` (every chapter when none):
@@ -196,7 +200,7 @@ export async function videoTimeline(
  * `aula check` prints it, and every command that builds output (`site`, `export`) runs it first
  * and stops on an error (ADR 10). */
 export function checkModel(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   engine: EngineClient,
   narrators: Narrators,
   project: ResolvedVideo,

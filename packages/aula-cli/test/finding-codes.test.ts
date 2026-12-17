@@ -17,7 +17,7 @@ import notes from "./fixtures/notes/index.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { oneNarrator } from "aula-voice";
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -39,7 +39,15 @@ function findingsOf(result: unknown): readonly { code: unknown; message: unknown
 
 /** The capabilities of a command, with a fake clock, that write its output to `out`. */
 function capabilities(out: string[]) {
-  return Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  return Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
@@ -50,10 +58,14 @@ function capabilities(out: string[]) {
         Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
       tryTime: async (words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null } }),
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+      }),
       predict: async (words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null } }) }) });
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+      }),
+    }),
+  });
 }
 
 /** `aula check --json` on `project`: its parsed JSON. */
@@ -76,7 +88,8 @@ test("every finding of aula check --json has a code", async () => {
   for (const finding of findings) {
     expect(finding).toEqual({
       code: expect.stringMatching(/./),
-      message: expect.any(String) });
+      message: expect.any(String),
+    });
   }
 });
 
@@ -109,7 +122,8 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
       show`the word fades in``25%`((s) => {
         s.play(m.FadeIn(m.Text("ok 日本")));
       }),
-    ] });
+    ],
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -117,7 +131,8 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
       music: false,
       title: say`Missing glyph`,
       theme: { ...theme, ruleSet: [missingGlyph] },
-      chapters: [lazy(chapter)] }),
+      chapters: [lazy(chapter)],
+    }),
   );
   const message = "no glyph for 日本: ok 日本";
   const out: string[] = [];

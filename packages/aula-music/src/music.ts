@@ -86,7 +86,8 @@ export const MUSIC_MIX: MusicMix = {
   holdSeconds: 4,
   duckLeadSeconds: 1,
   releaseDelaySeconds: 0.5,
-  duckReleaseSeconds: 5 };
+  duckReleaseSeconds: 5,
+};
 
 /** The host of the stems: the asset host (`aula.lucasavila.com`), which holds the stems of the release. The CLI and the page download each stem from there. */
 export const MUSIC_HOST = "https://aula.lucasavila.com/aula-ost/stems/";
@@ -111,23 +112,28 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "major-125-pulse-0.wav",
               bytes: 1_474_604,
-              sha256: "0d4477013dfba137f512d82888a66e4841f7306cecf8f2c02d6a5118335d1caf" },
+              sha256: "0d4477013dfba137f512d82888a66e4841f7306cecf8f2c02d6a5118335d1caf",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-pulse-1.wav",
               bytes: 1_474_604,
-              sha256: "3d86dbc4d9b72494df5e4dddc91059316b82708bef50fb21ed99605458f77aee" },
+              sha256: "3d86dbc4d9b72494df5e4dddc91059316b82708bef50fb21ed99605458f77aee",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-pulse-2.wav",
               bytes: 1_474_604,
-              sha256: "19564368e65ad7ab14fc67e9482071cde1d945cac488bca00aa5463d2b11ceef" },
+              sha256: "19564368e65ad7ab14fc67e9482071cde1d945cac488bca00aa5463d2b11ceef",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-pulse-3.wav",
               bytes: 1_474_604,
-              sha256: "ed3991ddc862cb14426e57823c87fa610fcb334de5b24167547da8ea118eb618" },
-          ] },
+              sha256: "ed3991ddc862cb14426e57823c87fa610fcb334de5b24167547da8ea118eb618",
+            },
+          ],
+        },
         {
           name: "piano",
           gainDb: -8.84,
@@ -137,23 +143,28 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "major-125-piano-0.wav",
               bytes: 1_474_604,
-              sha256: "f8ebfb0daf6852bda436b300309044c41ea30fae71e0e1098a13ad28f3adbbd1" },
+              sha256: "f8ebfb0daf6852bda436b300309044c41ea30fae71e0e1098a13ad28f3adbbd1",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-piano-1.wav",
               bytes: 1_474_604,
-              sha256: "99468b7c0f98c26ab8b9a3705f6e4b86ab0a0f4f2b63a97d10c8424b505892c1" },
+              sha256: "99468b7c0f98c26ab8b9a3705f6e4b86ab0a0f4f2b63a97d10c8424b505892c1",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-piano-2.wav",
               bytes: 1_474_604,
-              sha256: "10edebeecc5a857aeb06bd4877e2759e156d7c4247c54ea37567d77afe75bba2" },
+              sha256: "10edebeecc5a857aeb06bd4877e2759e156d7c4247c54ea37567d77afe75bba2",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-piano-3.wav",
               bytes: 1_474_604,
-              sha256: "c6ede4c433ca024c0d4588e915c936b52be46b270e7dae2d90c3563e2ef273da" },
-          ] },
+              sha256: "c6ede4c433ca024c0d4588e915c936b52be46b270e7dae2d90c3563e2ef273da",
+            },
+          ],
+        },
         {
           name: "pad",
           gainDb: -3.99,
@@ -163,23 +174,28 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "major-125-pad-0.wav",
               bytes: 1_474_604,
-              sha256: "5cc65cda2c3ff6ee4f3494b2489c0fd66cf0482ce0fd8625811c0c34314d6b51" },
+              sha256: "5cc65cda2c3ff6ee4f3494b2489c0fd66cf0482ce0fd8625811c0c34314d6b51",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-pad-1.wav",
               bytes: 1_474_604,
-              sha256: "fb2383c9f0f945565abdfd9755b12bca60ff5b322460d6177a34b35dcbb40cbf" },
+              sha256: "fb2383c9f0f945565abdfd9755b12bca60ff5b322460d6177a34b35dcbb40cbf",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-pad-2.wav",
               bytes: 1_474_604,
-              sha256: "0ab87a91d486bd2b0d09ef4e60e9540971b684c1f68c871bc5e962f1316490d8" },
+              sha256: "0ab87a91d486bd2b0d09ef4e60e9540971b684c1f68c871bc5e962f1316490d8",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-pad-3.wav",
               bytes: 1_474_604,
-              sha256: "723fee0e0dc81e4c92f3c2ec5d8db860ac0659f95e0292b05e5407f56646cf3e" },
-          ] },
+              sha256: "723fee0e0dc81e4c92f3c2ec5d8db860ac0659f95e0292b05e5407f56646cf3e",
+            },
+          ],
+        },
         {
           name: "bass",
           gainDb: -12,
@@ -189,24 +205,30 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "major-125-bass-0.wav",
               bytes: 1_474_604,
-              sha256: "9637fe6c5098eb9fafc74b7da0a07ab6b6a3caaff3e140d9293db7766e678eed" },
+              sha256: "9637fe6c5098eb9fafc74b7da0a07ab6b6a3caaff3e140d9293db7766e678eed",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-bass-1.wav",
               bytes: 1_474_604,
-              sha256: "93bb502d262bbdfa468dfbbd454282dd234b7b60da4883bdc4769912c127a717" },
+              sha256: "93bb502d262bbdfa468dfbbd454282dd234b7b60da4883bdc4769912c127a717",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-bass-2.wav",
               bytes: 1_474_604,
-              sha256: "8f86f2a392a5fd150336047d687e352b6753567ecaef17e0c3216d08af85ec6a" },
+              sha256: "8f86f2a392a5fd150336047d687e352b6753567ecaef17e0c3216d08af85ec6a",
+            },
             {
               host: MUSIC_HOST,
               name: "major-125-bass-3.wav",
               bytes: 1_474_604,
-              sha256: "bdf535452b431f29c1ba53785bf731840c13faf4b7d197036a400e5c45f970b7" },
-          ] },
-      ] },
+              sha256: "bdf535452b431f29c1ba53785bf731840c13faf4b7d197036a400e5c45f970b7",
+            },
+          ],
+        },
+      ],
+    },
     "minor-94": {
       loopSamples: 983_040,
       instruments: [
@@ -219,23 +241,28 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "minor-94-pulse-0.wav",
               bytes: 1_966_124,
-              sha256: "4ef1496bdd632b54fd660e7aba797fbdaaa80cc694c40034d5575d720c93a680" },
+              sha256: "4ef1496bdd632b54fd660e7aba797fbdaaa80cc694c40034d5575d720c93a680",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-pulse-1.wav",
               bytes: 1_966_124,
-              sha256: "0d16f8475805f4afe48f9b89fc38de0053a8d97edba4f679e1428d46aafc8567" },
+              sha256: "0d16f8475805f4afe48f9b89fc38de0053a8d97edba4f679e1428d46aafc8567",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-pulse-2.wav",
               bytes: 1_966_124,
-              sha256: "95b44ac5b856af1ee73db1e20ff43b728e5e6bf0d7b73bfe56714aaf0affcbba" },
+              sha256: "95b44ac5b856af1ee73db1e20ff43b728e5e6bf0d7b73bfe56714aaf0affcbba",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-pulse-3.wav",
               bytes: 1_966_124,
-              sha256: "e4af34ff98ca4ba5f18e5df594b18b89b21d343cbed314d788ed70e6dbc035cb" },
-          ] },
+              sha256: "e4af34ff98ca4ba5f18e5df594b18b89b21d343cbed314d788ed70e6dbc035cb",
+            },
+          ],
+        },
         {
           name: "piano",
           gainDb: -9,
@@ -245,23 +272,28 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "minor-94-piano-0.wav",
               bytes: 1_966_124,
-              sha256: "cd532b0574787e70f16eda734bb5155f1131ebf5886ec589f083f3580e79f17d" },
+              sha256: "cd532b0574787e70f16eda734bb5155f1131ebf5886ec589f083f3580e79f17d",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-piano-1.wav",
               bytes: 1_966_124,
-              sha256: "5ccacf45823d8da07e8c53a32ae079f427e1ae0892936c6a59e4f0bd39fe2f1c" },
+              sha256: "5ccacf45823d8da07e8c53a32ae079f427e1ae0892936c6a59e4f0bd39fe2f1c",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-piano-2.wav",
               bytes: 1_966_124,
-              sha256: "ad7247a747e38c119f82480ffd69ce1fe9c753e960bb03b7abd4f0c228b6c198" },
+              sha256: "ad7247a747e38c119f82480ffd69ce1fe9c753e960bb03b7abd4f0c228b6c198",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-piano-3.wav",
               bytes: 1_966_124,
-              sha256: "3dc857f2317452206a84ba1185e1185da8db4d56fb62c545086405bc6d916394" },
-          ] },
+              sha256: "3dc857f2317452206a84ba1185e1185da8db4d56fb62c545086405bc6d916394",
+            },
+          ],
+        },
         {
           name: "pad",
           // The makeup of the manifest (-7.25) less 0.5 dB: the band of 800 Hz is 17 dB under the
@@ -273,23 +305,28 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "minor-94-pad-0.wav",
               bytes: 1_966_124,
-              sha256: "0cf3153707d6bece2b0d670c5624f7f3affd3e1f9188d57f04c67f46bf3cc5f2" },
+              sha256: "0cf3153707d6bece2b0d670c5624f7f3affd3e1f9188d57f04c67f46bf3cc5f2",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-pad-1.wav",
               bytes: 1_966_124,
-              sha256: "4447de3818f9276f70b2d6ce9a4868a7e93248ed66aa6929cdd4eb0a7bcaeb12" },
+              sha256: "4447de3818f9276f70b2d6ce9a4868a7e93248ed66aa6929cdd4eb0a7bcaeb12",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-pad-2.wav",
               bytes: 1_966_124,
-              sha256: "65edcec710de08201405ba5d4f3b55be016437f4a02af1d31b324a0bc903cbd5" },
+              sha256: "65edcec710de08201405ba5d4f3b55be016437f4a02af1d31b324a0bc903cbd5",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-pad-3.wav",
               bytes: 1_966_124,
-              sha256: "38742f396d8a0c9af6723aae7a1d845346af75e8fe8a60488c1f2a6441f7a98e" },
-          ] },
+              sha256: "38742f396d8a0c9af6723aae7a1d845346af75e8fe8a60488c1f2a6441f7a98e",
+            },
+          ],
+        },
         {
           name: "bass",
           gainDb: -12,
@@ -299,24 +336,30 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "minor-94-bass-0.wav",
               bytes: 1_966_124,
-              sha256: "54c43535feedbdde24437d3b9a14883fd51b04d6e68cec2da7525e2891eff43b" },
+              sha256: "54c43535feedbdde24437d3b9a14883fd51b04d6e68cec2da7525e2891eff43b",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-bass-1.wav",
               bytes: 1_966_124,
-              sha256: "8001b213ffbbfa6b63c5cff8e2294bf675601e9399a36387e382292963280b1f" },
+              sha256: "8001b213ffbbfa6b63c5cff8e2294bf675601e9399a36387e382292963280b1f",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-bass-2.wav",
               bytes: 1_966_124,
-              sha256: "80b56c49ba33a0c262c511482659ba58af568e4d4de342a9076911eaeec1936a" },
+              sha256: "80b56c49ba33a0c262c511482659ba58af568e4d4de342a9076911eaeec1936a",
+            },
             {
               host: MUSIC_HOST,
               name: "minor-94-bass-3.wav",
               bytes: 1_966_124,
-              sha256: "129ad0144e844f76507c42472a34abd5479686057640ac7ff8606a0cffa6c435" },
-          ] },
-      ] },
+              sha256: "129ad0144e844f76507c42472a34abd5479686057640ac7ff8606a0cffa6c435",
+            },
+          ],
+        },
+      ],
+    },
     "major-107": {
       loopSamples: 860_160,
       instruments: [
@@ -329,23 +372,28 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "pulse-0.wav",
               bytes: 1_720_364,
-              sha256: "8d89078f818d6fceff387af13521e3bee6b21d0681fdb93a04949a390e5c256e" },
+              sha256: "8d89078f818d6fceff387af13521e3bee6b21d0681fdb93a04949a390e5c256e",
+            },
             {
               host: MUSIC_HOST,
               name: "pulse-1.wav",
               bytes: 1_720_364,
-              sha256: "29cf9dffa8c4c15be170cd532ef7e402d40312dc69613b273dbb3be50cccf722" },
+              sha256: "29cf9dffa8c4c15be170cd532ef7e402d40312dc69613b273dbb3be50cccf722",
+            },
             {
               host: MUSIC_HOST,
               name: "pulse-2.wav",
               bytes: 1_720_364,
-              sha256: "73a8f0fd86332efb9e7eb91043d9e1494c71d09d2bb54169d36f2774ac26b0cd" },
+              sha256: "73a8f0fd86332efb9e7eb91043d9e1494c71d09d2bb54169d36f2774ac26b0cd",
+            },
             {
               host: MUSIC_HOST,
               name: "pulse-3.wav",
               bytes: 1_720_364,
-              sha256: "2644db092ec09764b4f6dc5359893ec71b8810140990cb1d3ceb0c3f039961e1" },
-          ] },
+              sha256: "2644db092ec09764b4f6dc5359893ec71b8810140990cb1d3ceb0c3f039961e1",
+            },
+          ],
+        },
         {
           name: "piano",
           gainDb: -9,
@@ -355,23 +403,28 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "piano-0.wav",
               bytes: 1_720_364,
-              sha256: "6fff0708ef9506e3fcb1577228e28d811abc58369d161eafbd578c0d13e5c2a1" },
+              sha256: "6fff0708ef9506e3fcb1577228e28d811abc58369d161eafbd578c0d13e5c2a1",
+            },
             {
               host: MUSIC_HOST,
               name: "piano-1.wav",
               bytes: 1_720_364,
-              sha256: "d1c28d17025b68555da9ef1ad06ed32557d78fb774434bdedb0367170206a825" },
+              sha256: "d1c28d17025b68555da9ef1ad06ed32557d78fb774434bdedb0367170206a825",
+            },
             {
               host: MUSIC_HOST,
               name: "piano-2.wav",
               bytes: 1_720_364,
-              sha256: "344cd18b342eb740f15230eff83a3b29dd32c96f86c30959f0040c7bf0d7f9d9" },
+              sha256: "344cd18b342eb740f15230eff83a3b29dd32c96f86c30959f0040c7bf0d7f9d9",
+            },
             {
               host: MUSIC_HOST,
               name: "piano-3.wav",
               bytes: 1_720_364,
-              sha256: "8749f0f0366e37a4f0be288581f57fa6b935c5485dedad6aff1b0c8824412c0c" },
-          ] },
+              sha256: "8749f0f0366e37a4f0be288581f57fa6b935c5485dedad6aff1b0c8824412c0c",
+            },
+          ],
+        },
         {
           name: "pad",
           gainDb: -12,
@@ -381,23 +434,28 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "pad-0.wav",
               bytes: 1_720_364,
-              sha256: "1d37f97e907e11f40fc8bd67f5d891346dc9f838c309b44cc66dbf08877e8336" },
+              sha256: "1d37f97e907e11f40fc8bd67f5d891346dc9f838c309b44cc66dbf08877e8336",
+            },
             {
               host: MUSIC_HOST,
               name: "pad-1.wav",
               bytes: 1_720_364,
-              sha256: "5d46a16bd15ca2de76ef2ad1f97e56017608061696b7aa72286d69295c4e6dec" },
+              sha256: "5d46a16bd15ca2de76ef2ad1f97e56017608061696b7aa72286d69295c4e6dec",
+            },
             {
               host: MUSIC_HOST,
               name: "pad-2.wav",
               bytes: 1_720_364,
-              sha256: "d321cd5fc3b36c9b9121d18808b3212fa5289e78a16a6669aced59eb699a4e52" },
+              sha256: "d321cd5fc3b36c9b9121d18808b3212fa5289e78a16a6669aced59eb699a4e52",
+            },
             {
               host: MUSIC_HOST,
               name: "pad-3.wav",
               bytes: 1_720_364,
-              sha256: "22b7d6d4ceb358eebc06de42590df4eaa321be88fa21d8488830723f77f569e2" },
-          ] },
+              sha256: "22b7d6d4ceb358eebc06de42590df4eaa321be88fa21d8488830723f77f569e2",
+            },
+          ],
+        },
         {
           name: "bass",
           gainDb: -12,
@@ -407,24 +465,32 @@ export const MUSIC_LIBRARY: {
               host: MUSIC_HOST,
               name: "bass-0.wav",
               bytes: 1_720_364,
-              sha256: "fdfb20623627955a7f20735539b8ef2a18c61a3fd43c573506b0180a0b605550" },
+              sha256: "fdfb20623627955a7f20735539b8ef2a18c61a3fd43c573506b0180a0b605550",
+            },
             {
               host: MUSIC_HOST,
               name: "bass-1.wav",
               bytes: 1_720_364,
-              sha256: "0ccd9cacf0ba0a76df09bd70d26809a028c4a354f28f7c45a7a831a66720db46" },
+              sha256: "0ccd9cacf0ba0a76df09bd70d26809a028c4a354f28f7c45a7a831a66720db46",
+            },
             {
               host: MUSIC_HOST,
               name: "bass-2.wav",
               bytes: 1_720_364,
-              sha256: "32183dde8272bde6ad6bd29b8494bdfff5539a11b537c3eaf1b9b35c846f690a" },
+              sha256: "32183dde8272bde6ad6bd29b8494bdfff5539a11b537c3eaf1b9b35c846f690a",
+            },
             {
               host: MUSIC_HOST,
               name: "bass-3.wav",
               bytes: 1_720_364,
-              sha256: "81de70d7db3eff4a2e1b8bdd4d1b908271cbea5276d703d7553970e1857c1fe0" },
-          ] },
-      ] } } };
+              sha256: "81de70d7db3eff4a2e1b8bdd4d1b908271cbea5276d703d7553970e1857c1fe0",
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
 
 /** The take of each instrument of the track `track` for `seed` (the engine's fixed hash), as
  * files, in the order of the instruments of the track. */
@@ -481,7 +547,8 @@ export function stemSamples(bytes: Uint8Array, name: string): Int16Array {
         code: view.getUint16(body, true),
         channels: view.getUint16(body + 2, true),
         rate: view.getUint32(body + 4, true),
-        bits: view.getUint16(body + 14, true) };
+        bits: view.getUint16(body + 14, true),
+      };
     } else if (id === "data") {
       if (!format || format.code !== 1 || format.channels !== 1 || format.bits !== 16) fail("not mono 16-bit PCM");
       if (format?.rate !== MUSIC_LIBRARY.sampleRate) fail(`not ${String(MUSIC_LIBRARY.sampleRate)} samples a second`);
@@ -538,7 +605,8 @@ function mixerOf(mixer: ReturnType<Music["ChapterMix"]["silent"]>): ChapterMixer
     finish: () => new Float32Array(mixer.finish()),
     [Symbol.dispose]: () => {
       mixer[Symbol.dispose]();
-    } };
+    },
+  };
 }
 
 /** The mixer of chapter `index` of `count` on `timeline`: with the music of `bed`, or with no
@@ -586,12 +654,14 @@ export function loadMusicBed(
         samples,
         gainDb: instrument.gainDb,
         duckDb: ducksDb[instrument.name],
-        enter: instrument.enterAt };
+        enter: instrument.enterAt,
+      };
     }),
     sampleRate,
     rest,
   );
   return {
     chapter: (timeline, index, count) => new Float32Array(bed.chapter(timeline, index, count)),
-    mixer: (timeline, index, count, rate) => mixerOf(bed.mixer(timeline, index, count, rate)) };
+    mixer: (timeline, index, count, rate) => mixerOf(bed.mixer(timeline, index, count, rate)),
+  };
 }

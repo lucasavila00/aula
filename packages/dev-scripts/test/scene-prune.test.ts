@@ -15,7 +15,21 @@ import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
-import { estimateNarration, g2p, KIND, LAYER, narrationScript, type SceneInfo, sceneInfo, type SceneKey, sceneLayers, SLOT, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  estimateNarration,
+  g2p,
+  KIND,
+  LAYER,
+  narrationScript,
+  type SceneInfo,
+  sceneInfo,
+  type SceneKey,
+  sceneLayers,
+  SLOT,
+  type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -30,9 +44,10 @@ const tested = await nodeEngine();
 const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: { ...fs, existsSync, readFileSync, statSync } });
+  fs: { ...fs, existsSync, readFileSync, statSync },
+});
 
 /** The tracks of a shape layer: their names, their error and their count of numbers (0: the
  * outlines, which `MORPH` draws). The errors are those of the crate (`POINT_ERROR` and the others):

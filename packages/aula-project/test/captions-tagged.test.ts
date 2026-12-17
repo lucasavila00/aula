@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { type AssetsCapability, g2p, type LaziesCapability, type TexCapability } from "aula-engine";
+import { type AssetsCapability, g2p, type RunStorageCapability, type TexCapability } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
@@ -30,11 +30,11 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const taggerData = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
 const tested = await nodeEngine();
 /** The root bag of the tests: the hosted files of the taggers come from the data of their crate. */
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   assets: {
     ...tested.assets,
-    hosted: (file) => fs.readFile(new URL(file.path.split("/").at(-1) ?? file.path, taggerData)),
+    hosted: (file) => fs.readFile(new URL(file.name, taggerData)),
   },
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
@@ -62,7 +62,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
     Capabilities.create<
       | AssetsCapability
       | ClockCapability
-      | LaziesCapability
+      | RunStorageCapability
       | MusicCapability
       | TexCapability
       | VoiceCapability

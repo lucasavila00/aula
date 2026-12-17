@@ -12,9 +12,12 @@ import { Capabilities } from "@beff/diy";
 import { narrators } from "aula-voice/node";
 import {
   Lazy,
-  type LaziesCapability,
+  type RunStorageCapability,
   Problems,
-  type TexCapability, type AssetsCapability } from "aula-engine";
+  type TexCapability,
+  type AssetsCapability,
+  memoryStorage,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import type { NarratorCapability } from "../src/capabilities.ts";
@@ -45,26 +48,38 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
   await using run = await videoRun(await nodeEngine());
   await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];
-  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  const capabilities = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
     log: silentLog,
     narrator: narrators(
-      Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+      Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
         ...tested,
-        lazies,
-        fs: testFs }),
+        runStorage,
+        fs: testFs,
+      }),
       {
         fetch: (url) => {
           asked.push(url);
           return Promise.resolve(new Response("not here", { status: 404 }));
         },
         cache,
-        downloading: () => undefined },
-    ) });
+        downloading: () => undefined,
+      },
+    ),
+  });
   const line =
     readFileSync(path.join(ROOT, FIXTURE), "utf8")
       .split("\n")
@@ -72,7 +87,8 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
   const checked = check(capabilities, ROOT, ROOT, await resolvedVideo(notes), [], false, []);
   await expect(checked).rejects.toBeInstanceOf(Problems);
   await expect(checked).rejects.toMatchObject({
-    diagnostics: [{ code: "voice-download", location: { file: FIXTURE, line } }] });
+    diagnostics: [{ code: "voice-download", location: { file: FIXTURE, line } }],
+  });
   await expect(checked).rejects.toThrow(/HTTP 404/);
   expect(asked.length).toBeGreaterThan(0);
   await expect(checked).rejects.toThrow(asked[0] ?? "no URL");

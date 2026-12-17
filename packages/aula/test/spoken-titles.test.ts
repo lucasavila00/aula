@@ -20,7 +20,17 @@ import {
 } from "../src/index.ts";
 import type { Card } from "../src/engine.ts";
 import type { Lexicon } from "aula-engine";
-import { chapterNarration, check, diagnosticOf, g2p, narrationScript, phonemize, runUserCode, scriptMarkdown, stackFrames } from "aula-engine";
+import {
+  chapterNarration,
+  check,
+  diagnosticOf,
+  g2p,
+  narrationScript,
+  phonemize,
+  runUserCode,
+  scriptMarkdown,
+  stackFrames,
+} from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";

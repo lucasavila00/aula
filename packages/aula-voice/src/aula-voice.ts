@@ -49,11 +49,14 @@ export const AULA_VOICE_FILES = {
   model: {
     name: "model.safetensors",
     bytes: 34_108_276,
-    sha256: "5cd8dfa5950c5224dc0cf44ee6563ec51f4b82fb91460563182ef6412b7f8a5f" },
+    sha256: "5cd8dfa5950c5224dc0cf44ee6563ec51f4b82fb91460563182ef6412b7f8a5f",
+  },
   config: {
     name: "config.json",
     bytes: 2319,
-    sha256: "aafcc3885a3679c9c2de5530cca3af5407492bc77ef29b81e0ccf655097ce01a" } } as const satisfies Record<string, ModelFile>;
+    sha256: "aafcc3885a3679c9c2de5530cca3af5407492bc77ef29b81e0ccf655097ce01a",
+  },
+} as const satisfies Record<string, ModelFile>;
 
 /** The host of aula-voice's weight file: the asset host (`aula.lucasavila.com`), at the file's SHA-256. */
 export const AULA_VOICE_HOST = "https://aula.lucasavila.com/aula-voice/models/aula-voice/";
@@ -68,7 +71,8 @@ export const AULA_VOICE_WEIGHTS: PinnedFile = {
   host: AULA_VOICE_HOST,
   name: "aula-voice.avw",
   bytes: 17_204_864,
-  sha256: "1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89" };
+  sha256: "1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89",
+};
 
 /** The URL of a raw file of the release. */
 export const aulaVoiceUrl = (file: ModelFile, release: string): string =>
@@ -85,11 +89,14 @@ export const AULA_VOICE_FILES_PT = {
   model: {
     name: "model.safetensors",
     bytes: 34_108_276,
-    sha256: "28c5436c99b6e45f44fb8dea93e77b6d483d365d5119af1222caa54cd9d84eb0" },
+    sha256: "28c5436c99b6e45f44fb8dea93e77b6d483d365d5119af1222caa54cd9d84eb0",
+  },
   config: {
     name: "config.json",
     bytes: 2312,
-    sha256: "86e8c156a2b0cbc7a6afaf3545e23b84f650f5f78007ea8786b9583445a3e991" } } as const satisfies Record<string, ModelFile>;
+    sha256: "86e8c156a2b0cbc7a6afaf3545e23b84f650f5f78007ea8786b9583445a3e991",
+  },
+} as const satisfies Record<string, ModelFile>;
 
 /** The host of the pt-BR weight file: the asset host (`aula.lucasavila.com`). */
 export const AULA_VOICE_HOST_PT = "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/";
@@ -99,7 +106,8 @@ export const AULA_VOICE_WEIGHTS_PT: PinnedFile = {
   host: AULA_VOICE_HOST_PT,
   name: "aula-voice.avw",
   bytes: 17_204_864,
-  sha256: "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e" };
+  sha256: "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e",
+};
 
 /** The release of aula-voice for Spanish (#1418): the v0.2.13 student with no
  * change, trained from zero on Kokoro `ef_dora` (28.36 h) at step 90,000. Its
@@ -112,11 +120,14 @@ export const AULA_VOICE_FILES_ES = {
   model: {
     name: "model.safetensors",
     bytes: 34_108_276,
-    sha256: "b758896613bca8f22508a0262f34a3979497d194b847a90a4573dd3bf678ea50" },
+    sha256: "b758896613bca8f22508a0262f34a3979497d194b847a90a4573dd3bf678ea50",
+  },
   config: {
     name: "config.json",
     bytes: 2313,
-    sha256: "7e121a941ae926d01a15c9e46bfd4feb977f2dbc27e0c6510e196f816738a77a" } } as const satisfies Record<string, ModelFile>;
+    sha256: "7e121a941ae926d01a15c9e46bfd4feb977f2dbc27e0c6510e196f816738a77a",
+  },
+} as const satisfies Record<string, ModelFile>;
 
 /** The host of the Spanish weight file: the asset host (`aula.lucasavila.com`), at the file's SHA-256. */
 export const AULA_VOICE_HOST_ES = "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/";
@@ -126,7 +137,8 @@ export const AULA_VOICE_WEIGHTS_ES: PinnedFile = {
   host: AULA_VOICE_HOST_ES,
   name: "aula-voice.avw",
   bytes: 17_204_864,
-  sha256: "5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff" };
+  sha256: "5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff",
+};
 
 /** One narration language's aula-voice: its weight file on its host. Every language has its own
  * aula-voice: a video never speaks with the model of another language. Dispatch on a language is
@@ -141,7 +153,8 @@ export interface LanguagePipe {
 export const LANGUAGE_PIPES: Readonly<Record<NarrationLanguage, LanguagePipe>> = {
   en: { aulaVoice: AULA_VOICE_WEIGHTS },
   "pt-BR": { aulaVoice: AULA_VOICE_WEIGHTS_PT },
-  es: { aulaVoice: AULA_VOICE_WEIGHTS_ES } };
+  es: { aulaVoice: AULA_VOICE_WEIGHTS_ES },
+};
 
 /** The pipeline data of `language`: its row of `LANGUAGE_PIPES`, or the default language's row
  * for a tag the table does not declare (the terminal fallback of every registry). */

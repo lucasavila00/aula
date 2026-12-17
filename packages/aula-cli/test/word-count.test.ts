@@ -3,7 +3,7 @@
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
@@ -37,8 +37,24 @@ async function spoken(words: readonly string[]): Promise<number> {
 /** The capabilities of the CLI with the fake narrator. */
 function capabilities(
   out: string[],
-): Capabilities<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability> {
-  return Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+): Capabilities<
+  | AssetsCapability
+  | ClockCapability
+  | FsCapability
+  | RunStorageCapability
+  | LogCapability
+  | NarratorCapability
+  | TexCapability
+> {
+  return Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
@@ -47,7 +63,9 @@ function capabilities(
       speak: () => Promise.reject(new Error("check and timeline do not speak")),
       time: (words, text) => narrator.time(words, text),
       tryTime: (words, text) => narrator.tryTime(words, text),
-      predict: (words, text) => narrator.predict(words, text) }) });
+      predict: (words, text) => narrator.predict(words, text),
+    }),
+  });
 }
 
 test("check and timeline give the narrator's count of the spoken words", async () => {
@@ -69,15 +87,19 @@ test("check and timeline give the narrator's count of the spoken words", async (
     findings: expect.arrayContaining([
       expect.objectContaining({
         code: "test-clock",
-        message: expect.stringContaining(`${String(paragraphWords)} words in`) }),
+        message: expect.stringContaining(`${String(paragraphWords)} words in`),
+      }),
       expect.objectContaining({
         code: "test-clock",
-        message: `the chapter speaks ${String(chapterWords)} words` }),
-    ]) });
+        message: `the chapter speaks ${String(chapterWords)} words`,
+      }),
+    ]),
+  });
 
   // `aula timeline --json`: the pace report gives the same count.
   const timed: string[] = [];
   await timeline(capabilities(timed), ROOT, ROOT, await resolvedVideo(project), [], true);
   expect(JSON.parse(timed.join(""))).toMatchObject({
-    video: { words: chapterWords, longestParagraph: { words: paragraphWords } } });
+    video: { words: chapterWords, longestParagraph: { words: paragraphWords } },
+  });
 });

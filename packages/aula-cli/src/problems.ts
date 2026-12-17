@@ -3,7 +3,13 @@
 import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 
-import { diagnosticsOf, renderDiagnostic, type AssetsCapability, type LaziesCapability, engine as engineOf } from "aula-engine";
+import {
+  diagnosticsOf,
+  renderDiagnostic,
+  type AssetsCapability,
+  type RunStorageCapability,
+  engine as engineOf,
+} from "aula-engine";
 import type { Diagnostic } from "aula-engine";
 import { attempt } from "aula-project";
 import { withSource } from "aula-project/node";
@@ -14,7 +20,7 @@ import { host } from "./video.ts";
 /** Prints each diagnostic in the engine's one text form, with its source line from the file
  * under `root`: each with `print`. */
 export async function printDiagnostics(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   root: string,
   diagnostics: readonly Diagnostic[],
   print: (text: string) => void,
@@ -26,7 +32,7 @@ export async function printDiagnostics(
 /** The JSON object of a check named `name` whose findings are `diagnostics`, as `aula check
  * --json` prints a video: what a `--json` command prints for an error that stopped it. */
 export async function findingsJson(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   name: string,
   diagnostics: readonly Diagnostic[],
 ): Promise<string> {
@@ -42,7 +48,8 @@ export async function findingsJson(
     script: [],
     language: "",
     wordData: true,
-    warningsAreErrors: false });
+    warningsAreErrors: false,
+  });
   return engine.checkJson(model).trimEnd();
 }
 
@@ -50,7 +57,7 @@ export async function findingsJson(
  * object (`findingsJson`), with the error as its finding, made as the text output makes it,
  * and the exit code is 1. */
 export async function runJson(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>,
   cwd: string,
   name: string,
   run: () => Promise<number>,

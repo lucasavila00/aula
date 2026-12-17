@@ -1,5 +1,5 @@
 import { Capabilities } from "@beff/diy";
-import { type AssetsCapability, type LaziesCapability, Lazy, type TexCapability } from "aula-engine";
+import { type AssetsCapability, type RunStorageCapability, Lazy, type TexCapability, memoryStorage } from "aula-engine";
 import { requireTex } from "aula-engine/node";
 import { expect, test } from "vitest";
 
@@ -28,17 +28,18 @@ test("a run of a second engine while a run is open is a fault", async () => {
   const bag = await nodeEngine();
   await using run = await videoRun(bag);
   await using lazies = Lazy.scope();
-  const other = Capabilities.create<AssetsCapability | LaziesCapability | TexCapability>({ ...bag, lazies });
+  await using runStorage = memoryStorage();
+  const other = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({ ...bag, runStorage });
   await expect(videoRun(other)).rejects.toThrow("a second engine");
 });
 
 test("a run calls its tex only at a formula, and a sync tex makes MathJax one time", async () => {
   const bag = await nodeEngine();
-  await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   let calls = 0;
-  const counted = Capabilities.create<AssetsCapability | LaziesCapability | TexCapability>({
+  const counted = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
     ...bag,
-    lazies,
+    runStorage,
     tex: {
       sync: () => {
         calls += 1;
@@ -56,11 +57,11 @@ test("a run calls its tex only at a formula, and a sync tex makes MathJax one ti
 
 test("a run awaits an async tex when it opens, and its formulas use that client", async () => {
   const bag = await nodeEngine();
-  await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   let loads = 0;
-  const loaded = Capabilities.create<AssetsCapability | LaziesCapability | TexCapability>({
+  const loaded = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
     ...bag,
-    lazies,
+    runStorage,
     tex: {
       async: () => {
         loads += 1;

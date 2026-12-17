@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { type Narrators, oneNarrator, type TextCue, type Timing } from "aula-voice";
 import { keepingCueTimes, keptCueTimes, timeEachCue } from "aula-voice/node";
@@ -32,9 +32,10 @@ const CHAPTERS = ["1", "2", "3", "4"];
 // are longer.
 const sound = fakeNarrator(300);
 const prediction = fakeNarrator(400);
-const files = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: testFs });
+  fs: testFs,
+});
 
 beforeAll(async () => {});
 
@@ -52,7 +53,8 @@ function narrators(folder: string, timed: string[], predicted: string[]): Narrat
       predict: (words, text) => {
         predicted.push(words.join(" "));
         return prediction.predict(words, text);
-      } }),
+      },
+    }),
     keptCueTimes(files, folder, "1.0.0"),
   );
 }
@@ -64,11 +66,14 @@ async function timelineIn(folder: string): Promise<{ text: string; timed: string
   const timed: string[] = [];
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<AssetsCapability | ClockCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+    Capabilities.create<
+      AssetsCapability | ClockCapability | RunStorageCapability | LogCapability | NarratorCapability | TexCapability
+    >({
       ...tested,
       clock: stillClock,
       log: collectingLog(out, null),
-      narrator: narrators(folder, [], timed) }),
+      narrator: narrators(folder, [], timed),
+    }),
   );
   await timeline(capabilities, ROOT, ROOT, await resolvedVideo(project), CHAPTERS, false);
   return { text: out.join(""), timed };
@@ -186,7 +191,8 @@ const aulaTiming: Timing = {
   sampleRate: 24_000,
   words: [0, 2400],
   sentences: [0],
-  spoken: 2 };
+  spoken: 2,
+};
 const phononTiming: Timing = { ...aulaTiming, samples: 9600, reference: aulaTiming };
 
 /** Fake narrators that count their `tryTime` calls: aula-voice gives `aulaTiming`, each other
@@ -199,10 +205,12 @@ function countingNarrators(calls: { count: number }): Narrators {
       calls.count += 1;
       return Promise.resolve({ _tag: "Right" as const, right: timing });
     },
-    predict: () => Promise.reject(new Error("keepingCueTimes test uses tryTime")) });
+    predict: () => Promise.reject(new Error("keepingCueTimes test uses tryTime")),
+  });
   return {
     of: (voice) => narratorFor(voice === "aula/aula" ? aulaTiming : phononTiming),
-    files: () => Promise.resolve({ _tag: "Right" as const, right: undefined }) };
+    files: () => Promise.resolve({ _tag: "Right" as const, right: undefined }),
+  };
 }
 
 test("tryTime of phonon/hugh then of aula/aula on the same cue calls the inner narrator once", async () => {

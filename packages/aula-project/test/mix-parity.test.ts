@@ -18,7 +18,13 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
-import { g2p, narrationScript, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  g2p,
+  narrationScript,
+  type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+} from "aula-engine";
 import { narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, MUSIC_LIBRARY, MUSIC_MIX } from "aula-music";
 import { expect, test } from "vitest";
@@ -41,7 +47,7 @@ const engine = await g2p(tested);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
@@ -77,7 +83,7 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
   const built = localVideos(
     Capabilities.create<
       | AssetsCapability
-      | LaziesCapability
+      | RunStorageCapability
       | MusicCapability
       | ClockCapability
       | TexCapability

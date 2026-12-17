@@ -30,7 +30,8 @@ import {
   resolveVideos,
   type ResolvedVideo,
   nonCommercial,
-  VOICE_NOTICE } from "@beff/aula";
+  VOICE_NOTICE,
+} from "@beff/aula";
 import {
   chapterNames,
   type EngineClient,
@@ -53,7 +54,12 @@ import {
   videoTimeline as timedVideo,
   type TexCapability,
   type VideoFormat,
-  planned, type AssetsCapability, type LaziesCapability, engine as engineOf, tagger } from "aula-engine";
+  planned,
+  type AssetsCapability,
+  type RunStorageCapability,
+  engine as engineOf,
+  tagger,
+} from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
 import { type NarratedChapter, wav, projectNarrator } from "aula-voice";
 import {
@@ -65,7 +71,8 @@ import {
   narrationAt,
   targetChapters,
   type VideoTimeline,
-  videoTimeline } from "aula-video";
+  videoTimeline,
+} from "aula-video";
 import { attempt, thumbnailModule, thumbnailScene, type PoolCapability } from "aula-project";
 import { stillPng } from "./still-png.ts";
 import { diskPath, inputsOf, type LoadedEntry } from "aula-project/node";
@@ -77,7 +84,8 @@ import type {
   MusicCapability,
   NarratorCapability,
   SourceMapsCapability,
-  SpawnCapability } from "./capabilities.ts";
+  SpawnCapability,
+} from "./capabilities.ts";
 
 import { duration, ffmpeg, hasAudio } from "./media.ts";
 import { narrate } from "./narrate.ts";
@@ -98,7 +106,7 @@ type Draw =
   | LogCapability
   | NarratorCapability
   | PoolCapability
-  | LaziesCapability
+  | RunStorageCapability
   | TexCapability;
 
 /** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
@@ -138,7 +146,7 @@ type Drawn =
 /** Draws chapter `index` against its `narration`, and writes its scene file to `scene`. An
  * open move runs as a hold. The callers report the problems that stopped it, and go on. */
 async function drawChapter(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -183,7 +191,8 @@ const onDisk = (capabilities: Capabilities<FsCapability>, root: string, sheets: 
       const { embed } = tile;
       if (embed?.picture == null) return tile;
       return { ...tile, embed: { ...embed, picture: diskPath(capabilities, root, embed.picture) } };
-    }) }));
+    }),
+  }));
 
 /** The counts of a check. */
 interface Counts {
@@ -202,7 +211,9 @@ function printCounts(capabilities: Capabilities<LogCapability>, engine: EngineCl
  * chapter when none), with the cues timed only with aula-voice's durations (#1384). The narrator
  * of the theme is not read. */
 async function modelOf(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | NarratorCapability | TexCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | ClockCapability | FsCapability | RunStorageCapability | NarratorCapability | TexCapability
+  >,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -234,7 +245,15 @@ async function modelOf(
  * after every pass has run; `timeline`, `preview` and `export` do not take this form. `parts`
  * has the diagnostics of the lazy parts, which the caller runs (ADR 16). */
 export async function check(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>,
+  capabilities: Capabilities<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -272,7 +291,9 @@ interface CheckSlot {
 
 /** Runs `check` in this process and captures its stdout lines, to print them when it finishes. */
 async function checkCaptured(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | NarratorCapability | TexCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | ClockCapability | FsCapability | RunStorageCapability | NarratorCapability | TexCapability
+  >,
   cwd: string,
   folder: string,
   project: ResolvedVideo,
@@ -288,7 +309,9 @@ async function checkCaptured(
       log: {
         out: (line) => void lines.push(line),
         write: (text) => void lines.push(text),
-        err: () => undefined } }),
+        err: () => undefined,
+      },
+    }),
   );
   return { ok: await check(nested, cwd, folder, project, only, json, parts), lines, skipped: false };
 }
@@ -296,7 +319,7 @@ async function checkCaptured(
 /** A video `name` of a series whose check stopped with `error` (a cue that failed): a failed
  * check, with the diagnostics of the error as its lines (with `json`, one JSON object). */
 async function failedCheck(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   cwd: string,
   name: string,
   json: boolean,
@@ -312,7 +335,7 @@ async function failedCheck(
 
 /** The videos of the entry `root`, each as its root gives it, in an aula run. */
 async function resolvedVideos(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
   root: LoadedEntry,
 ): Promise<ReturnType<typeof resolveVideos>> {
   await using run = await videoRun(capabilities);
@@ -336,7 +359,17 @@ async function resolvedVideos(
  * hidden behind an earlier one that is still running. With `site` (the checks of `aula site`), it
  * draws no thumbnail: the page draws them. */
 export async function checkRoot(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | CueGroupCapability | FsCapability | LaziesCapability | LoadUserModuleCapability | LogCapability | SourceMapsCapability | TexCapability>,
+  capabilities: Capabilities<
+    | AssetsCapability
+    | ClockCapability
+    | CueGroupCapability
+    | FsCapability
+    | RunStorageCapability
+    | LoadUserModuleCapability
+    | LogCapability
+    | SourceMapsCapability
+    | TexCapability
+  >,
   cwd: string,
   folder: string,
   only: readonly string[],
@@ -358,13 +391,15 @@ export async function checkRoot(
         series: !isAulaVideo(root.entry),
         ...(videoId == null ? {} : { only: videoId }),
         includeDrafts,
-        one: only.length > 0 },
+        one: only.length > 0,
+      },
       listed.videos.map((video) => ({ id: video.id, draft: video.draft ?? false })),
     ),
   ).map(({ id, skip }) => ({
     label: id,
     skip,
-    video: listed.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`) }));
+    video: listed.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
+  }));
   const projects = loaded.filter((each) => each.skip == null);
 
   // Progress lines only when the root lists more than one project, so a single-project run
@@ -481,7 +516,15 @@ export async function checkRoot(
  * the count line of `check`. With `json`, the model, as one JSON object. False when its chapters
  * have an error. */
 export async function timeline(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>,
+  capabilities: Capabilities<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -577,7 +620,8 @@ export async function preview(
               out: job.out,
               page,
               guides: !noGuides,
-              noticeBand: noticeBand(project.theme) }),
+              noticeBand: noticeBand(project.theme),
+            }),
           ),
         )),
       );
@@ -597,7 +641,7 @@ export async function preview(
 /** The scene of the thumbnail of `project`: its thunk imports its module in Node, and the module
  * draws one frame. A Left has the diagnostics. */
 async function nativeThumbnail(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -613,7 +657,7 @@ async function nativeThumbnail(
 /** `aula preview <out> thumbnail`: draws the thumbnail of the video into
  * `<out>/thumbnail.png` and prints its path, or prints its errors. */
 async function previewThumbnail(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LogCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -726,7 +770,8 @@ export async function exportVideo(
       background: theme.picture.background,
       ...(notice == null ? {} : { notice }),
       language: project.language,
-      clips: await clipFiles(capabilities, root, video) });
+      clips: await clipFiles(capabilities, root, video),
+    });
     await capabilities.fs.writeFile(plan.audio, wav(samples, sampleRate));
     await parallel(
       plan.chapters.map((chapter, index) => ({ chapter, scene: scenes[index] ?? "" })),
@@ -739,13 +784,15 @@ export async function exportVideo(
           captions: chapter.captions.map(({ from, to, lines }) => ({
             from,
             to,
-            over: engine.engine.captionPicture(lines, size, colors, undefined) })),
+            over: engine.engine.captionPicture(lines, size, colors, undefined),
+          })),
           scene,
           out: chapter.video,
           width: format.width,
           height: format.height,
           fps: format.fps,
-          frames: chapter.frames });
+          frames: chapter.frames,
+        });
       },
     );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
@@ -768,7 +815,7 @@ export async function exportVideo(
 /** The audio of a video (`exportAudio`): each chapter's narration with its waits and the music
  * bed of `project`, mixed by the engine, and the chapters joined. */
 async function videoAudio(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability | LogCapability | MusicCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability | MusicCapability>,
   project: ResolvedVideo,
   narrated: readonly NarratedChapter[],
   drawn: readonly DrawnTimeline[],

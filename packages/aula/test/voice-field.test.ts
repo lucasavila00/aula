@@ -4,7 +4,17 @@
 // JavaScript, or a bundle) with `voice-unknown` at the AulaVideo call.
 import { expect, test } from "vitest";
 
-import { AulaError, diagnosticOf, g2p, isVoice, type Narrator, NARRATORS, runUserCode, stackFrames, voices } from "aula-engine";
+import {
+  AulaError,
+  diagnosticOf,
+  g2p,
+  isVoice,
+  type Narrator,
+  NARRATORS,
+  runUserCode,
+  stackFrames,
+  voices,
+} from "aula-engine";
 import { AulaVideo } from "../src/video.ts";
 import { AulaThumbnail } from "../src/thumbnail.ts";
 import { m, videoRun } from "../src/index.ts";

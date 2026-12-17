@@ -13,7 +13,15 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { g2p, Lazy, narrationScript, stackFrames, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  g2p,
+  Lazy,
+  narrationScript,
+  stackFrames,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
+} from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -30,9 +38,10 @@ const tested = await nodeEngine();
 /** The engine of the tests. */
 const engine = await g2p(await nodeEngine());
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync } });
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 const options = TEST_DOWNLOAD;
 
 beforeAll(async () => {
@@ -68,7 +77,8 @@ async function paragraphs() {
   const host = {
     frames: (made: Error) => stackFrames(engine, made),
     name: (name: string) => path.basename(name),
-    exists: () => true };
+    exists: () => true,
+  };
   const chapter = AulaChapter({
     id: "banks",
     heading: say`Banks`,
@@ -79,14 +89,16 @@ async function paragraphs() {
       say`The bank keeps a part of the money. It lends the rest to other people.`,
       paragraph({}, {}),
       say`A loan becomes a new deposit. So the money supply grows.`,
-    ] });
+    ],
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "banks",
       music: false,
       title: say`Banks`,
-      chapters: [lazy(chapter)] }),
+      chapters: [lazy(chapter)],
+    }),
   );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
@@ -101,13 +113,14 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   async (voice) => {
     await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const cues = await paragraphs();
     expect(cues.map((cue) => [cue.sentences.length, cue.sentencePause])).toEqual([
       [2, 1],
       [2, 1],
     ]);
     expect(cues[0]?.pause).toBe(2);
-    const narrator = narrators({ ...capabilities, lazies }, options).of(voice, "en");
+    const narrator = narrators({ ...capabilities, runStorage }, options).of(voice, "en");
     const chapters = await narrateScript(
       engine,
       (words, text) => narrator.speak(words, text),

@@ -18,12 +18,17 @@ import {
   renderChapter,
   say,
   show,
-  videoRun } from "@beff/aula";
+  videoRun,
+} from "@beff/aula";
 import {
   estimateNarration,
   narrationScript,
   paragraphFrames,
-  type TexCapability, type AssetsCapability, type LaziesCapability, g2p } from "aula-engine";
+  type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  g2p,
+} from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 
 import { render } from "../src/generated/aula-render.js";
@@ -52,7 +57,9 @@ const theme: ThemePart = {
     headingSize: 52,
     kickerSize: 20,
     dockedSize: 24,
-    numberSize: 16 } };
+    numberSize: 16,
+  },
+};
 
 // The still of a move is its end state: the last frame before the next move of the chapter
 // starts (also in the next paragraph), or the end of the chapter. The tiles take 8 seconds, and
@@ -76,7 +83,8 @@ test("the still of a move is just before the next move", async () => {
       paragraph({}, {}),
       say`It holds.`,
       show`the floor dims``25%`,
-    ] });
+    ],
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -84,7 +92,8 @@ test("the still of a move is just before the next move", async () => {
       music: false,
       title: say`Floors`,
       theme,
-      chapters: [lazy(chapter)] }),
+      chapters: [lazy(chapter)],
+    }),
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
@@ -121,10 +130,13 @@ test(
   async () => {
     await using opened = await videoRun(await nodeEngine());
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
-    const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | LogCapability | TexCapability>({
+    const capabilities = Capabilities.create<
+      AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
+    >({
       ...tested,
       fs: testFs,
-      log: lineLog([], null) });
+      log: lineLog([], null),
+    });
     const { projects } = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), fixtures, false);
     const project = projects.find((one) => one.id === "bank-funding-and-solvency");
     if (project == null) throw new Error("the bank project did not load");
@@ -175,9 +187,11 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
               show`a square fades in``25%`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),
               say`Then a circle comes in.`,
               show`a circle fades in``25%`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])))),
-            ] }),
+            ],
+          }),
         ),
-      ] }),
+      ],
+    }),
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");

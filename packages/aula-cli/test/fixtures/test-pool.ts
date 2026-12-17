@@ -9,12 +9,9 @@ import { Worker } from "node:worker_threads";
 import { Capabilities } from "@beff/diy";
 import { createPool, type Pool, type TaskRequest, type Transport, type WorkerListener } from "aula-project";
 import { onTestFinished } from "vitest";
-import type { AssetsCapability, LaziesCapability } from "aula-engine";
+import type { AssetsCapability, RunStorageCapability } from "aula-engine";
 
-import type {
-  FreeMemoryCapability,
-  Pictures,
-  ThreadCapability } from "../../src/capabilities.ts";
+import type { FreeMemoryCapability, Pictures, ThreadCapability } from "../../src/capabilities.ts";
 import { silentLog } from "./capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../src/pool-node.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -26,12 +23,15 @@ const tested = await nodeEngine();
 /** A pool of `size` workers that closes at the end of the test. The lines of the workers' output
  * go to `err`. */
 export function testPool(size: number, err: (line: string) => void): Pool {
-  const capabilities = Capabilities.create<AssetsCapability | FreeMemoryCapability | LaziesCapability | LogCapability | ThreadCapability | ClockCapability>({
+  const capabilities = Capabilities.create<
+    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
+  >({
     ...tested,
     log: { ...silentLog, err },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
-    clock: stillClock });
+    clock: stillClock,
+  });
   const pool = nodePool(capabilities, size, POOL_WORKER, undefined);
   onTestFinished(() => pool.close());
   return pool;
@@ -79,13 +79,16 @@ export function fakePool(answer: (request: TaskRequest) => Reply | undefined | n
         },
         kill() {
           queueMicrotask(() => listener.end({ type: "exit", code: null, signal: "SIGTERM", stderr: [] }));
-        } };
-    } };
+        },
+      };
+    },
+  };
   const pool = createPool(transport, {
     size: FAKE_WORKERS,
     recycleAt: Number.POSITIVE_INFINITY,
     inWorker: false,
-    log: () => undefined });
+    log: () => undefined,
+  });
   pool.warm(FAKE_WORKERS);
   onTestFinished(() => pool.close());
   return {
@@ -94,7 +97,8 @@ export function fakePool(answer: (request: TaskRequest) => Reply | undefined | n
     held: () => held.length,
     release: (reply) => {
       for (const { request, listener } of held.splice(0)) answerTask(listener, request, reply(request));
-    } };
+    },
+  };
 }
 
 /** The answer of a fake render worker that draws nothing: the path of the contact sheet of a

@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { describe, expect, test } from "vitest";
 
@@ -20,7 +20,8 @@ import {
   recommendedVoice,
   AulaThumbnail,
   resolveChapters,
-  videoRun } from "@beff/aula";
+  videoRun,
+} from "@beff/aula";
 import { host } from "../src/node.ts";
 
 import {
@@ -32,7 +33,8 @@ import {
   loadVideos,
   type LocalVideo,
   workspaceHost,
-  type WorkspaceFiles } from "../src/workspace.ts";
+  type WorkspaceFiles,
+} from "../src/workspace.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { g2p } from "aula-engine";
 
@@ -48,7 +50,8 @@ const engineCapabilities = await nodeEngine();
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({
   name: () => Promise.resolve("course"),
   read: (path) => Promise.resolve(files[path]),
-  list: () => Promise.resolve([]) });
+  list: () => Promise.resolve([]),
+});
 
 /** The record of the root's `aula.json` that a bundle exports (`__aulaJson`). */
 const record = {
@@ -58,7 +61,8 @@ const record = {
   entryPath: "main.ts",
   themePath: "theme.ts",
   language: "en",
-  warningsAreErrors: false };
+  warningsAreErrors: false,
+};
 
 /** The exports of a bundle of a root whose entry module exports `value`. */
 const rooted = (value: unknown) => ({ default: value, __aulaJson: record, __aulaTheme: {} });
@@ -88,8 +92,10 @@ describe("loadVideos", () => {
         {
           code: "no-aula-json",
           message: "no aula.json in course",
-          hint: expect.stringContaining('create course/aula.json: {"entry": "./video.ts"') },
-      ] });
+          hint: expect.stringContaining('create course/aula.json: {"entry": "./video.ts"'),
+        },
+      ],
+    });
   });
 
   test("it tells when the engine is loaded, while the bundle is still in progress", async () => {
@@ -100,7 +106,8 @@ describe("loadVideos", () => {
       engineCapabilities,
       workspace({
         "aula.json": JSON.stringify({ entry: "./video.ts", theme: "./theme.ts", language: "en" }),
-        "video.ts": "" }),
+        "video.ts": "",
+      }),
       workspaceHost(() => []),
       () => Promise.resolve(unreached),
       { build: unanswered },
@@ -142,10 +149,14 @@ describe("loadBuiltVideos", () => {
                       id: "intro",
                       music: false,
                       title: say`Intro`,
-                      chapters: [] }),
-                  ] }),
-              ] }),
-          ) });
+                      chapters: [],
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ),
+        });
       },
       recommendedVoice,
       () => {
@@ -181,8 +192,10 @@ describe("loadBuiltVideos", () => {
               music: false,
               title: say`WIP`,
               draft: true,
-              chapters: [] }),
-          ) }),
+              chapters: [],
+            }),
+          ),
+        }),
       recommendedVoice,
     );
     expect(loaded._tag).toBe("Right");
@@ -207,8 +220,10 @@ describe("loadBuiltVideos", () => {
           code: "not-entry",
           message:
             "the default export of main.ts is not an AulaVideo, an AulaSeries or an AulaLibrary, as aula.json declares it as entry",
-          hint: "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`" },
-      ] });
+          hint: "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`",
+        },
+      ],
+    });
   });
 });
 
@@ -223,7 +238,8 @@ describe("declaredModulesOf", () => {
       entryPath: "main.ts",
       themePath: "theme.ts",
       language: "en",
-      warningsAreErrors: false });
+      warningsAreErrors: false,
+    });
     expect(declaredModulesOf({ __aulaJson: { ...record, language: "pt-BR" } })).toEqual({
       file: "aula.json",
       entryWritten: "./main.ts",
@@ -231,7 +247,8 @@ describe("declaredModulesOf", () => {
       entryPath: "main.ts",
       themePath: "theme.ts",
       language: "pt-BR",
-      warningsAreErrors: false });
+      warningsAreErrors: false,
+    });
   });
 
   test("a record that does not parse throws, naming __aulaJson and each failure", async () => {
@@ -273,8 +290,11 @@ describe("declaredModulesOf", () => {
                 id: "intro",
                 music: false,
                 title: say`Intro`,
-                chapters: [] }),
-              __aulaJson: { ...record, themePath: 3 } } }),
+                chapters: [],
+              }),
+              __aulaJson: { ...record, themePath: 3 },
+            },
+          }),
         recommendedVoice,
       ),
     ).rejects.toThrow("the bundle's __aulaJson does not have its format: (themePath) expected string, received: 3");
@@ -307,7 +327,8 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   chapterPlaces: [],
   unloaded: () => new Map(),
   thumbnailModule: () => Promise.resolve({ _tag: "Left", left: [] }),
-  thumbnail: () => ({ _tag: "Left", left: [] }) });
+  thumbnail: () => ({ _tag: "Left", left: [] }),
+});
 
 describe("listedProjects", () => {
   test("omits draft projects, including a singleton draft at the root", async () => {
@@ -333,7 +354,8 @@ const broken = (id: string) =>
     camera: "off",
     timeline: () => {
       throw new ReferenceError("halfEditedSymbol is not defined");
-    } });
+    },
+  });
 
 describe("localProject", () => {
   test("chapters that throw: the script and the texts give the diagnostics of every one, each with its prefix", async () => {
@@ -347,7 +369,8 @@ describe("localProject", () => {
         paragraph({}, {}),
         say`A square appears.`,
         show`square``25%`((s) => s.play(m.FadeIn(m.Square()))),
-      ] });
+      ],
+    });
     const video = await resolveChapters(
       resolveVideo(
         AulaVideo({
@@ -357,14 +380,16 @@ describe("localProject", () => {
           title: say`W`,
           chapters: [good, broken("first"), broken("second")].map(
             (chapter) => () => Promise.resolve({ default: chapter }),
-          ) }),
+          ),
+        }),
         { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
       ),
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));
-    const files = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+    const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
       ...tested,
-      fs: { ...fs, existsSync, statSync, readFileSync } });
+      fs: { ...fs, existsSync, statSync, readFileSync },
+    });
     const project = localProject(engine, video, host(files, engine, root, []));
     const expected = [
       "video w, chapter 2: halfEditedSymbol is not defined",
@@ -389,7 +414,8 @@ describe("loadProject", () => {
         music: false,
         title: say`W`,
         // @ts-expect-error The default export of a chapter module is a chapter.
-        chapters: [() => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) })] }),
+        chapters: [() => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) })],
+      }),
       { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
     );
     const loaded = await loadProject(

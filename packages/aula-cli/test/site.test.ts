@@ -20,7 +20,8 @@ import {
   uiStrings,
   contentType,
   PAGE_DATA_ID,
-  VIDEO_PAGE_MARK } from "aula-site";
+  VIDEO_PAGE_MARK,
+} from "aula-site";
 import { sourceMaps, texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -31,7 +32,11 @@ import {
   estimateNarration,
   narrationScript,
   type PinnedFile,
-  type TexCapability, type LaziesCapability, type AssetsCapability, g2p } from "aula-engine";
+  type TexCapability,
+  type RunStorageCapability,
+  type AssetsCapability,
+  g2p,
+} from "aula-engine";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices, videoRun } from "@beff/aula";
 import type { HostedFilesCapability, SourceMapsCapability } from "../src/capabilities.ts";
 
@@ -54,7 +59,7 @@ const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");
 type SiteCapabilities =
   | AssetsCapability
-  | LaziesCapability
+  | RunStorageCapability
   | TexCapability
   | FsCapability
   | HostedFilesCapability
@@ -73,7 +78,8 @@ function capabilities(lines: string[], errLines?: string[] | null | undefined): 
     fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: lineLog(lines, errLines),
-    sourceMaps: sourceMaps() });
+    sourceMaps: sourceMaps(),
+  });
 }
 
 /** The videos of a site bundle, in the order of its series. */
@@ -122,7 +128,8 @@ async function temp(): Promise<fs.DisposableTempDir> {
  * field `bundle` and the `warningsAreErrors` field `warningsAreErrors`. */
 const aulaJson = (bundle: unknown, warningsAreErrors?: boolean | null | undefined): Record<string, string> => ({
   "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", bundle, warningsAreErrors }),
-  "theme.ts": "export default {};\n" });
+  "theme.ts": "export default {};\n",
+});
 
 /** The `aula.json` of a root whose entry is `index.ts`, and its theme module. */
 const ROOT_FILES = aulaJson(undefined);
@@ -198,7 +205,8 @@ const chapterProject = (
         : ` theme: { page: {${article == null ? "" : ` article: ${String(article)},`}${slides == null ? "" : ` slides: ${String(slides)},`} } },`
     } chapters: [() => import("./chapter.ts")] });`,
     "",
-  ].join("\n") });
+  ].join("\n"),
+});
 
 /** A series module with the title `title` of the `index.ts` of each folder of `folders`, in order. */
 const seriesModule = (id: string, title: string, folders: readonly string[], more: string): string =>
@@ -245,7 +253,8 @@ test(
     expect({ root, title, description }).toEqual({
       root: "series",
       title: "Series",
-      description: "A series of two videos and a draft." });
+      description: "A series of two videos and a draft.",
+    });
     // The theme of next-steps turns its article off: its player has no view switch.
     expect(series).toEqual([
       {
@@ -258,14 +267,17 @@ test(
             title: "Start Here",
             description: "A dot appears.",
             chapters: 1,
-            views: ["video", "article", "slides"] },
+            views: ["video", "article", "slides"],
+          },
           {
             id: "next-steps",
             title: "Next Steps",
             description: expect.any(String),
             chapters: expect.any(Number),
-            views: ["video", "slides"] },
-        ] },
+            views: ["video", "slides"],
+          },
+        ],
+      },
     ]);
     expect(existsSync(path.join(out, "series"))).toBe(false);
     // The code is files in code/: each imports the provided packages of this build, and the entry
@@ -288,7 +300,8 @@ test(
     expect(pageDataOf(html)).toEqual({
       bundle: await bundleFile(out),
       weights: placeOf(AULA_VOICE_WEIGHTS)?.url,
-      language: "en" });
+      language: "en",
+    });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
@@ -444,7 +457,8 @@ test(
         title: "Solo",
         description: "A square appears.",
         chapters: 1,
-        views: ["video", "article", "slides"] },
+        views: ["video", "article", "slides"],
+      },
     ]);
   },
 );
@@ -518,7 +532,8 @@ test(
       title: "Start Here",
       description: "A dot appears.",
       chapters: 1,
-      views: ["video", "article", "slides"] });
+      views: ["video", "article", "slides"],
+    });
     // The page of each series of the library (#1642), with the title of the series.
     expect(series.map((one) => one.id)).toEqual(["basics", "short", "layouts", "text-and-voice", "series", "kit-logo"]);
     for (const one of series) {
@@ -607,7 +622,8 @@ test("a library: the order of the code, a series page for each series, nested pa
     "videos/02-basics/node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "main.js" }),
     "videos/02-basics/node_modules/lib/main.js": "export const twice = (x) => 3 * x;\n",
     "videos/01-intro/index.ts": project("intro", "lib", "Intro"),
-    "videos/99-unlisted/index.ts": emptyProject("unlisted", "Unlisted", false) });
+    "videos/99-unlisted/index.ts": emptyProject("unlisted", "Unlisted", false),
+  });
   await site(capabilities([]), { folder: path.join(root, "videos"), out, base: "/aula/" });
   const bundle = await bundleJson(out);
   const { root: kind, title, series: listed, media } = bundle;
@@ -659,7 +675,8 @@ test("llms.txt of a library lists the videos under the title of each series", { 
     ]),
     "a/index.ts": emptyProject("a", "A", false),
     "b/index.ts": emptyProject("b", "B", false),
-    "c/index.ts": emptyProject("c", "C", false) });
+    "c/index.ts": emptyProject("c", "C", false),
+  });
   await using outFolder = await temp();
   const out = outFolder.path;
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
@@ -678,7 +695,8 @@ test("a series root has no series page; a rerun as a library writes them, and a 
   await write(root, {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "S", ["a"], ""),
-    "a/index.ts": emptyProject("a", "A", false) });
+    "a/index.ts": emptyProject("a", "A", false),
+  });
   await using outFolder = await temp();
   const out = outFolder.path;
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
@@ -701,7 +719,8 @@ test("two videos with one id are an error that names both titles", async () => {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "S", ["a", "b"], ""),
     "a/index.ts": emptyProject("same", "Alpha", false),
-    "b/index.ts": emptyProject("same", "Beta", false) });
+    "b/index.ts": emptyProject("same", "Beta", false),
+  });
   await expect(site(capabilities([]), { folder: root, out: outFolder.path, base: null })).rejects.toThrow(
     'two parts of the site have the id "same": the video "Alpha" and the video "Beta"',
   );
@@ -718,7 +737,8 @@ test("draft: true videos stay out of the site list", async () => {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "T", ["01-done", "02-wip"], ""),
     "01-done/index.ts": emptyProject("done", "Done", false),
-    "02-wip/index.ts": emptyProject("wip", "WIP", true) });
+    "02-wip/index.ts": emptyProject("wip", "WIP", true),
+  });
   await site(capabilities(lines), { folder: root, out, base: null });
   expect(lines).toContain(WIP_SKIPPED);
   expect(videosOf(await bundleJson(out))).toEqual([
@@ -752,7 +772,8 @@ test("a video with a chapter that throws: no site is written, the error prints, 
     "index.ts": seriesModule("s", "T", ["01-good", "02-broken"], ""),
     ...chapterProject("good", undefined, undefined, "01-good/"),
     "02-broken/index.ts": broken,
-    "02-broken/chapter.ts": brokenChapter });
+    "02-broken/chapter.ts": brokenChapter,
+  });
   expect(await site(capabilities([], errs), { folder: root, out, base: null })).toBe(false);
   expect(errs.join("\n")).toContain("video broken, chapter 1: halfEditedSymbol is not defined");
   expect(await fs.readdir(out)).toEqual([]);
@@ -836,7 +857,8 @@ test("a second run replaces the files of the first", async () => {
     "index.ts": seriesModule("s", "T", ["a", "b"], ""),
     "a/index.ts": emptyProject("a", "A", false),
     "b/index.ts": `import old from "./pictures/old.png";\nexport const picture = old;\n${emptyProject("b", "B", false)}`,
-    "b/pictures/old.png": "old" });
+    "b/pictures/old.png": "old",
+  });
   await site(capabilities([]), { folder: root, out, base: null });
   expect((await bundleJson(out)).media).toEqual(["b/pictures/old.png"]);
   await fs.rm(path.join(root, "b"), { recursive: true });
@@ -865,7 +887,8 @@ test("the site bundle is named from the entry chunk, the same on each run, and o
   await write(out, {
     "bundle.json": JSON.stringify({ videos: [{ id: "old-one" }] }),
     "bundle-deadbeef.json": JSON.stringify({ _tag: "Right", right: { videos: [{ id: "old-two" }] } }),
-    "old-one/index.html": "old page" });
+    "old-one/index.html": "old page",
+  });
   await site(capabilities([]), { folder: root, out, base: null });
   const html = await fs.readFile(path.join(out, "index.html"), "utf8");
   expect(await bundleFile(out)).toBe(`bundle-${entryId(html)}.json`);
@@ -886,7 +909,8 @@ test("an older site bundle that gives no videos is an error naming it, before th
   await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
   await write(out, {
     "bundle.json": JSON.stringify({ _tag: "Left", left: [] }),
-    "old-one/index.html": "old page" });
+    "old-one/index.html": "old page",
+  });
   await expect(site(capabilities([]), { folder: root, out, base: null })).rejects.toThrow(
     /bundle\.json: Failed to decode one of \(\(right\) expected object \| \(videos\) expected array\)/,
   );
@@ -923,7 +947,8 @@ test(
       "a/index.ts": music("a", "a"),
       "b/index.ts": music("b", "b"),
       "c/index.ts": emptyProject("c", "C", false),
-      "d/index.ts": music("d", "d").replace("title:", "draft: true, title:") });
+      "d/index.ts": music("d", "d").replace("title:", "draft: true, title:"),
+    });
     const lines: string[] = [];
     await site(capabilities(lines), { folder: root, out, base: "/videos/", copyAssets: true });
     const pinned = [AULA_VOICE_WEIGHTS, ...pickBed(engine, "major-125", "a"), ...pickBed(engine, "major-125", "b")];
@@ -944,7 +969,8 @@ test(
         bundle: BUNDLE,
         weights: copyOf(AULA_VOICE_WEIGHTS),
         language: "en",
-        voices: ["aula/aula"] });
+        voices: ["aula/aula"],
+      });
     }
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
 
@@ -954,7 +980,8 @@ test(
     expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
       bundle: BUNDLE,
       weights: placeOf(AULA_VOICE_WEIGHTS)?.url,
-      language: "en" });
+      language: "en",
+    });
   },
 );
 
@@ -971,12 +998,14 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
       "title:",
       'theme: { narration: { narrator: "phonon/maeve" } }, title:',
     ),
-    "b/index.ts": emptyProject("b", "B", false) });
+    "b/index.ts": emptyProject("b", "B", false),
+  });
   await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
   const files = [AULA_VOICE_WEIGHTS, ...VOICES["phonon/maeve"].files, ...VOICES["phonon/hugh"].files].map(copyOf);
   for (const file of files) expect(existsSync(path.join(out, file))).toBe(true);
   expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
-    voices: voices.filter((voice) => ["aula/aula", "phonon/maeve", "phonon/hugh"].includes(voice)) });
+    voices: voices.filter((voice) => ["aula/aula", "phonon/maeve", "phonon/hugh"].includes(voice)),
+  });
   // `"all"` bundles every voice.
   await write(root, aulaJson({ voices: "all" }));
   await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
@@ -997,7 +1026,8 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
     "intro/index.ts": emptyProject("intro", "A", false).replace(
       "title:",
       'theme: { narration: { narrator: "phonon/hugh" } }, title:',
-    ) });
+    ),
+  });
   await expect(site(capabilities([]), { folder: root, out, base: null, copyAssets: true })).rejects.toThrow(
     'video "intro" recommends "phonon/hugh", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
   );
@@ -1060,7 +1090,8 @@ test("a site with music beds has no stems: the page loads them from their host",
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "Music", ["01-a", "02-b"], ""),
     "01-a/index.ts": music("a", "video-22"),
-    "02-b/index.ts": music("b", "video-23") });
+    "02-b/index.ts": music("b", "video-23"),
+  });
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
   expect((await fs.readdir(out, { recursive: true })).filter((name) => name.endsWith(".wav"))).toEqual([]);
 });
@@ -1137,7 +1168,8 @@ test(
       media: (file) => {
         asked.add(file);
         return disk.media?.(file);
-      } };
+      },
+    };
     const kitLogo = await loadEntry(capabilities([]), (url) => import(url), folder, folder, [], undefined);
     for (const lazy of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
       const video = await resolveChapters(lazy);
@@ -1178,7 +1210,8 @@ test("a linked kit that 2 videos use: each file of the kit has one path in media
     "one/index.ts": kitVideo("one"),
     "two/index.ts": kitVideo("two"),
     ...ROOT_FILES,
-    "index.ts": `import { AulaSeries } from "@beff/aula";\nimport one from "./one/index.ts";\nimport two from "./two/index.ts";\nexport default AulaSeries({ id: "kits", title: "Kits", videos: [one, two] });\n` });
+    "index.ts": `import { AulaSeries } from "@beff/aula";\nimport one from "./one/index.ts";\nimport two from "./two/index.ts";\nexport default AulaSeries({ id: "kits", title: "Kits", videos: [one, two] });\n`,
+  });
   await fs.mkdir(path.join(root, "node_modules"));
   await fs.symlink("../kit", path.join(root, "node_modules", "kit"));
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
@@ -1204,7 +1237,8 @@ test("a root that exports a video and a root that is a series of that video give
     "video.ts": video,
     ...ROOT_FILES,
     "index.ts": `import { AulaSeries } from "@beff/aula";\nimport solo from "./video.ts";\nexport default AulaSeries({ id: "solos", title: "Solo", videos: [solo] });\n`,
-    "pictures/a.svg": picture });
+    "pictures/a.svg": picture,
+  });
   const sites = [];
   for (const root of [videoRoot.path, seriesRoot.path]) {
     await using outFolder = await temp();

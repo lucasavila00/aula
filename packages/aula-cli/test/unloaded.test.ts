@@ -15,7 +15,7 @@ import { expect, test } from "vitest";
 
 import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
@@ -31,7 +31,15 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** `aula check` on the fixture project, whose chapter 2 does not load: its result and output. */
 async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  const capabilities = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
@@ -43,7 +51,10 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
       tryTime: () => Promise.reject(new Error("check does not time the sound")),
       predict: async (words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null } }) }) });
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+      }),
+    }),
+  });
   const ok = await check(capabilities, ROOT, ROOT, await resolvedVideo(unloaded), only, false, []);
   return { ok, out };
 }
@@ -67,7 +78,9 @@ const theme: m.ThemePart = {
     headingSize: 52,
     kickerSize: 20,
     dockedSize: 24,
-    numberSize: 16 } };
+    numberSize: 16,
+  },
+};
 
 /** The fake narrator, recording every cue that it timed. */
 function recordingNarrator(timed: string[]): Narrator {
@@ -85,7 +98,8 @@ function recordingNarrator(timed: string[]): Narrator {
     predict: (words, text) => {
       timed.push(words.join(" "));
       return base.predict(words, text);
-    } };
+    },
+  };
 }
 
 test("preview and timeline of a named chapter succeed when another chapter does not load, without timing the other chapters", async () => {
@@ -94,14 +108,25 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const work = workFolder.path;
   const out: string[] = [];
   const timed: string[] = [];
-  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | EnvCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | PoolCapability | TexCapability>({
+  const capabilities = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | PoolCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     env: { variables: {}, temp: work, parallelism: 2 },
     fs: testFs,
     log: collectingLog(out, out),
     narrator: oneNarrator(recordingNarrator(timed)),
-    pool: fakePool(renderReply).pool });
+    pool: fakePool(renderReply).pool,
+  });
 
   const outDir = path.join(work, "out");
   expect(await preview(capabilities, ROOT, ROOT, await resolvedVideo(unloaded), outDir, ["1"], false)).toBe(true);
@@ -114,12 +139,21 @@ test("preview and timeline of a named chapter succeed when another chapter does 
 
   const timelineOut: string[] = [];
   const timelineTimed: string[] = [];
-  const timelineCaps = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  const timelineCaps = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator(timelineTimed)),
-    log: collectingLog(timelineOut, timelineOut) });
+    log: collectingLog(timelineOut, timelineOut),
+  });
   expect(await timeline(timelineCaps, ROOT, ROOT, await resolvedVideo(unloaded), ["1"], false)).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
   expect(timelineOut.join("")).toContain("## good");
@@ -129,12 +163,21 @@ test("preview and timeline of a named chapter succeed when another chapter does 
 test("timeline of the whole video prints the chapter that does not load with its error, and no items", async () => {
   await using run = await videoRun(await nodeEngine());
   const out: string[] = [];
-  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  const capabilities = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),
-    log: collectingLog(out, null) });
+    log: collectingLog(out, null),
+  });
   expect(await timeline(capabilities, ROOT, ROOT, await resolvedVideo(unloaded), [], false)).toBe(false);
   const text = out.join("");
   const broken = text.slice(text.indexOf("## broken"));
@@ -162,7 +205,8 @@ test("parallel previews of separate chapters on one project succeed while a thir
       paragraph({}, {}),
       say`Alpha draws a square.`,
       show`square``25%`((s) => s.play(m.FadeIn(m.Square()))),
-    ] });
+    ],
+  });
   const beta = AulaChapter({
     id: "beta",
     heading: say`Beta`,
@@ -172,7 +216,8 @@ test("parallel previews of separate chapters on one project succeed while a thir
       paragraph({}, {}),
       say`Beta draws a circle.`,
       show`circle``25%`((s) => s.play(m.FadeIn(m.Circle()))),
-    ] });
+    ],
+  });
   const broken = AulaChapter({
     id: "editing",
     heading: say`Editing`,
@@ -180,7 +225,8 @@ test("parallel previews of separate chapters on one project succeed while a thir
     camera: "off",
     timeline: () => {
       throw new ReferenceError("halfEditedSymbol is not defined");
-    } });
+    },
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -188,21 +234,33 @@ test("parallel previews of separate chapters on one project succeed while a thir
       music: false,
       title: say`Parallel`,
       theme,
-      chapters: [lazy(alpha), lazy(beta), lazy(broken)] }),
+      chapters: [lazy(alpha), lazy(beta), lazy(broken)],
+    }),
   );
   const outDir = path.join(work, "out");
 
   const runPreview = async (chapter: string) => {
     const out: string[] = [];
     const timed: string[] = [];
-    const capabilities = Capabilities.create<AssetsCapability | ClockCapability | EnvCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | PoolCapability | TexCapability>({
+    const capabilities = Capabilities.create<
+      | AssetsCapability
+      | ClockCapability
+      | EnvCapability
+      | FsCapability
+      | RunStorageCapability
+      | LogCapability
+      | NarratorCapability
+      | PoolCapability
+      | TexCapability
+    >({
       ...tested,
       clock: stillClock,
       env: { variables: {}, temp: work, parallelism: 2 },
       fs: testFs,
       log: collectingLog(out, out),
       narrator: oneNarrator(recordingNarrator(timed)),
-      pool: fakePool(renderReply).pool });
+      pool: fakePool(renderReply).pool,
+    });
     const ok = await preview(capabilities, ROOT, ROOT, project, outDir, [chapter], false);
     return { ok, out, timed };
   };
@@ -225,7 +283,8 @@ test("check of a chapter by number does not call the timeline of another chapter
     heading: say`Named`,
     metaphor: "a square",
     camera: "off",
-    timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))] });
+    timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
+  });
   const other = AulaChapter({
     id: "other",
     heading: say`Other`,
@@ -234,7 +293,8 @@ test("check of a chapter by number does not call the timeline of another chapter
     timeline: () => {
       called++;
       throw new ReferenceError("halfEditedSymbol is not defined");
-    } });
+    },
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -242,15 +302,25 @@ test("check of a chapter by number does not call the timeline of another chapter
       music: false,
       title: say`Lazy`,
       theme,
-      chapters: [lazy(named), lazy(other)] }),
+      chapters: [lazy(named), lazy(other)],
+    }),
   );
   const out: string[] = [];
-  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  const capabilities = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),
-    log: collectingLog(out, out) });
+    log: collectingLog(out, out),
+  });
   expect(await check(capabilities, ROOT, ROOT, project, ["1"], false, [])).toBe(true);
   expect(called).toBe(0);
   expect(out.at(-1)).toBe("lazy: 0 errors, 0 warnings, 0 open moves");
@@ -263,7 +333,8 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
     heading: say`Silent`,
     metaphor: "a box",
     camera: "off",
-    timeline: () => [paragraph({}, {}), say`...`, show`box``25%`] });
+    timeline: () => [paragraph({}, {}), say`...`, show`box``25%`],
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -271,15 +342,25 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
       music: false,
       title: say`Silent`,
       theme,
-      chapters: [lazy(silent)] }),
+      chapters: [lazy(silent)],
+    }),
   );
   const out: string[] = [];
-  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  const capabilities = Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),
-    log: collectingLog(out, null) });
+    log: collectingLog(out, null),
+  });
   expect(await timeline(capabilities, ROOT, ROOT, project, ["1"], false)).toBe(false);
   const lines = out.join("").split("\n");
   // The three items are on one line of this file: the error goes to the last of them.

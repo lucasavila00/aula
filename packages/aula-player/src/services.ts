@@ -14,13 +14,14 @@
 
 import { Capabilities } from "@beff/diy";
 import {
-  assetUrl,
   engineModules,
   type FileUrl,
   hasTagger,
   Lazy,
-  type LaziesCapability,
-  TAGGER_FILES } from "aula-engine";
+  type RunStorageCapability,
+  TAGGER_FILES,
+  memoryStorage,
+} from "aula-engine";
 import { CORE, PACKAGED_FILES, SAMPLER } from "aula-engine/capability";
 import type { Voice } from "@beff/aula";
 import { aulaVoiceOf, VOICES } from "aula-voice";
@@ -134,7 +135,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
   // of the video in the history, and a page with no `<base>` (the list) then has the video's URL
   // as its base.
   const data = pageData(platform.document);
-  // The lazies of the page: they live as long as the page.
+  // The values of the page, and its local lazies: they live as long as the page.
+  const runStorage = memoryStorage();
   const lazies = Lazy.scope();
   /** The download of the file of aula's packages at `url`, which succeeded. */
   const fetched = async (url: FileUrl): Promise<Response> => {
@@ -157,7 +159,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
    * another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
    * (src/asset-cache.ts), and gives them to the workers of the cues. */
   const { getVoiceWeights } = voiceWeights(
-    Capabilities.create<LaziesCapability>({ lazies }),
+    Capabilities.create<RunStorageCapability>({ runStorage }),
     async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
@@ -216,7 +218,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     progress: (file, received) => {
       loads.progress(file, received);
     },
-    share });
+    share,
+  });
   /** The files of the Phonon voices, at their URLs in the site bundle. */
   const voiceFile = async (file: PinnedFile) => voiceFileAt(file, await hostedUrl(file));
   /** The weights and the labels of the tagger of the page's language, by their shared name, at
@@ -228,7 +231,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     fetch: (url) => platform.fetch(url),
     now: () => platform.performance.now(),
     progress: () => {},
-    share });
+    share,
+  });
   const taggerFiles = !hasTagger(pageLanguage)
     ? {}
     : Object.fromEntries(
@@ -247,7 +251,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
    * voice in work (narrator/port.ts). */
   const workers = {
     aulaVoice: browserSize(platform.navigator.hardwareConcurrency, platform.navigator.deviceMemory),
-    phonon: phononWorkers(platform.navigator.hardwareConcurrency ?? 2) };
+    phonon: phononWorkers(platform.navigator.hardwareConcurrency ?? 2),
+  };
   const pool = browserPool({
     worker: () => new platform.Worker(worker, { type: "module", name: POOL_WORKER }),
     size: workers.aulaVoice,
@@ -258,35 +263,33 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       // Each compiled core module of the engine (compiled one time, `engineModules`) and the
       // sampler module.
       ...Object.fromEntries(
-        Object.values(CORE).map((url) => [
-          wasmName(url),
-          async () => (await engineModules(capabilities))[url.href],
-        ]),
+        Object.values(CORE).map((url) => [wasmName(url), async () => (await engineModules(capabilities))[url.href]]),
       ),
       [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
       // Each G2P data file, read when a worker first needs it.
-      ...Object.fromEntries(
-        PACKAGED_FILES.map((url) => [packagedName(url), async () => share(await packaged(url))]),
-      ),
+      ...Object.fromEntries(PACKAGED_FILES.map((url) => [packagedName(url), async () => share(await packaged(url))])),
       weights: async () => share(await getVoiceWeights()),
       // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
       [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
       ...voiceFiles,
-      ...taggerFiles },
+      ...taggerFiles,
+    },
     // A worker that stopped with an error stops the app: the error goes to the page's handler.
     crashed: (crash) => {
       throw new CrashError(crash);
     },
     log: (line) => {
       console.warn(`aula: ${line}`);
-    } });
+    },
+  });
   const capabilities = Capabilities.create<AppCapability>({
-    lazies,
+    runStorage,
     assets: {
       packaged,
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
-      hosted: (file) => Promise.reject(new Error(`the page reads no hosted file (${file.path}): a worker asks for it`)) },
+      hosted: (file) => Promise.reject(new Error(`the page reads no hosted file (${file.name}): a worker asks for it`)),
+    },
     clock: {
       now: () => platform.performance.now(),
       wall: () => platform.Date.now(),
@@ -300,8 +303,10 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
         return {
           [Symbol.dispose]: () => {
             platform.clearTimeout(id);
-          } };
-      } },
+          },
+        };
+      },
+    },
     pool,
     // The render worker gets its end of the build-to-render port (#1324) one time: the
     // `slidePort` task installs its listener on the render affinity worker, the same worker every
@@ -343,7 +348,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
           narrator,
           folder: new URL("./", worker).href,
           voices,
-          workers },
+          workers,
+        },
         { affinity: "build" },
       );
       return channel.port2;
@@ -391,7 +397,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
                   pool.run(threads ? SPEAK_THREADS : SPEAK, { words, voice: spoken, language, text }, options),
                 signal,
               ),
-            ) },
+            ),
+        },
         progress,
       );
       return channel.port2;
@@ -442,7 +449,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       await clipboard.writeText(text);
     },
     splash,
-    getVoiceWeights });
+    getVoiceWeights,
+  });
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
   // own threads): the first worker that asks for it waits less. The page never runs the engine.
   void engineModules(capabilities);

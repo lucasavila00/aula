@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 
 import { CORE } from "../src/capability.ts";
-import { Lazy } from "../src/lazy.ts";
 import { engine, engineClient, engineModules, g2p, tagger, textEngine } from "../src/load.ts";
+import { memoryStorage } from "../src/run-storage.ts";
 import { countingAssets } from "./fixtures/assets.ts";
 
 /** The core files of the engine, by name. */
@@ -12,8 +12,8 @@ const CORE_FILES = Object.keys(CORE);
 // list that the engine build did not write stops the page: here it is an error.
 test("each core file of the engine component compiles, from one read of each file", { timeout: 30_000 }, async () => {
   const assets = countingAssets();
-  await using lazies = Lazy.scope();
-  const modules = Object.values(await engineModules({ assets, lazies }));
+  await using runStorage = memoryStorage();
+  const modules = Object.values(await engineModules({ assets, runStorage }));
   expect(modules.length).toBe(CORE_FILES.length);
   // The lib of this package has no WebAssembly types: the tag of a compiled module.
   expect(modules.map((module) => Object.prototype.toString.call(module))).toEqual(
@@ -24,8 +24,8 @@ test("each core file of the engine component compiles, from one read of each fil
 
 test("the engine of a bag reads each file one time, for all its calls", { timeout: 30_000 }, async () => {
   const assets = countingAssets();
-  await using lazies = Lazy.scope();
-  const bag = { assets, lazies };
+  await using runStorage = memoryStorage();
+  const bag = { assets, runStorage };
   const [first, second] = await Promise.all([engine(bag), engine(bag)]);
   expect(await engine(bag)).toBe(first);
   expect(second).toBe(first);
@@ -33,8 +33,8 @@ test("the engine of a bag reads each file one time, for all its calls", { timeou
 });
 
 test("two clients of the same modules share no state", { timeout: 30_000 }, async () => {
-  await using lazies = Lazy.scope();
-  const modules = await engineModules({ assets: countingAssets(), lazies });
+  await using runStorage = memoryStorage();
+  const modules = await engineModules({ assets: countingAssets(), runStorage });
   const [first, second] = await Promise.all([engineClient(modules), engineClient(modules)]);
   expect(first.engine).not.toBe(second.engine);
   first.engine.setInk("#123456");
@@ -58,8 +58,8 @@ const textReads = (assets: { readonly reads: readonly string[] }): string[] =>
 // is in the G2P data) never reads the files of the Spanish tagger.
 test("the tagger of a language reads its files on its first call only", { timeout: 30_000 }, async () => {
   const assets = countingAssets();
-  await using lazies = Lazy.scope();
-  const bag = { assets, lazies };
+  await using runStorage = memoryStorage();
+  const bag = { assets, runStorage };
   const client = await engine(bag);
   expect(textReads(assets)).toEqual([]);
   expect(await g2p(bag)).toBe(client);
@@ -78,8 +78,8 @@ test("the tagger of a language reads its files on its first call only", { timeou
 test("a pt-BR or es run reads no file of the English G2P data", { timeout: 60_000 }, async () => {
   for (const language of ["pt-BR", "es"] as const) {
     const assets = countingAssets();
-    await using lazies = Lazy.scope();
-    const bag = { assets, lazies };
+    await using runStorage = memoryStorage();
+    const bag = { assets, runStorage };
     await textEngine(bag, language);
     await tagger(bag, language);
     expect(textReads(assets)).toContain(language === "es" ? "tagger_es.bin" : "tagger_pt.bin");
@@ -89,16 +89,16 @@ test("a pt-BR or es run reads no file of the English G2P data", { timeout: 60_00
 
 test("an en run reads the English G2P data one time, and no file of a tagger", { timeout: 30_000 }, async () => {
   const assets = countingAssets();
-  await using lazies = Lazy.scope();
-  const bag = { assets, lazies };
+  await using runStorage = memoryStorage();
+  const bag = { assets, runStorage };
   await Promise.all([textEngine(bag, "en"), tagger(bag, "en"), g2p(bag)]);
   expect(textReads(assets).toSorted()).toEqual([...ENGLISH, "symbols.bin"].toSorted());
 });
 
 test("a G2P file that fails to read rejects each call with its error", { timeout: 30_000 }, async () => {
   const failed = new Error("no G2P file here");
-  await using lazies = Lazy.scope();
-  const bag = { assets: { ...countingAssets(), packaged: () => Promise.reject(failed) }, lazies };
+  await using runStorage = memoryStorage();
+  const bag = { assets: { ...countingAssets(), packaged: () => Promise.reject(failed) }, runStorage };
   await expect(g2p(bag)).rejects.toBe(failed);
   await expect(g2p(bag)).rejects.toBe(failed);
   await expect(tagger(bag, "en")).rejects.toBe(failed);

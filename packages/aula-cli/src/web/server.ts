@@ -31,15 +31,19 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { AulaError, Problems, type AssetsCapability, type LaziesCapability, type TexCapability, engine as engineOf } from "aula-engine";
+import {
+  AulaError,
+  Problems,
+  type AssetsCapability,
+  type RunStorageCapability,
+  type TexCapability,
+  engine as engineOf,
+} from "aula-engine";
 import type { LocalVideo } from "aula-project";
 import { contentType } from "aula-site";
 
 import { nodeTree } from "../bundler.ts";
-import type {
-  WatchCapability,
-  HostedFilesCapability,
-  SourceMapsCapability } from "../capabilities.ts";
+import type { WatchCapability, HostedFilesCapability, SourceMapsCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { exists } from "../video.ts";
 import { type Resolved, type Site, siteFiles, within } from "../site.ts";
@@ -47,7 +51,17 @@ import { type Resolved, type Site, siteFiles, within } from "../site.ts";
 import { resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
 
-type WebCapabilities = Capabilities<AssetsCapability | ClockCapability | FsCapability | HostedFilesCapability | LaziesCapability | LogCapability | SourceMapsCapability | TexCapability | WatchCapability>;
+type WebCapabilities = Capabilities<
+  | AssetsCapability
+  | ClockCapability
+  | FsCapability
+  | HostedFilesCapability
+  | RunStorageCapability
+  | LogCapability
+  | SourceMapsCapability
+  | TexCapability
+  | WatchCapability
+>;
 
 /** The headers of each answer: HTTP's, by name. */
 type Headers = Readonly<Record<string, string>>;
@@ -88,7 +102,8 @@ function changes(
       response.writeHead(200, {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
-        ...isolation });
+        ...isolation,
+      });
       response.write(": watching\n\n");
       streams.add(response);
       response.on("close", () => streams.delete(response));
@@ -97,7 +112,8 @@ function changes(
       files.close();
       for (const response of streams) response.end();
       streams.clear();
-    } };
+    },
+  };
 }
 
 /** Watches the workspace root and its immediate project/section folders so adding, removing or
@@ -293,7 +309,8 @@ function send(
     "Content-Type": kind,
     "Cache-Control": "no-cache",
     "Content-Length": data.length,
-    ...isolation });
+    ...isolation,
+  });
   if (request.method === "HEAD") response.end();
   else response.end(data);
 }

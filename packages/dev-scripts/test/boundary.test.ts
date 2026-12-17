@@ -46,14 +46,16 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/dev-scripts": "tooling",
   "packages/web-tests": "tooling",
   "packages/tts-tests": "tooling",
-  "packages/aula-storybook": "tooling" };
+  "packages/aula-storybook": "tooling",
+};
 
 /** The layers that each layer may import, besides its own package. */
 const MAY_IMPORT: Readonly<Record<Layer, readonly Layer[]>> = {
   shell: ["core"],
   core: ["core"],
   userspace: ["core", "userspace"],
-  tooling: ["shell", "core", "userspace", "tooling"] };
+  tooling: ["shell", "core", "userspace", "tooling"],
+};
 
 /** The workspace package folders (pnpm-workspace.yaml: packages/*, examples/*, projects/*, fixtures). */
 function workspaceFolders(): string[] {
@@ -69,7 +71,8 @@ function workspaceFolders(): string[] {
     ],
     {
       cwd: ROOT,
-      encoding: "utf8" },
+      encoding: "utf8",
+    },
   )
     .split("\n")
     .filter((f) => f !== "")
@@ -101,7 +104,8 @@ function manifestDependencies(folder: string): string[] {
 function sources(folder: string): string[] {
   return execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", "*.mts", "*.js", "*.mjs"], {
     cwd: path.join(ROOT, folder),
-    encoding: "utf8" })
+    encoding: "utf8",
+  })
     .split("\0")
     .filter((f) => f !== "")
     .map((f) => path.join(folder, f))
@@ -169,7 +173,8 @@ test("JS and TS code lives only in packages/, examples/, fixtures/ and projects/
     ["ls-files", "--", "*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs", "*.jsx"],
     {
       cwd: ROOT,
-      encoding: "utf8" },
+      encoding: "utf8",
+    },
   )
     .split("\n")
     .filter((f) => f !== "" && !ROOT_CONFIGS.includes(f) && !CODE_FOLDERS.includes(f.split("/")[0] ?? ""));
@@ -327,7 +332,8 @@ test("an import of a core package does no async work: no top-level await", { tim
   const bad = files.flatMap((file) => {
     const run = spawnSync(process.execPath, ["-e", "require(process.argv[1])", path.join(ROOT, file)], {
       cwd: ROOT,
-      encoding: "utf8" });
+      encoding: "utf8",
+    });
     if (run.status === 0) return [];
     return [`${file}: ${run.stderr.split("\n").find((line) => line.includes("Error")) ?? run.stderr}`];
   });

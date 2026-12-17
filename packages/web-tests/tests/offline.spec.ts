@@ -10,7 +10,8 @@ import { press, twiceSpeed } from "../controls.ts";
 
 test("with the hosts of aula blocked, the page loads the voice and the music from the site and plays the video", async ({
   context,
-  page }) => {
+  page,
+}) => {
   const blocked: string[] = [];
   await context.route(
     (url) => isHosted(url.href),

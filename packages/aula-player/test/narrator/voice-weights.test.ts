@@ -5,7 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { Lazy } from "aula-engine";
+import { Lazy, memoryStorage } from "aula-engine";
 
 import { voiceWeights } from "../../src/narrator/voice-weights.ts";
 import type { VoiceWeightsCapability } from "../../src/pool/pool-browser.ts";
@@ -16,10 +16,11 @@ const poolShare = (capabilities: Capabilities<VoiceWeightsCapability>) => async 
 
 test("the move to a video and the pool read the weight file one time, and the splash shows its download", async () => {
   await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const reads: number[] = [];
   const rows: [string, number, number | null | undefined][] = [];
   const capabilities = voiceWeights(
-    { lazies },
+    { runStorage },
     async (progress) => {
       reads.push(reads.length);
       progress(2, 4);
@@ -44,10 +45,10 @@ test("the move to a video and the pool read the weight file one time, and the sp
 });
 
 test("a failed read is the error of each caller, and the page does not read again", async () => {
-  await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   let reads = 0;
   const capabilities = voiceWeights(
-    { lazies },
+    { runStorage },
     () => {
       reads += 1;
       return Promise.reject(new Error("https://host/x/aula-voice.avw: HTTP 404"));

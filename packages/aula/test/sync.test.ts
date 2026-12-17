@@ -17,7 +17,20 @@ import {
 } from "../src/index.ts";
 import type { ChapterRun, TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
-import { chapterNarration, FPS, g2p, KIND, LAYER, type Narration, narrationScript, type SceneLayer, sceneLayers, type ScriptCue, SLOT, type TimedMove } from "aula-engine";
+import {
+  chapterNarration,
+  FPS,
+  g2p,
+  KIND,
+  LAYER,
+  type Narration,
+  narrationScript,
+  type SceneLayer,
+  sceneLayers,
+  type ScriptCue,
+  SLOT,
+  type TimedMove,
+} from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 

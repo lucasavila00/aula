@@ -3,7 +3,7 @@
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
@@ -30,8 +30,24 @@ beforeAll(async () => {});
 /** The capabilities of the CLI with the fake narrator. */
 function capabilities(
   out: string[],
-): Capabilities<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability> {
-  return Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+): Capabilities<
+  | AssetsCapability
+  | ClockCapability
+  | FsCapability
+  | RunStorageCapability
+  | LogCapability
+  | NarratorCapability
+  | TexCapability
+> {
+  return Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
@@ -40,7 +56,9 @@ function capabilities(
       speak: () => Promise.reject(new Error("timeline does not speak")),
       time: () => Promise.reject(new Error("timeline does not time the sound")),
       tryTime: () => Promise.reject(new Error("timeline does not time the sound")),
-      predict: (words, text) => narrator.predict(words, text) }) });
+      predict: (words, text) => narrator.predict(words, text),
+    }),
+  });
 }
 
 const MODES = ["push-in", "drift", "breathe", "off"] as const;

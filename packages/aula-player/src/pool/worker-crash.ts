@@ -13,7 +13,8 @@ import { type Crash, crashOf, diagnosticCrash } from "../crash.ts";
 const hostOf = (engine: EngineClient): Host => ({
   frames: plainFrames(engine),
   name: (file) => file,
-  exists: () => true });
+  exists: () => true,
+});
 
 /** The crash of `error`, an error that no code of the worker handled, with the engine of the
  * worker (`getEngine`). */

@@ -12,7 +12,9 @@ import {
   type CheckOptions,
   type ChapterText,
   type Diagnostic,
-  type Pace, g2p } from "aula-engine";
+  type Pace,
+  g2p,
+} from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
@@ -44,7 +46,8 @@ function sampleText(): ChapterText {
             plain: "The narrator reads a sentence as a list of sounds.".split(" "),
             readers: "The narrator reads a sentence as a list of sounds."
               .split(" ")
-              .map(() => ({ aula: false, phonon: false })) },
+              .map(() => ({ aula: false, phonon: false })),
+          },
         ],
         moves: [
           {
@@ -52,9 +55,11 @@ function sampleText(): ChapterText {
             note: "the sentence, then its phonemes under it",
             timing: "25%",
             done: true,
-            say: 0 },
+            say: 0,
+          },
         ],
-        embeds: [] },
+        embeds: [],
+      },
       {
         place: place(20),
         notes: [
@@ -67,7 +72,8 @@ function sampleText(): ChapterText {
             text: "Each sound gets a length.",
             spoken: "Each sound gets a length.",
             plain: "Each sound gets a length.".split(" "),
-            readers: "Each sound gets a length.".split(" ").map(() => ({ aula: false, phonon: false })) },
+            readers: "Each sound gets a length.".split(" ").map(() => ({ aula: false, phonon: false })),
+          },
         ],
         moves: [
           {
@@ -75,10 +81,13 @@ function sampleText(): ChapterText {
             note: "a bar for each phoneme, its width the length",
             timing: "25%",
             done: true,
-            say: 0 },
+            say: 0,
+          },
         ],
-        embeds: [] },
-    ] };
+        embeds: [],
+      },
+    ],
+  };
 }
 
 /** The chapter `name` of `text`, not timed, with `findings` and the pace `pace`. */
@@ -92,7 +101,8 @@ const chapterOf = (
   text,
   camera: "drift",
   findings,
-  ...(pace == null ? {} : { pace }) });
+  ...(pace == null ? {} : { pace }),
+});
 
 /** The model of `chapters`, each a target, with the findings of the video `findings`. */
 const check = (chapters: CheckedChapter[], findings: Diagnostic[], more: Partial<CheckOptions>): CheckedVideo =>
@@ -108,7 +118,8 @@ const check = (chapters: CheckedChapter[], findings: Diagnostic[], more: Partial
     language: "en",
     wordData: true,
     warningsAreErrors: false,
-    ...more });
+    ...more,
+  });
 
 /** A warning at line `line` of chapter.ts. */
 const warning = (message: string, line: number): Diagnostic => ({
@@ -119,7 +130,8 @@ const warning = (message: string, line: number): Diagnostic => ({
   source: "the source line",
   stack: [],
   related: [],
-  hint: "a hint" });
+  hint: "a hint",
+});
 
 test("the chapter view has its items with their lines and notes, and the count line", () => {
   const video = check([chapterOf(sampleText(), "01-a", [], null)], [], {});
@@ -214,7 +226,8 @@ test("warningsAreErrors turns each warning of the model into an error, counts in
 
 test("a part of a chapter (<chapter>:<line>) has the items of its paragraph and no pace", () => {
   const video = check([chapterOf(sampleText(), "01-a", [], chapterPace("a.ts", 12))], [], {
-    targets: [{ chapter: 0, line: 21, cue: 2 }] });
+    targets: [{ chapter: 0, line: 21, cue: 2 }],
+  });
   expect(video.chapters[0]?.line).toBe(21);
   expect(video.chapters[0]?.items.map((r) => r.line)).toEqual([20, 21, 22]);
   expect(engine.timelineText(video)).not.toContain("Pace");
@@ -245,13 +258,15 @@ test("an embed item has its clip and the name of its still", () => {
             text: "A clip plays.",
             spoken: "A clip plays.",
             plain: "A clip plays.".split(" "),
-            readers: "A clip plays.".split(" ").map(() => ({ aula: false, phonon: false })) },
+            readers: "A clip plays.".split(" ").map(() => ({ aula: false, phonon: false })),
+          },
           {
             place: place(10),
             text: "Then words again.",
             spoken: "Then words again.",
             plain: "Then words again.".split(" "),
-            readers: "Then words again.".split(" ").map(() => ({ aula: false, phonon: false })) },
+            readers: "Then words again.".split(" ").map(() => ({ aula: false, phonon: false })),
+          },
         ],
         moves: [{ place: place(11), note: "the sheet", timing: "25%", done: false, say: 1 }],
         embeds: [
@@ -261,9 +276,12 @@ test("an embed item has its clip and the name of its still", () => {
             path: "clips/demo.mp4",
             kind: "video",
             frames: 120,
-            say: 0 },
-        ] },
-    ] };
+            say: 0,
+          },
+        ],
+      },
+    ],
+  };
   const video = check([chapterOf(text, "01-a", [], null)], [], {});
   const items = video.chapters[0]?.items ?? [];
   expect(items.map((r) => [r.kind, r.text])).toEqual([
@@ -293,7 +311,8 @@ function chapterPace(file: string, words: number): Pace {
     shotSeconds: 5,
     meanShot: 2.5,
     waits: 1,
-    waitSeconds: 1 };
+    waitSeconds: 1,
+  };
 }
 
 test("the model has the pace of each chapter and of the video, and --json gives the same numbers", () => {
@@ -312,5 +331,6 @@ test("the model has the pace of each chapter and of the video, and --json gives 
       { name: "01-a", camera: "drift", pace: chapterPace("a.ts", 12) },
       { name: "02-b", camera: "drift", pace: chapterPace("b.ts", 18) },
     ],
-    video: { words: 30, wordsAMinute: 75, longestStill: chapterPace("a.ts", 12).longestStill } });
+    video: { words: 30, wordsAMinute: 75, longestStill: chapterPace("a.ts", 12).longestStill },
+  });
 });

@@ -21,8 +21,10 @@ import {
   type EngineClient,
   fault,
   inStep,
-  type LaziesCapability,
-  type PinnedFile } from "aula-engine";
+  type RunStorageCapability,
+  type PinnedFile,
+  once,
+} from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
 import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
@@ -81,10 +83,10 @@ export const phononLanguage = (language: "en-GB" | "en-US" | "pt-BR" | "es-MX" |
 
 /** The model whose files are `files`: the weights, the tokenizer and the config (`VOICES`), read
  * in `language`. Nothing loads before the first voice. The model is a lazy of
- * `capabilities.lazies`. The
+ * `capabilities.runStorage`. The
  * steps: `runtime load`, `file <name> download`, `model load`, `voice add` and `speech`. */
 export function phononModel(
-  capabilities: Capabilities<LaziesCapability>,
+  capabilities: Capabilities<RunStorageCapability>,
   files: readonly PinnedFile[],
   language: PhononLanguage,
   parts: PhononParts,
@@ -97,13 +99,14 @@ export function phononModel(
    * first voice names the steps of the load. */
   let asking = "";
   /** The model: the runtime and the model files, loaded. */
-  const model = capabilities.lazies.async(async (): Promise<Raw.Model> => {
-    const name = asking;
-    const runtime = await step(name, "runtime load", () => parts.runtime());
-    const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(name, file)));
-    if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
-    return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, language, REWRITES, [], "cpu"));
-  });
+  const model = (): Promise<Raw.Model> =>
+    once(capabilities, `phonon-model:${weights.sha256}`, async (): Promise<Raw.Model> => {
+      const name = asking;
+      const runtime = await step(name, "runtime load", () => parts.runtime());
+      const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(name, file)));
+      if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
+      return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, language, REWRITES, [], "cpu"));
+    });
   const loaded = (name: string): Promise<Raw.Model> => {
     asking = name;
     return model();
@@ -137,7 +140,8 @@ export function phononModel(
       } finally {
         mine.resolve();
       }
-    } };
+    },
+  };
 }
 
 /** The narrator of the Phonon voice `name`, whose file is `voice`, on `model`, with the narrator
@@ -148,20 +152,22 @@ export function phononModel(
  * #1365) and the result carries both clocks. A cue with no spoken sound is the reference's `Left`
  * for each voice. Its `predict` is the reference's, as it is (#1362). */
 export function phononNarrator(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   name: string,
   voice: PinnedFile,
   model: PhononModel,
   reference: () => Narrator,
 ): Narrator {
-  /** The index of the voice in the model, a lazy of `capabilities.lazies`: the voice is added one
+  /** The index of the voice in the model, a lazy of `capabilities.runStorage`: the voice is added one
    * time. */
-  const index = capabilities.lazies.async(() => model.voice(voice, name));
+  const index = (): Promise<number> =>
+    once(capabilities, `phonon-voice:${voice.sha256}`, () => model.voice(voice, name));
   const sound = async (text: string): Promise<Float32Array> => model.sound(await index(), text, name);
   const base = speechNarrator(
     async (words, text) => ({
       _tag: "Right" as const,
-      right: await speech(await engine(capabilities), words, text, sound, reference()) }),
+      right: await speech(await engine(capabilities), words, text, sound, reference()),
+    }),
     // The predicted clock is aula-voice's, whatever the voice (#1362): Phonon does not run.
     (words, text) => reference().predict(words, text),
   );
@@ -173,7 +179,8 @@ export function phononNarrator(
       const timed = await base.tryTime(words, text);
       if (timed._tag === "Left") return timed;
       return { _tag: "Right", right: { ...timed.right, reference: checked.right } };
-    } };
+    },
+  };
 }
 
 /** The samples of `frames`, one after the other. */
@@ -206,11 +213,14 @@ async function speech(
       samples: said.samples.length,
       words: Uint32Array.from(said.words),
       ...(said.sentences == null ? {} : { sentences: Uint32Array.from(said.sentences) }),
-      ...(said.sounds == null ? {} : { sounds: Uint32Array.from(said.sounds) }) } });
+      ...(said.sounds == null ? {} : { sounds: Uint32Array.from(said.sounds) }),
+    },
+  });
   return {
     samples,
     sampleRate: RATE,
     sentences: [...(clock.sentences ?? [])],
     sounds: [...(clock.sounds ?? [])],
-    words: [...(clock.words ?? [])] };
+    words: [...(clock.words ?? [])],
+  };
 }

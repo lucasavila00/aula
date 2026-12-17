@@ -5,7 +5,6 @@
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
-
 import {
   AulaChapter,
   AulaThumbnail,
@@ -16,7 +15,8 @@ import {
   renderChapter,
   say,
   show,
-  videoRun } from "@beff/aula";
+  videoRun,
+} from "@beff/aula";
 import {
   estimateNarration,
   fileAsset,
@@ -27,6 +27,7 @@ import {
   narrationScript,
   sceneInfo,
   stackFrames,
+  memoryStorage,
 } from "aula-engine";
 import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
@@ -45,7 +46,7 @@ let samplerMakes = 0;
  * with the compiles of the sampler counted. */
 const taskCapabilities = {
   ...tested,
-  lazies: Lazy.scope(),
+  runStorage: memoryStorage(),
   assets: {
     ...tested.assets,
     wasm: (url: FileUrl) => {
@@ -71,7 +72,8 @@ const photoHost: Host = {
   frames: (made: Error) => stackFrames(engine, made),
   name: (file) => file,
   exists: () => true,
-  media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined) };
+  media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
+};
 
 /** The scene with the photo's bytes after its PNG signature zeroed, so the sampler's PNG
  * decoder faults when a task makes its texture. */
@@ -90,20 +92,23 @@ beforeAll(async () => {
       show`a photo fades in``25%`((s) => {
         s.play(m.FadeIn(m.Image(fileAsset("photo.png"))));
       }),
-    ] });
+    ],
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "still",
       music: false,
       title: say`Still`,
-      chapters: [lazy(chapter)] }),
+      chapters: [lazy(chapter)],
+    }),
   );
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     host: photoHost,
-    narration: estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en") });
+    narration: estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en"),
+  });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
   bad = new Uint8Array(good);
@@ -120,7 +125,9 @@ function fakeCanvas(): OffscreenCanvas {
     height: 0,
     getContext: () => ({
       setTransform: () => undefined,
-      clearRect: () => undefined }) };
+      clearRect: () => undefined,
+    }),
+  };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the OffscreenCanvas subset the render task uses before a texture is made
   return canvas as unknown as OffscreenCanvas;
 }

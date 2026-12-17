@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { g2p, Lazy, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import { g2p, Lazy, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { diskPath, host } from "aula-project/node";
 import { expect, test } from "vitest";
 
@@ -27,7 +27,8 @@ test("a build error in the scope of a bundler stops esbuild", async () => {
     stop: () => {
       stops += 1;
       return Promise.resolve();
-    } };
+    },
+  };
   const bundle = async (): Promise<void> => {
     await using lazies = Lazy.scope();
     const bundler = nodeBundler(lazies.async(() => Promise.resolve(stoppable(esbuild))));
@@ -47,9 +48,10 @@ test("a nested package is the copy the host loaded, in the tree and in diskPath"
   await fs.mkdir(top, { recursive: true });
   await fs.writeFile(path.join(nested, "logo.svg"), "nested");
   await fs.writeFile(path.join(top, "logo.svg"), "top");
-  const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
     ...(await nodeEngine()),
-    fs: testFs });
+    fs: testFs,
+  });
   const tree = nodeTree(capabilities, root);
   // The host of Node loaded the package from the nested copy (its `name` records the folder):
   // walking up from the root would find the other copy instead.

@@ -15,7 +15,7 @@ import * as host from "./host.ts";
 import { CORE, G2P_DATA } from "./capability.ts";
 import { fault } from "./errors.ts";
 import type { AssetsCapability } from "./files.ts";
-import type { LaziesCapability } from "./lazy.ts";
+import { once, type RunStorageCapability } from "./run-storage.ts";
 import { TAGGER_FILES } from "./tagger-files.ts";
 import type { NarrationLanguage } from "./voices.ts";
 
@@ -136,8 +136,10 @@ const g2pFile = (capabilities: Capabilities<AssetsCapability>, name: string): Pr
 
 /** The compiled core modules of the engine, by the `href` of each file: made one time for the run
  * (`assets.wasm`). The main thread gives them to its workers. */
-export function engineModules(capabilities: Capabilities<AssetsCapability | LaziesCapability>): Promise<EngineModules> {
-  return capabilities.lazies.once(engineModules, async () => {
+export function engineModules(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+): Promise<EngineModules> {
+  return once(capabilities, "engine-modules", async () => {
     const urls = Object.values(CORE);
     const compiled = await Promise.all(urls.map((url) => capabilities.assets.wasm(url)));
     return Object.fromEntries(urls.map((url, i) => [url.href, compiled[i]]));
@@ -145,14 +147,14 @@ export function engineModules(capabilities: Capabilities<AssetsCapability | Lazi
 }
 
 /** The engine of the run: made one time, on the first call. */
-export function engine(capabilities: Capabilities<AssetsCapability | LaziesCapability>): Promise<EngineClient> {
-  return capabilities.lazies.once(engine, async () => engineClient(await engineModules(capabilities)));
+export function engine(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<EngineClient> {
+  return once(capabilities, "engine", async () => engineClient(await engineModules(capabilities)));
 }
 
 /** The engine with the G2P data in it (English's text rules and tagger): loaded one time, on the
  * first call. The engine's G2P functions fail without the data. */
-export function g2p(capabilities: Capabilities<AssetsCapability | LaziesCapability>): Promise<EngineClient> {
-  return capabilities.lazies.once(g2p, async () => {
+export function g2p(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<EngineClient> {
+  return once(capabilities, "g2p", async () => {
     const [client, [gold, silver, spacy, tagger, symbols]] = await Promise.all([
       engine(capabilities),
       Promise.all(G2P_ORDER.map((name) => g2pFile(capabilities, name))),
@@ -176,33 +178,29 @@ const SPACY: Readonly<Record<TaggerLanguage, string>> = { "pt-BR": "spacy_pt.bin
  * The tagger of pt-BR or es reads its files of the asset host, its tokenizer table and the symbol
  * table, and no file of English. */
 export function tagger(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
 ): Promise<EngineClient> {
   if (language === "en") return g2p(capabilities);
-  return capabilities.lazies.once(
-    tagger,
-    async () => {
-      const files = TAGGER_FILES[language];
-      const [client, weights, labels, spacy, symbols] = await Promise.all([
-        engine(capabilities),
-        capabilities.assets.hosted(files.weights),
-        capabilities.assets.hosted(files.labels),
-        g2pFile(capabilities, SPACY[language]),
-        g2pFile(capabilities, "symbols.bin"),
-      ]);
-      client.engine.loadTagger(language, spacy, weights, labels, symbols);
-      return client;
-    },
-    language,
-  );
+  return once(capabilities, `tagger:${language}`, async () => {
+    const files = TAGGER_FILES[language];
+    const [client, weights, labels, spacy, symbols] = await Promise.all([
+      engine(capabilities),
+      capabilities.assets.hosted(files.weights),
+      capabilities.assets.hosted(files.labels),
+      g2pFile(capabilities, SPACY[language]),
+      g2pFile(capabilities, "symbols.bin"),
+    ]);
+    client.engine.loadTagger(language, spacy, weights, labels, symbols);
+    return client;
+  });
 }
 
 /** The engine with what it reads the text of `language` with: English's G2P data (misaki), or
  * nothing more for pt-BR and es, whose text eSpeak NG in the engine reads. Call it where text of
  * the language is first read (the load of a root, a narrator). */
 export function textEngine(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
 ): Promise<EngineClient> {
   return language === "en" ? g2p(capabilities) : engine(capabilities);

@@ -29,7 +29,11 @@ import {
   type Narration,
   nodeHost,
   renderDiagnostic,
-  type ScriptCue, engine as engineOf } from "aula-engine";
+  type ScriptCue,
+  engine as engineOf,
+  memoryStorage,
+  type PinnedFile,
+} from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { declaredRoot, writtenBundle } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
@@ -55,14 +59,15 @@ const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 const models = assetCache(process.env, os.homedir());
 await using lazies = Lazy.scope();
+await using runStorage = memoryStorage();
 const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 const effects = {
-  lazies,
+  runStorage,
   log,
   fs: nodeFs,
   assets: {
     ...packagedFiles((url) => fs.readFile(url)),
-    hosted: (file) => Promise.reject(new Error(`the bench reads no hosted file (${file.name})`)),
+    hosted: (file: PinnedFile) => Promise.reject(new Error(`the bench reads no hosted file (${file.name})`)),
   },
   tex: { sync: requireTex },
   clock: {
@@ -76,7 +81,7 @@ const effects = {
     },
   },
   spawn,
-  loadUserModule: loadUserModule({ lazies }),
+  loadUserModule: loadUserModule({ runStorage }),
 };
 const engine = await engineOf(effects);
 

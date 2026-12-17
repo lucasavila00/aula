@@ -20,7 +20,16 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { g2p, type LaziesCapability, Lazy, narrationScript, type ScriptCue, type TexCapability, type AssetsCapability } from "aula-engine";
+import {
+  g2p,
+  type RunStorageCapability,
+  Lazy,
+  narrationScript,
+  type ScriptCue,
+  type TexCapability,
+  type AssetsCapability,
+  memoryStorage,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter } from "aula-voice";
@@ -29,10 +38,7 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import type { Pool, PoolCapability } from "aula-project";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
-import type {
-  CueTimesCapability,
-  FreeMemoryCapability,
-  ThreadCapability, } from "../../aula-cli/src/capabilities.ts";
+import type { CueTimesCapability, FreeMemoryCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import type { LogCapability } from "aula-engine/capability";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
@@ -48,10 +54,13 @@ const engine = await g2p(await nodeEngine());
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
 
-const files = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | LogCapability | TexCapability>({
+const files = Capabilities.create<
+  AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) } });
+  log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
+});
 
 /** A pool of `size` worker threads; whether each thread that it started ended; and the most
  * threads that had a task at the same time (a task is sent, and its result or error not yet back). */
@@ -68,16 +77,18 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
   }
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<AssetsCapability | FreeMemoryCapability | LaziesCapability | ThreadCapability | ClockCapability>({
+    Capabilities.create<
+      AssetsCapability | FreeMemoryCapability | RunStorageCapability | ThreadCapability | ClockCapability
+    >({
       ...tested,
       freeMemory: () => Number.POSITIVE_INFINITY,
       clock: {
-      now: () => 0,
-      wall: () => 0,
-      timeout: () => new AbortController().signal,
-      pause: () => Promise.resolve(),
-      after: () => ({ [Symbol.dispose]: () => undefined }),
-    },
+        now: () => 0,
+        wall: () => 0,
+        timeout: () => new AbortController().signal,
+        pause: () => Promise.resolve(),
+        after: () => ({ [Symbol.dispose]: () => undefined }),
+      },
       thread: (entry, options) => {
         const worker = new CountedWorker(entry, options);
         const thread = { done: false };
@@ -87,12 +98,14 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
         });
         worker.once("exit", () => (thread.done = true));
         return worker;
-      } }),
+      },
+    }),
   );
   return {
     pool: nodePool(capabilities, size, POOL_WORKER, undefined),
     ended: () => threads.map((t) => t.done),
-    mostBusy: () => mostBusy };
+    mostBusy: () => mostBusy,
+  };
 }
 
 /** The `kind` of a message of the pool, or undefined. */
@@ -104,7 +117,7 @@ const isTask = (message: unknown): boolean => kindOf(message) === "task";
 const isAnswer = (message: unknown): boolean => kindOf(message) === "result" || kindOf(message) === "fail";
 
 /** The narrator of the CLI on the pool of `capabilities`, with its lazies. */
-const voiceOn = (capabilities: Capabilities<LaziesCapability | PoolCapability>) => {
+const voiceOn = (capabilities: Capabilities<RunStorageCapability | PoolCapability>) => {
   const bag = Capabilities.extend(capabilities, files);
   return pooledNarrators(
     Capabilities.extend(bag, Capabilities.create<CueTimesCapability>({ cueTimes: timeEachCue })),
@@ -135,8 +148,8 @@ async function narrated(
 ): Promise<{ chapters: NarratedChapter[]; mostBusy: number }> {
   const { pool: workers, mostBusy } = poolOf(size);
   await using pool = workers;
-  await using lazies = Lazy.scope();
-  const voice = voiceOn({ lazies, pool });
+  await using runStorage = memoryStorage();
+  const voice = voiceOn({ runStorage, pool });
   const result = await narrateScript(
     engine,
     (words, text) => voice.speak(words, text),
@@ -157,12 +170,12 @@ test(
   { timeout: 900_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const chapters = [(await script()).flat().slice(0, 8)];
     expect(chapters.flat().length).toBe(8);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
-    const here = aulaVoice({ ...files, lazies }, TEST_DOWNLOAD, "en");
+    const here = aulaVoice({ ...files, runStorage }, TEST_DOWNLOAD, "en");
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(
@@ -189,8 +202,8 @@ test("a cue that fails stops the narration with its error, and no worker is left
   const { pool: workers, ended } = poolOf(4);
   {
     await using pool = workers;
-    await using lazies = Lazy.scope();
-    const voice = voiceOn({ lazies, pool });
+    await using runStorage = memoryStorage();
+    const voice = voiceOn({ runStorage, pool });
     await expect(
       narrateScript(
         engine,

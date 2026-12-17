@@ -11,16 +11,14 @@ import { Capabilities } from "@beff/diy";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
-import { AULA_VOICE_WEIGHTS, aulaVoiceOf, TAGGER_FILES, VOICES } from "aula-voice";
+import { TAGGER_FILES } from "aula-engine";
+import { AULA_VOICE_WEIGHTS, aulaVoiceOf, VOICES } from "aula-voice";
 import { assetCache } from "aula-voice/node";
 import { PAGE_DATA_ID, type SiteBundle, type SiteBundleJson, VIEWS } from "aula-site";
-import type {
-  HostedFilesCapability,
-  SourceMapsCapability,
-  WatchCapability } from "../../src/capabilities.ts";
+import type { HostedFilesCapability, SourceMapsCapability, WatchCapability } from "../../src/capabilities.ts";
 import { sourceMaps } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import type { TexCapability, PinnedFile, LaziesCapability, AssetsCapability } from "aula-engine";
+import type { TexCapability, PinnedFile, RunStorageCapability, AssetsCapability } from "aula-engine";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
@@ -113,8 +111,18 @@ describe("aula web", () => {
     /** The paths of the hosted files that the server asked for. */
     const hosted: string[] = [];
     const stop = new AbortController();
-    const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | HostedFilesCapability | LaziesCapability | LogCapability | SourceMapsCapability | TexCapability | WatchCapability>({
-      ...nodeEngine(),
+    const capabilities = Capabilities.create<
+      | AssetsCapability
+      | ClockCapability
+      | FsCapability
+      | HostedFilesCapability
+      | RunStorageCapability
+      | LogCapability
+      | SourceMapsCapability
+      | TexCapability
+      | WatchCapability
+    >({
+      ...tested,
       sourceMaps: sourceMaps(),
       clock: stillClock,
       fs: testFs,
@@ -126,7 +134,8 @@ describe("aula web", () => {
       hostedFiles: (files) => {
         hosted.push(...files.map((file) => file.path));
         return Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`)));
-      } });
+      },
+    });
 
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
     // Wait until server prints its URL.
@@ -147,7 +156,9 @@ describe("aula web", () => {
           series: [
             { id: "site", title: "Site", videos: [{ id: "demo", title: "Demo", description: null, chapters: 0 }] },
           ],
-          media: ["01-demo/pictures/a.png"] } });
+          media: ["01-demo/pictures/a.png"],
+        },
+      });
       expect(watched).toContain(path.join(root, "01-demo"));
       // The entry file of the code, which imports the packages of this build.
       const code = await fetch(`${url}/${String(Reflect.get(Object(Reflect.get(Object(bundled), "right")), "code"))}`);
@@ -224,14 +235,25 @@ describe("aula web", () => {
 
     const lines: string[] = [];
     const stop = new AbortController();
-    const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | HostedFilesCapability | LaziesCapability | LogCapability | SourceMapsCapability | TexCapability | WatchCapability>({
-      ...nodeEngine(),
+    const capabilities = Capabilities.create<
+      | AssetsCapability
+      | ClockCapability
+      | FsCapability
+      | HostedFilesCapability
+      | RunStorageCapability
+      | LogCapability
+      | SourceMapsCapability
+      | TexCapability
+      | WatchCapability
+    >({
+      ...tested,
       sourceMaps: sourceMaps(),
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
       watch: () => ({ close: () => undefined }),
-      hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`))) });
+      hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`))),
+    });
 
     const running = serve(capabilities, { root, port: 0, host: "0.0.0.0", stop: stop.signal });
     while (lines.length === 0) await new Promise((r) => setTimeout(r, 10));
@@ -277,8 +299,18 @@ describe("aula web", () => {
     let timers: AbortController[] = [];
     let changed: ((file: string) => void) | undefined | null;
     const stop = new AbortController();
-    const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | HostedFilesCapability | LaziesCapability | LogCapability | SourceMapsCapability | TexCapability | WatchCapability>({
-      ...nodeEngine(),
+    const capabilities = Capabilities.create<
+      | AssetsCapability
+      | ClockCapability
+      | FsCapability
+      | HostedFilesCapability
+      | RunStorageCapability
+      | LogCapability
+      | SourceMapsCapability
+      | TexCapability
+      | WatchCapability
+    >({
+      ...tested,
       sourceMaps: sourceMaps(),
       clock: {
         ...stillClock,
@@ -286,14 +318,16 @@ describe("aula web", () => {
           const controller = new AbortController();
           timers.push(controller);
           return controller.signal;
-        } },
+        },
+      },
       fs: testFs,
       log: lineLog(lines, lines),
       watch: (_folder, listener) => {
         changed = listener;
         return { close: () => undefined };
       },
-      hostedFiles: () => Promise.resolve([]) });
+      hostedFiles: () => Promise.resolve([]),
+    });
 
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
     while (lines.length === 0) await new Promise((r) => setTimeout(r, 10));
@@ -384,18 +418,30 @@ describe("aula web in fixtures", () => {
   // It builds the site of fixtures two times (esbuild and the engine), for `aula site` and for the
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
-    const base = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | LogCapability | TexCapability>({
+    const base = Capabilities.create<
+      AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
+    >({
       ...tested,
       fs: testFs,
-      log: lineLog(lines, lines) });
+      log: lineLog(lines, lines),
+    });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<AssetsCapability | ClockCapability | HostedFilesCapability | LaziesCapability | SourceMapsCapability | TexCapability | WatchCapability>({
-        ...nodeEngine(),
+      Capabilities.create<
+        | AssetsCapability
+        | ClockCapability
+        | HostedFilesCapability
+        | RunStorageCapability
+        | SourceMapsCapability
+        | TexCapability
+        | WatchCapability
+      >({
+        ...tested,
         sourceMaps: sourceMaps(),
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
-        hostedFiles: (files) => hostedFileBytes(base, fetch, CACHE, files) }),
+        hostedFiles: (files) => hostedFileBytes(base, fetch, CACHE, files),
+      }),
     );
     written = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-fixtures-"));
     if (!(await site(capabilities, { folder: FIXTURES, out: written.path, base: null }))) {
@@ -480,7 +526,8 @@ describe("aula web in fixtures", () => {
     ).toEqual({
       "/start-here/article.json": 404,
       "/next-steps/article/": 404,
-      "/next-steps/article.json": 404 });
+      "/next-steps/article.json": 404,
+    });
   });
 
   // The Markdown of a video (#1263) and `llms.txt`: the same bytes as `aula site` writes (the

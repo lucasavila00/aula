@@ -1,4 +1,5 @@
 // The text rules take the language of each call: the engine keeps no language between calls.
+import { memoryStorage } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { Lazy } from "../src/lazy.ts";
@@ -7,7 +8,7 @@ import { narrationScript } from "../src/text.ts";
 import type { NarrationLanguage } from "../src/voices.ts";
 import { countingAssets } from "./fixtures/assets.ts";
 
-const client = await engine({ assets: countingAssets(), lazies: Lazy.scope() });
+const client = await engine({ assets: countingAssets(), runStorage: memoryStorage() });
 
 /** The narration script of a video with the title "Ten ms" in `language`. */
 const script = (language: NarrationLanguage) =>

@@ -18,7 +18,7 @@ import { expect, test } from "vitest";
 
 import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
@@ -37,9 +37,10 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * (boundary.test.ts), so the root goes through `loadEntry` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
   const caps = Capabilities.extend(
-    Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+    Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
       ...tested,
-      fs: testFs }),
+      fs: testFs,
+    }),
     userCode(),
   );
   const project = await videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
@@ -52,11 +53,12 @@ const timing = (words: readonly string[]): Timing => ({
   samples: words.join(" ").length * 6,
   sampleRate: 100,
   words: null,
-  sentences: null });
+  sentences: null,
+});
 
 type Draw =
   | AssetsCapability
-  | LaziesCapability
+  | RunStorageCapability
   | TexCapability
   | ClockCapability
   | EnvCapability
@@ -86,7 +88,8 @@ function counting() {
     predict: async (words) => {
       state.predicted += 1;
       return { _tag: "Right" as const, right: timing(words) };
-    } };
+    },
+  };
   const narrators: Narrators = {
     files: (voice: Voice) => {
       state.asked.push(voice);
@@ -95,7 +98,8 @@ function counting() {
     of: (voice: Voice) => {
       state.asked.push(voice);
       return narrator;
-    } };
+    },
+  };
   return Object.assign(state, { narrators });
 }
 
@@ -108,7 +112,8 @@ function capabilities(state: ReturnType<typeof counting>, out: string[], temp: s
     fs: testFs,
     log: collectingLog(out, out),
     narrator: state.narrators,
-    pool: fakePool(renderReply).pool });
+    pool: fakePool(renderReply).pool,
+  });
 }
 
 /** Only aula-voice was asked for, its durations timed the cues, and no sound was made. */
@@ -146,7 +151,8 @@ test("check and timeline give the same result with a Phonon narrator in the them
   // is aula-voice, the default of `m.theme`: the same theme with `aula/aula` in that place.
   const noPhonon: ResolvedVideo = {
     ...phonon,
-    theme: m.mergeTheme(phonon.theme, { narration: { narrator: "aula/aula" } }) };
+    theme: m.mergeTheme(phonon.theme, { narration: { narrator: "aula/aula" } }),
+  };
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-same-"));
 
   const checkWith = async (project: ResolvedVideo): Promise<string> => {

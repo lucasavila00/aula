@@ -75,7 +75,8 @@ export const SIDE_START: SideState = {
   paragraphs: [],
   notice: null,
   current: { chapter: -1, block: -1, word: -1 },
-  busy: null };
+  busy: null,
+};
 
 /** The parts of the page that React renders into: `main`, where the views and the side column
  * go beside the player, and the player box (`.player`), where the settings menu and its dialogs go

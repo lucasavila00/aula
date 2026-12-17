@@ -13,7 +13,15 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, TRACKS, videoRun } from "@beff/aula";
-import { g2p, Lazy, narrationScript, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  g2p,
+  Lazy,
+  narrationScript,
+  type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";
@@ -36,9 +44,10 @@ const engine = await g2p(await nodeEngine());
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync } });
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 const options = TEST_DOWNLOAD;
 
 test(
@@ -47,6 +56,7 @@ test(
   async () => {
     await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -59,7 +69,7 @@ test(
     if (project.music === false) throw new Error("the long music fixture has no music");
     const hosted = host(capabilities, engine, ROOT, []);
     const script = narrationScript(engine, project, texts(project, hosted));
-    const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
+    const narrator = aulaVoice({ ...capabilities, runStorage }, options, "en");
     const chapters = [];
     for (const [index, cues] of script.entries()) {
       const speeches: Speech[] = [];

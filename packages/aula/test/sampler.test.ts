@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
-import { Lazy, OP, sampler, sceneInfo, type FrameCommands, type SceneSampler } from "aula-engine";
+import { Lazy, OP, sampler, sceneInfo, type FrameCommands, type SceneSampler, memoryStorage } from "aula-engine";
 import { nodeEngine } from "../src/node.ts";
 
 /** The root bag of a test. */
@@ -73,7 +73,8 @@ test("an error in the scope of a sampler frees the sampler", async () => {
   }, {});
   // A module of its own: the use after the free below stops the module.
   await using lazies = Lazy.scope();
-  const module = await sampler({ ...tested, lazies });
+  await using runStorage = memoryStorage();
+  const module = await sampler({ ...tested, runStorage });
   let kept: SceneSampler | undefined | null;
   const sample = (): void => {
     using sampler = module.load(run.scene);

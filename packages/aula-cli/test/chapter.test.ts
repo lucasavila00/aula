@@ -5,7 +5,15 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { readChapter, renderChapter, videoRun } from "@beff/aula";
-import { type ChapterText, g2p, type Narration, sceneInfo, sceneLayers, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  type ChapterText,
+  g2p,
+  type Narration,
+  sceneInfo,
+  sceneLayers,
+  type AssetsCapability,
+  type RunStorageCapability,
+} from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { host, loadEntry } from "../src/video.ts";
@@ -45,9 +53,10 @@ function narrate(text: ChapterText): Narration {
 test("the two-columns chapter compiles to a scene against a fake narration", async () => {
   await using run = await videoRun(await nodeEngine());
   const capabilities = Capabilities.extend(
-    Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+    Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
       ...tested,
-      fs: testFs }),
+      fs: testFs,
+    }),
     userCode(),
   );
   const project = await videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "two-columns");

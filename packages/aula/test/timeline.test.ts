@@ -20,7 +20,14 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, g2p, narrationScript, phonemize, stackFrames, timeline as engineTimeline } from "aula-engine";
+import {
+  estimateNarration,
+  g2p,
+  narrationScript,
+  phonemize,
+  stackFrames,
+  timeline as engineTimeline,
+} from "aula-engine";
 import { theme as defaultTheme } from "../src/theme.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";

@@ -15,7 +15,14 @@ import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { g2p, narrationScript, type ScriptCue, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  g2p,
+  narrationScript,
+  type ScriptCue,
+  type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+} from "aula-engine";
 import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type WorkspaceBundle } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
@@ -71,7 +78,8 @@ const files: Tree = {
     if (!existsSync(full)) return [];
     const entries = await fs.readdir(full, { withFileTypes: true });
     return entries.filter((e) => e.isDirectory()).map((e) => e.name);
-  } };
+  },
+};
 
 /** The tree of the example with the entry module of its root: the video, and the root's theme. */
 const tree = declaredEntryTree(files, {
@@ -81,7 +89,8 @@ const tree = declaredEntryTree(files, {
   entryPath: "index.ts",
   themePath: "theme.ts",
   language: "en",
-  warningsAreErrors: false });
+  warningsAreErrors: false,
+});
 
 /** The page's answer to a question of the build worker: the prebuilt bundle of the example (as
  * `aula web` serves it), or the bytes of a file from the disk. */
@@ -99,7 +108,8 @@ const clock = (words: readonly string[]): Timing => ({
   samples: words.length * RATE * 0.25,
   sampleRate: RATE,
   sentences: null,
-  words: words.map((_, i) => i * RATE * 0.25) });
+  words: words.map((_, i) => i * RATE * 0.25),
+});
 
 /** A narrator on `port` that gives a silent speech on `clock` for each cue. */
 function fakeNarrator(port: MessagePort): void {
@@ -112,7 +122,8 @@ function fakeNarrator(port: MessagePort): void {
       samples: new Float32Array(timing.samples),
       sampleRate: RATE,
       sentences: null,
-      words: timing.words ?? [] };
+      words: timing.words ?? [],
+    };
     port.postMessage(reply);
   });
   port.start();
@@ -121,7 +132,8 @@ function fakeNarrator(port: MessagePort): void {
 test(
   "the web build of fixtures/video-fonts fetches its font files and draws the scenes of aula export",
   {
-    timeout: 240_000 },
+    timeout: 240_000,
+  },
   async () => {
     await using run = await videoRun(await nodeEngine());
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "aula-fonts-web-"));
@@ -136,44 +148,50 @@ test(
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
     const bundle = bundled.right.bundle;
 
-    const send = buildHost({ ...tested, clock: stillClock }, {
-      post: (message) => {
-        switch (message.kind) {
-          case "files":
-            void answer(message.question, bundle, asked).then((given) => {
-              const reply: ToBuild = { kind: "files", id: message.id, answer: given };
-              send(reply);
-            });
-            return;
-          case "state":
-            building = message.state.building;
-            count = message.count;
-            errors.push(...message.state.errors.map((e) => e.message));
-            for (const [index, chapter] of message.chapters) {
-              if (chapter?.scene) scenes.set(index, new Uint8Array(chapter.scene));
-            }
-            return;
-          default:
-            return;
-        }
+    const send = buildHost(
+      { ...tested, clock: stillClock },
+      {
+        post: (message) => {
+          switch (message.kind) {
+            case "files":
+              void answer(message.question, bundle, asked).then((given) => {
+                const reply: ToBuild = { kind: "files", id: message.id, answer: given };
+                send(reply);
+              });
+              return;
+            case "state":
+              building = message.state.building;
+              count = message.count;
+              errors.push(...message.state.errors.map((e) => e.message));
+              for (const [index, chapter] of message.chapters) {
+                if (chapter?.scene) scenes.set(index, new Uint8Array(chapter.scene));
+              }
+              return;
+            default:
+              return;
+          }
+        },
+        // The files of the bundle, written with the provided packages, as `aula site` writes them.
+        load: await writtenBundle(
+          Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+            ...tested,
+            fs: { ...fs, existsSync, statSync, readFileSync },
+          }),
+          path.join(scratch, "bundle"),
+          bundle.files,
+          {
+            "@beff/aula": import.meta.resolve("@beff/aula"),
+            "@beff/aula-method": pathToFileURL(path.join(ROOT, "packages/aula-method/src/index.ts")).href,
+          },
+          (url) => import(/* @vite-ignore */ url),
+        ),
+        musicStems: () => () => Promise.reject(new Error("the example has no music")),
+        narrator: channel.port1,
+        voices: { picked: null },
+        workers: { aulaVoice: 4, phonon: 1 },
+        sendSlides: () => undefined,
       },
-      // The files of the bundle, written with the provided packages, as `aula site` writes them.
-      load: await writtenBundle(
-        Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
-          ...tested,
-          fs: { ...fs, existsSync, statSync, readFileSync } }),
-        path.join(scratch, "bundle"),
-        bundle.files,
-        {
-          "@beff/aula": import.meta.resolve("@beff/aula"),
-          "@beff/aula-method": pathToFileURL(path.join(ROOT, "packages/aula-method/src/index.ts")).href },
-        (url) => import(/* @vite-ignore */ url),
-      ),
-      musicStems: () => () => Promise.reject(new Error("the example has no music")),
-      narrator: channel.port1,
-      voices: { picked: null },
-      workers: { aulaVoice: 4, phonon: 1 },
-      sendSlides: () => undefined });
+    );
 
     // The build draws the chapter at the place and the next one; a seek draws the last one.
     send({ kind: "watch", watch: 1, name: NAME });
@@ -192,9 +210,10 @@ test(
     ]);
 
     // aula export: the same project from the disk, on the same clock of each cue.
-    const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+    const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
       ...tested,
-      fs: { ...fs, existsSync, statSync, readFileSync } });
+      fs: { ...fs, existsSync, statSync, readFileSync },
+    });
     const project = await loadVideo(
       capabilities,
       (url) => import(/* @vite-ignore */ url),

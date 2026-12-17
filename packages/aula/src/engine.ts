@@ -2143,7 +2143,7 @@ export class Mobject {
   }
   /** The start and end anchor of each own curve, in turn (Manim `get_anchors`). */
   getAnchors(): Point[] {
-    const [a1, , a2] = this.getAnchorsAndHandles();
+    const [a1, , , a2] = this.getAnchorsAndHandles();
     return a1.flatMap((a, i) => [a, a2[i] ?? a]);
   }
   /** The length of the own path (Manim `get_arc_length`). */

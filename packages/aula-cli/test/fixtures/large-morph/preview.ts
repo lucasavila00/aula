@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import type { AssetsCapability, LaziesCapability, TexCapability } from "aula-engine";
+import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { nodeEngine } from "@beff/aula/node";
 import type { PoolCapability } from "aula-project";
@@ -23,7 +23,8 @@ import type {
   EnvCapability,
   FreeMemoryCapability,
   NarratorCapability,
-  ThreadCapability } from "../../../src/capabilities.ts";
+  ThreadCapability,
+} from "../../../src/capabilities.ts";
 import { stillClock } from "../clock.ts";
 import { collectingLog } from "../capabilities.ts";
 import { preview } from "../../../src/commands.ts";
@@ -49,7 +50,7 @@ const base = Capabilities.create<
   | EnvCapability
   | FreeMemoryCapability
   | FsCapability
-  | LaziesCapability
+  | RunStorageCapability
   | LogCapability
   | TexCapability
   | ThreadCapability
@@ -71,8 +72,10 @@ const capabilities = Capabilities.extend(
       speak: () => Promise.reject(new Error("preview does not speak")),
       time: () => Promise.reject(new Error("preview does not time the sound")),
       tryTime: () => Promise.reject(new Error("preview does not time the sound")),
-      predict: (words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }) }),
-    pool }),
+      predict: (words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
+    }),
+    pool,
+  }),
 );
 const ok = await preview(capabilities, ROOT, ROOT, await resolvedVideo(project), `${work}/out`, ["1"], false);
 /** The peak memory of this program, in bytes. */

@@ -52,7 +52,7 @@ const partsOf = (loaded: readonly (Drawn | null | undefined)[], none: boolean) =
     })),
   };
   const ready = loaded.map((chapter) =>
-    chapter ? { sound: chapter.sound, cues: chapter.cues.map(([, spoken]) => ({ spoken })) } : undefined,
+    chapter ? { sound: chapter.sound, cues: chapter.cues.map(([, , spoken]) => ({ spoken })) } : undefined,
   );
   return readyParts(video, ready, none);
 };

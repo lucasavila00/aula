@@ -16,14 +16,24 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
-import { estimateNarration, g2p, Lazy, narrationScript, sceneInfo, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  estimateNarration,
+  g2p,
+  Lazy,
+  narrationScript,
+  sceneInfo,
+  type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+} from "aula-engine";
 import {
   bundleWorkspace,
   declaredEntryTree,
   loadBuiltVideos,
   loadProject,
   ROOT_ENTRY,
-  workspaceHost } from "aula-project";
+  workspaceHost,
+} from "aula-project";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { nodeBundler, nodeTree, stoppable } from "../../aula-cli/src/bundler.ts";
@@ -47,10 +57,13 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, 
 const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | LoadUserModuleCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | RunStorageCapability | LoadUserModuleCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: loadUserModule(await nodeEngine()) });
+  loadUserModule: loadUserModule(await nodeEngine()),
+});
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -104,7 +117,8 @@ test(
       entryPath: "index.ts",
       themePath: "theme.ts",
       language: "en",
-      warningsAreErrors: false } as const;
+      warningsAreErrors: false,
+    } as const;
     const bundled = await bundleWorkspace(bundler, declaredEntryTree(tree, declared), FIXTURES, ROOT_ENTRY);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
 
@@ -114,7 +128,8 @@ test(
     const source = (file: string): string => pathToFileURL(path.join(ROOT, file)).href;
     const player = {
       "@beff/aula": source("packages/aula/src/index.ts"),
-      "@beff/aula-method": source("packages/aula-method/src/index.ts") };
+      "@beff/aula-method": source("packages/aula-method/src/index.ts"),
+    };
     const media = (file: string) => {
       const at = tree.diskPath(file);
       if (!existsSync(at)) return undefined;
@@ -127,9 +142,10 @@ test(
       bundled.right.bundle,
       web,
       await writtenBundle(
-        Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+        Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
           ...tested,
-          fs: { ...fs, existsSync, statSync, readFileSync } }),
+          fs: { ...fs, existsSync, statSync, readFileSync },
+        }),
         modules,
         bundled.right.bundle.files,
         player,

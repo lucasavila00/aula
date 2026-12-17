@@ -18,25 +18,26 @@ import {
   g2p,
   isAssetFile,
   Lazy,
-  type LaziesCapability,
+  type RunStorageCapability,
   type TexCapability,
+  memoryStorage,
 } from "aula-engine";
 import { packagedFiles, requireTex } from "aula-engine/node";
 
 /** The engine, its text data and MathJax of this process or worker live as long as the process,
- * so the scope is never closed. */
-const lazies = Lazy.scope();
-const bag = Capabilities.create<AssetsCapability | LaziesCapability | TexCapability>({
-  lazies,
+ * so the store is never closed. */
+const runStorage = memoryStorage();
+const bag = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
+  runStorage,
   assets: {
     ...packagedFiles((url) => readFile(url)),
-    hosted: (file) => fault(`nodeEngine() has no hosted file ${file.path}`, "the aula command reads the hosted files"),
+    hosted: (file) => fault(`nodeEngine() has no hosted file ${file.name}`, "the aula command reads the hosted files"),
   },
   tex: { sync: requireTex },
 });
 
 /** The root bag of a test, with the G2P data in its engine: each call gives the same bag. */
-export async function nodeEngine(): Promise<Capabilities<AssetsCapability | LaziesCapability | TexCapability>> {
+export async function nodeEngine(): Promise<Capabilities<AssetsCapability | RunStorageCapability | TexCapability>> {
   await g2p(bag);
   return bag;
 }

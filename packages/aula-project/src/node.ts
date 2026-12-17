@@ -41,7 +41,7 @@ import {
   type TexCapability,
   textEngine,
   type AssetsCapability,
-  type LaziesCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
 import { type BundleFile, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
@@ -285,7 +285,7 @@ export function inputsOf(
  * and the caller reports it at its line. It imports the modules outside an aula run: a module
  * that makes a Mobject at its top level fails. */
 export async function loadEntry(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   load: LoadModule,
   root: string,
   folder: string,
@@ -329,7 +329,7 @@ export async function loadEntry(
  * voice that it recommends, with no `--notice`, with its chapters (`resolveChapters`): the video
  * `video` (an id) of its series, or its one video. */
 export async function loadVideo(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   load: LoadModule,
   root: string,
   folder: string,
@@ -352,7 +352,7 @@ export async function loadVideo(
 /** The video `video` (an id) of the entry of `loaded`, or its one video, resolved in an aula run
  * for the voice that it recommends, with no `--notice`. */
 async function pickedVideo(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
   loaded: LoadedEntry,
   video: string | null | undefined,
 ): Promise<LazyVideo | null | undefined> {

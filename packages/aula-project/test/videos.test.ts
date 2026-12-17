@@ -10,7 +10,7 @@ import {
   type ScriptCue,
   type TexCapability,
   type AssetsCapability,
-  type LaziesCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
@@ -237,7 +237,7 @@ function setup(options: {
   const started = new Map<string, number>();
   const capabilities = Capabilities.create<
     | AssetsCapability
-    | LaziesCapability
+    | RunStorageCapability
     | MusicCapability
     | ClockCapability
     | TexCapability
@@ -946,7 +946,7 @@ describe("the app's build", () => {
     const empty = localVideos(
       Capabilities.create<
         | AssetsCapability
-        | LaziesCapability
+        | RunStorageCapability
         | MusicCapability
         | ClockCapability
         | TexCapability

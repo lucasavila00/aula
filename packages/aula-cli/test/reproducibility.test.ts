@@ -12,7 +12,7 @@ import { assetCache } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
-import { Lazy, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import { Lazy, type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { cachedNarrators } from "../src/aula-voice.ts";
 import { videoRun } from "@beff/aula";
@@ -27,25 +27,28 @@ const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interes
 const WORDS = SENTENCE.split(" ");
 const TEXT = { plain: WORDS, sentences: [0], sentencePause: 1 };
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | LogCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>({
   ...tested,
   fs: testFs,
-  log: silentLog });
+  log: silentLog,
+});
 
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
   await using lazies = Lazy.scope();
-  const first = await cachedNarrators({ ...capabilities, lazies }, fetch, ASSETS)
+  await using runStorage = memoryStorage();
+  const first = await cachedNarrators({ ...capabilities, runStorage }, fetch, ASSETS)
     .of("aula/aula", "en")
     .speak(WORDS, TEXT);
-  const second = await cachedNarrators({ ...capabilities, lazies }, fetch, ASSETS)
+  const second = await cachedNarrators({ ...capabilities, runStorage }, fetch, ASSETS)
     .of("aula/aula", "en")
     .speak(WORDS, TEXT);
   // The times depend on the model; the words and the equality do not.
   expect({
     words: WORDS.length === first.words.length,
     sameSamples: Buffer.from(second.samples.buffer).equals(Buffer.from(first.samples.buffer)),
-    sameWordTimes: JSON.stringify(second.words) === JSON.stringify(first.words) }).toMatchInlineSnapshot(`
+    sameWordTimes: JSON.stringify(second.words) === JSON.stringify(first.words),
+  }).toMatchInlineSnapshot(`
       {
         "sameSamples": true,
         "sameWordTimes": true,

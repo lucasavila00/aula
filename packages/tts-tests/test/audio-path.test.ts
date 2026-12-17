@@ -14,7 +14,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import type { LaziesCapability, AssetsCapability } from "aula-engine";
+import type { RunStorageCapability, AssetsCapability } from "aula-engine";
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
 import { aulaVoiceWeightFile, type FsCapability, hostedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
@@ -38,9 +38,10 @@ const RATE = 24_000;
 /** The samples of the fade at the outer end of each margin: 10 ms. */
 const FADE = RATE / 100;
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
-  ...tested });
+  ...tested,
+});
 
 /** The place of `inner` in `whole`: the lag where they are the same samples, or -1. */
 function placeOf(inner: Float32Array, whole: Float32Array): number {
@@ -75,11 +76,13 @@ test(
     if (!onnx) throw new Error("no ONNX export");
     const session = await ort.InferenceSession.create(onnx, {
       executionProviders: ["wasm"],
-      graphOptimizationLevel: "all" });
+      graphOptimizationLevel: "all",
+    });
     const result = await session.run({
       input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
       voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
-      speed: new ort.Tensor("float32", Float32Array.of(1), [1]) });
+      speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
+    });
     await session.release();
     const a = result["audio"]?.data;
     if (!(a instanceof Float32Array)) throw new Error("the graph has no audio");
@@ -124,7 +127,8 @@ test(
         moves: new Uint32Array(),
         cardFrame: 0,
         stills: [],
-        paragraphs: [] },
+        paragraphs: [],
+      },
       RATE,
     );
     const d = new Float32Array(mixer.mix([c], 1));

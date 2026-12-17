@@ -18,7 +18,19 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
-import { estimateNarration, g2p, narrationScript, OP, type SceneInfo, sceneInfo, sceneLayers, type SceneSampler, type AssetsCapability, type LaziesCapability, sampler as samplerOf } from "aula-engine";
+import {
+  estimateNarration,
+  g2p,
+  narrationScript,
+  OP,
+  type SceneInfo,
+  sceneInfo,
+  sceneLayers,
+  type SceneSampler,
+  type AssetsCapability,
+  type RunStorageCapability,
+  sampler as samplerOf,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -33,9 +45,10 @@ const tested = await nodeEngine();
 const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...tested,
-  fs: { ...fs, existsSync, readFileSync, statSync } });
+  fs: { ...fs, existsSync, readFileSync, statSync },
+});
 
 /** The errors of a number of a command, by what it is. */
 const ERROR = { point: 0.012, paint: 0.0011, width: 0.011 };
@@ -88,7 +101,8 @@ function commands(sampler: SceneSampler, info: SceneInfo, k: number): Command[] 
       op,
       paint: Array.from(fl.subarray(i + 9, i + 13)),
       width: stroke ? (fl[i + 13] ?? 0) * scale : 0,
-      paths });
+      paths,
+    });
     i += stroke ? 15 : 13;
   }
   return out;

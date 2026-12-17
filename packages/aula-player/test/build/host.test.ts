@@ -47,18 +47,21 @@ describe("buildHost", () => {
     await using run = await videoRun(await nodeEngine());
     const posted: string[] = [];
     const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
-    const send = buildHost({ ...tested, clock: stillClock }, {
-      post: (message) => {
-        posted.push(message.kind);
-        if (message.kind === "shown") shown.resolve(message);
+    const send = buildHost(
+      { ...tested, clock: stillClock },
+      {
+        post: (message) => {
+          posted.push(message.kind);
+          if (message.kind === "shown") shown.resolve(message);
+        },
+        load: () => Promise.reject(new Error("no module loads to show diagnostics")),
+        musicStems: () => () => Promise.reject(new Error("no music in this test")),
+        narrator: new MessageChannel().port1,
+        voices: { picked: null },
+        workers: { aulaVoice: 1, phonon: 1 },
+        sendSlides: () => undefined,
       },
-      load: () => Promise.reject(new Error("no module loads to show diagnostics")),
-      musicStems: () => () => Promise.reject(new Error("no music in this test")),
-      narrator: new MessageChannel().port1,
-      voices: { picked: null },
-      workers: { aulaVoice: 1, phonon: 1 },
-      sendSlides: () => undefined,
-    });
+    );
 
     send({ kind: "show", id: 1, diagnostics: [error("the entry does not load", { code: "test" })] });
     const result = await shown.promise;
@@ -88,31 +91,34 @@ describe("buildHost", () => {
     const posted: string[] = [];
     const loaded: string[] = [];
     const thumbnailed = Promise.withResolvers<Extract<FromBuild, { kind: "thumbnailed" }>>();
-    const send = buildHost({ ...tested, clock: stillClock }, {
-      post: (message) => {
-        posted.push(message.kind);
-        if (message.kind === "files") {
-          questions.push(message.question.kind);
-          const answer: FilesAnswer =
-            message.question.kind === "bundle"
-              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-              : { kind: "bytes", bytes: null };
-          queueMicrotask(() => {
-            send({ kind: "files", id: message.id, answer });
-          });
-        }
-        if (message.kind === "thumbnailed") thumbnailed.resolve(message);
+    const send = buildHost(
+      { ...tested, clock: stillClock },
+      {
+        post: (message) => {
+          posted.push(message.kind);
+          if (message.kind === "files") {
+            questions.push(message.question.kind);
+            const answer: FilesAnswer =
+              message.question.kind === "bundle"
+                ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+                : { kind: "bytes", bytes: null };
+            queueMicrotask(() => {
+              send({ kind: "files", id: message.id, answer });
+            });
+          }
+          if (message.kind === "thumbnailed") thumbnailed.resolve(message);
+        },
+        load: (file) => {
+          loaded.push(file);
+          return Promise.resolve({ url: "blob:entry", exports: { default: video, ...ROOT_EXPORTS } });
+        },
+        musicStems: () => () => Promise.reject(new Error("no music in this test")),
+        narrator: new MessageChannel().port1,
+        voices: { picked: null },
+        workers: { aulaVoice: 1, phonon: 1 },
+        sendSlides: () => undefined,
       },
-      load: (file) => {
-        loaded.push(file);
-        return Promise.resolve({ url: "blob:entry", exports: { default: video, ...ROOT_EXPORTS } });
-      },
-      musicStems: () => () => Promise.reject(new Error("no music in this test")),
-      narrator: new MessageChannel().port1,
-      voices: { picked: null },
-      workers: { aulaVoice: 1, phonon: 1 },
-      sendSlides: () => undefined,
-    });
+    );
 
     send({ kind: "thumbnail", id: 7, name: "demo" });
     const result = await thumbnailed.promise;
@@ -129,40 +135,43 @@ describe("buildHost", () => {
   test("timing warnings are omitted from the page state message", async () => {
     await using run = await videoRun(await nodeEngine());
     const states: Extract<FromBuild, { kind: "state" }>[] = [];
-    const send = buildHost({ ...tested, clock: stillClock }, {
-      post: (message) => {
-        if (message.kind === "state") states.push(message);
-        if (message.kind === "files") {
-          const answer: FilesAnswer =
-            message.question.kind === "bundle"
-              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-              : { kind: "bytes", bytes: null };
-          const reply: ToBuild = { kind: "files", id: message.id, answer };
-          queueMicrotask(() => {
-            send(reply);
-          });
-        }
+    const send = buildHost(
+      { ...tested, clock: stillClock },
+      {
+        post: (message) => {
+          if (message.kind === "state") states.push(message);
+          if (message.kind === "files") {
+            const answer: FilesAnswer =
+              message.question.kind === "bundle"
+                ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+                : { kind: "bytes", bytes: null };
+            const reply: ToBuild = { kind: "files", id: message.id, answer };
+            queueMicrotask(() => {
+              send(reply);
+            });
+          }
+        },
+        load: () =>
+          Promise.resolve({
+            url: "blob:prebuilt",
+            exports: {
+              ...ROOT_EXPORTS,
+              default: AulaVideo({
+                thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+                id: "demo",
+                music: false,
+                title: say`Demo`,
+                chapters: [],
+              }),
+            },
+          }),
+        musicStems: () => () => Promise.reject(new Error("no music in this test")),
+        narrator: new MessageChannel().port1,
+        voices: { picked: null },
+        workers: { aulaVoice: 1, phonon: 1 },
+        sendSlides: () => undefined,
       },
-      load: () =>
-        Promise.resolve({
-          url: "blob:prebuilt",
-          exports: {
-            ...ROOT_EXPORTS,
-            default: AulaVideo({
-              thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-              id: "demo",
-              music: false,
-              title: say`Demo`,
-              chapters: [],
-            }),
-          },
-        }),
-      musicStems: () => () => Promise.reject(new Error("no music in this test")),
-      narrator: new MessageChannel().port1,
-      voices: { picked: null },
-      workers: { aulaVoice: 1, phonon: 1 },
-      sendSlides: () => undefined,
-    });
+    );
 
     send({ kind: "watch", watch: 1, name: "demo" });
     await expect.poll(() => states.length).toBeGreaterThan(0);
@@ -202,26 +211,29 @@ describe("buildHost", () => {
       requests.push(event.data);
     });
     narrator.port2.start();
-    const send = buildHost({ ...tested, clock: stillClock }, {
-      post: (message) => {
-        if (message.kind === "files") {
-          const answer: FilesAnswer =
-            message.question.kind === "bundle"
-              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-              : { kind: "bytes", bytes: null };
-          const reply: ToBuild = { kind: "files", id: message.id, answer };
-          queueMicrotask(() => {
-            send(reply);
-          });
-        }
+    const send = buildHost(
+      { ...tested, clock: stillClock },
+      {
+        post: (message) => {
+          if (message.kind === "files") {
+            const answer: FilesAnswer =
+              message.question.kind === "bundle"
+                ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+                : { kind: "bytes", bytes: null };
+            const reply: ToBuild = { kind: "files", id: message.id, answer };
+            queueMicrotask(() => {
+              send(reply);
+            });
+          }
+        },
+        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        musicStems: () => () => Promise.reject(new Error("no music in this test")),
+        narrator: narrator.port1,
+        voices: { picked: voice },
+        workers: { aulaVoice: 3, phonon: 2 },
+        sendSlides: () => undefined,
       },
-      load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-      musicStems: () => () => Promise.reject(new Error("no music in this test")),
-      narrator: narrator.port1,
-      voices: { picked: voice },
-      workers: { aulaVoice: 3, phonon: 2 },
-      sendSlides: () => undefined,
-    });
+    );
     send({ kind: "watch", watch: 1, name: "demo" });
     // The title and the 4 cues of the chapter wait for a worker: only `count` go to the narrator.
     await expect.poll(() => requests.length).toBe(count);
@@ -266,27 +278,30 @@ describe("buildHost", () => {
       chapters: [() => Promise.resolve({ default: chapter })],
     });
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
-    const send = buildHost({ ...tested, clock: stillClock }, {
-      post: (message) => {
-        if (message.kind === "stilled") stilled.set(message.id, message);
-        if (message.kind === "files") {
-          const answer: FilesAnswer =
-            message.question.kind === "bundle"
-              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-              : { kind: "bytes", bytes: null };
-          const reply: ToBuild = { kind: "files", id: message.id, answer };
-          queueMicrotask(() => {
-            send(reply);
-          });
-        }
+    const send = buildHost(
+      { ...tested, clock: stillClock },
+      {
+        post: (message) => {
+          if (message.kind === "stilled") stilled.set(message.id, message);
+          if (message.kind === "files") {
+            const answer: FilesAnswer =
+              message.question.kind === "bundle"
+                ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+                : { kind: "bytes", bytes: null };
+            const reply: ToBuild = { kind: "files", id: message.id, answer };
+            queueMicrotask(() => {
+              send(reply);
+            });
+          }
+        },
+        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        musicStems: () => () => Promise.reject(new Error("no music in this test")),
+        narrator: new MessageChannel().port1,
+        voices: { picked: null },
+        workers: { aulaVoice: 1, phonon: 1 },
+        sendSlides: () => undefined,
       },
-      load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-      musicStems: () => () => Promise.reject(new Error("no music in this test")),
-      narrator: new MessageChannel().port1,
-      voices: { picked: null },
-      workers: { aulaVoice: 1, phonon: 1 },
-      sendSlides: () => undefined,
-    });
+    );
     send({ kind: "stills", id: 1, name: "demo", chapter: 0 });
     send({ kind: "stills", id: 2, name: "demo", chapter: 1 });
     await expect.poll(() => stilled.size).toBe(2);
@@ -321,29 +336,32 @@ describe("buildHost", () => {
     });
     const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
-    const send = buildHost({ ...tested, clock: stillClock }, {
-      post: (message) => {
-        if (message.kind === "files") {
-          const answer: FilesAnswer =
-            message.question.kind === "bundle"
-              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-              : { kind: "bytes", bytes: null };
-          const reply: ToBuild = { kind: "files", id: message.id, answer };
-          queueMicrotask(() => {
-            send(reply);
-          });
-        }
-        if (message.kind === "slided") slided.resolve(message);
+    const send = buildHost(
+      { ...tested, clock: stillClock },
+      {
+        post: (message) => {
+          if (message.kind === "files") {
+            const answer: FilesAnswer =
+              message.question.kind === "bundle"
+                ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+                : { kind: "bytes", bytes: null };
+            const reply: ToBuild = { kind: "files", id: message.id, answer };
+            queueMicrotask(() => {
+              send(reply);
+            });
+          }
+          if (message.kind === "slided") slided.resolve(message);
+        },
+        sendSlides: (message) => {
+          sent.push(message);
+        },
+        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        musicStems: () => () => Promise.reject(new Error("no music in this test")),
+        narrator: new MessageChannel().port1,
+        voices: { picked: null },
+        workers: { aulaVoice: 1, phonon: 1 },
       },
-      sendSlides: (message) => {
-        sent.push(message);
-      },
-      load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-      musicStems: () => () => Promise.reject(new Error("no music in this test")),
-      narrator: new MessageChannel().port1,
-      voices: { picked: null },
-      workers: { aulaVoice: 1, phonon: 1 },
-    });
+    );
 
     send({ kind: "slides", id: 1, name: "demo", chapter: 1, key: "key-1" });
     const message = await slided.promise;

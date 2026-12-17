@@ -3,7 +3,7 @@
 // band), at the one size and lines of its video (`slideLayout` of the engine).
 
 import { m, videoRun } from "@beff/aula";
-import { OP, sceneInfo, type FrameCommands, g2p, sampler } from "aula-engine";
+import { OP, sceneInfo, type FrameCommands, g2p, sampler as samplerOf } from "aula-engine";
 import { expect, test } from "vitest";
 
 import {
@@ -12,7 +12,8 @@ import {
   slideMoveShare,
   slideOf,
   slideRefs,
-  slideTextScene } from "../src/slides.ts";
+  slideTextScene,
+} from "../src/slides.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of the tests. */
@@ -66,7 +67,8 @@ function fillBounds(frame: FrameCommands, info: ReturnType<typeof sceneInfo>) {
         out.push({
           rgb: [floats[i + 9] ?? 0, floats[i + 10] ?? 0, floats[i + 11] ?? 0],
           lo,
-          hi });
+          hi,
+        });
       }
       i += op === OP.FILL ? 13 : 15;
     } else i += 9;
@@ -78,7 +80,7 @@ function fillBounds(frame: FrameCommands, info: ReturnType<typeof sceneInfo>) {
 async function inkBounds(lines: readonly string[], size: number) {
   const scene = slideTextScene(lines, m.theme, size);
   const info = sceneInfo(scene);
-  const module = await sampler(tested);
+  const module = await samplerOf(tested);
   using sampler = module.load(scene);
   return fillBounds(sampler.frame(0, 0), info).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
 }
@@ -103,7 +105,7 @@ test("the text scene of a slide has the words and no shadow", async () => {
   expect(ink.length).toBeGreaterThan(0);
   const scene = slideTextScene(lines, m.theme, layout.size);
   const info = sceneInfo(scene);
-  const module = await sampler(tested);
+  const module = await samplerOf(tested);
   using sampler = module.load(scene);
   const fills = fillBounds(sampler.frame(0, 0), info);
   expect(fills.some((f) => f.rgb[0] === 0 && f.rgb[1] === 0 && f.rgb[2] === 0)).toBe(false);

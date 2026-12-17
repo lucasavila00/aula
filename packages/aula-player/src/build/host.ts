@@ -28,7 +28,11 @@ import {
   paragraphTexts,
   type NarrationLanguage,
   type TexCapability,
-  type TexSource, type AssetsCapability, type LaziesCapability, engine as engineOf } from "aula-engine";
+  type TexSource,
+  type AssetsCapability,
+  type RunStorageCapability,
+  engine as engineOf,
+} from "aula-engine";
 import {
   entryVideos,
   listedProjects,
@@ -41,7 +45,8 @@ import {
   thumbnailModule,
   thumbnailScene,
   type WorkspaceCapability,
-  workspaceHost } from "aula-project";
+  workspaceHost,
+} from "aula-project";
 import { type BuildState, type BuiltChapter, type MusicCapability, type Pauses, type VoiceCapability } from "aula-site";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import { plainFrames } from "aula-video";
@@ -57,7 +62,8 @@ import {
   type FilesQuestion,
   type FromBuild,
   shown,
-  type ToBuild } from "./protocol.ts";
+  type ToBuild,
+} from "./protocol.ts";
 import type { SlideChapterBytes } from "../render/protocol.ts";
 import type { HostedUrl } from "./stems.ts";
 
@@ -95,7 +101,9 @@ export interface BuildHostEnv {
 }
 
 /** The root bag of the build's worker: the engine's files, the clock, the lazies and MathJax. */
-export type BuildHostCapabilities = Capabilities<AssetsCapability | ClockCapability | LaziesCapability | TexCapability>;
+export type BuildHostCapabilities = Capabilities<
+  AssetsCapability | ClockCapability | RunStorageCapability | TexCapability
+>;
 
 /** The files that the engine reads of `files` (the clips of the `embed` items, the pictures of
  * `m.Image`, the font files): it reads their headers at once, so the build reads the files first.
@@ -121,7 +129,8 @@ function reader(files: { bytes(path: string): Promise<Uint8Array | null | undefi
         if (missing.length === 0) return result;
         await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
       }
-    } };
+    },
+  };
 }
 
 /** The build over the page's workspace: give it each message of the page. */
@@ -167,7 +176,8 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
         if (answer.kind !== "hosted")
           throw new Error(`the page answered ${answer.kind} to a question of the URL of ${file.name}`);
         return answer.url;
-      } };
+      },
+    };
   };
   /** The videos of the last load: the stills read them. */
   let last: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
@@ -199,7 +209,8 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
       env.post({ kind: "stage", stage: "project" }, []);
       return {
         _tag: "Right",
-        right: { ids: [], project: () => null } };
+        right: { ids: [], project: () => null },
+      };
     }
     if (prebuilt._tag === "Left") {
       env.post({ kind: "stage", stage: "project" }, []);
@@ -248,7 +259,9 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
             await using run = await videoRun(capabilities);
             await read(() => one.walk?.(index));
             walked.add(index);
-          } } };
+          },
+        },
+      };
     };
     return { _tag: "Right", right: { ids: listed.map((one) => one.id), project } };
   };
@@ -297,7 +310,8 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     const prebuilt = await files.bundle();
     const failed = (problems: readonly Diagnostic[]): Thumbnailed => ({
       scene: null,
-      problem: problems[0]?.message ?? `the thumbnail of the video ${name} has an error` });
+      problem: problems[0]?.message ?? `the thumbnail of the video ${name} has an error`,
+    });
     if (prebuilt == null) return failed([]);
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = reader(files);
@@ -339,7 +353,8 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
       frames: paragraphs.map((p) => p.still),
       windows: paragraphs.map((p) => p.window),
       alts: paragraphs.map((p) => p.alt),
-      embeds: paragraphs.map((p) => p.hasEmbed) };
+      embeds: paragraphs.map((p) => p.hasEmbed),
+    };
     if (chapter === 0) return { ...views, texts: [] };
     const texts = project.texts();
     if (texts._tag === "Left") return null;
@@ -350,16 +365,26 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
       texts: paragraphTexts(engine, text).map((paragraph) => {
         const made = project.slideText?.(paragraph);
         return made == null ? null : new Uint8Array(made);
-      }) };
+      }),
+    };
   };
   const built = localVideos(
-    Capabilities.create<AssetsCapability | ClockCapability | LaziesCapability | MusicCapability | TexCapability | VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<
+      | AssetsCapability
+      | ClockCapability
+      | RunStorageCapability
+      | MusicCapability
+      | TexCapability
+      | VoiceCapability
+      | WorkspaceCapability
+    >({
       ...capabilities,
       // The URL of a stem, from the files of the last load: a change of the workspace (`aula web`)
       // can list other stems.
       musicStems: env.musicStems((file) => filesOf(trees - 1).hostedUrl(file)),
       voice: portNarrator(env.narrator, env.workers),
-      getProjects: projects }),
+      getProjects: projects,
+    }),
   );
 
   /** The chapters that the page has of the current watch. */
@@ -408,10 +433,13 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
       speed: state.speed,
       theme: state.theme,
       speeches: state.speeches,
-      paragraphs: state.paragraphs });
-    posting = posting.then(() => engineOf(capabilities)).then((engine) => {
-      env.post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
+      paragraphs: state.paragraphs,
     });
+    posting = posting
+      .then(() => engineOf(capabilities))
+      .then((engine) => {
+        env.post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
+      });
   };
 
   return (message) => {
@@ -426,7 +454,8 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
         built.build.watch(message.name, {
           changed: (state) => {
             post(message.watch, state);
-          } });
+          },
+        });
         return;
       case "seek":
         built.build.seek(message.name, message.place);
@@ -488,7 +517,9 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
                 windows: found.windows,
                 alts: found.alts,
                 embeds: found.embeds,
-                textKeys: found.texts.map((text, paragraph) => (text == null ? null : textKey(paragraph))) } },
+                textKeys: found.texts.map((text, paragraph) => (text == null ? null : textKey(paragraph))),
+              },
+            },
             [],
           );
         });

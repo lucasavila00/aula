@@ -15,7 +15,7 @@ import {
   type Diagnostic,
   diagnosticsOf,
   importUserModule,
-  type LaziesCapability,
+  type RunStorageCapability,
   type AssetsCapability,
   engine as engineOf,
   type TexCapability,
@@ -34,7 +34,7 @@ import { userCode } from "../../user-code.ts";
 let printed: string[] = [];
 const tested = await nodeEngine();
 const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | LaziesCapability | LogCapability | TexCapability
+  AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
 >({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
@@ -63,7 +63,8 @@ for (const chapter of errors.chapters) {
       music: false,
       title: say`Errors`,
       theme,
-      chapters: [chapter] }),
+      chapters: [chapter],
+    }),
   );
   const read = readChapter(alone, 1, { host: h });
   const result =
@@ -78,7 +79,8 @@ for (const chapter of errors.chapters) {
             ])[1] ?? [],
             "en",
           ),
-          lint: true });
+          lint: true,
+        });
   out.push(await text(result.diagnostics));
 }
 // A project module with a wrong default export names the module.

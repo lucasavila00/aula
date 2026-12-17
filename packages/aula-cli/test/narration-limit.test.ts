@@ -5,7 +5,7 @@ import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -33,12 +33,21 @@ const never = () => Promise.reject(new Error("the narrator got a text"));
 
 /** Capabilities whose narrator fails, with the output in `out`. */
 function capabilities(out: string[]) {
-  return Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+  return Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
-    narrator: oneNarrator({ speak: never, time: never, tryTime: never, predict: never }) });
+    narrator: oneNarrator({ speak: never, time: never, tryTime: never, predict: never }),
+  });
 }
 
 /** The error of the long paragraph, at its line, with its longest say. */
@@ -47,7 +56,8 @@ const LIMIT = {
   message: MESSAGE,
   hint: "split this paragraph into shorter ones: each paragraph is one narration cue",
   location: { file: expect.stringContaining("long.ts") as unknown, line: 16 },
-  related: [{ label: "its longest say", location: { line: 18 } }] };
+  related: [{ label: "its longest say", location: { line: 18 } }],
+};
 
 test("check: the long paragraph is an error at its line", async () => {
   await using run = await videoRun(await nodeEngine());
@@ -82,7 +92,8 @@ async function codesOfSay(count: number): Promise<(string | undefined | null)[]>
     heading: say`Edge`,
     metaphor: "a page",
     camera: "off",
-    timeline: () => [paragraph({}, {}), say(text)] });
+    timeline: () => [paragraph({}, {}), say(text)],
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -90,7 +101,8 @@ async function codesOfSay(count: number): Promise<(string | undefined | null)[]>
       music: false,
       title: say`Edge`,
       theme,
-      chapters: [lazy(chapter)] }),
+      chapters: [lazy(chapter)],
+    }),
   );
   return readChapter(project, 1, {}).diagnostics.map((d) => d.code);
 }

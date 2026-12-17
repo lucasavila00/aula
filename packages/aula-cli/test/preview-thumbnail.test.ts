@@ -18,7 +18,7 @@ import { stillClock } from "./fixtures/clock.ts";
 import { testFs } from "./fixtures/capabilities.ts";
 import { preview } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -38,12 +38,23 @@ const video = (thumbnail: AulaThumbnail) =>
       music: false,
       title: say`Thumb`,
       chapters: [],
-      thumbnail: () => Promise.resolve({ default: thumbnail }) }),
+      thumbnail: () => Promise.resolve({ default: thumbnail }),
+    }),
   );
 
 /** The preview capabilities, with no narrator and no renderer: a thumbnail needs neither. */
 function capabilitiesOf(temp: string, lines: string[]) {
-  return Capabilities.create<AssetsCapability | ClockCapability | EnvCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | PoolCapability | TexCapability>({
+  return Capabilities.create<
+    | AssetsCapability
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | RunStorageCapability
+    | LogCapability
+    | NarratorCapability
+    | PoolCapability
+    | TexCapability
+  >({
     ...tested,
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
@@ -53,9 +64,11 @@ function capabilitiesOf(temp: string, lines: string[]) {
         lines.push(line);
       },
       write: () => undefined,
-      err: () => undefined },
+      err: () => undefined,
+    },
     narrator: oneNarrator({ speak: refuse, time: refuse, tryTime: refuse, predict: refuse }),
-    pool: fakePool(() => ({ kind: "fail", message: "a thumbnail needs no renderer" })).pool });
+    pool: fakePool(() => ({ kind: "fail", message: "a thumbnail needs no renderer" })).pool,
+  });
 }
 
 test("aula preview <out> thumbnail writes the thumbnail as one PNG, and an invalid thumbnail is its error", async () => {

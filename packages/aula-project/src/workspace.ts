@@ -31,8 +31,9 @@ import {
   type TexCapability,
   textEngine,
   type AssetsCapability,
-  type LaziesCapability,
-  engine as engineOf } from "aula-engine";
+  type RunStorageCapability,
+  engine as engineOf,
+} from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
 import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
 
@@ -43,7 +44,8 @@ import {
   type Pauses,
   type PlayerTheme,
   type Series,
-  type Video } from "aula-site";
+  type Video,
+} from "aula-site";
 import { Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";
 import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
@@ -166,7 +168,8 @@ export const workspaceHost = (frames: Host["frames"], media?: Host["media"] | nu
   frames,
   name: workspaceName,
   exists: () => true,
-  ...(media ? { media } : {}) });
+  ...(media ? { media } : {}),
+});
 
 /** The videos of a workspace, in order, with their chapters not loaded (`loadProject`), and what
  * its root gives the site: its kind, its title, its description and its series (`ResolvedRoot` of
@@ -257,7 +260,8 @@ export async function themePartOf(
     throw new Problems([
       error(`${source.file} declares theme "${source.written}": ${detail}`, {
         code: "bad-entry",
-        location: { file: source.module, line: 1, col: 0 } }),
+        location: { file: source.module, line: 1, col: 0 },
+      }),
     ]);
   }
   // `checkThemePart` has validated the export as a theme part above.
@@ -269,7 +273,7 @@ export async function themePartOf(
  * engine (`engine`), then the videos of its entry file (`entryVideos`) and the text data of
  * their language (`textEngine`). `engineLoaded` is called once the engine is ready. */
 export async function loadBuiltVideos(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
@@ -289,7 +293,7 @@ export async function loadBuiltVideos(
  * `voice` (the viewer's pick, #1461). It loads no chapter. It imports the file outside an aula run,
  * and resolves the videos in an aula run (`videoRun`). */
 export async function entryVideos(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
@@ -309,7 +313,8 @@ export async function entryVideos(
           `the default export of ${at} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${declared.file} declares it as entry`,
           { code: "not-entry", location: { file: at, line: 1, col: 0 }, hint: ENTRY_HINT },
         ),
-      ] };
+      ],
+    };
   }
   // The theme part and the language of the root's aula.json (#1433, #1429), as `loadEntry`
   // gives them for a folder load.
@@ -322,7 +327,8 @@ export async function entryVideos(
   if (part._tag === "Left") {
     return {
       _tag: "Left",
-      left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(engine, part.left, at, host)] };
+      left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(engine, part.left, at, host)],
+    };
   }
   const { language, warningsAreErrors } = declared;
   const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice: undefined };
@@ -337,7 +343,9 @@ export async function entryVideos(
       title: tree.title,
       description: tree.description,
       series: tree.series,
-      videos: tree.videos } };
+      videos: tree.videos,
+    },
+  };
 }
 
 /** A path of `aula.json` (`./video.ts`) as a path from the root of the tree (`video.ts`). */
@@ -349,7 +357,7 @@ const relative = (written: string): string => written.replace(/^\.\//, "");
  * with bundling. A tree with no `aula.json` is `no-aula-json`. `engineLoaded` is called when the engine is
  * loaded, before the projects run. */
 export async function loadVideos(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
   files: WorkspaceFiles,
   host: Host,
   load: (bundle: WorkspaceBundle) => Promise<LoadFile>,
@@ -376,7 +384,8 @@ export async function loadVideos(
     entryPath: relative(entry),
     themePath: isThemeSpecifier(theme) ? theme : relative(theme),
     language,
-    warningsAreErrors: warningsAreErrors ?? false };
+    warningsAreErrors: warningsAreErrors ?? false,
+  };
   const [bundled] = await Promise.all([
     bundleWorkspace(bundler, declaredEntryTree(files, declared), root, ROOT_ENTRY),
     textEngine(capabilities, language).then(() => {
@@ -403,7 +412,8 @@ export const listedVideo = (project: LocalVideo): Video => ({
   title: project.title,
   description: firstParagraph(project),
   chapters: project.chapters - 1,
-  views: viewsOf(project.page) });
+  views: viewsOf(project.page),
+});
 
 /** What the site of `workspace` lists (`Listing`), with the videos `projects` (the listed ones:
  * the drafts are out unless `--include-drafts`). A series with no listed video is not in it. */
@@ -433,7 +443,8 @@ export const playerTheme = (
   mode: project.mode,
   page: project.page,
   background: project.background,
-  notice: project.notice });
+  notice: project.notice,
+});
 
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
 export function listedProjects<T extends { draft: boolean | null | undefined }>(
@@ -500,7 +511,8 @@ export function localProject(engine: EngineClient, definition: Engine.ResolvedVi
     captions: definition.theme.captions,
     pauses: {
       paragraphPauseSeconds: definition.theme.narration.paragraphPauseSeconds,
-      sentencePauseSeconds: definition.theme.narration.sentencePauseSeconds },
+      sentencePauseSeconds: definition.theme.narration.sentencePauseSeconds,
+    },
     mode: definition.theme.mode,
     page: definition.theme.page,
     background: definition.theme.picture.background,
@@ -567,6 +579,9 @@ export function localProject(engine: EngineClient, definition: Engine.ResolvedVi
           scene: new Uint8Array(scene),
           timeline,
           background: definition.theme.picture.background,
-          warnings: diagnostics } };
-    } };
+          warnings: diagnostics,
+        },
+      };
+    },
+  };
 }

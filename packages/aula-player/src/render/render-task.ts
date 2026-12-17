@@ -25,7 +25,7 @@ import {
   type SamplerModule,
   type SceneSampler,
   type AssetsCapability,
-  type LaziesCapability,
+  type RunStorageCapability,
   engine as engineOf,
   sampler,
 } from "aula-engine";
@@ -62,7 +62,8 @@ let context: OffscreenCanvasRenderingContext2D | null | undefined = null;
 let wanted: { index: number | null | undefined; seconds: number; camera: number } = {
   index: null,
   seconds: 0,
-  camera: 0 };
+  camera: 0,
+};
 let painted:
   | { index: number | null | undefined; frame: number; camera: number; chapter: Loaded | null | undefined }
   | null
@@ -100,7 +101,8 @@ function scratchOf(width: number, height: number): Scratch<Path2D, Image> {
 const toolsOf = (module: SamplerModule): Tools<Path2D, Image> => ({
   newPath: () => new Path2D(),
   pick: (...args) => module.pick(...args),
-  scratch: scratchOf });
+  scratch: scratchOf,
+});
 
 /** Paints the wanted frame, when it is not the one on the canvas. */
 function draw(tools: Tools<Path2D, Image>): void {
@@ -139,13 +141,14 @@ function commandsOf(overlay: Overlay): FrameCommands {
     commands: 0,
     length: overlay.commands.length,
     geometry: overlay.commands.length,
-    geometryLength: overlay.geometry.length };
+    geometryLength: overlay.geometry.length,
+  };
 }
 
 /** Makes the picture of the wanted caption from the lines of its chapter, when it changed (the
  * engine of the worker loads on the first), and paints the frame again. */
 async function paintCaption(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   tools: Tools<Path2D, Image>,
 ): Promise<void> {
   const want = captionWanted;
@@ -163,7 +166,8 @@ async function paintCaption(
       const mark = want.mark == null ? undefined : want.mark;
       over = {
         index: chapter.index,
-        commands: commandsOf(engine.captionPicture([...lines], want.size, want.colors, mark)) };
+        commands: commandsOf(engine.captionPicture([...lines], want.size, want.colors, mark)),
+      };
     }
   }
   painted = null;
@@ -262,7 +266,7 @@ function sceneBytes(id: number): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 function apply(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   message: ToRender,
   module: SamplerModule,
   scene: Uint8Array<ArrayBuffer> | null | undefined,
@@ -300,7 +304,8 @@ function apply(
         made: 0,
         live: true,
         sampler: module.load(scene),
-        captions: message.captions };
+        captions: message.captions,
+      };
       chapters.set(message.index, chapter);
       replan(chapter);
       // The caption of this chapter takes its new lines.
@@ -335,7 +340,7 @@ function apply(
 /** Takes one message of the page: the frame shows when the task ends. It says whether textures
  * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
 export async function take(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   message: ToRender,
 ): Promise<Rendered> {
   const module = await sampler(capabilities);
@@ -357,7 +362,8 @@ const surfaceOf = <O>(picture: (canvas: OffscreenCanvas) => Promise<O>): StillSu
   bitmap: (level) => createImageBitmap(new ImageData(level.pixels, level.width, level.height)),
   close: (image) => {
     if (image instanceof ImageBitmap) image.close();
-  } });
+  },
+});
 
 /** The stills of the articles: a PNG blob each, for an `img` with its alt text. */
 const STILLS = surfaceOf((made) => made.convertToBlob({ type: "image/png" }));
@@ -367,7 +373,7 @@ const THUMBNAILS = surfaceOf((made) => Promise.resolve(made.transferToImageBitma
 
 /** Paints the still of each frame of `frames` of `scene` (#1265): a PNG blob each, in order. */
 export async function stills(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   { scene, frames }: { scene: Uint8Array<ArrayBuffer>; frames: number[] },
 ): Promise<Blob[]> {
   return paintStills(await sampler(capabilities), scene, frames, STILL_SIZE, STILLS);
@@ -375,7 +381,7 @@ export async function stills(
 
 /** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `THUMBNAIL_SIZE`. */
 export async function thumbnail(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   { scene }: { scene: Uint8Array<ArrayBuffer> },
 ): Promise<ImageBitmap> {
   const [picture] = await paintStills(await sampler(capabilities), scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
@@ -507,7 +513,8 @@ async function loadSlidePicture(module: SamplerModule, key: string, scene: Uint8
       paths: new Map(),
       textures,
       sampler: loaded,
-      last: Math.max(info.frames - 1, 0) };
+      last: Math.max(info.frames - 1, 0),
+    };
     // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- the sampler and the bitmaps are freed, then the failure goes up
   } catch (error) {
     loaded.release();
@@ -532,7 +539,7 @@ function paintSlide(message: Extract<ToSlide, { kind: "show" }>, module: Sampler
 
 /** Takes one slide message: gives the canvas, sizes it, or paints one slide frame. */
 export async function slide(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   message: ToSlide,
 ): Promise<{ frame: number }> {
   const module = await sampler(capabilities);

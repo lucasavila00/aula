@@ -26,8 +26,8 @@ export function countingAssets(): Assets & { readonly reads: string[] } {
       return files.wasm(url);
     },
     hosted: (file) => {
-      reads.push(nameOf(file.path));
-      return readFile(new URL(nameOf(file.path), TAGGERS));
+      reads.push(file.name);
+      return readFile(new URL(file.name, TAGGERS));
     },
   };
 }

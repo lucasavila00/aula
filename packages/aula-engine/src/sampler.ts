@@ -27,7 +27,7 @@ import type { Capabilities } from "@beff/diy";
 import { SAMPLER } from "./capability.ts";
 import { fault } from "./errors.ts";
 import type { AssetsCapability } from "./files.ts";
-import type { LaziesCapability } from "./lazy.ts";
+import { once, type RunStorageCapability } from "./run-storage.ts";
 import type { CoreModule } from "./load.ts";
 
 /** The ops of the commands. */
@@ -334,10 +334,8 @@ export class SceneSampler implements Disposable {
 }
 
 /** The sampler module of the run: made one time, on the first call (`assets.wasm`). */
-export function sampler(capabilities: Capabilities<AssetsCapability | LaziesCapability>): Promise<SamplerModule> {
-  return capabilities.lazies.once(sampler, async () =>
-    SamplerModule.instantiate(await capabilities.assets.wasm(SAMPLER)),
-  );
+export function sampler(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<SamplerModule> {
+  return once(capabilities, "sampler", async () => SamplerModule.instantiate(await capabilities.assets.wasm(SAMPLER)));
 }
 
 /** The tracks of a `RAW` segment, by their place in its data. */

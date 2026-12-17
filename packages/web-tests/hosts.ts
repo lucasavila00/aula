@@ -7,16 +7,18 @@
 
 import { readFile } from "node:fs/promises";
 
-import { engine as engineOf, Lazy, type PinnedFile } from "aula-engine";
+import { engine as engineOf, Lazy, type PinnedFile, memoryStorage } from "aula-engine";
 import { packagedFiles } from "aula-engine/node";
 import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "aula-voice";
 import { MUSIC_HOST } from "aula-music";
 
 const engine = await engineOf({
-  lazies: Lazy.scope(),
+  runStorage: memoryStorage(),
   assets: {
     ...packagedFiles((url) => readFile(url)),
-    hosted: (file) => Promise.reject(new Error(`no hosted file in this test (${file.name})`)) } });
+    hosted: (file) => Promise.reject(new Error(`no hosted file in this test (${file.name})`)),
+  },
+});
 
 /** Where a site with copies and `aula web` serve `file`, from the site root (`site-paths` of the
  * engine): `aula-assets/<sha256>/<file>`. */

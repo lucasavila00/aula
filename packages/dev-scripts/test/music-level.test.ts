@@ -26,7 +26,16 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { TRACKS, videoRun } from "@beff/aula";
-import { type DrawnTimeline, g2p, Lazy, narrationScript, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  type DrawnTimeline,
+  g2p,
+  Lazy,
+  narrationScript,
+  type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";
@@ -48,9 +57,10 @@ const engine = await g2p(await nodeEngine());
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync } });
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 const options = TEST_DOWNLOAD;
 
 /** The samples of `samples` that are in `spans`, one after the other. */
@@ -82,6 +92,7 @@ test(
   async () => {
     await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
+    await using runStorage = memoryStorage();
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -96,7 +107,7 @@ test(
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
-    const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
+    const narrator = aulaVoice({ ...capabilities, runStorage }, options, "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     const { narration } = narratedChapter(engine, cues, speeches);
@@ -110,7 +121,8 @@ test(
       return {
         at: cue.speechStartFrame,
         samples: length,
-        pieces: [{ from: 0, at: cue.speechStartFrame, samples: length }] };
+        pieces: [{ from: 0, at: cue.speechStartFrame, samples: length }],
+      };
     });
     const timeline: DrawnTimeline = {
       sampleRate: rate,
@@ -122,7 +134,8 @@ test(
       moves: new Uint32Array(),
       cardFrame: 0,
       stills: [],
-      paragraphs: [] };
+      paragraphs: [],
+    };
     // The narration alone: each speech at its place.
     const samples = new Float32Array(narration.endFrame);
     for (const [i, place] of places.entries()) samples.set(speeches[i]?.samples ?? [], place.at);
@@ -131,7 +144,8 @@ test(
     const spans = places.map((place, i) => ({
       start: place.at,
       end: place.at + place.samples,
-      kind: i === 0 ? "card" : "speech" }));
+      kind: i === 0 ? "card" : "speech",
+    }));
     // The sound of each speech: its span without its two margins (`LEAD_MARGIN` before its first
     // sound and `TRAIL_MARGIN` after its last sound). The bed ducks under the margins too, but they
     // are not voice.

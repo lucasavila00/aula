@@ -3,7 +3,6 @@
 // `aula.json` of the root (the current folder, or `--root`) names: a video or a series (`tokens`
 // reads it only with `--video`). This entry point builds the capabilities once and runs one command.
 
-import { engine as engineOf } from "aula-engine";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -16,7 +15,8 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
 import type { LazyVideo } from "@beff/aula";
-import type { AssetsCapability, LaziesCapability, TexCapability } from "aula-engine";
+import type { Capabilities as Bag } from "@beff/diy";
+import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
 import type { PoolCapability } from "aula-project";
@@ -34,7 +34,8 @@ import type {
   SourceMapsCapability,
   SpawnCapability,
   ThreadCapability,
-  WatchCapability } from "./capabilities.ts";
+  WatchCapability,
+} from "./capabilities.ts";
 import type { Args, CommandName } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
@@ -90,25 +91,27 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, engine: engineOf, Lazy, planned } = await import("aula-engine");
+const { diagnosticsOf, engine: engineOf, Lazy, memoryStorage, planned } = await import("aula-engine");
 const { packagedFiles, requireTex } = await import("aula-engine/node");
 const { loadUserModule } = await import("./load-user.ts");
 const { sourceMaps } = await import("aula-video");
 
-// The lazies of this run: the engine, the module hooks of the user's code, and the files of
+// The values of this run: the engine, the module hooks of the user's code, and the files of
 // `aula web`. They close when the command ends, after the worker pool.
+await using runStorage = memoryStorage();
+// The local lazies of a command.
 await using lazies = Lazy.scope();
 const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 // The narrators of each voice and the taggers have their files in the asset cache (`AULA_CACHE`,
 // or ~/.cache/aula/assets). The tagger of each language loads on its first use only.
 const cache = assetCache(process.env, os.homedir());
-const base: Capabilities<
+const base: Bag<
   | AssetsCapability
   | ClockCapability
   | EnvCapability
   | FreeMemoryCapability
   | FsCapability
-  | LaziesCapability
+  | RunStorageCapability
   | LoadUserModuleCapability
   | LogCapability
   | SourceMapsCapability
@@ -121,7 +124,7 @@ const base: Capabilities<
   | EnvCapability
   | FreeMemoryCapability
   | FsCapability
-  | LaziesCapability
+  | RunStorageCapability
   | LoadUserModuleCapability
   | LogCapability
   | SourceMapsCapability
@@ -129,15 +132,16 @@ const base: Capabilities<
   | TexCapability
   | ThreadCapability
 >({
-  lazies,
+  runStorage,
   log: output.log,
   fs: nodeFs,
   // aula's own files: its packages, and the hosted files (the taggers') in the asset cache.
   assets: {
     ...packagedFiles((url) => nodeFs.readFile(url)),
-    hosted: (file) => hostedBytes(base, fetch, cache, file) },
+    hosted: (file) => hostedBytes(base, fetch, cache, file),
+  },
   tex: { sync: requireTex },
-  loadUserModule: loadUserModule({ lazies }),
+  loadUserModule: loadUserModule({ runStorage }),
   sourceMaps: sourceMaps(),
   clock: {
     now: () => performance.now(),
@@ -147,11 +151,13 @@ const base: Capabilities<
     after: (seconds, then) => {
       const timeout = setTimeout(then, seconds * 1000);
       return { [Symbol.dispose]: () => clearTimeout(timeout) };
-    } },
+    },
+  },
   env: { variables: process.env, temp: os.tmpdir(), parallelism: sizedWorkers.size },
   spawn,
   thread: (entry, options) => new Worker(entry, options),
-  freeMemory: () => os.freemem() });
+  freeMemory: () => os.freemem(),
+});
 
 const { printDiagnostics } = await import("./problems.ts");
 const { host, loadEntry } = await import("./video.ts");
@@ -189,7 +195,8 @@ const pooled = Capabilities.extend(
             base,
             join(here.slice(0, install), "node_modules", ".cache", "aula", "cues"),
             await cliVersion(base, PACKAGE),
-          ) }),
+          ),
+  }),
 );
 const narrator = pooledNarrators(pooled, fetch, cache);
 const capabilities = Capabilities.extend(
@@ -197,7 +204,8 @@ const capabilities = Capabilities.extend(
   Capabilities.create<CueGroupCapability | MusicCapability | NarratorCapability>({
     narrator,
     cueGroup: () => narrator.group(),
-    music: (files) => musicStemSamples(base, fetch, cache, files) }),
+    music: (files) => musicStemSamples(base, fetch, cache, files),
+  }),
 );
 
 /** The commands that narrate (or time the narration): their first tasks are cues. */
@@ -271,7 +279,8 @@ async function installAula(folder: string, version: string, dryRun: boolean): Pr
     Capabilities.extend(
       capabilities,
       Capabilities.create<RunCommandCapability>({
-        runCommand: (command, commandArgs, folderOf) => runShown(capabilities, command, commandArgs, folderOf) }),
+        runCommand: (command, commandArgs, folderOf) => runShown(capabilities, command, commandArgs, folderOf),
+      }),
     ),
     folder,
     version,
@@ -300,14 +309,16 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
         // The folder went away: any of its modules may have changed.
         watcher.on("error", () => changed(folder));
         return watcher;
-      } });
+      },
+    });
     await serve(Capabilities.extend(capabilities, web), { ...options, stop: stop.signal });
     return 0;
   }
   if (command === "site") {
     const { site } = await import("./site.ts");
     const hosted = Capabilities.create<HostedFilesCapability>({
-      hostedFiles: (files) => hostedFileBytes(base, fetch, cache, files) });
+      hostedFiles: (files) => hostedFileBytes(base, fetch, cache, files),
+    });
     const options = siteOptions(cwd, args);
     // The checks of `aula check` on the videos of the site first: an error means no site (ADR 10).
     const { checkRoot } = await import("./commands.ts");
@@ -353,9 +364,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   // `preview` takes its out folder first.
   const targets = command === "preview" ? args.positional.slice(1) : args.positional;
   const only =
-    command === "export"
-      ? null
-      : targetChapters(await engineOf(capabilities), picked, targets, command === "preview");
+    command === "export" ? null : targetChapters(await engineOf(capabilities), picked, targets, command === "preview");
   const video = await lazies.async(() => resolveChapters(picked, only))();
   return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
@@ -380,7 +389,8 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Laz
         series: !isAulaVideo(loaded.entry),
         ...(video == null ? {} : { only: String(video) }),
         includeDrafts: args.flags.has("--include-drafts"),
-        one: true },
+        one: true,
+      },
       videos.map(({ id, draft }) => ({ id, draft: draft ?? false })),
     ),
   );

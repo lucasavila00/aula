@@ -20,7 +20,7 @@ import { collectingLog, testFs } from "../fixtures/capabilities.ts";
 import { clock } from "../fixtures/rules.ts";
 import { check } from "../../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -37,7 +37,9 @@ const theme = {
     headingSize: 52,
     kickerSize: 20,
     dockedSize: 24,
-    numberSize: 16 } };
+    numberSize: 16,
+  },
+};
 
 /** A project with one slow move: a 0.3 s FadeIn on 25% of a long say (~1.5 s). */
 function slowProject() {
@@ -59,9 +61,11 @@ function slowProject() {
             say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
             show`a square``25%`((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
             say`It stays.`,
-          ] }),
+          ],
+        }),
       ),
-    ] });
+    ],
+  });
 }
 
 /** Narrator clock: 0.3 s a word at 1000 samples/s (same as packages/aula/test/sync.test.ts). */
@@ -70,7 +74,8 @@ function fakeTiming(words: readonly string[]) {
     samples: words.length * 300,
     sampleRate: 1000,
     sentences: null,
-    words: words.map((_, i) => i * 300) };
+    words: words.map((_, i) => i * 300),
+  };
 }
 
 function fakeClock(): Narrator {
@@ -78,7 +83,8 @@ function fakeClock(): Narrator {
     speak: () => Promise.reject(new Error("does not speak")),
     time: (words) => Promise.resolve(fakeTiming(words)),
     tryTime: async (words) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
-    predict: async (words) => ({ _tag: "Right" as const, right: fakeTiming(words) }) };
+    predict: async (words) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
+  };
 }
 
 describe("aula check timing warnings", () => {
@@ -94,12 +100,21 @@ describe("aula check timing warnings", () => {
     await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-timing-check-"));
     const work = workFolder.path;
     const checkOut: string[] = [];
-    const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+    const capabilities = Capabilities.create<
+      | AssetsCapability
+      | ClockCapability
+      | FsCapability
+      | RunStorageCapability
+      | LogCapability
+      | NarratorCapability
+      | TexCapability
+    >({
       ...tested,
       clock: stillClock,
       fs: testFs,
       log: collectingLog(checkOut, checkOut),
-      narrator: oneNarrator(fakeClock()) });
+      narrator: oneNarrator(fakeClock()),
+    });
     expect(await check(capabilities, work, work, await resolvedVideo(project), [], false, [])).toBe(true);
     const checkText = checkOut.join("\n");
     // The move runs 1.5 s, a quarter of its say, for 0.3 s in Manim.

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { Lazy } from "aula-engine";
+import { Lazy, memoryStorage } from "aula-engine";
 import { narratorsOf } from "aula-voice";
 import { Model } from "phonon-tts/raw";
 
@@ -20,8 +20,9 @@ test("a thread pool that does not start: the error of the cue names the voice an
     Model,
   };
   await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const narrators = narratorsOf(
-    { ...tested, lazies },
+    { ...tested, runStorage },
     {
       aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
       file: () => Promise.resolve(new Uint8Array(1)),
@@ -45,9 +46,9 @@ test("a thread pool that does not start: the error of the cue names the voice an
 });
 
 test("a worker that gets no compiled module from the page: the error of the cue names the voice, the step and the shared name", async () => {
-  await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const narrators = narratorsOf(
-    { ...tested, lazies },
+    { ...tested, runStorage },
     {
       aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
       file: () => Promise.resolve(new Uint8Array(1)),

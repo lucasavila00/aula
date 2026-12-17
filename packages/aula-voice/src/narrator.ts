@@ -5,8 +5,8 @@
 
 import { type NarrationLanguage, speaks, type Voice } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
-import type { AssetsCapability, Either, LaziesCapability, PinnedFile } from "aula-engine";
-import { textEngine } from "aula-engine";
+import type { AssetsCapability, Either, RunStorageCapability, PinnedFile } from "aula-engine";
+import { textEngine, once } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 import type * as AulaVoiceTts from "./aula-voice-tts.ts";
@@ -17,7 +17,8 @@ import {
   type PhononModel,
   type PhononRuntime,
   phononModel,
-  phononNarrator } from "./phonon.ts";
+  phononNarrator,
+} from "./phonon.ts";
 import { VOICES } from "./voices.ts";
 
 /** Speech of one cue: mono samples at `sampleRate`, and its clock in samples from its start (the
@@ -53,7 +54,8 @@ export const cueText = (
 ): { words: string[]; sentences: Uint32Array; sentencePause: number } => ({
   words: [...words],
   sentences: Uint32Array.from(pace.sentences),
-  sentencePause: pace.sentencePause });
+  sentencePause: pace.sentencePause,
+});
 
 /** The text of a cue beside its words: `plain`, `sentences` and `sentencePause` of the script
  * cue. A voice that reads text (#934) speaks `plain`; aula-voice reads the phonemes of `words`.
@@ -89,20 +91,21 @@ interface Loaded {
 }
 
 /** aula-voice of `language` on aula's engine (aula-voice-tts), with the weight file that `weights`
- * gives. The model loads on the first text, a lazy of `capabilities.lazies`; its import loads only
+ * gives. The model loads on the first text, a lazy of `capabilities.runStorage`; its import loads only
  * then. The
  * engine speaks each cue (`speakCue`) and times it with the duration predictor alone (`timeCue`). */
 function narratorOf(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   weights: () => Promise<Uint8Array>,
   language: NarrationLanguage,
 ): Narrator {
   /** Loads the engine's speech, what it reads the text of `language` with, and the model. */
-  const loaded = capabilities.lazies.async(async (): Promise<Loaded> => {
-    const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
-    const engine = await textEngine(capabilities, language);
-    return { model: aulaVoiceModel(engine, await weights()), speakCue, timeCue };
-  });
+  const loaded = (): Promise<Loaded> =>
+    once(capabilities, `aula-voice:${language}`, async (): Promise<Loaded> => {
+      const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
+      const engine = await textEngine(capabilities, language);
+      return { model: aulaVoiceModel(engine, await weights()), speakCue, timeCue };
+    });
   return speechNarrator(
     async (words, text) => {
       const { model, speakCue } = await loaded();
@@ -156,12 +159,12 @@ export function oneNarrator(given: Narrator): Narrators {
 /** The narrators of one worker, with the files that `parts` gives: one for each voice, made on its
  * first use. The Phonon voices share one runtime, and the voices of one model share that model
  * (`phononModel`): the runtime loads one time in a worker, and the weights of each model are in
- * its memory one time. Each model loads as a lazy of `capabilities.lazies`. */
+ * its memory one time. Each model loads as a lazy of `capabilities.runStorage`. */
 export function narratorsOf(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   parts: NarratorParts,
 ): Pick<Narrators, "of"> {
-  const runtime = capabilities.lazies.async(() => parts.phonon());
+  const runtime = (): Promise<PhononRuntime> => once(capabilities, "phonon-runtime", () => parts.phonon());
   const models = new Map<string, PhononModel>();
   const modelOf = (files: readonly PinnedFile[], language: PhononLanguage): PhononModel => {
     const key = files.map((file) => file.sha256).join(" ");
@@ -183,8 +186,12 @@ export function narratorsOf(
       made.get(key) ??
       (entry.provider === "aula" || !voiceFile
         ? narratorOf(capabilities, () => parts.aulaVoice(language), language)
-        : phononNarrator(capabilities, voice, voiceFile, modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)), () =>
-            of("aula/aula", language),
+        : phononNarrator(
+            capabilities,
+            voice,
+            voiceFile,
+            modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)),
+            () => of("aula/aula", language),
           ));
     made.set(key, kept);
     return kept;

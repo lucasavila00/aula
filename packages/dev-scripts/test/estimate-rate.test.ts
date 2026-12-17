@@ -22,7 +22,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { estimateNarration, g2p, Lazy, narrationScript, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  estimateNarration,
+  g2p,
+  Lazy,
+  narrationScript,
+  type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  memoryStorage,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "aula-voice/node";
@@ -44,9 +53,10 @@ const MARGINS = 0.15 + 0.2;
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync } });
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 const options = TEST_DOWNLOAD;
 
 // The one folder: the bank fixture, whose paragraphs are written as a real video's are (the
@@ -61,7 +71,8 @@ test(
   async () => {
     await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
-    const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
+    await using runStorage = memoryStorage();
+    const narrator = aulaVoice({ ...capabilities, runStorage }, options, "en");
     const found = projects();
     expect(found.length).toBeGreaterThan(0);
     let characters = 0;

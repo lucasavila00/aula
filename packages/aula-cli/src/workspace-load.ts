@@ -28,7 +28,8 @@ import {
   type LoadedWorkspace,
   loadProject,
   type LocalVideo,
-  workspaceHost } from "aula-project";
+  workspaceHost,
+} from "aula-project";
 import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
@@ -41,7 +42,12 @@ import {
   type Host,
   type MediaSource,
   type TexCapability,
-  planned, type AssetsCapability, type LaziesCapability, engine as engineOf, g2p } from "aula-engine";
+  planned,
+  type AssetsCapability,
+  type RunStorageCapability,
+  engine as engineOf,
+  g2p,
+} from "aula-engine";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
 
@@ -122,7 +128,9 @@ interface BuiltRoot {
 
 /** Runs `use` on the videos of an already-built `WorkspaceBundle` while its files are there. */
 async function withWorkspace<T>(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | SourceMapsCapability | TexCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | RunStorageCapability | SourceMapsCapability | TexCapability
+  >,
   workspaceBundle: WorkspaceBundle,
   media: Host["media"],
   includeDrafts: boolean,
@@ -175,7 +183,9 @@ async function withWorkspace<T>(
  * bundle are there. Throws `no-aula-json` when the root has no `aula.json`, `bad-entry` naming its
  * `aula.json` when a declared entry or theme module does not exist, and the errors of the bundle. */
 async function withRoot<T>(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | SourceMapsCapability | TexCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | RunStorageCapability | SourceMapsCapability | TexCapability
+  >,
   root: string,
   includeDrafts: boolean,
   use: (built: BuiltRoot) => Promise<T>,
@@ -196,7 +206,8 @@ async function withRoot<T>(
     entryPath: rel(declared.entry),
     themePath: declared.themeSpecifier ?? rel(declared.theme),
     language: declared.language,
-    warningsAreErrors: declared.warningsAreErrors };
+    warningsAreErrors: declared.warningsAreErrors,
+  };
   const bundled = await bundleWorkspace(bundler, declaredEntryTree(tree, modules), path.basename(root), ROOT_ENTRY);
   if (bundled._tag === "Left") throw new Problems(bundled.left);
   const { inputs } = bundled.right;
@@ -220,7 +231,9 @@ async function withRoot<T>(
  * does not load, and with `thumbnails` the errors of each thumbnail, drawn here (`aula check`,
  * ADR 10). It loads the chapters of `ids` only. */
 export async function rootPartFindings(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | SourceMapsCapability | TexCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | RunStorageCapability | SourceMapsCapability | TexCapability
+  >,
   root: string,
   includeDrafts: boolean,
   ids: readonly string[],
@@ -252,7 +265,9 @@ export async function rootPartFindings(
  * `chapter-static-import` errors (ADR 16). An empty `projects` with skip lines means every video
  * was a draft. The bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRootProjects(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LogCapability | SourceMapsCapability | TexCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | RunStorageCapability | LogCapability | SourceMapsCapability | TexCapability
+  >,
   root: string,
   includeDrafts: boolean,
 ): Promise<{
@@ -299,5 +314,6 @@ export async function resolveRootProjects(
     projects,
     bundle,
     inputs,
-    bundled: bundledVoices };
+    bundled: bundledVoices,
+  };
 }

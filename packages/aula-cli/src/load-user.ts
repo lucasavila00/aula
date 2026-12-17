@@ -5,17 +5,18 @@
 import { registerHooks } from "node:module";
 
 import type { Capabilities } from "@beff/diy";
-import type { LaziesCapability } from "aula-engine";
+import { type RunStorageCapability, once } from "aula-engine";
 
 import { load, resolve } from "./aula-resolve-hook.ts";
 
 /** The `loadUserModule` capability of an entry: its first import registers the hooks of this
- * thread, a lazy of `capabilities.lazies`; the close of the scope takes them away. */
-export function loadUserModule(capabilities: Capabilities<LaziesCapability>): (url: string) => Promise<unknown> {
-  const hooks = capabilities.lazies.sync(() => {
-    const registered = registerHooks({ resolve, load });
-    return { [Symbol.dispose]: () => registered.deregister() };
-  });
+ * thread, a lazy of `capabilities.runStorage`; the close of the scope takes them away. */
+export function loadUserModule(capabilities: Capabilities<RunStorageCapability>): (url: string) => Promise<unknown> {
+  const hooks = (): Disposable =>
+    once(capabilities, "user-module-hooks", () => {
+      const registered = registerHooks({ resolve, load });
+      return { [Symbol.dispose]: () => registered.deregister() };
+    });
   return (url) => {
     hooks();
     return import(url);

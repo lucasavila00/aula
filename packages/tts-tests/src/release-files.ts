@@ -13,19 +13,22 @@ import { aulaVoiceUrl, type ModelFile } from "aula-voice";
 export const AULA_VOICE_ONNX: ModelFile = {
   name: "model.onnx",
   bytes: 34_576_910,
-  sha256: "0b57a5bf9b3280101efd6adfe454b626b92b2cdde2cbfc6a33db34d6c190258a" };
+  sha256: "0b57a5bf9b3280101efd6adfe454b626b92b2cdde2cbfc6a33db34d6c190258a",
+};
 
 /** The pt-BR release's ONNX export (#1429, `AULA_VOICE_RELEASE_PT`). */
 export const AULA_VOICE_ONNX_PT: ModelFile = {
   name: "model.onnx",
   bytes: 34_576_910,
-  sha256: "979c10773352395359ddaa0206ca4dc132913b30f7bd0e9f3cb30180797a054a" };
+  sha256: "979c10773352395359ddaa0206ca4dc132913b30f7bd0e9f3cb30180797a054a",
+};
 
 /** The Spanish release's ONNX export (#1418, `AULA_VOICE_RELEASE_ES`). */
 export const AULA_VOICE_ONNX_ES: ModelFile = {
   name: "model.onnx",
   bytes: 34_576_910,
-  sha256: "91b953558e87c7403bf311e4d0ec17c03b58eb3ec1ec782294866dc594a27d16" };
+  sha256: "91b953558e87c7403bf311e4d0ec17c03b58eb3ec1ec782294866dc594a27d16",
+};
 
 /** `file` of the release `release`: kept in the asset cache at its place (`hosted-files` of the
  * engine), downloaded from the release, which serves it by its name. */

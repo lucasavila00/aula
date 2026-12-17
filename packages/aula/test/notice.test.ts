@@ -24,7 +24,17 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, type FrameCommands, g2p, LAYER, narrationScript, OP, sampler, sceneInfo, sceneLayers } from "aula-engine";
+import {
+  estimateNarration,
+  type FrameCommands,
+  g2p,
+  LAYER,
+  narrationScript,
+  OP,
+  sampler,
+  sceneInfo,
+  sceneLayers,
+} from "aula-engine";
 import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import type { Lazy } from "../src/thumbnail.ts";

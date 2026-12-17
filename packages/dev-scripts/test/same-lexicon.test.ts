@@ -18,7 +18,16 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { g2p, narrationScript, phonemize, type ScriptCue, type TexCapability, words, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  g2p,
+  narrationScript,
+  phonemize,
+  type ScriptCue,
+  type TexCapability,
+  words,
+  type AssetsCapability,
+  type RunStorageCapability,
+} from "aula-engine";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
@@ -38,10 +47,13 @@ const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";
-const DISK = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | LoadUserModuleCapability | TexCapability>({
+const DISK = Capabilities.create<
+  AssetsCapability | FsCapability | RunStorageCapability | LoadUserModuleCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: loadUserModule(await nodeEngine()) });
+  loadUserModule: loadUserModule(await nodeEngine()),
+});
 
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
@@ -65,7 +77,8 @@ async function browser(): Promise<ScriptCue[][]> {
       file === "aula.json"
         ? JSON.stringify({
             ...JSON.parse(await fs.readFile(at(file), "utf8")),
-            entry: `./${path.basename(FIXTURE)}/index.ts` })
+            entry: `./${path.basename(FIXTURE)}/index.ts`,
+          })
         : existsSync(at(file))
           ? fs.readFile(at(file), "utf8")
           : null,
@@ -75,12 +88,14 @@ async function browser(): Promise<ScriptCue[][]> {
       const entries = await fs.readdir(at(sub), { withFileTypes: true });
       return entries.filter((e) => e.isDirectory()).map((e) => e.name);
     },
-    watch: () => undefined };
+    watch: () => undefined,
+  };
   const source = (file: string): string => pathToFileURL(path.join(ROOT, file)).href;
   // The packages that the page provides, from their sources.
   const player = {
     "@beff/aula": source("packages/aula/src/index.ts"),
-    "@beff/aula-method": source("packages/aula-method/src/index.ts") };
+    "@beff/aula-method": source("packages/aula-method/src/index.ts"),
+  };
   const loaded = await loadVideos(
     DISK,
     files,
@@ -118,7 +133,8 @@ const notes = (script: ScriptCue[][]): string[] =>
       script,
       language: "en",
       wordData: true,
-      warningsAreErrors: false })
+      warningsAreErrors: false,
+    })
     .notes.filter((n) => n.kind !== "provider")
     .map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
 

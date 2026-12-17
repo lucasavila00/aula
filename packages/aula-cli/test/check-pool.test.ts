@@ -19,15 +19,9 @@ import { assetCache, CUE_TASK, timeEachCue } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { pooledNarrators } from "../src/aula-voice.ts";
-import type {
-  CueGroupCapability,
-  CueTimesCapability,
-  EnvCapability } from "../src/capabilities.ts";
+import type { CueGroupCapability, CueTimesCapability, EnvCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import {
-  Lazy,
-  type LaziesCapability,
-  type TexCapability, type AssetsCapability } from "aula-engine";
+import { Lazy, type RunStorageCapability, type TexCapability, type AssetsCapability, memoryStorage } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
@@ -47,9 +41,10 @@ const SERIES = path.join(ROOT, "fixtures/series");
 const VIDEOS = ["start-here", "next-steps", "wip"];
 const ASSETS = assetCache(process.env, os.homedir());
 
-const files = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: testFs });
+  fs: testFs,
+});
 
 /** `aula check` on `pool` (with `--video <video>` when given), with the narrators of the
  * CLI: its stdout, stderr and result. */
@@ -61,28 +56,34 @@ async function checkOn(
 ): Promise<{ ok: boolean; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
-  const log = Capabilities.create<AssetsCapability | LaziesCapability | LogCapability | TexCapability>({
+  const log = Capabilities.create<AssetsCapability | RunStorageCapability | LogCapability | TexCapability>({
     ...tested,
-    log: collectingLog(out, err) });
+    log: collectingLog(out, err),
+  });
   await using lazies = Lazy.scope();
+  await using runStorage = memoryStorage();
   const narrators = pooledNarrators(
     Capabilities.extend(
       Capabilities.extend(files, log),
-      Capabilities.create<CueTimesCapability | LaziesCapability | PoolCapability>({
-        lazies,
+      Capabilities.create<CueTimesCapability | RunStorageCapability | PoolCapability>({
+        runStorage,
         pool,
-        cueTimes: timeEachCue }),
+        cueTimes: timeEachCue,
+      }),
     ),
     fetch,
     ASSETS,
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
-    Capabilities.create<AssetsCapability | ClockCapability | CueGroupCapability | EnvCapability | LaziesCapability | TexCapability>({
+    Capabilities.create<
+      AssetsCapability | ClockCapability | CueGroupCapability | EnvCapability | RunStorageCapability | TexCapability
+    >({
       ...tested,
       clock: stillClock,
       env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
-      cueGroup: () => narrators.group() }),
+      cueGroup: () => narrators.group(),
+    }),
   );
   const ok = await checkRoot(
     Capabilities.extend(capabilities, userCode()),

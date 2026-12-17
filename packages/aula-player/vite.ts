@@ -61,11 +61,13 @@ function splash(): Plugin {
         tag: "script",
         attrs: { id: PAGE_DATA_ID, type: "application/json" },
         children: "{}",
-        injectTo: "head-prepend" },
+        injectTo: "head-prepend",
+      },
       {
         tag: "script",
         children: voiceScript(),
-        injectTo: "head-prepend" },
+        injectTo: "head-prepend",
+      },
       { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
       // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
       // SPLASH_STYLE (and, later, app.css, which does not declare them again) uses them.
@@ -73,7 +75,8 @@ function splash(): Plugin {
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
       { tag: "div", attrs: { id: "splash" }, children: splashMarkup("en", MARK), injectTo: "body-prepend" },
-    ] };
+    ],
+  };
 }
 
 /** The default WebAssembly file of each build of `phonon-tts` (#934): its `init` loads
@@ -91,7 +94,8 @@ function phononSimdOnly(): Plugin {
       if (!/phonon-tts\/wasm(-threads)?\/phonon_tts\.js$/.test(id)) return null;
       if (!code.includes(DEFAULT)) this.error(`${id} has no default WebAssembly file: check the plugin`);
       return code.replace(DEFAULT, `(() => { throw new Error("aula gives phonon-tts its SIMD file"); })()`);
-    } };
+    },
+  };
 }
 
 /** The module `virtual:polyfills`: an import of each core-js module of the language (`es.*`) that a
@@ -111,7 +115,8 @@ function polyfills(): Plugin {
       const modules = join(dirname(createRequire(import.meta.url).resolve("core-js/package.json")), "modules");
       const { list } = compat({ targets: BROWSERS, modules: [/^es\./] });
       return list.map((name) => `import ${JSON.stringify(join(modules, `${name}.js`))};`).join("\n");
-    } };
+    },
+  };
 }
 
 /** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), as
@@ -126,7 +131,8 @@ function isolationWorker(): Plugin {
     apply: "build",
     buildStart() {
       this.emitFile({ type: "chunk", id: here("src/isolation/isolation-worker.ts"), fileName: "isolation.js" });
-    } };
+    },
+  };
 }
 
 /** Gives the build's folder its id: 8 hex digits of the SHA-256 of all the build's files, which
@@ -157,11 +163,13 @@ function buildFolder(): Plugin {
             file.source = file.source.replaceAll(FOLDER, id);
           }
         }
-      } },
+      },
+    },
     async writeBundle(output) {
       if (output.dir == null) this.error("the build has no output folder");
       await fs.rename(join(output.dir, "assets", FOLDER), join(output.dir, "assets", id));
-    } };
+    },
+  };
 }
 
 /** The notices of the third-party code and data in the wasm and data files that the page copies
@@ -183,7 +191,8 @@ function thirdPartyNotices(): Plugin {
     "fonts-OFL-NotoSans.txt": here("../../crates/aula-mobject/fonts/OFL-NotoSans.txt"),
     "phonon-tts-THIRD_PARTY_LICENSES.md": here("node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
     // The Rust crates of the engine and renderer wasm (aula-engine/scripts/rust-licenses.ts).
-    "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt") };
+    "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt"),
+  };
   return {
     name: "aula-third-party-notices",
     apply: "build",
@@ -191,7 +200,8 @@ function thirdPartyNotices(): Plugin {
       for (const [name, from] of Object.entries(notices)) {
         this.emitFile({ type: "asset", fileName: `third-party-licenses/${name}`, source: readFileSync(from) });
       }
-    } };
+    },
+  };
 }
 
 /** A build of the app from the package in `root` (its index.html and entry file) into
@@ -225,7 +235,8 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
-      AULA_ISOLATION_HEADERS: JSON.stringify(isolationHeaders) },
+      AULA_ISOLATION_HEADERS: JSON.stringify(isolationHeaders),
+    },
     plugins: [
       babel({ include: /\/src\/pages\/[^?]*\.tsx?$/, plugins: [reactCompiler] }),
       tailwindcss(),
@@ -253,7 +264,8 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
         polyfill: false,
         // `pool-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
         // `<link rel="modulepreload">` in HTML while skipping Vite's DOM preload helper for JS dynamic imports.
-        resolveDependencies: (_filename, deps, { hostType }) => (hostType === "html" ? deps : []) },
+        resolveDependencies: (_filename, deps, { hostType }) => (hostType === "html" ? deps : []),
+      },
       rollupOptions: {
         input: {
           index: `${options.root}/index.html`,
@@ -265,8 +277,13 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
           // the build's folder too (a chunk with a hashed name must not name the folder).
           "build-task": here("src/build/build-task.ts"),
           "render-task": here("src/render/render-task.ts"),
-          "cue-task": here("../aula-voice/src/cue-task.ts") },
+          "cue-task": here("../aula-voice/src/cue-task.ts"),
+        },
         preserveEntrySignatures: "exports-only",
         output: {
-          entryFileNames: `assets/${FOLDER}/[name].js` } } } };
+          entryFileNames: `assets/${FOLDER}/[name].js`,
+        },
+      },
+    },
+  };
 }

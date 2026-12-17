@@ -11,7 +11,7 @@
 // `stems` until every stem of its bed is loaded (ADR 06): a kept stem only loads at once.
 
 import type { Capabilities } from "@beff/diy";
-import type { Either, LaziesCapability } from "aula-engine";
+import { type Either, type RunStorageCapability, once } from "aula-engine";
 import { stemSamples, type StemFile } from "aula-music";
 import type { MusicCapability } from "aula-site";
 
@@ -21,28 +21,29 @@ import { type AssetStore, assetResponse, keepAsset } from "../asset-cache.ts";
 export type HostedUrl = (file: Pick<StemFile, "name" | "sha256">) => Promise<string>;
 
 /** The stems through `store` and the network (`fetcher`): given `hostedUrl`, the music
- * capability that downloads each stem at its URL. Each stem is a lazy of `capabilities.lazies`,
+ * capability that downloads each stem at its URL. Each stem is a lazy of `capabilities.runStorage`,
  * by its SHA-256 and its name. */
 export function hostedStems(
-  capabilities: Capabilities<LaziesCapability>,
+  capabilities: Capabilities<RunStorageCapability>,
   store: AssetStore,
   fetcher: (url: string) => Promise<Response>,
 ): (hostedUrl: HostedUrl) => Capabilities<MusicCapability>["musicStems"] {
   return (hostedUrl) => {
     /** The samples of the stem at `<sha256>/<name>`, from its URL, checked by its SHA-256, and kept
      * in Cache Storage. */
-    const stem = capabilities.lazies.keyed(async (key: string): Promise<Either<string, Int16Array>> => {
-      const at = key.indexOf("/");
-      const sha256 = key.slice(0, at);
-      const name = key.slice(at + 1);
-      const url = await hostedUrl({ name, sha256 });
-      const response = await assetResponse(store, url, fetcher);
-      if (!response.ok) return { _tag: "Left", left: `${url}: HTTP ${String(response.status)}` };
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      const checked = await keepAsset(store, url, bytes, sha256);
-      if (checked._tag === "Left") return checked;
-      return { _tag: "Right", right: stemSamples(bytes, name) };
-    });
+    const stem = (key: string): Promise<Either<string, Int16Array>> =>
+      once(capabilities, `music-stem:${key}`, async (): Promise<Either<string, Int16Array>> => {
+        const at = key.indexOf("/");
+        const sha256 = key.slice(0, at);
+        const name = key.slice(at + 1);
+        const url = await hostedUrl({ name, sha256 });
+        const response = await assetResponse(store, url, fetcher);
+        if (!response.ok) return { _tag: "Left", left: `${url}: HTTP ${String(response.status)}` };
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const checked = await keepAsset(store, url, bytes, sha256);
+        if (checked._tag === "Left") return checked;
+        return { _tag: "Right", right: stemSamples(bytes, name) };
+      });
     return async (files, loaded) => {
       let done = 0;
       const got = await Promise.all(

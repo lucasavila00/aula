@@ -106,7 +106,7 @@ import {
   tagger,
   type TexCapability,
   type AssetsCapability,
-  type LaziesCapability,
+  type RunStorageCapability,
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import {
@@ -168,7 +168,7 @@ export type WorkspaceCapability = Capability<"getProjects", () => Promise<Either
 
 export type BuildCapabilities = Capabilities<
   | AssetsCapability
-  | LaziesCapability
+  | RunStorageCapability
   | MusicCapability
   | ClockCapability
   | TexCapability

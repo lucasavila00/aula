@@ -19,8 +19,9 @@ import {
   type EngineModules,
   fault,
   Lazy,
-  type LaziesCapability,
+  type RunStorageCapability,
   type TexCapability,
+  memoryStorage,
 } from "aula-engine";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { requireTex } from "aula-engine/node";
@@ -42,7 +43,9 @@ interface PoolWorkerData {
 }
 const data: PoolWorkerData = workerData;
 
-// The lazies of this worker: it lives until the pool stops it, so its scope is never closed.
+// The values of this worker, and its task modules: it lives until the pool stops it, so they are
+// never closed.
+const runStorage = memoryStorage();
 const lazies = Lazy.scope();
 const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 const log = {
@@ -53,11 +56,23 @@ const log = {
 // The tagger of each language loads from the asset cache on its first use only.
 const cache = assetCache(process.env, os.homedir());
 const base: Capabilities<
-  AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | SpawnCapability | TexCapability
+  | AssetsCapability
+  | ClockCapability
+  | FsCapability
+  | RunStorageCapability
+  | LogCapability
+  | SpawnCapability
+  | TexCapability
 > = Capabilities.create<
-  AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | SpawnCapability | TexCapability
+  | AssetsCapability
+  | ClockCapability
+  | FsCapability
+  | RunStorageCapability
+  | LogCapability
+  | SpawnCapability
+  | TexCapability
 >({
-  lazies,
+  runStorage,
   spawn,
   log,
   fs: nodeFs,
