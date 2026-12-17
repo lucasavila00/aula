@@ -197,45 +197,6 @@ export function getSmoothCubicBezierHandlePoints(anchors: readonly Point[]): [Po
   return engine().smoothHandles([...anchors]);
 }
 
-/** The real roots of the polynomial with coefficients `c` (lowest power first), by the
- * Durand-Kerner method. */
-function realRoots(c: readonly number[]): number[] {
-  let coeffs = [...c];
-  while (coeffs.length > 1 && coeffs.at(-1) === 0) coeffs = coeffs.slice(0, -1);
-  const degree = coeffs.length - 1;
-  if (degree < 1) return [];
-  const lead = coeffs[degree] ?? 1;
-  const monic = coeffs.map((x) => x / lead);
-  type Z = [number, number];
-  const mulZ = (a: Z, b: Z): Z => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
-  const divZ = (a: Z, b: Z): Z => {
-    const d = b[0] * b[0] + b[1] * b[1];
-    return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d];
-  };
-  const evalZ = (z: Z): Z => {
-    let r: Z = [1, 0];
-    for (let i = degree - 1; i >= 0; i--) r = [mulZ(r, z)[0] + (monic[i] ?? 0), mulZ(r, z)[1]];
-    return r;
-  };
-  let roots: Z[] = Array.from({ length: degree }, (_, i) => {
-    const p: Z = [0.4, 0.9];
-    let z: Z = [1, 0];
-    for (let k = 0; k < i; k++) z = mulZ(z, p);
-    return z;
-  });
-  for (let iter = 0; iter < 500; iter++) {
-    roots = roots.map((r, i) => {
-      let d: Z = [1, 0];
-      roots.forEach((s, j) => {
-        if (j !== i) d = mulZ(d, [r[0] - s[0], r[1] - s[1]]);
-      });
-      const step = divZ(evalZ(r), d);
-      return [r[0] - step[0], r[1] - step[1]];
-    });
-  }
-  return roots.filter((r) => Math.abs(r[1]) < 1e-7).map((r) => r[0]);
-}
-
 /** The proportions `t` from 0 to 1 where the curve of the control points passes through
  * `point`, rounded to `roundTo` (Manim `proportions_along_bezier_curve_for_point`). */
 export function proportionsAlongBezierCurveForPoint(
@@ -257,7 +218,7 @@ export function proportionsAlongBezierCurveForPoint(
     });
     terms[0] = (terms[0] ?? 0) - point[dim];
     if (terms.every((x) => x === 0)) continue;
-    perAxis.push(realRoots(terms).map(rounded));
+    perAxis.push(Array.from(engine().realRoots(Float64Array.from(terms)), rounded));
   }
   const [firstAxis = [], ...others] = perAxis;
   const common = [...new Set(firstAxis)].filter((r) => others.every((a) => a.includes(r)));

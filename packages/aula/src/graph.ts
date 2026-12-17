@@ -1,9 +1,9 @@
 // Manim CE's network graphs: Graph and DiGraph, with the layouts of networkx that Manim names.
-// aula computes the layouts itself (no networkx): "spring" and "kamada_kawai" start from a
+// The engine computes the layouts (no networkx): "spring" and "kamada_kawai" start from a
 // circle, so they are the same on every run.
 import { engine } from "./run-engine.ts";
 import { type StyleOptions, BLACK, MathTex, Mobject, ORIGIN, VGroup, add, mul, norm, sub, wrong } from "./engine.ts";
-import type { Color, Point, Mobject as RawMobject } from "aula-engine";
+import type { Color, GraphLayout, Point, Mobject as RawMobject } from "aula-engine";
 import { Dot, Line } from "./geometry.ts";
 
 /** A vertex name. */
@@ -108,332 +108,25 @@ function labeledDot(config: VertexConfig): Mobject {
   return dot;
 }
 
-/** networkx's `rescale_layout`: centred, with the largest coordinate `scale`. */
-function rescale(pos: Map<Vertex, Point>, scale: number): Map<Vertex, Point> {
-  const ps = [...pos.values()];
-  if (ps.length === 0) return pos;
-  const mean: Point = [ps.reduce((a, p) => a + p[0], 0) / ps.length, ps.reduce((a, p) => a + p[1], 0) / ps.length];
-  const lim = Math.max(...ps.map((p) => Math.max(Math.abs(p[0] - mean[0]), Math.abs(p[1] - mean[1]))));
-  const k = lim > 0 ? scale / lim : 1;
-  return new Map([...pos].map(([v, p]) => [v, mul(sub(p, mean), k)]));
-}
-
-function circular(vs: readonly Vertex[], scale: number): Map<Vertex, Point> {
-  if (vs.length === 1) return new Map([[vs[0] ?? 0, [0, 0]]]);
-  return rescale(
-    new Map(vs.map((v, i) => [v, [Math.cos((2 * Math.PI * i) / vs.length), Math.sin((2 * Math.PI * i) / vs.length)]])),
-    scale,
-  );
-}
-
-/** A seeded random number from 0 to 1 (mulberry32). */
-function random(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** The shortest path lengths between all vertices (breadth first). */
-function distances(vs: readonly Vertex[], es: readonly Edge[]): number[][] {
-  const index = new Map(vs.map((v, i) => [v, i]));
-  const next = vs.map(() => [] as number[]);
-  for (const [u, v] of es) {
-    const [a, b] = [index.get(u), index.get(v)];
-    if (a == null || b == null) continue;
-    next[a]?.push(b);
-    next[b]?.push(a);
-  }
-  return vs.map((_, s) => {
-    const d = vs.map(() => Infinity);
-    d[s] = 0;
-    const queue = [s];
-    for (let q = 0; q < queue.length; q++) {
-      const x = queue[q] ?? 0;
-      for (const y of next[x] ?? []) {
-        if (d[y] === Infinity) {
-          d[y] = (d[x] ?? 0) + 1;
-          queue.push(y);
-        }
-      }
-    }
-    return d;
-  });
-}
-
-/** Fruchterman-Reingold, as networkx's `spring_layout`, from a circle. */
-function spring(vs: readonly Vertex[], es: readonly Edge[], scale: number, iterations: number): Map<Vertex, Point> {
-  const n = vs.length;
-  if (n <= 1) return circular(vs, scale);
-  const index = new Map(vs.map((v, i) => [v, i]));
-  const pos = vs.map((_, i): Point => [
-    Math.cos((2 * Math.PI * i) / n) * 0.5 + 0.5,
-    Math.sin((2 * Math.PI * i) / n) * 0.5 + 0.5,
-  ]);
-  const k = Math.sqrt(1 / n);
-  let t = 0.1;
-  const dt = t / (iterations + 1);
-  for (let it = 0; it < iterations; it++) {
-    const disp = pos.map((): Point => [0, 0]);
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
-        if (i === j) continue;
-        const d = sub(pos[i] ?? [0, 0], pos[j] ?? [0, 0]);
-        const dist = Math.max(norm(d), 0.01);
-        disp[i] = add(disp[i] ?? [0, 0], mul(d, (k * k) / (dist * dist)));
-      }
-    }
-    for (const [u, v] of es) {
-      const [a, b] = [index.get(u) ?? 0, index.get(v) ?? 0];
-      const d = sub(pos[a] ?? [0, 0], pos[b] ?? [0, 0]);
-      const dist = Math.max(norm(d), 0.01);
-      const f = mul(d, dist / k);
-      disp[a] = sub(disp[a] ?? [0, 0], f);
-      disp[b] = add(disp[b] ?? [0, 0], f);
-    }
-    for (let i = 0; i < n; i++) {
-      const d = disp[i] ?? [0, 0];
-      const length = Math.max(norm(d), 0.01);
-      pos[i] = add(pos[i] ?? [0, 0], mul(d, t / length));
-    }
-    t -= dt;
-  }
-  return rescale(new Map(vs.map((v, i) => [v, pos[i] ?? [0, 0]])), scale);
-}
-
-/** Stress majorization on the path lengths (the energy of networkx's `kamada_kawai_layout`). */
-function kamadaKawai(vs: readonly Vertex[], es: readonly Edge[], scale: number): Map<Vertex, Point> {
-  const n = vs.length;
-  if (n <= 2) return circular(vs, scale);
-  const raw0 = distances(vs, es);
-  const finite = raw0.flat().filter((d) => Number.isFinite(d));
-  const far = Math.max(1, ...finite) + 1;
-  const d = raw0.map((row) => row.map((x) => (Number.isFinite(x) ? x : far)));
-  const pos = vs.map((_, i): Point => [Math.cos((2 * Math.PI * i) / n), Math.sin((2 * Math.PI * i) / n)]);
-  for (let it = 0; it < 200; it++) {
-    for (let i = 0; i < n; i++) {
-      let [sx, sy, sw] = [0, 0, 0];
-      for (let j = 0; j < n; j++) {
-        if (i === j) continue;
-        const dij = d[i]?.[j] ?? 1;
-        const w = 1 / (dij * dij);
-        const pj = pos[j] ?? [0, 0];
-        const delta = sub(pos[i] ?? [0, 0], pj);
-        const dist = Math.max(norm(delta), 1e-9);
-        sx += w * (pj[0] + (dij * delta[0]) / dist);
-        sy += w * (pj[1] + (dij * delta[1]) / dist);
-        sw += w;
-      }
-      pos[i] = [sx / sw, sy / sw];
-    }
-  }
-  return rescale(new Map(vs.map((v, i) => [v, pos[i] ?? [0, 0]])), scale);
-}
-
-/** `x[i][j]`, or 0. */
-function at(x: number[][], i: number, j: number): number {
-  return x[i]?.[j] ?? 0;
-}
-
-/** Sets `x[i][j]`. */
-function set(x: number[][], i: number, j: number, value: number): void {
-  const row = x[i];
-  if (row != null) row[j] = value;
-}
-
-/** The eigenvectors of a symmetric matrix (Jacobi), sorted by eigenvalue. */
-function eigenvectors(a: number[][]): { value: number; vector: number[] }[] {
-  const n = a.length;
-  const m = a.map((r) => [...r]);
-  const v = Array.from({ length: n }, (_r, i) => Array.from({ length: n }, (_c, j) => (i === j ? 1 : 0)));
-  for (let sweep = 0; sweep < 100; sweep++) {
-    let off = 0;
-    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += at(m, p, q) ** 2;
-    if (off < 1e-18) break;
-    for (let p = 0; p < n; p++) {
-      for (let q = p + 1; q < n; q++) {
-        if (Math.abs(at(m, p, q)) < 1e-15) continue;
-        const theta = (at(m, q, q) - at(m, p, p)) / (2 * at(m, p, q));
-        const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
-        const c = 1 / Math.sqrt(t * t + 1);
-        const s = t * c;
-        for (let k = 0; k < n; k++) {
-          const [mkp, mkq] = [at(m, k, p), at(m, k, q)];
-          set(m, k, p, c * mkp - s * mkq);
-          set(m, k, q, s * mkp + c * mkq);
-        }
-        for (let k = 0; k < n; k++) {
-          const [mpk, mqk] = [at(m, p, k), at(m, q, k)];
-          set(m, p, k, c * mpk - s * mqk);
-          set(m, q, k, s * mpk + c * mqk);
-        }
-        for (let k = 0; k < n; k++) {
-          const [vkp, vkq] = [at(v, k, p), at(v, k, q)];
-          set(v, k, p, c * vkp - s * vkq);
-          set(v, k, q, s * vkp + c * vkq);
-        }
-      }
-    }
-  }
-  return Array.from({ length: n }, (_, i) => ({ value: at(m, i, i), vector: v.map((row) => row[i] ?? 0) })).toSorted(
-    (x, y) => x.value - y.value,
-  );
-}
-
-/** The eigenvectors of the second and third smallest eigenvalues of the Laplacian (networkx's
- * `spectral_layout`). */
-function spectral(vs: readonly Vertex[], es: readonly Edge[], scale: number): Map<Vertex, Point> {
-  const n = vs.length;
-  if (n <= 2) return circular(vs, scale);
-  const index = new Map(vs.map((v, i) => [v, i]));
-  const l = vs.map(() => vs.map(() => 0));
-  for (const [u, v] of es) {
-    const [a, b] = [index.get(u), index.get(v)];
-    if (a == null || b == null || a === b) continue;
-    for (const [i, j, w] of [
-      [a, b, -1],
-      [b, a, -1],
-      [a, a, 1],
-      [b, b, 1],
-    ] as const) {
-      const row = l[i];
-      if (row != null) row[j] = (row[j] ?? 0) + w;
-    }
-  }
-  const e = eigenvectors(l);
-  const [x, y] = [e[1]?.vector ?? [], e[2]?.vector ?? []];
-  return rescale(new Map(vs.map((v, i) => [v, [x[i] ?? 0, y[i] ?? 0]])), scale);
-}
-
-function shell(vs: readonly Vertex[], scale: number, config: LayoutConfig): Map<Vertex, Point> {
-  const nlist = config.nlist ?? [vs];
-  if (vs.length === 1) return new Map([[vs[0] ?? 0, [0, 0]]]);
-  const bump = scale / nlist.length;
-  const rotate = config.rotate ?? Math.PI / nlist.length;
-  let radius = (nlist[0]?.length ?? 0) === 1 ? 0 : bump;
-  let first = rotate;
-  const pos = new Map<Vertex, Point>();
-  for (const nodes of nlist) {
-    nodes.forEach((v, i) => {
-      const theta = (2 * Math.PI * i) / nodes.length + first;
-      pos.set(v, [radius * Math.cos(theta), radius * Math.sin(theta)]);
-    });
-    radius += bump;
-    first += rotate;
-  }
-  return pos;
-}
-
-function spiral(vs: readonly Vertex[], scale: number, config: LayoutConfig): Map<Vertex, Point> {
-  const resolution = config.resolution ?? 0.35;
-  return rescale(new Map(vs.map((v, i) => [v, [i * Math.cos(resolution * i), i * Math.sin(resolution * i)]])), scale);
-}
-
-function partite(
-  vs: readonly Vertex[],
-  scale: number,
-  partitions: readonly (readonly Vertex[])[] | undefined | null,
-): Map<Vertex, Point> {
-  if (partitions == null || partitions.length === 0) {
-    return wrong("Graph", 'the "partite" layout needs the partitions', "give partitions: [[...], [...]]");
-  }
-  const rest = vs.filter((v) => !partitions.some((p) => p.includes(v)));
-  const layers = rest.length > 0 ? [...partitions, rest] : [...partitions];
-  const pos = new Map<Vertex, Point>();
-  layers.forEach((layer, i) => {
-    layer.forEach((v, j) => pos.set(v, [i - (layers.length - 1) / 2, j - (layer.length - 1) / 2]));
-  });
-  return rescale(pos, scale);
-}
-
-/** Manim's `_tree_layout`: the root on top, each level one unit down. */
-function tree(
-  vs: readonly Vertex[],
-  es: readonly Edge[],
-  scale: number,
-  root: Vertex | undefined | null,
-  config: LayoutConfig,
-): Map<Vertex, Point> {
-  if (root == null) return wrong("Graph", 'the "tree" layout needs the root vertex', "give rootVertex");
-  if (es.length !== vs.length - 1) return wrong("Graph", 'the "tree" layout needs a tree');
-  const neighbours = new Map<Vertex, Vertex[]>(vs.map((v) => [v, []]));
-  for (const [u, v] of es) {
-    neighbours.get(u)?.push(v);
-    neighbours.get(v)?.push(u);
-  }
-  const o = config.orientation === "up" ? 1 : -1;
-  const children = new Map<Vertex, Vertex[]>([[root, [...(neighbours.get(root) ?? [])]]]);
-  const stack: Vertex[][] = [[...(children.get(root) ?? [])]];
-  const stick: Vertex[] = [root];
-  const parent = new Map<Vertex, Vertex>((children.get(root) ?? []).map((c) => [c, root]));
-  const pos = new Map<Vertex, [number, number]>();
-  const obstruction = new Map<number, number>();
-  const slide = (v: Vertex, dx: number): void => {
-    let level = [v];
-    while (level.length > 0) {
-      const next: Vertex[] = [];
-      for (const u of level) {
-        const [x, y] = pos.get(u) ?? [0, 0];
-        pos.set(u, [x + dx, y]);
-        obstruction.set(y, Math.max(x + dx + 1, obstruction.get(y) ?? 0));
-        next.push(...(children.get(u) ?? []));
-      }
-      level = next;
-    }
-  };
-  while (stack.length > 0) {
-    const top = stack.at(-1) ?? [];
-    if (top.length === 0) {
-      const p = stick.pop() ?? root;
-      stack.pop();
-      const cp = children.get(p) ?? [];
-      const y = o * stack.length;
-      if (cp.length === 0) pos.set(p, [obstruction.get(y) ?? 0, y]);
-      else {
-        let x = cp.reduce<number>((a, c) => a + (pos.get(c)?.[0] ?? 0), 0) / cp.length;
-        pos.set(p, [x, y]);
-        const ox = obstruction.get(y) ?? 0;
-        if (x < ox) {
-          slide(p, ox - x);
-          x = ox;
-        }
-        obstruction.set(y, x + 1);
-        continue;
-      }
-      obstruction.set(y, (pos.get(p)?.[0] ?? 0) + 1);
-      continue;
-    }
-    const t = top.pop() ?? root;
-    const pt = parent.get(t);
-    const ct = (neighbours.get(t) ?? []).filter((u) => u !== pt);
-    for (const c of ct) parent.set(c, t);
-    children.set(t, [...ct]);
-    stack.push(ct);
-    stick.push(t);
-  }
-  const ps = [...pos.values()];
-  const [xMin, xMax] = [Math.min(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[0]))];
-  const [yMin, yMax] = [Math.min(...ps.map((p) => p[1])), Math.max(...ps.map((p) => p[1]))];
-  const center: Point = [(xMin + xMax) / 2, (yMin + yMax) / 2];
-  const [width, height] = [xMax - xMin, yMax - yMin];
-  const spacing = config.vertexSpacing;
-  const sf: Point =
-    spacing != null
-      ? [spacing[0], spacing[1]]
-      : width > 0 || height > 0
-        ? [(2 * scale) / Math.max(width, height), (2 * scale) / Math.max(width, height)]
-        : [1, 1];
-  return new Map([...pos].map(([v, [x, y]]) => [v, [(x - center[0]) * sf[0], (y - center[1]) * sf[1]]]));
-}
-
 function positionsOf(p: ReadonlyMap<Vertex, Point> | Readonly<Record<string, Point>>): Map<Vertex, Point> {
   return p instanceof Map ? new Map(p) : new Map(Object.entries(p));
 }
 
-/** The position of each vertex in `layout` (Manim `_determine_graph_layout`). */
+/** The engine's names of the layouts. */
+const LAYOUTS: Readonly<Record<string, GraphLayout>> = {
+  circular: "circular",
+  kamada_kawai: "kamada-kawai",
+  partite: "partite",
+  random: "random",
+  shell: "shell",
+  spectral: "spectral",
+  spiral: "spiral",
+  spring: "spring",
+  tree: "tree",
+};
+
+/** The position of each vertex in `layout` (Manim `_determine_graph_layout`). The engine
+ * computes the named layouts. */
 function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: LayoutOptions): Map<Vertex, Point> {
   const {
     layout: layoutValue = "spring",
@@ -447,30 +140,38 @@ function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: LayoutOptions):
   const layoutConfig = layoutConfigValue ?? {};
   if (typeof layout === "function") return positionsOf(layout(vs, es, { scale: layoutScale, ...layoutConfig }));
   if (typeof layout !== "string") return positionsOf(layout);
-  switch (layout) {
-    case "circular":
-      return circular(vs, layoutScale);
-    case "kamada_kawai":
-      return kamadaKawai(vs, es, layoutScale);
-    case "partite":
-      return partite(vs, layoutScale, partitions ?? layoutConfig.partitions);
-    case "random": {
-      const r = random(0);
-      return new Map(vs.map((v) => [v, [(2 * r() - 1) * layoutScale, (2 * r() - 1) * layoutScale]]));
-    }
-    case "shell":
-      return shell(vs, layoutScale, layoutConfig);
-    case "spectral":
-      return spectral(vs, es, layoutScale);
-    case "spiral":
-      return spiral(vs, layoutScale, layoutConfig);
-    case "spring":
-      return spring(vs, es, layoutScale, layoutConfig.iterations ?? 50);
-    case "tree":
-      return tree(vs, es, layoutScale, rootVertex ?? layoutConfig.rootVertex, layoutConfig);
-    default:
-      return wrong("Graph", `the "${layout}" layout is not available`, "use another layout or give the positions");
-  }
+  const name =
+    LAYOUTS[layout] ??
+    wrong("Graph", `the "${layout}" layout is not available`, "use another layout or give the positions");
+  const index = new Map(vs.map((v, i) => [v, i]));
+  const indexes = (sets: readonly (readonly Vertex[])[]): Uint32Array[] =>
+    sets.map((set) => Uint32Array.from(set.flatMap((v) => index.get(v) ?? [])));
+  const root = rootVertex ?? layoutConfig.rootVertex;
+  const { rotate, vertexSpacing } = layoutConfig;
+  const positions = engine().graphPositions(
+    vs.length,
+    es.flatMap(([u, v]) => {
+      const [a, b] = [index.get(u), index.get(v)];
+      return a == null || b == null ? [] : [[a, b] as [number, number]];
+    }),
+    name,
+    {
+      scale: layoutScale,
+      shells: indexes(layoutConfig.nlist ?? [vs]),
+      ...(rotate == null ? {} : { rotate }),
+      resolution: layoutConfig.resolution ?? 0.35,
+      up: layoutConfig.orientation === "up",
+      ...(vertexSpacing == null ? {} : { vertexSpacing: [vertexSpacing[0], vertexSpacing[1]] }),
+      partitions: indexes(partitions ?? layoutConfig.partitions ?? []),
+      ...(root == null
+        ? {}
+        : {
+            root: index.get(root) ?? wrong("Graph", `the root vertex ${JSON.stringify(root)} is not in the graph`),
+          }),
+      iterations: layoutConfig.iterations ?? 50,
+    },
+  );
+  return new Map(vs.map((v, i) => [v, positions[i] ?? ORIGIN]));
 }
 
 /** A graph of vertices and edges: Manim's `Graph` (undirected) and `DiGraph` (directed, with a

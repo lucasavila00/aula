@@ -841,8 +841,8 @@ export abstract class CoordinateSystem extends Mobject {
     }
     graph.setStroke({ opacity: 0 }).submobjects.forEach((p) => p.setStroke({ opacity: 1 }));
   }
-  /** The curve where `func(x, y)` is 0 (Manim `plot_implicit_curve`), by marching squares on
-   * a grid of about `maxQuads` cells. */
+  /** The curve where `func(x, y)` is 0 (Manim `plot_implicit_curve`): the engine marches
+   * squares on the values of `func` on a grid of about `maxQuads` cells. */
   plotImplicitCurve(
     func: (x: number, y: number) => number,
     opts: StyleOptions & { minDepth?: number | null | undefined; maxQuads?: number | null | undefined } = {},
@@ -853,11 +853,18 @@ export abstract class CoordinateSystem extends Mobject {
     const side = Math.max(2 ** Math.max(1, minDepth), Math.round(Math.sqrt(maxQuads)));
     const [x0, x1] = this.xRange;
     const [y0, y1] = this.yRange;
-    const segments = marchingSquares(func, [x0, x1], [y0, y1], side);
-    const parts = joinSegments(segments).map((path) => {
-      const pts = path.map(([x, y]) => this.c2p(x, y));
-      return polyline(pts);
-    });
+    const values = new Float64Array((side + 1) * (side + 1));
+    for (let i = 0; i <= side; i++) {
+      for (let j = 0; j <= side; j++) {
+        values[i * (side + 1) + j] = func(x0 + ((x1 - x0) * i) / side, y0 + ((y1 - y0) * j) / side);
+      }
+    }
+    const parts = engine()
+      .implicitCurves(values, side, [x0, x1], [y0, y1])
+      .map((path) => {
+        const pts = path.map(([x, y]) => this.c2p(x, y));
+        return polyline(pts);
+      });
     return styled(VGroup(parts), style);
   }
   /** The curve of `function(t)` = `[x, y]` in coordinates (Manim `plot_parametric_curve`). */
@@ -1225,78 +1232,6 @@ function isLabelDict(
   v: readonly number[] | Readonly<Record<number, string | number | Mobject>> | undefined | null,
 ): v is Readonly<Record<number, string | number | Mobject>> {
   return v != null && !Array.isArray(v);
-}
-
-/** The point between `pa` and `pb` where a linear function with values `va` and `vb` is 0. */
-function zeroCrossing(pa: Point, va: number, pb: Point, vb: number): Point {
-  return interpolate(pa, pb, va / (va - vb));
-}
-
-/** The segments where `f` is 0 on a `side` × `side` grid (marching squares). */
-function marchingSquares(
-  f: (x: number, y: number) => number,
-  [x0, x1]: readonly [number, number],
-  [y0, y1]: readonly [number, number],
-  side: number,
-): [Point, Point][] {
-  const xs = Array.from({ length: side + 1 }, (_, i) => x0 + ((x1 - x0) * i) / side);
-  const ys = Array.from({ length: side + 1 }, (_, j) => y0 + ((y1 - y0) * j) / side);
-  const v = xs.map((x) => ys.map((y) => f(x, y)));
-  const out: [Point, Point][] = [];
-  for (let i = 0; i < side; i++) {
-    for (let j = 0; j < side; j++) {
-      const corners: [Point, number][] = [
-        [[xs[i] ?? 0, ys[j] ?? 0], v[i]?.[j] ?? 0],
-        [[xs[i + 1] ?? 0, ys[j] ?? 0], v[i + 1]?.[j] ?? 0],
-        [[xs[i + 1] ?? 0, ys[j + 1] ?? 0], v[i + 1]?.[j + 1] ?? 0],
-        [[xs[i] ?? 0, ys[j + 1] ?? 0], v[i]?.[j + 1] ?? 0],
-      ];
-      const hits: Point[] = [];
-      for (let k = 0; k < 4; k++) {
-        const [pa, va] = corners[k] ?? [[0, 0], 0];
-        const [pb, vb] = corners[(k + 1) % 4] ?? [[0, 0], 0];
-        if (va < 0 !== vb < 0) hits.push(zeroCrossing(pa, va, pb, vb));
-      }
-      if (hits.length === 2) out.push([hits[0] ?? [0, 0], hits[1] ?? [0, 0]]);
-      if (hits.length === 4) out.push([hits[0] ?? [0, 0], hits[1] ?? [0, 0]], [hits[2] ?? [0, 0], hits[3] ?? [0, 0]]);
-    }
-  }
-  return out;
-}
-
-/** A key of a point, for joining segments. */
-function pointKey(p: Point): string {
-  return `${p[0].toFixed(9)},${p[1].toFixed(9)}`;
-}
-
-/** Joins segments that share ends into paths. */
-function joinSegments(segments: readonly [Point, Point][]): Point[][] {
-  const ends = new Map<string, number[]>();
-  segments.forEach(([a, b], i) => {
-    for (const p of [a, b]) ends.set(pointKey(p), [...(ends.get(pointKey(p)) ?? []), i]);
-  });
-  const used = new Set<number>();
-  const paths: Point[][] = [];
-  segments.forEach((seg, i) => {
-    if (used.has(i)) return;
-    used.add(i);
-    const path: Point[] = [seg[0], seg[1]];
-    for (const forward of [true, false]) {
-      for (;;) {
-        const end = forward ? path.at(-1) : path[0];
-        if (end == null) break;
-        const next = (ends.get(pointKey(end)) ?? []).find((k) => !used.has(k));
-        if (next == null) break;
-        used.add(next);
-        const [a, b] = segments[next] ?? [end, end];
-        const other = pointKey(a) === pointKey(end) ? b : a;
-        if (forward) path.push(other);
-        else path.unshift(other);
-      }
-    }
-    paths.push(path);
-  });
-  return paths;
 }
 
 /** The options of Axes (Manim's keyword arguments). */

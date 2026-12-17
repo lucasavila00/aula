@@ -1,7 +1,7 @@
 // Manim CE's vector fields: VectorField, ArrowVectorField and StreamLines. A vector field is a
 // function from a point to a vector. StreamLines traces agents that move with the field, and
 // its flow animation runs on an updater, as in Manim.
-import { engine } from "./run-engine.ts";
+import { engine, seededRandom } from "./run-engine.ts";
 import {
   type Animation,
   type AnimationOptions,
@@ -51,18 +51,6 @@ function shiftFunc(func: VectorFunction, shiftVector: Point): VectorFunction {
 /** Manim's `VectorField.scale_func`: the field with its points scaled by `scalar`. */
 function scaleFunc(func: VectorFunction, scalar: number): VectorFunction {
   return (p) => func(mul(p, scalar));
-}
-
-/** A small seeded generator (mulberry32), so a field looks the same in each build. */
-function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /** The settings of a field's colours. */
@@ -349,7 +337,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
   virtualTime = 3;
   #lines: Line[] = [];
   #flow: Flow | undefined | null;
-  #random = seeded(0);
+  #random = seededRandom(0);
 
   /** The lines (Manim `stream_lines`). */
   get streamLines(): Mobject[] {
@@ -504,7 +492,7 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
   s.virtualTime = virtualTime;
   const [xs, ys] = fieldRanges(xRange, yRange);
   const noise = noiseFactor ?? step(yRange) / 2;
-  const random = seeded(0);
+  const random = seededRandom(0);
   const [xMin, xMax] = [xs[0] ?? 0, (xs.at(-1) ?? 0) + step(xRange)];
   const [yMin, yMax] = [ys[0] ?? 0, (ys.at(-1) ?? 0) + step(yRange)];
   const outside = (p: Point): boolean =>
