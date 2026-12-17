@@ -22,12 +22,13 @@ import {
   type EngineClient,
   fault,
   Lazy,
-  loadTex,
   type MediaSource,
   type Diagnostic,
   estimateNarration,
   paragraphTexts,
   type EngineCapability,
+  type TexCapability,
+  type TexSource,
 } from "aula-engine";
 import {
   entryVideos,
@@ -96,6 +97,8 @@ export interface BuildHostEnv {
   now: () => number;
   /** The engine of this worker (`getEngine` of `EngineCapability`). */
   getEngine: () => Promise<EngineClient>;
+  /** MathJax of this worker (`tex` of `TexCapability`). */
+  tex: TexSource;
 }
 
 /** The files that the engine reads of `files` (the clips of the `embed` items, the pictures of
@@ -133,13 +136,16 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
    * the engine: it does not take the bandwidth of the engine's wasm (#626). */
   const words = async (): Promise<EngineClient> => {
     const engine = await env.getEngine();
-    await loadTex();
+    if ("async" in env.tex) await env.tex.async();
     return engine;
   };
   // The engine, then MathJax, load at once: a thumbnail waits for them, and for nothing else.
   void words();
-  /** The engine as a capability: the code of the videos runs in a `videoRun` of it. */
-  const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: env.getEngine });
+  /** The engine and MathJax as capabilities: the code of the videos runs in a `videoRun` of them. */
+  const engineCapabilities = Capabilities.create<EngineCapability | TexCapability>({
+    getEngine: env.getEngine,
+    tex: env.tex,
+  });
   /** The player's setting of the voice now: a `voices` message changes it, and the build loads
    * again, so each video is resolved for the voice that speaks it (#1461). */
   let voices = env.voices;
@@ -370,8 +376,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     };
   };
   const built = localVideos(
-    Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<
+      EngineCapability | MusicCapability | NowCapability | TexCapability | VoiceCapability | WorkspaceCapability
+    >({
       getEngine: env.getEngine,
+      tex: env.tex,
       musicStems: env.musicStems,
       now: env.now,
       voice: portNarrator(env.narrator, env.workers),

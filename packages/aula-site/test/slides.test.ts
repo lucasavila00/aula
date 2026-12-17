@@ -2,8 +2,10 @@
 // and its text scene (the words, with no shadow, centred and sized to the band's inner box;
 // the sampler moves them into the band, #1311), at the one size of its video (#1349).
 
+import { readFile } from "node:fs/promises";
 import { m, videoRun } from "@beff/aula";
-import { loadSampler, OP, sceneInfo, type FrameCommands } from "aula-engine";
+import { OP, sceneInfo, type FrameCommands } from "aula-engine";
+import { compileSampler } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import {
@@ -75,7 +77,7 @@ function fillBounds(frame: FrameCommands, info: ReturnType<typeof sceneInfo>) {
 async function inkBounds(text: string, layout: { fontSize: number; chars: number }) {
   const scene = slideTextScene(text, m.theme, layout.fontSize, layout.chars);
   const info = sceneInfo(scene);
-  const module = await loadSampler();
+  const module = await compileSampler((url) => readFile(url));
   using sampler = module.load(scene);
   return fillBounds(sampler.frame(0, 0), info).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
 }
@@ -114,7 +116,7 @@ test("the text scene of a slide has the words and no shadow (#1262, #1311)", asy
   expect(ink.length).toBeGreaterThan(0);
   const scene = slideTextScene(text, m.theme, layout.fontSize, layout.chars);
   const info = sceneInfo(scene);
-  const module = await loadSampler();
+  const module = await compileSampler((url) => readFile(url));
   using sampler = module.load(scene);
   const fills = fillBounds(sampler.frame(0, 0), info);
   expect(fills.some((f) => f.rgb[0] === 0 && f.rgb[1] === 0 && f.rgb[2] === 0)).toBe(false);

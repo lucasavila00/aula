@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { narrators } from "aula-voice/node";
-import { Lazy, Problems, type EngineCapability } from "aula-engine";
+import { Lazy, Problems, type EngineCapability, type TexCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
@@ -40,9 +40,10 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     log: silentLog,

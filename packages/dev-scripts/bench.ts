@@ -31,7 +31,6 @@ import {
   renderDiagnostic,
   type ScriptCue,
 } from "aula-engine";
-import { lazyTex } from "aula-engine/node";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { declaredRoot, writtenBundle } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
@@ -210,7 +209,6 @@ async function sceneBuild(
     esbuild,
     recommendedVoice,
   );
-  lazyTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
   const [video] = loaded.right.videos;

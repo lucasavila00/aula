@@ -30,7 +30,7 @@ const entries = {
   index: join(PACKAGE, "src/index.ts"),
   node: join(PACKAGE, "src/node.ts"),
   // MathJax, at a fixed name next to the entries: Node loads it with `require` at the first
-  // formula (`lazyTex` of aula-engine). It is not an entry of the package.
+  // formula (`requireTex` of aula-engine). It is not an entry of the package.
   "tex-mathjax": join(ENGINE, "src/tex-mathjax.ts"),
 };
 

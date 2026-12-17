@@ -1,9 +1,10 @@
 // The engine of a run. The constructors of the authoring API are sync (ADR 08), so they cannot
 // await `getEngine()`: they read the engine of the open run here, as React's hooks read the
-// dispatcher of the renderer. The run also holds the state of `randomColor`, so each run starts it
-// from its seed. Only `videoRun` opens a run, and no other package sees this value.
+// dispatcher of the renderer. The first formula calls the `tex` of the run here too, and the run
+// holds the state of `randomColor`, so each run starts it from its seed. Only `videoRun` opens a
+// run, and no other package sees this value.
 import type { Capabilities } from "@beff/diy";
-import { type EngineClient, fault, type EngineCapability } from "aula-engine";
+import { type EngineClient, fault, type EngineCapability, type TexCapability, type TexClient } from "aula-engine";
 
 /** A seeded generator of numbers from 0 to 1: mulberry32. */
 export function seededRandom(seed: number): () => number {
@@ -17,26 +18,31 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
-/** The open run: its engine, how many `videoRun` calls hold it, and the numbers of `randomColor`
- * (seed 0). */
+/** The open run: its engine, its MathJax, how many `videoRun` calls hold it, and the numbers of
+ * `randomColor` (seed 0). */
 interface OpenRun {
-  readonly client: EngineClient;
+  readonly engine: EngineClient;
+  readonly tex: () => TexClient;
   open: number;
   readonly random: () => number;
 }
 
 let run: OpenRun | undefined | null;
 
-/** Opens an aula run on the engine of `capabilities`: the authoring API (`m.*`) and the run
- * functions (`readChapter`, `checkChapter`, `renderChapter`, …) work only while it is open.
- * Close it with `await using run = await videoRun(capabilities)`. A run inside a run of the
+const OUTSIDE_HINT =
+  "open a run first: await using run = await videoRun(capabilities); a test takes nodeEngine() of @beff/aula/node";
+
+/** Opens an aula run on the engine and the MathJax of `capabilities` (it awaits an `async`
+ * MathJax before it opens): the authoring API (`m.*`) and the run functions (`readChapter`,
+ * `checkChapter`, `renderChapter`, …) work only while it is open. Close it with `await using run = await videoRun(capabilities)`. A run inside a run of the
  * same engine is permitted; a run of another engine while one is open is a fault. */
-export async function videoRun(capabilities: Capabilities<EngineCapability>): Promise<AsyncDisposable> {
+export async function videoRun(capabilities: Capabilities<EngineCapability | TexCapability>): Promise<AsyncDisposable> {
   const given = await capabilities.getEngine();
-  if (run != null && run.client !== given) {
+  if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
-  run ??= { client: given, open: 0, random: seededRandom(0) };
+  const tex = "sync" in capabilities.tex ? capabilities.tex.sync : constant(await capabilities.tex.async());
+  run ??= { engine: given, tex, open: 0, random: seededRandom(0) };
   const opened = run;
   opened.open += 1;
   let closed = false;
@@ -52,19 +58,19 @@ export async function videoRun(capabilities: Capabilities<EngineCapability>): Pr
   };
 }
 
+const constant =
+  <T>(value: T): (() => T) =>
+  () =>
+    value;
+
 /** The open run. */
-function openRun(): OpenRun {
-  return (
-    run ??
-    fault(
-      "the authoring API (m.*) ran outside an aula run",
-      "open a run first: await using run = await videoRun(capabilities); a test takes nodeEngine() of @beff/aula/node",
-    )
-  );
-}
+const openRun = (): OpenRun => run ?? fault("the authoring API (m.*) ran outside an aula run", OUTSIDE_HINT);
 
 /** The engine client of the open run. */
-export const runEngine = (): EngineClient => openRun().client;
+export const runEngine = (): EngineClient => openRun().engine;
+
+/** The MathJax client of the open run: the first call may load MathJax. */
+export const runTex = (): TexClient => openRun().tex();
 
 /** The functions of the engine of the open run. */
 export const engine = (): EngineClient["engine"] => runEngine().engine;

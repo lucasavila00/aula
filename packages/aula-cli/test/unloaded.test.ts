@@ -14,7 +14,7 @@ import { expect, test } from "vitest";
 
 import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability, TexCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
@@ -28,9 +28,10 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -106,8 +107,10 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     | LogCapability
     | NarratorCapability
     | PoolCapability
+    | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     env: { variables: {}, temp: work, parallelism: 2 },
     fs: testFs,
@@ -128,9 +131,10 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const timelineOut: string[] = [];
   const timelineTimed: string[] = [];
   const timelineCaps = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator(timelineTimed)),
@@ -146,9 +150,10 @@ test("timeline of the whole video prints the chapter that does not load with its
   await using run = await videoRun(nodeEngine());
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),
@@ -226,8 +231,10 @@ test("parallel previews of separate chapters on one project succeed while a thir
       | LogCapability
       | NarratorCapability
       | PoolCapability
+      | TexCapability
     >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: stillClock,
       env: { variables: {}, temp: work, parallelism: 2 },
       fs: testFs,
@@ -281,9 +288,10 @@ test("check of a chapter by number does not call the timeline of another chapter
   );
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),
@@ -315,9 +323,10 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
   );
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),

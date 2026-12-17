@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability, TexCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { type Narrators, oneNarrator, type TextCue, type Timing } from "aula-voice";
 import { keepingCueTimes, keptCueTimes, timeEachCue } from "aula-voice/node";
@@ -28,8 +28,9 @@ const CHAPTERS = ["1", "2", "3", "4"];
 // are longer.
 const sound = fakeNarrator(300);
 const prediction = fakeNarrator(400);
-const files = Capabilities.create<EngineCapability | FsCapability>({
+const files = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
   getEngine: nodeEngine().getEngine,
+  tex: nodeEngine().tex,
   fs: testFs,
 });
 
@@ -62,8 +63,9 @@ async function timelineIn(folder: string): Promise<{ text: string; timed: string
   const timed: string[] = [];
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<EngineCapability | ClockCapability | LogCapability | NarratorCapability>({
+    Capabilities.create<EngineCapability | ClockCapability | LogCapability | NarratorCapability | TexCapability>({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: stillClock,
       log: collectingLog(out, null),
       narrator: narrators(folder, [], timed),

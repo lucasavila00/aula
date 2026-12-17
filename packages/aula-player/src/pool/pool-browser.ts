@@ -23,7 +23,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Narrators } from "aula-voice";
-import { Lazy, type EngineCapability } from "aula-engine";
+import { Lazy, type EngineCapability, type SamplerCapability, type TexCapability } from "aula-engine";
 import { createPool, poolSize, type Pool, type WorkerMessage } from "aula-project";
 
 import type { FromWorker, ToWorker } from "./messages.ts";
@@ -35,8 +35,11 @@ export type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
 /** aula-voice's weight file of the page, made one time on the first call: the pool's `weights`
  * share and the app's move to a video read it (src/narrator/voice-weights.ts). */
 export type VoiceWeightsCapability = Capability<"getVoiceWeights", () => Promise<Uint8Array<ArrayBuffer>>>;
-/** What a task of the player may use: the engine and the narrator of its worker. It has no pool. */
-export type BrowserTaskCapabilities = Capabilities<EngineCapability | NarratorCapability>;
+/** What a task of the player may use: the engine, MathJax, the sampler and the narrator of its
+ * worker. It has no pool. */
+export type BrowserTaskCapabilities = Capabilities<
+  EngineCapability | NarratorCapability | SamplerCapability | TexCapability
+>;
 
 /** True in a worker of the pool (`markWorker`): `run` throws `task-in-task`. */
 let inWorker = false;

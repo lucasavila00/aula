@@ -23,6 +23,7 @@ import {
   narrationScript,
   type ScriptCue,
   type EngineCapability,
+  type TexCapability,
   type EngineModulesCapability,
   Lazy,
   type LazyScope,
@@ -55,8 +56,9 @@ const engine = await nodeEngine().getEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
 
-const files = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
+const files = Capabilities.create<EngineCapability | FsCapability | LogCapability | TexCapability>({
   getEngine: nodeEngine().getEngine,
+  tex: nodeEngine().tex,
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
 });

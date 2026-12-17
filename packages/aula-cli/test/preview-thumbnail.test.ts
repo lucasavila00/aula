@@ -17,7 +17,7 @@ import { stillClock } from "./fixtures/clock.ts";
 import { testFs } from "./fixtures/capabilities.ts";
 import { preview } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability, TexCapability } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -42,6 +42,7 @@ const video = (thumbnail: AulaThumbnail) =>
 function capabilitiesOf(temp: string, lines: string[]) {
   return Capabilities.create<
     | EngineCapability
+    | TexCapability
     | ClockCapability
     | EnvCapability
     | FsCapability
@@ -50,6 +51,7 @@ function capabilitiesOf(temp: string, lines: string[]) {
     | PoolCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,

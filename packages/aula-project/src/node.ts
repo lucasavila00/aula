@@ -40,8 +40,8 @@ import {
   Problems,
   wrongArgument,
   type EngineCapability,
+  type TexCapability,
 } from "aula-engine";
-import { lazyTex } from "aula-engine/node";
 import { printErrors } from "@beff/client";
 import { type BundleFile, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
 import { Parsers } from "./parsers.ts";
@@ -298,7 +298,6 @@ export async function loadEntry(
   if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");
   const engine = await capabilities.getEngine();
   await initText(engine, declared.language);
-  lazyTex();
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") throw loaded.left;
   const exported: unknown = propertyOf(loaded.right, "default");
@@ -330,7 +329,7 @@ export async function loadEntry(
  * voice that it recommends, with no `--notice`, with its chapters (`resolveChapters`): the video
  * `video` (an id) of its series, or its one video. */
 export async function loadVideo(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | TexCapability>,
   load: LoadModule,
   root: string,
   folder: string,
@@ -353,7 +352,7 @@ export async function loadVideo(
 /** The video `video` (an id) of the entry of `loaded`, or its one video, resolved in an aula run
  * for the voice that it recommends, with no `--notice`. */
 async function pickedVideo(
-  capabilities: Capabilities<EngineCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability>,
   loaded: LoadedEntry,
   video: string | null | undefined,
 ): Promise<LazyVideo | null | undefined> {

@@ -4,7 +4,7 @@
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
-import { initG2p, type EngineCapability } from "aula-engine";
+import { initG2p, type EngineCapability, type TexCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
 
@@ -36,8 +36,11 @@ const never = () => Promise.reject(new Error("the narrator got a text"));
 
 /** Capabilities whose narrator fails, with the output in `out`. */
 function capabilities(out: string[]) {
-  return Capabilities.create<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  return Capabilities.create<
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
+  >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),

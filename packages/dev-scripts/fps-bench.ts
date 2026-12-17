@@ -29,7 +29,6 @@ import { Capabilities } from "@beff/diy";
 import { chromium } from "@playwright/test";
 
 import { Lazy, sceneLayers, type Diagnostic, type Narration, renderDiagnostic } from "aula-engine";
-import { lazyTex } from "aula-engine/node";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
@@ -126,7 +125,6 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
     recommendedVoice,
   );
   await esbuild.stop();
-  lazyTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const [video] = loaded.right.videos;
   if (video == null) throw new Error(`${folder} has no video`);

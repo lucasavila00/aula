@@ -59,6 +59,7 @@ import {
   videoMarkdown,
   wrongArgument,
   type EngineCapability,
+  type TexCapability,
 } from "aula-engine";
 import { type NarrationLanguage, videoRun, type Voice } from "@beff/aula";
 import { hasTagger, HOSTS_ID, type PinnedFile, SITE_ASSETS, TAGGER_HOSTS } from "aula-voice";
@@ -329,7 +330,7 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
 
 /** The diagnostics of the scripts of `projects` that do not read, in an aula run. */
 async function scriptProblems(
-  capabilities: Capabilities<EngineCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability>,
   projects: readonly LocalVideo[],
 ): Promise<Diagnostic[]> {
   await using run = await videoRun(capabilities);
@@ -371,7 +372,7 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
  * (`bundle-<id>.json`), the media files and, with `copyAssets`, the hosted files. With
  * diagnostics, the site has only the page and the bundle, which carries them. */
 export async function siteFiles(
-  capabilities: Capabilities<EngineCapability | FsCapability | HostedFilesCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | HostedFilesCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteFilesOptions,
@@ -579,7 +580,7 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
  * stderr, and the result is false. */
 export async function site(
-  capabilities: Capabilities<EngineCapability | FsCapability | HostedFilesCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
   const { folder, out, base, includeDrafts: includeDraftsValue = false, copyAssets: copyAssetsValue = false } = options;

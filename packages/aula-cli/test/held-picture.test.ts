@@ -3,7 +3,7 @@
 // not an estimate from the written words.
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability, TexCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
@@ -42,9 +42,10 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
 
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, null),
