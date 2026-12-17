@@ -4,7 +4,14 @@
 // map of its bundle.
 
 import type { Capabilities } from "@beff/diy";
-import { type EngineClient, once, type RunStorageCapability, stackFrames, type StackFrame } from "aula-engine";
+import {
+  type AssetsCapability,
+  getEngineMemoized,
+  once,
+  type RunStorageCapability,
+  stackFrames,
+  type StackFrame,
+} from "aula-engine";
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 
 /** Where a place of a script is in the original files. */
@@ -44,15 +51,22 @@ function newSourceMaps(): SourceMaps {
 /** The frames of an error, from its stack of V8 (`at f (url:1:2)`), SpiderMonkey or
  * JavaScriptCore (`f@url:1:2`), each at the original place that `placeOf` gives (a bundle's
  * source map: `SourceMaps.original`). */
-export const bundleFrames =
-  (engine: EngineClient, placeOf: Original) =>
-  (error: Error): StackFrame[] =>
+export async function bundleFrames(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  placeOf: Original,
+): Promise<(error: Error) => StackFrame[]> {
+  const engine = await getEngineMemoized(capabilities);
+  return (error) =>
     stackFrames(engine, error).map((frame) => {
       const place = placeOf(frame.file, frame.line, frame.col);
       return { function: frame.function, file: place.file, line: place.line, col: place.column };
     });
+}
 
 /** The frames of an error in a worker of the browser, each at its place in its script, as the
  * browser gives it: no frame is mapped through a source map. */
-export const plainFrames = (engine: EngineClient): ((error: Error) => StackFrame[]) =>
-  bundleFrames(engine, (file, line, column) => ({ file, line, column }));
+export function plainFrames(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+): Promise<(error: Error) => StackFrame[]> {
+  return bundleFrames(capabilities, (file, line, column) => ({ file, line, column }));
+}

@@ -48,7 +48,7 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
       maps.add(at, map, SOURCE_PREFIX);
     },
   );
-  const host = workspaceHost(bundleFrames(engine, maps.original));
+  const host = workspaceHost(await bundleFrames(engineCapabilities, maps.original));
   const loaded = await loadBuiltVideos(engineCapabilities, bundle, host, modules, recommendedVoice);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(engine, one, host)));

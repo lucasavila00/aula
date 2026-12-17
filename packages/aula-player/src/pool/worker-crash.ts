@@ -3,24 +3,28 @@
 // causes. The worker makes its engine for it when no task has made it yet. When the engine
 // cannot load (that is often the crash itself), the crash has the stack as the browser wrote it.
 
+import type { Capabilities } from "@beff/diy";
 import { attempt } from "aula-project";
-import { diagnosticOf, type EngineClient, type Host } from "aula-engine";
+import {
+  type AssetsCapability,
+  diagnosticOf,
+  getEngineMemoized,
+  type Host,
+  type RunStorageCapability,
+} from "aula-engine";
 import { plainFrames } from "aula-video";
 
 import { type Crash, crashOf, diagnosticCrash } from "../crash.ts";
 
-/** The host of the worker's scripts: each frame named by its URL. */
-const hostOf = (engine: EngineClient): Host => ({
-  frames: plainFrames(engine),
-  name: (file) => file,
-  exists: () => true,
-});
-
 /** The crash of `error`, an error that no code of the worker handled, with the engine of the
- * worker (`getEngine`). */
-export async function workerCrash(getEngine: () => Promise<EngineClient>, error: unknown): Promise<Crash> {
-  const loaded = await attempt(getEngine());
+ * worker. */
+export async function workerCrash(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  error: unknown,
+): Promise<Crash> {
+  const loaded = await attempt(getEngineMemoized(capabilities));
   if (loaded._tag === "Left") return crashOf(error, null);
-  const engine = loaded.right;
-  return diagnosticCrash(diagnosticOf(engine, error, "", hostOf(engine)));
+  // The host of the worker's scripts: each frame named by its URL.
+  const host: Host = { frames: await plainFrames(capabilities), name: (file) => file, exists: () => true };
+  return diagnosticCrash(diagnosticOf(loaded.right, error, "", host));
 }

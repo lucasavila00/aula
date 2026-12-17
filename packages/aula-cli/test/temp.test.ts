@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
-import { fakePool, poolRun, renderReply } from "./fixtures/test-pool.ts";
+import { fakeThreads, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
 import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
@@ -95,11 +95,9 @@ test("a preview that a render error stops removes its work folder", async () => 
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
     }),
-    ...poolRun(
-      fakePool((request) =>
-        request.name === "pictures" ? { kind: "fail", message: "the renderer stopped" } : renderReply(request),
-      ).pool,
-    ),
+    ...fakeThreads((request) =>
+      request.name === "pictures" ? { kind: "fail", message: "the renderer stopped" } : renderReply(request),
+    ).run,
   });
   await expect(preview(capabilities, ROOT, ROOT, project, out.path, [], false)).rejects.toThrow("the renderer stopped");
   expect(await fs.readdir(temp.path)).toEqual([]);

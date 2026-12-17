@@ -51,7 +51,7 @@ export interface Bundler {
 /** One output file of a bundle: its path from the folder of the bundle, its code (its
  * `sourceMappingURL` names its map, `<path>.map`) and its source map, whose source names are
  * `SOURCE_PREFIX` and a path from the root. */
-export interface BundleFile {
+export interface BundleOutput {
   path: string;
   code: string;
   map: string;
@@ -63,7 +63,7 @@ export interface BundleFile {
 export interface Bundle {
   /** The path of the entry file in `files`. */
   entry: string;
-  files: BundleFile[];
+  files: BundleOutput[];
   /** The metafile of esbuild: `loadedInputs`, `lazyOutputs` and `importersOf` read it. */
   metafile: Metafile;
   inputs: string[];

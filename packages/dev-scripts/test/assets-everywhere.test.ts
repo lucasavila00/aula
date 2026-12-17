@@ -142,7 +142,7 @@ test(
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };
-    const web = workspaceHost(plainFrames(engine), media);
+    const web = workspaceHost(await plainFrames(tested), media);
     const loaded = await loadBuiltVideos(
       engineCapabilities,
       bundled.right.bundle,
