@@ -9,16 +9,18 @@ import { type RunStorageCapability, once } from "aula-engine";
 
 import { load, resolve } from "./aula-resolve-hook.ts";
 
-/** The `loadUserModule` capability of an entry: its first import registers the hooks of this
- * thread, a lazy of `capabilities.runStorage`; the close of the scope takes them away. */
-export function loadUserModule(capabilities: Capabilities<RunStorageCapability>): (url: string) => Promise<unknown> {
-  const hooks = (): Disposable =>
-    once(capabilities, "user-module-hooks", () => {
-      const registered = registerHooks({ resolve, load });
-      return { [Symbol.dispose]: () => registered.deregister() };
-    });
-  return (url) => {
-    hooks();
-    return import(url);
-  };
+/** Imports the user's module at `url` (the `loadUserModule` capability of an entry): the first
+ * import registers the hooks of this thread, kept in `capabilities.runStorage`; its close takes them
+ * away. */
+export function importUserModule(capabilities: Capabilities<RunStorageCapability>, url: string): Promise<unknown> {
+  getUserModuleHooksMemoized(capabilities);
+  return import(url);
+}
+
+/** The module hooks of this thread, registered on the first call. */
+function getUserModuleHooksMemoized(capabilities: Capabilities<RunStorageCapability>): Disposable {
+  return once(capabilities, "user-module-hooks", () => {
+    const registered = registerHooks({ resolve, load });
+    return { [Symbol.dispose]: () => registered.deregister() };
+  });
 }

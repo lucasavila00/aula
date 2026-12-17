@@ -30,7 +30,6 @@ export {
 export type {
   ParentMessage,
   Pool,
-  PoolCapability,
   RunOptions,
   TaskRef,
   TaskRequest,
@@ -41,7 +40,7 @@ export type {
 export { readyEnd, readyParts } from "./ready.ts";
 export type { ReadyChapter, Span } from "./ready.ts";
 export { DroppedCue, NOT_LISTED_CODE, localVideos } from "./videos.ts";
-export type { ListedWorkspace, WorkspaceCapability } from "./videos.ts";
+export type { ListedWorkspace, LoadProjects } from "./videos.ts";
 export {
   declaredEntryTree,
   entryVideos,

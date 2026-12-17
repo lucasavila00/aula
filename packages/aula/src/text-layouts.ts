@@ -85,91 +85,16 @@ export function Paragraph(
   return p;
 }
 
-const ENTITIES: Readonly<Record<string, string>> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
-
-/** The tags that MarkupText takes. */
-const TAGS = new Set(["b", "i", "span", "gradient"]);
-
-interface Markup {
-  text: string;
-  t2c: [string, Color][];
-  t2w: [string, string][];
-  t2s: [string, string][];
-  t2g: [string, Color[]][];
-}
-
-function markupColor(value: string): Color {
-  if (/^#[0-9a-fA-F]{6}$/.test(value)) return value.toUpperCase();
-  if (/^#[0-9a-fA-F]{3}$/.test(value)) {
-    return `#${Array.from(value.slice(1))
-      .map((c) => c + c)
-      .join("")}`.toUpperCase();
-  }
-  return wrong("MarkupText", `the colour ${JSON.stringify(value)} is not a hex colour`, "write it as #RRGGBB");
-}
-
-/** The plain text of Pango markup, with the keys of its tags as slices `"[start:end]"`. */
-function parseMarkup(markup: string): Markup {
-  const out: Markup = { text: "", t2c: [], t2w: [], t2s: [], t2g: [] };
-  let length = 0;
-  const open: { tag: string; attrs: Record<string, string>; start: number; slot: number }[] = [];
-  const slots: (() => void)[] = [];
-  const token = /<(\/?)([a-zA-Z]+)([^>]*)>|&(\w+);|[^<&]+|[<&]/g;
-  for (const m of markup.matchAll(token)) {
-    const [whole, close, tag, attrText, entity] = m;
-    if (tag != null) {
-      const name = tag.toLowerCase();
-      if (!TAGS.has(name)) {
-        wrong("MarkupText", `the tag <${name}> is not available`, "use <b>, <i>, <span> or <gradient>");
-      }
-      if (close === "/") {
-        const top = open.pop();
-        if (top?.tag !== name) wrong("MarkupText", `</${name}> closes no open <${name}>`);
-        const key = `[${String(top.start)}:${String(length)}]`;
-        const { attrs } = top;
-        slots[top.slot] = (): void => {
-          if (name === "b") out.t2w.push([key, "BOLD"]);
-          if (name === "i") out.t2s.push([key, "ITALIC"]);
-          if (name === "gradient") out.t2g.push([key, [markupColor(attrs.from ?? ""), markupColor(attrs.to ?? "")]]);
-          if (name === "span") {
-            const color = attrs.foreground ?? attrs.fgcolor ?? attrs.color;
-            if (color != null) out.t2c.push([key, markupColor(color)]);
-            const weight = attrs.weight ?? attrs.font_weight;
-            if (weight != null) out.t2w.push([key, weight.toUpperCase()]);
-            const style = attrs.style ?? attrs.font_style;
-            if (style != null) out.t2s.push([key, style.toUpperCase()]);
-          }
-        };
-      } else {
-        const attrs: Record<string, string> = {};
-        for (const a of (attrText ?? "").matchAll(/(\w+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-          attrs[a[1] ?? ""] = a[2] ?? a[3] ?? "";
-        }
-        open.push({ tag: name, attrs, start: length, slot: slots.length });
-        slots.push(() => undefined);
-      }
-      continue;
-    }
-    const chunk = entity == null ? whole : (ENTITIES[entity] ?? wrong("MarkupText", `unknown entity &${entity};`));
-    out.text += chunk;
-    length += Array.from(chunk).length;
-  }
-  const unclosed = open.at(-1);
-  if (unclosed != null) wrong("MarkupText", `<${unclosed.tag}> is not closed`);
-  for (const f of slots) f();
-  return out;
-}
-
 /** Text with Pango markup (Manim `MarkupText`): `<b>`, `<i>`, `<span foreground="#…" weight="…"
  * style="…">` and Manim's `<gradient from="#…" to="#…">`. Its options are those of `Text`. */
 export function MarkupText(text: string, opts: TextOptions = {}): Mobject {
-  const m = parseMarkup(text);
+  const m = engine().markup(text);
   return Text(m.text, {
     ...opts,
-    t2c: Object.fromEntries(m.t2c),
-    t2w: Object.fromEntries(m.t2w),
-    t2s: Object.fromEntries(m.t2s),
-    t2g: Object.fromEntries(m.t2g),
+    t2c: Object.fromEntries(m.colors),
+    t2w: Object.fromEntries(m.weights),
+    t2s: Object.fromEntries(m.slants),
+    t2g: Object.fromEntries(m.gradients),
   });
 }
 

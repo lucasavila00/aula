@@ -41,8 +41,8 @@
 // - A worker that stops during a task fails that task. A worker that stops before it is ready
 //   fails the pool: each task that waits fails with the reason and the last lines of its stderr,
 //   and the pool starts no more workers.
-// - A task never waits for another task: only the main process has a `Pool` (`PoolCapability`), a
-//   task function gets no pool in its capabilities, and `run` in a worker throws `task-in-task`.
+// - A task never waits for another task: only the main process has a `Pool` (`pool` of the
+//   entry), a task function cannot make one from its capabilities, and `run` in a worker throws `task-in-task`.
 //
 // The state of each worker (#807): one state, and one pure function that changes it.
 // `next(state, event)` gives the new state of one worker. It is the only place that changes it.
@@ -56,7 +56,6 @@
 //   `close` (the pool closes or fails, or a caller stopped its task).
 // - `dead`: the worker ended. `reason` says why.
 
-import type { Capability } from "@beff/diy";
 import { AulaError, type Either } from "aula-engine";
 
 import { NOW, workersNeeded } from "./schedule.ts";
@@ -91,7 +90,7 @@ export interface RunOptions {
   affinity?: string | null | undefined;
 }
 
-/** The pool of a process. Only the main process has one (`PoolCapability`).
+/** The pool of a process. Only the main process has one.
  * `[Symbol.asyncDispose]` is `close`: `await using` closes the pool at the end of the scope, also
  * after an error. */
 export interface Pool extends AsyncDisposable {
@@ -107,9 +106,6 @@ export interface Pool extends AsyncDisposable {
    * every worker ended. */
   close(): Promise<void>;
 }
-
-/** The pool, for the code of the main process. A task function never gets it. */
-export type PoolCapability = Capability<"pool", Pool>;
 
 /** The error of the pool itself: a worker that did not start, or a closed pool. A task that fails
  * on its own rejects with a plain `Error`. */

@@ -1,11 +1,10 @@
-import type { LogCapability } from "aula-engine/capability";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import type { PoolCapability } from "aula-project";
 import { expect, test } from "vitest";
 
 import {
@@ -34,8 +33,10 @@ import type { ThemePart } from "@beff/aula";
 import { render } from "../src/generated/aula-render.js";
 import type { FsCapability } from "aula-voice/node";
 import { decodePng } from "./png.ts";
-import { testFs, lineLog } from "./fixtures/capabilities.ts";
-import { testPool } from "./fixtures/test-pool.ts";
+import { testFs, lineLog, silentLog } from "./fixtures/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import { poolRun, testPool } from "./fixtures/test-pool.ts";
+import { stillClock } from "./fixtures/clock.ts";
 import { renderPictures } from "../src/render.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
@@ -204,7 +205,15 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   await fs.writeFile(scene, drawn.value.scene);
   const { stills } = drawn.value.timeline;
   const pages = engine.engine.previewPlan(drawn.value.timeline, undefined);
-  const pool = Capabilities.create<PoolCapability>({ pool: testPool(2, () => undefined) });
+  const pool = Capabilities.create<
+    AssetsCapability | ClockCapability | EnvCapability | LogCapability | RunStorageCapability | ThreadCapability
+  >({
+    ...tested,
+    ...poolRun(testPool(2, () => undefined)),
+    clock: stillClock,
+    env: { variables: {}, temp: os.tmpdir(), cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
+    log: silentLog,
+  });
   for (const page of pages) {
     await renderPictures(pool, { scene, out, page, guides: true, noticeBand: 0 });
   }

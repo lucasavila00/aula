@@ -17,7 +17,7 @@ import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
 import { type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
-import type { FreeMemoryCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 import { waitForPage } from "../test.ts";
@@ -78,7 +78,7 @@ const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser
 /** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
 async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> {
   const capabilities = Capabilities.create<
-    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
+    AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >({
     runStorage: memoryStorage(),
     assets: {
@@ -87,7 +87,7 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
     },
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
-    freeMemory: () => Number.POSITIVE_INFINITY,
+    env: { variables: {}, temp: "", cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     clock: {
       now: () => 0,
       wall: () => 0,

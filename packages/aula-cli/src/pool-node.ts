@@ -10,11 +10,11 @@
 import { type Worker, type WorkerOptions, workerData } from "node:worker_threads";
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, getEngineModulesMemoized, type RunStorageCapability } from "aula-engine";
+import { type AssetsCapability, getEngineModulesMemoized, once, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
-import { attempt, createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "aula-project";
+import { attempt, createPool, type Pool, poolSize, type TaskRef, taskRef, type WorkerMessage } from "aula-project";
 
-import type { FreeMemoryCapability, TaskCapabilities, ThreadCapability } from "./capabilities.ts";
+import type { EnvCapability, TaskCapabilities, ThreadCapability } from "./capabilities.ts";
 
 /** The worker entry (source in a checkout, compiled file in the npm package). */
 export const POOL_WORKER = new URL(
@@ -73,14 +73,32 @@ interface PoolWorkerData {
   readonly [POOL_WORKER_MARK]?: boolean | null | undefined;
 }
 
+/** What the Node pool uses: aula's files (the engine of each worker), the values of the run, the
+ * log, the threads, the clock (the wait for memory), and the cores and the free memory. */
+type PoolCapabilities = Capabilities<
+  AssetsCapability | ClockCapability | EnvCapability | LogCapability | RunStorageCapability | ThreadCapability
+>;
+
+/** The key of the pool in `runStorage`. */
+export const POOL_KEY = "pool";
+
+/** The worker pool of this run (`nodePool` of `POOL_WORKER`): one worker for each core that this
+ * process may use, and not more than the free memory holds when it is made (`poolSize`), started by
+ * need, each one only when the free memory holds it now. The cues of the narration and the
+ * chapters of a render are its tasks. The run's `runStorage` closes it, also after an error. */
+export function getPoolMemoized(capabilities: PoolCapabilities): Pool {
+  return once(capabilities, POOL_KEY, () => {
+    const { cores } = capabilities.env;
+    return nodePool(capabilities, poolSize(cores, capabilities.env.freeMemory(), WORKER_MEMORY), POOL_WORKER, cores);
+  });
+}
+
 /** The pool of this process: at most `size` worker threads (`poolSize` in the CLI), each one only
  * when the free memory holds it now (`memoryHolds` of the pool). In a worker thread, its `run` throws
  * `task-in-task`. `entry` is the worker entry (a test passes its own). With `cores` (the count `size`
  * was sized from), the first worker that starts writes one line to `log.err` with both numbers. */
 export function nodePool(
-  capabilities: Capabilities<
-    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
-  >,
+  capabilities: PoolCapabilities,
   size: number,
   entry: URL,
   cores?: number | null | undefined,
@@ -150,7 +168,7 @@ export function nodePool(
       inWorker: data?.[POOL_WORKER_MARK] === true,
       log: (line) => capabilities.log.err(line),
       memory: {
-        free: () => capabilities.freeMemory(),
+        free: () => capabilities.env.freeMemory(),
         worker: WORKER_MEMORY,
         after: (seconds, then) => capabilities.clock.after(seconds, then),
       },

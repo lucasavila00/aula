@@ -46,45 +46,6 @@ const BRACE_PATH =
 /** The width of the outline with no straight parts (Manim's `default_min_width`). */
 const MIN_WIDTH = 0.90552;
 
-/** The control points of a relative SVG path with `m`, `c`, `h`, `v` and `z`, four for each
- * curve, with y up (the SVG's y is down). */
-function svgPoints(d: string): Point[] {
-  const tokens = d.match(/[mchvz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? [];
-  const out: Point[] = [];
-  let pen: Point = [0, 0];
-  let start: Point = [0, 0];
-  let command = "";
-  let i = 0;
-  const num = (): number => Number(tokens[i++]);
-  const line = (to: Point): void => {
-    out.push(pen, add(pen, mul(sub(to, pen), 1 / 3)), add(pen, mul(sub(to, pen), 2 / 3)), to);
-    pen = to;
-  };
-  while (i < tokens.length) {
-    const t = tokens[i] ?? "";
-    if (/[mchvz]/.test(t)) {
-      command = t;
-      i++;
-      if (command === "z") {
-        if (norm(sub(pen, start)) > 1e-9) line(start);
-        continue;
-      }
-    }
-    if (command === "m") {
-      pen = add(pen, [num(), num()]);
-      start = pen;
-      command = "l";
-    } else if (command === "c") {
-      const [a, b, c] = [add(pen, [num(), num()]), add(pen, [num(), num()]), add(pen, [num(), num()])];
-      out.push(pen, a, b, c);
-      pen = c;
-    } else if (command === "h") line(add(pen, [num(), 0]));
-    else if (command === "v") line(add(pen, [0, num()]));
-    else i++;
-  }
-  return out.map(([x, y]) => [x, -y]);
-}
-
 /** The options of `putAtTip`, `getText` and `getTex` of a Brace. */
 export interface PutAtTipOptions {
   /** True (the default): `nextTo` the tip. False: the centre goes out from the tip. */
@@ -176,7 +137,10 @@ export function Brace(mobject: Mobject, direction: Point = DOWN, opts: BraceOpti
   const left = turned.getCorner(DL);
   const targetWidth = turned.getCorner(DR)[0] - left[0];
   const linear = Math.max(0, (targetWidth * sharpness - MIN_WIDTH) / 2);
-  const points = svgPoints(BRACE_PATH.replaceAll("{0}", String(linear)).replaceAll("{1}", String(-linear)));
+  const points = engine()
+    .svgPath(BRACE_PATH.replaceAll("{0}", String(linear)).replaceAll("{1}", String(-linear)))
+    .flat()
+    .map(([x, y]): Point => [x, -y]);
   const outline = polyline([0, 0], [1, 0]).setPoints(points);
   const bottom = outline.getBottom();
   const tip = points.reduce(

@@ -15,18 +15,6 @@ import {
   once,
 } from "aula-engine";
 
-/** A seeded generator of numbers from 0 to 1: mulberry32. */
-export function seededRandom(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** The open run: its engine, its MathJax, how many `videoRun` calls hold it, and the numbers of
  * `randomColor` (seed 0). */
 interface OpenRun {
@@ -97,3 +85,14 @@ export const engine = (): EngineClient["engine"] => runEngine().engine;
 
 /** The next number of `randomColor` in the open run, from 0 to 1. */
 export const runRandom = (): number => openRun().random();
+
+/** A generator of numbers from 0 to 1 from `seed`: the engine's one generator (mulberry32), so
+ * the same seed gives the same numbers in each run. It works while a run is open. */
+export function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    const [next, x] = engine().random(state);
+    state = next;
+    return x;
+  };
+}

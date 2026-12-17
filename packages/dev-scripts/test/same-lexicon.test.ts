@@ -34,7 +34,7 @@ import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../../aula-cli/src/video.ts";
-import { loadUserModule } from "../../aula-cli/src/load-user.ts";
+import { importUserModule } from "../../aula-cli/src/load-user.ts";
 import type { LoadUserModuleCapability } from "../../aula-cli/src/capabilities.ts";
 import { recommendedVoice, videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
@@ -52,7 +52,7 @@ const DISK = Capabilities.create<
 >({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: loadUserModule(await nodeEngine()),
+  loadUserModule: (url) => importUserModule(tested, url),
 });
 
 /** The cues of the CLI's script. */

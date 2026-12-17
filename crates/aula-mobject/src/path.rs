@@ -497,9 +497,70 @@ impl Path {
     }
 }
 
+/// The real roots of the polynomial of `coefficients` (the lowest power first), by the
+/// Durand-Kerner method: 500 steps from the powers of 0.4 + 0.9i. A root is real when its
+/// imaginary part is below 1e-7.
+pub fn real_roots(coefficients: &[f64]) -> Vec<f64> {
+    type Z = [f64; 2];
+    let mut c = coefficients;
+    while c.len() > 1 && c[c.len() - 1] == 0.0 {
+        c = &c[..c.len() - 1];
+    }
+    if c.len() < 2 {
+        return vec![];
+    }
+    let degree = c.len() - 1;
+    let lead = c[degree];
+    let monic: Vec<f64> = c.iter().map(|x| x / lead).collect();
+    let mul = |a: Z, b: Z| -> Z { [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]] };
+    let div = |a: Z, b: Z| -> Z {
+        let d = b[0] * b[0] + b[1] * b[1];
+        [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]
+    };
+    let eval = |z: Z| -> Z {
+        let mut r = [1.0, 0.0];
+        for i in (0..degree).rev() {
+            let rz = mul(r, z);
+            r = [rz[0] + monic[i], rz[1]];
+        }
+        r
+    };
+    let mut roots: Vec<Z> =
+        (0..degree).map(|i| (0..i).fold([1.0, 0.0], |z, _| mul(z, [0.4, 0.9]))).collect();
+    for _ in 0..500 {
+        roots = roots
+            .iter()
+            .enumerate()
+            .map(|(i, &r)| {
+                let d = roots
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, _)| j != i)
+                    .fold([1.0, 0.0], |d, (_, s)| mul(d, [r[0] - s[0], r[1] - s[1]]));
+                let step = div(eval(r), d);
+                [r[0] - step[0], r[1] - step[1]]
+            })
+            .collect();
+    }
+    roots.into_iter().filter(|r| r[1].abs() < 1e-7).map(|r| r[0]).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_real_roots_of_a_cubic() {
+        // (x - 1)(x - 2)(x + 3) = x³ - 7x + 6, and x² + 1 has no real root.
+        let mut roots = real_roots(&[6.0, -7.0, 0.0, 1.0]);
+        roots.sort_by(f64::total_cmp);
+        assert_eq!(roots.len(), 3);
+        for (r, want) in roots.iter().zip([-3.0, 1.0, 2.0]) {
+            assert!((r - want).abs() < 1e-9, "{roots:?}");
+        }
+        assert!(real_roots(&[1.0, 0.0, 1.0]).is_empty());
+        assert!(real_roots(&[5.0, 0.0]).is_empty());
+    }
 
     #[test]
     fn align_and_lerp() {

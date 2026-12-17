@@ -2,7 +2,7 @@
 // model of the browser too) and its weight file, with the effects of the CLI: the files, the
 // download, and the line that names a download.
 
-import type { LogCapability } from "aula-engine/capability";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
 import { type AssetsCapability, fault, type HostedFile, type RunStorageCapability, type PinnedFile } from "aula-engine";
@@ -23,10 +23,10 @@ import {
 } from "aula-voice/node";
 import { musicStems } from "aula-music/node";
 import type * as cue from "aula-voice/cue-task";
-import { type PoolCapability, type TaskRef, taskGroup } from "aula-project";
+import { type TaskRef, taskGroup } from "aula-project";
 
-import type { CueTimesCapability } from "./capabilities.ts";
-import { nodeTask } from "./pool-node.ts";
+import type { CueTimesCapability, EnvCapability, ThreadCapability } from "./capabilities.ts";
+import { getPoolMemoized, nodeTask } from "./pool-node.ts";
 
 /** The options of the CLI: the files in the asset cache `cache`, and a line for each download of
  * `what`. */
@@ -93,7 +93,14 @@ export interface PooledNarrators extends Narrators {
  * and `tryTime` and `predict` keep their results in `cueTimes`: a kept cue is not timed again. */
 export function pooledNarrators(
   capabilities: Capabilities<
-    AssetsCapability | CueTimesCapability | FsCapability | RunStorageCapability | LogCapability | PoolCapability
+    | AssetsCapability
+    | ClockCapability
+    | CueTimesCapability
+    | EnvCapability
+    | FsCapability
+    | LogCapability
+    | RunStorageCapability
+    | ThreadCapability
   >,
   fetch: Fetch,
   cache: string,
@@ -111,7 +118,7 @@ export function pooledNarrators(
   };
   /** The narrators whose cues are one new group. */
   const grouped = (): Narrators => {
-    const cues = taskGroup(capabilities.pool);
+    const cues = taskGroup(getPoolMemoized(capabilities));
     const run = async <R>(
       task: TaskRef<cue.Cue, R>,
       voice: Voice,
@@ -151,7 +158,7 @@ export function pooledNarrators(
       // then loads the language of the run at its first cue.
       const weights = await placed(capabilities, AULA_VOICE_WEIGHT_FILES);
       if (weights.some((file) => capabilities.fs.existsSync(cachedAsset(cache, file)))) {
-        capabilities.pool.warm(1, PREPARE);
+        getPoolMemoized(capabilities).warm(1, PREPARE);
       }
     },
     group: grouped,

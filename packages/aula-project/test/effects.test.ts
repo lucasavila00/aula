@@ -1,4 +1,4 @@
-// The executor and the printer of effects, with a fake file system and a fake runCommand that
+// The executor and the printer of effects, with a fake file system and a fake spawn that
 // record each call.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as nodeFs from "node:fs/promises";
@@ -8,23 +8,20 @@ import { expect, test } from "vitest";
 
 import { error } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
-import { apply, describe, type RunCommandCapability, shown, type Step } from "../src/effects.ts";
+import { apply, describe, shown, type SpawnCapability, type Step } from "../src/effects.ts";
+import { fakeSpawn } from "./fake-spawn.ts";
 
 const FOLDER = "/work";
 
 /** The real reads: the executor calls only the write functions below. */
 const realFs = { ...nodeFs, existsSync, statSync, readFileSync };
 
-/** A fake file system and runCommand that keep each call. `symlink` throws for a path under
- * `refused`, and `runCommand` gives `exitCode`. */
+/** A fake file system and spawn that keep each call. `symlink` throws for a path under
+ * `refused`, and each command ends with `exitCode`. */
 function recording(refused: string, exitCode: number) {
   const calls: string[] = [];
-  const runCommand = async (command: string, args: readonly string[], cwd: string) => {
-    calls.push(`run ${command} ${args.join(" ")} in ${cwd}`);
-    return exitCode;
-  };
-  const capabilities = Capabilities.create<FsCapability | RunCommandCapability>({
-    runCommand,
+  const capabilities = Capabilities.create<FsCapability | SpawnCapability>({
+    spawn: fakeSpawn(calls, exitCode),
     fs: {
       ...realFs,
       mkdir: async (folder) => {

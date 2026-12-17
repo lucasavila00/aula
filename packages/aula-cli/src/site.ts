@@ -74,7 +74,7 @@ import {
 } from "aula-project";
 import { type Listing, type SiteBundleJson, uiStrings, viewOf, VIEWS, viewsOf } from "aula-site";
 
-import type { HostedFilesCapability, SourceMapsCapability } from "./capabilities.ts";
+import type { HostedFilesCapability } from "./capabilities.ts";
 import type { LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
@@ -466,13 +466,7 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * stderr, and the result is false. */
 export async function site(
   capabilities: Capabilities<
-    | AssetsCapability
-    | RunStorageCapability
-    | TexCapability
-    | FsCapability
-    | HostedFilesCapability
-    | LogCapability
-    | SourceMapsCapability
+    AssetsCapability | RunStorageCapability | TexCapability | FsCapability | HostedFilesCapability | LogCapability
   >,
   options: SiteArguments,
 ): Promise<boolean> {
