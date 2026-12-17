@@ -9,7 +9,7 @@
 import type { Theme } from "@beff/aula";
 
 import { pageTitle } from "./site.ts";
-import type { Listing, Video } from "./video-types.ts";
+import type { Video } from "./video-types.ts";
 
 /** A field of `theme.page` that turns a view on or off. */
 type PageFlag = { [K in keyof Theme["page"]]: Theme["page"][K] extends boolean ? K : never }[keyof Theme["page"]];
@@ -57,78 +57,14 @@ export function viewOf(name: ViewName): (typeof VIEWS)[number] {
 export const viewsOf = (page: Theme["page"]): ViewName[] =>
   VIEWS.filter((view) => view.flag == null || page[view.flag]).map((view) => view.name);
 
-/** The path of the view `view` of the video `video`, from the site root. */
-export const viewHref = (video: string, view: ViewName): string => `${encodeURIComponent(video)}/${viewOf(view).path}`;
-
-/** A page of the app on a site: its path from the site root, and the video and the view that it
- * shows (a video null: the root, or the page of a series). */
-export interface AppPage {
-  path: string;
-  video: string | null | undefined;
-  view: ViewName;
-}
-
-/** The pages of the app on the site of `listing`: the root (the landing page of a library, the
- * page of a root series, the player of a root video), then the page of each series of a library,
- * then each view of each video. `aula site` writes the app page at each of these paths and at no
- * other, `aula web` serves the same files, and the router of the app shows each one. */
-export const appPages = (listing: Pick<Listing, "root" | "series">): AppPage[] => [
-  { path: "", video: null, view: "video" },
-  ...(listing.root === "library"
-    ? listing.series.map((series) => ({ path: seriesHref(series.id), video: null, view: "video" as const }))
-    : []),
-  ...listing.series.flatMap((series) =>
-    series.videos.flatMap((video) =>
-      video.views.map((view) => ({ path: viewHref(video.id, view), video: video.id, view })),
-    ),
-  ),
-];
-
 /** The attribute of the root element of a page that plays a video: the player, the article and
  * the slides of a video, and the root of a site whose root is a video. `aula site` writes it, and
  * the script in the head of the page starts the download of the voice only on such a page. */
 export const VIDEO_PAGE_MARK = "data-aula-video";
 
-/** The path of the page of the series `series` of a library, from the site root. */
-export const seriesHref = (series: string): string => `${encodeURIComponent(series)}/`;
-
 /** `text` with `&`, `<`, `>` and `"` escaped, for HTML. */
 export const escapeHtml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-
-/** The URL of the Markdown file of the video `video`, relative to the route `from` (the site
- * root when `from` is null, or its video is null): from the player of the same video it is
- * `index.md`, from its article `../index.md`. It resolves from every route without a `<base>`
- * to lean on: the root page has none, and after a move in the app a page with none has the URL
- * of its route as its base. A caller that knows the site root (the app, from its router's
- * basepath) prefixes the form from the root, as the view links do. The file is written when its
- * theme leaves the article on. The view switch has a link to it, the `MD` segment (#1263), when
- * the video has its article: it is not a view. */
-export const markdownHref = (video: string, from: Pick<AppPage, "video" | "view"> | null | undefined): string =>
-  videoFileHref(video, "index.md", from);
-
-/** The URL of the file `file` of the folder of the video `video` (`index.md`),
- * relative to the route `from`, as `markdownHref` gives it. */
-export const videoFileHref = (
-  video: string,
-  file: string,
-  from: Pick<AppPage, "video" | "view"> | null | undefined,
-): string => {
-  const target = [encodeURIComponent(video), file];
-  if (from == null || from.video == null) return target.join("/");
-  const here = [
-    encodeURIComponent(from.video),
-    ...viewOf(from.view)
-      .path.split("/")
-      .filter((part) => part !== ""),
-  ];
-  let common = 0;
-  while (common < here.length && common < target.length && here[common] === target[common]) common += 1;
-  const parts: string[] = [];
-  for (let at = common; at < here.length; at += 1) parts.push("..");
-  parts.push(...target.slice(common));
-  return parts.join("/");
-};
 
 /** The title of the page of the view `view` of a video on the site with the title `site`: the
  * player has the title of its video (`pageTitle`; the site's title for the list, `video` null),

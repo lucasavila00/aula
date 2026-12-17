@@ -9,27 +9,28 @@ import {
   textData,
   type EngineCapability,
   type G2pCapability,
+  type HostedFile,
   type LaziesCapability,
   type TaggerCapability,
   type TextFilesCapability,
 } from "aula-engine";
 import { readG2pFile } from "aula-engine/capability";
-import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrators } from "aula-voice";
+import { AULA_VOICE_WEIGHT_FILES, type TextCue, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
   narrators,
   voiceFileChecks,
   CUE_TASK,
-  aulaVoiceWeightFile,
   cachedAsset,
   type Fetch,
   type AulaVoiceOptions,
+  hostedFiles,
   keepingCueTimes,
-  pinnedFiles,
+  placed,
   taggerFiles,
   type FsCapability,
 } from "aula-voice/node";
-import { musicStemFiles, musicStems } from "aula-music/node";
+import { musicStems } from "aula-music/node";
 import type * as cue from "aula-voice/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "aula-project";
 
@@ -96,7 +97,7 @@ export interface PooledNarrators extends Narrators {
   /** Starts one worker of the pool now, and loads aula-voice there, so that its load overlaps the
    * start of the command (the bundle of the project). Not before aula-voice's weight file is
    * there: the first cue gets it. */
-  warm(): void;
+  warm(): Promise<void>;
   /** The narrators of a new cue group, on the same pool and files: a cue that fails stops only
    * the cues of its group. The series check gives one group to each video. */
   group(): Narrators;
@@ -110,7 +111,9 @@ export interface PooledNarrators extends Narrators {
  * are not done: they fail with its error. The engine of a worker keeps the readings of its cues,
  * and `tryTime` and `predict` keep their results in `cueTimes`: a kept cue is not timed again. */
 export function pooledNarrators(
-  capabilities: Capabilities<CueTimesCapability | FsCapability | LaziesCapability | LogCapability | PoolCapability>,
+  capabilities: Capabilities<
+    CueTimesCapability | EngineCapability | FsCapability | LaziesCapability | LogCapability | PoolCapability
+  >,
   fetch: Fetch,
   cache: string,
 ): PooledNarrators {
@@ -162,10 +165,11 @@ export function pooledNarrators(
   };
   return {
     ...grouped(),
-    warm: () => {
+    warm: async () => {
       // Any pinned aula-voice weight file of any language (`AULA_VOICE_WEIGHT_FILES`): the worker
       // then loads the language of the run at its first cue.
-      if (AULA_VOICE_WEIGHT_FILES.some((file) => capabilities.fs.existsSync(cachedAsset(cache, file)))) {
+      const weights = await placed(capabilities, AULA_VOICE_WEIGHT_FILES);
+      if (weights.some((file) => capabilities.fs.existsSync(cachedAsset(cache, file)))) {
         capabilities.pool.warm(1, PREPARE);
       }
     },
@@ -173,19 +177,9 @@ export function pooledNarrators(
   };
 }
 
-/** aula-voice's weight file of `language` in the asset cache: the first call downloads it. */
-export function aulaVoiceWeights(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  fetch: Fetch,
-  cache: string,
-  language: NarrationLanguage,
-): Promise<Uint8Array> {
-  return aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache, "aula-voice"), language);
-}
-
 /** The samples of stem files of the music library, in the asset cache: the first call downloads them. */
 export function musicStemSamples(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
   files: readonly StemFile[],
@@ -193,24 +187,13 @@ export function musicStemSamples(
   return musicStems(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
 }
 
-/** The bytes of stem files of the music library, in the asset cache: the first call downloads them.
- * `aula web` serves them to its page. */
-export function musicStemBytes(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  fetch: Fetch,
-  cache: string,
-  files: readonly StemFile[],
-): Promise<Uint8Array[]> {
-  return musicStemFiles(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
-}
-
-/** The bytes of pinned files of aula's hosts, in the asset cache: the first call downloads the
- * missing files. `aula site --copy-assets` copies them into the site. */
+/** The bytes of hosted files of aula's hosts, in the asset cache: the first call downloads the
+ * missing files. `aula site --copy-assets` copies them into the site, and `aula web` serves them. */
 export function hostedFileBytes(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
-  files: readonly PinnedFile[],
+  files: readonly HostedFile[],
 ): Promise<Uint8Array[]> {
-  return pinnedFiles(capabilities, options(capabilities, fetch, cache, "aula's hosts"), files);
+  return hostedFiles(capabilities, options(capabilities, fetch, cache, "aula's hosts"), files);
 }

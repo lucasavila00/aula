@@ -2,11 +2,11 @@ import type { Page, Route } from "@playwright/test";
 
 import { chaptersTab, videosTab } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { assetUrl, SITE_ASSETS, AULA_VOICE_WEIGHTS } from "aula-voice";
 import { FIXTURES } from "../fixtures.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { twiceSpeed } from "../controls.ts";
+import { SITE_WEIGHTS } from "../hosts.ts";
 
 // What only `aula web` does (ADR 04): its offline assets. One build of the first example project,
 // from scratch, in the page, which narrates with the aula-voice worker, with its weight file from
@@ -15,7 +15,7 @@ import { twiceSpeed } from "../controls.ts";
 // shared.spec.ts tests what `aula web` and `aula site` share in a browser. The live edits are in
 // edit.spec.ts, after this group (#1304).
 /** The path of the weight file on the server of `aula web`. */
-const SERVER_WEIGHTS_PATH = assetUrl(`/${SITE_ASSETS}`, AULA_VOICE_WEIGHTS);
+const SERVER_WEIGHTS_PATH = `/${SITE_WEIGHTS}`;
 
 declare global {
   interface Window {

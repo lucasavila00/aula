@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { type CaptionBlock, captionAt } from "aula-engine";
-import { library, series as seriesOf, seriesListing, video } from "./fixtures/listing.ts";
+import { library, series as seriesOf, seriesListing, sitePathsOf, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { Wait } from "../src/playback.ts";
 import type { Clip, Moment, Transcribed } from "../src/player.ts";
@@ -1037,9 +1037,12 @@ const views = (): { name: string; href: string | null | undefined; current: stri
 
 test("the view switch: under the title, above the tabs, a link for each view of the chosen video; none for a video with one view", () => {
   shown(() => {
-    page.videos(
-      seriesListing("Course", [video("intro", "Intro", ["video", "article"]), video("rates", "Rates", ["video"])]),
-    );
+    const listing = seriesListing("Course", [
+      video("intro", "Intro", ["video", "article"]),
+      video("rates", "Rates", ["video"]),
+    ]);
+    page.sitePaths(sitePathsOf(listing));
+    page.videos(listing);
   });
   shown(() => {
     page.pick("intro");

@@ -104,7 +104,7 @@ for (const v of catalogueVoices) {
 }
 
 /** A pinned file on the host of the Phonon files (`pinned` of the written module). */
-const pinned = (r: Row): string => `pinned({ path: "${r.file}", bytes: ${r.bytes}, sha256: "${r.sha256}" })`;
+const pinned = (r: Row): string => `pinned({ name: "${r.file}", bytes: ${r.bytes}, sha256: "${r.sha256}" })`;
 
 const id = (v: Entry): string =>
   `phonon/${v.name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, "-")}`;
@@ -158,14 +158,15 @@ export type Narrator = keyof typeof NARRATORS;
 writeFileSync(
   `${ROOT}/packages/aula-voice/src/phonon-files.ts`,
   `${header}
-import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
-import type { PinnedFile, VoiceEntry } from "./voices.ts";
+import type { PinnedFile } from "aula-engine";
+
+import type { VoiceEntry } from "./voices.ts";
 
 /** The host of the Phonon files: the asset host (\`aula.lucasavila.com\`, #956). */
 export const PHONON_HOST = "${BASE}/";
 
-/** \`file\` on the host, kept in the asset cache as \`<sha256>/<file>\`. */
-const pinned = (file: AssetFile): PinnedFile => ({ ...file, path: assetPath(file), url: assetUrl(PHONON_HOST, file) });
+/** \`file\` on the host of the Phonon files. */
+const pinned = (file: Omit<PinnedFile, "host">): PinnedFile => ({ host: PHONON_HOST, ...file });
 
 /** A model of Phonon: its weights, its tokenizer, its config and its license file, and its card. */
 interface PhononModelFiles {

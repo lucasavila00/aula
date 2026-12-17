@@ -10,20 +10,17 @@ import { Window } from "happy-dom";
 import { afterAll, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
+import { AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
+import { pickBed } from "aula-music";
 import {
-  AULA_VOICE_HOST,
-  AULA_VOICE_HOST_ES,
-  AULA_VOICE_HOST_PT,
-  AULA_VOICE_WEIGHTS,
-  assetPath,
-  HOSTS_ID,
-  PHONON_HOST,
-  TAGGER_HOSTS,
-  SITE_ASSETS,
-  VOICES,
-} from "aula-voice";
-import { MUSIC_HOST, pickBed } from "aula-music";
-import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, contentType, VIDEO_PAGE_MARK } from "aula-site";
+  type SiteBundle,
+  type SiteBundleJson,
+  type Video,
+  uiStrings,
+  contentType,
+  PAGE_DATA_ID,
+  VIDEO_PAGE_MARK,
+} from "aula-site";
 import { sourceMaps, texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -34,6 +31,7 @@ import {
   estimateNarration,
   narrationScript,
   type EngineCapability,
+  type PinnedFile,
   type TexCapability,
   type G2pCapability,
   type TaggerCapability,
@@ -91,11 +89,26 @@ async function alternateOf(folder: string, page: string): Promise<string> {
   return href;
 }
 
-/** The hosts of the page `html`: the JSON of its element `HOSTS_ID`. */
-function hostsOf(html: string): unknown {
-  const element = new RegExp(`<script id="${HOSTS_ID}"[^>]*>([^<]*)</script>`).exec(html);
+/** The data of the page `html`: the JSON of its element `PAGE_DATA_ID`. */
+function pageDataOf(html: string): unknown {
+  const element = new RegExp(`<script id="${PAGE_DATA_ID}"[^>]*>([^<]*)</script>`).exec(html);
   return JSON.parse(element?.[1] ?? "null");
 }
+
+/** The folder of the copies of the hosted files in a site. */
+const COPIES = "aula-assets";
+
+/** The copy of `file` in a site, from its root (`site-paths` of the engine). */
+function copyOf(file: PinnedFile): string {
+  const options = { build: "", series: [], hosted: [file], localAssets: true };
+  return engine.site.sitePaths([], options).hosted[0]?.url ?? "";
+}
+
+/** `file` on its host (`hosted-files` of the engine). */
+const placeOf = (file: PinnedFile) => engine.site.hostedFiles([file])[0];
+
+/** The bundle name in the data of a page: `bundle-<id>.json`. */
+const BUNDLE = expect.stringMatching(/^bundle-[0-9a-f]+\.json$/);
 
 /** The files of `out` whose name ends with `.avw`. */
 async function weightFiles(out: string): Promise<string[]> {
@@ -280,15 +293,12 @@ test(
     expect(await weightFiles(out)).toEqual([]);
     const html = await fs.readFile(path.join(out, "index.html"), "utf8");
     expect(html).toContain("<title>Series</title>");
-    expect(hostsOf(html)).toEqual({
-      voice: AULA_VOICE_HOST,
-      voicePt: AULA_VOICE_HOST_PT,
-      voiceEs: AULA_VOICE_HOST_ES,
-      music: MUSIC_HOST,
-      phonon: PHONON_HOST,
+    expect(pageDataOf(html)).toEqual({
+      bundle: await bundleFile(out),
+      weights: placeOf(AULA_VOICE_WEIGHTS)?.url,
       language: "en",
     });
-    expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
+    expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
     // The site bundle at the build's name (#1314): `bundle-<id>.json`, `<id>` the folder of the
@@ -937,24 +947,23 @@ test(
     });
     const lines: string[] = [];
     await site(capabilities(lines), { folder: root, out, base: "/videos/", copyAssets: true });
-    const files = [AULA_VOICE_WEIGHTS, ...pickBed(engine, "major-125", "a"), ...pickBed(engine, "major-125", "b")].map(
-      assetPath,
-    );
-    const kept = (await fs.readdir(path.join(out, SITE_ASSETS), { recursive: true })).filter((name) =>
-      statSync(path.join(out, SITE_ASSETS, name)).isFile(),
-    );
+    const pinned = [AULA_VOICE_WEIGHTS, ...pickBed(engine, "major-125", "a"), ...pickBed(engine, "major-125", "b")];
+    const files = pinned.map(copyOf);
+    const kept = (await fs.readdir(path.join(out, COPIES), { recursive: true }))
+      .filter((name) => statSync(path.join(out, COPIES, name)).isFile())
+      .map((name) => `${COPIES}/${name}`);
     expect(kept.toSorted()).toEqual([...new Set(files)].toSorted());
-    for (const file of files) expect(await fs.readFile(path.join(out, SITE_ASSETS, file), "utf8")).toBe(file);
+    // Each copy has the bytes of the file on its host (here: its place there).
+    for (const file of pinned) {
+      expect(await fs.readFile(path.join(out, copyOf(file)), "utf8")).toBe(placeOf(file)?.path);
+    }
     // The draft's bed is not in the site.
-    for (const stem of pickBed(engine, "major-125", "d").filter((file) => !files.includes(assetPath(file))))
-      expect(existsSync(path.join(out, SITE_ASSETS, assetPath(stem)))).toBe(false);
+    for (const stem of pickBed(engine, "major-125", "d").filter((file) => !files.includes(copyOf(file))))
+      expect(existsSync(path.join(out, copyOf(stem)))).toBe(false);
     for (const page of ["index.html", "a/index.html"]) {
-      expect(hostsOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
-        voice: SITE_ASSETS,
-        voicePt: SITE_ASSETS,
-        voiceEs: SITE_ASSETS,
-        music: SITE_ASSETS,
-        phonon: SITE_ASSETS,
+      expect(pageDataOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
+        bundle: BUNDLE,
+        weights: copyOf(AULA_VOICE_WEIGHTS),
         language: "en",
         voices: ["aula/aula"],
       });
@@ -963,13 +972,10 @@ test(
 
     // A run with no --copy-assets removes the copies, and the page loads the files from the hosts.
     await site(capabilities([]), { folder: root, out, base: null });
-    expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
-    expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
-      voice: AULA_VOICE_HOST,
-      voicePt: AULA_VOICE_HOST_PT,
-      voiceEs: AULA_VOICE_HOST_ES,
-      music: MUSIC_HOST,
-      phonon: PHONON_HOST,
+    expect(existsSync(path.join(out, COPIES))).toBe(false);
+    expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
+      bundle: BUNDLE,
+      weights: placeOf(AULA_VOICE_WEIGHTS)?.url,
       language: "en",
     });
   },
@@ -991,18 +997,17 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
     "b/index.ts": emptyProject("b", "B", false),
   });
   await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
-  const files = [
-    assetPath(AULA_VOICE_WEIGHTS),
-    ...[...VOICES["phonon/maeve"].files, ...VOICES["phonon/hugh"].files].map((file) => file.path),
-  ];
-  for (const file of files) expect(existsSync(path.join(out, SITE_ASSETS, file))).toBe(true);
-  expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
+  const files = [AULA_VOICE_WEIGHTS, ...VOICES["phonon/maeve"].files, ...VOICES["phonon/hugh"].files].map(copyOf);
+  for (const file of files) expect(existsSync(path.join(out, file))).toBe(true);
+  expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
     voices: voices.filter((voice) => ["aula/aula", "phonon/maeve", "phonon/hugh"].includes(voice)),
   });
   // `"all"` bundles every voice.
   await write(root, aulaJson({ voices: "all" }));
   await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
-  expect(existsSync(path.join(out, SITE_ASSETS, VOICES["phonon/freya"].files[0]?.path ?? ""))).toBe(true);
+  const freya = VOICES["phonon/freya"].files[0];
+  if (freya == null) throw new Error("phonon/freya has no file");
+  expect(existsSync(path.join(out, copyOf(freya)))).toBe(true);
 });
 
 test("--copy-assets stops at a voice of a video that bundle.voices does not have; with no --copy-assets, bundle does nothing (#1560)", async () => {
@@ -1029,8 +1034,8 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
     /video "intro" recommends "phonon\/hugh"/,
   );
   await site(capabilities([]), { folder: root, out, base: null });
-  expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
-  expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).not.toHaveProperty("voices");
+  expect(existsSync(path.join(out, COPIES))).toBe(false);
+  expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).not.toHaveProperty("voices");
 });
 
 test("a folder with no aula.json, a missing folder and an output inside the folder stop the command", async () => {
@@ -1062,7 +1067,7 @@ test("the title and the base path go into the page, escaped", async () => {
       html,
       "Site",
       { title: "A & B", description: 'Say "hi" <now>.' },
-      null,
+      "../",
       "video",
       (view) => uiStrings("en").views[view],
     ),
@@ -1293,17 +1298,11 @@ test("inside: a file named ..x is inside its folder, and .. is outside", async (
   expect(within("/root/sub", "/root")).toBeNull();
 });
 
-test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and the splash in their language; English titles unchanged", async () => {
+test("a pt-BR and an es page (#1459, #1418): the lang and the splash in their language; English titles unchanged", async () => {
   await using run = await videoRun(nodeEngine());
-  const hosts = JSON.stringify({
-    voice: "https://voice.example/",
-    music: "https://music.example/",
-    phonon: "https://phonon.example/",
-    language: "en",
-  });
   const html = [
     '<html lang="en">',
-    `<head><title>Aula videos</title><script id="${HOSTS_ID}" type="application/json">${hosts}</script></head>`,
+    "<head><title>Aula videos</title></head>",
     '<body><div id="splash"><p class="splash-status" role="status">Loading aula…</p>',
     '<ul class="splash-stages">',
     '<li data-stage="app" data-mode="loading"><span class="splash-label">App</span><span class="splash-detail">Loading…</span></li>',
@@ -1317,13 +1316,6 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
   ].join("");
   const page = pageInLanguage(html, "pt-BR");
   expect(page).toContain('<html lang="pt-BR"');
-  expect(hostsOf(page)).toEqual({
-    voice: "https://voice.example/",
-    music: "https://music.example/",
-    phonon: "https://phonon.example/",
-    tagger: TAGGER_HOSTS["pt-BR"],
-    language: "pt-BR",
-  });
   expect(page).toContain("Carregando o aula…");
   expect(page).toContain(">Aplicativo<");
   expect(page).toContain(">Mecanismo<");
@@ -1337,30 +1329,18 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
   expect(page).not.toContain("The app did not load.");
   expect(page).toContain("Esta página não está isolada entre origens, então as vozes não podem funcionar.");
   expect(page).not.toContain("cross-origin isolated, so the voices");
-  // An es page (#1418): its lang, its hosts language and its splash in Spanish.
+  // An es page (#1418): its lang and its splash in Spanish.
   const spanish = pageInLanguage(html, "es");
   expect(spanish).toContain('<html lang="es"');
-  expect(hostsOf(spanish)).toEqual({
-    voice: "https://voice.example/",
-    music: "https://music.example/",
-    phonon: "https://phonon.example/",
-    tagger: TAGGER_HOSTS.es,
-    language: "es",
-  });
   expect(spanish).toContain("Cargando aula…");
   expect(spanish).toContain(">Aplicación<");
   expect(spanish).not.toContain("Loading aula…");
-  // An en page has no tagger host, and only an es page names the Spanish tagger.
-  expect(hostsOf(pageInLanguage(html, "en"))).not.toHaveProperty("tagger");
-  expect(pageInLanguage(html, "en")).not.toContain("es_core_news_sm");
-  expect(page).not.toContain("es_core_news_sm");
-  expect(spanish).toContain("es_core_news_sm");
   // The served title of another view, in the language of its root (#1459).
   const titled = videoHtml(
     html,
     "Site",
     { title: "Start Here", description: null },
-    null,
+    "../../",
     "article",
     (view) => uiStrings("pt-BR").views[view],
   );
@@ -1369,7 +1349,7 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
     html,
     "Site",
     { title: "Start Here", description: null },
-    null,
+    "../../",
     "article",
     (view) => uiStrings("en").views[view],
   );

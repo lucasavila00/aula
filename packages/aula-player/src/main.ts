@@ -1,5 +1,5 @@
 // The entry file of the page of `aula site` and `aula web` (ADR 04): the app with the files of the
-// site root (the site bundle, `bundle-<build id>.json`, and `media/`), and the change events of
+// site root (the site bundle that the page's data names, and `media/`), and the change events of
 // `aula web` (`changes`). aula-voice in the browser is its narrator. The page is one app (#1281):
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
@@ -7,6 +7,7 @@
 import { appRouter, siteRouter } from "./pages/router.tsx";
 import { createBrowserHistory } from "aula-player";
 import { mountPages } from "./pages/mount.tsx";
+import { pageData } from "./page-data.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
@@ -15,15 +16,6 @@ import { createApp, type Platform } from "./services.ts";
 // `<base href>` at the root. The downloads resolve against it, because the URL can change to a
 // video's.
 const root = siteRoot(document);
-
-// The site bundle's name carries this build's id — the folder of this entry chunk
-// (`assets/<id>/index.js`, vite.ts) — so a new entry script never reads a bundle of another build
-// by a fixed name (#1314, as #504 for the scripts). `aula site` writes the bundle at this name,
-// and `aula web` serves it there.
-const buildId = new URL(import.meta.url).pathname.split("/").at(-2);
-if (buildId == null || buildId === "") {
-  throw new Error("the page's entry chunk has no build folder: the site bundle cannot be named");
-}
 
 const files = siteFiles(
   async (url) => {
@@ -35,7 +27,10 @@ const files = siteFiles(
   (url, message) => {
     new EventSource(new URL(url, root)).addEventListener("message", () => void message());
   },
-  `bundle-${buildId}.json`,
+  // The name of the site bundle, from the page's data: it carries this build's id, so a new entry
+  // script never reads a bundle of another build by a fixed name (#1314).
+  pageData(document).bundle,
+  root,
 );
 
 // The app reads no URL: it makes the bag of capabilities of the page. The router of the site is

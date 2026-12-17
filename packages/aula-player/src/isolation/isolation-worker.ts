@@ -8,14 +8,9 @@
 //
 // The file is a classic script: it has no import and no export.
 
-/** The headers of an isolated page. aula's pages load files of their own origin, and the hosted
- * files (#956) with CORS (`fetch`), which `require-corp` accepts. So `require-corp` blocks
- * nothing, and it works in Safari, which has no `credentialless`. */
-const ISOLATION_HEADERS: readonly (readonly [string, string])[] = [
-  ["Cross-Origin-Opener-Policy", "same-origin"],
-  ["Cross-Origin-Embedder-Policy", "require-corp"],
-  ["Cross-Origin-Resource-Policy", "same-origin"],
-];
+/** The headers of an isolated page (`isolationHeaders` of the engine's `site` interface): the
+ * build (vite.ts) puts them here. */
+declare const AULA_ISOLATION_HEADERS: readonly (readonly [string, string])[];
 
 /** The parts of an `ExtendableEvent` that the worker uses (the page's type library has no service
  * worker types). */
@@ -53,7 +48,7 @@ const NO_BODY = [101, 103, 204, 205, 304];
 function isolated(response: Response): Response {
   if (response.status === 0) return response;
   const headers = new Headers(response.headers);
-  for (const [name, value] of ISOLATION_HEADERS) headers.set(name, value);
+  for (const [name, value] of AULA_ISOLATION_HEADERS) headers.set(name, value);
   const body = NO_BODY.includes(response.status) ? null : response.body;
   return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }

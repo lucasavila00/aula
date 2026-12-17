@@ -1,8 +1,9 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, expect, test } from "vitest";
 
-import { appPages, VIEWS } from "aula-site";
-import { library, series, seriesListing, video } from "../fixtures/listing.ts";
+import type { PagePath, SitePaths } from "aula-engine";
+import { VIEWS } from "aula-site";
+import { seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, pageBag, shown as showSync, type TestPage } from "../fixtures/page.ts";
 import { placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";
 
@@ -333,16 +334,42 @@ test("a reload of the entry being restored (#1481) does not overwrite its scroll
   expect(fake.y).toBe(354);
 });
 
-test("each page of the app on a site (`appPages`, the paths that aula site writes) shows its video and its view, the page of a series its id; a path below a view is not found", async () => {
+/** A page of a site at `href` from its root, as the engine's `sitePaths` makes it. */
+const pagePath = (href: string, file: string, root: string): PagePath => ({ href, file, root });
+
+test("each page of the app on a site (the site paths that aula site writes) shows its video and its view, the page of a series its id; a path below a view is not found", async () => {
   const videos = [video("intro", "Intro", ["video", "article"]), video("rates", "Rates", ["video"])];
-  const listing = library("Course", [series("basics", "Basics", videos)]);
-  const pages = appPages(listing);
+  // The paths of the site of a library with the series `basics` and these videos, as the engine
+  // makes them (`site.sitePaths`).
+  const paths: SitePaths = {
+    bundle: "bundle-ab.json",
+    series: [{ id: "basics", page: pagePath("basics/", "basics/index.html", "../") }],
+    videos: [
+      {
+        id: "intro",
+        views: [
+          pagePath("intro/", "intro/index.html", "../"),
+          pagePath("intro/article/", "intro/article/index.html", "../../"),
+        ],
+        markdown: pagePath("intro/index.md", "intro/index.md", "../"),
+      },
+      { id: "rates", views: [pagePath("rates/", "rates/index.html", "../")] },
+    ],
+    hosted: [],
+  };
+  const pages = [
+    { path: "", video: null, view: "video" },
+    ...paths.series.map((one) => ({ path: one.page.href, video: one.id, view: "video" })),
+    ...paths.videos.flatMap((one) => {
+      const views = videos.find((listed) => listed.id === one.id)?.views ?? [];
+      return one.views.map((page, index) => ({ path: page.href, video: one.id, view: views[index] }));
+    }),
+  ];
   expect(pages.map((page) => page.path)).toEqual(["", "basics/", "intro/", "intro/article/", "rates/"]);
   for (const page of pages) {
     const router = await at(`${ROOT.pathname}${page.path}`);
     // The page of a series has no video: its route has its id.
-    const id = page.video ?? (page.path === "" ? null : page.path.slice(0, -1));
-    expect([page.path, placeOf(router)]).toEqual([page.path, { video: id, view: page.view, hash: "" }]);
+    expect([page.path, placeOf(router)]).toEqual([page.path, { video: page.video, view: page.view, hash: "" }]);
   }
   for (const one of videos)
     for (const view of VIEWS) {

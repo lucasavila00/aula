@@ -32,7 +32,7 @@
 //
 // The inputs are the token batches of real cues (the engine's `tokenBatches`: the G2P of the
 // language and Kokoro's token table).
-// It gets the release files (about 70 MB) with the product's download (`pinnedFiles`): from the
+// It gets the release files (about 70 MB) with the product's download (`hostedFiles`): from the
 // asset cache, downloaded there on first use (#1530).
 
 import { createHash } from "node:crypto";
@@ -42,6 +42,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
+import type { EngineCapability } from "aula-engine";
 import {
   AULA_VOICE_FILES,
   AULA_VOICE_FILES_ES,
@@ -55,7 +56,7 @@ import {
   type ModelFile,
   speakCue,
 } from "aula-voice";
-import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
+import { aulaVoiceWeightFile, type FsCapability, hostedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
@@ -186,15 +187,18 @@ function sentenceStarts(words: readonly string[]): number[] {
   return words.flatMap((_, i) => (i === 0 || /[.?!]$/.test(words[i - 1] ?? "") ? [i] : []));
 }
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  fs: { ...fs, existsSync, statSync, readFileSync },
+  getEngine: nodeEngine().getEngine,
+});
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-/** `file` of the release `release`, from the asset cache (`pinnedFiles`: downloaded on first
+/** `file` of the release `release`, from the asset cache (`hostedFiles`: downloaded on first
  * use and checked by its SHA-256). */
 async function releaseBytes(file: ModelFile, release: string): Promise<Uint8Array> {
-  const [bytes] = await pinnedFiles(capabilities, TEST_DOWNLOAD, [releaseFile(file, release)]);
-  if (!bytes) throw new Error(`no bytes for ${file.path} of ${release}`);
+  const [bytes] = await hostedFiles(capabilities, TEST_DOWNLOAD, [releaseFile(engine, file, release)]);
+  if (!bytes) throw new Error(`no bytes for ${file.name} of ${release}`);
   return bytes;
 }
 

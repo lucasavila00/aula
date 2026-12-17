@@ -1,0 +1,11 @@
+[package]
+name = "aula-site"
+description = "The paths of a site of aula: the page of each view of each video, the site bundle, and the one scheme of a hosted file (`<sha256>/<file>`)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

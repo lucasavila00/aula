@@ -1,6 +1,7 @@
 // What a site lists (`Listing` of aula-site), for the tests: a video, a series, and a site whose
 // root is one series (the shape of a root `AulaSeries`) or a library of series.
 
+import type { SitePaths } from "aula-engine";
 import type { Listing, Series, Video, ViewName } from "aula-site";
 
 /** The video `id` titled `title`, with `views`, 2 chapters and no description unless given. */
@@ -38,4 +39,25 @@ export const library = (title: string, all: Series[], description?: string | nul
   title,
   description,
   series: all,
+});
+
+/** The paths of the site of `listing`, as the engine's `site-paths` makes them for these plain
+ * ids: the page of each view of each video, and the Markdown file of each video with an article. */
+export const sitePathsOf = (listing: Listing): SitePaths => ({
+  bundle: "bundle-test.json",
+  series: [],
+  videos: listing.series.flatMap((one) =>
+    one.videos.map((shown) => ({
+      id: shown.id,
+      views: shown.views.map((view) => {
+        const folder = view === "video" ? "" : `${view}/`;
+        const root = view === "video" ? "../" : "../../";
+        return { href: `${shown.id}/${folder}`, file: `${shown.id}/${folder}index.html`, root };
+      }),
+      ...(shown.views.includes("article")
+        ? { markdown: { href: `${shown.id}/index.md`, file: `${shown.id}/index.md`, root: "../" } }
+        : {}),
+    })),
+  ),
+  hosted: [],
 });

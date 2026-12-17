@@ -60,8 +60,6 @@ export async function namedByUrl<R>(url: string, running: Promise<R>): Promise<R
 
 /** What the downloads of the files of the Phonon voices use: the page gives its own. */
 export interface PhononDownload {
-  /** The host of the Phonon files (src/hosts.ts). */
-  host: string;
   /** The page's Cache Storage and SubtleCrypto. */
   store: AssetStore;
   /** The network. */
@@ -74,14 +72,15 @@ export interface PhononDownload {
   share(bytes: Uint8Array<ArrayBuffer>): ArrayBuffer | SharedArrayBuffer;
 }
 
-/** The files of the Phonon voices: a file is the copy in the Cache Storage, or a download that is
- * checked and then kept (src/asset-cache.ts). Each call gets the file: the page's pool asks for
+/** The files of the Phonon voices: a file is the copy in the Cache Storage, or a download from its
+ * URL (its hosted file in the site bundle) that is checked and then kept (src/asset-cache.ts). Each call gets the file: the page's pool asks for
  * each file one time (its `shared` values are lazies of its scope), and keeps a failure. There is
  * no retry. It rejects with what failed: the file's URL and the cause (`<url>: HTTP 404`). */
-export function phononFiles(download: PhononDownload): (file: PinnedFile) => Promise<ArrayBuffer | SharedArrayBuffer> {
-  const { host, store } = download;
-  return async (file) => {
-    const url = `${host}${file.path}`;
+export function phononFiles(
+  download: PhononDownload,
+): (file: PinnedFile, url: string) => Promise<ArrayBuffer | SharedArrayBuffer> {
+  const { store } = download;
+  return async (file, url) => {
     const response = await namedByUrl(
       url,
       assetResponse(store, url, (at) => download.fetch(at)),
@@ -100,7 +99,7 @@ export function phononFiles(download: PhononDownload): (file: PinnedFile) => Pro
       ),
     );
     const checked = await keepAsset(store, url, bytes, file.sha256);
-    if (checked._tag === "Left") throw new Error(`${file.path}: ${checked.left}`);
+    if (checked._tag === "Left") throw new Error(`${file.name}: ${checked.left}`);
     return download.share(bytes);
   };
 }

@@ -15,7 +15,7 @@ import { createStore } from "@tanstack/store";
 import { Capabilities } from "@beff/diy";
 import { flushSync } from "react-dom";
 
-import { Lazy, sceneInfo } from "aula-engine";
+import { type CaptionBlock, type EngineModulesCapability, Lazy, sceneInfo, type SitePaths } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -31,7 +31,6 @@ import {
   type UiStrings,
 } from "aula-site";
 import { readyEnd, type Span } from "aula-project";
-import type { CaptionBlock, EngineModulesCapability } from "aula-engine";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
@@ -870,6 +869,12 @@ export class Page implements View {
   /** Shows the title of the site: the name of the series, in the header of the playlist box. */
   siteTitle(title: string): void {
     this.publish({ site: title });
+  }
+
+  /** Keeps the paths of the site (`SiteBundle.paths`): the side column links to the Markdown file
+   * of a video there. */
+  sitePaths(paths: SitePaths): void {
+    this.publish({ paths });
   }
 
   /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */

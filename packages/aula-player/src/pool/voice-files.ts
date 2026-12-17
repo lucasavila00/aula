@@ -7,5 +7,5 @@ import type { PinnedFile } from "aula-voice";
 /** The name of the shared value that holds the bytes of the G2P data file `name` of the engine. */
 export const g2pFileName = (name: string): string => `g2p-file:${name}`;
 
-/** The name of the shared value that holds the bytes of the hosted file `file`. */
-export const hostedFileName = (file: PinnedFile): string => `hosted-file:${file.path}`;
+/** The name of the shared value that holds the bytes of the hosted file `file`, by its SHA-256. */
+export const hostedFileName = (file: PinnedFile): string => `hosted-file:${file.sha256}`;

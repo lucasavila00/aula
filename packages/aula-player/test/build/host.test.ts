@@ -42,7 +42,7 @@ describe("buildHost", () => {
         if (message.kind === "shown") shown.resolve(message);
       },
       load: () => Promise.reject(new Error("no module loads to show diagnostics")),
-      musicStems: () => Promise.reject(new Error("no music in this test")),
+      musicStems: () => () => Promise.reject(new Error("no music in this test")),
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
@@ -98,7 +98,7 @@ describe("buildHost", () => {
         loaded.push(file);
         return Promise.resolve({ url: "blob:entry", exports: { default: video, ...ROOT_EXPORTS } });
       },
-      musicStems: () => Promise.reject(new Error("no music in this test")),
+      musicStems: () => () => Promise.reject(new Error("no music in this test")),
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
@@ -150,7 +150,7 @@ describe("buildHost", () => {
             }),
           },
         }),
-      musicStems: () => Promise.reject(new Error("no music in this test")),
+      musicStems: () => () => Promise.reject(new Error("no music in this test")),
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
@@ -211,7 +211,7 @@ describe("buildHost", () => {
         }
       },
       load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-      musicStems: () => Promise.reject(new Error("no music in this test")),
+      musicStems: () => () => Promise.reject(new Error("no music in this test")),
       narrator: narrator.port1,
       voices: { picked: voice },
       workers: { aulaVoice: 3, phonon: 2 },
@@ -278,7 +278,7 @@ describe("buildHost", () => {
         }
       },
       load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-      musicStems: () => Promise.reject(new Error("no music in this test")),
+      musicStems: () => () => Promise.reject(new Error("no music in this test")),
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
@@ -338,7 +338,7 @@ describe("buildHost", () => {
         sent.push(message);
       },
       load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-      musicStems: () => Promise.reject(new Error("no music in this test")),
+      musicStems: () => () => Promise.reject(new Error("no music in this test")),
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },

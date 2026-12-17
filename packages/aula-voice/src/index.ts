@@ -2,8 +2,6 @@
 // a cue of aula-voice in one call; the Phonon runtime speaks the others), the join of a chapter and
 // of a script, the voices and their pinned files, the cue task. `./node` has the parts that need
 // Node: the asset cache and the download, aula-voice in Node.
-export { HOSTS_ID, SITE_ASSETS, VOICE_HOST_FIELDS, assetPath, assetUrl, voiceHostOf } from "./assets.ts";
-export type { AssetFile, Hosts } from "./assets.ts";
 export { aulaVoiceModel, speakCue } from "./aula-voice-tts.ts";
 export type { AulaVoiceModel } from "./aula-voice-tts.ts";
 export {
@@ -38,5 +36,5 @@ export { speechNarrator, timingOf } from "./speech-narrator.ts";
 export { effectiveVoice, projectNarrator, voiceArgument } from "./voice.ts";
 export type { VoiceChoice } from "./voice.ts";
 export { CHUNK_WORDS, VOICES, voiceFiles, voiceKey } from "./voices.ts";
-export type { PinnedFile } from "./voices.ts";
+export type { PinnedFile } from "aula-engine";
 export { wav } from "./wav.ts";

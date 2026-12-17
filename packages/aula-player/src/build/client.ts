@@ -105,6 +105,10 @@ export function buildClient(
   const answer = async (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
     const now = snapshot(tree);
     if (question.kind === "bundle") return { kind: "bundle", result: now ? await now.bundle() : null };
+    if (question.kind === "hosted") {
+      if (!now) throw new Error(`the page has no site files: no URL of the hosted file ${question.name}`);
+      return { kind: "hosted", url: await now.hostedUrl(question) };
+    }
     return { kind: "bytes", bytes: now ? await now.bytes(question.path) : null };
   };
 

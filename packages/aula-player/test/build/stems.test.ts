@@ -35,7 +35,7 @@ function stem(name: string, value: number): { file: StemFile; bytes: Uint8Array<
   view.setUint32(40, samples * 2, true);
   for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, value, true);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
-  return { file: { path: `${name}.wav`, bytes: bytes.length, sha256 }, bytes };
+  return { file: { host: "https://elsewhere.example/", name: `${name}.wav`, bytes: bytes.length, sha256 }, bytes };
 }
 
 const STEMS = [
@@ -51,7 +51,7 @@ function heldHost(status: (url: string) => number) {
   const held: (() => void)[] = [];
   const fetcher = (url: string): Promise<Response> => {
     asked.push(url);
-    const found = STEMS.find((s) => url.endsWith(`${s.file.sha256}/${s.file.path}`));
+    const found = STEMS.find((s) => url.endsWith(`${s.file.sha256}/${s.file.name}`));
     const { promise, resolve } = Promise.withResolvers<Response>();
     held.push(() => {
       resolve(new Response(found?.bytes, { status: found ? status(url) : 404 }));
@@ -61,6 +61,13 @@ function heldHost(status: (url: string) => number) {
   return { asked, fetcher, answer: () => held.splice(0).forEach((go) => go()) };
 }
 
+/** The URL of each stem, as the page answers it from the hosted files of the site bundle. */
+const hostedUrl = (file: { name: string; sha256: string }): Promise<string> =>
+  Promise.resolve(`${HOST}${file.sha256}/${file.name}`);
+
+/** One turn of the event loop: each ask for a stem first waits for its URL. */
+const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
 /** No Cache Storage: the stems come from the host. SubtleCrypto checks each stem. */
 const store = { caches: undefined, subtle: webcrypto.subtle };
 
@@ -68,17 +75,14 @@ test("the build asks for all the stems of a bed at the same time, and gives them
   await using lazies = Lazy.scope();
   const host = heldHost((_url: string) => 200);
   const counts: number[] = [];
-  const loading = hostedStems(
-    { lazies },
-    store,
-    HOST,
-    host.fetcher,
-  )(
+  const loading = hostedStems({ lazies }, store, host.fetcher)(hostedUrl)(
     STEMS.map((s) => s.file),
     (done) => counts.push(done),
   );
   // Each request is out before the host answers one: the wait is the slowest stem, not the sum.
-  expect(host.asked).toEqual(STEMS.map((s) => `${HOST}${s.file.sha256}/${s.file.path}`));
+  await tick();
+  expect(host.asked).toEqual(STEMS.map((s) => `${HOST}${s.file.sha256}/${s.file.name}`));
+  await tick();
   host.answer();
   const got = await loading;
   if (got._tag === "Left") throw new Error(got.left);
@@ -90,26 +94,22 @@ test("a stem that the host does not give is an error with its URL", async () => 
   const missing = STEMS[2]?.file;
   if (!missing) throw new Error("no third stem");
   await using lazies = Lazy.scope();
-  const host = heldHost((url) => (url.endsWith(missing.path) ? 404 : 200));
-  const loading = hostedStems(
-    { lazies },
-    store,
-    HOST,
-    host.fetcher,
-  )(
+  const host = heldHost((url) => (url.endsWith(missing.name) ? 404 : 200));
+  const loading = hostedStems({ lazies }, store, host.fetcher)(hostedUrl)(
     STEMS.map((s) => s.file),
     () => undefined,
   );
+  await tick();
   host.answer();
-  expect(await loading).toEqual({ _tag: "Left", left: `${HOST}${missing.sha256}/${missing.path}: HTTP 404` });
+  expect(await loading).toEqual({ _tag: "Left", left: `${HOST}${missing.sha256}/${missing.name}: HTTP 404` });
 });
 
 test("a stem that the page loaded for one bed is not downloaded again for another, and a failed one is kept", async () => {
   const missing = STEMS[0]?.file;
   if (!missing) throw new Error("no stem");
   await using lazies = Lazy.scope();
-  const host = heldHost((url: string) => (url.endsWith(missing.path) ? 404 : 200));
-  const music = hostedStems({ lazies }, store, HOST, host.fetcher);
+  const host = heldHost((url: string) => (url.endsWith(missing.name) ? 404 : 200));
+  const music = hostedStems({ lazies }, store, host.fetcher)(hostedUrl);
   // Two beds at the same time, which share the second stem: each stem is asked for one time.
   const one = music(
     STEMS.slice(1, 3).map((s) => s.file),
@@ -119,7 +119,9 @@ test("a stem that the page loaded for one bed is not downloaded again for anothe
     STEMS.slice(2).map((s) => s.file),
     () => undefined,
   );
-  expect(host.asked).toEqual(STEMS.slice(1).map((s) => `${HOST}${s.file.sha256}/${s.file.path}`));
+  await tick();
+  expect(host.asked).toEqual(STEMS.slice(1).map((s) => `${HOST}${s.file.sha256}/${s.file.name}`));
+  await tick();
   host.answer();
   const [a, b] = await Promise.all([one, other]);
   if (a._tag === "Left" || b._tag === "Left") throw new Error("a stem did not load");
@@ -134,6 +136,7 @@ test("a stem that the page loaded for one bed is not downloaded again for anothe
   expect(counts).toEqual([1, 2, 3]);
   // A stem that failed stays failed: a later ask gets the same Left, with no request.
   const failing = music([missing], () => undefined);
+  await tick();
   host.answer();
   expect((await failing)._tag).toBe("Left");
   expect((await music([missing], () => undefined))._tag).toBe("Left");

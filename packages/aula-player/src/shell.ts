@@ -13,7 +13,7 @@ import type { Readable } from "@tanstack/store";
 import type { Capability } from "@beff/diy";
 
 import type { Voice } from "@beff/aula";
-import type { EngineModulesCapability } from "aula-engine";
+import type { EngineModulesCapability, SitePaths } from "aula-engine";
 import type { Listing, TimelineChapter, UiStrings } from "aula-site";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
@@ -36,6 +36,9 @@ export interface SideState {
   site: string;
   /** What the site lists: null while it loads. */
   listing: Listing | null | undefined;
+  /** The paths of the site (`SiteBundle.paths`): the Markdown link of a video is there. Null
+   * while the site bundle loads, and on a page with no site bundle. */
+  paths: SitePaths | null | undefined;
   /** The chosen video: the player plays it, and the title block names it. */
   chosen: string | null | undefined;
   /** The error that shows under the title block, with the text of each diagnostic (the build
@@ -63,6 +66,7 @@ export interface SideState {
 export const SIDE_START: SideState = {
   site: "",
   listing: null,
+  paths: null,
   chosen: null,
   error: null,
   chapters: [],

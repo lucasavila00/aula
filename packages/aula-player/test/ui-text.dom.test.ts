@@ -1,4 +1,4 @@
-// A pt-BR page (#1459): the hosts element of the page names the language of its root, and the
+// A pt-BR page (#1459): the data element of the page names the language of its root, and the
 // player, the settings menu and dialogs, the side column and the error screens show their text
 // in Portuguese. An en page (the default of every other suite) shows the English text exactly
 // as before.
@@ -6,9 +6,9 @@
 import { afterEach, expect, test } from "vitest";
 
 import { showCrash, showStale } from "../src/crash.ts";
-import { seriesListing, video } from "./fixtures/listing.ts";
+import { seriesListing, sitePathsOf, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
-import { pageHosts } from "../src/hosts.ts";
+import { pageData } from "../src/page-data.ts";
 import { uiStrings } from "aula-site";
 
 import type { VideoTheme } from "../src/settings.ts";
@@ -22,24 +22,19 @@ afterEach(() => {
   open = null;
 });
 
-/** A fake document whose hosts element holds `hosts`. */
-const documentOf = (hosts: string) => ({
+/** A fake document whose data element holds `data`. */
+const documentOf = (data: string) => ({
   baseURI: "https://host.example/site/",
-  getElementById: () => ({ textContent: hosts }),
+  getElementById: () => ({ textContent: data }),
 });
 
-test("the language of the hosts element picks the text: pt-BR gets Portuguese, en gets English, absent is an error", () => {
-  const base = {
-    voice: "https://voice.example/",
-    music: "https://music.example/",
-    phonon: "https://phonon.example/",
-    tagger: "https://tagger.example/",
-  };
-  expect(pageHosts(documentOf(JSON.stringify({ ...base, language: "pt-BR" })))).toMatchObject({ language: "pt-BR" });
-  expect(uiStrings(pageHosts(documentOf(JSON.stringify({ ...base, language: "pt-BR" }))).language)).toEqual(PORTUGUESE);
-  expect(uiStrings(pageHosts(documentOf(JSON.stringify({ ...base, language: "en" }))).language)).toEqual(ENGLISH);
-  // No declared language, no page: the hosts parse error, not a silent English assumption.
-  expect(() => pageHosts(documentOf(JSON.stringify(base)))).toThrow(/\(language\) expected one of/);
+test("the language of the page's data picks the text: pt-BR gets Portuguese, en gets English, absent is an error", () => {
+  const base = { bundle: "bundle-ab.json", weights: "https://voice.example/sha/aula-voice.avw" };
+  expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" })))).toMatchObject({ language: "pt-BR" });
+  expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" }))).language)).toEqual(PORTUGUESE);
+  expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "en" }))).language)).toEqual(ENGLISH);
+  // No declared language, no page: the parse error of the page's data, not a silent English assumption.
+  expect(() => pageData(documentOf(JSON.stringify(base)))).toThrow(/\(language\) expected one of/);
 });
 
 const COURSE = seriesListing("Curso", [
@@ -62,6 +57,7 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   shown(() => {
     page.send({ type: "video", name: "intro", theme });
     page.siteTitle("Curso");
+    page.sitePaths(sitePathsOf(COURSE));
     page.videos(COURSE);
     page.pick("intro");
     page.chapters(

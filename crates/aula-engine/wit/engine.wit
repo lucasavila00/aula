@@ -1526,6 +1526,44 @@ interface music {
   pick: func(seed: string, takes: list<u32>) -> list<u32>;
 }
 
+/// The paths of a site of `aula site` and `aula web` (crates/aula-site): every path of a site is
+/// made here. The CLI writes them into the site bundle and the page's HTML; the page reads them
+/// and never calls this interface.
+interface site {
+  /// A file that aula loads from a host, as it is pinned: its host (a base URL that ends with
+  /// `/`), its name on the host, its size and its SHA-256.
+  record pinned-file { host: string, name: string, bytes: u32, sha256: string }
+  /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place on its host
+  /// and in the asset cache), `url` its host and its path.
+  record hosted-file { path: string, url: string, bytes: u32, sha256: string }
+  /// A video of a site: its id, the path of each of its views below its folder (`""` for the
+  /// player, `"article/"`), and whether the site writes its Markdown file.
+  record site-video { id: string, views: list<string>, markdown: bool }
+  /// What a site is made with besides its videos: the id of the page's build (the folder of its
+  /// entry chunk), the ids of the series with a page, the hosted files that the page can load,
+  /// and whether the page loads them from the site (`aula-assets/`) or from their hosts.
+  record site-options { build: string, series: list<string>, hosted: list<pinned-file>, local-assets: bool }
+  /// A file of a site: its URL from the site root (`href`, the ids percent-encoded as
+  /// `encodeURIComponent` does), its path from the site root (`file`, the ids as written), and
+  /// the site root from the folder of the file (`root`: `../` for each folder).
+  record page-path { href: string, file: string, root: string }
+  /// The page of each view of a video, in the order of `site-video.views`, and its Markdown file.
+  record video-paths { id: string, views: list<page-path>, markdown: option<page-path> }
+  /// The page of a series.
+  record series-paths { id: string, page: page-path }
+  /// The paths of a site: the name of its site bundle (`bundle-<build>.json`), the page of each
+  /// series and the paths of each video, and each hosted file that the page can load.
+  record paths { bundle: string, series: list<series-paths>, videos: list<video-paths>, hosted: list<hosted-file> }
+
+  /// The paths of the site of `videos`.
+  site-paths: func(videos: list<site-video>, options: site-options) -> paths;
+  /// Each of `files` at its place on its host (`<host><sha256>/<name>`).
+  hosted-files: func(files: list<pinned-file>) -> list<hosted-file>;
+  /// The headers of a cross-origin isolated page: `aula web` sends them, and the service worker
+  /// of a static site adds them to each response.
+  isolation-headers: func() -> list<tuple<string, string>>;
+}
+
 world aula {
   import host;
   /// eSpeak NG (crates/aula-voice-g2p/espeak): packages/aula-engine/scripts/engine-build.ts plugs the
@@ -1534,4 +1572,5 @@ world aula {
   export engine;
   export tts;
   export music;
+  export site;
 }

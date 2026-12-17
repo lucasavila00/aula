@@ -15,7 +15,7 @@ export type { Bundle, Bundler, BundleFile, ImportMap, Tree, WorkspaceBundle } fr
 export { partFindings } from "./parts.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
-export type { Hosts } from "./parsers.ts";
+export type { PageData } from "./parsers.ts";
 export {
   PoolFailure,
   attempt,

@@ -5,7 +5,7 @@
 
 import { type NarrationLanguage, speaks, type Voice } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
-import type { EngineCapability, EngineClient, Either, G2pCapability, LaziesCapability } from "aula-engine";
+import type { EngineCapability, EngineClient, Either, G2pCapability, LaziesCapability, PinnedFile } from "aula-engine";
 import { textEngine } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
@@ -19,7 +19,7 @@ import {
   phononModel,
   phononNarrator,
 } from "./phonon.ts";
-import { type PinnedFile, VOICES } from "./voices.ts";
+import { VOICES } from "./voices.ts";
 
 /** Speech of one cue: mono samples at `sampleRate`, and its clock in samples from its start (the
  * engine paces it). */
@@ -127,6 +127,8 @@ export interface NarratorParts {
   getG2p: () => Promise<EngineClient>;
   /** The weight file of aula-voice for `language`: the model of that language (`aulaVoiceOf`). */
   aulaVoice(language: NarrationLanguage): Promise<Uint8Array>;
+  /** The bytes of the pinned file `file`: the CLI and the page find its place (`hostedFiles` of
+   * the engine's `site`) and keep it by its SHA-256. */
   file(file: PinnedFile): Promise<Uint8Array>;
   /** The runtime of the Phonon voices, loaded: the CLI and the page each load its build. */
   phonon(): Promise<PhononRuntime>;
@@ -169,7 +171,7 @@ export function narratorsOf(capabilities: Capabilities<LaziesCapability>, parts:
   const runtime = capabilities.lazies.async(() => parts.phonon());
   const models = new Map<string, PhononModel>();
   const modelOf = (files: readonly PinnedFile[], language: PhononLanguage): PhononModel => {
-    const key = files.map((file) => file.path).join(" ");
+    const key = files.map((file) => file.sha256).join(" ");
     const found =
       models.get(key) ?? phononModel(capabilities, files, language, { runtime, file: (file) => parts.file(file) });
     models.set(key, found);

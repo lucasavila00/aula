@@ -84,6 +84,7 @@ const tree = declaredEntryTree(files, {
  * `aula web` serves it), or the bytes of a file from the disk. */
 async function answer(question: FilesQuestion, bundle: WorkspaceBundle, asked: string[]): Promise<FilesAnswer> {
   if (question.kind === "bundle") return { kind: "bundle", result: { _tag: "Right", right: bundle } };
+  if (question.kind === "hosted") throw new Error(`the example hosts no file ${question.name}`);
   asked.push(question.path);
   const full = diskPath(question.path);
   return { kind: "bytes", bytes: isFile(full) ? new Uint8Array(await fs.readFile(full)) : null };
@@ -171,7 +172,7 @@ test(
         },
         (url) => import(/* @vite-ignore */ url),
       ),
-      musicStems: () => Promise.reject(new Error("the example has no music")),
+      musicStems: () => () => Promise.reject(new Error("the example has no music")),
       narrator: channel.port1,
       voices: { picked: null },
       workers: { aulaVoice: 4, phonon: 1 },
