@@ -4,8 +4,8 @@ use aula_diagnostic as d;
 
 use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind};
 use crate::bindings::exports::aula::engine::engine::{
-    CaptionsMode, ExportChapter, ExportClip, ExportOptions, ExportSteps, Guest, TimedVideo,
-    VideoClip, VideoFormat,
+    CaptionsMode, ExportChapter, ExportClip, ExportDrawn, ExportEvent, ExportMusic, ExportOptions,
+    ExportSteps, Guest, TimedVideo, VideoClip, VideoFormat,
 };
 
 /// The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). A
@@ -130,6 +130,30 @@ pub(crate) fn export_sync(
         return Err(crate::convert::diagnostic(&d::Diagnostic::error(message).hint(line)));
     }
     Ok(line)
+}
+
+/// The line of `aula export` for `event` (`export-line`).
+pub(crate) fn export_line(event: ExportEvent) -> String {
+    match event {
+        ExportEvent::Stopped(name) => {
+            format!("export {name}: stopped at check: fix the errors above")
+        }
+        ExportEvent::Drawn(ExportDrawn { done, total, name, ok }) => {
+            format!("[{done}/{total}] {name}: {}", if ok { "drawn" } else { "FAILED" })
+        }
+        ExportEvent::Narrated(seconds) => {
+            let minutes = seconds / 60.0;
+            let text = if minutes.is_finite() {
+                fixed(minutes, 1)
+            } else {
+                crate::check::js_number(minutes)
+            };
+            format!("Narrated {text} minutes")
+        }
+        ExportEvent::Music(ExportMusic { bed, seed }) => {
+            format!("Music: {bed} (seed {})", crate::check::quoted(&seed))
+        }
+    }
 }
 
 /// A clip that plays in the video: its files, where it starts and how long it covers, whether it
@@ -258,6 +282,24 @@ fn fixed(x: f64, digits: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_lines_of_an_export() {
+        assert_eq!(
+            export_line(ExportEvent::Stopped("demo".into())),
+            "export demo: stopped at check: fix the errors above"
+        );
+        let drawn = |ok| ExportDrawn { done: 2, total: 5, name: "intro".into(), ok };
+        assert_eq!(export_line(ExportEvent::Drawn(drawn(true))), "[2/5] intro: drawn");
+        assert_eq!(export_line(ExportEvent::Drawn(drawn(false))), "[2/5] intro: FAILED");
+        assert_eq!(export_line(ExportEvent::Narrated(192.0)), "Narrated 3.2 minutes");
+        assert_eq!(export_line(ExportEvent::Narrated(f64::NAN)), "Narrated NaN minutes");
+        let music = ExportMusic { bed: "major-125: pulse-2".into(), seed: "a\"b".into() };
+        assert_eq!(
+            export_line(ExportEvent::Music(music)),
+            "Music: major-125: pulse-2 (seed \"a\\\"b\")"
+        );
+    }
     use crate::bindings::exports::aula::engine::engine::{CaptionBlock, Time, VideoChapter};
 
     fn time(seconds: f64) -> Time {

@@ -128,7 +128,7 @@ function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; pro
   const place = assetPlace(project, host, -1, definedAt(project, host));
   const problems: Diagnostic[] = [];
   const files = project.theme.picture.fonts.map((font): LoadedFont => {
-    const found = resolveAsset(place, font.file, project.call, "fonts");
+    const found = resolveAsset(runEngine(), place, font.file, project.call, "fonts");
     const written = assetName(host, font.file);
     const fail = (d: Diagnostic): LoadedFont["bytes"] => {
       problems.push({
@@ -258,7 +258,7 @@ function projectSlot(
     frames: (e) => host.frames(e),
     language: project.language,
     lexicon: chapter == null ? [] : lexiconEntries(project.theme.narration.lexicon),
-    asset: (file, used, use) => resolveAsset(place, file, used, use),
+    asset: (file, used, use) => resolveAsset(runEngine(), place, file, used, use),
     assetName: (file) => assetName(host, file),
   };
 }
@@ -278,7 +278,7 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions): Sce
     // A Manim construct has no narration: no `say` reads the language.
     language: DEFAULT_NARRATION_LANGUAGE,
     lexicon: [],
-    asset: (file, used, use) => resolveAsset(place, file, used, use),
+    asset: (file, used, use) => resolveAsset(runEngine(), place, file, used, use),
     assetName: (file) => assetName(host, file),
   });
 }

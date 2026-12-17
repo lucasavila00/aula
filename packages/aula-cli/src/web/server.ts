@@ -32,7 +32,7 @@ import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import {
-  AulaError,
+  diagnosticsOf,
   Problems,
   type AssetsCapability,
   type RunStorageCapability,
@@ -44,7 +44,8 @@ import type { LocalVideo } from "aula-project";
 import { nodeTree } from "../bundler.ts";
 import type { WatchCapability, HostedFilesCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { exists } from "../video.ts";
+import { printDiagnostics } from "../problems.ts";
+import { exists, host as rootFiles } from "../video.ts";
 import { type Resolved, type Site, siteFiles, within } from "../site.ts";
 
 import { resolveRootProjects } from "../workspace-load.ts";
@@ -252,10 +253,19 @@ export async function serve(
     }
     return siteFiles(capabilities, options.root, resolved, { base: null, hosts: "site", copyAssets: false });
   };
+  /** The text of `error` in the engine's form of a diagnostic, with its source line, as the
+   * other commands print it. */
+  const errorText = async (error: unknown): Promise<string> => {
+    const engine = await getEngineMemoized(capabilities);
+    const lines: string[] = [];
+    const diagnostics = diagnosticsOf(engine, error, rootFiles(capabilities, engine, options.root));
+    await printDiagnostics(capabilities, options.root, diagnostics, (text) => void lines.push(text));
+    return lines.join("\n");
+  };
   /** Prints why the files could not be made: each request until the next change gets the error
    * too (500). */
-  const failed = (error: unknown): void => {
-    capabilities.log.err(`aula web: ${error instanceof Error ? error.message : String(error)}`);
+  const failed = async (error: unknown): Promise<void> => {
+    capabilities.log.err(`aula web: ${await errorText(error)}`);
   };
   // The headers of cross-origin isolation (#933): the page of `aula web` is isolated on its first
   // load, so a narrator can use WebAssembly threads. A static host cannot send them: there, the
@@ -270,11 +280,10 @@ export async function serve(
   site.catch(failed);
   const files = async (): Promise<Site["files"]> => (await site).files;
   const server = createServer((request, response) => {
-    answer(isolation, watching, files, request, response).catch((error: unknown) => {
-      const fix = error instanceof AulaError && error.hint != null ? `: ${error.hint}` : "";
-      const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
-      capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
-      if (!response.headersSent) send(isolation, request, response, `${message}\n`, "text/plain", 500);
+    answer(isolation, watching, files, request, response).catch(async (error: unknown) => {
+      const text = await errorText(error);
+      capabilities.log.err(`aula web: ${request.url ?? ""}: ${text}`);
+      if (!response.headersSent) send(isolation, request, response, `${text}\n`, "text/plain", 500);
       else response.destroy();
     });
   });

@@ -1,6 +1,6 @@
 // A paragraph that is longer than the narrator reads at one time (#944): each command stops with
 // an error at the line of the paragraph, before the narrator gets the text. `aula export` stops at
-// the same check as `aula check` (exportCheck).
+// the same check as `aula check`.
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
