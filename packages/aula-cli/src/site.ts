@@ -107,7 +107,7 @@ import { resolveRootProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the base path (null: none), whether draft
  * videos are included, and whether the site has the hosted files (`--copy-assets`). */
-export interface SiteOptions {
+export interface SiteArguments {
   folder: string;
   out: string;
   base: string | null | undefined;
@@ -589,7 +589,7 @@ export async function site(
     | LogCapability
     | SourceMapsCapability
   >,
-  options: SiteOptions,
+  options: SiteArguments,
 ): Promise<boolean> {
   const { folder, out, base, includeDrafts: includeDraftsValue = false, copyAssets: copyAssetsValue = false } = options;
   const includeDrafts = includeDraftsValue ?? false;

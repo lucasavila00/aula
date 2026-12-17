@@ -15,6 +15,8 @@ const RENDER = "../../packages/aula-cli/src/render.ts";
 const RENDER_TASK = "../../packages/aula-cli/src/render-task.ts";
 const CLOCK = "../../crates/aula-stage/src/chapter.rs";
 const SCENE = "../../crates/aula-scene/src/lib.rs";
+const STILLS = "../../crates/aula-engine/src/plan/stills.rs";
+const PREVIEW = "../../crates/aula-engine/src/plan/preview.rs";
 
 /** The height of the time line. */
 const LINE_Y = -1.15;
@@ -253,7 +255,7 @@ export default AulaChapter({
       }),
 
       paragraph`a second WebAssembly component, the renderer, draws the frames of the scene as PNG images.`({
-        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "../../packages/aula-video/src/stills.ts"],
+        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, STILLS],
       }),
       say`Preview draws the frames with a second WebAssembly component, the renderer. The renderer makes each frame a PNG image.`,
       show`the red marks, the timeline and the time line leave; the scene file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the scene, appears beside it toward a grey PNG files box``25%`(
@@ -273,7 +275,7 @@ export default AulaChapter({
         },
       ),
       paragraph`each chapter draws in its own Node child process, which saves each image as a file.`({
-        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "../../packages/aula-video/src/stills.ts"],
+        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, STILLS],
       }),
       say`Each chapter draws in its own Node child process. That process saves each image as a file.`,
       show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines``25%`(
@@ -287,7 +289,7 @@ export default AulaChapter({
       ),
 
       paragraph`preview draws only the frames that a review needs: one at each move, and one each half second.`({
-        sources: [RENDER, RENDER_TASK, COMMANDS, "../../packages/aula-video/src/stills.ts"],
+        sources: [RENDER, RENDER_TASK, COMMANDS, STILLS, PREVIEW],
       }),
       say`Preview draws only the frames that a review needs, one at each move and one each half second.`,
       show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``50%`(
