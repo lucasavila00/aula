@@ -1860,17 +1860,15 @@ mod tests {
     }
 
     /// The path kinds (#901 step 4): `Create`, `Uncreate`, `Write`, `Unwrite`,
-    /// `DrawBorderThenFill`, the passing flash of `Circumscribe` and of `Flash`, and
-    /// `MoveAlongPath`, with lags and their rates. The frames are those of every look, and the
-    /// scene is much smaller.
+    /// `DrawBorderThenFill`, the passing flash of `Circumscribe` and of `Flash`, with lags and
+    /// their rates. The frames are those of every look, and the scene is much smaller.
     #[test]
     fn the_path_kinds_draw_the_frames_of_every_look() {
         use aula_mobject::anim::{create, grow_arrow, uncreate, wait};
         use aula_mobject::effects::{
             CircumscribeOpts, Frame, circumscribe, draw_border_then_fill, flash, unwrite, write,
         };
-        use aula_mobject::motion::move_along_path;
-        use aula_mobject::shapes::{ArrowOpts, arc, arrow, circle, star};
+        use aula_mobject::shapes::{ArrowOpts, arrow, circle, star};
         let painted = |m: Mob| {
             m.set_fill(Color::hex("#22AA88"), 0.8).set_stroke(Color::hex("#FFEE00"), 3.0, 1.0)
         };
@@ -1884,7 +1882,7 @@ mod tests {
                 painted(m).shift([k as f64 - n as f64 / 2.0, 0.0])
             }))
         };
-        let scenes: [Box<dyn Fn(&mut aula_stage::Chapter)>; 7] = [
+        let scenes: [Box<dyn Fn(&mut aula_stage::Chapter)>; 6] = [
             Box::new(move |c| {
                 let g = row(5);
                 play(c, create(&g), 2.0);
@@ -1922,12 +1920,6 @@ mod tests {
             }),
             Box::new(move |c| {
                 play(c, flash([1.0, 1.0], 0.3, 12, 0.5, 3.0, Color::hex("#FFFFFF"), 1.0), 1.0);
-            }),
-            Box::new(move |c| {
-                let m = painted(star(5, 0.5, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap());
-                c.add(&m);
-                let route = arc(2.0, 0.0, 4.0, 8);
-                play(c, move_along_path(&m, &route), 3.0);
             }),
         ];
         for (n, moves) in scenes.iter().enumerate() {

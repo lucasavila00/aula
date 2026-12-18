@@ -279,32 +279,6 @@ impl<T: Into<Play>> Timed for T {
     }
 }
 
-/// Anything that is one or several animations (for [`anims!`](crate::anims)).
-pub trait IntoAnims {
-    /// The animations as a list.
-    fn into_anims(self) -> Vec<Anim>;
-}
-impl IntoAnims for Anim {
-    fn into_anims(self) -> Vec<Anim> {
-        vec![self]
-    }
-}
-impl IntoAnims for Vec<Anim> {
-    fn into_anims(self) -> Vec<Anim> {
-        self
-    }
-}
-
-/// Joins animations and lists of animations: `anims![fade_in(&a), sheet.to(...)]`.
-#[macro_export]
-macro_rules! anims {
-    ($($a:expr),* $(,)?) => {{
-        let mut all: Vec<$crate::Anim> = Vec::new();
-        $( all.extend($crate::IntoAnims::into_anims($a)); )*
-        all
-    }};
-}
-
 /// The pass of a chapter. See the module documentation.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Pass {

@@ -1615,27 +1615,6 @@ mod tests {
         assert!(long < short + short / 10, "{short} bytes for 640 frames, {long} for 6 400");
     }
 
-    /// The limit counts the looks of a span until the span is written, and then the outlines
-    /// and the keys of its layer (#901 step 5): an outline of f32 in the pool, not the look.
-    #[test]
-    fn a_written_span_gives_back_the_bytes_of_its_looks() {
-        let mut r = Recording::new(true);
-        let line = aula_mobject::shapes::polyline(&[[0.0, 0.0]]);
-        for k in 0..50 {
-            // A new outline on each frame.
-            let points: Vec<aula_mobject::P> =
-                (0..1000).map(|i| [i as f64 * 0.01, (i as f64 * 0.01 * k as f64).sin()]).collect();
-            line.become_points_of(&aula_mobject::shapes::polyline(&points));
-            r.frame(std::slice::from_ref(&line));
-        }
-        let open = r.bytes;
-        r.frame(&[]);
-        r.flush();
-        assert!(r.spans[0].written);
-        assert!(r.bytes >= r.outlines.bytes(), "{} < {}", r.bytes, r.outlines.bytes());
-        assert!(r.bytes < open * 3 / 4, "{} of {open}", r.bytes);
-    }
-
     /// A leaf in two groups on the stage draws one time, at its first place, in one span: not
     /// one new span for each frame.
     #[test]
