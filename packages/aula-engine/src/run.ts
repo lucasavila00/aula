@@ -120,23 +120,21 @@ function isDiagnostic(v: unknown): v is Diagnostic {
   return typeof v === "object" && v != null && "message" in v && "severity" in v;
 }
 
-/** The engine's own diagnostic of a thrown value: a AulaError's, the error of a WIT `result`
- * (jco throws it as a ComponentError), or the `diagnostic` of the error that a bundled module
- * throws in place of a module that does not build (`bundle` of aula-project). */
-function engineDiagnostic(client: EngineClient, thrown: unknown): Diagnostic | undefined | null {
+/** The engine's own diagnostic of a thrown value: a AulaError's (the engine throws the error of
+ * a WIT `result` as one), or the `diagnostic` of the error that a bundled module throws in place
+ * of a module that does not build (`bundle` of aula-project). */
+function engineDiagnostic(thrown: unknown): Diagnostic | undefined | null {
   if (thrown instanceof AulaError) return thrown.diagnostic;
-  if (client.isComponentError(thrown) && isDiagnostic(thrown.payload)) return thrown.payload;
   const carried: unknown = thrown instanceof Error ? Reflect.get(thrown, "diagnostic") : undefined;
   return isDiagnostic(carried) ? carried : undefined;
 }
 
-/** Runs an engine call: its value, or the diagnostic of the error of its WIT `result` (which jco
- * throws). Any other throw goes up. */
+/** Runs an engine call: its value, or the diagnostic of the error of its WIT `result` (which the
+ * engine throws as an AulaError). Any other throw goes up. */
 export function engineCall<T>(client: EngineClient, run: () => T): Either<Diagnostic, T> {
   const ran = runUserCode(run);
   if (ran._tag === "Right") return ran;
-  if (client.isComponentError(ran.left) && isDiagnostic(ran.left.payload))
-    return { _tag: "Left", left: ran.left.payload };
+  if (client.isEngineError(ran.left)) return { _tag: "Left", left: ran.left.diagnostic };
   throw ran.left;
 }
 
@@ -167,7 +165,7 @@ function thrownOf(client: EngineClient, value: unknown, host: Host): Thrown {
     .filter((f) => host.name(f.file) != null)
     .map((f) => ({ function: f.function, location: named(f) }));
   const syntax = client.engine.syntaxPlace(value.stack ?? "");
-  const own = engineDiagnostic(client, value);
+  const own = engineDiagnostic(value);
   // An error of a define call with no place of its own is at the caller of that call. An error
   // that a module loader found is at its place (`AulaError.at`).
   const defined = value instanceof AulaError ? (value.call != null ? host.frames(value.call)[1] : value.at) : undefined;

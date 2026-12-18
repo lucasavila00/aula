@@ -580,7 +580,7 @@ export const pageColors = (state: UiState): { accent: string; stage: string } | 
 
 /** The player's setting of the voice for the build, with the narrator `narrator`: the video's
  * value is "Use recommended" (null). */
-const choiceOf = (narrator: Choice<string>): VoiceChoice => ({
+export const choiceOf = (narrator: Choice<string>): VoiceChoice => ({
   picked: narrator._tag === "video" ? null : narrator.value,
 });
 

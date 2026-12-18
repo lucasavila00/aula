@@ -100,7 +100,7 @@ const chapterOf = (
   name,
   text,
   camera: "drift",
-  findings,
+  findings: { read: [], rules: [], order: findings, timing: [], unspoken: [] },
   ...(pace == null ? {} : { pace }),
 });
 
@@ -112,11 +112,12 @@ const check = (chapters: CheckedChapter[], findings: Diagnostic[], more: Partial
     storyboard: "bars for phonemes",
     voice: DEFAULT_VOICE,
     findings,
-    openMoves: 0,
+    titleCard: { read: [], rules: [], timing: [], unspoken: [] },
     targets: chapters.map((_, chapter) => ({ chapter })),
     script: [],
     language: "en",
     warningsAreErrors: false,
+    openMovesAreErrors: false,
     ...more,
   });
 

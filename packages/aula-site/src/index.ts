@@ -11,14 +11,12 @@ export type { EnginePhase, Row, SplashState, VoicePhase } from "./splash.ts";
 export { fill, plural, uiStrings } from "./ui-catalog/index.ts";
 export type { UiStrings } from "./ui-catalog/index.ts";
 export type {
-  BuildCapability,
   BuildLike,
   BuildState,
   BuildWatcher,
   BuiltChapter,
   Cue,
   Listing,
-  MusicCapability,
   Pauses,
   Place,
   PlayedVideo,

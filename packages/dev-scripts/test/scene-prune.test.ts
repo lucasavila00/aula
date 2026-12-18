@@ -23,7 +23,7 @@ import {
   narrationScript,
   readScene,
   type SceneKey,
-  type SceneParts,
+  type SceneData,
   SLOT,
   type TexCapability,
   type AssetsCapability,
@@ -77,7 +77,7 @@ const numbers = (floats: Float32Array, at: number, count: number): number[] =>
 
 /** The points, in pixels, of the outline of the key `placed` of an `OUTLINE` track: an outline of
  * the scene, relative to its first point, and the place of that point. */
-function outlinePoints({ words, floats, outlines }: SceneParts, placed: SceneKey | undefined | null): number[] {
+function outlinePoints({ words, floats, outlines }: SceneData, placed: SceneKey | undefined | null): number[] {
   const out: number[] = [];
   const v = placed?.value ?? 0;
   const at = outlines[words[v] ?? 0] ?? 0;
@@ -111,7 +111,7 @@ function valueAt(keys: SceneKey[], t: number, value: (key: SceneKey) => number[]
 /** The points of the outline that the `morph` track `keys` of a layer with `outlines` draws at time
  * `t`, as the sampler makes it: `k + w` is the outline at share `w` between outline `k` and `k + 1`,
  * and outlines that do not have the same points do not interpolate. */
-function drawnAt(info: SceneParts, outlines: SceneKey[], keys: SceneKey[], t: number): number[] {
+function drawnAt(info: SceneData, outlines: SceneKey[], keys: SceneKey[], t: number): number[] {
   const { words, floats } = info;
   const [v = 0] = valueAt(keys, t, (k) => [(words[k.value] ?? 0) + (floats[k.value + 1] ?? 0)]);
   const k = Math.min(Math.max(0, Math.floor(v)), outlines.length - 1);

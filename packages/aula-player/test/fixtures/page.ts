@@ -7,29 +7,23 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
-import { Capabilities } from "@beff/diy";
-
 import type { NarrationLanguage } from "@beff/aula";
-import { uiStrings } from "aula-site";
+import { PAGE_DATA_ID, uiStrings } from "aula-site";
 
 import { markup } from "../../src/markup.ts";
+import { getSideMemoized } from "../../src/page-views.ts";
 import { mountPages } from "../../src/pages/mount.tsx";
 import type { Player } from "../../src/player.ts";
 import { appRouter, type ScrollPlatform, type SiteRouter, siteRouter } from "../../src/pages/router.tsx";
 import type { SettingStore } from "../../src/settings.ts";
-import type {
-  ChangesCapability,
-  PageCapability,
-  SlidesCapability,
-  SplashCapability,
-  StillsCapability,
-} from "../../src/shell.ts";
+import type { Shell } from "../../src/shell.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import type { ToSlide } from "../../src/render/protocol.ts";
-import { type Slides, videoSlides } from "../../src/slides.ts";
-import { articleStills } from "../../src/stills.ts";
+import { getSlidesMemoized, type Slides } from "../../src/slides.ts";
+import { getStillsMemoized } from "../../src/stills.ts";
 import { Page } from "../../src/view.ts";
 import { CATALOG, pageVoices } from "./catalog.ts";
+import { fakePageBag, pageDataJson } from "./page-bag.ts";
 
 /** A store that keeps nothing. */
 const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
@@ -82,8 +76,8 @@ export interface LoadedText {
 /** The page, and what the React part asked of the app. */
 export interface TestPage {
   page: Page;
-  /** The bag of capabilities of the page. */
-  capabilities: Capabilities<PageCapability>;
+  /** The shell of the page: what React gets. */
+  shell: Shell;
   router: SiteRouter;
   root: Root;
   /** The number of times that the view of the URL showed its content (the splash ends). */
@@ -100,10 +94,10 @@ export interface TestPage {
 /** The site root of the tests. */
 const ROOT = new URL("https://host.example/site/");
 
-/** The island of the page on the markup of `language`, and its bag of capabilities: the paragraphs
+/** The island of the page on the markup of `language`, and its shell: the paragraphs
  * of each loaded video `loaded` give its stills and its slides. The still of a paragraph is a URL
  * `still:<n>`, with the alt text "notes of <chapter>.<paragraph>". No route and no React. */
-export function pageBag(
+export function pageShell(
   loaded: Record<string, LoadedText>,
   given: Outside | undefined | null,
   heldChapters: number[],
@@ -111,33 +105,14 @@ export function pageBag(
   voices?: readonly string[] | null | undefined,
 ): Omit<TestPage, "router" | "root"> & { slides: Slides } {
   document.body.innerHTML = markup(uiStrings(language));
-  const page = new Page(
-    document,
-    given ?? outside,
-    undefined,
-    uiStrings(language),
-    language,
-    voices ?? pageVoices(language),
-  );
-  page.catalog(CATALOG);
-  page.wire(fakePlayer, () => undefined);
+  const data = document.createElement("script");
+  data.id = PAGE_DATA_ID;
+  data.type = "application/json";
+  data.textContent = pageDataJson(language);
+  document.body.append(data);
   const settled = { count: 0 };
   const stilled: string[] = [];
   const painted = { count: 0 };
-  const stills = articleStills({
-    ask: (name, chapter) => {
-      stilled.push(`${name}/${String(chapter)}`);
-      const paragraphs = loaded[name]?.paragraphs[chapter + 1] ?? [];
-      const at = paragraphs.map((_, p) => p);
-      const scene = new Uint8Array(new ArrayBuffer(0));
-      return Promise.resolve({ scene, frames: at, alts: at.map((p) => `notes of ${String(chapter)}.${String(p)}`) });
-    },
-    thumbnail: () => Promise.resolve({ scene: new Uint8Array(new ArrayBuffer(0)), problem: null }),
-    paint: (_scene, frames) => Promise.resolve(frames.map((frame) => new Blob([String(frame)]))),
-    paintThumbnail: () => Promise.resolve({ width: 640, height: 360, close: () => undefined }),
-    url: () => Promise.resolve(`still:${String((painted.count += 1))}`),
-    drop: () => undefined,
-  });
   const slid: TestPage["slid"] = { asked: [], shown: [] };
   /** The gates of the chapters a test holds: their slides answer only at `releaseSlides`. */
   const gates = new Map<number, { promise: Promise<void>; release: () => void }>(
@@ -147,53 +122,79 @@ export function pageBag(
     }),
   );
   let clock = 0;
-  const slides = videoSlides({
-    ask: async (name, chapter, key) => {
-      slid.asked.push(`${name}/${String(chapter)}`);
-      const gate = gates.get(chapter);
-      if (gate) await gate.promise;
-      const paragraphs = loaded[name]?.paragraphs[chapter] ?? [];
-      return {
-        key,
-        cardFrame: 0,
-        frames: paragraphs.map((_, p) => p),
-        windows: paragraphs.map((_, p) => [p, p + 1] as [number, number]),
-        alts: paragraphs.map((_, p) => `notes of ${String(chapter)}.${String(p)}`),
-        embeds: paragraphs.map(() => false),
-        textKeys: paragraphs.map(() => null),
-      };
+  const capabilities = fakePageBag({
+    document,
+    build: {
+      stills: (name, chapter) => {
+        stilled.push(`${name}/${String(chapter)}`);
+        const paragraphs = loaded[name]?.paragraphs[chapter + 1] ?? [];
+        const at = paragraphs.map((_, p) => p);
+        const scene = new Uint8Array(new ArrayBuffer(0));
+        return Promise.resolve({ scene, frames: at, alts: at.map((p) => `notes of ${String(chapter)}.${String(p)}`) });
+      },
+      thumbnail: () => Promise.resolve({ scene: new Uint8Array(new ArrayBuffer(0)), problem: null }),
+      slides: async (name, chapter, key) => {
+        slid.asked.push(`${name}/${String(chapter)}`);
+        const gate = gates.get(chapter);
+        if (gate) await gate.promise;
+        const paragraphs = loaded[name]?.paragraphs[chapter] ?? [];
+        return {
+          key,
+          cardFrame: 0,
+          frames: paragraphs.map((_, p) => p),
+          windows: paragraphs.map((_, p) => [p, p + 1] as [number, number]),
+          alts: paragraphs.map((_, p) => `notes of ${String(chapter)}.${String(p)}`),
+          embeds: paragraphs.map(() => false),
+          textKeys: paragraphs.map(() => null),
+        };
+      },
     },
-    paint: (message) => {
-      if (message.kind === "show") slid.shown.push(message);
-      return Promise.resolve({ frame: message.kind === "show" ? message.frame : -1 });
+    render: {
+      stills: (_scene, frames) => Promise.resolve(frames.map((frame) => new Blob([String(frame)]))),
+      thumbnail: () => Promise.resolve({ width: 640, height: 360, close: () => undefined }),
+      slide: (message) => {
+        if (message.kind === "show") slid.shown.push(message);
+        return Promise.resolve({ frame: message.kind === "show" ? message.frame : -1 });
+      },
     },
     // A fake frame clock: each animation frame is one second after the one before, so a move
     // between slides (8 s, #1350) takes nine frames.
-    frame: () => {
+    frame: (callback) => {
       clock += 1000;
-      return Promise.resolve(clock);
+      queueMicrotask(() => {
+        callback(clock);
+      });
     },
-    side: page.side,
-    settled: () => {
-      settled.count += 1;
-    },
+    blobUrl: () => Promise.resolve(`still:${String((painted.count += 1))}`),
+    dropUrl: () => undefined,
   });
-  const capabilities = page.shell(
-    Capabilities.create<ChangesCapability | SlidesCapability | SplashCapability | StillsCapability>({
-      getStills: () => stills,
-      getSlides: () => slides,
+  const page = new Page(
+    document,
+    given ?? outside,
+    getSideMemoized(capabilities),
+    undefined,
+    uiStrings(language),
+    language,
+  );
+  page.wire(fakePlayer, () => undefined);
+  const stills = getStillsMemoized(capabilities);
+  const slides = getSlidesMemoized(capabilities);
+  const shell = page.shell(
+    {
+      stills: () => stills,
+      slides: () => slides,
       splash: {
         settled: () => {
           settled.count += 1;
         },
       },
       changes: { changed: () => undefined },
-    }),
+    },
     { tag: "test-tag", commit: "" },
   );
   return {
     page,
-    capabilities,
+    shell,
     slides,
     settled: () => settled.count,
     stilled,
@@ -202,7 +203,7 @@ export function pageBag(
   };
 }
 
-/** The page at `path` of the site (from its root, as `start-here/`), with the bag of `pageBag`. The
+/** The page at `path` of the site (from its root, as `start-here/`), with the shell of `pageShell`. The
  * router loads the route before React renders it. */
 export async function openPage(
   path: string,
@@ -213,10 +214,10 @@ export async function openPage(
   platform?: ScrollPlatform | null | undefined,
   voices?: readonly string[] | null | undefined,
 ): Promise<TestPage> {
-  const bag = pageBag(loaded, given, heldChapters, language, voices);
-  const { page, capabilities, slides } = bag;
+  const bag = pageShell(loaded, given, heldChapters, language);
+  const { page, shell, slides } = bag;
   const router = siteRouter(
-    capabilities,
+    shell,
     ROOT,
     createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }),
     platform,
@@ -239,10 +240,10 @@ export async function openPage(
   document.addEventListener("keydown", (event) => {
     slides.key(event);
   });
-  const root = flushSync(() => mountPages(capabilities, document, router));
+  const root = flushSync(() => mountPages(shell, document, router));
   return {
     page,
-    capabilities,
+    shell,
     router,
     root,
     settled: bag.settled,

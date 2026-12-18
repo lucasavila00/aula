@@ -18,9 +18,37 @@
 
 import { createStore, type Readable } from "@tanstack/store";
 
-import { Lazy } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import { Lazy, once, type RunStorageCapability } from "aula-engine";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
-import type { ChapterStills, Thumbnailed } from "./build/protocol.ts";
+import { getBuildClientMemoized } from "./build/page-build.ts";
+import type { Thumbnailed } from "./build/protocol.ts";
+import type {
+  DocumentCapability,
+  FilesCapability,
+  PageAssetsCapability,
+  PageCapability,
+  PageNarratorCapability,
+  SettingsCapability,
+  ThreadCapability,
+} from "./capabilities.ts";
+import { paintStills, paintThumbnail } from "./render/client.ts";
+
+/** What the stills use: the build of the videos and the render worker. */
+type StillsCapabilities = Capabilities<
+  | ClockCapability
+  | DocumentCapability
+  | FilesCapability
+  | HttpCapability
+  | LogCapability
+  | PageAssetsCapability
+  | PageCapability
+  | PageNarratorCapability
+  | RunStorageCapability
+  | SettingsCapability
+  | ThreadCapability
+>;
 
 /** The still of a paragraph: the URL of its picture, and its alt text (the notes of its `show`
  * items, or empty). */
@@ -39,22 +67,6 @@ export interface ThumbnailAsk {
   leave(): void;
 }
 
-/** What the stills need of the app: the build, the render task, and URLs of blobs. */
-export interface StillsEnv {
-  /** The stills of chapter `chapter` of the video `name` (build/client.ts). */
-  ask(name: string, chapter: number): Promise<ChapterStills | null | undefined>;
-  /** The scene of the thumbnail of the video `name` (build/client.ts). */
-  thumbnail(name: string): Promise<Thumbnailed>;
-  /** The PNG of each frame of `frames` of `scene` (render-task.ts). */
-  paint(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
-  /** The bitmap of the thumbnail scene `scene` (render-task.ts). */
-  paintThumbnail(scene: Uint8Array<ArrayBuffer>): Promise<ImageBitmap>;
-  /** A URL of `blob` for an `img`, until it is dropped, once its picture is decoded: an `img`
-   * with it paints the picture at once, and never its alt text first. */
-  url(blob: Blob): Promise<string>;
-  drop(url: string): void;
-}
-
 /** The stills of the articles of the site. */
 export interface Stills {
   /** The number of the files: it grows at each change of the files of the site. */
@@ -70,7 +82,14 @@ export interface Stills {
   forget(): void;
 }
 
-export function articleStills(env: StillsEnv): Stills {
+/** The stills of the articles, made on their first use: the build draws them, and the
+ * render task paints them. A picture is a URL of a blob for an `img` (`page.blobUrl`), once it is
+ * decoded: an `img` with it paints the picture at once, and never its alt text first. */
+export function getStillsMemoized(capabilities: StillsCapabilities): Stills {
+  return once(capabilities, "stills", () => articleStills(capabilities));
+}
+
+function articleStills(capabilities: StillsCapabilities): Stills {
   const revision = createStore(0);
   /** The stills of the files as they are now, by video and chapter, and by paragraph: a change
    * of the files makes new ones (a lazy does not forget), and the close of the ones before drops
@@ -81,13 +100,13 @@ export function articleStills(env: StillsEnv): Stills {
     // have a `/`.
     const chapters = lazies.keyed(async (key: string) => {
       const [chapter = "", ...name] = key.split("/");
-      const found = await env.ask(name.join("/"), Number(chapter));
-      const blobs = found == null ? [] : await env.paint(found.scene, found.frames);
-      const urls = await Promise.all(blobs.map((blob) => env.url(blob)));
+      const found = await getBuildClientMemoized(capabilities).stills(name.join("/"), Number(chapter));
+      const blobs = found == null ? [] : await paintStills(capabilities, found.scene, found.frames);
+      const urls = await Promise.all(blobs.map((blob) => capabilities.page.blobUrl(blob)));
       return {
         images: found == null ? null : urls.map((src, at) => ({ src, alt: found.alts[at] ?? "" })),
         [Symbol.dispose]: () => {
-          for (const url of urls) env.drop(url);
+          for (const url of urls) capabilities.page.dropUrl(url);
         },
       };
     });
@@ -98,7 +117,7 @@ export function articleStills(env: StillsEnv): Stills {
     return { lazies, paragraphs };
   };
   let now = kept();
-  const thumbnails = thumbnailQueue(env);
+  const thumbnails = thumbnailQueue(capabilities);
   return {
     revision,
     thumbnail: (name, at) => thumbnails.ask(name, at),
@@ -130,7 +149,10 @@ const THUMBNAILS_IN_FLIGHT = 8;
 /** The thumbnails, asked of the build in the order of the asks, `THUMBNAILS_IN_FLIGHT` at a time.
  * The scenes are kept by revision and video; the bitmaps are not: each ask has its own, painted
  * when the scene comes back and closed when its box leaves the view. */
-function thumbnailQueue(env: StillsEnv): { ask(name: string, at: number): ThumbnailAsk; forget(): void } {
+function thumbnailQueue(capabilities: StillsCapabilities): {
+  ask(name: string, at: number): ThumbnailAsk;
+  forget(): void;
+} {
   const kept = new Map<string, Pending>();
   const queue: string[] = [];
   let inFlight = 0;
@@ -139,7 +161,7 @@ function thumbnailQueue(env: StillsEnv): { ask(name: string, at: number): Thumbn
     if (found.scene == null) return { problem: found.problem ?? "the thumbnail has an error" };
     // A copy: the render task takes the bytes it is given, and the kept scene paints again when
     // its box comes back.
-    return { picture: await env.paintThumbnail(found.scene.slice()) };
+    return { picture: await paintThumbnail(capabilities, found.scene.slice()) };
   };
   const next = (): void => {
     if (inFlight >= THUMBNAILS_IN_FLIGHT) return;
@@ -148,7 +170,8 @@ function thumbnailQueue(env: StillsEnv): { ask(name: string, at: number): Thumbn
     if (key == null || pending == null) return;
     inFlight++;
     pending.drawing = true;
-    const built = env.thumbnail(pending.name);
+    // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.
+    const built = getBuildClientMemoized(capabilities).thumbnail(pending.name);
     void built.finally(() => {
       inFlight--;
       next();

@@ -1,7 +1,7 @@
 // The web app and `aula export` give the same samples for each chapter (#796). Both mix with the
 // engine's mixer (crates/aula-stage/src/mix.rs), on two different paths:
 //
-// - The web app (`localVideos`) draws a chapter on the clocks of its cues, and mixes the chapter
+// - The web app (`videoBuild`) draws a chapter on the clocks of its cues, and mixes the chapter
 //   again each time the narrator speaks one cue, with the speeches that it has.
 // - `aula export` (`exportAudio`) narrates a chapter from all its speeches (`narratedChapter`),
 //   draws on that narration, and mixes all the speeches on the timeline of the drawing.
@@ -32,8 +32,8 @@ import { expect, test } from "vitest";
 import { texts, exportAudio } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
-import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
-import { localVideos } from "../src/videos.ts";
+import type { BuildState, VoiceCapability } from "aula-site";
+import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -80,19 +80,18 @@ const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) =>
  * until every cue of the chapter is spoken. */
 async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Float32Array[]> {
   const local = localProject(engine, project, host(capabilities, engine, ROOT, []));
-  const built = localVideos(
-    Capabilities.create<
-      AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
-    >({
+  const built = videoBuild(
+    Capabilities.create<AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability>({
       ...tested,
-      musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
       clock: fakeClock(() => 0),
       voice: {
         speak: ({ words }) => Promise.resolve(speak(words)),
         workers: () => 1,
       },
     }),
+    { picked: null },
     () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
+    () => Promise.resolve({ _tag: "Right", right: stems }),
   );
   built.rate(24_000);
   const audio: Float32Array[] = [];

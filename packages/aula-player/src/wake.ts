@@ -18,13 +18,6 @@
 //   make a request on each animation frame.
 // - When the page closes, the browser releases the lock.
 
-import type { Capabilities, Capability } from "@beff/diy";
-
-/** The screen wake lock of the page. True: keep the screen on while the page is visible. False:
- * let it sleep. The player calls it after each event, so a call that changes nothing does
- * nothing. */
-export type WakeCapability = Capability<"holdWake", (on: boolean) => void>;
-
 /** The browser globals that the wake lock uses. `wakeLock` is undefined in a browser with no
  * Screen Wake Lock API. */
 export interface WakeHost {
@@ -38,8 +31,10 @@ const release = (sentinel: WakeLockSentinel): void => {
   sentinel.release().catch(() => undefined);
 };
 
-/** The screen wake lock of `host`'s page. */
-export function screenWake({ navigator, document }: WakeHost): Capabilities<WakeCapability>["holdWake"] {
+/** The screen wake lock of `host`'s page (`holdWake` of the page's capabilities). True: keep the
+ * screen on while the page is visible. False: let it sleep. The player calls it after each event,
+ * so a call that changes nothing does nothing. */
+export function screenWake({ navigator, document }: WakeHost): (on: boolean) => void {
   let wanted = false;
   /** The lock that the page holds now. */
   let lock: WakeLockSentinel | null | undefined = null;

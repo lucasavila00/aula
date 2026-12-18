@@ -16,8 +16,6 @@ import { Link, useMatches, useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
-import type { Capabilities } from "@beff/diy";
-
 import {
   chapterCount,
   fill,
@@ -32,13 +30,7 @@ import {
   type Video,
 } from "aula-site";
 
-import type {
-  PlaybackCapability,
-  SideCapability,
-  SplashCapability,
-  StillsCapability,
-  StringsCapability,
-} from "../shell.ts";
+import type { Shell } from "../shell.ts";
 import type { ThumbnailAsk, ThumbnailImage } from "../stills.ts";
 import type { ViewData } from "./router.tsx";
 
@@ -57,9 +49,9 @@ export function useSiteRoot(): string {
 /** The page of the list at the URL (the landing page or the page of a series) with the list of
  * the site, or null: the URL shows a video, or the list is not there yet. */
 export function useListPage(
-  capabilities: Capabilities<SideCapability>,
+  shell: Pick<Shell, "side">,
 ): { listing: Listing; shown: Exclude<Shown, { kind: "video" }> } | null | undefined {
-  const listing = useSelector(capabilities.side, (side) => side.listing);
+  const listing = useSelector(shell.side, (side) => side.listing);
   const leaf = useMatches({ select: (matches) => matches.at(-1) });
   if (listing == null || leaf == null) return null;
   const data: ViewData | null | undefined = leaf.loaderData;
@@ -72,12 +64,12 @@ export function useListPage(
 /** A link to the player of the video `video`: a plain click plays it there (`playback.choose`); a
  * click with a key or another button is the browser's. */
 function PlayLink({
-  capabilities,
+  shell,
   video,
   className,
   children,
 }: {
-  capabilities: Capabilities<PlaybackCapability>;
+  shell: Pick<Shell, "playback">;
   video: string;
   className: string;
   children: ReactNode;
@@ -85,7 +77,7 @@ function PlayLink({
   const play = (event: MouseEvent): void => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    capabilities.playback.choose(video);
+    shell.playback.choose(video);
   };
   return (
     <Link to="/$video/" params={{ video }} className={className} data-id={video} onClick={play}>
@@ -98,16 +90,8 @@ function PlayLink({
  * asks for its picture when it comes less than one screen from the view, and when it goes away it
  * leaves the queue, or drops its picture (stills.ts closes the bitmap); it asks again when it comes
  * back. An error shows its text. */
-function Thumbnail({
-  capabilities,
-  video,
-  className,
-}: {
-  capabilities: Capabilities<StillsCapability>;
-  video: string;
-  className: string;
-}) {
-  const stills = capabilities.getStills();
+function Thumbnail({ shell, video, className }: { shell: Pick<Shell, "stills">; video: string; className: string }) {
+  const stills = shell.stills();
   const revision = useSelector(stills.revision, (now) => now);
   const [shown, setShown] = useState<{ key: string; image: ThumbnailImage } | null | undefined>(null);
   const key = JSON.stringify([revision, video]);
@@ -197,11 +181,11 @@ function Chevron({ right, className }: { right: boolean; className: string }) {
 /** The card of a video in a row: its thumbnail, its number in its series and its title, and its count
  * of chapters. */
 function Card({
-  capabilities,
+  shell,
   video,
   at,
 }: {
-  capabilities: Capabilities<StringsCapability | PlaybackCapability | StillsCapability>;
+  shell: Pick<Shell, "strings" | "playback" | "stills">;
   video: Video;
   at: number;
 }) {
@@ -209,15 +193,15 @@ function Card({
   return (
     <li className="flex w-60 flex-none snap-start medium:w-72">
       <PlayLink
-        capabilities={capabilities}
+        shell={shell}
         video={video.id}
         className="card flex w-full flex-col gap-aula-2 text-page-fg no-underline"
       >
-        <Thumbnail capabilities={capabilities} video={video.id} className="rounded-lg" />
+        <Thumbnail shell={shell} video={video.id} className="rounded-lg" />
         <span className="flex flex-col gap-aula-1">
           <span className="title text-row leading-title font-semibold">{title}</span>
           <span className="text-meta text-page-fg-2">
-            {counted(capabilities.strings, capabilities.strings.library.chaptersCount, video.chapters)}
+            {counted(shell.strings, shell.strings.library.chaptersCount, video.chapters)}
           </span>
         </span>
       </PlayLink>
@@ -227,13 +211,7 @@ function Card({
 
 /** The row of a series on the landing page: its title (a link to its page), its count of videos
  * and "See the series", then its cards in one line that scrolls sideways when they do not fit. */
-function Row({
-  capabilities,
-  series,
-}: {
-  capabilities: Capabilities<StringsCapability | PlaybackCapability | StillsCapability>;
-  series: Series;
-}) {
+function Row({ shell, series }: { shell: Pick<Shell, "strings" | "playback" | "stills">; series: Series }) {
   const list = useRef<HTMLOListElement | null | undefined>(null);
   /** True when the row has cards past its right edge: the arrow shows. */
   const [more, setMore] = useState(false);
@@ -265,14 +243,14 @@ function Row({
           </Link>
         </h2>
         <span className="text-meta text-page-fg-2">
-          {counted(capabilities.strings, capabilities.strings.library.videosCount, series.videos.length)}
+          {counted(shell.strings, shell.strings.library.videosCount, series.videos.length)}
         </span>
         <Link
           to="/$video/"
           params={{ video: series.id }}
           className="see-series ml-auto text-switch font-semibold text-accent no-underline hover:underline"
         >
-          {capabilities.strings.library.seeSeries}
+          {shell.strings.library.seeSeries}
         </Link>
       </div>
       <div className="relative">
@@ -281,13 +259,13 @@ function Row({
           className="cards -m-[5px] flex snap-x snap-proximity scroll-pl-[5px] gap-aula-4 overflow-x-auto p-[5px] [scrollbar-width:none]"
         >
           {series.videos.map((video, at) => (
-            <Card key={video.id} capabilities={capabilities} video={video} at={at} />
+            <Card key={video.id} shell={shell} video={video} at={at} />
           ))}
         </ol>
         <button
           type="button"
           className="more absolute top-[59px] right-aula-2 flex size-11 cursor-pointer items-center justify-center rounded-round border border-page-line bg-page-bg p-0 text-page-fg hover:bg-page-hover max-medium:hidden"
-          aria-label={fill(capabilities.strings.library.moreVideos, { series: series.title })}
+          aria-label={fill(shell.strings.library.moreVideos, { series: series.title })}
           hidden={!more}
           onClick={() => {
             const row = list.current;
@@ -302,24 +280,24 @@ function Row({
 }
 
 /** A plain ref callback (#1554) that ends the loading splash when the page of the list shows. */
-function useSettles(capabilities: Capabilities<SplashCapability>): (element: HTMLElement | null | undefined) => void {
+function useSettles(shell: Pick<Shell, "splash">): (element: HTMLElement | null | undefined) => void {
   const attached = useRef<HTMLElement>(null);
   return (element) => {
     if (element == null || attached.current === element) return;
     attached.current = element;
-    capabilities.splash.settled();
+    shell.splash.settled();
   };
 }
 
 /** The landing page of a library: its title, its description, "Play the first video" with the
  * counts, then a row for each series. */
-function Landing({ capabilities, listing }: { capabilities: Capabilities<ListPageCapability>; listing: Listing }) {
-  const settles = useSettles(capabilities);
+function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listing: Listing }) {
+  const settles = useSettles(shell);
   const videos = listedVideos(listing);
   const first = videos[0];
   const counts = [
-    counted(capabilities.strings, capabilities.strings.library.seriesCount, listing.series.length),
-    counted(capabilities.strings, capabilities.strings.library.videosCount, videos.length),
+    counted(shell.strings, shell.strings.library.seriesCount, listing.series.length),
+    counted(shell.strings, shell.strings.library.videosCount, videos.length),
   ].join(" · ");
   return (
     <div
@@ -335,9 +313,9 @@ function Landing({ capabilities, listing }: { capabilities: Capabilities<ListPag
         )}
         <div className="mt-aula-3 flex flex-wrap items-center gap-aula-4">
           {first == null ? null : (
-            <PlayLink capabilities={capabilities} video={first.id} className={BUTTON}>
+            <PlayLink shell={shell} video={first.id} className={BUTTON}>
               <PlayIcon />
-              {capabilities.strings.library.playFirst}
+              {shell.strings.library.playFirst}
             </PlayLink>
           )}
           <span className="counts text-meta text-page-fg-2">{counts}</span>
@@ -345,7 +323,7 @@ function Landing({ capabilities, listing }: { capabilities: Capabilities<ListPag
       </header>
       <div className="flex flex-col gap-9 medium:gap-10">
         {listing.series.map((series) => (
-          <Row key={series.id} capabilities={capabilities} series={series} />
+          <Row key={series.id} shell={shell} series={series} />
         ))}
       </div>
     </div>
@@ -355,23 +333,23 @@ function Landing({ capabilities, listing }: { capabilities: Capabilities<ListPag
 /** The row of a video in the list of a series: its number, its thumbnail, its title, the text of its
  * first paragraph and its count of chapters. */
 function SeriesItem({
-  capabilities,
+  shell,
   video,
   at,
 }: {
-  capabilities: Capabilities<StringsCapability | PlaybackCapability | StillsCapability>;
+  shell: Pick<Shell, "strings" | "playback" | "stills">;
   video: Video;
   at: number;
 }) {
   return (
     <li>
       <PlayLink
-        capabilities={capabilities}
+        shell={shell}
         video={video.id}
         className="item grid grid-cols-[1.5rem_minmax(96px,200px)_minmax(0,1fr)] items-center gap-aula-4 rounded-lg p-aula-3 text-page-fg no-underline hover:bg-page-hover max-medium:grid-cols-[1.5rem_96px_minmax(0,1fr)] max-medium:gap-aula-3"
       >
         <span className="number text-right text-row text-page-fg-2 tabular-nums">{`${String(at + 1)}.`}</span>
-        <Thumbnail capabilities={capabilities} video={video.id} className="rounded-m" />
+        <Thumbnail shell={shell} video={video.id} className="rounded-m" />
         <span className="flex min-w-0 flex-col gap-aula-1">
           <span className="title text-reading leading-title font-semibold">{video.title}</span>
           {video.description == null ? null : (
@@ -380,7 +358,7 @@ function SeriesItem({
             </span>
           )}
           <span className="mt-0.5 text-meta text-page-fg-2">
-            {counted(capabilities.strings, capabilities.strings.library.chaptersCount, video.chapters)}
+            {counted(shell.strings, shell.strings.library.chaptersCount, video.chapters)}
           </span>
         </span>
       </PlayLink>
@@ -392,20 +370,20 @@ function SeriesItem({
  * thumbnails of its first four videos, its title, its counts, its description and "Play", then the
  * numbered list of its videos and a link to the next series. One column on a phone. */
 function SeriesPage({
-  capabilities,
+  shell,
   listing,
   series,
 }: {
-  capabilities: Capabilities<ListPageCapability>;
+  shell: Pick<Shell, ListPageShell>;
   listing: Listing;
   series: Series;
 }) {
-  const settles = useSettles(capabilities);
+  const settles = useSettles(shell);
   const following = nextSeries(listing, series);
   const [first] = series.videos;
   const counts = [
-    counted(capabilities.strings, capabilities.strings.library.videosCount, series.videos.length),
-    counted(capabilities.strings, capabilities.strings.library.chaptersCount, chapterCount(series.videos)),
+    counted(shell.strings, shell.strings.library.videosCount, series.videos.length),
+    counted(shell.strings, shell.strings.library.chaptersCount, chapterCount(series.videos)),
   ].join(" · ");
   return (
     <div
@@ -414,7 +392,7 @@ function SeriesPage({
     >
       {listing.root === "library" ? (
         <nav
-          aria-label={capabilities.strings.library.trail}
+          aria-label={shell.strings.library.trail}
           className="trail flex items-center gap-aula-2 text-switch text-page-fg-2"
         >
           <Link to="/" className="font-semibold text-accent no-underline hover:underline">
@@ -428,7 +406,7 @@ function SeriesPage({
         <div className="flex max-w-[360px] flex-[1_1_300px] flex-col gap-aula-4 max-medium:max-w-none">
           <div className="mosaic grid grid-cols-2 gap-0.5 overflow-hidden rounded-lg bg-stage-line">
             {series.videos.slice(0, 4).map((video) => (
-              <Thumbnail key={video.id} capabilities={capabilities} video={video.id} className="" />
+              <Thumbnail key={video.id} shell={shell} video={video.id} className="" />
             ))}
           </div>
           <div className="flex flex-col gap-aula-2">
@@ -439,16 +417,16 @@ function SeriesPage({
             )}
           </div>
           {first == null ? null : (
-            <PlayLink capabilities={capabilities} video={first.id} className={`${BUTTON} w-full`}>
+            <PlayLink shell={shell} video={first.id} className={`${BUTTON} w-full`}>
               <PlayIcon />
-              {capabilities.strings.library.play}
+              {shell.strings.library.play}
             </PlayLink>
           )}
         </div>
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-aula-6">
           <ol className="videos -mt-aula-3 flex flex-col gap-aula-1 max-medium:mt-0">
             {series.videos.map((video, at) => (
-              <SeriesItem key={video.id} capabilities={capabilities} video={video} at={at} />
+              <SeriesItem key={video.id} shell={shell} video={video} at={at} />
             ))}
           </ol>
           {following == null ? null : (
@@ -459,12 +437,12 @@ function SeriesPage({
             >
               <span className="flex flex-col gap-0.5">
                 <span className="text-note font-semibold tracking-caps text-page-fg-2 uppercase">
-                  {capabilities.strings.library.nextSeries}
+                  {shell.strings.library.nextSeries}
                 </span>
                 <span className="text-reading font-semibold">
                   {following.title}{" "}
                   <span className="text-meta font-normal text-page-fg-2">
-                    · {counted(capabilities.strings, capabilities.strings.library.videosCount, following.videos.length)}
+                    · {counted(shell.strings, shell.strings.library.videosCount, following.videos.length)}
                   </span>
                 </span>
               </span>
@@ -478,29 +456,29 @@ function SeriesPage({
 }
 
 /** What the page of the list uses. */
-export type ListPageCapability = StringsCapability | PlaybackCapability | StillsCapability | SplashCapability;
+export type ListPageShell = "strings" | "playback" | "stills" | "splash";
 
 /** The page of the list at the URL: the landing page or the page of a series. */
 export function ListPage({
-  capabilities,
+  shell,
   listing,
   shown,
 }: {
-  capabilities: Capabilities<ListPageCapability>;
+  shell: Pick<Shell, ListPageShell>;
   listing: Listing;
   shown: Exclude<Shown, { kind: "video" }>;
 }) {
   return shown.kind === "landing" ? (
-    <Landing capabilities={capabilities} listing={listing} />
+    <Landing shell={shell} listing={listing} />
   ) : (
-    <SeriesPage key={shown.series.id} capabilities={capabilities} listing={listing} series={shown.series} />
+    <SeriesPage key={shown.series.id} shell={shell} listing={listing} series={shown.series} />
   );
 }
 
 /** The link "All videos" of the side column: back to the root of the site (the landing page, or
  * the page of a root series). A root video has none. */
-export function AllVideos({ capabilities }: { capabilities: Capabilities<SideCapability | StringsCapability> }) {
-  const root = useSelector(capabilities.side, (side) => side.listing?.root);
+export function AllVideos({ shell }: { shell: Pick<Shell, "side" | "strings"> }) {
+  const root = useSelector(shell.side, (side) => side.listing?.root);
   if (root == null || root === "video") return null;
   return (
     <div className="flex">
@@ -509,7 +487,7 @@ export function AllVideos({ capabilities }: { capabilities: Capabilities<SideCap
         className="all-videos inline-flex min-h-10 items-center gap-1.5 rounded-m pr-aula-3 pl-aula-2 text-switch font-semibold text-accent no-underline hover:bg-page-hover"
       >
         <Chevron right={false} className="size-[18px] stroke-[2.5]" />
-        {capabilities.strings.library.allVideos}
+        {shell.strings.library.allVideos}
       </Link>
     </div>
   );

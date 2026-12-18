@@ -2,9 +2,12 @@ import { expect, test } from "vitest";
 
 import { createHash } from "node:crypto";
 
+import { Capabilities } from "@beff/diy";
 import type { PinnedFile } from "aula-engine";
+import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 
-import { namedByUrl, phononFiles, readWithProgress } from "../../src/narrator/download.ts";
+import type { PageAssetsCapability, PageCapability } from "../../src/capabilities.ts";
+import { hostedFile, namedByUrl, readWithProgress } from "../../src/narrator/download.ts";
 
 /** A response that sends `chunks`, with `headers`. */
 function sent(chunks: number[][], headers: Record<string, string>): Response {
@@ -80,25 +83,47 @@ const pinned = (name: string, bytes: number[]): PinnedFile => ({
 /** The URL of the file in the tests, as the site bundle gives it. */
 const URL_OF = "https://host.test/abc/voice.bin";
 
+/** A part of the page that the downloads do not use. */
+const unused = (): never => {
+  throw new Error("the download used a part of the page that it does not use");
+};
+
 /** The downloads of the Phonon files from the URLs whose answers are `answers` (404 for
- * another URL), in a page with SubtleCrypto and no Cache Storage. It records each URL asked and
- * each progress report. */
+ * another URL), in a page that is not isolated, with SubtleCrypto and no Cache Storage. It records
+ * each URL asked and each progress report. */
 function host(answers: Map<string, () => Response>) {
   const asked: string[] = [];
   const progress: [string, number][] = [];
-  const files = phononFiles({
-    store: {
-      caches: undefined,
-      subtle: { digest: (_, data) => Promise.resolve(sha256(data)) },
+  const capabilities = Capabilities.create<ClockCapability | HttpCapability | PageAssetsCapability | PageCapability>({
+    assets: {
+      packaged: unused,
+      wasm: unused,
+      hosted: unused,
+      cache: {
+        caches: undefined,
+        subtle: { digest: (_, data) => Promise.resolve(sha256(data)) },
+      },
     },
-    fetch: (url) => {
+    http: (url) => {
       asked.push(url);
       return Promise.resolve(answers.get(url)?.() ?? new Response(null, { status: 404 }));
     },
-    now: () => 0,
-    progress: (file, received) => progress.push([file.name, received]),
-    share: (bytes) => bytes.buffer,
+    clock: { now: () => 0, wall: unused, timeout: unused, pause: unused, after: unused },
+    page: {
+      frame: unused,
+      holdWake: unused,
+      copy: unused,
+      reload: unused,
+      onError: unused,
+      blobUrl: unused,
+      dropUrl: unused,
+      channel: unused,
+      userAgent: "test",
+      isolated: false,
+    },
   });
+  const files = (file: PinnedFile, url: string) =>
+    hostedFile(capabilities, file, url, (received) => progress.push([file.name, received]));
   return { files, asked, progress };
 }
 

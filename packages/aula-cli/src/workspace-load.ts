@@ -236,7 +236,7 @@ export async function rootPartFindings(
 ): Promise<Map<string, Diagnostic[]>> {
   return await withRoot(capabilities, root, includeDrafts, async (built) => {
     const projects = await Promise.all(ids.filter((id) => built.ids.includes(id)).map((id) => built.project(id)));
-    const found = partFindings(built.bundle, projects);
+    const found = await partFindings(capabilities, built.bundle, projects);
     const drawn = await Promise.all(
       projects.map(async (project): Promise<[string, Diagnostic[]]> => {
         const node = await unloadedInNode(project.id);
@@ -285,7 +285,7 @@ export async function resolveRootProjects(
     includeDrafts,
     async (built) => {
       const loaded = await Promise.all(built.ids.map((id) => built.project(id)));
-      const problems = [...partFindings(built.bundle, loaded).values()].flat();
+      const problems = [...(await partFindings(capabilities, built.bundle, loaded)).values()].flat();
       if (problems.length > 0) throw new Problems(problems);
       return { ...built, projects: loaded };
     },

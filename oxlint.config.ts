@@ -249,6 +249,7 @@ export default defineConfig({
           "packages/aula-cli/src/web/server.ts",
           "packages/aula-engine/src/user-code.ts",
           "packages/aula-engine/src/errors.ts",
+          "packages/aula-engine/src/engine-errors.ts",
           "packages/aula-voice/src/node.ts",
           "packages/aula-project/src/pool.ts",
           "packages/aula-project/src/update.ts",

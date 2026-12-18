@@ -16,9 +16,13 @@ export type Rgba = readonly [number, number, number, number];
  * `[r, g, b, a]` (from 0 to 1 when no number is above 1, else from 0 to 255), or a ManimColor. */
 export type ParsableManimColor = string | number | readonly number[] | ManimColorObject;
 
-/** The palette names of `ManimColor("name")`: the CE palette, upper case. */
+/** The palette names of `ManimColor("name")`: the CE palette, upper case. The order is the order
+ * of the seeded picks of `RandomColorGenerator` and `randomColor`: the names sorted, as Node gives
+ * the keys of a module, and not the order of a bundler or a test runner. */
 const names = new Map<string, Color>([
-  ...Object.entries(palette).flatMap(([k, v]) => (typeof v === "string" ? [[k, v] as const] : [])),
+  ...Object.entries(palette)
+    .toSorted(([a], [b]) => (a < b ? -1 : 1))
+    .flatMap(([k, v]) => (typeof v === "string" ? [[k, v] as const] : [])),
   ["WHITE", WHITE],
   ["BLACK", BLACK],
   ["YELLOW", YELLOW],

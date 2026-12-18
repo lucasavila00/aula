@@ -40,28 +40,6 @@ export interface PageData {
   voices: string[];
 }
 
-/** One video of an older run's site bundle, as `olderVideos` of the CLI reads it: its id,
- * the folder of its pages. */
-interface OlderVideo {
-  id: string;
-}
-
-/** One series of an older run's site bundle: its id, the folder of its page in a
- * library, and its videos. */
-interface OlderSeries {
-  id: string;
-  videos: OlderVideo[];
-}
-
-/** The site bundle that an older run wrote (`bundle-<id>.json`, or `bundle.json` before
- * #1314), as `olderVideos` reads it: the series and their videos under `right`, the
- * videos under `right` before, or at the top level in a bundle written before the `Right`
- * wrapper. */
-export type OlderSiteBundle =
-  | { videos: OlderVideo[] }
-  | { right: { videos: OlderVideo[] } }
-  | { right: { series: OlderSeries[] } };
-
 /** The `aula.json` beside a root folder (#1435, #1433): its fields, the entry module and the
  * theme module, paths relative to the file; `theme` also takes a package specifier (#1444),
  * resolved like an import from the folder of the file; and the language of the narration
@@ -114,7 +92,6 @@ export const Parsers = parse.buildParsers<{
   PackageJson: PackageJson;
   PackageExports: PackageExports;
   PageData: PageData;
-  OlderSiteBundle: OlderSiteBundle;
   UpdateCheck: UpdateCheck;
   RegistryLatest: RegistryLatest;
 }>();

@@ -26,18 +26,14 @@ export function diagnosticText(diagnostic: ShownDiagnostic): string {
   return diagnostic.text;
 }
 
-/** A question of the build worker about the workspace: its prebuilt bundle, the bytes of a
- * file, or the URL of a hosted file (a stem of the music) by its name and its SHA-256. */
-export type FilesQuestion =
-  | { kind: "bundle" }
-  | { kind: "bytes"; path: string }
-  | { kind: "hosted"; name: string; sha256: string };
+/** A question of the build worker about the workspace: its prebuilt bundle, or the bytes of a
+ * file. */
+export type FilesQuestion = { kind: "bundle" } | { kind: "bytes"; path: string };
 
 /** The answer to a `FilesQuestion`, by its kind. The bundle is null when the page has no files. */
 export type FilesAnswer =
   | { kind: "bundle"; result: Either<Diagnostic[], BuiltWorkspace> | null | undefined }
-  | { kind: "bytes"; bytes: Uint8Array | null | undefined }
-  | { kind: "hosted"; url: string };
+  | { kind: "bytes"; bytes: Uint8Array | null | undefined };
 
 /** Page to build worker. */
 export type ToBuild =

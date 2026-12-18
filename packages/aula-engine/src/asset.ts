@@ -13,11 +13,12 @@
 // (`unknownFile`), at the line of the import.
 //
 // The host names the file from the root of the run (`Host.name`) and reads it (`Host.media`).
-// `resolveAsset` checks the kind of the file for its use and reads it; each of its errors is at
-// the line of the use.
+// `resolveAsset` has the engine check the kind of the file for its use (`check-file`) and reads
+// it; each of its errors is at the line of the use.
 
-import { AulaError } from "./errors.ts";
+import { AulaError, fault } from "./errors.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
+import type { EngineClient } from "./load.ts";
 import type { MediaSource, StackFrame as Frame } from "./run.ts";
 
 /** The key of the mark of an asset (`Symbol.for`): a loader makes the module of a file
@@ -133,20 +134,9 @@ export function importError(
   });
 }
 
-/** The uses of a file, with the extensions that each takes. */
-const USES = {
-  "m.Image": {
-    extensions: ["png", "jpg", "jpeg", "webp", "gif", "svg"],
-    what: "a picture: PNG, JPEG, WebP, GIF or SVG",
-  },
-  embed: { extensions: ["mp4", "webm", "wav", "mp3"], what: "a clip: MP4 or WebM video, WAV or MP3 sound" },
-  "embed image": { extensions: ["png", "jpg", "jpeg"], what: "the picture of a sound: PNG or JPEG" },
-  fonts: { extensions: ["ttf", "otf"], what: "a font: TTF or OTF" },
-} as const;
-
 /** What takes a file: `m.Image`, the clip of an `embed`, the `image` of an `embed`, or a font of
- * a theme. */
-export type AssetUse = keyof typeof USES;
+ * a theme. The engine has the extensions that each takes (`check-file`). */
+export type AssetUse = "m.Image" | "embed" | "embed image" | "fonts";
 
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
 interface AssetHost {
@@ -217,8 +207,9 @@ export function notAsset(use: string, value: unknown): { message: string; hint: 
 }
 
 /** The file of `value` (an asset) that `use` takes at the call `used`: the resolved file, or the
- * error at the line of the call. */
+ * error at the line of the call. The engine checks its kind for the use, and that it is there. */
 export function resolveAsset(
+  engine: EngineClient,
   place: AssetPlace,
   value: unknown,
   used: Error,
@@ -247,16 +238,11 @@ export function resolveAsset(
     return fail("asset-path", message, hint);
   }
   const path = host.name(value.file) ?? value.file;
-  const quoted = JSON.stringify(path);
-  const spec = USES[use];
-  if (!(spec.extensions as readonly string[]).includes(extension(path))) {
-    return fail("asset-kind", `${use}: ${quoted} is not ${spec.what}`, `give ${use} ${spec.what}`);
-  }
   const source = host.media?.(path);
-  if (source == null) {
-    return fail("asset-missing", `${use}: no file ${quoted}`, "add the file, or correct the path of its import");
-  }
   const at = (d: Diagnostic): Diagnostic => fail(d.code ?? "asset-file", d.message, d.hint);
+  const problem = engine.engine.checkFile(use, path, source != null);
+  if (problem != null) return at(problem);
+  if (source == null) return fault(`no file ${path} after its check`);
   return { path, size: source.size, read: () => source.read(), fail, at };
 }
 

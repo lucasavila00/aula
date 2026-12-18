@@ -204,6 +204,8 @@ pnpm golden:update    # the golden frames, after an intended frame change
 
 To update, after an intended change: push the branch, then run `pnpm golden:update`. It draws the export's frames, runs `.github/workflows/golden.yml` on the branch and copies the browser baselines. Never make the baselines with your own browsers. The label `golden frames` on a PR also runs the workflow; then run `pnpm golden:update --run <id>`. Look at each changed picture, commit and push. To add a frame, add it to `frames.json` and run `pnpm golden:update`.
 
+`packages/aula-cli/test/m-gallery.test.ts` compares one still of each chapter of `fixtures/m-gallery` (each area of `m`) exactly with `fixtures/m-gallery/stills/<chapter>.png`. After an intended change, run `pnpm aula preview <out> --video m-gallery --no-guides` in `fixtures/`, copy `<out>/<chapter>/stills/L*.png` to `stills/<chapter>.png`, look at each changed picture and commit it.
+
 ### The pre-push hook
 
 `pnpm install` sets `core.hooksPath` to `.githooks`, also when another tool set it. The hook runs `pnpm check:static` (`packages/dev-scripts/check-static.ts`). It skips the types, the lint and knip when the engine components are missing.

@@ -7,22 +7,16 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
-import type { Capabilities } from "@beff/diy";
-
-import type { ChangesCapability } from "../shell.ts";
+import type { Shell } from "../shell.ts";
 import type { SiteRouter } from "./router.tsx";
 
 /** Renders the views of `router` in `document`, beside the player; the root of React. */
-export function mountPages(
-  capabilities: Capabilities<ChangesCapability>,
-  document: Document,
-  router: SiteRouter,
-): Root {
+export function mountPages(shell: Pick<Shell, "changes">, document: Document, router: SiteRouter): Root {
   // The root of React: it renders nothing of its own, only the portal into `main`.
   const container = document.createElement("div");
   container.hidden = true;
   document.body.append(container);
-  capabilities.changes.changed(() => {
+  shell.changes.changed(() => {
     void router.invalidate();
   });
   const root = createRoot(container);

@@ -54,7 +54,7 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
   const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(engine, one, host)));
   const right = projects.flatMap((project) => (project._tag === "Right" ? [project.right] : []));
   if (right.length !== projects.length) throw new Error("a video did not load its chapters");
-  return partFindings(bundle, right).get("demo") ?? [];
+  return (await partFindings(engineCapabilities, bundle, right)).get("demo") ?? [];
 }
 
 test("chapters that are import() of their modules give no finding", { timeout: 60_000 }, async () => {

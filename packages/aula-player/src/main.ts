@@ -33,8 +33,8 @@ const files = siteFiles(
   root,
 );
 
-// The app reads no URL: it makes the bag of capabilities of the page. The router of the site is
-// made from the bag, and the app starts on it. The router reads the URL of the page; each view
+// The app reads no URL: it makes the bag of capabilities of the page, and the props of its React
+// part (`shell`). The router of the site is made from them, and the app starts on it. The router reads the URL of the page; each view
 // reads the loaded video (#1283). It keeps a restored scroll in full on this window
 // (`keepRestoredScroll` of aula-player's router.tsx).
 const app = createApp(
@@ -44,6 +44,6 @@ const app = createApp(
   // A worker of the pool: the entry chunk `assets/<id>/pool-worker.js`, beside this file's chunk.
   new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),
 );
-const router = siteRouter(app.capabilities, root, createBrowserHistory(), window);
+const router = siteRouter(app.shell, root, createBrowserHistory(), window);
 app.start(appRouter(router));
-mountPages(app.capabilities, document, router);
+mountPages(app.shell, document, router);

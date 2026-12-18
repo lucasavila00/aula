@@ -3,11 +3,11 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { Either, Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
+import type { Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
 import type { NarrationLanguage, Provider, Theme } from "@beff/aula";
 import type { ViewName } from "./views.ts";
 import type { Speech } from "aula-voice";
-import type { MusicMix, StemFile } from "aula-music";
+import type { MusicMix } from "aula-music";
 
 /** One video the page lists: a project. */
 export interface Video {
@@ -207,7 +207,6 @@ export interface BuildLike {
    * (#1172). */
   playing(playing: boolean): void;
 }
-export type BuildCapability = Capability<"build", BuildLike>;
 
 /** The words of a cue that a narrator speaks (`ScriptCue.words`), and its text for a voice that reads
  * text (`plain` and `sentences`). */
@@ -226,12 +225,3 @@ export interface VoiceLike {
   workers(provider: Provider): number;
 }
 export type VoiceCapability = Capability<"voice", VoiceLike>;
-
-/** The stems of the music library for the build: the samples of each file (`stemSamples` of
- * aula-music), fetched from the server or the site. A Left is why a file is not there
- * (for example an HTTP status): the build shows it as an error. `loaded` gets the count of the
- * files that are loaded, after each one. */
-export type MusicCapability = Capability<
-  "musicStems",
-  (files: readonly StemFile[], loaded: (done: number) => void) => Promise<Either<string, Int16Array[]>>
->;

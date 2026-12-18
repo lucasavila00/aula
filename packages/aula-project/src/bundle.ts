@@ -16,6 +16,7 @@ import type { BuildOptions, BuildResult, Metafile, Plugin } from "esbuild-wasm";
 
 import {
   assetModule,
+  type BundleGraph,
   type ImportProblem,
   isAssetFile,
   isModuleFile,
@@ -65,7 +66,7 @@ export interface Bundle {
   /** The path of the entry file in `files`. */
   entry: string;
   files: BundleOutput[];
-  /** The metafile of esbuild: `loadedInputs`, `lazyOutputs` and `importersOf` read it. */
+  /** The metafile of esbuild: `loadedInputs`, `lazyOutputs` and `bundleGraph` read it. */
   metafile: Metafile;
   inputs: string[];
 }
@@ -369,14 +370,25 @@ export function lazyOutputs(metafile: Metafile, entry: string): Map<string, stri
   );
 }
 
-/** The modules of the tree that import `module` (a path from the root) with an `import`
- * statement. */
-export function importersOf(metafile: Metafile, module: string): string[] {
-  return Object.entries(metafile.inputs).flatMap(([input, { imports }]) => {
-    const at = treePath(input);
-    const imported = imports.some((one) => one.kind === "import-statement" && treePath(one.path) === module);
-    return at != null && imported ? [at] : [];
-  });
+/** What the bundle with the entry file `entry` loads, for the engine (`static-chapters`): its
+ * entry file and each lazy part with the modules of the tree that load with it, and the modules
+ * that each module of the tree imports with an `import` statement. */
+export function bundleGraph(metafile: Metafile, entry: string): BundleGraph {
+  return {
+    parts: [
+      { loads: [...loadedInputs(metafile, entry)] },
+      ...[...lazyOutputs(metafile, entry)].map(([module, output]) => ({
+        module,
+        loads: [...loadedInputs(metafile, output)],
+      })),
+    ],
+    imports: Object.entries(metafile.inputs).flatMap(([input, { imports }]) => {
+      const at = treePath(input);
+      if (at == null) return [];
+      const statements = imports.filter((one) => one.kind === "import-statement");
+      return [{ module: at, imports: statements.flatMap((one) => treePath(one.path) ?? []) }];
+    }),
+  };
 }
 
 /** The file of `subpath` (`.` or `./x`) in a package.json's `exports` (parsed by

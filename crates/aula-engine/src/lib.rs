@@ -13,6 +13,7 @@ mod convert;
 mod lexicon;
 mod mobject;
 mod music;
+mod parts;
 mod plan;
 mod scene;
 mod sentences;
@@ -560,6 +561,9 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::ExportSteps, Diagnostic> {
         plan::export::export_plan(video, options)
     }
+    fn export_line(event: bindings::exports::aula::engine::engine::ExportEvent) -> String {
+        plan::export::export_line(event)
+    }
     fn export_sync(
         out: String,
         video: f64,
@@ -605,6 +609,9 @@ impl Guest for Component {
         let (mime, width, height) = (picture.mime, picture.width, picture.height);
         let bytes = picture.bytes.into_owned();
         mobject::image(path, mime.into(), width as u32, height as u32, bytes)
+    }
+    fn check_file(used: String, path: String, found: bool) -> Option<Diagnostic> {
+        check::check_file(&used, &path, found).err()
     }
     fn probe_clip(
         path: String,
@@ -1540,6 +1547,25 @@ impl Guest for Component {
     }
     fn check_findings(v: bindings::exports::aula::engine::engine::CheckedVideo) -> Vec<Diagnostic> {
         check::findings(&v)
+    }
+    fn static_chapters(
+        graph: bindings::exports::aula::engine::engine::BundleGraph,
+        videos: Vec<bindings::exports::aula::engine::engine::BundleVideo>,
+    ) -> Vec<Vec<Diagnostic>> {
+        parts::static_chapters(&graph, &videos)
+    }
+    fn order_check(
+        video: Vec<Diagnostic>,
+        title_card: bindings::exports::aula::engine::engine::ChapterFindings,
+        chapters: Vec<bindings::exports::aula::engine::engine::CheckedChapter>,
+    ) -> bindings::exports::aula::engine::engine::OrderChecked {
+        check::order_check(video, title_card, chapters)
+    }
+    fn cue_no_spoken(
+        cue: bindings::exports::aula::engine::engine::ScriptCue,
+        chapter: u32,
+    ) -> Diagnostic {
+        check::cue_no_spoken(&cue, chapter)
     }
     fn check_text(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::check_text(&v)

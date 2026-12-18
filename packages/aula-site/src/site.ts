@@ -26,6 +26,9 @@ export interface SiteBundle extends Listing {
    * numbers that the page shares with the engine. The page has no engine on its main thread: it
    * reads them here. */
   catalog: NarrationCatalog;
+  /** The path of every file of the site, this bundle too: the next `aula site` into the same
+   * folder removes them (`earlier-files` of the engine). */
+  files: string[];
 }
 
 /** The id of the element of a page's HTML that holds its `PageData` (aula-project) as JSON:

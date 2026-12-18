@@ -53,17 +53,15 @@ import {
 } from "aula-engine";
 import { type NarrationLanguage, videoRun } from "@beff/aula";
 import { pickBed } from "aula-music";
-import { printErrors } from "@beff/client";
 import {
   firstParagraph,
   type LoadedWorkspace,
   linkBundle,
-  Parsers,
   siteListing,
   type WorkspaceBundle,
   type LocalVideo,
 } from "aula-project";
-import { type Listing, type SiteBundleJson, uiStrings, viewOf, VIEWS, viewsOf } from "aula-site";
+import { type Listing, type SiteBundleJson, uiStrings, viewOf, viewsOf } from "aula-site";
 
 import type { HostedFilesCapability } from "./capabilities.ts";
 import type { LogCapability } from "aula-engine/capability";
@@ -122,28 +120,6 @@ export interface SiteBuildOptions {
 /** The folder of the built page. */
 const PAGE = new URL("web/site/", PACKAGE);
 const PAGE_FOLDER = fileURLToPath(PAGE);
-
-/** What the command writes in the output folder, and what older versions wrote there (`tree`,
- * `tree.json`, `music/`, the weight files `aula-voice-<hash>.avw` and the site bundle at its
- * fixed name, `bundle.json`, before #1314): it removes them before writing the new site. A site
- * bundle at its build name (`bundle-<id>.json`) goes with the loop of `site` over the folder. */
-const WRITTEN = [
-  "index.html",
-  "isolation.js",
-  "third-party-licenses.md",
-  "third-party-licenses",
-  "assets",
-  "bundle.json",
-  "code",
-  "llms.txt",
-  "media",
-  "aula-assets",
-  "music",
-  "tree",
-  "tree.json",
-];
-
-const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
 
 /** The name of a site bundle at the site root: `bundle-<id>.json`, `<id>` the app build's id
  * (8 hex digits, `buildFolder` of aula-player's vite.ts). */
@@ -318,6 +294,7 @@ export async function siteFiles(
             media,
             paths: file.val.paths,
             catalog: engine.site.catalog(),
+            files: file.val.files,
           },
         };
         return JSON.stringify(json);
@@ -392,51 +369,20 @@ function filesOf(
   return { files, copied };
 }
 
-/** The name of the site bundle that an older run wrote in `out`, or null: its `bundle-<id>.json`
- * (#1314), or its `bundle.json` from before (#1314), which the run also removes. */
-async function olderBundle(capabilities: Capabilities<FsCapability>, out: string): Promise<string | null | undefined> {
-  if (!capabilities.fs.existsSync(out)) return null;
-  if (capabilities.fs.existsSync(path.join(out, "bundle.json"))) return "bundle.json";
-  const entries = await capabilities.fs.readdir(out, { withFileTypes: true });
-  const names = entries
-    .filter((entry) => entry.isFile() && BUNDLE_FILE.test(entry.name))
-    .map((entry) => entry.name)
-    .toSorted();
-  return names[0];
-}
-
-/** True for a name of an older bundle that is one folder of the output: not empty, no slash, not
- * `.` or `..`. */
-const safe = (name: string): boolean => name !== "" && !/[\\/]|^\.\.?$/.test(name);
-
-/** The names of the videos and of the series of the site that an older run wrote in `out` (its
- * site bundle): their pages go before the new run writes its own. An older version wrote the
- * bundle with no `Right`, or with its videos and no series. A bundle that is there but gives no
- * videos is an error naming it, never an empty list. */
-async function olderVideos(
+/** The files that the earlier runs wrote in `out`, as paths from it: each site bundle there
+ * (`bundle-<id>.json`) lists the files of its run (`earlier-files` of the engine). */
+async function earlierFiles(
   capabilities: Capabilities<FsCapability>,
+  engine: EngineClient,
   out: string,
-): Promise<{ videos: string[]; series: string[] }> {
-  const bundle = await olderBundle(capabilities, out);
-  if (bundle == null) return { videos: [], series: [] };
-  const file = path.join(out, bundle);
-  const parsed = Parsers.OlderSiteBundle.safeParse(JSON.parse(await capabilities.fs.readFile(file, "utf8")));
-  if (!parsed.success) return fault(`${file}: ${printErrors(parsed.errors)}`);
-  const data = parsed.data;
-  const series = "right" in data && "series" in data.right ? data.right.series : [];
-  const videos =
-    "right" in data
-      ? "series" in data.right
-        ? data.right.series.flatMap((one) => one.videos)
-        : data.right.videos
-      : data.videos;
-  return { videos: videos.map((video) => video.id).filter(safe), series: series.map((one) => one.id).filter(safe) };
-}
-
-/** Removes the folder `folder` when it is empty: a folder with other files stays. */
-async function removeEmpty(capabilities: Capabilities<FsCapability>, folder: string): Promise<void> {
-  if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) return;
-  if ((await capabilities.fs.readdir(folder)).length === 0) await capabilities.fs.rm(folder, { recursive: true });
+): Promise<string[]> {
+  const entries = await capabilities.fs.readdir(out, { withFileTypes: true });
+  const files = new Set<string>();
+  for (const entry of entries.filter((one) => one.isFile() && BUNDLE_FILE.test(one.name))) {
+    const bundle = await capabilities.fs.readFile(path.join(out, entry.name), "utf8");
+    for (const file of planned(engine, () => engine.site.earlierFiles(bundle))) files.add(file);
+  }
+  return [...files];
 }
 
 /** `inner` from `outer` (`.` for the folder itself), or null when `inner` is not in `outer`:
@@ -490,35 +436,19 @@ export async function site(
   const written = await Promise.all([...files].map(async ([file, { read }]) => ({ file, bytes: await read() })));
 
   await capabilities.fs.mkdir(out, { recursive: true });
-  // The video pages of an older run: the videos of its site bundle, each with every view and its
-  // Markdown file, and the pages of its series, at their paths (`sitePaths` of the engine).
-  const older = await olderVideos(capabilities, out);
-  const engine = await getEngineMemoized(capabilities);
-  const olderPaths = engine.site.sitePaths(
-    older.videos.map((id) => ({ id, views: VIEWS.map((view) => view.path), markdown: true })),
-    { build: "", series: older.series, hosted: [], localAssets: false },
-  );
+  // The files of the earlier run, then each parent of theirs that is empty, deepest first.
+  const earlier = await earlierFiles(capabilities, await getEngineMemoized(capabilities), out);
   const inOut = (file: string): string => path.join(out, ...file.split("/"));
-  for (const { page } of olderPaths.series) {
-    await capabilities.fs.rm(inOut(page.file), { force: true });
-    await removeEmpty(capabilities, path.dirname(inOut(page.file)));
+  const parents = new Set<string>();
+  for (const file of earlier) {
+    await capabilities.fs.rm(inOut(file), { force: true });
+    for (let parent = path.posix.dirname(file); parent !== "."; parent = path.posix.dirname(parent))
+      parents.add(parent);
   }
-  for (const video of olderPaths.videos) {
-    if (video.markdown != null) {
-      const markdown = inOut(video.markdown.file);
-      await capabilities.fs.rm(markdown, { force: true });
-      // The data file that an older run wrote for the article (#1283: the article reads the
-      // loaded video now, and no run writes it), beside the Markdown file.
-      await capabilities.fs.rm(path.join(path.dirname(markdown), "article.json"), { force: true });
-    }
-    // The page of each view, then the folders of the views.
-    for (const view of video.views) await capabilities.fs.rm(inOut(view.file), { force: true });
-    for (const view of video.views.toReversed()) await removeEmpty(capabilities, path.dirname(inOut(view.file)));
-  }
-  for (const name of WRITTEN) await capabilities.fs.rm(path.join(out, name), { recursive: true, force: true });
-  for (const entry of await capabilities.fs.readdir(out, { withFileTypes: true })) {
-    if (entry.isFile() && (WEIGHT_FILE.test(entry.name) || BUNDLE_FILE.test(entry.name))) {
-      await capabilities.fs.rm(path.join(out, entry.name), { force: true });
+  for (const parent of [...parents].toSorted((a, b) => b.split("/").length - a.split("/").length)) {
+    const at = inOut(parent);
+    if (capabilities.fs.existsSync(at) && (await capabilities.fs.readdir(at)).length === 0) {
+      await capabilities.fs.rm(at, { recursive: true });
     }
   }
   let bytes = 0;

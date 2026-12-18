@@ -8,7 +8,12 @@
 
 import { Parsers, type PageData } from "aula-project";
 import { printErrors } from "@beff/client";
+import type { Capabilities } from "@beff/diy";
+import type { NarrationLanguage } from "@beff/aula";
 import { PAGE_DATA_ID } from "aula-site";
+
+import type { DocumentCapability, PageCapability, Site } from "./capabilities.ts";
+import { ISOLATION_FAIL_MARK } from "./isolation/register.ts";
 
 /** The data of the page `document`, with the URL of `weights` absolute: a relative URL is resolved
  * against the page's base, so a worker can use it too. Call it when the page opens: its base is
@@ -25,4 +30,24 @@ export function pageData(document: {
   }
   const data = parsed.data;
   return { ...data, weights: { ...data.weights, url: new URL(data.weights.url, document.baseURI).href } };
+}
+
+/** The language of the root, from the page's data. */
+export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): NarrationLanguage =>
+  pageData(capabilities.document).language;
+
+/** What the page's data and the browser say of the site, read one time when the page opens. The
+ * early isolation script marked the root element when the page will not be isolated and will not
+ * load again (#1315): the app shows the error screen before it lists or plays a video. A page whose
+ * isolation load is still to come has no mark yet: it loads again, isolated, and never gets here
+ * not isolated. */
+export function readSite(capabilities: Capabilities<DocumentCapability | PageCapability>): Site {
+  const data = pageData(capabilities.document);
+  return {
+    language: data.language,
+    voices: data.voices,
+    isolationFailed:
+      !capabilities.page.isolated && capabilities.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),
+    browser: capabilities.page.userAgent,
+  };
 }

@@ -2,7 +2,7 @@
 // and what it imports with an `import` statement, and each lazy part is an entry file of its own.
 import { expect, test } from "vitest";
 
-import { importersOf, lazyOutputs, loadedInputs } from "../src/bundle.ts";
+import { bundleGraph, lazyOutputs, loadedInputs } from "../src/bundle.ts";
 import { bundled, bundledRoot, chapter, thumbnail, video } from "./root-tree.ts";
 
 test(
@@ -24,16 +24,21 @@ test(
   },
 );
 
-test("importersOf names the modules of the tree that import a module with an import statement", async () => {
+test("bundleGraph gives each part with what loads with it, and the import statements of each module", async () => {
   const bundle = await bundled({
     "index.ts": video('[() => import("./one.ts")]', ""),
     "one.ts": chapter('import { RADIUS } from "./shared.ts";\nexport const size = RADIUS;'),
     "shared.ts": "export const RADIUS = 2;\n",
     "thumbnail.ts": thumbnail('import { RADIUS } from "./shared.ts";\nexport const size = RADIUS;'),
   });
-  expect(importersOf(bundle.metafile, "shared.ts").toSorted()).toEqual(["one.ts", "thumbnail.ts"]);
+  const graph = bundleGraph(bundle.metafile, bundle.entry);
+  expect(graph.parts[0]?.module).toBeUndefined();
+  expect(graph.parts[0]?.loads).toContain("index.ts");
+  expect(graph.parts.find((part) => part.module === "one.ts")?.loads.toSorted()).toEqual(["one.ts", "shared.ts"]);
+  const importers = graph.imports.filter((m) => m.imports.includes("shared.ts")).map((m) => m.module);
+  expect(importers.toSorted()).toEqual(["one.ts", "thumbnail.ts"]);
   // An `import()` is not an import statement.
-  expect(importersOf(bundle.metafile, "one.ts")).toEqual([]);
+  expect(graph.imports.filter((m) => m.imports.includes("one.ts"))).toEqual([]);
 });
 
 test("a lazy part that does not parse is a part that throws its error: a module of the entry stops the bundle", async () => {

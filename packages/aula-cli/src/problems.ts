@@ -43,12 +43,13 @@ export async function findingsJson(
     storyboard: "",
     voice: "",
     findings: [...diagnostics],
-    openMoves: 0,
+    titleCard: { read: [], rules: [], timing: [], unspoken: [] },
     targets: [],
     script: [],
     // No video: no note reads the language.
     language: "en",
     warningsAreErrors: false,
+    openMovesAreErrors: false,
   });
   return engine.checkJson(model).trimEnd();
 }

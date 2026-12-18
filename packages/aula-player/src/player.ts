@@ -115,19 +115,22 @@ import { DEFAULT_VOICE } from "@beff/aula";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
-import type {
-  BuildCapability,
-  BuildState,
-  BuiltChapter,
-  Place,
-  PlayedVideo,
-  TimelineChapter,
-  UiStrings,
-} from "aula-site";
-import { type CaptionBlock, captionAt } from "aula-engine";
+import type { BuildState, BuiltChapter, Place, PlayedVideo, TimelineChapter, UiStrings } from "aula-site";
+import { type CaptionBlock, captionAt, type RunStorageCapability } from "aula-engine";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "aula-project";
 
-import type { AudioCapability } from "./capabilities.ts";
+import type {
+  AudioCapability,
+  DocumentCapability,
+  FilesCapability,
+  PageAssetsCapability,
+  PageCapability,
+  PageNarratorCapability,
+  SettingsCapability,
+  ThreadCapability,
+} from "./capabilities.ts";
+import { getBuildClientMemoized } from "./build/page-build.ts";
 import { feed } from "./feed.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
 import {
@@ -147,14 +150,28 @@ import {
 } from "./playback.ts";
 import { WATCH, type Watch, slowIn, watch } from "./slow-voice.ts";
 import { chapterAt, makingAt, placeAt } from "./timeline.ts";
-import type { WakeCapability } from "./wake.ts";
 import type { FromProcessor } from "./worklet.ts";
 
 /** True when two timeline chapters show the same. */
 const same = (a: TimelineChapter, b: TimelineChapter | undefined | null): boolean =>
   a.title === b?.title && a.start === b.start;
 
-export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability | WakeCapability>;
+/** What the player uses of the page: its sound, the wake lock of `page` (`holdWake`), and the
+ * build of the videos (`getBuildClientMemoized`). */
+type PlayerCapabilities = Capabilities<
+  | AudioCapability
+  | ClockCapability
+  | DocumentCapability
+  | FilesCapability
+  | HttpCapability
+  | LogCapability
+  | PageAssetsCapability
+  | PageCapability
+  | PageNarratorCapability
+  | RunStorageCapability
+  | SettingsCapability
+  | ThreadCapability
+>;
 
 /** What the player shows: the pictures, the chapters and errors. */
 export interface View {
@@ -187,6 +204,9 @@ export interface View {
   /** Shows the text of each paragraph of each chapter, by chapter index (the title card first,
    * with none): the article of the video (#1283). */
   paragraphs(paragraphs: readonly string[][]): void;
+  /** The build of the video `name` is at `state`: the page names its voice in the build tag, and
+   * shows its theme and its notice. */
+  watched(name: string, state: BuildState): void;
 }
 
 /** A chapter in the transcript: its title, its start in video seconds, and its caption blocks
@@ -533,11 +553,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     // The build makes the video after the place that the player gave it last: a seek, a new
     // chapter, or each second of play.
     if (state.kind !== "idle" && old.kind !== "idle" && state.asked !== old.asked && event.type !== "choose") {
-      capabilities.build.seek(current.name, placeAt(current.chapters, state.asked.at));
+      getBuildClientMemoized(capabilities).build.seek(current.name, placeAt(current.chapters, state.asked.at));
     }
     // While the player plays, the build has in work only the requests that the next chapters need
     // in time; else it uses all its workers (#1172).
-    if ((state.kind === "playing") !== was) capabilities.build.playing(state.kind === "playing");
+    if ((state.kind === "playing") !== was)
+      getBuildClientMemoized(capabilities).build.playing(state.kind === "playing");
     // A click that wants playback starts the clock. The browser stopped the clock while playback
     // is wanted: ask it to start again, and play when it runs (a return to the tab can continue
     // with no click when the browser allows it).
@@ -545,7 +566,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     if (event.type === "clock" && state.kind === "held") void capabilities.audio.resume();
     // The screen stays on while the viewer wants playback (#931): a pause, the end of the video,
     // another video and an error let it sleep.
-    capabilities.holdWake(awake(state));
+    capabilities.page.holdWake(awake(state));
   };
 
   /** Takes a message of the worklet: a segment of its clock, or a stall. A message of an older
@@ -730,8 +751,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       sound.reset();
       dispatch(current, { type: "choose", play: wanted, facts: facts(current) });
       view.build("running");
-      capabilities.build.watch(name, {
+      getBuildClientMemoized(capabilities).build.watch(name, {
         changed: (build) => {
+          view.watched(name, build);
           if (current === video) update(current, build);
         },
       });
