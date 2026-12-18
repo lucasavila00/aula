@@ -14,7 +14,6 @@
     "@beff/diy": "^0.0.38",
     "aula-engine": "workspace:*",
     "aula-project": "workspace:*",
-    "aula-site": "workspace:*",
     "aula-voice": "workspace:*"
   },
   "devDependencies": {

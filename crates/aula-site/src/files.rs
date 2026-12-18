@@ -2,12 +2,10 @@
 //! and where its bytes come from, and the HTML of each page. The shell reads the built page, gives
 //! it here with what its root says, and writes or serves each file of the list.
 //!
-//! The built page is a template with slots (`{{aula:<name>}}`), and no text of a language: the
-//! language of the page (`<html lang="{{aula:lang}}">`), its title (`<title>{{aula:title}}</title>`),
-//! its data (`{{aula:data}}`, the JSON of the page's data element) and each string of the splash
-//! (`{{aula:splash.<key>}}`: HTML text, or, in quotes, a string of a script). The splash strings are
-//! the shell's (the UI strings of the page, in the language of the root); a slot that they do not
-//! fill is an error.
+//! The built page is a template with three slots (`{{aula:<name>}}`): the language of the page
+//! (`<html lang="{{aula:lang}}">`), its title (`<title>{{aula:title}}</title>`) and its data
+//! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
+//! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_media::is_asset_file;
@@ -170,8 +168,6 @@ struct PageVideo {
     pub title: String,
     /// The first paragraph of its text: the description of its pages.
     pub description: Option<String>,
-    /// The label of each view, in the order of `SiteVideo::views`, in the language of the video.
-    pub labels: Vec<String>,
     /// The language of its narration.
     pub language: NarrationLanguage,
     /// The voice that its theme recommends.
@@ -184,17 +180,6 @@ struct PageVideo {
     pub file: String,
     /// The module of each of its chapters, from the root.
     pub chapters: Vec<String>,
-}
-
-/// The labels of the views of a video, in its language.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SiteViewLabels {
-    /// The label of the player view.
-    pub video: String,
-    /// The label of the article view.
-    pub article: String,
-    /// The label of the slides view.
-    pub slides: String,
 }
 
 /// A video of a root, as the shell reads it, for `site_files`: its id, title, series, first
@@ -225,8 +210,6 @@ pub struct SiteSourceVideo {
     pub music: Option<(String, String)>,
     /// The module of its `AulaVideo` call, from the root.
     pub file: String,
-    /// The labels of its views, in its language.
-    pub labels: SiteViewLabels,
 }
 
 /// A series of the root of a site, for `site_files`.
@@ -292,8 +275,6 @@ pub struct SiteCode {
 pub struct SiteFilesOptions {
     /// The version of aula that makes the site: each video bundle names it.
     pub aula: String,
-    /// The splash strings in the language of the root, by key.
-    pub splash: Vec<(String, String)>,
     /// The base path of the site; none: each page has its own.
     pub base: Option<String>,
     /// The code of the root (none: a site of diagnostics).
@@ -339,10 +320,8 @@ const DATA_SLOT: &str = "{{aula:data}}";
 const HEAD: &str = "<head>";
 /// The start of a slot.
 const SLOT: &str = "{{aula:";
-/// The slots that each page fills: its language and its title.
-const FILLED_PER_PAGE: [&str; 2] = ["{{aula:lang}}", "{{aula:title}}"];
-/// The start of a slot of a splash string.
-const SPLASH_SLOT: &str = "{{aula:splash.";
+/// The slots of the template: its language, its title and its data.
+const SLOTS: [&str; 3] = ["{{aula:lang}}", "{{aula:title}}", DATA_SLOT];
 
 /// The media type of each kind of file of a site, by its extension.
 const CONTENT_TYPES: &[(&str, &str)] = &[
@@ -426,60 +405,28 @@ fn build_id(page_files: &[String]) -> Result<String, Diagnostic> {
         .ok_or_else(|| page_error("the site page has no entry chunk"))
 }
 
-/// `page` with each splash slot filled with its string of `splash`: in quotes, as a JSON string
-/// (a string of a script); else as HTML text.
-fn fill_splash(page: &str, splash: &[(String, String)]) -> Result<String, Diagnostic> {
-    let mut out = String::with_capacity(page.len());
-    let mut rest = page;
-    while let Some(at) = rest.find(SPLASH_SLOT) {
-        out.push_str(&rest[..at]);
-        let after = &rest[at + SPLASH_SLOT.len()..];
-        let end =
-            after.find("}}").ok_or_else(|| page_error("the site page has a slot with no end"))?;
-        let key = &after[..end];
-        let text =
-            splash.iter().find(|(name, _)| name == key).map(|(_, text)| text).ok_or_else(|| {
-                page_error(format!(
-                    "the site page has the splash string `{key}`, and no string fills it"
-                ))
-            })?;
-        rest = &after[end + 2..];
-        if out.ends_with('"') && rest.starts_with('"') {
-            out.pop();
-            out.push_str(&json_string(text));
-            rest = &rest[1..];
-        } else {
-            out.push_str(&escape_html(text));
-        }
-    }
-    out.push_str(rest);
-    Ok(out)
-}
-
-/// The built page with its splash and its data filled, ready for each page of the site
-/// (`Template::page`).
+/// The built page with its data filled, ready for each page of the site (`Template::page`).
 struct Template(String);
 
 impl Template {
-    /// `page` in `language`, with the splash strings `splash` and the page data `data`.
-    fn new(page: &str, splash: &[(String, String)], data: &str) -> Result<Template, Diagnostic> {
+    /// `page` with the page data `data`.
+    fn new(page: &str, data: &str) -> Result<Template, Diagnostic> {
         for slot in [HTML_SLOT, TITLE_SLOT, DATA_SLOT, HEAD] {
             if !page.contains(slot) {
                 return Err(page_error(format!("the site page has no `{slot}`")));
             }
         }
-        let filled = fill_splash(page, splash)?.replacen(DATA_SLOT, data, 1);
-        let unknown = filled
+        let unknown = page
             .match_indices(SLOT)
-            .map(|(at, _)| &filled[at..])
-            .find(|slot| !FILLED_PER_PAGE.iter().any(|known| slot.starts_with(known)));
+            .map(|(at, _)| &page[at..])
+            .find(|slot| !SLOTS.iter().any(|known| slot.starts_with(known)));
         if let Some(slot) = unknown {
             let name = slot.split("}}").next().unwrap_or(slot);
             return Err(page_error(format!(
                 "the site page has the slot `{name}}}}}`, which aula does not fill"
             )));
         }
-        Ok(Template(filled))
+        Ok(Template(page.replacen(DATA_SLOT, data, 1)))
     }
 
     /// The page in `language` with the title `title`, the root element marked when it plays a
@@ -648,8 +595,7 @@ fn check_player(player: &str) -> Result<(), Diagnostic> {
 }
 
 /// A page of a player: its title, whether it plays a video, its base (none: no `<base href>`),
-/// the tags of its head after the title, the splash strings in its language (by their keys) and
-/// its data.
+/// the tags of its head after the title and its data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerPage {
     /// The title of the page.
@@ -660,8 +606,6 @@ pub struct PlayerPage {
     pub base: Option<String>,
     /// The tags of the head after the title.
     pub head: String,
-    /// The splash strings in the language of the page, by key.
-    pub splash: Vec<(String, String)>,
     /// The data of the page.
     pub data: PageData,
 }
@@ -669,11 +613,10 @@ pub struct PlayerPage {
 /// The HTML of `page`: the template `template` (the `index.html` of a player, with its slots
 /// `{{aula:<name>}}`) with every slot filled. `aula site`, `aula web` and a host of players write
 /// each page with it. An error when `player` (the player's `aula-player.json`) is not of
-/// `PLAYER_FORMAT`, when the template is not one of this version, or when a splash string is
-/// missing.
+/// `PLAYER_FORMAT`, or when the template is not one of this version.
 pub fn player_page(player: &str, template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
     check_player(player)?;
-    let template = Template::new(template, &page.splash, &page_data(&page.data))?;
+    let template = Template::new(template, &page_data(&page.data))?;
     Ok(template.page(
         page.data.language.tag(),
         &page.title,
@@ -689,23 +632,22 @@ fn file(path: impl Into<String>, content: SiteContent) -> SiteFile {
     SiteFile { content_type: content_type(&path).to_owned(), path, content }
 }
 
-/// A view of a video that its theme shows, with its name in the listing, the path of its page
-/// below the folder of the video and its label in the language of the video.
-struct SiteView<'a> {
+/// A view of a video that its theme shows, with its name in the listing and the path of its page
+/// below the folder of the video.
+struct SiteView {
     name: &'static str,
     path: &'static str,
-    label: &'a str,
 }
 
 /// The views that the theme of `video` shows, in the order of `VIEWS`: the player, the article
 /// and the slides.
-fn views_of(video: &SiteSourceVideo) -> Vec<SiteView<'_>> {
-    let mut views = vec![SiteView { name: "video", path: "", label: &video.labels.video }];
+fn views_of(video: &SiteSourceVideo) -> Vec<SiteView> {
+    let mut views = vec![SiteView { name: "video", path: "" }];
     if video.article {
-        views.push(SiteView { name: "article", path: "article/", label: &video.labels.article });
+        views.push(SiteView { name: "article", path: "article/" });
     }
     if video.slides {
-        views.push(SiteView { name: "slides", path: "slides/", label: &video.labels.slides });
+        views.push(SiteView { name: "slides", path: "slides/" });
     }
     views
 }
@@ -784,7 +726,6 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
         },
         title: project.title.clone(),
         description: project.description.clone(),
-        labels: views.iter().map(|view| view.label.to_owned()).collect(),
         language: project.language,
         narrator: project.narrator.clone(),
         music: project.music.clone(),
@@ -800,10 +741,9 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
 /// manifest, its code and its media files), `llms.txt` and, with
 /// `local_assets`, the copies of the hosted files. `source` is what the root gives the site:
 /// none for a site of diagnostics. `player` is the page's `aula-player.json`. An error when the
-/// player is not of `PLAYER_FORMAT`, when the page is not a template of this version, when a
-/// splash string is missing, when `--base` does not start and end with `/`, or when a video
-/// needs a voice that the site does not bundle. With no videos and no diagnostics, the site has
-/// no files.
+/// player is not of `PLAYER_FORMAT`, when the page is not a template of this version, when
+/// `--base` does not start and end with `/`, or when a video needs a voice that the site does
+/// not bundle. With no videos and no diagnostics, the site has no files.
 pub fn site_files(
     projects: &[SiteSourceVideo],
     source: Option<&SiteSource>,
@@ -886,7 +826,6 @@ pub fn site_files(
                 video,
                 base: base.map(str::to_owned),
                 head: head.to_owned(),
-                splash: options.splash.clone(),
                 data: data.clone(),
             },
         )
@@ -916,19 +855,12 @@ pub fn site_files(
         ));
     }
     for (video, video_paths) in videos.iter().zip(&paths.videos) {
-        for ((view, view_page), label) in
-            video.video.views.iter().zip(&video_paths.views).zip(&video.labels)
-        {
+        for view_page in &video_paths.views {
             let root = base.unwrap_or(&view_page.root);
-            let title = if view.is_empty() {
-                video.title.clone()
-            } else {
-                format!("{} · {label}", video.title)
-            };
-            let head = video_head(&title, video.description.as_deref());
+            let head = video_head(&video.title, video.description.as_deref());
             files.push(file(
                 view_page.file.as_str(),
-                SiteContent::Text(html(&title, true, Some(root), &head)?),
+                SiteContent::Text(html(&video.title, true, Some(root), &head)?),
             ));
         }
         if let Some(code) = &options.code {
@@ -1668,9 +1600,8 @@ mod tests {
     const PAGE: &str = concat!(
         "<!DOCTYPE html>\n<html lang=\"{{aula:lang}}\">\n  <head>\n",
         "    <script id=\"aula-page\" type=\"application/json\">{{aula:data}}</script>\n",
-        "    <script>var e=\"{{aula:splash.isolationError}}\";</script>\n",
         "    <title>{{aula:title}}</title>\n  </head>\n",
-        "  <body><p>{{aula:splash.loadingAula}}</p></body>\n</html>\n",
+        "  <body><p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
     );
     /// The manifest of the built page.
     const PLAYER: &str = "{\"format\":1,\"aula\":\"0.34.0\"}";
@@ -1682,14 +1613,6 @@ mod tests {
             bytes: 3,
             sha256: sha256.into(),
         }
-    }
-
-    fn splash(language: &str) -> Vec<(String, String)> {
-        let (loading, isolation) = match language {
-            "pt-BR" => ("Carregando o aula…", "Esta página não está \"isolada\"."),
-            _ => ("Loading aula…", "This page is not \"isolated\"."),
-        };
-        vec![("loadingAula".into(), loading.into()), ("isolationError".into(), isolation.into())]
     }
 
     fn video(id: &str, article: bool) -> SiteSourceVideo {
@@ -1706,11 +1629,6 @@ mod tests {
             narrator: "aula/aula".into(),
             music: article.then(|| ("major-125".into(), "seed".into())),
             file: format!("{id}/index.ts"),
-            labels: SiteViewLabels {
-                video: "Video".into(),
-                article: "Article".into(),
-                slides: "Slides".into(),
-            },
         }
     }
 
@@ -1743,7 +1661,6 @@ mod tests {
     fn options() -> SiteFilesOptions {
         SiteFilesOptions {
             aula: "0.34.0".into(),
-            splash: splash("en"),
             base: None,
             // The entry imports a chunk; each video has one chapter, and the chapter of
             // start-here imports a picture.
@@ -1885,11 +1802,10 @@ mod tests {
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-0a1b2c3d.json\",",
                 "\"weights\":{\"url\":\"aula-assets/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw\",\"host\":\"https://aula.lucasavila.com/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89\"},\"language\":\"en\",\"voices\":[\"aula/aula\",\"phonon/maeve\"]}</script>\n",
-                "    <script>var e=\"This page is not \\\"isolated\\\".\";</script>\n",
-                "    <title>The start-here · Article</title>\n",
-                "    <meta property=\"og:title\" content=\"The start-here · Article\" />\n",
+                "    <title>The start-here</title>\n",
+                "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",
-                "  <body><p>Loading aula…</p></body>\n</html>\n",
+                "  <body><p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
             )
         );
         let root = text(&files, "index.html");
@@ -1960,30 +1876,17 @@ mod tests {
     }
 
     #[test]
-    fn a_splash_string_that_the_shell_does_not_give_is_an_error() {
-        let options = SiteFilesOptions {
-            splash: vec![("loadingAula".into(), "Loading aula…".into())],
-            ..options()
-        };
+    fn a_slot_other_than_the_language_the_title_and_the_data_is_an_error() {
         let videos = [video("a", false)];
-        let error = site_files(&videos, Some(&source()), PAGE, PLAYER, &page_files(), &options)
-            .unwrap_err();
-        assert_eq!(error.code.as_deref(), Some("site-page"));
-        assert!(error.message.contains("`isolationError`"), "{}", error.message);
-        let unknown = PAGE.replace("</body>", "{{aula:footer}}</body>");
+        let unknown = PAGE.replace("</body>", "{{aula:splash.loadingAula}}</body>");
         let error =
-            site_files(&videos, Some(&source()), &unknown, PLAYER, &page_files(), &self::options())
+            site_files(&videos, Some(&source()), &unknown, PLAYER, &page_files(), &options())
                 .unwrap_err();
-        assert!(error.message.contains("`{{aula:footer}}`"), "{}", error.message);
-        let error = site_files(
-            &videos,
-            Some(&source()),
-            PAGE,
-            PLAYER,
-            &["index.html".into()],
-            &self::options(),
-        )
-        .unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("site-page"));
+        assert!(error.message.contains("`{{aula:splash.loadingAula}}`"), "{}", error.message);
+        let error =
+            site_files(&videos, Some(&source()), PAGE, PLAYER, &["index.html".into()], &options())
+                .unwrap_err();
         assert_eq!(error.message, "the site page has no entry chunk");
     }
 
@@ -1995,7 +1898,6 @@ mod tests {
             video: false,
             base: Some("/players/0.34.0/".into()),
             head: String::new(),
-            splash: splash("en"),
             data: PageData {
                 list: "/v/k3j9/site.json".into(),
                 weights_url: "https://host.example/w".into(),

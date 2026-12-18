@@ -630,7 +630,7 @@ describe("aula web in fixtures", () => {
     expect(article.status).toBe(200);
     expect(article.headers.get("content-type")).toBe("text/html; charset=utf-8");
     const articleBody = await article.text();
-    expect(articleBody).toContain("<title>Start Here · Article</title>");
+    expect(articleBody).toContain("<title>Start Here</title>");
     expect(await (await fetch(`${url}/start-here/article/`)).text()).toBe(articleBody);
 
     expect((await fetch(`${url}/nothing`)).status).toBe(404);

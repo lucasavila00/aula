@@ -6,7 +6,8 @@
 import { catalogVoice, type Mode, type NarrationCatalog, type NarrationLanguage, type Voice } from "@beff/aula";
 import type { InstrumentName, MusicMix } from "aula-music";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
-import { type Pauses, type Tuning, fill, uiStrings } from "aula-site";
+import { type Pauses, type Tuning } from "aula-site";
+import { fill, uiStrings } from "../ui-catalog/index.ts";
 
 import type { CaptionColors, CaptionSize } from "aula-engine";
 import type { KeptCaptions } from "../parsers.ts";

@@ -1,8 +1,8 @@
 // The i18n library of the web app (#1459): a pure resolver and formatter over one catalog per
 // language. It takes the language as a value and returns strings; it reads no DOM, navigator,
-// window or process, so the entry points pass the language of the root's `aula.json` in (the
-// app from its hosts element, `aula site`/`aula web` from the resolved root) and the same
-// entry point serves the browser app and the Node-side splash and page generation. Adding a
+// window or process, so the entry points pass the language in (the app from its page data, the
+// build of the page for each catalog: the splash of the page has the text of each language). No
+// host gives a string (#1943). Adding a
 // language is one catalog module (typed `UiCatalog`, beside en.ts) and one registry entry
 // below — no other file changes, and no component branches on a language.
 //

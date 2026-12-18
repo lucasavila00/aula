@@ -1,4 +1,5 @@
-import { type Listing, type Series, type Video, type ViewName, uiStrings } from "aula-site";
+import { type Listing, type Series, type Video, type ViewName } from "aula-site";
+import { uiStrings } from "../src/ui-catalog/index.ts";
 import { describe, expect, test } from "vitest";
 
 import type { ShownDiagnostic } from "../src/build/protocol.ts";
@@ -250,5 +251,11 @@ describe("the title of the page in Portuguese (#1459)", () => {
     expect(step.effects).toContainEqual({ kind: "title", text: "The b · Artigo" });
     expect(title(step.state, labelOf)).toBe("The b · Artigo");
     expect(title(step.state, EN_LABELS)).toBe("The b · Article");
+  });
+
+  test("the first title of a page of another view has its label: the host writes only the video's title (#1943)", () => {
+    const strings = uiStrings("pt-BR");
+    const step = next(start("b", "article"), listed(TWO, SITE), (view) => strings.views[view]);
+    expect(step.effects).toContainEqual({ kind: "title", text: "The b · Artigo" });
   });
 });

@@ -12,7 +12,7 @@ import { afterAll, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
 import { pickBed } from "aula-music";
-import { type SiteList, type SiteListJson, type Video, uiStrings, PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
+import { type SiteList, type SiteListJson, type Video, PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import {
@@ -399,7 +399,7 @@ test(
 );
 
 // The article of a video (#1261, #1281, #1283): the same app page at `<video>/article/`, with the
-// title of the article and its base at the site root, written for each video whose theme leaves
+// title of the video and its base at the site root, written for each video whose theme leaves
 // `page.article` on. It has no data file: the app reads the loaded video, as the player does.
 test(
   "each video of fixtures/series has its article page, but the one whose theme turns it off; no video has an article.json",
@@ -411,8 +411,9 @@ test(
     const template = new Window().document.createElement("template");
     template.innerHTML = html;
     const page = template.content;
-    expect(page.querySelector("title")?.textContent).toBe("Start Here · Article");
-    expect(page.querySelector('meta[property="og:title"]')?.getAttribute("content")).toBe("Start Here · Article");
+    // The title of the video: the player adds the label of the view when it starts (#1943).
+    expect(page.querySelector("title")?.textContent).toBe("Start Here");
+    expect(page.querySelector('meta[property="og:title"]')?.getAttribute("content")).toBe("Start Here");
     // Its base is the site root, and it is the app: the same entry script as the root page.
     expect(page.querySelector("base")?.getAttribute("href")).toBe("../../");
     const script = /<script type="module"[^>]*src="([^"]+)"/;
@@ -469,7 +470,7 @@ test(
     const pictures = (await fs.readdir(out, { recursive: true })).filter((file) => file.endsWith(".png"));
     expect(pictures).toEqual([]);
     const slidesHtml = await fs.readFile(path.join(out, "solo", "slides", "index.html"), "utf8");
-    expect(slidesHtml).toContain("<title>Solo · Slides</title>");
+    expect(slidesHtml).toContain("<title>Solo</title>");
     expect(videosOf(await listJson(out))).toEqual([
       {
         id: "solo",
@@ -1356,7 +1357,6 @@ test("each file of the built page, and each kind of media file, has a content ty
     narrator: "aula/aula",
     file: "a.ts",
     chapters: [],
-    labels: { video: "Video", article: "Article", slides: "Slides" },
   };
   const source = {
     root: "video" as const,
@@ -1369,9 +1369,6 @@ test("each file of the built page, and each kind of media file, has a content ty
   const index = await fs.readFile(path.join(page, "index.html"), "utf8");
   const player = await fs.readFile(path.join(page, "aula-player.json"), "utf8");
   const listed = getEngine(tested).site.siteFiles([video], source, index, player, files, {
-    splash: [...Object.entries(uiStrings("en").splash), ["isolationError", uiStrings("en").app.isolationError]].flatMap(
-      ([key, text]) => (typeof key === "string" && typeof text === "string" ? [[key, text] as [string, string]] : []),
-    ),
     code: { entry: "a.js", files: [{ path: "a.js", imports: [], inputs: media }], lazy: [], provided: [] },
     aula: "0.34.0",
     localAssets: false,
@@ -1388,8 +1385,11 @@ test("each file of the built page, and each kind of media file, has a content ty
   expect(typeOf("a/media/a.JPG")).toBe("image/jpeg");
 });
 
+/** The text of the `<title>` of the page `html`. */
+const title = (html: string) => /<title>(.*)<\/title>/.exec(html)?.[1];
+
 test(
-  "a pt-BR and an es site (#1459, #1418): the lang and every splash string in their language",
+  "a pt-BR and an es site (#1459, #1418, #1943): the lang of the root, and the title of the video with no view label",
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
@@ -1400,22 +1400,16 @@ test(
       await using outFolder = await temp();
       const out = outFolder.path;
       expect(await site(capabilities([]), { folder: path.join(FIXTURES, root), out, base: null })).toBe(true);
-      const strings = uiStrings(language);
       for (const page of ["index.html", `${root}/article/index.html`]) {
         const html = await fs.readFile(path.join(out, page), "utf8");
         expect(html).toContain(`lang="${language}"`);
         expect(html).not.toContain("{{aula:");
-        expect(html).toContain(`role="status">${strings.splash.loadingAula}</p>`);
-        expect(html).toContain(`>${strings.splash.appRow}<`);
-        expect(html).toContain(`>${strings.splash.waiting}<`);
-        expect(html).toContain(`<p class="splash-status">${strings.splash.needsJavaScript}</p>`);
-        expect(html).toContain(JSON.stringify(strings.splash.appDidNotLoad));
-        expect(html).toContain(JSON.stringify(strings.app.isolationError));
-        expect(html).not.toContain(uiStrings("en").splash.loadingAula);
       }
-      // The title of another view, in the language of its root (#1459).
+      // A host writes the title of the video; the player adds the label of the view.
+      const video = await fs.readFile(path.join(out, root, "index.html"), "utf8");
       const article = await fs.readFile(path.join(out, root, "article", "index.html"), "utf8");
-      expect(article).toContain(` · ${strings.views.article}</title>`);
+      expect(title(article)).toBe(title(video));
+      expect(article).not.toContain(" · ");
     }
   },
 );

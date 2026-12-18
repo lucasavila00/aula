@@ -2358,8 +2358,6 @@ interface site {
   }
   /// The music of a page's video: the track of its bed and the seed that picks its takes.
   record page-music { track: string, seed: string }
-  /// The labels of the views of a video, in its language.
-  record site-view-labels { video: string, article: string, slides: string }
   /// A video of a root, as the shell reads it, for `site-files`: its id, title, series, first
   /// paragraph, chapters and what its theme asks the site to show and load.
   record site-source-video {
@@ -2378,7 +2376,6 @@ interface site {
     narrator: string,
     music: option<page-music>,
     file: string,
-    labels: site-view-labels,
   }
   /// A video in the site list: its id, its title, its description, its chapter count and its
   /// views.
@@ -2423,17 +2420,15 @@ interface site {
   /// the lazy parts of the video, the files that they import, and a module of its own for each
   /// provided package.
   record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports>, provided: list<provided-package> }
-  /// What a site is made with besides its videos and its page: the splash strings in the
-  /// language of its root (by their keys in the UI strings, and `isolationError`), its base path
-  /// (none: each page has its own), the code of its root (none: a site of diagnostics), the
-  /// voices of `bundle.voices` of `aula.json` (none: every voice of the catalog; `aula/aula` is
-  /// in every site, and its file in the language of the root is the page's weight file), and
-  /// whether the page loads the hosted files from the site's copies. The taggers and the stems
-  /// are in the catalog (`catalog`). `aula` is the version of aula that makes the site: each
-  /// video bundle names it. `diagnostics` are the diagnostics of a site that has them: the site
-  /// list carries them.
+  /// What a site is made with besides its videos and its page: its base path (none: each page
+  /// has its own), the code of its root (none: a site of diagnostics), the voices of
+  /// `bundle.voices` of `aula.json` (none: every voice of the catalog; `aula/aula` is in every
+  /// site, and its file in the language of the root is the page's weight file), and whether the
+  /// page loads the hosted files from the site's copies. The taggers and the stems are in the
+  /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
+  /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
+  /// them.
   record site-files-options {
-    splash: list<tuple<string, string>>,
     base: option<string>,
     code: option<site-code>,
     bundled: option<bundled-voices>,
@@ -2462,12 +2457,12 @@ interface site {
   record site-file { path: string, content-type: string, content: site-content }
 
   /// The files of the site of the raw `videos` of its root and `source` (none for a site of
-  /// diagnostics), with the built page `page` (its `index.html`, a template with slots
-  /// `{{aula:<name>}}`) and its `aula-player.json` `player`, whose files are `page-files`. Each
-  /// page is a `player-page`. The site list and `llms.txt` are text of this call. With no videos
-  /// and no diagnostics, the site has no files. An error when the player is not of a format that
-  /// aula reads, when the page is not the template of this version, when a splash string is
-  /// missing, when `--base` does not start and end with `/`, or when a video needs a voice that
+  /// diagnostics), with the built page `page` (its `index.html`, a template with the slots
+  /// `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`) and its `aula-player.json` `player`,
+  /// whose files are `page-files`. Each page is a `player-page`. The site list and `llms.txt` are
+  /// text of this call. With no videos and no diagnostics, the site has no files. An error when
+  /// the player is not of a format that aula reads, when the page is not the template of this
+  /// version, when `--base` does not start and end with `/`, or when a video needs a voice that
   /// the site does not bundle.
   record site-files-result { files: list<site-file>, copied: u32 }
   site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, player: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
@@ -2482,20 +2477,18 @@ interface site {
     voices: list<string>,
   }
   /// A page of a player: its title, whether it plays a video, its `<base href>` (the site root;
-  /// none: no base), the tags of its head after the title, the splash strings in its language
-  /// (by their keys in the UI strings, and `isolationError`) and its data.
+  /// none: no base), the tags of its head after the title and its data.
   record player-page-options {
     title: string,
     video: bool,
     base: option<string>,
     head: string,
-    splash: list<tuple<string, string>>,
     data: player-page-data,
   }
   /// The HTML of a page: `template` (the `index.html` of a player) with every slot filled.
   /// `player` is the player's `aula-player.json`. An error (`player-format`) when the player is
   /// not of a format that aula reads, or (`site-page`) when the template is not one of this
-  /// version or a splash string is missing.
+  /// version.
   player-page: func(player: string, template: string, options: player-page-options) -> result<string, diagnostic>;
   /// The text of `aula-player.json` of the player of the version `aula`: the build of the page
   /// writes it next to `index.html`.

@@ -19,8 +19,6 @@ type PageFlag = { [K in keyof Theme["page"]]: Theme["page"][K] extends boolean ?
 export interface ViewSpec {
   /** Its name. */
   readonly name: string;
-  /** The label of its link in the view switch. */
-  readonly label: string;
   /** The path of its page below the folder of the video: `""` (the player) or a folder that ends
    * with `/`. */
   readonly path: string;
@@ -30,9 +28,9 @@ export interface ViewSpec {
 
 /** The views, in the order of the switch. */
 export const VIEWS = [
-  { name: "video", label: "Video", path: "", flag: null },
-  { name: "article", label: "Article", path: "article/", flag: "article" },
-  { name: "slides", label: "Slides", path: "slides/", flag: "slides" },
+  { name: "video", path: "", flag: null },
+  { name: "article", path: "article/", flag: "article" },
+  { name: "slides", path: "slides/", flag: "slides" },
 ] as const satisfies readonly ViewSpec[];
 
 /** The label of the view `view` for display, as the caller resolved it in the language of its
@@ -55,10 +53,10 @@ export function viewOf(name: ViewName): (typeof VIEWS)[number] {
 export const { VIDEO_PAGE_MARK } = engineConstants;
 
 /** The title of the page of the view `view` of a video on the site with the title `site`, which
- * the app sets as it moves: the player has the title of its video (the site's title for the
- * list, `video` null), and another view the title of the video and its label `label` (resolved by
- * the caller in the language of its root, #1459). `site-files` of the engine writes the same
- * titles in the pages of a site. */
+ * the app sets when it starts and as it moves: the player has the title of its video (the site's
+ * title for the list, `video` null), and another view the title of the video and its label
+ * `label` (resolved by the caller in the language of its root, #1459). `site-files` of the engine
+ * writes only the title of the video in the pages of a site. */
 export function viewTitle(
   site: string,
   video: Pick<Video, "title"> | null | undefined,

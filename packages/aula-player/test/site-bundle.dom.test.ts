@@ -1,4 +1,4 @@
-import { uiStrings } from "aula-site";
+import { uiStrings } from "../src/ui-catalog/index.ts";
 import { expect, test } from "vitest";
 
 import { showStale } from "../src/crash.ts";

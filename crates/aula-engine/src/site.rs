@@ -109,7 +109,6 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
     };
     aula_site::SiteFilesOptions {
         aula: options.aula,
-        splash: options.splash,
         base: options.base,
         code: options.code.map(|code| aula_site::SiteCode {
             entry: code.entry,
@@ -179,11 +178,6 @@ fn source_video(video: SiteSourceVideo) -> aula_site::SiteSourceVideo {
         narrator: video.narrator,
         music: video.music.map(|music| (music.track, music.seed)),
         file: video.file,
-        labels: aula_site::SiteViewLabels {
-            video: video.labels.video,
-            article: video.labels.article,
-            slides: video.labels.slides,
-        },
     }
 }
 
@@ -267,7 +261,6 @@ impl Guest for Component {
             video: options.video,
             base: options.base,
             head: options.head,
-            splash: options.splash,
             data: aula_site::PageData {
                 list,
                 weights_url,

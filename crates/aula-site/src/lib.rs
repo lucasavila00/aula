@@ -1,6 +1,6 @@
 //! The files of a site of `aula site` and `aula web`: every file of a site, its media type and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
-//! splash), the site list (`site-<build>.json`) and `llms.txt` as text, the bundle of each video
+//! data), the site list (`site-<build>.json`) and `llms.txt` as text, the bundle of each video
 //! (`<video>/`: its manifest `aula-bundle.json`, its code and its media files), the paths of the
 //! site (the page of each view of each video and of each series, the folder of each video
 //! bundle, the name of the site list), the
@@ -36,9 +36,8 @@ pub use changes::{ChangeVideo, change_lines};
 pub use files::{
     BundleFile, BundleRead, CodeFile, CodeOutput, CopyFile, FileRoot, ManifestFile, PageData,
     PlayerPage, SiteCode, SiteContent, SiteFile, SiteFiles, SiteFilesOptions, SiteRoot, SiteSource,
-    SiteSourceSeries, SiteSourceVideo, SiteViewLabels, VIDEO_PAGE_MARK, bundle_manifest,
-    content_type, earlier_files, link_bundle, player_manifest, player_page, read_bundle,
-    site_files,
+    SiteSourceSeries, SiteSourceVideo, VIDEO_PAGE_MARK, bundle_manifest, content_type,
+    earlier_files, link_bundle, player_manifest, player_page, read_bundle, site_files,
 };
 pub use out::{SiteRemoval, list_name};
 

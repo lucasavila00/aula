@@ -13,7 +13,7 @@
 // `error` event gives, and the stack as the browser wrote it.
 
 import type { Diagnostic, Location } from "aula-engine";
-import { fill, type UiStrings } from "aula-site";
+import { fill, type UiStrings } from "./ui-catalog/index.ts";
 
 /** An error that comes from outside the page's own code (a worker, a script that did not load):
  * its message, and its stack as the browser gave it. */

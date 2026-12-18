@@ -1,5 +1,4 @@
-// aula-site: the data of a site (the site list), the views of a video (markdown, slides), the UI
-// strings of the player and the splash.
+// aula-site: the data of a site (the site list) and the views of a video (markdown, slides).
 export { chapterCount, listedVideos, nextOf, nextSeries, shownAt, titleOf } from "./library.ts";
 export type { Shown } from "./library.ts";
 export { PAGE_DATA_ID } from "./site.ts";
@@ -7,10 +6,6 @@ export type { SiteListJson } from "./site.ts";
 export type { SiteList } from "aula-engine";
 export { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, slideTextScene } from "./slides.ts";
 export type { SlideRef } from "./slides.ts";
-export { START, megabytes, progress, rows, status, withEngine, withVideos, withVoice } from "./splash.ts";
-export type { EnginePhase, Row, SplashState, VoicePhase } from "./splash.ts";
-export { fill, plural, uiStrings } from "./ui-catalog/index.ts";
-export type { UiStrings } from "./ui-catalog/index.ts";
 export type {
   BuildLike,
   BuildState,

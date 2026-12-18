@@ -1,6 +1,6 @@
 // The player's markup (`markup` of aula-player's src/markup.ts) with no video: its control bar, with
 // aula's mark at its right (#1532), in the language of a root. No load, no timer, no network.
-import { uiStrings } from "aula-site";
+import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
 import { markup } from "../../../aula-player/src/markup.ts";
 
