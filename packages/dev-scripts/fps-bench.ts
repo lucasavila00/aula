@@ -238,7 +238,7 @@ async function serve(folder: string): Promise<{ url: string } & AsyncDisposable>
  * packages/web-tests/tests/smooth.spec.ts). */
 const FAKE_NARRATOR = `
 const speech = (given) => {
-  const words = given.map((_, i) => Math.round(24000 * 0.3 * i));
+  const words = Uint32Array.from({ length: given.length }, (_, i) => Math.round(24000 * 0.3 * i));
   return { words, samples: new Float32Array(Math.round(24000 * 0.3 * Math.max(1, words.length))) };
 };
 class FakeNarrator extends EventTarget {
@@ -247,7 +247,7 @@ class FakeNarrator extends EventTarget {
     if (!port) return;
     port.addEventListener("message", ({ data: { id, words: given } }) => {
       const { words, samples } = speech(given);
-      port.postMessage({ kind: "speech", id, samples, sampleRate: 24000, words, sentences: null }, [samples.buffer]);
+      port.postMessage({ kind: "speech", id, samples, sampleRate: 24000, words, sentences: undefined }, [samples.buffer]);
     });
     port.start();
   }

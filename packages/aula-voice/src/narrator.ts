@@ -14,7 +14,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 
-import type { NoSpokenKind, Timing } from "./aula-voice.ts";
+import type { SpeechTiming, Timing } from "./aula-voice.ts";
 import { getAulaVoiceNarratorMemoized } from "./speech-narrator.ts";
 import { getPhononNarratorMemoized, type PhononCapability } from "./phonon.ts";
 
@@ -24,17 +24,17 @@ export interface Speech {
   samples: Float32Array;
   sampleRate: number;
   /** The sample where each word of the cue starts. */
-  words: number[];
+  words: Uint32Array | null | undefined;
   /** The number of words that the narrator spoke (the runs of its phonemes with a sound): a
    * number is its words. */
   spoken?: number | null | undefined;
   /** The sample where the samples of each sentence of the cue start: before the first sound of
-   * the sentence, with its margin. A wait for the first word of a sentence goes there. Null for
-   * a narrator that keeps no margins (a fake of the tests): then a wait goes at its word, and at
-   * the start of the speech for the first word. */
-  sentences: number[] | null | undefined;
-  /** The sample of the first sound of each sentence. Null as `sentences`. */
-  sounds?: number[] | null | undefined;
+   * the sentence, with its margin. A wait for the first word of a sentence goes there. Undefined
+   * for a narrator that keeps no margins (a fake of the tests): then a wait goes at its word, and
+   * at the start of the speech for the first word. */
+  sentences: Uint32Array | null | undefined;
+  /** The sample of the first sound of each sentence. Undefined as `sentences`. */
+  sounds?: Uint32Array | null | undefined;
 }
 
 /** How a cue is paced: the first word of each sentence (`ScriptCue.sentences`), and the seconds
@@ -69,15 +69,15 @@ export interface Narrator {
   speak(words: readonly string[], text: TextCue): Promise<Speech>;
   /** The word times and the length of `words`: the clock of `speak`, read from its speech. */
   time(words: readonly string[], text: TextCue): Promise<Timing>;
-  /** Like `time`, as an Either: `Left` when the cue has no phonemes or no spoken sound. `aula
-   * check` branches on this so it can report `cue-no-spoken` without a catch. */
-  tryTime(words: readonly string[], text: TextCue): Promise<Either<NoSpokenKind, Timing>>;
+  /** Like `time`, as a kept timing: `no-speech` when the cue has no phonemes or no spoken sound.
+   * `aula check` branches on this so it can report `cue-no-spoken` without a catch. */
+  tryTime(words: readonly string[], text: TextCue): Promise<SpeechTiming>;
   /** Like `tryTime`, on the predicted clock (#1362): the word times and the length of `words` from
    * aula-voice's duration predictor alone, with no sound and with no other voice (a Phonon
    * narrator gives the clock of its reference, aula-voice). `aula check`, `aula timeline` and
    * `aula preview` time every cue with it, whatever the voice of the run (#1384). Its clock has
    * the G2P of the cue for the notes of `aula check` (`Timing.cue`). */
-  predict(words: readonly string[], text: TextCue): Promise<Either<NoSpokenKind, Timing>>;
+  predict(words: readonly string[], text: TextCue): Promise<SpeechTiming>;
 }
 
 /** A file of a voice that could not be had: its URL, the HTTP status (null when the answer came

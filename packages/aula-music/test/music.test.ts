@@ -61,8 +61,8 @@ const CUES: ScriptCue[] = [
 const timings: Timing[] = CUES.map(() => ({
   samples: RATE,
   sampleRate: RATE,
-  sentences: null,
-  words: [0, RATE / 2],
+  sentences: undefined,
+  words: Uint32Array.of(0, RATE / 2),
 }));
 const narrationOf = (): Narration => timeChapter(CUES, timings);
 

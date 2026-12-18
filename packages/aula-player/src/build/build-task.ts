@@ -4,20 +4,18 @@
 // page for the clock and the speech of each cue on a second port (narrator/port.ts): the page runs
 // each cue as a task on the pool. So the build never puts a task on the pool and waits for it.
 //
-// It makes the capabilities of the build from the worker's globals: the files of the bundle are
-// modules at their URLs in the site. An error that no code handles goes to the handler of the pool worker, which
-// gives it to the page with its stack as the browser gives it.
+// The entry of the worker (pool-worker-main.ts) makes the one bag of capabilities: its four
+// capabilities (`voice`, `workspace`, `modules` and `stage`) read the worker's slot of the build's
+// ports. `open` fills the slot from `BuildStart`, then starts the build over that bag. An error
+// that no code handles goes to the handler of the pool worker, which gives it to the page with its
+// stack as the browser gives it.
 
-import { Capabilities } from "@beff/diy";
-import type { AssetsCapability, Diagnostic, Either, RunStorageCapability, TexCapability } from "aula-engine";
-import type { ClockCapability } from "aula-engine/capability";
-import type { LoadFile, WorkspaceFiles } from "aula-project";
+import type { Capabilities, Capability } from "@beff/diy";
 import type { VoiceChoice } from "aula-voice";
 
-import type { BuiltWorkspace } from "../capabilities.ts";
-import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
-import { type BuildWorkerCapabilities, type BuildWorkerIo, buildHost } from "./host.ts";
-import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
+import type { NarratorWorkers } from "../narrator/port.ts";
+import { type BuildWorkerIo, buildHost } from "./host.ts";
+import type { FromBuild, ToBuild } from "./protocol.ts";
 
 /** What the page gives the build. */
 export interface BuildStart {
@@ -37,83 +35,33 @@ export interface BuildStart {
   folder: string;
 }
 
-/** Starts the build in this worker: it lives with the worker, on the ports of `start`. It makes
- * the bag of the build one time, from the I/O of the worker and the ports. */
-export function open(
-  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability>,
-  start: BuildStart,
-): Promise<void> {
-  const { port, folder } = start;
+/** The I/O of the worker that fills the build's slot of ports (`BuildStart`) in its bag. */
+export type BuildPortsCapability = Capability<"ports", (start: BuildStart) => void>;
+
+/** The capabilities that `open` reads: the build's bag and the I/O that gives it the build's
+ * ports. */
+export type BuildTaskIo = BuildWorkerIo | BuildPortsCapability;
+
+/** Starts the build in this worker: it lives with the worker, on the ports of `start`. The worker
+ * entry made the one bag with the build's capabilities; `open` gives it the ports, then starts
+ * the build over it. */
+export function open(capabilities: Capabilities<BuildTaskIo>, start: BuildStart): Promise<void> {
+  const { port, slidePort } = start;
+  capabilities.ports(start);
   const post = (message: FromBuild, transfer: Transferable[]): void => {
     port.postMessage(message, transfer);
   };
-  /** The questions about the page's files that wait for their answer, by their id. */
-  let asked = 0;
-  const answers = new Map<number, (answer: FilesAnswer) => void>();
-  const ask = (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
-    const id = asked++;
-    const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
-    answers.set(id, resolve);
-    post({ kind: "files", id, tree, question }, []);
-    return promise;
-  };
-  /** The snapshots of the page's files: the page answers each question from the files of its
-   * snapshot. */
-  let trees = 0;
-  const files = (): WorkspaceFiles => {
-    const tree = trees++;
-    return {
-      bundle: async (): Promise<Either<Diagnostic[], BuiltWorkspace> | null | undefined> => {
-        const answer = await ask(tree, { kind: "bundle" });
-        if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
-        return answer.result;
-      },
-      bytes: async (path) => {
-        const answer = await ask(tree, { kind: "bytes", path });
-        if (answer.kind !== "bytes")
-          throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
-        return answer.bytes;
-      },
-    };
-  };
-  // The files of the bundle, by their paths from the site root (`code/…`, ADR 16): the site root
-  // is two folders above the build's folder, `assets/<id>/`. Each file imports the provided
-  // packages of this build by a relative URL (`aula site` links them), so it shares this
-  // worker's engine.
-  const root = new URL("../../", folder);
-  const modules: LoadFile = async (path) => {
-    const url = new URL(path, root).href;
-    return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
-  };
-  const build: BuildWorkerCapabilities = Capabilities.create<BuildWorkerIo>({
-    assets: capabilities.assets,
-    clock: capabilities.clock,
-    runStorage: capabilities.runStorage,
-    tex: capabilities.tex,
-    voice: portNarrator(start.narrator, start.workers),
-    workspace: { open: files },
-    modules,
-    stage: (stage) => {
-      post({ kind: "stage", stage }, []);
-    },
-  });
   const host = buildHost(
-    build,
+    capabilities,
     post,
     (message, transfer) => {
-      start.slidePort.postMessage(message, transfer);
+      slidePort.postMessage(message, transfer);
     },
     start.voices,
   );
   port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
     const message = event.data;
-    if (message.kind !== "files") {
-      host(message);
-      return;
-    }
-    const answer = answers.get(message.id);
-    answers.delete(message.id);
-    answer?.(message.answer);
+    if (message.kind !== "files") host(message);
   });
   port.start();
   return Promise.resolve();

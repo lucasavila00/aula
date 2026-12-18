@@ -30,8 +30,8 @@ const text = { plain: words, sentences: [0], sentencePause: 0 };
 const referenceSpeech: Speech = {
   samples: new Float32Array(4800).fill(0.25),
   sampleRate: 24_000,
-  words: [0, 2400],
-  sentences: [0],
+  words: Uint32Array.of(0, 2400),
+  sentences: Uint32Array.of(0),
   spoken: 2,
 };
 
@@ -75,18 +75,18 @@ test("one tryTime makes the reference speech once, and Timing.reference is its t
       makeCalls += 1;
       return { _tag: "Right" as const, right: referenceSpeech };
     },
-    async () => ({ _tag: "Right" as const, right: timingOf(referenceSpeech) }),
+    async () => ({ tag: "timing" as const, val: timingOf(referenceSpeech) }),
   );
   const sounds = { count: 0 };
   const narrator = hugh(runStorage, "en", reference, fakeModel(sounds), weights);
   const timed = await narrator.tryTime(words, text);
-  expect(timed._tag).toBe("Right");
-  if (timed._tag !== "Right") return;
+  expect(timed.tag).toBe("timing");
+  if (timed.tag !== "timing") return;
   expect(makeCalls).toBe(1);
   expect(sounds.count).toBe(1);
-  expect(timed.right.reference).toEqual(timingOf(referenceSpeech));
+  expect(timed.val.reference).toEqual(timingOf(referenceSpeech));
   // The same clock from the reference itself, and still one make.
-  expect(await reference.tryTime(words, text)).toEqual({ _tag: "Right", right: timed.right.reference });
+  expect(await reference.tryTime(words, text)).toEqual({ tag: "timing", val: timed.val.reference });
   expect(makeCalls).toBe(1);
   // `speak` after `tryTime` reuses the Phonon speech and the reference speech.
   const spoken = await narrator.speak(words, text);
@@ -108,20 +108,20 @@ test("the runtime language is the voice tag's primary subtag, with `en` as the t
   expect(phononLanguage("fr-FR")).toBe("en");
 });
 
-test("a reference Left is the Phonon tryTime, with no Phonon sound", async () => {
+test("a reference no-speech is the Phonon tryTime, with no Phonon sound", async () => {
   await using run = await videoRun(bag);
   const weights = catalogVoice(await getCatalogMemoized(bag), "phonon/hugh").files[0];
   if (weights == null) throw new Error("phonon/hugh has no weights");
   await using runStorage = memoryStorage();
   const reference = speechNarrator(
     async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
-    async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
+    async () => ({ tag: "no-speech" as const, val: "no-spoken" as const }),
   );
   const sounds = { count: 0 };
   const narrator = hugh(runStorage, "en", reference, fakeModel(sounds), weights);
   await expect(narrator.tryTime(["."], { plain: ["."], sentences: [0], sentencePause: 0 })).resolves.toEqual({
-    _tag: "Left",
-    left: "no-spoken",
+    tag: "no-speech",
+    val: "no-spoken",
   });
   expect(sounds.count).toBe(0);
 });
@@ -179,13 +179,13 @@ test("Phonon and aula-voice say the same words for each case of the spoken step 
       const speech: Speech = {
         samples: new Float32Array(4800).fill(0.25),
         sampleRate: 24_000,
-        words: cue.words.map((_, i) => i * 240),
-        sentences: [0],
+        words: Uint32Array.from(cue.words, (_, i) => i * 240),
+        sentences: Uint32Array.of(0),
         spoken: cue.words.length,
       };
       const reference = speechNarrator(
         async () => ({ _tag: "Right" as const, right: speech }),
-        async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
+        async () => ({ tag: "timing" as const, val: timingOf(speech) }),
       );
       const narrator = hugh(runStorage, language, reference, model, weights);
       await narrator.speak(cue.words, { plain: cue.plain, sentences: cue.sentences, sentencePause: 0 });

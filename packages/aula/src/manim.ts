@@ -44,7 +44,7 @@ export type {
   Mobjects,
   Points,
   RateFunc,
-  ShapeStyleOptions as StyleOptions,
+  ShapeStyle as StyleOptions,
   TexOptions,
   TextOptions,
   DashedVMobjectOptions,

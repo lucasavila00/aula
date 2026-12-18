@@ -60,7 +60,7 @@ export interface Platform {
    * error screen instead of playing (#1315). */
   crossOriginIsolated: boolean;
   /** The request for aula-voice's weight file: the inline script in the page's head
-   * (`voiceScript`, src/narrator/early.ts, written by vite.ts) starts it on the first call, or at
+   * (`voiceScript` of `early.ts`, written by `vite.ts`) starts it on the first call, or at
    * the first byte of the HTML on a page that plays a video. Each call gives the same request. */
   aulaVoice?: (() => Promise<Response>) | null | undefined;
   /** The page's Cache Storage and SubtleCrypto (src/asset-cache.ts): undefined when the page is

@@ -6,6 +6,64 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::geometry::{P, Vec2Ext};
 
+/// The grid of Manim's `ImplicitFunction`: `side` cells on each side, its corner sample
+/// points in the order of [`implicit_curves`] (`i * (side + 1) + j`), and the centre of
+/// each cell in the order `i * side + j`.
+pub struct ImplicitFunctionGrid {
+    /// The number of cells on each side.
+    pub side: usize,
+    /// The sample points at the corners, column `i` then row `j`.
+    pub corners: Vec<P>,
+    /// The sample points at the cell centres, column `i` then row `j`.
+    pub centers: Vec<P>,
+}
+
+/// The grid of Manim's `ImplicitFunction`: `max(2, min(2 ** min_depth,
+/// floor(sqrt(max_quads))))` cells on each side, with its corner and centre sample points.
+pub fn implicit_function_grid(
+    min_depth: f64,
+    max_quads: f64,
+    (x0, x1): (f64, f64),
+    (y0, y1): (f64, f64),
+) -> ImplicitFunctionGrid {
+    let js_min = |a: f64, b: f64| {
+        if a.is_nan() || b.is_nan() {
+            f64::NAN
+        } else if a < b {
+            a
+        } else {
+            b
+        }
+    };
+    let js_max = |a: f64, b: f64| {
+        if a.is_nan() || b.is_nan() {
+            f64::NAN
+        } else if a > b {
+            a
+        } else {
+            b
+        }
+    };
+    let side = js_max(2.0, js_min(2f64.powf(min_depth), max_quads.sqrt().floor()));
+    let side = if side.is_finite() && side > 0.0 { side as usize } else { 0 };
+    let n = side as f64;
+    let px = |i: f64| x0 + ((x1 - x0) * i) / n;
+    let py = |j: f64| y0 + ((y1 - y0) * j) / n;
+    let mut corners = Vec::with_capacity((side + 1) * (side + 1));
+    for i in 0..=side {
+        for j in 0..=side {
+            corners.push([px(i as f64), py(j as f64)]);
+        }
+    }
+    let mut centers = Vec::with_capacity(side * side);
+    for i in 0..side {
+        for j in 0..side {
+            centers.push([px(i as f64 + 0.5), py(j as f64 + 0.5)]);
+        }
+    }
+    ImplicitFunctionGrid { side, corners, centers }
+}
+
 /// The curves where a function is 0. `values[i * (side + 1) + j]` is its value at column `i`
 /// and row `j` of a grid of `side` × `side` cells over `x` and `y`. Each curve is a list of
 /// points. With `centers` (the function's value at the centre of each cell, `i * side + j`),

@@ -15,7 +15,7 @@ export function integers(seed: number): (n: number) => number {
   return (n) => Math.min(n - 1, Math.floor((next() + 0.5) * n));
 }
 
-/** The shape of a tensor of a weight file, from its name (as in engine.test.ts). */
+/** The shape of a tensor of a weight file, from its name. */
 function shapeOf(name: string, vocab: number, voices: number): number[] {
   const C = 192;
   const rules: [RegExp, number[]][] = [

@@ -40,8 +40,7 @@ const [work = ""] = process.argv.slice(2);
 const timing = (words: readonly string[]) => ({
   samples: words.length * 7200,
   sampleRate: 24_000,
-  sentences: null,
-  words: words.map((_, i) => i * 7200),
+  words: Uint32Array.from({ length: words.length }, (_, i) => i * 7200),
 });
 // The values of this run: the worker pool of one worker (`cores: 1`) closes with them.
 await using runStorage = memoryStorage();
@@ -67,7 +66,7 @@ const capabilities = Capabilities.create<
     speak: () => Promise.reject(new Error("preview does not speak")),
     time: () => Promise.reject(new Error("preview does not time the sound")),
     tryTime: () => Promise.reject(new Error("preview does not time the sound")),
-    predict: (words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
+    predict: (words) => Promise.resolve({ tag: "timing" as const, val: timing(words) }),
   }),
 });
 // The engine of this bag is its own (its `runStorage` is not the one of `nodeEngine()`): it reads

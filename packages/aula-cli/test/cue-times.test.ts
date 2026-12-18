@@ -208,8 +208,8 @@ test("concurrent writes of one key leave a valid entry", async () => {
 const aulaTiming: Timing = {
   samples: 4800,
   sampleRate: 24_000,
-  words: [0, 2400],
-  sentences: [0],
+  words: Uint32Array.of(0, 2400),
+  sentences: Uint32Array.of(0),
   spoken: 2,
 };
 const phononTiming: Timing = { ...aulaTiming, samples: 9600, reference: aulaTiming };
@@ -222,7 +222,7 @@ function countingNarrators(calls: { count: number }): Narrators {
     time: () => Promise.reject(new Error("keepingCueTimes test uses tryTime")),
     tryTime: () => {
       calls.count += 1;
-      return Promise.resolve({ _tag: "Right" as const, right: timing });
+      return Promise.resolve({ tag: "timing" as const, val: timing });
     },
     predict: () => Promise.reject(new Error("keepingCueTimes test uses tryTime")),
   });
@@ -241,8 +241,8 @@ test("tryTime of phonon/hugh then of aula/aula on the same cue calls the inner n
   const phonon = await kept.of("phonon/hugh", "en").tryTime(words, textOf(words));
   const aula = await kept.of("aula/aula", "en").tryTime(words, textOf(words));
   expect(calls.count).toBe(1);
-  expect(phonon).toEqual({ _tag: "Right", right: phononTiming });
-  expect(aula).toEqual({ _tag: "Right", right: aulaTiming });
+  expect(phonon).toEqual({ tag: "timing", val: phononTiming });
+  expect(aula).toEqual({ tag: "timing", val: aulaTiming });
 });
 
 test("warm kept cue times serve the aula clock from the Phonon entry", async () => {
@@ -259,8 +259,8 @@ test("warm kept cue times serve the aula clock from the Phonon entry", async () 
   const phonon = await warm.of("phonon/hugh", "en").tryTime(words, textOf(words));
   const aula = await warm.of("aula/aula", "en").tryTime(words, textOf(words));
   expect(warmCalls.count).toBe(0);
-  expect(phonon).toEqual({ _tag: "Right", right: phononTiming });
-  expect(aula).toEqual({ _tag: "Right", right: aulaTiming });
+  expect(phonon).toEqual({ tag: "timing", val: phononTiming });
+  expect(aula).toEqual({ tag: "timing", val: aulaTiming });
 });
 
 test("one run times a cue one time, and a new run on the same folder times it no more", async () => {

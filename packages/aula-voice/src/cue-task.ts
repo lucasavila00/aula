@@ -7,9 +7,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage } from "@beff/aula";
-import type { Either } from "aula-engine";
-
-import type { NoSpokenKind, Timing } from "./aula-voice.ts";
+import type { SpeechTiming, Timing } from "./aula-voice.ts";
 import type { Narrators, Speech, TextCue } from "./narrator.ts";
 
 /** The narrators of the worker of a cue task: one for each voice, loaded on its first cue. */
@@ -37,15 +35,15 @@ export function time(capabilities: CueTaskCapabilities, cue: Cue): Promise<Timin
   return capabilities.narrator.of(cue.voice, cue.language).time(cue.words, cue.text);
 }
 
-/** The clock of a cue for `aula check`: `Left` when it has no spoken sound. */
-export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
+/** The clock of a cue for `aula check`: `no-speech` when it has no spoken sound. */
+export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<SpeechTiming> {
   return capabilities.narrator.of(cue.voice, cue.language).tryTime(cue.words, cue.text);
 }
 
 /** The predicted clock of a cue for `aula check` (#1362): aula-voice's duration predictor alone,
- * whatever the voice of the cue, in the language of the cue. `Left` when it has no spoken sound.
+ * whatever the voice of the cue, in the language of the cue. `no-speech` when it has no spoken sound.
  * The engine keeps the readings of the worker. */
-export function predict(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
+export function predict(capabilities: CueTaskCapabilities, cue: Cue): Promise<SpeechTiming> {
   return capabilities.narrator.of(DEFAULT_VOICE, cue.language).predict(cue.words, cue.text);
 }
 

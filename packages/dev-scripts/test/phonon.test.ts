@@ -103,7 +103,8 @@ test(
       sentencePause: 1,
     });
     expect(speech.words).toHaveLength(words.length);
-    const off = speech.words.map((word, i) => Math.abs(word / speech.sampleRate - (ALIGNED[i] ?? 0)));
+    const starts = speech.words ?? new Uint32Array();
+    const off = Array.from(starts, (word, i) => Math.abs(word / speech.sampleRate - (ALIGNED[i] ?? 0)));
     expect(Math.max(...off)).toBeLessThan(0.12);
   },
 );
@@ -131,6 +132,7 @@ test(
       sounds: speech.sounds,
     });
     // Each word has a start, in order, inside the speech.
+    if (speech.words == null) throw new Error("the speech has no word times");
     const starts = speech.words;
     expect(starts).toEqual(starts.toSorted((a, b) => a - b));
     expect(starts.at(-1)).toBeLessThan(speech.samples.length);

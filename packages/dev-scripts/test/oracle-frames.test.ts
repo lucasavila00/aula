@@ -22,6 +22,7 @@ import {
   estimateNarration,
   narrationScript,
   OP,
+  OP_WORDS,
   readScene,
   type SceneSampler,
   type AssetsCapability,
@@ -65,12 +66,12 @@ function commands(sampler: SceneSampler, k: number): Command[] {
   while (i < f.commands + f.length) {
     const op = w[i] ?? OP.CLEAR;
     if (op === OP.CLEAR) {
-      i += 4;
+      i += OP_WORDS.CLEAR;
       continue;
     }
     if (op === OP.PICTURE) {
       out.push({ op, paint: [fl[i + 8] ?? 0], width: 0, paths: [Array.from(fl.subarray(i + 2, i + 8))] });
-      i += 9;
+      i += OP_WORDS.PICTURE;
       continue;
     }
     const [id, word] = [w[i + 1] ?? 0, w[i + 2] ?? 0];
@@ -97,7 +98,7 @@ function commands(sampler: SceneSampler, k: number): Command[] {
       width: stroke ? (fl[i + 13] ?? 0) * scale : 0,
       paths,
     });
-    i += stroke ? 15 : 13;
+    i += stroke ? OP_WORDS.STROKE : OP_WORDS.FILL;
   }
   return out;
 }
@@ -168,7 +169,7 @@ function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
   while (i < f.commands + f.length) {
     const op = w[i] ?? OP.CLEAR;
     if (op === OP.CLEAR) {
-      i += 4;
+      i += OP_WORDS.CLEAR;
       continue;
     }
     if (op === OP.PICTURE) {
@@ -178,7 +179,7 @@ function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
       out.add(fl[i + 8] ?? 0, PAINT);
       out.add(0, WIDTH);
       for (let q = i + 2; q < i + 8; q++) out.add(fl[q] ?? 0, POINT);
-      i += 9;
+      i += OP_WORDS.PICTURE;
       continue;
     }
     const [id, word] = [w[i + 1] ?? 0, w[i + 2] ?? 0];
@@ -209,7 +210,7 @@ function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
       }
       j += 2 * n;
     }
-    i += stroke ? 15 : 13;
+    i += stroke ? OP_WORDS.STROKE : OP_WORDS.FILL;
   }
   return out;
 }

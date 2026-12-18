@@ -177,7 +177,7 @@ const MEDIA: &str = "media/";
 /// The attribute of the root element of a page that plays a video: the player, the article and
 /// the slides of a video, and the root of a site whose root is a video. The script in the head of
 /// the page starts the download of the voice only on such a page (`VIDEO_PAGE_MARK` of aula-site).
-const VIDEO_PAGE_MARK: &str = "data-aula-video";
+pub const VIDEO_PAGE_MARK: &str = "data-aula-video";
 /// The root element of the template, with the slot of the language.
 const HTML_SLOT: &str = r#"<html lang="{{aula:lang}}">"#;
 /// The title of the template.

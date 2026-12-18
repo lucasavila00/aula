@@ -17,16 +17,15 @@
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
-import {
-  type AssetsCapability,
-  importTex,
-  type RunStorageCapability,
-  type TexCapability,
-  memoryStorage,
-} from "aula-engine";
-import type { ClockCapability } from "aula-engine/capability";
+import { type Diagnostic, type Either, importTex, memoryStorage } from "aula-engine";
+import type { LoadFile, WorkspaceFiles } from "aula-project";
+import type { VoiceLike } from "aula-site";
 import { voiceNarrator, type PhononCapability } from "aula-voice";
 
+import type { BuildStart, BuildTaskIo } from "../build/build-task.ts";
+import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "../build/protocol.ts";
+import type { BuiltWorkspace } from "../capabilities.ts";
+import { portNarrator } from "../narrator/port.ts";
 import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
@@ -57,6 +56,14 @@ const bytesOf = (value: unknown): Uint8Array => {
 /** The `shared` of the page: `services` gives it. */
 const page = Promise.withResolvers<(name: string) => Promise<unknown>>();
 
+/** The ports of the build: `open` (build-task.ts) gives them to the `ports` capability when the
+ * build opens. The build's four capabilities wait for this slot and read it. */
+const buildPorts = Promise.withResolvers<BuildStart>();
+
+/** The build's ports once the slot is filled, for the capabilities that have no promise (`stage`
+ * and `voice.workers`). */
+let openBuild: BuildStart | null | undefined = null;
+
 /** The values of this worker: they live as long as the worker. */
 const runStorage = memoryStorage();
 
@@ -72,12 +79,68 @@ let threads = false;
 /** The compiled module of a build of Phonon, from the page. */
 const compiled = (name: string) => async () => sharedModule(await shared(name), name);
 
+/** Posts a message of the build to the page, on its port. */
+const postBuild = (build: BuildStart, message: FromBuild, transfer: Transferable[]): void => {
+  build.port.postMessage(message, transfer);
+};
+
+/** The questions about the page's files that wait for their answer, by their id. */
+let asked = 0;
+const answers = new Map<number, (answer: FilesAnswer) => void>();
+const ask = (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
+  const send = (build: BuildStart): Promise<FilesAnswer> => {
+    const id = asked++;
+    const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
+    answers.set(id, resolve);
+    postBuild(build, { kind: "files", id, tree, question }, []);
+    return promise;
+  };
+  return openBuild == null ? buildPorts.promise.then(send) : send(openBuild);
+};
+
+/** The snapshots of the page's files: the page answers each question from the files of its
+ * snapshot. */
+let trees = 0;
+const files = (): WorkspaceFiles => {
+  const tree = trees++;
+  return {
+    bundle: async (): Promise<Either<Diagnostic[], BuiltWorkspace> | null | undefined> => {
+      const answer = await ask(tree, { kind: "bundle" });
+      if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
+      return answer.result;
+    },
+    bytes: async (path) => {
+      const answer = await ask(tree, { kind: "bytes", path });
+      if (answer.kind !== "bytes")
+        throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
+      return answer.bytes;
+    },
+  };
+};
+
+/** The ports of the build, or the slot when the build has not opened yet. */
+const whenOpened = async (): Promise<BuildStart> => openBuild ?? (await buildPorts.promise);
+
+// The files of the bundle, by their paths from the site root (`code/…`, ADR 16): the site root
+// is two folders above the build's folder, `assets/<id>/`. Each file imports the provided
+// packages of this build by a relative URL (`aula site` links them), so it shares this
+// worker's engine.
+const modules: LoadFile = async (path) => {
+  const build = await whenOpened();
+  const root = new URL("../../", build.folder);
+  const url = new URL(path, root).href;
+  return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
+};
+
+/** The narrator of the build, over the port that the page gives in `BuildStart`. */
+let buildVoice: VoiceLike | null | undefined = null;
+const voiceOf = (build: BuildStart): VoiceLike => (buildVoice ??= portNarrator(build.narrator, build.workers));
+
 /** The root bag of this worker: the page's files, the clock, the values of the run, MathJax, the
- * Phonon runtime and the narrator of each voice, which loads on its first cue. */
-const capabilities: Capabilities<
-  AssetsCapability | ClockCapability | RunStorageCapability | NarratorCapability | PhononCapability | TexCapability
-> = Capabilities.create<
-  AssetsCapability | ClockCapability | RunStorageCapability | NarratorCapability | PhononCapability | TexCapability
+ * Phonon runtime, the narrator of each voice, which loads on its first cue, and the build's
+ * capabilities over the ports of its `BuildStart` slot. */
+const capabilities: Capabilities<BuildTaskIo | NarratorCapability | PhononCapability> = Capabilities.create<
+  BuildTaskIo | NarratorCapability | PhononCapability
 >({
   runStorage,
   assets: {
@@ -108,6 +171,33 @@ const capabilities: Capabilities<
     },
   },
   tex: { async: importTex },
+  voice: {
+    speak: async (cue, voice) => voiceOf(await whenOpened()).speak(cue, voice),
+    workers: (provider) => {
+      if (openBuild == null) throw new Error("the build has not opened");
+      return voiceOf(openBuild).workers(provider);
+    },
+  },
+  workspace: { open: files },
+  modules,
+  stage: (stage) => {
+    const send = (build: BuildStart): void => {
+      postBuild(build, { kind: "stage", stage }, []);
+    };
+    if (openBuild == null) void buildPorts.promise.then(send);
+    else send(openBuild);
+  },
+  ports: (build) => {
+    openBuild = build;
+    build.port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
+      const message = event.data;
+      if (message.kind !== "files") return;
+      const answer = answers.get(message.id);
+      answers.delete(message.id);
+      answer?.(message.answer);
+    });
+    buildPorts.resolve(build);
+  },
   phonon: () =>
     threads
       ? threadRuntime(

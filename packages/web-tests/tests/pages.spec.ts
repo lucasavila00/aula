@@ -24,7 +24,7 @@ declare global {
   interface Window {
     /** The fake narrator of the tests: the time of each of the words of a cue and the number of
      * silent samples, or the error of a failed speech. */
-    fakeNarrator(words: string[]): Promise<{ words: unknown[]; samples: number } | { error: string }>;
+    fakeNarrator(words: string[]): Promise<{ words: number[]; samples: number } | { error: string }>;
     /** The page's audio, as a browser stops it in the background. */
     fakeAudio: FakeAudio;
     /** The time (`window.performance.now()`) of each speech request to the fake narrator, and of each
@@ -176,9 +176,17 @@ test.beforeAll(async ({ browser }) => {
             return;
           }
           const samples = new Float32Array(answer.samples);
-          this.post({ kind: "speech", id, samples, sampleRate: 24_000, words: answer.words, sentences: null }, [
-            samples.buffer,
-          ]);
+          this.post(
+            {
+              kind: "speech",
+              id,
+              samples,
+              sampleRate: 24_000,
+              words: Uint32Array.from(answer.words),
+              sentences: undefined,
+            },
+            [samples.buffer],
+          );
         });
       }
       terminate(): void {

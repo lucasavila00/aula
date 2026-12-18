@@ -29,9 +29,11 @@ import { fault } from "./errors.ts";
 import type { AssetsCapability } from "./files.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 import type { CoreModule } from "./load.ts";
+import * as engineConstants from "./generated/constants.ts";
+import type { SamplerExports } from "./generated/sampler-exports.ts";
 
 /** The ops of the commands. */
-export const OP = { CLEAR: 0, FILL: 1, STROKE: 2, PICTURE: 3 } as const;
+export const { OP } = engineConstants;
 
 /** One picture of a scene: its size in pixels, and the place of its file in the bytes of the
  * scene (`at`, `length` bytes). */
@@ -51,51 +53,6 @@ export interface SceneInfo {
   /** The colour behind everything: red, green, blue, each 0..=1. */
   background: [number, number, number];
   pictures: ScenePicture[];
-}
-
-/** The exports of crates/aula-sampler. */
-interface SamplerExports {
-  memory: { buffer: ArrayBuffer };
-  stage(len: number): number;
-  load(): number;
-  error_ptr(): number;
-  error_len(): number;
-  release(handle: number): void;
-  width(handle: number): number;
-  height(handle: number): number;
-  frames(handle: number): number;
-  background(handle: number, k: number): number;
-  words_ptr(handle: number): number;
-  pictures(handle: number): number;
-  picture_width(handle: number, i: number): number;
-  picture_height(handle: number, i: number): number;
-  picture_at(handle: number, i: number): number;
-  picture_len(handle: number, i: number): number;
-  frame_at(handle: number, seconds: number): number;
-  frame(handle: number, k: number, camera: number): number;
-  frame_without_chrome(handle: number, k: number, camera: number): number;
-  slide(handle: number, text: number, k: number, camera: number, chrome: number): number;
-  commands_ptr(handle: number): number;
-  geometry_ptr(handle: number): number;
-  geometry_len(handle: number): number;
-  plan(handle: number, scale: number): number;
-  planned(i: number): number;
-  texture(handle: number, i: number, width: number, height: number): number;
-  level_ptr(l: number): number;
-  level_width(l: number): number;
-  level_height(l: number): number;
-  texture_free(): void;
-  pick(
-    width: number,
-    height: number,
-    ownWidth: number,
-    ownHeight: number,
-    a: number,
-    b: number,
-    c: number,
-    d: number,
-    levels: number,
-  ): number;
 }
 
 /** The planned size of the texture of a picture, in pixels of the output. */

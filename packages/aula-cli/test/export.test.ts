@@ -70,23 +70,23 @@ const formatOf = (values: [string, number][]) => exportFormat(new Map(values));
 function narratorOf(signal: (i: number) => number): { speak: Narrator["speak"]; narrator: Narrator } {
   const speak = (words: readonly string[]): Promise<Speech> => {
     const samples = Float32Array.from({ length: words.length * 7200 }, (_, i) => signal(i));
-    const times = words.map((_, i) => i * 7200);
-    return Promise.resolve({ samples, sampleRate: RATE, sentences: null, words: times });
+    const times = Uint32Array.from({ length: words.length }, (_, i) => i * 7200);
+    return Promise.resolve({ samples, sampleRate: RATE, sentences: undefined, words: times });
   };
   const narrator: Narrator = {
     speak,
     time: async (given) => {
       const { samples, sampleRate, words } = await speak(given);
-      return { samples: samples.length, sampleRate, words, sentences: null };
+      return { samples: samples.length, sampleRate, words, sentences: undefined };
     },
     tryTime: async (given) => {
       const { samples, sampleRate, words } = await speak(given);
-      return { _tag: "Right", right: { samples: samples.length, sampleRate, words, sentences: null } };
+      return { tag: "timing", val: { samples: samples.length, sampleRate, words, sentences: undefined } };
     },
     // The check that export runs first (ADR 10) times the cues on the predicted clock.
     predict: async (given) => {
       const { samples, sampleRate, words } = await speak(given);
-      return { _tag: "Right", right: { samples: samples.length, sampleRate, words, sentences: null } };
+      return { tag: "timing", val: { samples: samples.length, sampleRate, words, sentences: undefined } };
     },
   };
   return { speak, narrator };

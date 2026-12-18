@@ -1013,6 +1013,12 @@ impl Guest for Component {
             [about.0, about.1],
         ))
     }
+    fn change_speed_total_time(speedinfo: Vec<(f64, f64)>) -> f64 {
+        aula_mobject::anim::speed_total_time(&raw_points(&speedinfo))
+    }
+    fn change_speed_warp(speedinfo: Vec<(f64, f64)>, t: f64) -> f64 {
+        aula_mobject::anim::speed_warp(&raw_points(&speedinfo), t)
+    }
     fn shape_key(m: mobject::Borrow<'_>) -> String {
         aula_mobject::anim::shape_key(&mobject::of(&m))
     }
@@ -1115,6 +1121,15 @@ impl Guest for Component {
         )
         .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
         Ok(points(aula_mobject::implicit::implicit_function_points(&curves, smooth)))
+    }
+    fn implicit_function_grid(
+        min_depth: f64,
+        max_quads: f64,
+        x: (f64, f64),
+        y: (f64, f64),
+    ) -> (u32, Vec<(f64, f64)>, Vec<(f64, f64)>) {
+        let grid = aula_mobject::implicit::implicit_function_grid(min_depth, max_quads, x, y);
+        (grid.side as u32, points(grid.corners), points(grid.centers))
     }
     fn label_point(
         rings: Vec<Vec<(f64, f64)>>,
@@ -2295,6 +2310,16 @@ impl Guest for Component {
             .at(t, argument)
             .map_err(|e| crate::convert::err_code(format!("rateFunc: {e}"), None, "bad-argument"))
     }
+    fn sub_alpha(
+        alpha: f64,
+        index: f64,
+        count: f64,
+        lag_ratio: f64,
+        reverse_rate_function: bool,
+    ) -> f64 {
+        let t = aula_mobject::anim::sub_alpha_clock(alpha, index, count, lag_ratio);
+        if reverse_rate_function { 1.0 - t } else { t }
+    }
     fn draw_border_then_fill(
         m: mobject::Borrow<'_>,
         stroke_width: Option<f64>,
@@ -2899,9 +2924,6 @@ impl Guest for Component {
     }
     fn check_summary_line(passed: u32, failed: u32, skipped: u32, seconds: f64) -> String {
         check::check_summary_line(passed, failed, skipped, seconds)
-    }
-    fn fps() -> f64 {
-        aula_stage::chapter::FPS
     }
     fn phonemize(
         text: String,

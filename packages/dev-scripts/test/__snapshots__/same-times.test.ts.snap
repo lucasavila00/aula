@@ -6,14 +6,14 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 40560,
-      "sentences": [
+      "sentences": Uint32Array [
         0,
       ],
-      "sounds": [
+      "sounds": Uint32Array [
         3600,
       ],
       "spoken": 4,
-      "words": [
+      "words": Uint32Array [
         4260,
         10260,
         21360,
@@ -26,14 +26,14 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 36720,
-      "sentences": [
+      "sentences": Uint32Array [
         0,
       ],
-      "sounds": [
+      "sounds": Uint32Array [
         3600,
       ],
       "spoken": 4,
-      "words": [
+      "words": Uint32Array [
         4500,
         12900,
         18300,
@@ -46,14 +46,14 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 89280,
-      "sentences": [
+      "sentences": Uint32Array [
         0,
       ],
-      "sounds": [
+      "sounds": Uint32Array [
         3600,
       ],
       "spoken": 11,
-      "words": [
+      "words": Uint32Array [
         3720,
         6120,
         13620,
@@ -73,14 +73,14 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 165840,
-      "sentences": [
+      "sentences": Uint32Array [
         0,
       ],
-      "sounds": [
+      "sounds": Uint32Array [
         3600,
       ],
       "spoken": 21,
-      "words": [
+      "words": Uint32Array [
         3600,
         7740,
         16440,
@@ -107,14 +107,14 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 103440,
-      "sentences": [
+      "sentences": Uint32Array [
         0,
       ],
-      "sounds": [
+      "sounds": Uint32Array [
         3600,
       ],
       "spoken": 17,
-      "words": [
+      "words": Uint32Array [
         3600,
         8280,
         12180,
@@ -140,14 +140,14 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 304560,
-      "sentences": [
+      "sentences": Uint32Array [
         0,
       ],
-      "sounds": [
+      "sounds": Uint32Array [
         3600,
       ],
       "spoken": 47,
-      "words": [
+      "words": Uint32Array [
         4260,
         8760,
         18360,
@@ -203,14 +203,14 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 515040,
-      "sentences": [
+      "sentences": Uint32Array [
         0,
       ],
-      "sounds": [
+      "sounds": Uint32Array [
         3600,
       ],
       "spoken": 66,
-      "words": [
+      "words": Uint32Array [
         3600,
         5940,
         13140,

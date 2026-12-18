@@ -5,21 +5,6 @@
 import type { SceneParts } from "./generated/interfaces/aula-engine-engine.js";
 import { runEngine } from "./run-engine.ts";
 
-/** The tracks of a `RAW` segment, by their place in its data. */
-export const SLOT = {
-  OUTLINE: 0,
-  POSITION: 1,
-  SCALE: 2,
-  FILL_COLOR: 3,
-  ROTATION: 3,
-  FILL_OPACITY: 4,
-  OPACITY: 4,
-  STROKE_COLOR: 5,
-  STROKE_OPACITY: 6,
-  STROKE_WIDTH: 7,
-  MORPH: 8,
-} as const;
-
 /** The parts of a scene that the engine reads (its layers from the bottom, its words and the
  * word where each outline starts), with `floats`: the same words as numbers. */
 export type SceneData = SceneParts & { floats: Float32Array };

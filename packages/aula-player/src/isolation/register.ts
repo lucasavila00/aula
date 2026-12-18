@@ -38,7 +38,7 @@ export interface IsolationPage {
 export const RELOAD_MARK = "data-aula-reload";
 
 /** The attribute of the `<html>` element of a page that will not be isolated (`failed` of the
- * early script sets it before it throws, src/narrator/early.ts): the app reads it at its start,
+ * early script sets it before it throws, early.ts): the app reads it at its start,
  * for a failure that came before its own error handler was there. A failure that comes later
  * reaches the same handler as the throw. */
 export const ISOLATION_FAIL_MARK = "data-aula-isolation-failed";

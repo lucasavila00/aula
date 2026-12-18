@@ -94,16 +94,18 @@ export function fakeNarrator(samplesPerWord: number): Narrator {
       right: {
         samples: new Float32Array(at).fill(0.25),
         sampleRate: RATE,
-        words: starts,
+        words: Uint32Array.from(starts),
         spoken,
-        sentences,
-        sounds: sentences,
+        sentences: Uint32Array.from(sentences),
+        sounds: Uint32Array.from(sentences),
       },
     });
   };
   return speechNarrator(make, async (words, text) => {
     const made = await make(words, text);
-    return made._tag === "Left" ? made : { _tag: "Right", right: timingOf(made.right) };
+    return made._tag === "Left"
+      ? { tag: "no-speech" as const, val: made.left }
+      : { tag: "timing" as const, val: timingOf(made.right) };
   });
 }
 

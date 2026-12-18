@@ -593,6 +593,12 @@ interface engine {
   /// `p` mapped by the 2x2 `matrix` `[a, b, c, d]` about `about` (Manim `apply_matrix`).
   /// `about` is the origin by default.
   apply-matrix-point: func(p: point, matrix: tuple<f64, f64, f64, f64>, about: option<point>) -> point;
+  /// The scaled total time of `ChangeSpeed` with `speedinfo`, pairs `(point of the
+  /// animation, speed)` (Manim `get_scaled_total_time`).
+  change-speed-total-time: func(speedinfo: list<point>) -> f64;
+  /// The progress of `ChangeSpeed` at its eased progress `t`, on `speedinfo`, pairs
+  /// `(point of the animation, speed)` (Manim's speed warp).
+  change-speed-warp: func(speedinfo: list<point>, t: f64) -> f64;
   /// Manim's `TransformMatchingShapes` key of the points of `m`: the own points, centred,
   /// at height 1, rounded to 3 decimals.
   shape-key: func(m: borrow<mobject>) -> string;
@@ -633,6 +639,10 @@ interface engine {
   /// outside), with `centers` the function's value at each cell centre to choose the pairs of a
   /// cell with four crossings, smoothed into curves when `smooth` else straight.
   implicit-function: func(values: list<f64>, centers: list<f64>, side: u32, x: tuple<f64, f64>, y: tuple<f64, f64>, smooth: bool) -> result<list<point>, diagnostic>;
+  /// The grid of Manim's `ImplicitFunction`: its `side` cells on each side, its corner
+  /// sample points in the order `values[i * (side + 1) + j]`, and its cell-centre sample
+  /// points in the order `centers[i * side + j]` (column `i`, row `j`).
+  implicit-function-grid: func(min-depth: f64, max-quads: f64, x: tuple<f64, f64>, y: tuple<f64, f64>) -> tuple<u32, list<point>, list<point>>;
   /// The inside point of `rings` that is farthest from their edges, to `precision` (Manim
   /// `polylabel`). The first ring is the outline; the others are holes.
   /// The precision defaults to 0.01.
@@ -1077,6 +1087,10 @@ interface engine {
   /// pull factor of `running-start`; none is Manim's default. An argument of another rate is an
   /// error.
   rate-at: func(name: rate-name, t: f64, argument: option<f64>) -> result<f64, diagnostic>;
+  /// The clock of member `index` of `count` with `lag-ratio` at linear progress `alpha`
+  /// (Manim `get_sub_alpha` before the rate function), clamped to 0..1. With
+  /// `reverse-rate-function`, the clock runs backwards (`1 - t`).
+  sub-alpha: func(alpha: f64, index: f64, count: f64, lag-ratio: f64, reverse-rate-function: bool) -> f64;
   /// An animation that JS drives: callbacks `begin`, `step` (the linear progress, every
   /// frame) and `finish` (call-alpha; begin gets 0, finish 1). `m`, when given, is added to
   /// the stage at the start, and removed at the end by `set-remover`. `run-time` is the
@@ -1170,13 +1184,41 @@ interface engine {
   stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: option<f64>, dt: option<f64>, virtual-time: option<f64>, max-anchors-per-line: option<f64>, padding: option<f64>) -> result<tuple<list<stream-line>, f64>, diagnostic>;
 
   // constants
+  /// The ops of the commands of a frame.
+  record engine-ops { clear: u32, fill: u32, stroke: u32, picture: u32 }
+  /// The words of each command of a frame, the op word included.
+  record engine-op-words { clear: u32, fill: u32, stroke: u32, picture: u32 }
+  /// The tracks of a raw segment, by their place in its data.
+  record engine-slots {
+    outline: u32, position: u32, scale: u32,
+    fill-color: u32, rotation: u32, fill-opacity: u32, opacity: u32,
+    stroke-color: u32, stroke-opacity: u32, stroke-width: u32,
+    morph: u32,
+  }
+  /// The kinds of the segments of a layer.
+  record engine-kinds {
+    hold: u32, transform: u32, morph: u32, raw: u32, partial: u32,
+    border-fill: u32, along: u32,
+  }
+  /// The flags of a layer (`chrome`, `picture`, `notice`) and of a raw segment (`fill`, `stroke`).
+  record engine-layers { chrome: u32, picture: u32, fill: u32, stroke: u32, notice: u32 }
+  /// The constants of the engine and of the scene format that TypeScript reads.
   record engine-constants {
     origin: point, up: point, down: point, left: point, right: point,
     ul: point, ur: point, dl: point, dr: point,
     frame-width: f64, frame-height: f64,
     /// The width of a frame in pixels.
     pixel-width: u32,
-    white: color, black: color, yellow: color,
+    white: color, black: color,
+    /// Frames per second of a chapter run and of its scene.
+    fps: f64,
+    ops: engine-ops,
+    op-words: engine-op-words,
+    slots: engine-slots,
+    kinds: engine-kinds,
+    layers: engine-layers,
+    /// The attribute of the root element of a page that plays a video.
+    video-page-mark: string,
   }
   constants: func() -> engine-constants;
 
@@ -1911,8 +1953,6 @@ interface engine {
   check-done-line: func(index: u32, total: u32, label: string, skipped: bool, seconds: f64) -> string;
   /// The last line of a series check: `4 passed, 1 failed, 0 skipped, 12.0 s`.
   check-summary-line: func(passed: u32, failed: u32, skipped: u32, seconds: f64) -> string;
-  /// Frames per second of a chapter run and of its scene.
-  fps: func() -> f64;
   /// The phonemes of English text as Kokoro's British voices read it: the project lexicon
   /// `lexicon` (an entry with a problem, `lexicon.problems`, is left out), then aula's pronunciation
   /// lexicon (crates/aula-engine/src/lexicon.rs), then misaki 0.9.4's British G2P

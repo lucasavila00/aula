@@ -14,7 +14,7 @@ declare global {
   interface Window {
     /** The answer of the test to one speech: the number of silent samples and the word times,
      * or an error. */
-    narrate(words: string[]): Promise<{ samples: number; words: unknown[] } | { error: string }>;
+    narrate(words: string[]): Promise<{ samples: number; words: number[] } | { error: string }>;
     /** The time when each sound of the video starts to play, in `performance.now()` milliseconds. */
     sounds: number[];
   }
@@ -35,9 +35,17 @@ export function controlledNarrator(): void {
             return;
           }
           const samples = new Float32Array(answer.samples);
-          port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words: answer.words, sentences: null }, [
-            samples.buffer,
-          ]);
+          port.postMessage(
+            {
+              kind: "speech",
+              id,
+              samples,
+              sampleRate: 24_000,
+              words: Uint32Array.from(answer.words),
+              sentences: undefined,
+            },
+            [samples.buffer],
+          );
         });
       });
       port.start();

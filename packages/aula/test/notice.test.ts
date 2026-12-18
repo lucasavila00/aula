@@ -24,7 +24,15 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, type FrameCommands, narrationScript, OP, getSamplerMemoized, readScene } from "aula-engine";
+import {
+  estimateNarration,
+  type FrameCommands,
+  narrationScript,
+  OP,
+  OP_WORDS,
+  getSamplerMemoized,
+  readScene,
+} from "aula-engine";
 import { LAYER } from "./scene.ts";
 import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
@@ -192,11 +200,11 @@ function dockedFills(frame: FrameCommands): number {
   let i = frame.commands;
   while (i < frame.commands + frame.length) {
     const op = words[i];
-    if (op === OP.CLEAR) i += 4;
+    if (op === OP.CLEAR) i += OP_WORDS.CLEAR;
     else if (op === OP.FILL || op === OP.STROKE) {
       if ([0, 1, 2].every((k) => Math.abs((floats[i + 9 + k] ?? 0) - (rgb[k] ?? 0)) < 0.01)) count += 1;
-      i += op === OP.FILL ? 13 : 15;
-    } else if (op === OP.PICTURE) i += 9;
+      i += op === OP.FILL ? OP_WORDS.FILL : OP_WORDS.STROKE;
+    } else if (op === OP.PICTURE) i += OP_WORDS.PICTURE;
     else throw new Error(`unknown op ${String(op)}`);
   }
   return count;

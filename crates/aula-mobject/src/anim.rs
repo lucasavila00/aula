@@ -379,17 +379,23 @@ pub(crate) fn lag(index: usize, count: usize, lag_ratio: f64) -> (f64, f64) {
     ((count.saturating_sub(1)) as f64 * lag_ratio + 1.0, index as f64 * lag_ratio)
 }
 
+/// The clock of member `index` of `count` with `lag_ratio` at linear progress `alpha`
+/// (Manim's `get_sub_alpha` before the rate function), clamped to 0..1.
+pub fn sub_alpha_clock(alpha: f64, index: f64, count: f64, lag_ratio: f64) -> f64 {
+    let full = (count - 1.0) * lag_ratio + 1.0;
+    let raw = alpha * full - index * lag_ratio;
+    raw.clamp(0.0, 1.0)
+}
+
 /// Manim's `get_sub_alpha`: the progress of member `index` of `count`.
-fn sub_alpha(
+pub(crate) fn sub_alpha(
     alpha: f64,
     index: usize,
     count: usize,
     lag_ratio: f64,
     rate: &dyn Fn(f64) -> f64,
 ) -> f64 {
-    let (full, start) = lag(index, count, lag_ratio);
-    let raw = (alpha * full - start).clamp(0.0, 1.0);
-    rate(raw)
+    rate(sub_alpha_clock(alpha, index as f64, count as f64, lag_ratio))
 }
 
 // --- family alignment (Manim's align_data) -------------------------------------------
@@ -1686,6 +1692,43 @@ pub fn spiral_path(starts: &[P], ends: &[P], alpha: f64, angle: f64) -> Vec<P> {
 pub fn apply_matrix_point(p: P, matrix: [f64; 4], about: P) -> P {
     let d = p.sub(about);
     [matrix[0] * d[0] + matrix[1] * d[1] + about[0], matrix[2] * d[0] + matrix[3] * d[1] + about[1]]
+}
+
+/// The scaled total time of `ChangeSpeed` with `speedinfo` (pairs of a point of the animation
+/// and its speed), as Manim's `get_scaled_total_time`.
+pub fn speed_total_time(speedinfo: &[P]) -> f64 {
+    let mut total = 0.0;
+    let mut prev = 0.0;
+    let mut speed = speedinfo.first().map_or(1.0, |p| p[1]);
+    for &[node, final_speed] in speedinfo.get(1..).unwrap_or(&[]) {
+        total += (node - prev) * (2.0 / (speed + final_speed));
+        prev = node;
+        speed = final_speed;
+    }
+    total
+}
+
+/// The progress of `ChangeSpeed` at its eased progress `t`: Manim's `interpolate` warp on
+/// `speedinfo` (pairs of a point of the animation and its speed).
+pub fn speed_warp(speedinfo: &[P], t: f64) -> f64 {
+    let total = speed_total_time(speedinfo);
+    let mut time = 0.0;
+    let mut prev = 0.0;
+    let mut speed = speedinfo.first().map_or(1.0, |p| p[1]);
+    for &[node, final_speed] in speedinfo.get(1..).unwrap_or(&[]) {
+        let dur = node - prev;
+        let span = (2.0 / (speed + final_speed)) * dur;
+        if t * total <= time + span + 1e-12 {
+            let x = (total * t - time) / dur;
+            return (((final_speed.powi(2) - speed.powi(2)) * x.powi(2)) / 4.0) * dur
+                + speed * x * dur
+                + prev;
+        }
+        time += span;
+        prev = node;
+        speed = final_speed;
+    }
+    1.0
 }
 
 /// The mean of the points of the family of `m` (Manim `get_center_of_mass`), or its center

@@ -69,8 +69,8 @@ async function runCheck(
       time: () => Promise.reject(new Error("check does not time the sound")),
       tryTime: () => Promise.reject(new Error("check does not time the sound")),
       predict: async (words) => ({
-        _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+        tag: "timing" as const,
+        val: { samples: words.join(" ").length * 6, sampleRate: 100 },
       }),
     }),
   });
@@ -99,8 +99,8 @@ async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text:
       time: () => Promise.reject(new Error("timeline does not time the sound")),
       tryTime: () => Promise.reject(new Error("timeline does not time the sound")),
       predict: async (words) => ({
-        _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+        tag: "timing" as const,
+        val: { samples: words.join(" ").length * 6, sampleRate: 100 },
       }),
     }),
   });

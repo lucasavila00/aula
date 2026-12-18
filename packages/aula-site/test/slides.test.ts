@@ -3,7 +3,7 @@
 // band), at the one size and lines of its video (`slideLayout` of the engine).
 
 import { m, videoRun } from "@beff/aula";
-import { runEngine, OP, type FrameCommands, getSamplerMemoized } from "aula-engine";
+import { runEngine, OP, OP_WORDS, type FrameCommands, getSamplerMemoized } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideMoveShare, slideTextScene } from "../src/slides.ts";
@@ -39,7 +39,7 @@ function fillBounds(frame: FrameCommands) {
   let i = frame.commands;
   while (i < frame.commands + frame.length) {
     const op = words[i];
-    if (op === OP.CLEAR) i += 4;
+    if (op === OP.CLEAR) i += OP_WORDS.CLEAR;
     else if (op === OP.FILL || op === OP.STROKE) {
       if (op === OP.FILL) {
         const id = words[i + 1] ?? 0;
@@ -60,8 +60,8 @@ function fillBounds(frame: FrameCommands) {
           hi,
         });
       }
-      i += op === OP.FILL ? 13 : 15;
-    } else i += 9;
+      i += op === OP.FILL ? OP_WORDS.FILL : OP_WORDS.STROKE;
+    } else i += OP_WORDS.PICTURE;
   }
   return out;
 }

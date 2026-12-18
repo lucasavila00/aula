@@ -150,7 +150,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
       expect(quiet.start).toBeGreaterThanOrEqual(span.start - lead);
       expect(quiet.end).toBeLessThanOrEqual(span.end + trail);
       // The samples of the one sentence start with the speech.
-      expect(speech.sentences).toEqual([0]);
+      expect(speech.sentences).toEqual(Uint32Array.of(0));
       // No sample of the sound changes.
       expect(hash(speech.samples.slice(lead, lead + span.end - span.start))).toBe(
         hash(audio.slice(span.start, span.end)),

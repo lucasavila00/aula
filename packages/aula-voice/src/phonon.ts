@@ -154,7 +154,7 @@ export function getPhononModelMemoized(
  * clock of the sound) runs the reference first: that call makes and keeps the aula-voice speech of
  * the cue, and gives its clock as `Timing.reference`, so the Phonon speech it then makes reuses the
  * kept reference speech (one layout per cue in the worker) and the result carries both clocks. A
- * cue with no spoken sound is the reference's `Left` for each voice. Its `predict` is the
+ * cue with no spoken sound is the reference's `no-speech` for each voice. Its `predict` is the
  * reference's, as it is. */
 export function getPhononNarratorMemoized(
   capabilities: PhononCapabilities,
@@ -190,10 +190,10 @@ export function getPhononNarratorMemoized(
       ...base,
       tryTime: async (words, text) => {
         const checked = await reference.tryTime(words, text);
-        if (checked._tag === "Left") return checked;
+        if (checked.tag === "no-speech") return checked;
         const timed = await base.tryTime(words, text);
-        if (timed._tag === "Left") return timed;
-        return { _tag: "Right", right: { ...timed.right, reference: checked.right } };
+        if (timed.tag === "no-speech") return timed;
+        return { tag: "timing", val: { ...timed.val, reference: checked.val } };
       },
     };
   });
@@ -229,16 +229,16 @@ async function speech(
     samples: said.samples,
     clock: {
       samples: said.samples.length,
-      words: Uint32Array.from(said.words),
-      ...(said.sentences == null ? {} : { sentences: Uint32Array.from(said.sentences) }),
-      ...(said.sounds == null ? {} : { sounds: Uint32Array.from(said.sounds) }),
+      words: said.words,
+      ...(said.sentences == null ? {} : { sentences: said.sentences }),
+      ...(said.sounds == null ? {} : { sounds: said.sounds }),
     },
   });
   return {
     samples,
     sampleRate,
-    sentences: [...(clock.sentences ?? [])],
-    sounds: [...(clock.sounds ?? [])],
-    words: [...(clock.words ?? [])],
+    words: clock.words,
+    sentences: clock.sentences,
+    sounds: clock.sounds,
   };
 }
