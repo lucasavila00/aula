@@ -132,7 +132,7 @@ const voiceOn = (capabilities: PoolBag) =>
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
   const loaded = await fixtureVideo(files, ROOT, path.dirname(FIXTURE), path.basename(FIXTURE));
-  return narrationScript(loaded.video, texts(loaded.video, loaded.host));
+  return narrationScript(tested, loaded.video, texts(loaded.video, loaded.host));
 }
 
 /** The narration of `chapters` on a pool of `size` workers, and the most threads that had a cue
@@ -146,6 +146,7 @@ async function narrated(
   await using runStorage = capabilities.runStorage;
   const voice = voiceOn(capabilities);
   const result = await narrateScript(
+    tested,
     (words, text) => voice.speak(words, text),
     chapters,
     () => undefined,
@@ -173,6 +174,7 @@ test(
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(
+      tested,
       (words, text) => here.speak(words, text),
       chapters,
       () => undefined,
@@ -198,6 +200,7 @@ test("a cue that fails stops the narration with its error, and no worker is left
     const voice = voiceOn(capabilities);
     await expect(
       narrateScript(
+        tested,
         (words, text) => voice.speak(words, text),
         broken,
         () => undefined,

@@ -5,7 +5,8 @@
 // same word times (`packages/dev-scripts/test/same-times.test.ts`) checks it.
 
 import type { NarrationLanguage } from "@beff/aula";
-import { type Either, type EngineClient, runEngine } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import { type Either, type EngineClient, getEngine, type RunStorageCapability } from "aula-engine";
 
 import type { SpeechTiming, NoSpokenKind } from "./aula-voice.ts";
 import { cueText, type SentencePace, type Speech } from "./narrator.ts";
@@ -14,8 +15,8 @@ import { cueText, type SentencePace, type Speech } from "./narrator.ts";
 export type AulaVoiceModel = ReturnType<EngineClient["tts"]["TtsModel"]["load"]>;
 
 /** The model of the weight file `weights` (the `.avw` file of a language) on the engine of the open run. */
-export function aulaVoiceModel(weights: Uint8Array): AulaVoiceModel {
-  return runEngine().tts.TtsModel.load(weights);
+export function aulaVoiceModel(capabilities: Capabilities<RunStorageCapability>, weights: Uint8Array): AulaVoiceModel {
+  return getEngine(capabilities).tts.TtsModel.load(weights);
 }
 
 /** The speech of `words` (the words of a cue) in `language` at the pace `pace`, in one engine

@@ -6,6 +6,9 @@ import type { ScriptCue } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const CUES: ScriptCue[] = [
   {
     text: "One heading.",
@@ -54,7 +57,7 @@ const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.wo
 
 test("each cue has its speech, word times and pause, from sample 0", async () => {
   await using run = await videoRun(await nodeEngine());
-  const narrated = narratedChapter(CUES, await speeches());
+  const narrated = narratedChapter(tested, CUES, await speeches());
   expect({
     sampleRate: narrated.narration.sampleRate,
     endFrame: narrated.narration.endFrame,
@@ -78,7 +81,7 @@ const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, sentences
 
 test("empty audio is an error", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(() => narratedChapter(CUES, [silent])).toThrowErrorMatchingInlineSnapshot(
+  expect(() => narratedChapter(tested, CUES, [silent])).toThrowErrorMatchingInlineSnapshot(
     `[Error: the narrator returned empty or invalid audio for "One heading."]`,
   );
 });
@@ -110,7 +113,7 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
     heard.push(words);
     return speak(words);
   };
-  const [chapter] = await narrateScript(narrator, [[cue]], () => {});
+  const [chapter] = await narrateScript(tested, narrator, [[cue]], () => {});
   expect(heard).toEqual([cue.words]);
   const words = chapter?.narration.cues[0]?.words.map((w) => [w.text, w.startFrame]);
   expect(words).toEqual([
@@ -127,18 +130,19 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
   const { samples, sampleRate, words: times } = await narrator(cue.words);
   expect(
     timeChapter(
+      tested,
       [cue],
       [{ samples: samples.length, sampleRate, words: times, sentences: undefined }],
     ).cues[0]?.words.map((w) => [w.text, w.startFrame]),
   ).toEqual(words);
   // The words that the narrator spoke go to the cue: the engine counts them.
   expect(
-    timeChapter([cue], [{ samples: samples.length, sampleRate, words: times, spoken: 7, sentences: undefined }]).cues[0]
-      ?.spoken,
+    timeChapter(tested, [cue], [{ samples: samples.length, sampleRate, words: times, spoken: 7, sentences: undefined }])
+      .cues[0]?.spoken,
   ).toBe(7);
   // A clock with no word times (an estimate) gives none.
   expect(
-    timeChapter([cue], [{ samples: 8, sampleRate, words: undefined, sentences: undefined }]).cues[0]?.words,
+    timeChapter(tested, [cue], [{ samples: 8, sampleRate, words: undefined, sentences: undefined }]).cues[0]?.words,
   ).toEqual([]);
 });
 
@@ -147,6 +151,7 @@ test("a narrator that gives another number of word starts is an error", async ()
   // The narrator leaves out the first word of each cue.
   await expect(
     narrateScript(
+      tested,
       (words) => speak(words.slice(1)),
       [CUES],
       () => {},
@@ -167,15 +172,15 @@ test("the start of each sentence of a speech reaches its cue, and the clock give
     pause: 0,
   };
   const speech = { ...(await speak(cue.words)), sentences: Uint32Array.of(0, 2) };
-  const { narration } = narratedChapter([cue], [speech]);
+  const { narration } = narratedChapter(tested, [cue], [speech]);
   expect(narration.cues[0]?.sentences).toEqual([
     { word: 0, startFrame: 0 },
     { word: 2, startFrame: 2 },
   ]);
   const timing = { samples: speech.samples.length, sampleRate: 10, words: speech.words, sentences: speech.sentences };
-  expect(timeChapter([cue], [timing]).cues[0]?.sentences).toEqual(narration.cues[0]?.sentences);
+  expect(timeChapter(tested, [cue], [timing]).cues[0]?.sentences).toEqual(narration.cues[0]?.sentences);
   // Another number of sentence starts is an error.
-  expect(() => narratedChapter([cue], [{ ...speech, sentences: Uint32Array.of(0) }])).toThrow(
+  expect(() => narratedChapter(tested, [cue], [{ ...speech, sentences: Uint32Array.of(0) }])).toThrow(
     'the narrator gave 1 sentence starts for the 2 sentences of "It runs. Then stops."',
   );
 });

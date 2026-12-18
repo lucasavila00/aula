@@ -14,9 +14,12 @@ import {
   readChapter,
   type ResolvedVideo,
 } from "@beff/aula";
+import type { Capabilities } from "@beff/diy";
 import {
+  type AssetsCapability,
   type Either,
-  runEngine,
+  getEngineMemoized,
+  type RunStorageCapability,
   settled,
   chapterNames,
   type Host,
@@ -55,10 +58,12 @@ type TimeCue = (cue: ScriptCue) => Promise<SpeechTiming | null | undefined>;
  * All the cues go to the narrator at once (`inScriptOrder`), so a narrator with threads times them
  * in parallel, before the engine (`engine`, which writes the findings) is read. */
 async function timeCues(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   timeCue: TimeCue,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<{ timings: Map<number, Timing[]>; unspoken: Map<number, Diagnostic[]> }> {
+  const engine = await getEngineMemoized(capabilities);
   const cues = [...chapters.entries()]
     .filter(([index]) => only == null || only.includes(index))
     .flatMap(([index, chapter]) => chapter.map((cue) => ({ index, cue })));
@@ -72,7 +77,7 @@ async function timeCues(
   for (const [i, { index, cue }] of cues.entries()) {
     const time = timed[i];
     if (time == null || time.tag === "no-speech") {
-      unspoken.set(index, [...(unspoken.get(index) ?? []), runEngine().engine.cueNoSpoken(cue, index)]);
+      unspoken.set(index, [...(unspoken.get(index) ?? []), engine.engine.cueNoSpoken(cue, index)]);
       continue;
     }
     const list = timings.get(index) ?? [];
@@ -92,17 +97,18 @@ const predictOf =
  * predicted clock, with no audio. Throws Problems at the cue's line when a cue has no spoken
  * words. `aula preview` times its cues with it. */
 export async function clock(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<ReadonlyMap<number, Narration>> {
-  const { timings, unspoken } = await timeCues(predictOf(source), chapters, only);
+  const { timings, unspoken } = await timeCues(capabilities, predictOf(source), chapters, only);
   const first = [...unspoken.values()].flat()[0];
   if (first != null) throw new Problems([first]);
   const narrations = new Map<number, Narration>();
   for (const [index, cues] of chapters.entries()) {
     if (only != null && !only.includes(index)) continue;
-    narrations.set(index, timeChapter(cues, timings.get(index) ?? []));
+    narrations.set(index, timeChapter(capabilities, cues, timings.get(index) ?? []));
   }
   return narrations;
 }
@@ -120,30 +126,36 @@ export interface Clocked {
 
 /** The unclear words of one cue in `language` from the phonemes `predict` already returned. When
  * the clock has no `cue` (a fake narrator in a test), fall back to `unclearWords`. */
-function unclearFromTiming(language: NarrationLanguage, words: readonly string[], timing: Timing): UnclearWord[] {
+function unclearFromTiming(
+  capabilities: Capabilities<RunStorageCapability>,
+  language: NarrationLanguage,
+  words: readonly string[],
+  timing: Timing,
+): UnclearWord[] {
   const cue = timing.cue;
-  if (cue == null) return unclearWords(language, words);
-  return unclearWordsFrom(language, words, cue.unknowns, cue.alone);
+  if (cue == null) return unclearWords(capabilities, language, words);
+  return unclearWordsFrom(capabilities, language, words, cue.unknowns, cue.alone);
 }
 
 /** The predicted clock with the cue timing `time` (`predict`, #1362). */
 async function clockedWith(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
   time: TimeCue,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<Clocked> {
-  const { timings, unspoken } = await timeCues(time, chapters, only);
+  const { timings, unspoken } = await timeCues(capabilities, time, chapters, only);
   const narrations = new Map<number, Narration>();
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
   if (unspoken.size > 0) return { narrations, unclear, unspoken };
   for (const [index, cues] of chapters.entries()) {
     if (only != null && !only.includes(index)) continue;
     const chapterTimings = timings.get(index) ?? [];
-    narrations.set(index, timeChapter(cues, chapterTimings));
+    narrations.set(index, timeChapter(capabilities, cues, chapterTimings));
     unclear[index] = cues.map((cue, i) => {
       const timing = chapterTimings[i];
-      return timing == null ? [] : unclearFromTiming(language, cue.words, timing);
+      return timing == null ? [] : unclearFromTiming(capabilities, language, cue.words, timing);
     });
   }
   return { narrations, unclear, unspoken };
@@ -154,12 +166,13 @@ async function clockedWith(
  * alone, whatever the voice of the run, so `check` and `timeline` make no sound and run no other
  * voice. Each `predict` builds the cue phonemes once; this turns that value into the note lists. */
 export async function clockPredicted(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
   source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<Clocked> {
-  return clockedWith(language, predictOf(source), chapters, only);
+  return clockedWith(capabilities, language, predictOf(source), chapters, only);
 }
 
 /** The narration of chapter `index`. */
@@ -223,6 +236,7 @@ export interface CheckedAndTimed<T> {
  * video have `parts` too: the diagnostics of the lazy parts (the thumbnail, and a
  * chapter that loads with the entry), which the caller runs from the bundle (ADR 16). */
 export async function checkTimed<T>(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
   only: readonly number[] | null | undefined,
@@ -230,6 +244,7 @@ export async function checkTimed<T>(
   time: (cues: ScriptCue[][]) => Promise<T>,
   parts: readonly Diagnostic[],
 ): Promise<CheckedAndTimed<T>> {
+  const engine = await getEngineMemoized(capabilities);
   const inScope = (index: number): boolean => only == null || only.includes(index);
   // Only the chapters `only` are read: the code of another chapter does not run.
   const reads = new Map<number, ReturnType<typeof readChapter>>();
@@ -248,10 +263,10 @@ export async function checkTimed<T>(
     passes.set(index, {
       ...NO_FINDINGS,
       read: r.diagnostics,
-      rules: r.value == null ? [] : runEngine().engine.check(project.language, r.value),
+      rules: r.value == null ? [] : engine.engine.check(project.language, r.value),
     });
   }
-  const cues = narrationScript(project, all);
+  const cues = narrationScript(capabilities, project, all);
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
   let timing: Promise<Either<unknown, T>> | undefined | null;
   // A chapter that did not load is not run: its error does not stop the order pass of the others.
@@ -289,16 +304,18 @@ export async function checkTimed<T>(
  * drawing of each chapter found (`timing`, by its index), and their counts: `aula preview` prints
  * them. */
 export async function orderCheck(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   project: ResolvedVideo,
   checked: Checked,
   timing: ReadonlyMap<number, Diagnostic[]>,
 ): Promise<OrderChecked> {
+  const engine = await getEngineMemoized(capabilities);
   const chapters = [...checked.chapters.keys()]
     .filter((index) => index > 0)
     .toSorted((a, b) => a - b)
     .map((index) => checkedChapter(project, checked, index, { timing: timing.get(index) ?? [] }));
   const titleCard = { ...(checked.chapters.get(0) ?? NO_FINDINGS), timing: timing.get(0) ?? [] };
-  return runEngine().engine.orderCheck(checked.video, titleCard, chapters);
+  return engine.engine.orderCheck(checked.video, titleCard, chapters);
 }
 
 /** Chapter `index` of `checked` for the engine, with what its timed run gave. */

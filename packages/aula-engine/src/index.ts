@@ -123,18 +123,10 @@ export { Lazy } from "./lazy.ts";
 export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
-export {
-  getLexiconMemoized,
-  openRun,
-  runDefaultVoice,
-  runEngine,
-  runLexicon,
-  runRandom,
-  runTex,
-  seededRandom,
-} from "./run-engine.ts";
+export { getLexiconMemoized } from "./run-engine.ts";
 export type { LexiconOf } from "./run-engine.ts";
 export {
+  getEngine,
   getEngineMemoized,
   engineClient,
   getEngineModulesMemoized,
@@ -230,7 +222,7 @@ export {
   VIDEO_PAGE_MARK,
   WHITE,
 } from "./generated/constants.ts";
-export { importTex } from "./tex.ts";
+export { importTex, texClientOf } from "./tex.ts";
 export type { TexCapability, TexClient, TexSource } from "./tex.ts";
 export {
   chapterNarration,

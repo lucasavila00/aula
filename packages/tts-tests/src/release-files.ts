@@ -5,7 +5,7 @@
 // download (`hostedFiles` of aula-voice/node, #1530): from the release into the asset
 // cache, checked by its SHA-256.
 
-import { type HostedFile, runEngine } from "aula-engine";
+import { getEngine, type HostedFile } from "aula-engine";
 import { aulaVoiceUrl, type ModelFile } from "aula-voice";
 
 /** The release's ONNX export of the float32 weights (aula-voice, the release of
@@ -32,8 +32,15 @@ export const AULA_VOICE_ONNX_ES: ModelFile = {
 
 /** `file` of the release `release`: kept in the asset cache at its place (`hosted-files` of the
  * engine), downloaded from the release, which serves it by its name. */
-export function releaseFile(file: ModelFile, release: string): HostedFile {
-  const [kept] = runEngine().site.hostedFiles([{ host: "", name: file.name, bytes: file.bytes, sha256: file.sha256 }]);
+export function releaseFile(
+  // diy-ignore-next-line -- the type is the capability bag of getEngine; tts-tests has no @beff/diy dependency
+  capabilities: Parameters<typeof getEngine>[0],
+  file: ModelFile,
+  release: string,
+): HostedFile {
+  const [kept] = getEngine(capabilities).site.hostedFiles([
+    { host: "", name: file.name, bytes: file.bytes, sha256: file.sha256 },
+  ]);
   if (kept == null) throw new Error(`no place for ${file.name}`);
   return { ...kept, url: aulaVoiceUrl(file, release) };
 }

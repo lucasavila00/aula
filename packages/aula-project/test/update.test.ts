@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { runEngine } from "aula-engine";
+import { getEngine } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -21,7 +21,7 @@ const DAY = 24 * 60 * 60 * 1000;
 /** The notice of the cache file `file` for the running CLI `installed` (the engine's
  * `update-notice`). */
 async function notice(file: string, installed: string): Promise<string | null | undefined> {
-  return runEngine().engine.updateNotice("check", file, installed);
+  return getEngine(files).engine.updateNotice("check", file, installed);
 }
 
 const NOW = 1_800_000_000_000;
@@ -61,7 +61,7 @@ test("a cache file with a higher latest gives the line on each run, with no requ
   const { fetch, calls } = fakeFetch(answer({ version: "0.36.0" }, 200));
   for (let attempt = 0; attempt < 2; attempt++) {
     expect(await notice(cache, "0.33.0")).toBe(line);
-    await refreshLatest(fetch, NOW, cache, open);
+    await refreshLatest(files, fetch, NOW, cache, open);
   }
   expect(calls).toEqual([]);
   // A higher number, not a higher text: 0.10.0 is higher than 0.9.0.
@@ -102,7 +102,7 @@ test("no file, a file a day old and a file of another shape ask one time, and a 
     await using _ = temp;
     if (before != null) await writeCache(cache, JSON.stringify(before));
     const { fetch, calls } = fakeFetch(answer({ version: "0.35.0", name: "@beff/aula-cli" }, 200));
-    await refreshLatest(fetch, NOW, cache, open);
+    await refreshLatest(files, fetch, NOW, cache, open);
     expect(calls).toEqual([LATEST_URL]);
     expect(JSON.parse(await fs.readFile(cache, "utf8"))).toEqual({ checked: NOW, latest: "0.35.0" });
     expect(await notice(cache, "0.33.0")).toContain("0.35.0 is the latest");
@@ -120,7 +120,7 @@ test("a failed request, a 404, an answer with no version and an answer that is n
     const { temp, cache } = await folder();
     await using _ = temp;
     const { fetch, calls } = fakeFetch(failing);
-    await refreshLatest(fetch, NOW, cache, open);
+    await refreshLatest(files, fetch, NOW, cache, open);
     expect(calls).toHaveLength(1);
     expect(existsSync(cache)).toBe(false);
   }
@@ -137,7 +137,7 @@ test("the end of the command ends a request that has no answer yet, and nothing 
     return new Promise((_answer, fail) => signal.addEventListener("abort", () => fail(signal.reason)));
   });
   const ended = new AbortController();
-  const refreshed = refreshLatest(fetch, NOW, cache, ended.signal);
+  const refreshed = refreshLatest(files, fetch, NOW, cache, ended.signal);
   await started.promise;
   ended.abort();
   await refreshed;

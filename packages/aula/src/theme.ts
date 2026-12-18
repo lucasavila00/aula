@@ -2,7 +2,7 @@
 // complete default theme (`m.theme`), the part that a kit, a series and a video give
 // (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
 // check of a part.
-import { engine } from "./run-engine.ts";
+import { engine, runDefaultVoice } from "./run-engine.ts";
 import {
   isAsset,
   notAsset,
@@ -12,7 +12,6 @@ import {
   AulaError,
   fault,
   PAGE_TOKENS,
-  runDefaultVoice,
   runUserCode,
 } from "aula-engine";
 import { card } from "./card.ts";

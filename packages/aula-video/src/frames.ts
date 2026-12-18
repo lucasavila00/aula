@@ -44,9 +44,12 @@ function newSourceMaps(): SourceMaps {
 /** The frames of an error, from its stack of V8 (`at f (url:1:2)`), SpiderMonkey or
  * JavaScriptCore (`f@url:1:2`), each at the original place that `placeOf` gives (a bundle's
  * source map: `SourceMaps.original`). */
-export async function bundleFrames(placeOf: Original): Promise<(error: Error) => StackFrame[]> {
+export async function bundleFrames(
+  capabilities: Capabilities<RunStorageCapability>,
+  placeOf: Original,
+): Promise<(error: Error) => StackFrame[]> {
   return (error) =>
-    stackFrames(error).map((frame) => {
+    stackFrames(capabilities, error).map((frame) => {
       const place = placeOf(frame.file, frame.line, frame.col);
       return { function: frame.function, file: place.file, line: place.line, col: place.column };
     });
@@ -54,6 +57,6 @@ export async function bundleFrames(placeOf: Original): Promise<(error: Error) =>
 
 /** The frames of an error in a worker of the browser, each at its place in its script, as the
  * browser gives it: no frame is mapped through a source map. */
-export function plainFrames(): Promise<(error: Error) => StackFrame[]> {
-  return bundleFrames((file, line, column) => ({ file, line, column }));
+export function plainFrames(capabilities: Capabilities<RunStorageCapability>): Promise<(error: Error) => StackFrame[]> {
+  return bundleFrames(capabilities, (file, line, column) => ({ file, line, column }));
 }

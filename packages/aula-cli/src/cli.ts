@@ -92,7 +92,7 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, getCatalogMemoized, memoryStorage, once, Problems, runEngine, settled } =
+const { diagnosticsOf, getCatalogMemoized, getEngineMemoized, memoryStorage, once, Problems, settled } =
   await import("aula-engine");
 const { packagedFiles, requireTex } = await import("aula-engine/node");
 
@@ -241,7 +241,8 @@ async function start(command: CommandName, args: Args): Promise<number> {
   const latest =
     install < 0 ? undefined : join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
   // The out-of-date notice is held before the command starts: it prints last, also after an error.
-  const outdated = latest == null ? undefined : runEngine().engine.updateNotice(command, latest, version);
+  const outdated =
+    latest == null ? undefined : (await getEngineMemoized(capabilities)).engine.updateNotice(command, latest, version);
   if (outdated != null) output.notice(outdated);
   // The three aula packages have one version, or the command does not run (ADR 15).
   await oneVersion(capabilities, rootOf(cwd, args), version);
@@ -255,7 +256,7 @@ async function start(command: CommandName, args: Args): Promise<number> {
   const ended = new AbortController();
   const [code] = await Promise.all([
     runCommand(command, args).finally(() => ended.abort()),
-    refreshLatest(fetch, Date.now(), latest, ended.signal),
+    refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
   ]);
   return code;
 }
@@ -338,7 +339,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
       { rules: true, folderLabel: relative(cwd, root) || "." },
       async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
         _tag: "Right",
-        right: await selectVideo(built, {
+        right: await selectVideo(capabilities, built, {
           command,
           only: videoArg == null ? undefined : String(videoArg),
           includeDrafts,
@@ -362,7 +363,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     includeDrafts,
     { rules: true, folderLabel: relative(cwd, root) || "." },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
-      const picked = await selectVideo(built, {
+      const picked = await selectVideo(capabilities, built, {
         command,
         only: videoArg == null ? undefined : String(videoArg),
         includeDrafts,
@@ -374,7 +375,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
       const { targetChapters } = await import("aula-video");
       // `preview` takes its out folder first.
       const targets = command === "preview" ? args.positional.slice(1) : args.positional;
-      const only = command === "export" ? null : targetChapters(picked, targets, command === "preview");
+      const only = command === "export" ? null : targetChapters(capabilities, picked, targets, command === "preview");
       const video = await resolveChapters(picked, only);
       const ok = await run(
         capabilities,
@@ -405,7 +406,7 @@ async function runCli(): Promise<number> {
     return await main(argv);
   } catch (e) {
     // An error of a user module is at its line, from the working directory.
-    await printDiagnostics(capabilities, cwd, diagnosticsOf(e, host(capabilities, cwd)), (text) =>
+    await printDiagnostics(capabilities, cwd, diagnosticsOf(capabilities, e, host(capabilities, cwd)), (text) =>
       capabilities.log.err(text.trimEnd()),
     );
     return 1;

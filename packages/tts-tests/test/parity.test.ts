@@ -14,6 +14,9 @@ import { load, options } from "../src/narrator.ts";
 import { durations, encoderAndLogits, musl, weightsFrom } from "../src/reference.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 /** How far the optimized build may be from the parity build (audio against audio, the same durations). */
 const TOLERANCE = { snr: 100, maxAbs: 1e-5 };
 
@@ -30,9 +33,9 @@ test(
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    const optimized = load(new Uint8Array(weights()));
+    const optimized = load(tested, new Uint8Array(weights()));
     optimized.setParity(false);
-    const parity = load(new Uint8Array(weights()));
+    const parity = load(tested, new Uint8Array(weights()));
     parity.setParity(true);
     for (const input of inputs()) {
       const o = options({});
@@ -51,7 +54,7 @@ test("the parity build's encoder, logits and durations are ONNX Runtime's bytes 
   await using run = await videoRun(await nodeEngine());
   const file = weights();
   const reference = weightsFrom(file);
-  const narrator = load(new Uint8Array(file));
+  const narrator = load(tested, new Uint8Array(file));
   narrator.setParity(true);
   for (const input of inputs()) {
     const expected = encoderAndLogits(reference, musl, input.ids, 0, () => {});
@@ -69,7 +72,7 @@ test("the model always gets speed 1: the durations are the graph's durations at 
   // About 8 frames a token, so that another speed changes some durations.
   const file = randomWeights({ durationBias: Math.log1p(8) });
   const reference = weightsFrom(file);
-  const narrator = load(new Uint8Array(file));
+  const narrator = load(tested, new Uint8Array(file));
   narrator.setParity(true);
   const ids = Array.from({ length: 40 }, (_, i) => 1 + i);
   const { logits } = encoderAndLogits(reference, musl, ids, 0, () => {});

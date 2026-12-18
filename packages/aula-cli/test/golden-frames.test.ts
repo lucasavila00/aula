@@ -94,8 +94,9 @@ async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
   const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures"), example);
   const project = loaded.video;
   const disk = loaded.host;
-  const cues = narrationScript(project, texts(project, disk))[chapter] ?? [];
+  const cues = narrationScript(tested, project, texts(project, disk))[chapter] ?? [];
   const narration = timeChapter(
+    tested,
     cues,
     cues.map((cue) => clock(cue.words)),
   );

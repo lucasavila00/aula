@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import { fileAsset, isAsset, runEngine } from "aula-engine";
+import { fileAsset, getEngine, isAsset } from "aula-engine";
 
 import {
   type Bundle,
@@ -19,6 +19,9 @@ import {
   type Tree,
 } from "../src/bundle.ts";
 import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
+
+/** The root bag of the tests. */
+const tested = await nodeEngine();
 
 test(
   "the entry file loads no chapter: each chapter and the thumbnail are entry files of their own",
@@ -348,7 +351,7 @@ describe("bundleWorkspace & linkBundle", () => {
     expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     expect(out.right.inputs).toContain("01-demo/index.ts");
 
-    const linked = runEngine().site.linkBundle(code, [
+    const linked = getEngine(tested).site.linkBundle(code, [
       ["@beff/aula", "https://pages.test/assets/1234abcd/aula.js"],
       ["@beff/aula-method", "https://pages.test/assets/1234abcd/aula-method.js"],
     ]);

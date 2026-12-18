@@ -7,7 +7,10 @@ import { AulaThumbnail, AulaVideo, m, renderThumbnail, say, videoRun } from "../
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
-const host = { frames: (made: Error) => stackFrames(made), name: (file: string) => file, exists: () => true };
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
+const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
 
 const video = await resolvedVideo(
   AulaVideo({
@@ -38,7 +41,7 @@ test("a video with no thumbnail function is thumbnail-missing at the AulaVideo c
   );
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(thrown, "", host);
+  const diagnostic = diagnosticOf(tested, thrown, "", host);
   expect(diagnostic.code).toBe("thumbnail-missing");
   expect(diagnostic.hint).toContain('thumbnail: () => import("./thumbnail.ts")');
   expect(diagnostic.hint).toContain("export default AulaThumbnail((theme) =>");

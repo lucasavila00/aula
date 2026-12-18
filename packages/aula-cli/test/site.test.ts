@@ -16,7 +16,7 @@ import { type SiteList, type SiteListJson, type Video, uiStrings, PAGE_DATA_ID, 
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import {
-  runEngine,
+  getEngine,
   ASSET_EXTENSIONS,
   faviconHref,
   type Host,
@@ -45,7 +45,7 @@ const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts t
 const tested = await nodeEngine();
 
 /** The engine's catalog, aula-voice's English weight file, and the voices of an English site. */
-const catalogNow = () => runEngine().site.catalog();
+const catalogNow = () => getEngine(tested).site.catalog();
 const aulaVoiceWeights = () => catalogLanguage(catalogNow(), "en").aulaVoice;
 const englishVoices = () => {
   const catalog = catalogNow();
@@ -103,11 +103,11 @@ const COPIES = "aula-assets";
 /** The copy of `file` in a site, from its root (`site-paths` of the engine). */
 function copyOf(file: PinnedFile): string {
   const options = { build: "", series: [], hosted: [file], localAssets: true };
-  return runEngine().site.sitePaths([], options).hosted[0]?.url ?? "";
+  return getEngine(tested).site.sitePaths([], options).hosted[0]?.url ?? "";
 }
 
 /** `file` on its host (`hosted-files` of the engine). */
-const placeOf = (file: PinnedFile) => runEngine().site.hostedFiles([file])[0];
+const placeOf = (file: PinnedFile) => getEngine(tested).site.hostedFiles([file])[0];
 
 /** The site list name in the data of a page: `site-<id>.json`. */
 const LIST = expect.stringMatching(/^site-[0-9a-f]+\.json$/);
@@ -1018,7 +1018,11 @@ test(
     });
     const lines: string[] = [];
     await site(capabilities(lines), { folder: root, out, base: "/videos/", copyAssets: true });
-    const pinned = [aulaVoiceWeights(), ...pickBed("major-125", "a").files, ...pickBed("major-125", "b").files];
+    const pinned = [
+      aulaVoiceWeights(),
+      ...pickBed(tested, "major-125", "a").files,
+      ...pickBed(tested, "major-125", "b").files,
+    ];
     const files = pinned.map(copyOf);
     const kept = (await fs.readdir(path.join(out, COPIES), { recursive: true }))
       .filter((name) => statSync(path.join(out, COPIES, name)).isFile())
@@ -1029,7 +1033,7 @@ test(
       expect(await fs.readFile(path.join(out, copyOf(file)), "utf8")).toBe(placeOf(file)?.path);
     }
     // The draft's bed is not in the site.
-    for (const stem of pickBed("major-125", "d").files.filter((file) => !files.includes(copyOf(file))))
+    for (const stem of pickBed(tested, "major-125", "d").files.filter((file) => !files.includes(copyOf(file))))
       expect(existsSync(path.join(out, copyOf(stem)))).toBe(false);
     for (const page of ["index.html", "a/index.html"]) {
       expect(pageDataOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
@@ -1255,10 +1259,10 @@ test(
     };
     for (const lazy of root.right.workspace.videos) {
       const video = await resolveChapters(lazy);
-      narrationScript(video, texts(video, reading)).forEach((cues, index) => {
+      narrationScript(tested, video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, {
           host: reading,
-          narration: estimateNarration(cues, "en"),
+          narration: estimateNarration(tested, cues, "en"),
           voice: "aula/aula",
         });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
@@ -1382,7 +1386,7 @@ test("each file of the built page, and each kind of media file, has a content ty
   };
   const media = [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"];
   const index = await fs.readFile(path.join(page, "index.html"), "utf8");
-  const listed = runEngine().site.siteFiles([video], index, files, {
+  const listed = getEngine(tested).site.siteFiles([video], index, files, {
     language: "en",
     splash: [...Object.entries(uiStrings("en").splash), ["isolationError", uiStrings("en").app.isolationError]].flatMap(
       ([key, text]) => (typeof key === "string" && typeof text === "string" ? [[key, text] as [string, string]] : []),

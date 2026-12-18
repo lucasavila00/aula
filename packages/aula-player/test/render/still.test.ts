@@ -98,7 +98,7 @@ const PHOTO = new Uint8Array(
 
 /** A host whose one file is `photo.png`, as in picture.test.ts of the core. */
 const photoHost: Host = {
-  frames: (made: Error) => stackFrames(made),
+  frames: (made: Error) => stackFrames(tested, made),
   name: (file) => file,
   exists: () => true,
   media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
@@ -135,7 +135,7 @@ async function photoScenes(): Promise<{ good: Uint8Array; bad: Uint8Array<ArrayB
   const drawn = renderChapter(project, 1, {
     voice: "aula/aula",
     host: photoHost,
-    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
   });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
@@ -199,7 +199,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     voice: "aula/aula",
-    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
   });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   const scene = drawn.value?.scene;
@@ -249,7 +249,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     voice: "aula/aula",
-    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
   });
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");
@@ -339,7 +339,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     voice: "aula/aula",
-    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
   });
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");

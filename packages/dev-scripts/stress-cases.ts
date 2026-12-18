@@ -4,6 +4,8 @@
 // with a bound (an engine limit), the point just above the limit and the text of the limit's
 // error. Refer to README.md, "The stress bench".
 import { readFileSync, statSync } from "node:fs";
+
+import type { Capabilities } from "@beff/diy";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -33,6 +35,7 @@ import {
   type Narration,
   chapterNarration,
   narrationScript,
+  type RunStorageCapability,
 } from "aula-engine";
 import { EN } from "./test/test-inputs.ts";
 
@@ -96,8 +99,8 @@ const CLIPS = fileURLToPath(new URL("../../fixtures/embed-clip/", import.meta.ur
 
 /** The host of the cases on `engine`: V8 frames, and the files of an `embed` from
  * `fixtures/embed-clip` (the video folder of a case is this folder, which has no clips). */
-export const hostOf = (): Host => ({
-  frames: (made) => stackFrames(made),
+export const hostOf = (capabilities: Capabilities<RunStorageCapability>): Host => ({
+  frames: (made) => stackFrames(capabilities, made),
   name: (file) => file,
   exists: () => true,
   media: (file) => {
@@ -725,8 +728,13 @@ export const caseNamed = (name: string): StressCase | undefined | null => CASES.
 /** The narration of chapter `text` of `built`: the cue of each paragraph of `built.timed` lasts
  * `t` seconds (when `t` is above 0), each other cue 0.3 s for each word. The words are spread
  * evenly over their cue. No narrator runs. */
-function narrate(built: Built, text: ChapterText, t: number): Narration {
-  const cues = narrationScript(built.project, [text])[1] ?? [];
+function narrate(
+  capabilities: Capabilities<RunStorageCapability>,
+  built: Built,
+  text: ChapterText,
+  t: number,
+): Narration {
+  const cues = narrationScript(capabilities, built.project, [text])[1] ?? [];
   const spoken = cues.map((cue, i) => {
     const seconds = t > 0 && built.timed.includes(i) ? t : Math.max(cue.words.length * 0.3, 0.6);
     const step = seconds / Math.max(cue.words.length, 1);
@@ -735,7 +743,7 @@ function narrate(built: Built, text: ChapterText, t: number): Narration {
       words: Uint32Array.from(cue.words, (_, k) => Math.round(k * step * 1000)),
     };
   });
-  return chapterNarration(cues, spoken, 1000);
+  return chapterNarration(capabilities, cues, spoken, 1000);
 }
 
 /** The first error of `all`. */
@@ -756,14 +764,20 @@ export interface Drawn {
  * `readChapter`, then `renderChapter` on the narration, inside an aula run. `scene` gets the scene
  * of each chapter (the stills of the bench). It stops at the first error. `now` is the clock in
  * milliseconds. */
-export function draw(built: Built, t: number, now: () => number, scene: (bytes: Uint8Array) => void): Drawn {
-  const host = hostOf();
+export function draw(
+  capabilities: Capabilities<RunStorageCapability>,
+  built: Built,
+  t: number,
+  now: () => number,
+  scene: (bytes: Uint8Array) => void,
+): Drawn {
+  const host = hostOf(capabilities);
   const scenes: number[] = [];
   let seconds = 0;
   for (let index = 1; index <= built.project.chapters.length; index++) {
     const read = readChapter(built.project, index, { host });
     if (read.value == null || !read.ok) return { error: firstError(read.diagnostics), scenes, seconds };
-    const narration = narrate(built, read.value, t);
+    const narration = narrate(capabilities, built, read.value, t);
     const start = now();
     const run = renderChapter(built.project, index, { voice: "aula/aula", narration, host });
     seconds += (now() - start) / 1000;

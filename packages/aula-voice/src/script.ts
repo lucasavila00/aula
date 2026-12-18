@@ -4,7 +4,14 @@
 // the samples of each speech at its place on the timeline of the drawn chapter
 // (`DrawnTimeline.cues`). No code here copies a sample.
 
-import { chapterNarration, type Narration, type ScriptCue, type SpokenCue } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import {
+  chapterNarration,
+  type Narration,
+  type RunStorageCapability,
+  type ScriptCue,
+  type SpokenCue,
+} from "aula-engine";
 
 import type { Timing } from "./aula-voice.ts";
 import type { Speech, TextCue } from "./narrator.ts";
@@ -34,7 +41,11 @@ export function spokenCue(clock: {
 
 /** The narration of a chapter's `cues` (`speeches[i]` speaks the words of `cues[i]`), from
  * sample 0. */
-export function narratedChapter(cues: readonly ScriptCue[], speeches: readonly Speech[]): NarratedChapter {
+export function narratedChapter(
+  capabilities: Capabilities<RunStorageCapability>,
+  cues: readonly ScriptCue[],
+  speeches: readonly Speech[],
+): NarratedChapter {
   let rate = 0;
   for (const [i, speech] of speeches.entries()) {
     if (!speech.samples.length || speech.samples.some((s) => !Number.isFinite(s))) {
@@ -45,15 +56,20 @@ export function narratedChapter(cues: readonly ScriptCue[], speeches: readonly S
     rate = speech.sampleRate;
   }
   const spoken = speeches.map((s) => spokenCue({ ...s, samples: s.samples.length }));
-  return { speeches: [...speeches], narration: chapterNarration(cues, spoken, rate) };
+  return { speeches: [...speeches], narration: chapterNarration(capabilities, cues, spoken, rate) };
 }
 
 /** The narration of a chapter's `cues` on the clock of `timings` (`timings[i]` times
  * `cues[i]`), with no audio. A timing with no words (an estimate) gives no word times. */
-export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing[]): Narration {
+export function timeChapter(
+  capabilities: Capabilities<RunStorageCapability>,
+  cues: readonly ScriptCue[],
+  timings: readonly Timing[],
+): Narration {
   const rate = timings[0]?.sampleRate ?? 0;
   if (timings.some((t) => t.sampleRate !== rate)) throw new Error("the narrator changed its sample rate");
   return chapterNarration(
+    capabilities,
     cues,
     timings.map((t) => (t.words ? spokenCue(t) : { samples: t.samples })),
     rate,
@@ -87,6 +103,7 @@ export async function inScriptOrder<T, R>(
  * the speech of each cue and the narration of each chapter: the mixer places each speech on the
  * timeline of its drawn chapter. */
 export async function narrateScript(
+  capabilities: Capabilities<RunStorageCapability>,
   speak: (words: readonly string[], text: TextCue) => Promise<Speech>,
   chapters: readonly (readonly ScriptCue[])[],
   speaking: (number: number, count: number, cue: ScriptCue) => void,
@@ -104,7 +121,7 @@ export async function narrateScript(
   const narrated = chapters.map((chapter) => {
     const own = speeches.slice(at, at + chapter.length);
     at += chapter.length;
-    return narratedChapter(chapter, own);
+    return narratedChapter(capabilities, chapter, own);
   });
   if (!narrated.some((c) => c.narration.sampleRate > 0)) throw new Error("the script has no cues");
   return narrated;

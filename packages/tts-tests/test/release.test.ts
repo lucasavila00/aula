@@ -61,7 +61,10 @@ import { ASSETS, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { runEngine, catalogLanguage, getCatalogMemoized, memoryStorage } from "aula-engine";
+import { getEngine, catalogLanguage, getCatalogMemoized, memoryStorage } from "aula-engine";
+
+/** The root bag of the tests. */
+const tested = await nodeEngine();
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
  * longer than one model call. */
@@ -189,7 +192,7 @@ const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).di
 /** `file` of the release `release`, from the asset cache (`hostedFiles`: downloaded on first
  * use and checked by its SHA-256). */
 async function releaseBytes(file: ModelFile, release: string): Promise<Uint8Array> {
-  const [bytes] = await hostedFiles(capabilities, ASSETS, [releaseFile(file, release)]);
+  const [bytes] = await hostedFiles(capabilities, ASSETS, [releaseFile(tested, file, release)]);
   if (!bytes) throw new Error(`no bytes for ${file.name} of ${release}`);
   return bytes;
 }
@@ -231,7 +234,7 @@ test(
         full: false,
       },
     ];
-    const catalog = await getCatalogMemoized(capabilities);
+    const catalog = await getCatalogMemoized(tested);
     for (const kase of cases) {
       const weights = catalogLanguage(catalog, kase.language).aulaVoice;
       const downloaded = await capabilities.assets.hosted(weights);
@@ -241,8 +244,8 @@ test(
       // The conversion is deterministic: the raw files of the release give the float32 file's bytes.
       const rawModel = await releaseBytes(kase.files.model, kase.release);
       const rawConfig = await releaseBytes(kase.files.config, kase.release);
-      const f32 = runEngine().tts.weightFile(rawModel, rawConfig);
-      expect(hex(runEngine().tts.weightFile(rawModel, rawConfig))).toBe(hex(f32));
+      const f32 = getEngine(tested).tts.weightFile(rawModel, rawConfig);
+      expect(hex(getEngine(tested).tts.weightFile(rawModel, rawConfig))).toBe(hex(f32));
       expect(hex(f32)).toBe(kase.f32);
 
       // Concurrent calls on a cold cache folder never race on temporary `.part` files. The cold
@@ -266,13 +269,13 @@ test(
       for (const built of concurrent) expect(hex(built)).toBe(weights.sha256);
 
       const calls = kase.cues.flatMap((text) =>
-        runEngine()
+        getEngine(tested)
           .tts.tokenBatches(text, kase.language, [])
           .map(({ ids }) => [0, ...ids, 0]),
       );
 
       ort.env.wasm.numThreads = 1;
-      const model = load(f32);
+      const model = load(tested, f32);
       const reference = await releaseBytes(kase.onnxFile, kase.release);
       const results = [];
       for (const parity of [true, false]) {
@@ -315,7 +318,7 @@ test(
       // The hosted file against the float32 file: the same durations and word times, and audio
       // within `GATES`.
       model.setParity(false);
-      const hosted = load(avw);
+      const hosted = load(tested, avw);
       hosted.setParity(false);
       for (const ids of calls) {
         const exact = model.speak(Uint32Array.from(ids), options({}));

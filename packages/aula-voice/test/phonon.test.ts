@@ -165,7 +165,7 @@ test("Phonon and aula-voice say the same words for each case of the spoken step 
     for (const [written, said] of CASES[language]) {
       await using runStorage = memoryStorage();
       const theme = { narration: { lexicon: {}, paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 } };
-      const cue = narrationScript({ titleParts: [{ text: written }], theme, language }, [])[0]?.[0];
+      const cue = narrationScript(bag, { titleParts: [{ text: written }], theme, language }, [])[0]?.[0];
       if (cue == null) throw new Error(`no title cue for ${written}`);
       // The text that the fake Phonon model gets.
       const heard: string[] = [];

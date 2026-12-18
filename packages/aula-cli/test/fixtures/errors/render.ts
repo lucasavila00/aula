@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaVideo, checkTitle, m, readChapter, renderChapter, say, videoRun } from "@beff/aula";
 import {
-  runEngine,
+  getEngine,
   estimateNarration,
   narrationScript,
   type Diagnostic,
@@ -71,7 +71,8 @@ for (const chapter of errors.chapters) {
       : renderChapter(alone, 1, {
           host: h,
           narration: estimateNarration(
-            narrationScript({ titleParts: alone.titleParts, theme: m.theme, language: alone.language }, [
+            capabilities,
+            narrationScript(capabilities, { titleParts: alone.titleParts, theme: m.theme, language: alone.language }, [
               read.value,
             ])[1] ?? [],
             "en",
@@ -95,8 +96,8 @@ const loaded = await importUserModule(() =>
 out.push(
   loaded._tag === "Right"
     ? "loaded"
-    : diagnosticsOf(loaded.left, h)
-        .map((d) => runEngine().engine.renderDiagnostic(d))
+    : diagnosticsOf(capabilities, loaded.left, h)
+        .map((d) => getEngine(capabilities).engine.renderDiagnostic(d))
         .join("\n"),
 );
 // The title's pronounce problems, as `aula check` gives them for the project.

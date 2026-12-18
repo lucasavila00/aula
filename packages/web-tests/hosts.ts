@@ -7,40 +7,43 @@
 
 import { readFile } from "node:fs/promises";
 
-import { runEngine, catalogLanguage, type PinnedFile, memoryStorage } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import { catalogLanguage, getEngine, type PinnedFile, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { packagedFiles, requireTex } from "aula-engine/node";
 import { videoRun } from "../aula/src/run-engine.ts";
 
 /** Where a site with copies and `aula web` serve `file`, from the site root (`site-paths` of the
  * engine): `aula-assets/<sha256>/<file>`. */
-function siteUrlOf(file: PinnedFile): string {
+async function siteUrlOf(capabilities: Capabilities<RunStorageCapability>, file: PinnedFile): Promise<string> {
   const options = { build: "", series: [], hosted: [file], localAssets: true };
-  const [hosted] = runEngine().site.sitePaths([], options).hosted;
+  const [hosted] = getEngine(capabilities).site.sitePaths([], options).hosted;
   if (hosted == null) throw new Error(`no place for ${file.name}`);
   return hosted.url;
 }
 
-await using run = await videoRun({
+const bag = {
   runStorage: memoryStorage(),
   assets: {
     ...packagedFiles((url) => readFile(url)),
-    hosted: (file) => Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
+    hosted: (file: PinnedFile) =>
+      Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
   },
   tex: { sync: requireTex },
-});
+};
+await using run = await videoRun(bag);
 
 /** The engine's catalog: the narration languages and the voices. */
-export const CATALOG = runEngine().site.catalog();
+export const CATALOG = getEngine(bag).site.catalog();
 
 /** aula-voice's English weight file: the sites of the tests are English. */
 export const ENGLISH_WEIGHTS = catalogLanguage(CATALOG, "en").aulaVoice;
 
 /** The path of aula-voice's weight file on a site or on `aula web`, from the site root. */
-export const SITE_WEIGHTS = siteUrlOf(ENGLISH_WEIGHTS);
+export const SITE_WEIGHTS = await siteUrlOf(bag, ENGLISH_WEIGHTS);
 
 const SITE_URLS = new Map<string, string>([[ENGLISH_WEIGHTS.sha256, SITE_WEIGHTS]]);
 for (const voice of CATALOG.voices) {
-  for (const file of voice.files) SITE_URLS.set(file.sha256, siteUrlOf(file));
+  for (const file of voice.files) SITE_URLS.set(file.sha256, await siteUrlOf(bag, file));
 }
 
 /** Where a site with copies and `aula web` serve `file`, from the site root. */

@@ -6,8 +6,9 @@
 //   where it lands. Tooling may import any package, and no other package imports tooling;
 // - only tooling reaches into another package by a relative path: the others import its entry;
 // - an import of a package names an entry of its `exports` (`.`, `./node`): no other subpath;
-// - only `aula-engine` holds the global of a run: no source of another package imports `engine`,
-//   `tts` or `music` from aula-engine (each gets it with `runEngine()`);
+// - `@beff/aula` holds the global of the open run, private to it: no source of another package
+//   reads it. Every other package gets the engine from the bag (`getEngineMemoized` or `getEngine`),
+//   and no source imports `engine`, `tts` or `music` from aula-engine;
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-engine/wit/engine.wit. A type that names a class
 //   of its file is a wrapper, not a mirror;
@@ -131,8 +132,8 @@ function namesFrom(text: string, module: string): string[] {
     .filter((name) => name !== "");
 }
 
-test("only aula-engine holds the global of a run: no other source imports engine, tts or music", () => {
-  // Each other package gets the engine of the open run with `runEngine()`.
+test("only @beff/aula holds the global of a run: no other source imports engine, tts or music", () => {
+  // Each other package gets the engine from the bag, with `getEngineMemoized` or `getEngine`.
   const held = new Set(["engine", "tts", "music"]);
   const bad = FOLDERS.filter((folder) => folder.startsWith("packages/") && folder !== "packages/aula-engine")
     .flatMap(sources)

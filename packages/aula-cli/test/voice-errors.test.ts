@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { checkVoiceFiles } from "aula-voice/node";
 import {
-  runEngine,
+  getEngine,
   type RunStorageCapability,
   Problems,
   type TexCapability,
@@ -38,14 +38,16 @@ const tested = await nodeEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes/index.ts";
 
-const unknownVoice = () => planned(() => runEngine().site.runVoice("nope", "aula/aula", "en"));
+const unknownVoice = () => planned(tested, () => getEngine(tested).site.runVoice("nope", "aula/aula", "en"));
 
 test("--voice with a name that is not a voice is voice-unknown, and lists the voices", async () => {
   await using run = await videoRun(await nodeEngine());
   expect(voiceOption(new Map())).toBeUndefined();
   expect(voiceOption(new Map([["--voice", "aula/aula"]]))).toBe("aula/aula");
   // The engine checks the voice of the run (`run-voice`), as `aula export` does.
-  expect(planned(() => runEngine().site.runVoice("aula/aula", "phonon/maeve", "en")).id).toBe("aula/aula");
+  expect(planned(tested, () => getEngine(tested).site.runVoice("aula/aula", "phonon/maeve", "en")).id).toBe(
+    "aula/aula",
+  );
   expect(unknownVoice).toThrow(Problems);
   expect(unknownVoice).toThrow("--voice nope is not a voice of aula");
   expect(unknownVoice).toThrow(

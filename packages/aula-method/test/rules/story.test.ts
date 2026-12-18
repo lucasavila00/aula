@@ -27,6 +27,9 @@ import { embedNoSentence } from "../../src/rules/story.ts";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const theme: ThemePart = {
   rules,
   picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", docked: "#888888" },
@@ -34,7 +37,7 @@ const theme: ThemePart = {
 };
 
 const host = {
-  frames: (made: Error) => stackFrames(made),
+  frames: (made: Error) => stackFrames(tested, made),
   name: (file: string) => path.basename(file),
   exists: () => true,
 };

@@ -131,7 +131,7 @@ interface Stats {
  * track of a `RAW` one within the error of the same track of `full` at each key time of `full`.
  * Adds each difference to `stats.problems`. */
 function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Stats): void {
-  const [a, b] = [readScene(full), readScene(pruned)];
+  const [a, b] = [readScene(tested, full), readScene(tested, pruned)];
   const [layersA, layersB] = [a.layers, b.layers];
   if (layersA.length !== layersB.length) {
     stats.problems.push(`${place}: another number of layers`);
@@ -201,7 +201,7 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
 
 /** The number of keys of the scene. */
 const countKeys = (scene: Uint8Array): number =>
-  readScene(scene)
+  readScene(tested, scene)
     .layers.flatMap((l) => l.segments)
     .reduce((n, s) => n + s.tracks.reduce((m, t) => m + t.length, 0), 0);
 
@@ -217,10 +217,10 @@ test("the fixture videos play the same from the pruned scene as from the full on
     const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(folder), path.basename(folder));
     const project = loaded.video;
     const h = loaded.host;
-    const script = narrationScript(project, texts(project, h));
+    const script = narrationScript(tested, project, texts(project, h));
     const total = { full: 0, pruned: 0, fullGzip: 0, prunedGzip: 0, fullKeys: 0, prunedKeys: 0, worst: 0 };
     for (const [index, cues] of script.entries()) {
-      const narration = estimateNarration(cues, "en");
+      const narration = estimateNarration(tested, cues, "en");
       const full = renderChapter(project, index, { voice: "aula/aula", host: h, narration, prune: false });
       const pruned = renderChapter(project, index, { voice: "aula/aula", host: h, narration });
       expect(full.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

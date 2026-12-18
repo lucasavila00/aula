@@ -21,22 +21,23 @@ if (onnxPath == null || weightsPath == null || cuesPath == null) {
   throw new Error("usage: bench.ts <model.onnx> <weights.avw> <cues.json>");
 }
 ort.env.wasm.numThreads = 1;
-await using run = await videoRun({
+const bag = {
   assets: {
     ...packagedFiles((url) => readFile(url)),
     hosted: () => Promise.resolve({ _tag: "Left" as const, left: "no hosted file" }),
   },
   runStorage: memoryStorage(),
   tex: { sync: requireTex },
-});
+};
+await using run = await videoRun(bag);
 const weights = new Uint8Array(await readFile(weightsPath));
 let loadMs = Infinity;
 for (let r = 0; r < 5; r++) {
   const start = performance.now();
-  load(weights);
+  load(bag, weights);
   loadMs = Math.min(loadMs, performance.now() - start);
 }
-const narrator = load(weights);
+const narrator = load(bag, weights);
 narrator.setParity(false);
 const session = await ort.InferenceSession.create(onnxPath, {
   executionProviders: ["wasm"],
@@ -94,15 +95,15 @@ async function time(
   return { ms: best, seconds: samples / 24000 };
 }
 
-const runEngine = (c: ModelCall): Promise<number> =>
+const runModel = (c: ModelCall): Promise<number> =>
   Promise.resolve(narrator.speak(Uint32Array.from(c.ids), options(c.engine)).audio.length);
 const runOrt = async (c: ModelCall): Promise<number> => (await session.run(c.ort))["audio"]?.dims.at(-1) ?? 0;
 
 const engineTimes: { ms: number; seconds: number }[] = [];
 const ortTimes: { ms: number; seconds: number }[] = [];
 for (const list of lists) {
-  await time(runEngine, list);
-  engineTimes.push(await time(runEngine, list));
+  await time(runModel, list);
+  engineTimes.push(await time(runModel, list));
   await time(runOrt, list);
   ortTimes.push(await time(runOrt, list));
 }

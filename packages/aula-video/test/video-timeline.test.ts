@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 import { videoRun } from "@beff/aula";
 import {
   error,
-  runEngine,
+  getEngine,
   type CheckedChapter,
   type CheckedVideo,
   type CheckOptions,
@@ -16,6 +16,9 @@ import {
   type Pace,
 } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of the tests. */
+const tested = await nodeEngine();
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -103,11 +106,11 @@ const chapterOf = (
 
 /** The model of `chapters`, each a target, with the findings of the video `findings`. */
 const check = (chapters: CheckedChapter[], findings: Diagnostic[], more: Partial<CheckOptions>): CheckedVideo =>
-  runEngine().engine.videoCheck(chapters, {
+  getEngine(tested).engine.videoCheck(chapters, {
     name: "v",
     title: "How speech is made",
     storyboard: "bars for phonemes",
-    voice: runEngine().site.catalog().defaultVoice,
+    voice: getEngine(tested).site.catalog().defaultVoice,
     findings,
     titleCard: { read: [], rules: [], timing: [], unspoken: [] },
     targets: chapters.map((_, chapter) => ({ chapter })),
@@ -133,7 +136,7 @@ const warning = (message: string, line: number): Diagnostic => ({
 test("the chapter view has its items with their lines and notes, and the count line", async () => {
   await using run = await videoRun(await nodeEngine());
   const video = check([chapterOf(sampleText(), "01-a", [], null)], [], {});
-  const lines = runEngine().engine.timelineText(video).split("\n");
+  const lines = getEngine(tested).engine.timelineText(video).split("\n");
   const at = lines.indexOf("## 01-a");
   expect(lines.slice(at, at + 7)).toEqual([
     "## 01-a",
@@ -176,7 +179,7 @@ test("a finding is under its item with no source block, and with its place only 
     [error("the fonts are missing", { code: "test" })],
     {},
   );
-  const text = runEngine().engine.timelineText(video);
+  const text = getEngine(tested).engine.timelineText(video);
   expect(text).toContain(
     [
       "   12       -   show the sentence, then its phonemes under it (25%)",
@@ -199,7 +202,7 @@ test("a finding is under its item with no source block, and with its place only 
   expect(text).not.toContain("Pace");
   expect(text.endsWith("\nv: 2 errors, 3 warnings, 0 open moves\n")).toBe(true);
   expect(
-    runEngine()
+    getEngine(tested)
       .engine.checkFindings(video)
       .map((d) => d.message),
   ).toEqual([
@@ -209,7 +212,7 @@ test("a finding is under its item with no source block, and with its place only 
     "inside the move function",
     "a line after the show",
   ]);
-  expect(runEngine().engine.countLine(video.name, video.errors, video.warnings, video.openMoves)).toBe(
+  expect(getEngine(tested).engine.countLine(video.name, video.errors, video.warnings, video.openMoves)).toBe(
     "v: 2 errors, 3 warnings, 0 open moves",
   );
 });
@@ -221,7 +224,7 @@ test("a part of a chapter (<chapter>:<line>) has the items of its paragraph and 
   });
   expect(video.chapters[0]?.line).toBe(21);
   expect(video.chapters[0]?.items.map((r) => r.line)).toEqual([20, 21, 22]);
-  expect(runEngine().engine.timelineText(video)).not.toContain("Pace");
+  expect(getEngine(tested).engine.timelineText(video)).not.toContain("Pace");
 });
 
 test("an embed item has its clip and the name of its still", async () => {
@@ -278,7 +281,7 @@ test("an embed item has its clip and the name of its still", async () => {
   ]);
   expect(items[2]?.clip).toEqual({ path: "clips/demo.mp4", length: "2.0 s" });
   expect(items[2]?.still).toBe("E0007");
-  expect(runEngine().engine.timelineText(video)).toMatch(
+  expect(getEngine(tested).engine.timelineText(video)).toMatch(
     /^ +7 +- +embed the demo plays \(clips\/demo\.mp4, 2\.0 s\)$/m,
   );
 });
@@ -312,7 +315,7 @@ test("the model has the pace of each chapter and of the video, and --json gives 
   );
   // The video: the engine adds the chapters, and keeps the first of equal stretches.
   expect(video.video).toMatchObject({ words: 30, wordsAMinute: 75, silence: 14, shots: 4, waits: 2 });
-  const json: unknown = JSON.parse(runEngine().engine.timelineJson(video));
+  const json: unknown = JSON.parse(getEngine(tested).engine.timelineJson(video));
   expect(json).toMatchObject({
     title: "How speech is made",
     chapters: [

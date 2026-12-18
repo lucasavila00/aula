@@ -20,7 +20,7 @@ import {
   videoRun,
 } from "@beff/aula";
 import {
-  runEngine,
+  getEngine,
   estimateNarration,
   narrationScript,
   type MediaSource,
@@ -99,7 +99,10 @@ test("the still of a move is just before the next move", async () => {
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const estimate = estimateNarration(
-    narrationScript({ titleParts: project.titleParts, theme: m.theme, language: project.language }, [text])[1] ?? [],
+    tested,
+    narrationScript(tested, { titleParts: project.titleParts, theme: m.theme, language: project.language }, [
+      text,
+    ])[1] ?? [],
     "en",
   );
   const drawn = renderChapter(project, 1, { narration: estimate, voice: "aula/aula" }).value;
@@ -151,7 +154,7 @@ test(
       if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
       return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
     };
-    const host = workspaceHost(await plainFrames(), media);
+    const host = workspaceHost(await plainFrames(capabilities), media);
     await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-page-"));
     await using bundler = nodeBundler(() => import("esbuild-wasm"));
     const loaded = await loadVideos(
@@ -164,13 +167,13 @@ test(
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos.find((one) => one.id === "bank-funding-and-solvency");
     if (video == null) throw new Error("the bank video did not load");
-    const page = await loadProject(video, host);
+    const page = await loadProject(capabilities, video, host);
     if (page._tag === "Left") throw new Error(page.left.map((d) => d.message).join("\n"));
 
     const chapterOne = (project: typeof siteProject) => {
       const script = project.script();
       if (script._tag === "Left") throw new Error("the bank script did not read");
-      const run = project.render(1, estimateNarration(script.right.script[1] ?? [], "en"), project.narrator);
+      const run = project.render(1, estimateNarration(tested, script.right.script[1] ?? [], "en"), project.narrator);
       if (run._tag === "Left") throw new Error("the bank chapter did not draw");
       return {
         moves: [...run.right.timeline.moves],
@@ -215,7 +218,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(tested, narrationScript(tested, project, [text])[1] ?? [], "en");
   const drawn = renderChapter(project, 1, { narration, voice: "aula/aula" });
   if (drawn.value == null) throw new Error("the chapter did not draw");
   await using outFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-"));
@@ -223,7 +226,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
   const { stills } = drawn.value.timeline;
-  const pages = runEngine().engine.previewPlan(drawn.value.timeline, undefined);
+  const pages = getEngine(tested).engine.previewPlan(drawn.value.timeline, undefined);
   const pool = Capabilities.create<
     AssetsCapability | ClockCapability | EnvCapability | LogCapability | RunStorageCapability | ThreadCapability
   >({

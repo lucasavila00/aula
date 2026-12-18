@@ -20,11 +20,14 @@ import rootTheme from "../../theme.ts";
 import { EN, lazy } from "../../test/test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 /** The codes of the findings on the narrator's clock of chapter 1 of `project`. */
 async function clockCodes(project: ResolvedVideo): Promise<(string | null | undefined)[]> {
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(tested, narrationScript(tested, project, [text])[1] ?? [], "en");
   return renderChapter(project, 1, { voice: "aula/aula", narration, lint: true }).diagnostics.map((d) => d.code);
 }
 

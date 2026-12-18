@@ -36,10 +36,11 @@ import {
   fault,
   parseJson,
   type Diagnostic,
+  getEngine,
+  getEngineMemoized,
   type PageVideo,
   planned,
   Problems,
-  runEngine,
   type ManifestFile,
   type SiteContent,
   type SiteFile as EngineSiteFile,
@@ -147,9 +148,9 @@ function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
  * A chapter that does not read has no text: the bundle manifest hashes this file, so a broken
  * chapter in `aula web` must not stop the page from loading the bundle's code (which reports the
  * error of that chapter). */
-function markdownOf(project: LocalVideo): string {
+function markdownOf(capabilities: Capabilities<RunStorageCapability>, project: LocalVideo): string {
   const texts = project.texts();
-  return videoMarkdown(project.title, texts._tag === "Left" ? [] : texts.right, project.notice);
+  return videoMarkdown(capabilities, project.title, texts._tag === "Left" ? [] : texts.right, project.notice);
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -207,11 +208,12 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
  * hosted files in the site (`hosts: "site"`), their copies. With diagnostics, the site has only
  * the page and the site list, which carries them. */
 export async function siteFiles(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | HostedFilesCapability | RunStorageCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteBuildOptions,
 ): Promise<Site> {
+  const engine = await getEngineMemoized(capabilities);
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
   const common = {
@@ -220,7 +222,7 @@ export async function siteFiles(
     aula: await cliVersion(capabilities, PACKAGE),
   };
   const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, keyof typeof common>) =>
-    planned(() => runEngine().site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
+    planned(capabilities, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
   if (resolved._tag === "Left") {
     // A site with diagnostics has no root language: its page is in English.
     const language = "en";
@@ -300,11 +302,11 @@ export async function siteFiles(
     root: (file) => tree.diskPath(file),
     bundle: async (file) => {
       // Each file of the bundle, linked to the module of each provided package in its bundle.
-      if (file.tag === "code") return runEngine().site.linkBundle(codeOf(file.val.path).code, file.val.links);
+      if (file.tag === "code") return engine.site.linkBundle(codeOf(file.val.path).code, file.val.links);
       if (file.tag === "source-map") return codeOf(file.val).map;
       if (file.tag === "markdown") {
         const one = project.get(file.val) ?? fault(`no video ${file.val}`);
-        return markdownOf(one);
+        return markdownOf(capabilities, one);
       }
       return fault("no file of the bundle");
     },
@@ -317,7 +319,7 @@ export async function siteFiles(
  * of its folder (`bundle-manifest` of the engine), and another file of the bundle is made by
  * `make.bundle`. */
 function filesOf(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability | RunStorageCapability>,
   listed: readonly EngineSiteFile[],
   page: ReadonlyMap<string, URL>,
   make: {
@@ -335,7 +337,7 @@ function filesOf(
           return { path: file, bytes: await one.read() };
         }),
       );
-      return new TextEncoder().encode(runEngine().site.bundleManifest(head, bytes));
+      return new TextEncoder().encode(getEngine(capabilities).site.bundleManifest(head, bytes));
     };
   const read = (at: string, content: SiteContent): (() => Promise<Uint8Array>) => {
     if (content.tag === "text") return text(content.val);
@@ -390,7 +392,8 @@ export async function site(
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
   }
-  planned(() => runEngine().site.siteOut(folder, out));
+  const engine = await getEngineMemoized(capabilities);
+  planned(capabilities, () => engine.site.siteOut(folder, out));
   const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { projects } = resolved.right;
@@ -412,7 +415,7 @@ export async function site(
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The files of the earlier run, then each parent of theirs that is empty, deepest first.
-  const removal = planned(() => runEngine().site.earlierFiles(out));
+  const removal = planned(capabilities, () => engine.site.earlierFiles(out));
   const inOut = (file: string): string => path.join(out, ...file.split("/"));
   for (const file of removal.files) await capabilities.fs.rm(inOut(file), { force: true });
   for (const parent of removal.folders) {
@@ -428,6 +431,6 @@ export async function site(
     await capabilities.fs.writeFile(to, data);
     bytes += data.length;
   }
-  capabilities.log.out(runEngine().site.siteLine(out, projects.length, copied, BigInt(bytes)));
+  capabilities.log.out(engine.site.siteLine(out, projects.length, copied, BigInt(bytes)));
   return true;
 }

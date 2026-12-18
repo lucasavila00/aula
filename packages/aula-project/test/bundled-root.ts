@@ -100,7 +100,7 @@ export async function loadFixture(
       ? { size: stat.size, read: () => new Uint8Array(capabilities.fs.readFileSync(full)) }
       : undefined;
   };
-  const host = workspaceHost(await bundleFrames(maps.original), media);
+  const host = workspaceHost(await bundleFrames(capabilities, maps.original), media);
   await using run = await videoRun(capabilities);
   const loaded = await loadBuiltVideos(capabilities, parts, host, load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);

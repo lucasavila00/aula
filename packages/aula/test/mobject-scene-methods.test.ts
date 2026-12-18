@@ -9,6 +9,9 @@ import { KIND, LAYER, SLOT } from "./scene.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const theme: m.ThemePart = {
   picture: {
     background: "#000000",
@@ -35,7 +38,7 @@ async function runMove(move: (s: m.Scene) => void): Promise<Uint8Array> {
       chapters: [],
     }),
   );
-  const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
+  const narration = estimateNarration(tested, narrationScript(tested, project, [])[0] ?? [], "en");
   const render = renderChapter(project, 0, { voice: "aula/aula", narration });
   if (!render.ok || render.value == null) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
   return render.value.scene;
@@ -469,7 +472,7 @@ test("become with matchHeight and matchCenter, matchPoints, and set", async () =
 /** The pure red or blue fills of the layers of the scene, top first: the fill colour of the first
  * segment of each layer that fills. */
 function layerFills(scene: Uint8Array): string[] {
-  const { floats, layers } = readScene(scene);
+  const { floats, layers } = readScene(tested, scene);
   return layers
     .flatMap((l) => l.segments.slice(0, 1))
     .flatMap((s) => {

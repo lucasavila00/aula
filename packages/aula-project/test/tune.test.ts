@@ -14,7 +14,7 @@ import { expect, test } from "vitest";
 import type { FsCapability } from "aula-voice/node";
 import { loadFixture } from "./bundled-root.ts";
 import type { BuildState, Tuning, VoiceCapability } from "aula-site";
-import { runEngine, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { getEngine, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
@@ -27,13 +27,8 @@ import type { ClockCapability } from "aula-engine/capability";
 /** The engine of the tests. */
 const tested = await nodeEngine();
 
-async function catalogOfTest() {
-  await using run = await videoRun(await nodeEngine());
-  return runEngine().site.catalog();
-}
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const catalog = await catalogOfTest();
+const catalog = getEngine(tested).site.catalog();
 const RATE = catalog.sampleRate;
 const MIX = catalog.mix;
 
@@ -65,7 +60,11 @@ const stems = trackOf("major-125").instruments.map((_, i) => new Int16Array(RATE
 /** The build of fixtures/two-columns with music, and each cue that the narrator was asked for. */
 async function build() {
   const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "two-columns");
-  const local = localProject({ ...loaded.project, music: { seed: "tune", track: "major-125" } }, loaded.host);
+  const local = localProject(
+    capabilities,
+    { ...loaded.project, music: { seed: "tune", track: "major-125" } },
+    loaded.host,
+  );
   /** The pause between the sentences of each cue that the narrator was asked for. */
   const asked: { sentencePause: number }[] = [];
   const built = videoBuild(

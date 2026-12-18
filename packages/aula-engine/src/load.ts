@@ -1,8 +1,9 @@
 // The engine component. An import of @beff/aula does no async work: a module that imports it (a
-// worker, a test, a project) is ready at once. `videoRun` calls `getEngineMemoized(capabilities)`
+// worker, a test, a project) is ready at once. An entry awaits `getEngineMemoized(capabilities)`
 // once: it makes the client (`engineClient`), from the core modules that `assets.wasm` gives
-// (compiled from the files, or the modules of the parent thread). The engine's functions are
-// synchronous, and the code of a run gets the engine with `runEngine()`.
+// (compiled from the files, or the modules of the parent thread), and keeps it under
+// `engine:loaded` in `runStorage`. Sync code takes `capabilities` and gets the loaded engine with
+// `getEngine(capabilities)`.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -18,7 +19,6 @@ import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault } from "./errors.ts";
 import { browserFiles, nodeFiles, type EngineFileHost, type EngineFs, type AssetsCapability } from "./files.ts";
 import type { Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
-import { runEngine } from "./run-engine.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
 type Root = Awaited<ReturnType<typeof instantiate>>;
@@ -150,13 +150,29 @@ export function getEngineModulesMemoized(capabilities: EngineCapabilities): Prom
   });
 }
 
-/** The engine of the run: made one time, on the first call. */
+/** The engine of the run: made one time, on the first call. It keeps the promise under `engine`
+ * and, when it resolves, the client under `engine:loaded` for `getEngine(capabilities)`. */
 export function getEngineMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "engine", async () => {
     const modules = await getEngineModulesMemoized(capabilities);
     const fs = hasEngineFs(capabilities) ? capabilities.fs : undefined;
-    return engineClient(modules, fs == null ? browserFiles : nodeFiles(fs));
+    const client = await engineClient(modules, fs == null ? browserFiles : nodeFiles(fs));
+    capabilities.runStorage.set("engine:loaded", client);
+    return client;
   });
+}
+
+/** The engine that the entry already loaded into the bag with `getEngineMemoized(capabilities)`.
+ * Before that load it is a fault with a hint. */
+export function getEngine(capabilities: Capabilities<RunStorageCapability>): EngineClient {
+  const client = capabilities.runStorage.get<EngineClient>("engine:loaded");
+  if (client == null) {
+    fault(
+      "getEngine(capabilities) ran before the entry awaited the load of the engine",
+      "await getEngineMemoized(capabilities) in the entry first",
+    );
+  }
+  return client;
 }
 
 /** The engine with the G2P data in it (English's text rules and tagger): loaded one time, on the
@@ -164,7 +180,7 @@ export function getEngineMemoized(capabilities: EngineCapabilities): Promise<Eng
 export function getG2pMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "g2p", async () => {
     const [client, [gold, silver, spacy, taggerFile, symbols]] = await Promise.all([
-      Promise.resolve(runEngine()),
+      getEngineMemoized(capabilities),
       Promise.all(G2P_ORDER.map((name) => g2pFile(capabilities, name))),
     ]);
     client.engine.loadG2pData(
@@ -191,7 +207,7 @@ export function getTaggerMemoized(
 ): Promise<EngineClient> {
   if (language === "en") return getG2pMemoized(capabilities);
   return once(capabilities, `tagger:${language}`, async () => {
-    const client = runEngine();
+    const client = await getEngineMemoized(capabilities);
     const row = client.site.catalog().taggers.find((one) => one.language === language);
     if (row == null) fault(`the catalog has no tagger for ${language}`);
     const weights =
@@ -215,5 +231,5 @@ export function getTaggerMemoized(
  * nothing more for pt-BR and es, whose text eSpeak NG in the engine reads. Call it where text of
  * the language is first read (the load of a root, a narrator). */
 export function textEngine(capabilities: EngineCapabilities, language: NarrationLanguage): Promise<EngineClient> {
-  return language === "en" ? getG2pMemoized(capabilities) : Promise.resolve(runEngine());
+  return language === "en" ? getG2pMemoized(capabilities) : getEngineMemoized(capabilities);
 }

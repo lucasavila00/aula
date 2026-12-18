@@ -20,10 +20,8 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { Capabilities } from "@beff/diy";
-
 import {
-  runEngine,
+  getEngine,
   definedAt,
   type Diagnostic,
   Lazy,
@@ -34,7 +32,7 @@ import {
 } from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { writtenBundle } from "aula-project/node";
-import { type FsCapability, assetCache, hostedBytes, requirePhonon } from "aula-voice/node";
+import { assetCache, hostedBytes, requirePhonon } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { packagedFiles, requireTex } from "aula-engine/node";
 import { withRoot } from "../aula-cli/src/workspace-load.ts";
@@ -78,7 +76,7 @@ await using aulaRun = await videoRun(effects);
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
-  new Error(diagnostics.map((d) => runEngine().engine.renderDiagnostic(d)).join("\n"));
+  new Error(diagnostics.map((d) => getEngine(effects).engine.renderDiagnostic(d)).join("\n"));
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
 const narrator = voiceNarrator(effects, "aula/aula", "en");
@@ -211,22 +209,15 @@ async function sceneBuild(
   const loaded = await loadVideos(
     effects,
     files,
-    workspaceHost(await plainFrames()),
-    (bundle) =>
-      writtenBundle(
-        Capabilities.create<FsCapability>({ fs: effects.fs }),
-        modules,
-        bundle.files,
-        player,
-        (url) => import(url),
-      ),
+    workspaceHost(await plainFrames(effects)),
+    (bundle) => writtenBundle(effects, modules, bundle.files, player, (url) => import(url)),
     esbuild,
   );
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
   const [video] = loaded.right.videos;
   if (video == null) throw new Error(`${folder} has no video`);
-  const opened = await loadProject(video, workspaceHost(await plainFrames()));
+  const opened = await loadProject(effects, video, workspaceHost(await plainFrames(effects)));
   if (opened._tag === "Left") throw failure(opened.left);
   const project = opened.right;
   // The script and the renders run the code of the video: in an aula run, as the page runs them.
@@ -240,7 +231,7 @@ async function sceneBuild(
     const cues = script.right.script[index] ?? [];
     const speeches = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-    metas.push(narratedChapter(cues, speeches).narration);
+    metas.push(narratedChapter(effects, cues, speeches).narration);
   }
   const session = new Session();
   session.connect();
@@ -285,7 +276,7 @@ async function narrate(cues: ScriptCue[]): Promise<{ seconds: number; audioSecon
   const start = performance.now();
   const speeches = [];
   for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-  const narrated = narratedChapter(cues, speeches);
+  const narrated = narratedChapter(effects, cues, speeches);
   return { seconds: since(start), audioSeconds: narrated.narration.endFrame / narrated.narration.sampleRate };
 }
 

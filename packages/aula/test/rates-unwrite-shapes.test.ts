@@ -7,6 +7,9 @@ import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const theme: m.ThemePart = {
   picture: {
     background: "#000000",
@@ -46,7 +49,7 @@ async function frames(move: (s: m.Scene) => void, look: () => string) {
       chapters: [],
     }),
   );
-  const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
+  const narration = estimateNarration(tested, narrationScript(tested, project, [])[0] ?? [], "en");
   const drawn = renderChapter(project, 0, { voice: "aula/aula", narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
   return { seen, after, errors };

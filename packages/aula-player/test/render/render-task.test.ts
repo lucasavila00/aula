@@ -66,7 +66,7 @@ const PHOTO = new Uint8Array(
 
 /** A host whose one file is `photo.png`, as in picture.test.ts of the core. */
 const photoHost: Host = {
-  frames: (made: Error) => stackFrames(made),
+  frames: (made: Error) => stackFrames(tested, made),
   name: (file) => file,
   exists: () => true,
   media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
@@ -105,7 +105,7 @@ beforeAll(async () => {
   const drawn = renderChapter(project, 1, {
     voice: "aula/aula",
     host: photoHost,
-    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
   });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");

@@ -2,16 +2,14 @@
 // `site` interface): the catalog of a bag, read one time, and the lookups of its rows.
 import { expect, test } from "vitest";
 
-import { runEngine } from "../src/run-engine.ts";
+import { getEngine } from "../src/load.ts";
 import { memoryStorage } from "../src/run-storage.ts";
 import { catalogLanguage, catalogVoice, getCatalogMemoized } from "../src/voices.ts";
 import { countingAssets } from "./fixtures/assets.ts";
-import { openTestRun } from "./fixtures/run.ts";
 
 test("the catalog has the languages, the voices and the shared numbers", { timeout: 30_000 }, async () => {
   await using runStorage = memoryStorage();
   const bag = { assets: countingAssets(), runStorage };
-  await using run = await openTestRun(bag);
   const catalog = await getCatalogMemoized(bag);
   expect(await getCatalogMemoized(bag)).toBe(catalog);
   expect(catalog.languages.map((row) => [row.language, row.tag])).toEqual([
@@ -41,9 +39,8 @@ test(
   async () => {
     await using runStorage = memoryStorage();
     const bag = { assets: countingAssets(), runStorage };
-    await using run = await openTestRun(bag);
-    const { site } = runEngine();
     const catalog = await getCatalogMemoized(bag);
+    const { site } = getEngine(bag);
     // The voices of English: aula-voice and the voices of its locales.
     const { locales } = catalogLanguage(catalog, "en");
     const english = catalog.voices.filter((voice) => voice.provider === "aula" || locales.includes(voice.locale));

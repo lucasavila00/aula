@@ -89,7 +89,7 @@ test("each word of the lexicon gives its phonemes, and each phoneme is in Kokoro
   await using run = await videoRun(engineCapabilities);
   for (const [word, expected] of Object.entries(LEXICON)) {
     // The engine's own output: no phoneme is dropped by the token table.
-    expect({ word, phonemes: enginePhonemes(word, {}) }).toEqual({ word, phonemes: expected });
+    expect({ word, phonemes: enginePhonemes(engineCapabilities, word, {}) }).toEqual({ word, phonemes: expected });
     expect({ word, phonemes: await phonemize(word) }).toEqual({ word, phonemes: expected });
   }
 });

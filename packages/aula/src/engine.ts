@@ -6,12 +6,10 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), AulaVideo and AulaChapter.
 
-import { engine } from "./run-engine.ts";
+import { currentRun, engine, runTex, seededRandom } from "./run-engine.ts";
 import {
   AulaError,
   fault,
-  runTex,
-  seededRandom,
   parseJson,
   type Asset,
   type AssetUse,
@@ -2979,7 +2977,7 @@ export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const found = placing.asset(file, used, "m.Image");
   if (isDiagnostic(found)) throw new AulaError(found);
   // A file that aula cannot draw is at the line of the call, as the other problems of a file.
-  const drawn = engineCall(() => engine().image(found.path, found.read()));
+  const drawn = engineCall(currentRun().capabilities, () => engine().image(found.path, found.read()));
   if (drawn._tag === "Left") throw new AulaError(drawn.left.code === "asset-file" ? found.at(drawn.left) : drawn.left);
   const mob = wrap(drawn.right);
   if (height != null) mob.scaleToFitHeight(height);
@@ -4260,13 +4258,13 @@ function clipFile(
     }
     return failed(main);
   }
-  const probed = engineCall(() => engine().probeClip(main.path, main.read(), image != null));
+  const probed = engineCall(currentRun().capabilities, () => engine().probeClip(main.path, main.read(), image != null));
   if (probed._tag === "Left") return failed(main.at(probed.left));
   let picture: string | undefined | null;
   if (image != null) {
     const found = slot.asset(image, call, "embed image");
     if (isDiagnostic(found)) return failed(found);
-    const shown = engineCall(() => engine().probeClipImage(found.path, found.read()));
+    const shown = engineCall(currentRun().capabilities, () => engine().probeClipImage(found.path, found.read()));
     if (shown._tag === "Left") return failed(found.at(shown.left));
     picture = found.path;
   }

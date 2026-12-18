@@ -3,6 +3,7 @@
 // language of the video.
 
 import * as Engine from "@beff/aula";
+import type { Capabilities } from "@beff/diy";
 import {
   definedAt,
   diagnosticOf,
@@ -11,6 +12,7 @@ import {
   type Host,
   importUserModule,
   type Location,
+  type RunStorageCapability,
 } from "aula-engine";
 
 /** The place of the define call of `definition` (`AulaVideo`), as diagnostics name it. */
@@ -22,13 +24,14 @@ export function placeOf(definition: { readonly call: Error }, host: Host): Locat
 /** The module that the `thumbnail` of `video` imports: its thunk, called. A Left has the error of
  * its import, at the `AulaVideo` call. */
 export async function thumbnailModule(
+  capabilities: Capabilities<RunStorageCapability>,
   video: Pick<Engine.LazyVideo, "id" | "thumbnail" | "call">,
   host: Host,
 ): Promise<Either<Diagnostic[], unknown>> {
   const at = placeOf(video, host);
   const loaded = await importUserModule(() => video.thumbnail());
   if (loaded._tag === "Left") {
-    const thrown = diagnosticOf(loaded.left, at.file, host);
+    const thrown = diagnosticOf(capabilities, loaded.left, at.file, host);
     return { _tag: "Left", left: [{ ...thrown, message: `video ${video.id}, thumbnail: ${thrown.message}` }] };
   }
   return { _tag: "Right", right: loaded.right };

@@ -34,10 +34,10 @@ import type { Capabilities } from "@beff/diy";
 import {
   diagnosticsOf,
   type Either,
+  getEngineMemoized,
   settled,
   type AssetsCapability,
   type RunStorageCapability,
-  runEngine,
 } from "aula-engine";
 import type { LocalVideo } from "aula-project";
 
@@ -255,7 +255,7 @@ export async function serve(
    * other commands print it. */
   const errorText = async (error: unknown): Promise<string> => {
     const lines: string[] = [];
-    const diagnostics = diagnosticsOf(error, rootFiles(capabilities, options.root));
+    const diagnostics = diagnosticsOf(capabilities, error, rootFiles(capabilities, options.root));
     await printDiagnostics(capabilities, options.root, diagnostics, (text) => void lines.push(text));
     return lines.join("\n");
   };
@@ -275,7 +275,8 @@ export async function serve(
   // The headers of cross-origin isolation (#933): the page of `aula web` is isolated on its first
   // load, so a narrator can use WebAssembly threads. A static host cannot send them: there, the
   // page's service worker adds them (packages/aula-player/src/isolation/).
-  const isolation: Headers = Object.fromEntries(runEngine().site.isolationHeaders());
+  const engine = await getEngineMemoized(capabilities);
+  const isolation: Headers = Object.fromEntries(engine.site.isolationHeaders());
   // The files of the site now: made when the server starts, and again after each change.
   const watching = changes(capabilities, isolation, (paths) => {
     site = make(paths);

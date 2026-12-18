@@ -102,7 +102,11 @@ async function fixtureVideo(folder: string, id: string): Promise<{ video: Resolv
  * narration. */
 function pictures(project: ResolvedVideo, index: number, hostFiles?: Host | null | undefined): string[] {
   const files = hostFiles ?? disk;
-  const narration = estimateNarration(narrationScript(project, texts(project, files))[index] ?? [], "en");
+  const narration = estimateNarration(
+    tested,
+    narrationScript(tested, project, texts(project, files))[index] ?? [],
+    "en",
+  );
   const drawn = renderChapter(project, index, { voice: "aula/aula", host: files, narration });
   if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   const { scene } = drawn.value;

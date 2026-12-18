@@ -10,7 +10,10 @@
 import type { Capabilities } from "@beff/diy";
 import { renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
+  type AssetsCapability,
   chapterNames,
+  getEngine,
+  getEngineMemoized,
   type Host,
   type CheckedChapter,
   type CheckedVideo,
@@ -21,9 +24,7 @@ import {
   type UnclearWord,
   type Diagnostic,
   planned,
-  runEngine,
   getTaggerMemoized,
-  type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import {
@@ -71,20 +72,21 @@ function timedChapters(project: ResolvedVideo, only: readonly number[] | null | 
  * only aula-voice's weight file is needed. `check`, `timeline` and `preview` time the cues with
  * it, and the narrator of the theme is not read. Null when no chapter has a clock. */
 async function predictedClock(
-  capabilities: Capabilities<NarratorCapability>,
+  capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
   cues: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<Clocked | null | undefined> {
   if (timedChapters(project, only).length === 0) return null;
-  const { defaultVoice } = runEngine().site.catalog();
+  const { defaultVoice } = (await getEngineMemoized(capabilities)).site.catalog();
   const narrator = await projectNarrator(capabilities, project, defaultVoice, host);
-  return clockPredicted(project.language, narrator, cues, only);
+  return clockPredicted(capabilities, project.language, narrator, cues, only);
 }
 
 /** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */
 function clockRuns(
+  capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
   cues: readonly ScriptCue[][],
@@ -95,7 +97,7 @@ function clockRuns(
   if (clocked == null) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
   const { narrations, unclear, unspoken } = clocked;
   if (unspoken.size > 0) return { runs, unclear: null, unspoken };
-  const voice = runEngine().site.catalog().defaultVoice;
+  const voice = getEngine(capabilities).site.catalog().defaultVoice;
   for (const index of timedChapters(project, only)) {
     const run = renderChapter(project, index, { host, narration: narrationAt(narrations, index), lint: true, voice });
     const value = run.ok ? run.value : undefined;
@@ -126,13 +128,17 @@ export async function videoTimeline(
   warningsAreErrors: boolean,
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
-  const { targets, chapters: wanted } = planned(() => runEngine().engine.runTargets(chapterNames(project), [...given]));
+  const engine = await getEngineMemoized(capabilities);
+  const { targets, chapters: wanted } = planned(capabilities, () =>
+    engine.engine.runTargets(chapterNames(project), [...given]),
+  );
   const only = wanted == null ? null : [...wanted];
   const {
     checked,
     cues,
     timed: clocked,
   } = await checkTimed(
+    capabilities,
     project,
     host,
     only,
@@ -140,7 +146,7 @@ export async function videoTimeline(
     (script) => predictedClock(capabilities, project, host, script, only),
     parts,
   );
-  const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
+  const timed = clocked == null ? null : clockRuns(capabilities, project, host, cues, only, clocked);
   // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
   if (timed != null) await getTaggerMemoized(capabilities, project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
@@ -160,14 +166,14 @@ export async function videoTimeline(
     const text = chapters[chapter]?.text;
     const { line } = target;
     if (line == null || text == null) return [{ chapter }];
-    return [{ chapter, line, cue: planned(() => runEngine().engine.paragraphCue(text, target.name, line)) }];
+    return [{ chapter, line, cue: planned(capabilities, () => engine.engine.paragraphCue(text, target.name, line)) }];
   });
   const unclear = timed?.unclear;
-  return runEngine().engine.videoCheck(chapters, {
+  return engine.engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
     storyboard: project.storyboard ?? "",
-    voice: runEngine().site.catalog().defaultVoice,
+    voice: engine.site.catalog().defaultVoice,
     findings: checked.video,
     titleCard: { ...(checked.chapters.get(0) ?? NO_FINDINGS), unspoken: unspoken.get(0) ?? [] },
     targets: checkTargets,

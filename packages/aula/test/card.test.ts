@@ -24,6 +24,9 @@ import { card, chapterCard, dockedHeading, NUMBER_GAP } from "../src/card.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 /** The heading of #333: 28 characters. */
 const LONG = say`A buffer for each column set`;
 
@@ -83,7 +86,7 @@ async function frames(played: Card): Promise<Seen[]> {
     if (read.value == null) throw new Error(`chapter ${i} did not read`);
     return read.value;
   });
-  const narration = estimateNarration(narrationScript(project, texts)[3] ?? [], "en");
+  const narration = estimateNarration(tested, narrationScript(tested, project, texts)[3] ?? [], "en");
   const drawn = renderChapter(project, 3, { voice: "aula/aula", narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return seen;

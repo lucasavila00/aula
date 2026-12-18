@@ -265,7 +265,7 @@ export async function start(early: readonly MessageEvent[], ready: () => void): 
         page.resolve(pageShared);
         return capabilities;
       },
-      describe: (error) => workerCrash(error),
+      describe: (error) => workerCrash(capabilities, error),
     },
   );
   await using aulaRun = await videoRun(capabilities);

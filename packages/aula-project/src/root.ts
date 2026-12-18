@@ -12,7 +12,7 @@ import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import type { FsCapability } from "aula-voice/node";
 
-import { engineCall, Problems, runEngine } from "aula-engine";
+import { type AssetsCapability, engineCall, getEngineMemoized, Problems, type RunStorageCapability } from "aula-engine";
 import { read } from "./effects.ts";
 
 /** The `aula.json` that governs a folder: the file, its folder (the declared root), and the
@@ -46,7 +46,7 @@ export interface DeclaredRoot {
 }
 
 /** What the capabilities of a read of `aula.json` have: the files. */
-type RootCapabilities = Capabilities<FsCapability>;
+type RootCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
 
 /** The root that the `aula.json` of `folder` (absolute) declares, or null when the folder has
  * none. `root` is the working directory: the paths of its errors are named from it. Throws
@@ -62,7 +62,10 @@ export async function declaredRoot(
   if (!capabilities.fs.existsSync(file)) return null;
   const shown = path.relative(root, file) || file;
   const text = await read(capabilities, file, "utf8");
-  const parsed = engineCall(() => runEngine().site.aulaJson(shown, text._tag === "Right" ? text.right : undefined));
+  const engine = await getEngineMemoized(capabilities);
+  const parsed = engineCall(capabilities, () =>
+    engine.site.aulaJson(shown, text._tag === "Right" ? text.right : undefined),
+  );
   if (parsed._tag === "Left") throw new Problems([parsed.left]);
   const { entry, theme: themeWritten, themeIsPackage, language, bundleVoices, warningsAreErrors } = parsed.right;
   const themeSpecifier = themeIsPackage ? themeWritten : undefined;

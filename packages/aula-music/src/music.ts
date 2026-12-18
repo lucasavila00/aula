@@ -33,12 +33,13 @@ import {
   type BedPick,
   type DrawnTimeline,
   engineCall,
+  getEngine,
   type PinnedFile,
-  runEngine,
+  type RunStorageCapability,
 } from "aula-engine";
 
 /** The music bed of the engine. */
-type Music = ReturnType<typeof runEngine>["music"];
+type Music = ReturnType<typeof getEngine>["music"];
 
 /** A file of the stem library: its host, its name, its size and its SHA-256. */
 export type StemFile = PinnedFile;
@@ -58,22 +59,26 @@ export type MusicMix = BedMix;
 /** The bed of the track `track` for `seed`: its name (`major-125: pulse-2 piano-0 …`) and the
  * take of each instrument, in the order of the instruments of the track. The engine picks the
  * takes with its fixed hash. */
-export function pickBed(track: Track, seed: string): BedPick {
-  return runEngine().music.pickBed(track, seed);
+export function pickBed(capabilities: Capabilities<RunStorageCapability>, track: Track, seed: string): BedPick {
+  return getEngine(capabilities).music.pickBed(track, seed);
 }
 
 /** The samples of the stem file named `name`: a mono 16-bit PCM WAV at the library's rate with
  * the loop length of its track, read and checked by the engine. Any other file, and a name that no
  * track of the library has, is an error. */
-export function stemSamples(bytes: Uint8Array, name: string): Int16Array {
-  const read = engineCall(() => runEngine().music.stemSamples(bytes, name));
+export function stemSamples(
+  capabilities: Capabilities<RunStorageCapability>,
+  bytes: Uint8Array,
+  name: string,
+): Int16Array {
+  const read = engineCall(capabilities, () => getEngine(capabilities).music.stemSamples(bytes, name));
   if (read._tag === "Left") throw new Error(read.left.message);
   return read.right;
 }
 
 /** The samples of the stem files `files` (`assets.hosted`), checked as stems of the library. */
 export async function musicStems(
-  capabilities: Capabilities<AssetsCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   files: readonly StemFile[],
 ): Promise<Int16Array[]> {
   const got = await Promise.all(files.map((file) => capabilities.assets.hosted(file)));
@@ -82,7 +87,7 @@ export async function musicStems(
     if (each._tag === "Left") throw new Error(each.left);
     bytes.push(each.right);
   }
-  return bytes.map((each, i) => stemSamples(each, files[i]?.name ?? ""));
+  return bytes.map((each, i) => stemSamples(capabilities, each, files[i]?.name ?? ""));
 }
 
 /** A bed, loaded in the engine: the music of each chapter. */
@@ -136,27 +141,38 @@ function mixerOf(mixer: ReturnType<Music["ChapterMix"]["silent"]>): ChapterMixer
  * the rate of the narration, and the web app for the rate of its audio context (#1110). The
  * sounds that it mixes are at the rate of the narration. */
 export function chapterMixer(
+  capabilities: Capabilities<RunStorageCapability>,
   bed: LoadedBed | null | undefined,
   timeline: DrawnTimeline,
   index: number,
   count: number,
   rate: number,
 ): ChapterMixer {
-  const { music } = runEngine();
+  const { music } = getEngine(capabilities);
   return bed ? bed.mixer(timeline, index, count, rate) : mixerOf(music.ChapterMix.silent(timeline, rate));
 }
 
 /** The audio of a video: the audio of each chapter (`mix` of its mixer) after the one before it,
  * at the sum of the lengths before it (`length`: the samples of the chapter without its tail).
  * The tail of a chapter adds to the start of the next. The engine joins them. */
-export function joinChapters(parts: readonly { samples: Float32Array; length: number }[]): Float32Array<ArrayBuffer> {
-  return new Float32Array(runEngine().music.join(parts.map(({ samples, length }) => ({ samples, length }))));
+export function joinChapters(
+  capabilities: Capabilities<RunStorageCapability>,
+  parts: readonly { samples: Float32Array; length: number }[],
+): Float32Array<ArrayBuffer> {
+  return new Float32Array(
+    getEngine(capabilities).music.join(parts.map(({ samples, length }) => ({ samples, length }))),
+  );
 }
 
 /** The bed of the stems `stems` of the track `track` (one take of each instrument, in the order
  * of the track), in the engine, with the levels of the track and the mix `mix`. */
-export function loadMusicBed(track: Track, stems: readonly Int16Array[], mix: MusicMix): LoadedBed {
-  const bed = runEngine().music.MusicBed.load(track, [...stems], mix);
+export function loadMusicBed(
+  capabilities: Capabilities<RunStorageCapability>,
+  track: Track,
+  stems: readonly Int16Array[],
+  mix: MusicMix,
+): LoadedBed {
+  const bed = getEngine(capabilities).music.MusicBed.load(track, [...stems], mix);
   return {
     chapter: (timeline, index, count) => new Float32Array(bed.chapter(timeline, index, count)),
     mixer: (timeline, index, count, rate) => mixerOf(bed.mixer(timeline, index, count, rate)),

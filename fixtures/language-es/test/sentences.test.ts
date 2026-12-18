@@ -9,6 +9,9 @@ import video from "../index.ts";
 import theme from "../theme.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 test("¿ and ¡ stay with the first word of their sentence", async () => {
   await using run = await videoRun(await nodeEngine());
   const project = await resolveChapters(
@@ -24,7 +27,7 @@ test("¿ and ¡ stay with the first word of their sentence", async () => {
     return value;
   });
   const opened: string[] = [];
-  for (const cue of narrationScript(project, texts).flat()) {
+  for (const cue of narrationScript(tested, project, texts).flat()) {
     for (const [index, word] of cue.words.entries()) {
       if (!/[¿¡]/u.test(word)) continue;
       // The mark is the first character of its word, and that word starts a sentence of the cue.

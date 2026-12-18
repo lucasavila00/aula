@@ -5,7 +5,8 @@
 // the files of the site (the site list and the bundle of each video), the DOM, the render worker and
 // Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
-import { type Either, type Diagnostic, runEngine } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import { type Either, type Diagnostic, getEngine, type RunStorageCapability } from "aula-engine";
 import type { BuildState, BuiltChapter, Place, Tuning } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 
@@ -18,8 +19,14 @@ import type { SiteBundles } from "aula-project";
 export type ShownDiagnostic = Diagnostic & { text: string };
 
 /** `diagnostics` with their texts, in the build worker. */
-export const shown = (diagnostics: readonly Diagnostic[]): ShownDiagnostic[] =>
-  diagnostics.map((diagnostic) => ({ ...diagnostic, text: runEngine().engine.renderDiagnostic(diagnostic) }));
+export const shown = (
+  capabilities: Capabilities<RunStorageCapability>,
+  diagnostics: readonly Diagnostic[],
+): ShownDiagnostic[] =>
+  diagnostics.map((diagnostic) => ({
+    ...diagnostic,
+    text: getEngine(capabilities).engine.renderDiagnostic(diagnostic),
+  }));
 
 /** The text of a diagnostic that the build worker gave (`shown`), in the page. */
 export function diagnosticText(diagnostic: ShownDiagnostic): string {

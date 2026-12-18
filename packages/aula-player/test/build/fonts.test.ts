@@ -234,16 +234,17 @@ test(
       player,
       (url) => import(/* @vite-ignore */ url),
     );
-    const disk = workspaceHost(await plainFrames(), mediaOf);
+    const disk = workspaceHost(await plainFrames(capabilities), mediaOf);
     const loaded = await loadBuiltVideos(capabilities, bundle, disk, exportModules, true);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos[0];
     if (video == null) throw new Error("the bundle has no video");
     const project = await resolveChapters(video);
-    const script = narrationScript(project, texts(project, disk));
+    const script = narrationScript(tested, project, texts(project, disk));
     expect(script.length).toBe(count);
     script.forEach((cues: ScriptCue[], index) => {
       const narration = timeChapter(
+        tested,
         cues,
         cues.map((cue) => clock(cue.words)),
       );

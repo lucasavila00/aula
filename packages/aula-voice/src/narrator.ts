@@ -10,7 +10,7 @@ import {
   catalogVoice,
   type Either,
   getCatalogMemoized,
-  runEngine,
+  getEngineMemoized,
   type RunStorageCapability,
 } from "aula-engine";
 
@@ -114,7 +114,7 @@ export function voiceNarrator(
 ): Narrator {
   const narrator = async (): Promise<Narrator> => {
     // `voice-unknown` or `voice-language` when the voice cannot speak the language.
-    runEngine().site.voiceFiles(voice, language);
+    (await getEngineMemoized(capabilities)).site.voiceFiles(voice, language);
     return catalogVoice(await getCatalogMemoized(capabilities), voice).provider === "aula"
       ? getAulaVoiceNarratorMemoized(capabilities, language)
       : getPhononNarratorMemoized(capabilities, voice, language);

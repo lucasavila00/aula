@@ -15,9 +15,9 @@ import {
   type Either,
   engineCall,
   fault,
+  getEngineMemoized,
   Lazy,
   type MediaSource,
-  runEngine,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
@@ -54,14 +54,16 @@ export interface WorkspaceFiles {
  * picture of `m.Image`, a font file), null when the bundle has no such file. A Left is the error
  * of a manifest that this player does not read. */
 export async function openBundle(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   files: WorkspaceFiles,
   site: SiteBundles,
   id: string,
 ): Promise<Either<Diagnostic[], { entry: string; bytes: (path: string) => Promise<Uint8Array | null | undefined> }>> {
   const listed = site.videos.find((one) => one.id === id);
   if (listed == null) return { _tag: "Left", left: [] };
+  const engine = await getEngineMemoized(capabilities);
   const manifest = new TextDecoder().decode(await files.file(id, "aula-bundle.json"));
-  const read = engineCall(() => runEngine().site.readBundle(id, manifest, site.aula));
+  const read = engineCall(capabilities, () => engine.site.readBundle(id, manifest, site.aula));
   if (read._tag === "Left") return { _tag: "Left", left: [read.left] };
   const inBundle = new Set(read.right.files);
   return {
@@ -113,9 +115,11 @@ export function fileReader(files: { bytes: (path: string) => Promise<Uint8Array 
 /** The engine and MathJax: what a read of the words of a chapter waits for. The G2P data and the
  * taggers load on the first text of their language. MathJax loads after the engine: it does not
  * take the bandwidth of the engine's wasm. */
-export async function wordsReady(capabilities: Capabilities<TexCapability>): Promise<void> {
-  runEngine();
-  if ("async" in capabilities.tex) await capabilities.tex.async();
+export async function wordsReady(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
+): Promise<void> {
+  await getEngineMemoized(capabilities);
+  if ("async" in capabilities.tex) await capabilities.tex.async(capabilities);
 }
 
 /** The listed projects of a snapshot of the page's files: the videos of the site list. A video
@@ -146,19 +150,19 @@ export async function listedWorkspace(
   // missing. A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
   // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
   const opened = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
-    const bundle = await openBundle(files, site.right, id);
+    const bundle = await openBundle(capabilities, files, site.right, id);
     if (bundle._tag === "Left") {
       capabilities.stage("project");
       return bundle;
     }
     const { media, read } = fileReader(bundle.right);
-    const host = workspaceHost(await plainFrames(), media);
+    const host = workspaceHost(await plainFrames(capabilities), media);
     const loaded = await loadBuiltVideos(capabilities, bundle.right, host, capabilities.modules);
     capabilities.stage("project");
     if (loaded._tag === "Left") return loaded;
     const video: LazyVideo =
       loaded.right.videos.find((one) => one.id === id) ?? fault(`the bundle of the video ${id} does not have it`);
-    const loadedProject = await loadProject(video, host);
+    const loadedProject = await loadProject(capabilities, video, host);
     if (loadedProject._tag === "Left") return loadedProject;
     const one = loadedProject.right;
     const walked = new Set<number>();

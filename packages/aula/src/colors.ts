@@ -2,10 +2,10 @@
 // conversions. A colour that a shape takes is a `"#RRGGBB"` string; a ManimColor gives one with
 // `toHex()`. The conversions that CE gives as a ManimColor give the string here, so that they go
 // straight into a `color` option.
-import { engine } from "./run-engine.ts";
+import { engine, runRandom, seededRandom } from "./run-engine.ts";
 import * as palette from "./generated/colors-palette.ts";
 import { BLACK, PURE_YELLOW, WHITE, YELLOW } from "./engine.ts";
-import { fault, runRandom, seededRandom, type Color } from "aula-engine";
+import { fault, type Color } from "aula-engine";
 
 /** `[r, g, b, a]`, each from 0 to 1. */
 export type Rgba = readonly [number, number, number, number];

@@ -27,6 +27,9 @@ import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/c
 import { EN, lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const theme: m.ThemePart = {
   rules,
   picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", docked: "#888888" },
@@ -40,7 +43,7 @@ function narrate(cues: readonly ScriptCue[]) {
     words: Uint32Array.from(cue.words, (_, i) => i * 300),
     spoken: cue.words.length,
   }));
-  return chapterNarration(cues, spoken, 1000);
+  return chapterNarration(tested, cues, spoken, 1000);
 }
 
 /** The messages of a draw of a one-chapter video with this timeline on the fake narration, in
@@ -62,7 +65,7 @@ async function drawn(
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
+  const narration = narrate(narrationScript(tested, project, [read.value])[1] ?? []);
   return renderChapter(project, 1, { voice: "aula/aula", narration, lint: true }).diagnostics.map(
     (d) => `${String(d.code)}: ${d.message}`,
   );

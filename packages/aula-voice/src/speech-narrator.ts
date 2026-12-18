@@ -113,7 +113,7 @@ export function getAulaVoiceNarratorMemoized(
       const catalog = await getCatalogMemoized(capabilities);
       const weights = await capabilities.assets.hosted(catalogLanguage(catalog, language).aulaVoice);
       if (weights._tag === "Left") throw new Error(weights.left);
-      return { model: aulaVoiceModel(weights.right), sampleRate: catalog.sampleRate, speakCue, timeCue };
+      return { model: aulaVoiceModel(capabilities, weights.right), sampleRate: catalog.sampleRate, speakCue, timeCue };
     });
   return once(capabilities, `aula-voice-narrator:${language}`, () =>
     speechNarrator(

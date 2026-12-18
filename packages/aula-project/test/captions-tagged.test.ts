@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { type AssetsCapability, type RunStorageCapability, type TexCapability, runEngine } from "aula-engine";
+import { type AssetsCapability, getEngine, type RunStorageCapability, type TexCapability } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
@@ -55,7 +55,7 @@ const speak = (words: readonly string[]): Speech => {
 /** The lines of each caption block of chapter 1 of the fixture `folder`, when its build is idle. */
 async function chapterLines(folder: string): Promise<string[][]> {
   const loaded = await loadFixture(capabilities, path.join(ROOT, folder));
-  const local = localProject(loaded.project, loaded.host);
+  const local = localProject(capabilities, loaded.project, loaded.host);
   const built = videoBuild(
     Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
       ...capabilities,
@@ -101,7 +101,7 @@ test(
   async () => {
     await using run = await videoRun(capabilities);
     const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures/language-es"));
-    const local = localProject(loaded.project, loaded.host);
+    const local = localProject(capabilities, loaded.project, loaded.host);
     let loads = 0;
     const built = videoBuild(
       Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
@@ -130,7 +130,7 @@ test(
     await settle();
     expect(last.state?.voice).toBe("aula/aula");
     expect(last.state?.theme?.notice).toBeUndefined();
-    const expected = runEngine().site.runNotice("phonon/noa", undefined);
+    const expected = getEngine(capabilities).site.runNotice("phonon/noa", undefined);
     if (expected == null) throw new Error("phonon/noa has no notice");
     built.voices({ picked: "phonon/noa" }, { chapter: 0, seconds: 0 });
     await settle();
