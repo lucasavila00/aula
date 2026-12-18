@@ -172,6 +172,180 @@ pub fn label_point(rings: &[Vec<P>], precision: f64) -> Result<P, String> {
     Ok(best.c)
 }
 
+/// JavaScript's `Math.round`: the nearest whole number, with a half toward positive infinity.
+pub(crate) fn js_round(x: f64) -> f64 {
+    if !x.is_finite() || x == 0.0 {
+        return x;
+    }
+    let r = (x + 0.5).floor();
+    if r == 0.0 && x < 0.0 { -0.0 } else { r }
+}
+
+/// JavaScript's `Math.max(a, b)`: NaN when either is NaN.
+fn js_max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a > b {
+        a
+    } else if b > a {
+        b
+    } else if a == 0.0 && b == 0.0 {
+        if a.is_sign_negative() && b.is_sign_negative() { -0.0 } else { 0.0 }
+    } else {
+        a
+    }
+}
+
+/// The binomial coefficient: the number of ways to choose `k` of `n`.
+pub fn choose(n: f64, k: f64) -> f64 {
+    if k < 0.0 || k > n {
+        return 0.0;
+    }
+    let mut r = 1.0;
+    let m = if k.is_nan() || (n - k).is_nan() { f64::NAN } else { k.min(n - k) };
+    let mut i = 1.0;
+    while i <= m {
+        r = (r * (n - i + 1.0)) / i;
+        i += 1.0;
+    }
+    js_round(r)
+}
+
+/// `a + t * (b - a)`: the point at `t` between `a` and `b`.
+pub fn lerp_point(a: P, b: P, t: f64) -> P {
+    [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+}
+
+/// The integer part and the fraction of `(1 - alpha) * start + alpha * end`; at the end it is
+/// `[end - 1, 1]` (Manim `interpolate`).
+pub fn integer_interpolate(start: f64, end: f64, alpha: f64) -> (f64, f64) {
+    if alpha >= 1.0 {
+        return ((end - 1.0).trunc(), 1.0);
+    }
+    if alpha <= 0.0 {
+        return (start.trunc(), 0.0);
+    }
+    let value = ((1.0 - alpha) * start + alpha * end).trunc();
+    let residue = (((end - start) * alpha) % 1.0 + 1.0) % 1.0;
+    (value, residue)
+}
+
+/// The `alpha` that `interpolate(start, end, alpha)` maps to `value`.
+pub fn inverse_interpolate_number(start: f64, end: f64, value: f64) -> f64 {
+    (value - start) / (end - start)
+}
+
+/// The `alpha` that `interpolate(start, end, alpha)` maps to `value`, on each axis.
+pub fn inverse_interpolate_point(start: P, end: P, value: P) -> P {
+    [(value[0] - start[0]) / (end[0] - start[0]), (value[1] - start[1]) / (end[1] - start[1])]
+}
+
+/// True when the last point is the first point, within Manim's tolerance.
+pub fn is_closed(points: &[P]) -> bool {
+    let (Some(start), Some(end)) = (points.first(), points.last()) else {
+        return false;
+    };
+    (0..2).all(|i| (end[i] - start[i]).abs() <= 1e-8 + 1e-5 * start[i].abs())
+}
+
+/// `p` turned by `angle` around `center`.
+pub fn rotate_vector_about(p: P, angle: f64, center: P) -> P {
+    let (x, y) = (p[0] - center[0], p[1] - center[1]);
+    let (c, s) = (angle.cos(), angle.sin());
+    [center[0] + c * x - s * y, center[1] + s * x + c * y]
+}
+
+/// For each `i`, the point where the line through `p0s[i]` along `v0s[i]` meets the line
+/// through `p1s[i]` along `v1s[i]` (Manim `find_intersection`).
+pub fn find_intersection(p0s: &[P], v0s: &[P], p1s: &[P], v1s: &[P], threshold: f64) -> Vec<P> {
+    p0s.iter()
+        .enumerate()
+        .map(|(i, &p0)| {
+            let v0 = v0s.get(i).copied().unwrap_or([0.0, 0.0]);
+            let p1 = p1s.get(i).copied().unwrap_or(p0);
+            let v1 = v1s.get(i).copied().unwrap_or([0.0, 0.0]);
+            let c = v0[0] * v1[1] - v1[0] * v0[1];
+            let normal = [v1[1] * c, -v1[0] * c];
+            let denom = js_max(v0[0] * normal[0] + v0[1] * normal[1], threshold);
+            let t = ((p1[0] - p0[0]) * normal[0] + (p1[1] - p0[1]) * normal[1]) / denom;
+            [p0[0] + t * v0[0], p0[1] + t * v0[1]]
+        })
+        .collect()
+}
+
+/// How many times the closed polygon of `points` goes around the origin, counter-clockwise
+/// (Manim `get_winding_number`).
+pub fn winding_number(points: &[P]) -> f64 {
+    use std::f64::consts::{PI, TAU};
+    let n = points.len();
+    if n == 0 {
+        return 0.0;
+    }
+    let mut total = 0.0;
+    for (i, &p1) in points.iter().enumerate() {
+        let p2 = points[(i + 1) % n];
+        let d = p2[1].atan2(p2[0]) - p1[1].atan2(p1[0]);
+        let turned = (((d + PI) % TAU) + TAU) % TAU;
+        total += turned - PI;
+    }
+    total / TAU
+}
+
+/// The trapezoid sum of the points (Manim `shoelace`): positive for a clockwise path.
+pub fn shoelace(xy: &[P]) -> f64 {
+    let mut sum = 0.0;
+    for i in 0..xy.len().saturating_sub(1) {
+        let [x0, y0] = xy[i];
+        let [x1, y1] = xy[i + 1];
+        sum += ((x1 - x0) * (y0 + y1)) / 2.0;
+    }
+    sum
+}
+
+/// Two points on the perpendicular bisector of the two points of `line`.
+pub fn perpendicular_bisector(line: (P, P)) -> (P, P) {
+    let (p1, p2) = line;
+    let d = [p1[1] - p2[1], -(p1[0] - p2[0])];
+    let m = [(p1[0] + p2[0]) / 2.0, (p1[1] + p2[1]) / 2.0];
+    ([m[0] + d[0], m[1] + d[1]], [m[0] - d[0], m[1] - d[1]])
+}
+
+/// The `x` from `lower_bound` to `upper_bound` where `f(x)` is `target`, to `tolerance`, for a
+/// monotonic `f`; None when the target is not between `f` of the bounds (Manim
+/// `binary_search`).
+pub fn binary_search(
+    mut f: impl FnMut(f64) -> f64,
+    target: f64,
+    lower_bound: f64,
+    upper_bound: f64,
+    tolerance: f64,
+) -> Option<f64> {
+    let (mut lh, mut rh) = (lower_bound, upper_bound);
+    let mut mh = (lh + rh) / 2.0;
+    while (rh - lh).abs() > tolerance {
+        mh = (lh + rh) / 2.0;
+        let (lx, mx, rx) = (f(lh), f(mh), f(rh));
+        if lx == target {
+            return Some(lh);
+        }
+        if rx == target {
+            return Some(rh);
+        }
+        if lx <= target && target <= rx {
+            if mx > target {
+                rh = mh;
+            } else {
+                lh = mh;
+            }
+        } else if lx > target && target > rx {
+            std::mem::swap(&mut lh, &mut rh);
+        } else {
+            return None;
+        }
+    }
+    Some(mh)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

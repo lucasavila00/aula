@@ -4,7 +4,7 @@
 import { engine } from "./run-engine.ts";
 import { type PathFunc, PI, RIGHT, TAU } from "./engine.ts";
 import type { Point } from "aula-engine";
-import { fault } from "aula-engine";
+import { fault, register } from "aula-engine";
 
 // --- constants -------------------------------------------------------------------------
 
@@ -60,31 +60,11 @@ export function binarySearch(
   upperBound: number,
   tolerance = 1e-4,
 ): number | undefined | null {
-  let lh = lowerBound;
-  let rh = upperBound;
-  let mh = (lh + rh) / 2;
-  while (Math.abs(rh - lh) > tolerance) {
-    mh = (lh + rh) / 2;
-    const lx = f(lh);
-    const mx = f(mh);
-    const rx = f(rh);
-    if (lx === target) return lh;
-    if (rx === target) return rh;
-    if (lx <= target && target <= rx) {
-      if (mx > target) rh = mh;
-      else lh = mh;
-    } else if (lx > target && target > rx) {
-      [lh, rh] = [rh, lh];
-    } else return undefined;
-  }
-  return mh;
+  return engine().binarySearch(register(f), target, lowerBound, upperBound, tolerance);
 }
 /** The binomial coefficient: the number of ways to choose `k` of `n`. */
 export function choose(n: number, k: number): number {
-  if (k < 0 || k > n) return 0;
-  let r = 1;
-  for (let i = 1; i <= Math.min(k, n - k); i++) r = (r * (n - i + 1)) / i;
-  return Math.round(r);
+  return engine().choose(n, k);
 }
 /** `a`, limited to `minA` … `maxA`. */
 export function clip<T extends number | string>(a: T, minA: T, maxA: T): T {
@@ -98,7 +78,7 @@ export function sigmoid(x: number): number {
 // --- bezier ----------------------------------------------------------------------------
 
 function lerpPoint(a: Point, b: Point, t: number): Point {
-  return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+  return engine().lerpPoint(a, b, t);
 }
 
 /** The Bézier curve of the control points, as a function of `t` (Manim `bezier`). */
@@ -145,11 +125,7 @@ export function interpolate(start: number | Point, end: number | Point, alpha: n
 /** The integer part and the fraction of `interpolate(start, end, alpha)`; at the end it is
  * `[end - 1, 1]`. */
 export function integerInterpolate(start: number, end: number, alpha: number): [number, number] {
-  if (alpha >= 1) return [Math.trunc(end - 1), 1];
-  if (alpha <= 0) return [Math.trunc(start), 0];
-  const value = Math.trunc(interpolate(start, end, alpha));
-  const residue = ((((end - start) * alpha) % 1) + 1) % 1;
-  return [value, residue];
+  return engine().integerInterpolate(start, end, alpha);
 }
 /** The middle of two numbers or points. */
 export function mid(start: number, end: number): number;
@@ -164,10 +140,10 @@ export function inverseInterpolate(start: number, end: number, value: number): n
 export function inverseInterpolate(start: Point, end: Point, value: Point): Point;
 export function inverseInterpolate(start: number | Point, end: number | Point, value: number | Point): number | Point {
   if (typeof start === "number" && typeof end === "number" && typeof value === "number") {
-    return (value - start) / (end - start);
+    return engine().inverseInterpolateNumber(start, end, value);
   }
   if (typeof start !== "number" && typeof end !== "number" && typeof value !== "number") {
-    return [(value[0] - start[0]) / (end[0] - start[0]), (value[1] - start[1]) / (end[1] - start[1])];
+    return engine().inverseInterpolatePoint(start, end, value);
   }
   return fault("inverseInterpolate: give three numbers or three points");
 }
@@ -184,10 +160,7 @@ export function matchInterpolate(
 
 /** True when the last point is the first point, within Manim's tolerance. */
 export function isClosed(points: readonly Point[]): boolean {
-  const start = points[0];
-  const end = points.at(-1);
-  if (start == null || end == null) return false;
-  return [0, 1].every((i) => Math.abs((end[i] ?? 0) - (start[i] ?? 0)) <= 1e-8 + 1e-5 * Math.abs(start[i] ?? 0));
+  return engine().isClosed([...points]);
 }
 
 /** The handles of a smooth cubic spline through the anchors: `[firstHandles, secondHandles]`,
@@ -204,25 +177,7 @@ export function proportionsAlongBezierCurveForPoint(
   controlPoints: readonly Point[],
   roundTo = 1e-6,
 ): number[] {
-  const n = controlPoints.length - 1;
-  const digits = Math.round(Math.log10(1 / roundTo));
-  const rounded = (x: number): number => Math.round(x * 10 ** digits) / 10 ** digits;
-  const perAxis: number[][] = [];
-  for (const dim of [0, 1] as const) {
-    const coords = controlPoints.map((p) => p[dim]);
-    // The power basis: the coefficient of t^k is sum_i choose(n, k) choose(k, i) (-1)^(k - i) P_i.
-    const terms = Array.from({ length: n + 1 }, (_, k) => {
-      let sum = 0;
-      for (let i = 0; i <= k; i++) sum += choose(k, i) * (-1) ** (k - i) * (coords[i] ?? 0);
-      return choose(n, k) * sum;
-    });
-    terms[0] = (terms[0] ?? 0) - point[dim];
-    if (terms.every((x) => x === 0)) continue;
-    perAxis.push(Array.from(engine().realRoots(Float64Array.from(terms)), rounded));
-  }
-  const [firstAxis = [], ...others] = perAxis;
-  const common = [...new Set(firstAxis)].filter((r) => others.every((a) => a.includes(r)));
-  return common.filter((r) => r >= 0 && r <= 1).toSorted((a, b) => a - b);
+  return Array.from(engine().proportionsAlongBezierCurveForPoint(point, [...controlPoints], roundTo));
 }
 /** True when the curve of the control points passes through `point`. */
 export function pointLiesOnBezier(point: Point, controlPoints: readonly Point[], roundTo = 1e-6): boolean {
@@ -233,22 +188,11 @@ export function pointLiesOnBezier(point: Point, controlPoints: readonly Point[],
 
 /** Points move on straight lines. */
 export function straightPath(): PathFunc {
-  return (startPoints, endPoints, alpha) => startPoints.map((p, i) => lerpPoint(p, endPoints[i] ?? p, alpha));
+  return (startPoints, endPoints, alpha) => engine().pathAlongArc(startPoints, endPoints, alpha, 0);
 }
 /** Points move on arcs of `arcAngle` (counter-clockwise for a positive angle). */
 export function pathAlongArc(arcAngle: number): PathFunc {
-  if (Math.abs(arcAngle) < 0.01) return straightPath();
-  return (startPoints, endPoints, alpha) =>
-    startPoints.map((p, i) => {
-      const q = endPoints[i] ?? p;
-      const v: Point = [q[0] - p[0], q[1] - p[1]];
-      let center: Point = [p[0] + v[0] / 2, p[1] + v[1] / 2];
-      if (arcAngle !== PI) {
-        const k = 1 / Math.tan(arcAngle / 2);
-        center = [center[0] - (v[1] / 2) * k, center[1] + (v[0] / 2) * k];
-      }
-      return rotateVectorAbout(p, alpha * arcAngle, center);
-    });
+  return (startPoints, endPoints, alpha) => engine().pathAlongArc(startPoints, endPoints, alpha, arcAngle);
 }
 /** Points move on half circles, clockwise. */
 export function clockwisePath(): PathFunc {
@@ -261,16 +205,9 @@ export function counterclockwisePath(): PathFunc {
 
 // --- space_ops -------------------------------------------------------------------------
 
-function rotateVectorAbout(p: Point, angle: number, center: Point): Point {
-  const [x, y] = [p[0] - center[0], p[1] - center[1]];
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  return [center[0] + c * x - s * y, center[1] + s * x + c * y];
-}
-
 /** `vector` turned by `angle`, counter-clockwise. */
 export function rotateVector(vector: Point, angle: number): Point {
-  return rotateVectorAbout(vector, angle, [0, 0]);
+  return engine().rotateVectorAbout(vector, angle, [0, 0]);
 }
 /** A `dim` × `dim` matrix of 1 where `|row - col| < thickness`, else 0. */
 export function thickDiagonal(dim: number, thickness = 2): number[][] {
@@ -348,16 +285,7 @@ export function findIntersection(
   v1s: readonly Point[],
   threshold = 1e-5,
 ): Point[] {
-  return p0s.map((p0, i) => {
-    const v0 = v0s[i] ?? [0, 0];
-    const p1 = p1s[i] ?? p0;
-    const v1 = v1s[i] ?? [0, 0];
-    const c = cross2d(v0, v1);
-    const normal: Point = [v1[1] * c, -v1[0] * c];
-    const denom = Math.max(v0[0] * normal[0] + v0[1] * normal[1], threshold);
-    const t = ((p1[0] - p0[0]) * normal[0] + (p1[1] - p0[1]) * normal[1]) / denom;
-    return [p0[0] + t * v0[0], p0[1] + t * v0[1]];
-  });
+  return engine().findIntersection([...p0s], [...v0s], [...p1s], [...v1s], threshold);
 }
 /** The point where the lines through `line1` and `line2` (each two points) meet. Parallel lines
  * are an error. */
@@ -369,23 +297,11 @@ export function lineIntersection(line1: readonly [Point, Point], line2: readonly
 }
 /** How many times the closed polygon of `points` goes around the origin, counter-clockwise. */
 export function getWindingNumber(points: readonly Point[]): number {
-  let total = 0;
-  points.forEach((p1, i) => {
-    const p2 = points[(i + 1) % points.length] ?? p1;
-    const d = angleOfVector(p2) - angleOfVector(p1);
-    total += ((((d + PI) % TAU) + TAU) % TAU) - PI;
-  });
-  return total / TAU;
+  return engine().windingNumber([...points]);
 }
 /** The trapezoid sum of the points (Manim `shoelace`): positive for a clockwise path. */
 export function shoelace(xY: readonly Point[]): number {
-  let sum = 0;
-  for (let i = 0; i + 1 < xY.length; i++) {
-    const [x0, y0] = xY[i] ?? [0, 0];
-    const [x1, y1] = xY[i + 1] ?? [0, 0];
-    sum += ((x1 - x0) * (y0 + y1)) / 2;
-  }
-  return sum;
+  return engine().shoelace([...xY]);
 }
 /** `"CW"` or `"CCW"`: the direction of the path of the points. */
 export function shoelaceDirection(xY: readonly Point[]): "CW" | "CCW" {
@@ -398,10 +314,5 @@ export function cross2d(a: Point, b: Point): number {
 /** Two points on the perpendicular bisector of the two points of `line`. */
 export function perpendicularBisector(line: readonly [Point, Point]): [Point, Point] {
   const [p1, p2] = line;
-  const d: Point = [p1[1] - p2[1], -(p1[0] - p2[0])];
-  const m = midpoint(p1, p2);
-  return [
-    [m[0] + d[0], m[1] + d[1]],
-    [m[0] - d[0], m[1] - d[1]],
-  ];
+  return engine().perpendicularBisector([p1, p2]);
 }

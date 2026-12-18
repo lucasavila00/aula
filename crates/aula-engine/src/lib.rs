@@ -234,6 +234,10 @@ fn points(ps: Vec<P>) -> Vec<(f64, f64)> {
     ps.into_iter().map(point).collect()
 }
 
+fn raw_points(ps: &[(f64, f64)]) -> Vec<P> {
+    ps.iter().map(|&(x, y)| [x, y]).collect()
+}
+
 fn triple(c: [f64; 3]) -> (f64, f64, f64) {
     (c[0], c[1], c[2])
 }
@@ -352,6 +356,9 @@ fn named(r: RateName) -> aula_mobject::rate::Named {
         RateName::EaseInBounce => Named::EaseInBounce,
         RateName::EaseOutBounce => Named::EaseOutBounce,
         RateName::EaseInOutBounce => Named::EaseInOutBounce,
+        RateName::Smootherstep => Named::Smootherstep,
+        RateName::Smoothererstep => Named::Smoothererstep,
+        RateName::RunningStart => Named::RunningStart,
     }
 }
 
@@ -747,6 +754,111 @@ impl Guest for Component {
     fn path_length(points_: Vec<(f64, f64)>) -> Result<f64, Diagnostic> {
         Ok(aula_mobject::path::path_length(&pts("arcLength", "points", &points_)?))
     }
+    fn binary_search(
+        f: u32,
+        target: f64,
+        lower_bound: f64,
+        upper_bound: f64,
+        tolerance: f64,
+    ) -> Result<Option<f64>, Diagnostic> {
+        let cb = Callback(f);
+        run(|| {
+            Ok(aula_mobject::geometry::binary_search(
+                |x| match bindings::aula::engine::host::call_number(cb.id(), x) {
+                    Some(v) => v,
+                    None => {
+                        threw();
+                        f64::NAN
+                    }
+                },
+                target,
+                lower_bound,
+                upper_bound,
+                tolerance,
+            ))
+        })
+    }
+    fn choose(n: f64, k: f64) -> f64 {
+        aula_mobject::geometry::choose(n, k)
+    }
+    fn lerp_point(a: (f64, f64), b: (f64, f64), t: f64) -> (f64, f64) {
+        point(aula_mobject::geometry::lerp_point([a.0, a.1], [b.0, b.1], t))
+    }
+    fn integer_interpolate(start: f64, end: f64, alpha: f64) -> (f64, f64) {
+        aula_mobject::geometry::integer_interpolate(start, end, alpha)
+    }
+    fn inverse_interpolate_number(start: f64, end: f64, value: f64) -> f64 {
+        aula_mobject::geometry::inverse_interpolate_number(start, end, value)
+    }
+    fn inverse_interpolate_point(
+        start: (f64, f64),
+        end: (f64, f64),
+        value: (f64, f64),
+    ) -> (f64, f64) {
+        point(aula_mobject::geometry::inverse_interpolate_point(
+            [start.0, start.1],
+            [end.0, end.1],
+            [value.0, value.1],
+        ))
+    }
+    fn is_closed(points_: Vec<(f64, f64)>) -> bool {
+        aula_mobject::geometry::is_closed(&raw_points(&points_))
+    }
+    fn proportions_along_bezier_curve_for_point(
+        point_: (f64, f64),
+        control_points: Vec<(f64, f64)>,
+        round_to: f64,
+    ) -> Vec<f64> {
+        aula_mobject::path::proportions_along_bezier_curve_for_point(
+            [point_.0, point_.1],
+            &raw_points(&control_points),
+            round_to,
+        )
+    }
+    fn path_along_arc(
+        starts: Vec<(f64, f64)>,
+        ends: Vec<(f64, f64)>,
+        alpha: f64,
+        arc_angle: f64,
+    ) -> Vec<(f64, f64)> {
+        points(aula_mobject::path::arc_path(
+            &raw_points(&starts),
+            &raw_points(&ends),
+            alpha,
+            arc_angle,
+        ))
+    }
+    fn rotate_vector_about(p: (f64, f64), angle: f64, center: (f64, f64)) -> (f64, f64) {
+        point(aula_mobject::geometry::rotate_vector_about([p.0, p.1], angle, [center.0, center.1]))
+    }
+    fn find_intersection(
+        p0s: Vec<(f64, f64)>,
+        v0s: Vec<(f64, f64)>,
+        p1s: Vec<(f64, f64)>,
+        v1s: Vec<(f64, f64)>,
+        threshold: f64,
+    ) -> Vec<(f64, f64)> {
+        points(aula_mobject::geometry::find_intersection(
+            &raw_points(&p0s),
+            &raw_points(&v0s),
+            &raw_points(&p1s),
+            &raw_points(&v1s),
+            threshold,
+        ))
+    }
+    fn winding_number(points_: Vec<(f64, f64)>) -> f64 {
+        aula_mobject::geometry::winding_number(&raw_points(&points_))
+    }
+    fn shoelace(points_: Vec<(f64, f64)>) -> f64 {
+        aula_mobject::geometry::shoelace(&raw_points(&points_))
+    }
+    fn perpendicular_bisector(line: ((f64, f64), (f64, f64))) -> ((f64, f64), (f64, f64)) {
+        let (a, b) = aula_mobject::geometry::perpendicular_bisector((
+            [line.0.0, line.0.1],
+            [line.1.0, line.1.1],
+        ));
+        (point(a), point(b))
+    }
     fn svg_path(d: String) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
         let subpaths = aula_mobject::svg::svg_points(&d).map_err(|e| {
             crate::convert::err_code(
@@ -813,9 +925,35 @@ impl Guest for Component {
     ) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
         let l = "plotImplicitCurve";
         let (x, y) = (pt(l, "xRange", x)?, pt(l, "yRange", y)?);
-        aula_mobject::implicit::implicit_curves(&values, side as usize, (x[0], x[1]), (y[0], y[1]))
-            .map(|curves| curves.into_iter().map(points).collect())
-            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))
+        aula_mobject::implicit::implicit_curves(
+            &values,
+            side as usize,
+            (x[0], x[1]),
+            (y[0], y[1]),
+            None,
+        )
+        .map(|curves| curves.into_iter().map(points).collect())
+        .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))
+    }
+    fn implicit_function(
+        values: Vec<f64>,
+        centers: Vec<f64>,
+        side: u32,
+        x: (f64, f64),
+        y: (f64, f64),
+        smooth: bool,
+    ) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        let l = "ImplicitFunction";
+        let (x, y) = (pt(l, "xRange", x)?, pt(l, "yRange", y)?);
+        let curves = aula_mobject::implicit::implicit_curves(
+            &values,
+            side as usize,
+            (x[0], x[1]),
+            (y[0], y[1]),
+            Some(&centers),
+        )
+        .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
+        Ok(points(aula_mobject::implicit::implicit_function_points(&curves, smooth)))
     }
     fn label_point(rings: Vec<Vec<(f64, f64)>>, precision: f64) -> Result<(f64, f64), Diagnostic> {
         let l = "LabeledPolygram";

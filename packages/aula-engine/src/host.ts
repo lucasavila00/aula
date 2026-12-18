@@ -63,6 +63,13 @@ export function callPoint(id: number, p: Point) {
   return point;
 }
 
+/** A number function's value: undefined when it threw or did not return a number. */
+export function callNumber(id: number, x: number) {
+  const r = run(id, [x]);
+  if (r == null) return undefined;
+  return typeof r.value === "number" ? r.value : undefined;
+}
+
 /** A rate function's value. When it returns no finite number, the error is kept as if it threw. */
 export function callRate(id: number, t: number) {
   const r = run(id, [t]);
