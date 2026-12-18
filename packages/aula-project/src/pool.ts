@@ -97,6 +97,9 @@ export interface Pool extends AsyncDisposable {
   readonly [POOL]: true;
   /** Runs `task` with `arg` on the next free worker: its result, or its error. */
   run<A, R>(task: TaskRef<A, R>, arg: A, options: RunOptions): Promise<R>;
+  /** Runs `task` with `arg` on the next free worker: its result, or a task that failed as a
+   * `Left`. A failure of the pool itself (`PoolFailure`) rejects. */
+  tryRun<A, R>(task: TaskRef<A, R>, arg: A, options?: RunOptions | null | undefined): Promise<Either<Error, R>>;
   /** Starts workers now, up to `count` (and the size), before the tasks of the command, so that
    * their load overlaps the other work of the command. With `prepare`, each started worker runs
    * it first (a task with no argument that loads the parts of a kind of task); its result and its
@@ -251,6 +254,18 @@ function noMemory(freeMemory: number, workerMemory: number): string {
     "Other programs use the memory, often other aula commands of other agents on this machine. " +
     "Run this command again later."
   );
+}
+
+/** The error of a task that puts another task on the pool: a task never waits for another task. */
+function taskInTask(task: { readonly module: string; readonly name: string }): AulaError {
+  return new AulaError({
+    severity: "error",
+    code: "task-in-task",
+    message: `a task put the task ${task.name} of ${task.module} on the worker pool`,
+    hint: "a task never waits for another task: the main process splits the work into tasks and joins their results",
+    stack: [],
+    related: [],
+  });
 }
 
 /** The objects in `value` that a `postMessage` moves in place of a copy: each `ArrayBuffer`
@@ -410,6 +425,8 @@ interface Job {
   readonly request: TaskRequest;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: Error) => void;
+  /** How a task that failed ends: `run` rejects with the error; `tryRun` resolves a `Left`. */
+  readonly fail: (error: Error) => void;
   readonly signal: AbortSignal | undefined | null;
   readonly abort: () => void;
   readonly affinity: string | undefined | null;
@@ -558,7 +575,8 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
       running.delete(effect.lose.job);
       if (job != null) {
         settle(job);
-        job.reject(pool.kind === "failed" ? new PoolFailure(pool.reason) : new Error(effect.lose.message));
+        if (pool.kind === "failed") job.reject(new PoolFailure(pool.reason));
+        else job.fail(new Error(effect.lose.message));
       }
     }
     if (effect.stop === "shutdown") slot.link.send({ kind: "shutdown" });
@@ -603,7 +621,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
           else {
             const error = new Error(message.message);
             if (message.stack != null) error.stack = message.stack;
-            job.reject(error);
+            job.fail(error);
           }
           // The worker of an affinity keeps its state: it is never recycled.
           const limit = s.affinity == null ? recycleAt : Number.POSITIVE_INFINITY;
@@ -615,6 +633,52 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     slot = { state: { kind: "warming" }, link, done, end, affinity, modules: new Set() };
     live.add(slot);
     for (const act of pending.splice(0)) act(slot);
+  };
+
+  /** Puts `task` with `arg` on the queue; `resolve`, `reject` and `failed` settle the caller's
+   * promise. */
+  const enqueue = <A, R>(
+    task: TaskRef<A, R>,
+    arg: A,
+    runOptions: RunOptions | null | undefined,
+    resolve: (value: R) => void,
+    reject: (error: Error) => void,
+    failed: (error: Error) => void,
+  ): void => {
+    const { signal, affinity } = runOptions ?? {};
+    const id = nextJob++;
+    const abort = (): void => {
+      const reason: unknown = signal?.reason;
+      const error = reason instanceof Error ? reason : new Error("the task stopped");
+      const waiting = queue.indexOf(job);
+      if (waiting >= 0) queue.splice(waiting, 1);
+      if (running.get(id) === job) {
+        running.delete(id);
+        const slot = [...live].find((s) => s.state.kind === "running" && s.state.job === id);
+        if (slot != null) dispatch(slot, { type: "retire" });
+      }
+      settle(job);
+      job.fail(error);
+    };
+    // The pool wrote the task in the same run, with the types of `task`.
+    const job: Job = {
+      id,
+      request: { kind: "task", id, module: task.module, name: task.name, arg },
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the worker answers with the result type of `task`
+      resolve: resolve as (value: unknown) => void,
+      reject,
+      fail: failed,
+      signal,
+      abort,
+      affinity,
+    };
+    if (signal?.aborted) {
+      abort();
+      return;
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+    queue.push(job);
+    pump();
   };
 
   /** Stops every worker (`Pool.close`). */
@@ -630,50 +694,22 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   return {
     [POOL]: true,
     run<A, R>(task: TaskRef<A, R>, arg: A, runOptions: RunOptions): Promise<R> {
-      if (inWorker) {
-        throw new AulaError({
-          severity: "error",
-          code: "task-in-task",
-          message: `a task put the task ${task.name} of ${task.module} on the worker pool`,
-          hint: "a task never waits for another task: the main process splits the work into tasks and joins their results",
-          stack: [],
-          related: [],
-        });
-      }
-      const { signal, affinity } = runOptions;
+      if (inWorker) throw taskInTask(task);
       return new Promise<R>((resolve, reject) => {
-        const id = nextJob++;
-        const abort = (): void => {
-          const reason: unknown = signal?.reason;
-          const error = reason instanceof Error ? reason : new Error("the task stopped");
-          const waiting = queue.indexOf(job);
-          if (waiting >= 0) queue.splice(waiting, 1);
-          if (running.get(id) === job) {
-            running.delete(id);
-            const slot = [...live].find((s) => s.state.kind === "running" && s.state.job === id);
-            if (slot != null) dispatch(slot, { type: "retire" });
-          }
-          settle(job);
-          reject(error);
-        };
-        // The pool wrote the task in the same run, with the types of `task`.
-        const job: Job = {
-          id,
-          request: { kind: "task", id, module: task.module, name: task.name, arg },
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the worker answers with the result type of `task`
-          resolve: resolve as (value: unknown) => void,
+        enqueue(task, arg, runOptions, resolve, reject, reject);
+      });
+    },
+    tryRun<A, R>(task: TaskRef<A, R>, arg: A, runOptions?: RunOptions | null | undefined): Promise<Either<Error, R>> {
+      if (inWorker) throw taskInTask(task);
+      return new Promise<Either<Error, R>>((resolve, reject) => {
+        enqueue(
+          task,
+          arg,
+          runOptions,
+          (right) => resolve({ _tag: "Right", right }),
           reject,
-          signal,
-          abort,
-          affinity,
-        };
-        if (signal?.aborted) {
-          abort();
-          return;
-        }
-        signal?.addEventListener("abort", abort, { once: true });
-        queue.push(job);
-        pump();
+          (error) => (error instanceof PoolFailure ? reject(error) : resolve({ _tag: "Left", left: error })),
+        );
       });
     },
     warm(count, prepare) {
@@ -689,6 +725,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
             request: { kind: "task", id, module: prepare.module, name: prepare.name, arg: undefined },
             resolve: () => undefined,
             reject: () => undefined,
+            fail: () => undefined,
             signal: undefined,
             abort: () => undefined,
             affinity: undefined,
