@@ -56,13 +56,11 @@ export {
   declaredEntryTree,
   entryVideos,
   firstParagraph,
-  listedVideo,
   loadBuiltVideos,
   loadedVideo,
   loadProject,
   loadVideos,
   ROOT_ENTRY,
-  siteListing,
   workspaceHost,
 } from "./workspace.ts";
 export type { DeclaredModules, LoadedWorkspace, LoadFile, LocalVideo } from "./workspace.ts";

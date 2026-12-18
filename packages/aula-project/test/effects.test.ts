@@ -3,15 +3,18 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as nodeFs from "node:fs/promises";
 
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { type InstallStep, type ShownEffect } from "aula-engine";
+import { type AssetsCapability, type InstallStep, type RunStorageCapability, type ShownEffect } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { apply, type SpawnCapability } from "../src/effects.ts";
 import { fakeSpawn } from "./fake-spawn.ts";
 
 const FOLDER = "/work";
+const tested = await nodeEngine();
 
 /** The real reads: the executor calls only the write functions below. */
 const realFs = { ...nodeFs, existsSync, statSync, readFileSync };
@@ -20,7 +23,8 @@ const realFs = { ...nodeFs, existsSync, statSync, readFileSync };
  * `refused`, and each command ends with `exitCode`. */
 function recording(refused: string, exitCode: number) {
   const calls: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | SpawnCapability>({
+  const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | SpawnCapability>({
+    ...tested,
     spawn: fakeSpawn(calls, exitCode),
     fs: {
       ...realFs,
@@ -45,7 +49,7 @@ function recording(refused: string, exitCode: number) {
 
 const step = (effects: ShownEffect[]): InstallStep => ({
   tag: "apply",
-  val: { effects, hint: "the hint" },
+  val: { effects, hint: "the hint", lines: effects.map((effect) => `done: ${effect.text}`) },
 });
 
 const STEPS: InstallStep[] = [
@@ -68,6 +72,7 @@ const STEPS: InstallStep[] = [
 ];
 
 test("apply does the effects in order; a failed effect skips the rest of its step only", async () => {
+  await using run = await videoRun(tested);
   const { calls, capabilities } = recording("/work/.claude", 0);
   const outcomes = [];
   for (const one of STEPS) outcomes.push(await apply(capabilities, one));
@@ -99,6 +104,7 @@ test("apply does the effects in order; a failed effect skips the rest of its ste
 });
 
 test("a run that exits with 2 fails with its exit code", async () => {
+  await using run = await videoRun(tested);
   const { capabilities } = recording("/none", 2);
   const outcome = await apply(capabilities, STEPS[0] ?? step([]));
   expect(outcome.lines).toEqual([]);

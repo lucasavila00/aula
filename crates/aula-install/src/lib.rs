@@ -100,13 +100,34 @@ pub struct ShownEffect {
     pub text: String,
 }
 
-/// Effects to apply in order, and the hint for the error when one of them fails.
+/// Effects to apply in order, the lines that a real run prints if every effect succeeds (one
+/// `done: ...` for each effect) and the hint for the error when one of them fails.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Apply {
     /// The effects, in order.
     pub effects: Vec<ShownEffect>,
     /// What to do when an effect fails.
     pub hint: String,
+    /// The lines of the step of a real run that succeeded: `done: <text>` for each effect.
+    pub lines: Vec<String>,
+}
+
+/// The effect that failed in a step of a real install: its index in the effects and the reason.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApplyFailure {
+    /// The index of the effect that failed.
+    pub effect: u32,
+    /// Why it failed.
+    pub reason: String,
+}
+
+/// The result of a step of a real install: the lines to print and the errors of the step.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StepResult {
+    /// The lines to print.
+    pub lines: Vec<String>,
+    /// The error of each failed step, with its hint.
+    pub failed: Vec<Diagnostic>,
 }
 
 /// A step that the plan cannot do before the steps above it are applied.
@@ -292,9 +313,53 @@ fn refused(text: &str, name: &str, kind: &str) -> InstallStep {
     ))
 }
 
-/// A step that applies `effects` with `hint`.
+/// A step that applies `effects` with `hint`, and its lines when every effect succeeds.
 fn applied(effects: Vec<ShownEffect>, hint: String) -> InstallStep {
-    InstallStep::Apply(Apply { effects, hint })
+    let lines = effects.iter().map(|effect| format!("done: {}", effect.text)).collect();
+    InstallStep::Apply(Apply { effects, hint, lines })
+}
+
+/// The result of the step `step` of a real install: its lines, and the error of the effect
+/// `failure.effect` when the effect failed with `failure.reason` and no later effect ran.
+pub fn step_result(step: &InstallStep, failure: Option<&ApplyFailure>) -> StepResult {
+    match step {
+        InstallStep::Lines(lines) => StepResult { lines: lines.clone(), failed: Vec::new() },
+        InstallStep::Refuse(failed) => {
+            StepResult { lines: Vec::new(), failed: vec![failed.clone()] }
+        }
+        InstallStep::Wait(wait) => {
+            StepResult { lines: Vec::new(), failed: vec![wait.failed.clone()] }
+        }
+        InstallStep::Apply(apply) => match failure {
+            None => StepResult { lines: apply.lines.clone(), failed: Vec::new() },
+            Some(failure) => {
+                let lines = apply.lines.iter().take(failure.effect as usize).cloned().collect();
+                let effect = apply.effects.get(failure.effect as usize).map_or_else(
+                    || format!("effect {}", failure.effect),
+                    |effect| effect.text.clone(),
+                );
+                let message = format!("cannot {effect}: {}", failure.reason);
+                let failed = Diagnostic::error(message).code(CODE).hint(apply.hint.clone());
+                StepResult { lines, failed: vec![failed] }
+            }
+        },
+    }
+}
+
+/// The reason of a `run` effect whose command is not on the PATH: `<command> is not on the PATH`.
+pub fn run_missing(command: &str) -> String {
+    format!("{command} is not on the PATH")
+}
+
+/// The reason of a `run` effect that could not start: `cannot run <command>: <message>`.
+pub fn run_error(command: &str, message: &str) -> String {
+    format!("cannot run {command}: {message}")
+}
+
+/// The reason of a `run` effect that stopped with exit code `code`: `it stopped with exit code
+/// <code>`.
+pub fn run_exit(code: u32) -> String {
+    format!("it stopped with exit code {code}")
 }
 
 /// `effect` with its text, described from `folder`.
