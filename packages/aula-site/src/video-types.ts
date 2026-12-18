@@ -218,8 +218,9 @@ type VoiceCue = Pick<ScriptCue, "words" | "plain" | "sentences" | "sentencePause
 /** The narrator of the build: the voices in the workers of the page (aula-player's narrator/port.ts).
  * The clock of a cue is its speech: the length and the word times of its samples. */
 export interface VoiceLike {
-  /** The audio and the word times of `cue` with `voice`. */
-  speak(cue: VoiceCue, voice: string): Promise<Speech>;
+  /** The audio and the word times of `cue` with `voice`; null when the build no longer needs the
+   * cue (the viewer chose another voice). */
+  speak(cue: VoiceCue, voice: string): Promise<Speech | null>;
   /** The number of workers that speak a voice of `provider` at the same time: the build has at
    * most this many requests in work. */
   workers(provider: Provider): number;

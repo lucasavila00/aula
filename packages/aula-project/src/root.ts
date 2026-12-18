@@ -15,7 +15,9 @@ import type { FsCapability } from "aula-voice/node";
 
 import {
   type AssetsCapability,
+  type Either,
   engineCall,
+  type EngineClient,
   getEngineMemoized,
   Problems,
   type RunStorageCapability,
@@ -23,12 +25,9 @@ import {
 import { attempt } from "./pool.ts";
 
 /** Resolves a package specifier of a `theme` field (#1444) like an import from `folder` (the
- * folder of `aula.json`): the absolute path of its module, or undefined when it does not
+ * folder of `aula.json`): the absolute path of its module, or a `Left` with why it does not
  * resolve. The host of Node gives one (`./node`); a test gives a plain fake. */
-export type ResolveSpecifier = (
-  folder: string,
-  specifier: string,
-) => string | undefined | Promise<string | undefined | null> | null;
+export type ResolveSpecifier = (folder: string, specifier: string) => Promise<Either<string, string>>;
 
 /** The `aula.json` that governs a folder: the file, its folder (the declared root), and the
  * entry and theme modules it declares (absolute paths, with the paths as written). */
@@ -63,6 +62,23 @@ export interface DeclaredRoot {
 /** What the capabilities of a read of `aula.json` have: the files, and the engine of the run. */
 type RootCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
 
+/** The `bad-entry` diagnostic of a `theme` specifier (#1444) that no resolver resolves from the
+ * folder of its `aula.json`: the specifier as written is named, never a resolved path; `reason`
+ * is why the resolver did not resolve it. */
+function unresolvedTheme(
+  engine: EngineClient,
+  shown: string,
+  folderShown: string,
+  specifier: string,
+  reason?: string | null | undefined,
+): Problems {
+  const diagnostic = engine.site.unresolvedTheme(shown, folderShown, specifier);
+  if (reason == null || reason === "") return new Problems([diagnostic]);
+  const hint = diagnostic.hint;
+  const hintWithReason = hint == null || hint === "" ? reason : `${reason}; ${hint}`;
+  return new Problems([{ ...diagnostic, hint: hintWithReason }]);
+}
+
 /** The root that the `aula.json` of `folder` (absolute) declares, or null when the folder has
  * none. `root` is the working directory: the paths of its errors are named from it. Throws
  * `bad-aula-json` for a malformed file and `bad-entry` for a `theme` specifier that
@@ -90,16 +106,13 @@ export async function declaredRoot(
     theme = path.resolve(dir, themeWritten);
   } else {
     // A resolver that fails resolves nothing: the specifier is named, not its failure.
-    let resolved: string | undefined | null;
-    if (resolveSpecifier != null) {
-      const tried = await attempt(Promise.resolve().then(() => resolveSpecifier(dir, themeSpecifier)));
-      if (tried._tag === "Right") resolved = tried.right;
+    const folderShown = path.relative(root, dir) || ".";
+    if (resolveSpecifier == null) throw unresolvedTheme(engine, shown, folderShown, themeSpecifier);
+    const resolved = await resolveSpecifier(dir, themeSpecifier);
+    if (resolved._tag === "Left") {
+      throw unresolvedTheme(engine, shown, folderShown, themeSpecifier, resolved.left);
     }
-    if (resolved == null) {
-      const diagnostic = engine.site.unresolvedTheme(shown, path.relative(root, dir) || ".", themeSpecifier);
-      throw new Problems([diagnostic]);
-    }
-    theme = path.isAbsolute(resolved) ? resolved : path.resolve(dir, resolved);
+    theme = path.isAbsolute(resolved.right) ? resolved.right : path.resolve(dir, resolved.right);
   }
   let bundle: { voices: "all" | string[] } | undefined;
   if (bundleVoices == null) bundle = undefined;

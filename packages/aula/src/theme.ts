@@ -7,6 +7,7 @@ import {
   isAsset,
   notAsset,
   type Color,
+  type Diagnostic,
   type Lexicon,
   catalogVoice,
   DEFAULT_VOICE,
@@ -15,6 +16,7 @@ import {
   AulaError,
   fault,
   PAGE_TOKENS,
+  runUserCode,
 } from "aula-engine";
 import { card } from "./card.ts";
 import { type Card, type Notice, noticeText, type Weight, weightNumber } from "./engine.ts";
@@ -547,6 +549,18 @@ export function checkThemePart(name: string, part: unknown, call: Error, field: 
       check(`${name}: ${field}.${group}.${fieldName}`, value, call);
     }
   }
+}
+
+/** The problems of `part` (from JavaScript with no types) as a part of a theme, as diagnostics:
+ * empty when `part` is a valid part (or absent). `name` and `field` name the part in the
+ * messages, as `checkThemePart`. */
+export function themePartProblems(name: string, part: unknown, field: string): Diagnostic[] {
+  const checked = runUserCode(() => {
+    checkThemePart(name, part, new Error(`${name}: ${field}`), field);
+  });
+  if (checked._tag === "Right") return [];
+  if (checked.left instanceof AulaError) return [checked.left.diagnostic];
+  throw checked.left;
 }
 
 /** The face of a font file: family, weight and style. */

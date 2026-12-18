@@ -271,6 +271,7 @@ export default defineConfig({
           "packages/aula-engine/src/engine-errors.ts",
           "packages/aula-player/src/splash/markup.ts",
           "packages/aula-voice/src/node.ts",
+          "packages/aula-project/src/node.ts",
           "packages/aula-project/src/pool.ts",
           "packages/aula-project/src/update.ts",
           "packages/web-tests/pool-harness/tasks.ts",

@@ -42,7 +42,7 @@ export type {
 } from "./pool.ts";
 export { readyEnd, readyParts } from "./ready.ts";
 export type { ReadyChapter, Span } from "./ready.ts";
-export { DroppedCue, NOT_LISTED_CODE, localVideos, videoBuild } from "./videos.ts";
+export { NOT_LISTED_CODE, localVideos, videoBuild } from "./videos.ts";
 export type { ListedWorkspace } from "./videos.ts";
 export { fileReader, wordsReady } from "./built-workspace.ts";
 export type { ModulesCapability, StageCapability, WorkspaceCapability, WorkspaceFiles } from "./built-workspace.ts";
