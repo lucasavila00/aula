@@ -6,12 +6,12 @@
 // pace. This module has the raw files of each release and the clock of a cue. The weight file of
 // each language is pinned in the registry of the engine (`LanguageInfo.aulaVoice` of the catalog).
 
-import type { KeptClock, KeptTiming as GeneratedKeptTiming, NoSpeech } from "aula-engine";
+import type { KeptClock, KeptTiming as GeneratedTiming, NoSpeech } from "aula-engine";
 
 /** The clock of one cue with no audio, as the engine keeps it (`KeptClock`). */
 export type Timing = KeptClock;
 /** The clock of one cue, or `no-speech` when it has no phonemes or no spoken sound. */
-export type KeptTiming = GeneratedKeptTiming;
+export type SpeechTiming = GeneratedTiming;
 /** Why the engine has no speech for a cue: no phonemes, or phonemes with no sound. */
 export type NoSpokenKind = NoSpeech;
 

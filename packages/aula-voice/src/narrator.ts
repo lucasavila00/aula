@@ -14,7 +14,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 
-import type { KeptTiming, Timing } from "./aula-voice.ts";
+import type { SpeechTiming, Timing } from "./aula-voice.ts";
 import { getAulaVoiceNarratorMemoized } from "./speech-narrator.ts";
 import { getPhononNarratorMemoized, type PhononCapability } from "./phonon.ts";
 
@@ -71,13 +71,13 @@ export interface Narrator {
   time(words: readonly string[], text: TextCue): Promise<Timing>;
   /** Like `time`, as a kept timing: `no-speech` when the cue has no phonemes or no spoken sound.
    * `aula check` branches on this so it can report `cue-no-spoken` without a catch. */
-  tryTime(words: readonly string[], text: TextCue): Promise<KeptTiming>;
+  tryTime(words: readonly string[], text: TextCue): Promise<SpeechTiming>;
   /** Like `tryTime`, on the predicted clock (#1362): the word times and the length of `words` from
    * aula-voice's duration predictor alone, with no sound and with no other voice (a Phonon
    * narrator gives the clock of its reference, aula-voice). `aula check`, `aula timeline` and
    * `aula preview` time every cue with it, whatever the voice of the run (#1384). Its clock has
    * the G2P of the cue for the notes of `aula check` (`Timing.cue`). */
-  predict(words: readonly string[], text: TextCue): Promise<KeptTiming>;
+  predict(words: readonly string[], text: TextCue): Promise<SpeechTiming>;
 }
 
 /** A file of a voice that could not be had: its URL, the HTTP status (null when the answer came
