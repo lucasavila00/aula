@@ -99,7 +99,7 @@ test("on a phone, the rows of the landing page have no arrow: they move with the
   await fakeNarrator(page, idleNarrators, 0);
   await page.goto("/");
   const layouts = page.locator(".series-row").filter({ has: page.getByRole("heading", { name: "Layouts and clips" }) });
-  await expect(layouts.locator(".card")).toHaveCount(7);
+  await expect(layouts.locator(".card")).toHaveCount(8);
   // The row has more cards than fit, and scrolls sideways.
   expect(await layouts.locator(".cards").evaluate((cards) => cards.scrollWidth > cards.clientWidth)).toBe(true);
   const rows = await page.locator(".landing .series-row").count();
