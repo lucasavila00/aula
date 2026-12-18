@@ -1,5 +1,5 @@
 // The one narrator path of every voice (#1009): a voice gives only the speech of a cue (the
-// engine paces it), its check for `aula check` (`tryTime`) and its
+// engine paces it), the clock of its sound as a value with `no-speech` (`tryTime`) and its
 // predicted clock (`predict`, #1362: the duration predictor alone, with no speech). The clock of a
 // cue (`time`) is read from its speech, so a cue costs the same for its clock and for its speech:
 // the narrator keeps its last speeches, and the speech after the clock of a cue is not made again.
@@ -45,9 +45,9 @@ function throwNoSpoken(kind: NoSpokenKind, text: string): never {
 }
 
 /** The narrator of the voice whose speech is `make`, with its last `KEPT` speeches kept by the
- * words and the text of their cue, the check `tryTime` (the clock of the kept speech) and the
- * predicted clock `predict` of the voice. `make` gives a `Left` for a cue with no phonemes or no
- * spoken sound: `tryTime` returns its `no-speech`, and `speak` / `time` throw it. */
+ * words and the text of their cue, its sound clock as a value (`tryTime`) and the predicted clock
+ * `predict` of the voice. `make` gives a `Left` for a cue with no phonemes or no spoken sound:
+ * `tryTime` returns its `no-speech`, and `speak` / `time` throw it. */
 export function speechNarrator(
   make: (words: readonly string[], text: TextCue) => Promise<Either<NoSpokenKind, Speech>>,
   predict: Narrator["predict"],

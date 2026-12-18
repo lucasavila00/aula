@@ -9,7 +9,6 @@ import {
   type Color,
   type Diagnostic,
   type Lexicon,
-  catalogVoice,
   nonCommercial,
   VOICE_NOTICE,
   AulaError,
@@ -133,8 +132,8 @@ export interface Theme {
   /** What the narrator speaks. The same in the player and in the export. */
   narration: {
     /** The voice that narrates the video when the run gives none: one of `voices`. The voice is
-     * a setting of each run (`aula check --voice`, `aula export --voice`, the player's
-     * settings); this field is only its default. */
+     * a setting of each run (`aula export --voice`, the player's settings); this field is only
+     * its default. */
     narrator: string;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
      * the chapter: 0 or more. The pause is longer only when the narration waits for a move. */
@@ -367,30 +366,12 @@ const notice: FieldCheck = (at, value) => {
   if (text.trim() === "" || /[\r\n]/.test(text)) fault(`${at}: the text must be one line that is not empty`, usage);
 };
 
-/** A narrator is a voice id: a theme is checked where it is written, with no run, so the id is
- * checked against the engine's catalog when the video is resolved in a run (`checkNarrator`). */
+/** A narrator is a voice id: a theme is checked where it is written, with no run. The
+ * recommendation is data of the video; `aula check` checks it against the catalog and the
+ * language of the video (`checkNarrator`). */
 const narrator: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a voice id`, 'narration: { narrator: "phonon/maeve" }');
 };
-
-/** `value`, the narrator of the theme of a library, a series or a video, is a voice of the
- * engine's catalog when the theme gives one: else `voice-unknown` at `call`, the call of `name`. */
-export function checkNarrator(name: string, value: string | null | undefined, call: Error): void {
-  if (value == null) return;
-  const { voices, defaultVoice } = runEngine().site.catalog();
-  if (voices.some((voice) => voice.id === value)) return;
-  throw new AulaError(
-    {
-      severity: "error",
-      code: "voice-unknown",
-      message: `${name}: theme.narration.narrator: ${JSON.stringify(value)} is not a voice of aula`,
-      hint: `give one of the voices: ${voices.map((v) => JSON.stringify(v.id)).join(", ")}; or leave it out for "${defaultVoice}"`,
-      stack: [],
-      related: [],
-    },
-    call,
-  );
-}
 
 /** The tracks, for a hint: `"minor-94", "major-107", "major-125"`. */
 const trackList = TRACKS.map((t) => JSON.stringify(t)).join(", ");
@@ -637,7 +618,10 @@ export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | Th
  * `resolveVideos` calls it, on every complete theme, so no theme part, `false` included, and no
  * `--notice` removes or moves it. */
 export function withVoiceNotice(complete: Theme): Theme {
-  if (!nonCommercial(catalogVoice(runEngine().site.catalog(), complete.narration.narrator))) return complete;
+  const voice = runEngine()
+    .site.catalog()
+    .voices.find((each) => each.id === complete.narration.narrator);
+  if (voice == null || !nonCommercial(voice)) return complete;
   const own = noticeText(complete.picture.notice);
   const text = own == null ? VOICE_NOTICE : `${VOICE_NOTICE} · ${own}`;
   return { ...complete, picture: { ...complete.picture, notice: text } };

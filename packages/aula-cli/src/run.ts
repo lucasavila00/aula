@@ -30,7 +30,8 @@ export function rootOf(cwd: string, args: Args): string {
 }
 
 /** The voice of the run (`--voice <voice>`), when the command line gives one. The engine checks
- * it (`run-voice`). With none, the run speaks the narrator of the project's theme. */
+ * it (`run-voice`). With none, the run speaks the narrator of the project's theme; `aula check`
+ * checks that recommendation, not this option. */
 export function voiceOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
   const value = values.get("--voice");
   return value == null ? undefined : String(value);

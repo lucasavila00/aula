@@ -99,6 +99,8 @@
         "test/fixtures/embed-items/index.ts",
         // The draft fixture: check-series.test.ts checks the folder by its path.
         "test/fixtures/draft/index.ts",
+        // The voice-language fixture: check-series.test.ts checks the folder by its path.
+        "test/fixtures/voice-language/index.ts",
         // The theme modules that the aula.json of a fixture root names.
         "test/fixtures/**/root-theme.ts"
       ],

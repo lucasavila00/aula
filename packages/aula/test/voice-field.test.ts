@@ -1,13 +1,15 @@
 // The narrator of the theme (#934, #1157): the voice of a run that gives none. One of the voices
 // of the engine's catalog, and "aula/aula" when no part gives it. A theme with another id is
-// written with no run (at import); the run rejects it with `voice-unknown` at the AulaVideo call
-// when it resolves the video.
+// written with no run (at import); the recommendation is data of the video, and `aula check`
+// reports it with `voice-unknown` at the AulaVideo call.
+import path from "node:path";
+
 import { expect, test } from "vitest";
 
-import { AulaError, catalogVoice, diagnosticOf, getCatalogMemoized, runUserCode, stackFrames } from "aula-engine";
+import { catalogVoice, getCatalogMemoized, stackFrames } from "aula-engine";
 import { AulaVideo } from "../src/video.ts";
 import { AulaThumbnail } from "../src/thumbnail.ts";
-import { m, resolveVideo, videoRun } from "../src/index.ts";
+import { checkNarrator, m, resolveVideo, videoRun } from "../src/index.ts";
 import { say } from "../src/engine.ts";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
@@ -83,31 +85,55 @@ test("a theme part with any narrator is written with no run, as a module does at
   expect(m.mergeTheme(m.theme, { narration: { narrator: "nope" } }).narration.narrator).toBe("nope");
 });
 
-test("a voice that is not in the list is voice-unknown at the AulaVideo call, when the run resolves it", async () => {
+test("a voice that is not in the list stays the recommendation of the video, for aula check to report", async () => {
   await using opened = await videoRun(await nodeEngine());
-  const nopeLine = stackFrames(new Error("the line of nope"))[0]?.line ?? 0;
-  const run = runUserCode(() =>
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "nope",
-      title: say`Nope`,
-      music: false,
-      chapters: [],
-      theme: { narration: { narrator: "nope" } },
-    }),
-  );
-  if (run._tag === "Left") throw new Error("the AulaVideo call of nope throws");
-  const video = run.right;
-  const resolved = runUserCode(() => resolveVideo(video, EN));
-  const thrown = resolved._tag === "Left" ? resolved.left : undefined;
-  expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(thrown, "", {
-    frames: (made: Error) => stackFrames(made),
-    name: (file) => file,
-    exists: () => true,
+  const video = AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id: "nope",
+    title: say`Nope`,
+    music: false,
+    chapters: [],
+    theme: { narration: { narrator: "nope" } },
   });
-  expect(diagnostic.code).toBe("voice-unknown");
-  expect(diagnostic.message).toContain('"nope"');
-  expect(diagnostic.hint).toContain('"aula/aula"');
-  expect(diagnostic.location?.line).toBe(nopeLine + 2);
+  const resolved = resolveVideo(video, EN);
+  expect(resolved.recommended).toBe("nope");
+  expect(resolved.theme.narration.narrator).toBe("nope");
+});
+
+const makeNarratorVideo = (narrator: string): AulaVideo =>
+  AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id: "narrator",
+    title: say`Narrator`,
+    music: false,
+    chapters: [],
+    theme: { narration: { narrator } },
+  });
+
+test("checkNarrator reports voice-unknown and voice-language at the AulaVideo call", async () => {
+  await using run = await videoRun(await nodeEngine());
+  const host = {
+    frames: (made: Error) => stackFrames(made),
+    name: (file: string) => path.basename(file),
+    exists: () => true,
+  };
+  const unknown = checkNarrator(await resolvedVideo(makeNarratorVideo("nope")), { host });
+  expect(unknown).toEqual([
+    expect.objectContaining({
+      code: "voice-unknown",
+      message: 'AulaVideo: theme.narration.narrator: "nope" is not a voice of aula',
+      hint: expect.stringContaining('"aula/aula"'),
+      location: { file: "voice-field.test.ts", line: expect.any(Number), col: expect.any(Number) },
+    }),
+  ]);
+  const wrong = checkNarrator(await resolvedVideo(makeNarratorVideo("phonon/debora")), { host });
+  expect(wrong).toEqual([
+    expect.objectContaining({
+      code: "voice-language",
+      message: 'AulaVideo: theme.narration.narrator: "phonon/debora" cannot speak a en video',
+      hint: expect.stringContaining('"phonon/maeve"'),
+      location: { file: "voice-field.test.ts", line: expect.any(Number), col: expect.any(Number) },
+    }),
+  ]);
+  expect(checkNarrator(await resolvedVideo(makeNarratorVideo("aula/aula")), { host })).toEqual([]);
 });

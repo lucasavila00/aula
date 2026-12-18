@@ -62,6 +62,7 @@ export {
   checkChapter,
   checkFonts,
   checkLexicon,
+  checkNarrator,
   checkTitle,
   readChapter,
   renderChapter,
