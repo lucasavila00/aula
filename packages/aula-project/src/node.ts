@@ -49,7 +49,6 @@ import { type BundleOutput, ENTRY_HINT, exportTarget, type ImportMap, linkBundle
 import { Parsers } from "./parsers.ts";
 import type { FsCapability } from "aula-voice/node";
 
-import { attempt } from "./pool.ts";
 import { type LoadFile, themePartOf } from "./workspace.ts";
 import {
   declaredRoot as coreDeclaredRoot,
@@ -150,15 +149,35 @@ function exportsFallback(
   }
 }
 
+/** The `code` of an error that Node threw (`catch` binds `unknown`), or undefined when it has
+ * none. */
+const errorCode = (error: unknown): unknown =>
+  typeof error === "object" && error != null ? Reflect.get(error, "code") : undefined;
+
+/** The message of an error, or the text of anything else that was thrown. */
+const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
 /** The resolver of a `theme` specifier (#1444) of the host of Node: Node resolution anchored
  * at the folder of `aula.json` (`createRequire` of that file, its `exports` field included),
- * with the bundler's `exports` reading as the fallback for an import-only `exports`. */
+ * with the bundler's `exports` reading as the fallback for an import-only `exports` (which
+ * `require.resolve` refuses with `ERR_PACKAGE_PATH_NOT_EXPORTED`). */
 function nodeResolveSpecifier(capabilities: Capabilities<FsCapability>): ResolveSpecifier {
   return async (folder, specifier) => {
-    const required = await attempt(
-      Promise.resolve().then(() => createRequire(path.join(folder, "aula.json")).resolve(specifier)),
-    );
-    return required._tag === "Right" ? required.right : exportsFallback(capabilities, folder, specifier);
+    try {
+      return { _tag: "Right", right: createRequire(path.join(folder, "aula.json")).resolve(specifier) };
+    } catch (error) {
+      if (errorCode(error) !== "ERR_PACKAGE_PATH_NOT_EXPORTED") {
+        return { _tag: "Left", left: errorMessage(error) };
+      }
+      try {
+        const fallback = exportsFallback(capabilities, folder, specifier);
+        return fallback == null
+          ? { _tag: "Left", left: errorMessage(error) }
+          : { _tag: "Right", right: fallback };
+      } catch (fallbackError) {
+        return { _tag: "Left", left: errorMessage(fallbackError) };
+      }
+    }
   };
 }
 
@@ -328,7 +347,7 @@ export async function loadEntry(
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
   const themeLoaded = await importUserModule(() => load(pathToFileURL(declared.theme).href));
   if (themeLoaded._tag === "Left") throw themeLoaded.left;
-  const part = await themePartOf(
+  const part = themePartOf(
     {
       file: shown(declared.file),
       written: declared.themeWritten,
@@ -336,8 +355,9 @@ export async function loadEntry(
     },
     propertyOf(themeLoaded.right, "default"),
   );
+  if (part._tag === "Left") throw new Problems(part.left);
   const { language, warningsAreErrors } = declared;
-  return { entry: exported, file, rootTheme: part, language, warningsAreErrors };
+  return { entry: exported, file, rootTheme: part.right, language, warningsAreErrors };
 }
 
 /** Imports the entry module of `folder` (`loadEntry`) and resolves one of its videos for the

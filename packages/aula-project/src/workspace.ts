@@ -27,7 +27,6 @@ import {
   narrationScript,
   paragraphTexts,
   type ScriptCue,
-  Problems,
   type TexCapability,
   textEngine,
   getCatalogMemoized,
@@ -250,33 +249,28 @@ export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
 }
 
 /** The theme part of a theme module's default export (#1433), validated as a part of a theme.
- * Throws `bad-entry`, naming the `aula.json` that declares it (`source.file`, display path),
- * when the export is not a theme part. `source.module` is where the error points. */
-export async function themePartOf(
+ * A Left is the `bad-entry` diagnostics, naming the `aula.json` that declares it (`source.file`,
+ * display path), when the export is not a theme part. `source.module` is where the error points. */
+export function themePartOf(
   source: { file: string; written: string; module: string },
   exported: unknown,
-): Promise<Engine.ThemePart> {
-  const checked = await attempt(
-    Promise.resolve().then(() => {
-      if (exported == null) throw new Error("the theme must be an object of groups");
-      Engine.checkThemePart(source.file, exported, new Error("aula.json theme"), "theme");
-    }),
-  );
-  if (checked._tag === "Left") {
-    const prefix = `${source.file}: `;
-    const detail = checked.left.message.startsWith(prefix)
-      ? checked.left.message.slice(prefix.length)
-      : checked.left.message;
-    throw new Problems([
-      error(`${source.file} declares theme "${source.written}": ${detail}`, {
-        code: "bad-entry",
-        location: { file: source.module, line: 1, col: 0 },
-      }),
-    ]);
+): Either<Diagnostic[], Engine.ThemePart> {
+  const diagnostic = (detail: string): Diagnostic =>
+    error(`${source.file} declares theme "${source.written}": ${detail}`, {
+      code: "bad-entry",
+      location: { file: source.module, line: 1, col: 0 },
+    });
+  if (exported == null) {
+    return { _tag: "Left", left: [diagnostic("the theme must be an object of groups")] };
   }
+  const prefix = `${source.file}: `;
+  const problems = Engine.themePartProblems(source.file, exported, "theme").map((problem) =>
+    diagnostic(problem.message.startsWith(prefix) ? problem.message.slice(prefix.length) : problem.message),
+  );
+  if (problems.length > 0) return { _tag: "Left", left: problems };
   // `checkThemePart` has validated the export as a theme part above.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated by checkThemePart
-  return exported as Engine.ThemePart;
+  return { _tag: "Right", right: exported as Engine.ThemePart };
 }
 
 /** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
@@ -328,18 +322,11 @@ export async function entryVideos(
   }
   // The theme part and the language of the root's aula.json (#1433, #1429), as `loadEntry`
   // gives them for a folder load.
-  const part = await attempt(
-    themePartOf(
-      { file: declared.file, written: declared.themeWritten, module: declared.themePath },
-      propertyOf(loaded.right.exports, "__aulaTheme"),
-    ),
+  const part = themePartOf(
+    { file: declared.file, written: declared.themeWritten, module: declared.themePath },
+    propertyOf(loaded.right.exports, "__aulaTheme"),
   );
-  if (part._tag === "Left") {
-    return {
-      _tag: "Left",
-      left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(engine, part.left, at, host)],
-    };
-  }
+  if (part._tag === "Left") return { _tag: "Left", left: part.left };
   const { language, warningsAreErrors } = declared;
   const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice: undefined };
   await using run = await Engine.videoRun(capabilities);

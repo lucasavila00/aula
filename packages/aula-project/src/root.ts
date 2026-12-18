@@ -15,6 +15,7 @@ import type { FsCapability } from "aula-voice/node";
 
 import {
   type AssetsCapability,
+  type Either,
   error,
   getCatalogMemoized,
   Problems,
@@ -27,12 +28,9 @@ import { attempt } from "./pool.ts";
 import { isThemeSpecifier } from "./workspace.ts";
 
 /** Resolves a package specifier of a `theme` field (#1444) like an import from `folder` (the
- * folder of `aula.json`): the absolute path of its module, or undefined when it does not
+ * folder of `aula.json`): the absolute path of its module, or a `Left` with why it does not
  * resolve. The host of Node gives one (`./node`); a test gives a plain fake. */
-export type ResolveSpecifier = (
-  folder: string,
-  specifier: string,
-) => string | undefined | Promise<string | undefined | null> | null;
+export type ResolveSpecifier = (folder: string, specifier: string) => Promise<Either<string, string>>;
 
 /** The `aula.json` that governs a folder: the file, its folder (the declared root), and the
  * entry and theme modules it declares (absolute paths, with the paths as written). */
@@ -86,13 +84,20 @@ function badAULAJson(shown: string, reason: string, catalog: NarrationCatalog): 
 }
 
 /** The `bad-entry` error of a `theme` specifier (#1444) that no resolver resolves from the
- * folder of its `aula.json`: the specifier as written is named, never a resolved path. */
-function unresolvedTheme(shown: string, folderShown: string, specifier: string): Problems {
+ * folder of its `aula.json`: the specifier as written is named, never a resolved path; `reason`
+ * is why the resolver did not resolve it. */
+function unresolvedTheme(
+  shown: string,
+  folderShown: string,
+  specifier: string,
+  reason?: string | null | undefined,
+): Problems {
+  const hint = `install the package that provides the theme, or fix the theme field of aula.json`;
   return new Problems([
     error(`${shown} declares theme "${specifier}", but it cannot be resolved from ${folderShown}`, {
       code: "bad-entry",
       location: { file: shown, line: 1, col: 0 },
-      hint: `install the package that provides the theme, or fix the theme field of aula.json`,
+      hint: reason == null || reason === "" ? hint : `${reason}; ${hint}`,
     }),
   ]);
 }
@@ -135,15 +140,14 @@ async function declared(
     theme = path.resolve(folder, themeWritten);
   } else {
     // A resolver that fails resolves nothing: the specifier is named, not its failure.
-    let resolved: string | undefined | null;
-    if (resolveSpecifier != null) {
-      const tried = await attempt(Promise.resolve().then(() => resolveSpecifier(folder, themeSpecifier)));
-      if (tried._tag === "Right") resolved = tried.right;
-    }
-    if (resolved == null) {
+    if (resolveSpecifier == null) {
       throw unresolvedTheme(shown, path.relative(root, folder) || ".", themeSpecifier);
     }
-    theme = path.isAbsolute(resolved) ? resolved : path.resolve(folder, resolved);
+    const resolved = await resolveSpecifier(folder, themeSpecifier);
+    if (resolved._tag === "Left") {
+      throw unresolvedTheme(shown, path.relative(root, folder) || ".", themeSpecifier, resolved.left);
+    }
+    theme = path.isAbsolute(resolved.right) ? resolved.right : path.resolve(folder, resolved.right);
   }
   return {
     folder,
