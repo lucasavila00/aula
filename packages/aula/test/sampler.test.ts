@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
-import { OP, getSamplerMemoized, type FrameCommands, type SceneSampler, memoryStorage } from "aula-engine";
+import { OP, OP_WORDS, getSamplerMemoized, type FrameCommands, type SceneSampler, memoryStorage } from "aula-engine";
 import { nodeEngine } from "../src/node.ts";
 
 /** The root bag of a test. */
@@ -42,7 +42,7 @@ function fills(frame: FrameCommands): Fill[] {
   let i = frame.commands;
   while (i < frame.commands + frame.length) {
     const op = words[i];
-    if (op === OP.CLEAR) i += 4;
+    if (op === OP.CLEAR) i += OP_WORDS.CLEAR;
     else if (op === OP.FILL || op === OP.STROKE) {
       const id = words[i + 1] ?? 0;
       const transform = [0, 1, 2, 3, 4, 5].map((k) => floats[i + 3 + k] ?? 0);
@@ -59,8 +59,8 @@ function fills(frame: FrameCommands): Fill[] {
         bounds = { lo, hi };
       }
       out.push({ id, rgb: [floats[i + 9] ?? 0, floats[i + 10] ?? 0, floats[i + 11] ?? 0], transform, bounds });
-      i += op === OP.FILL ? 13 : 15;
-    } else if (op === OP.PICTURE) i += 9;
+      i += op === OP.FILL ? OP_WORDS.FILL : OP_WORDS.STROKE;
+    } else if (op === OP.PICTURE) i += OP_WORDS.PICTURE;
     else throw new Error(`unknown op ${String(op)}`);
   }
   return out;

@@ -7,6 +7,7 @@
 // of `theme.page` and its component in the app.
 
 import type { Theme } from "@beff/aula";
+import * as engineConstants from "aula-engine";
 
 import type { Video } from "./video-types.ts";
 
@@ -59,7 +60,7 @@ export const viewsOf = (page: Theme["page"]): ViewName[] =>
 /** The attribute of the root element of a page that plays a video: the player, the article and
  * the slides of a video, and the root of a site whose root is a video. `aula site` writes it, and
  * the script in the head of the page starts the download of the voice only on such a page. */
-export const VIDEO_PAGE_MARK = "data-aula-video";
+export const { VIDEO_PAGE_MARK } = engineConstants;
 
 /** The title of the page of the view `view` of a video on the site with the title `site`, which
  * the app sets as it moves: the player has the title of its video (the site's title for the
