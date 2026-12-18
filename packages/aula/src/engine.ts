@@ -10,6 +10,7 @@ import { engine, runEngine, runTex, seededRandom } from "./run-engine.ts";
 import {
   AulaError,
   fault,
+  parseJson,
   type Asset,
   type AssetUse,
   isAsset,
@@ -4914,7 +4915,9 @@ export function drawScene(draw: (s: Scene) => void, slot: ChapterSlot): SceneRun
   const handle = engine().Chapter.scene();
   draw(Scene.of(handle, slot));
   handle.finish();
+  const trace = parseJson(handle.trace());
+  if (trace._tag === "Left") throw trace.left;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run: the handle is this scene's, made above, and no caller can give a trace
-  const leaves = JSON.parse(handle.trace()) as Leaf[][];
+  const leaves = trace.right as Leaf[][];
   return { scene: handle.sceneBytes(), frames: handle.timeline().frames, trace: leaves };
 }

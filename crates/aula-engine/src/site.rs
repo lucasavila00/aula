@@ -5,8 +5,8 @@ use crate::Component;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    AulaJson as WitAulaJson, BundleFile, BundlePaths, BundledVoices as WitBundledVoices, CodeFile,
-    CopyFile, FileRoot, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
+    AulaJsonFields as WitAulaJsonFields, BundleFile, BundlePaths, BundledVoices as WitBundledVoices,
+    CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
     ModuleKind as WitModuleKind, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, Provider,
     SeriesPaths, SiteContent, SiteFile, SiteFilesOptions, SiteOptions, SiteVideo, VideoPaths, Voice,
     VoicePins,
@@ -188,10 +188,10 @@ impl Guest for Component {
         aula_site::isolation_headers()
     }
 
-    fn aula_json(shown: String, text: Option<String>) -> Result<WitAulaJson, Diagnostic> {
+    fn aula_json(shown: String, text: Option<String>) -> Result<WitAulaJsonFields, Diagnostic> {
         let parsed = aula_site::aula_json::read(&shown, text.as_deref())
             .map_err(|error| crate::convert::diagnostic(&error))?;
-        Ok(WitAulaJson {
+        Ok(WitAulaJsonFields {
             entry: parsed.entry,
             theme: parsed.theme,
             theme_is_package: parsed.theme_is_package,

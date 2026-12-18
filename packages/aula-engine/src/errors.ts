@@ -66,6 +66,17 @@ export async function inStep<T>(name: string, run: () => T | Promise<T>): Promis
   }
 }
 
+/** `text` as JSON, or `Left` with the `SyntaxError` of bad JSON: `JSON.parse` reports bad JSON
+ * only by a throw, and this is its one adapter. Any other error goes up. */
+export function parseJson(text: string): Either<SyntaxError, unknown> {
+  try {
+    return { _tag: "Right", right: JSON.parse(text) };
+  } catch (error: unknown) {
+    if (error instanceof SyntaxError) return { _tag: "Left", left: error };
+    throw error;
+  }
+}
+
 /** `running` as an Either, at once: `Left` with its error. For work that starts before the caller
  * knows if it needs the result (the clock of the cues during the order pass): the failure
  * has a handler from the start, so a result that the caller drops is never an unhandled

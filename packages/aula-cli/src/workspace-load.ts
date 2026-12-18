@@ -1,6 +1,6 @@
 // Load the videos of a workspace the same way `aula site` and `aula web` do: from an already-built
-// `WorkspaceBundle` of the entry module that its `aula.json` names, with
-// `@beff/aula-method` stubbed so chapter checks never run.
+// `WorkspaceBundle` of the entry module that its `aula.json` names, with the real method and no
+// rules so chapter checks never run.
 // The host reads the files of the folder, so the text of a chapter reads as in `aula check` (the
 // article of a video, #1261, and the first paragraph of its page).
 // One resolver turns a root folder into the list of videos; draft filtering is shared.
@@ -55,61 +55,6 @@ import { getBundlerMemoized, nodeTree } from "./bundler.ts";
 
 import { tempFolder } from "./temp.ts";
 
-/** The rules that `@beff/aula-method` exports, by name (`packages/dev-scripts/test/method-stub.test.ts`
- * keeps the list equal to the package's).
- * @public */
-export const METHOD_RULES: readonly string[] = [
-  "captionOverlap",
-  "embedNoSentence",
-  "fastChapter",
-  "heldPictureSays",
-  "heldPictureSpeech",
-  "layoutArrow",
-  "layoutBrief",
-  "layoutContrast",
-  "layoutFrame",
-  "layoutGlyph",
-  "layoutOverlap",
-  "layoutShape",
-  "layoutTiny",
-  "longParagraph",
-  "methodMissingSource",
-  "methodNoMechanism",
-  "musicSameBed",
-  "musicSameSeed",
-  "narrationWaits",
-  "noMetaphor",
-  "noticeOverlap",
-  "paragraphNoMove",
-  "pictureTooLarge",
-  "sharedObjectPlay",
-  "slowMove",
-  "sparsePictures",
-  "textBrief",
-];
-
-/** Stub for `@beff/aula-method`, with the engine at the URL `aula`: its `paragraph` is a core
- * paragraph with no notes, each rule is a rule with no hook (`rules` is empty, and `method()`
- * gives an empty part, so the core theme gives the values), so the text of a chapter reads and
- * no rule runs. Keeping it external avoids importing the userspace `@beff/aula-method` package
- * from the CLI.
- * The stub keeps the method's lead (0.1 s, `LEAD` in `@beff/aula-method`): the clocks computed
- * here (the timeline, the article still frames) must be the clocks of the player and of the
- * article script, which run the real method paragraph — without the lead, every move of a method
- * paragraph would start here on its word and in the browser 0.1 s before it, and a still frame
- * computed here as the last frame before the next move would land inside that move there. */
-const methodStub = (aula: string): string =>
-  [
-    `import { paragraph as coreParagraph } from ${JSON.stringify(aula)};`,
-    "export const paragraph = () => () => coreParagraph({}, { lead: 0.1 });",
-    "export const rules = [];",
-    "export const method = () => ({});",
-    ...METHOD_RULES.map(
-      (name) => `export const ${name} = { id: ${JSON.stringify(name)}, options: {}, create: () => ({}) };`,
-    ),
-    "",
-  ].join("\n");
-
 /** The videos of `root` as `aula site` and `aula web` load them: the bundle of its entry module,
  * the bundle's files written to a scratch folder and imported. */
 interface BuiltRoot {
@@ -137,13 +82,15 @@ async function withWorkspace<T>(
   await using scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
   // The videos of this bundle: they close with it.
   await using lazies = Lazy.scope();
-  // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
-  // fall back to resolving the workspace package when running from sources.
-  const bundledAula = path.join(path.dirname(fileURLToPath(import.meta.url)), "aula.js");
-  const aula = existsSync(bundledAula) ? pathToFileURL(bundledAula).href : import.meta.resolve("@beff/aula");
-  const method = path.join(scratch.path, "aula-method.mjs");
-  await capabilities.fs.writeFile(method, methodStub(aula));
-  const player: ImportMap = { "@beff/aula": aula, "@beff/aula-method": pathToFileURL(method).href };
+  // Prefer the CLI's bundled public entries (published CLI has no `@beff/aula` dependency);
+  // fall back to the workspace packages when running from sources.
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const built = existsSync(path.join(here, "aula.js"));
+  const aula = built ? pathToFileURL(path.join(here, "aula.js")).href : import.meta.resolve("@beff/aula");
+  const method = built
+    ? pathToFileURL(path.join(here, "aula-method.js")).href
+    : new URL("../../aula-method/src/index.ts", import.meta.url).href;
+  const player: ImportMap = { "@beff/aula": aula, "@beff/aula-method": method };
   // The files of the bundle, each with the URLs of the provided packages. Their frames map back to
   // the files of the tree through their source maps, as in the app.
   const modules = await writtenBundle(

@@ -2,6 +2,7 @@
 // for the tests: the names of the tensors and the header of a file with all tensors "f32". It does
 // not depend on an engine.
 
+import { parseJson } from "aula-engine";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
 
 /** The header of a weight file. Each tensor is [name, shape, dtype]. */
@@ -110,8 +111,9 @@ export function readHeader(file: ArrayBuffer): { header: Header; data: number } 
   const bytes = new Uint8Array(file);
   if (new TextDecoder().decode(bytes.subarray(0, 4)) !== "AVW2") throw new Error("not an engine weight file");
   const length = new DataView(file).getUint32(4, true);
-  const json: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + length)));
-  const parsed = Parsers.AvwHeader.safeParse(json);
+  const json = parseJson(new TextDecoder().decode(bytes.subarray(8, 8 + length)));
+  if (json._tag === "Left") throw json.left;
+  const parsed = Parsers.AvwHeader.safeParse(json.right);
   if (!parsed.success) {
     throw new Error(`the header of the weight file is not a header: ${describeDecodeErrors(parsed.errors)}`);
   }
