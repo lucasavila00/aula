@@ -2395,10 +2395,13 @@ interface site {
   record code-output { path: string, module: option<string>, imports: list<string>, inputs: list<string> }
   /// A module of the root and the modules that it imports with `import()`.
   record lazy-imports { module: string, imports: list<string> }
-  /// The code of the root's bundle: its entry file, each of its files, and the `import()` of each
-  /// module. The bundle of a video has the entry file, the lazy parts of the video and the files
-  /// that they import.
-  record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports> }
+  /// A package that the player provides, and the names that it exports.
+  record provided-package { name: string, exports: list<string> }
+  /// The code of the root's bundle: its entry file, each of its files, the `import()` of each
+  /// module, and the packages that the player provides. The bundle of a video has the entry file,
+  /// the lazy parts of the video, the files that they import, and a module of its own for each
+  /// provided package.
+  record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports>, provided: list<provided-package> }
   /// What a site is made with besides its videos and its page: its title, the language of its
   /// root and the splash strings in that language (by their keys in the UI strings, and
   /// `isolationError`), its base path (none: each page has its own), whether its root plays its
@@ -2428,9 +2431,9 @@ interface site {
   enum file-root { page, root }
   /// A copy of a file of the page or of the root, at `file` there.
   record copy-file { source: file-root, file: string }
-  /// A file of the code: its path in the bundle, and the folder of the page's build from its
-  /// folder (`../…/assets/<build>/`), where it imports the packages that the page provides.
-  record code-file { path: string, assets: string }
+  /// A file of the code: its path in the bundle, and the name of each package that the player
+  /// provides with the path of its module in the same bundle, for `link-bundle`.
+  record code-file { path: string, links: list<tuple<string, string>> }
   /// The manifest of a video bundle (`aula-bundle.json`) before the shell reads its files: the
   /// JSON of its fields up to `files`, and the path of each file from the folder of the bundle.
   record manifest-file { head: string, files: list<string> }

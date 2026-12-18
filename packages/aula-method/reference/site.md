@@ -102,11 +102,11 @@ The bundle of a video has these files:
 | Path | What it has |
 | --- | --- |
 | `<video>/aula-bundle.json` | The manifest: `format`, the `aula` version, the `id`, `title`, `description`, `language`, `narrator`, `music`, `views` and `chapters` of the video, the `entry` file of its code, and each file of the bundle with its `sha256` and its `bytes`. |
-| `<video>/code/` | The code of the video, and its source maps. |
+| `<video>/code/` | The code of the video, its source maps, and a module for each package that the player gives it. |
 | `<video>/media/` | The files that the code of the video imports: pictures, clips and fonts. |
 | `<video>/index.md` | The Markdown of the video, when it has the article view. |
 
-- A bundle folder plays at another path when it is next to an `assets/` folder of the same player. Its code imports the player at `../../assets/<build>/`.
+- A bundle folder has the same bytes at every URL. Its code names no path of the site: the player gives it its packages. The site list gives the URL of each bundle folder, so a bundle can be at any path or on another host. A bundle on another host needs the CORS and `Cross-Origin-Resource-Policy: cross-origin` headers.
 - The player reads only a manifest of its format and its aula version. Another format or another version is an error: make the site again with the same aula.
 - `aula web` serves the same bytes for each file of a bundle.
 

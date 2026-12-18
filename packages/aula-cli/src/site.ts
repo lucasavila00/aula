@@ -17,8 +17,9 @@
 //   the files of the voices of the site, of the tagger of the language and the stems of the music
 //   beds, from the CLI's asset cache;
 // - a file of the bundle of a video (`<video>/`): a file of the code of the `WorkspaceBundle`
-//   that the video loads (split at each `import()`, ADR 16, linked to the packages that the
-//   page's build provides by `link-bundle` of the engine) and its source map, the Markdown file
+//   that the video loads (split at each `import()`, ADR 16, linked by `link-bundle` of the engine
+//   to the module of each package that the player provides, a text file of the same bundle) and
+//   its source map, the Markdown file
 //   of the video (`videoMarkdown` of the engine), and the manifest `aula-bundle.json`, which the
 //   engine makes from the bytes of the other files of the bundle (`bundle-manifest`). The engine
 //   writes the site list (`site-<build id>.json`) and `llms.txt` as text.
@@ -33,6 +34,7 @@ import {
   type BundleFile,
   type Either,
   fault,
+  parseJson,
   type Diagnostic,
   type PageVideo,
   planned,
@@ -58,12 +60,14 @@ import {
   type LocalVideo,
 } from "aula-project";
 import { uiStrings, viewOf, viewsOf } from "aula-site";
+import { printErrors } from "@beff/client";
 
 import type { HostedFilesCapability } from "./capabilities.ts";
 import type { LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { cliVersion, PACKAGE, packageFile, sharedFiles } from "./package.ts";
+import { Parsers, type ProvidedModules } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
@@ -167,6 +171,22 @@ async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<
   );
 }
 
+/** The module of each package that the player provides (`assets/<build>/provided.json` of the
+ * page, which its build writes): the code of a video bundle imports them. */
+async function providedModules(
+  capabilities: Capabilities<FsCapability>,
+  page: ReadonlyMap<string, URL>,
+): Promise<ProvidedModules> {
+  const at =
+    [...page].find(([file]) => /^assets\/[^/]+\/provided\.json$/.test(file))?.[1] ??
+    fault("the site page has no provided.json", "run `pnpm --filter aula-player build`");
+  const json = parseJson(await capabilities.fs.readFile(at, "utf8"));
+  if (json._tag === "Left") throw json.left;
+  const parsed = Parsers.ProvidedModules.safeParse(json.right);
+  if (!parsed.success) throw new Error(`${at.href}: ${printErrors(parsed.errors)}`);
+  return parsed.data;
+}
+
 /** The splash strings of the page in `language`: the splash of its UI strings, and the message of
  * a page that is not cross-origin isolated. */
 function splashStrings(language: string): [string, string][] {
@@ -265,7 +285,7 @@ export async function siteFiles(
   const listed = list(videos, {
     language,
     splash: splashStrings(language),
-    code: siteCode(bundle.metafile, bundle.entry),
+    code: siteCode(bundle.metafile, bundle.entry, await providedModules(capabilities, page)),
     listing: listedListing,
     ...(bundled == null ? {} : { bundled }),
   });
@@ -277,14 +297,8 @@ export async function siteFiles(
     // the package.
     root: (file) => tree.diskPath(file),
     bundle: async (file) => {
-      // Each file of the bundle, linked to the provided packages of the page's build.
-      if (file.tag === "code") {
-        const { assets } = file.val;
-        return runEngine().site.linkBundle(codeOf(file.val.path).code, [
-          ["@beff/aula", `${assets}aula.js`],
-          ["@beff/aula-method", `${assets}aula-method.js`],
-        ]);
-      }
+      // Each file of the bundle, linked to the module of each provided package in its bundle.
+      if (file.tag === "code") return runEngine().site.linkBundle(codeOf(file.val.path).code, file.val.links);
       if (file.tag === "source-map") return codeOf(file.val).map;
       if (file.tag === "markdown") {
         const one = project.get(file.val) ?? fault(`no video ${file.val}`);

@@ -72,6 +72,13 @@ export interface Bundle {
   inputs: string[];
 }
 
+/** The module of a package that the player provides, in `provided.json` of the player's build
+ * (`assets/<build>/`): its file there, and the names that it exports. */
+interface PlayerModule {
+  file: string;
+  exports: string[];
+}
+
 /** Bare specifiers and the URLs of their modules. */
 export type ImportMap = Readonly<Record<string, string>>;
 
@@ -360,8 +367,14 @@ export function lazyOutputs(metafile: Metafile, entry: string): Map<string, stri
 /** The code of the bundle with the entry file `entry`, for the engine (`site-files`): each output
  * file with the module whose `import()` it is the entry of, the files that it imports with an
  * `import` statement and the modules of the tree in it; and the modules that each module of the
- * tree imports with `import()`. The engine finds the files of the bundle of each video. */
-export function siteCode(metafile: Metafile, entry: string): SiteCode {
+ * tree imports with `import()`; and each package that the player provides with the names that
+ * it exports (`provided`, by package: `provided.json` of the player's build). The engine finds the
+ * files of the bundle of each video, and writes a module of its own for each provided package. */
+export function siteCode(
+  metafile: Metafile,
+  entry: string,
+  provided: Readonly<Record<string, PlayerModule>>,
+): SiteCode {
   const lazy = lazyOutputs(metafile, entry);
   const moduleOf = new Map([...lazy].map(([module, output]) => [output, module]));
   const files = Object.entries(metafile.outputs).flatMap(([key, output]) => {
@@ -384,7 +397,11 @@ export function siteCode(metafile: Metafile, entry: string): SiteCode {
     const dynamic = imports.filter((one) => one.kind === "dynamic-import").flatMap((one) => treePath(one.path) ?? []);
     return module == null || dynamic.length === 0 ? [] : [{ module, imports: dynamic }];
   });
-  return { entry, files, lazy: lazyImports };
+  const packages = Object.keys(PROVIDED_IMPORTS).map((name) => ({
+    name,
+    exports: (provided[name] ?? fault(`the player provides no ${name}`)).exports,
+  }));
+  return { entry, files, lazy: lazyImports, provided: packages };
 }
 
 /** What the bundle with the entry file `entry` loads, for the engine (`static-chapters`): its

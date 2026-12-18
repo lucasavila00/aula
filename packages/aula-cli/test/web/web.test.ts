@@ -187,7 +187,8 @@ describe("aula web", () => {
       const code = await fetch(`${url}/demo/${entry}`);
       expect(code.headers.get("content-type")).toBe("text/javascript");
       const text = await code.text();
-      expect(text).toMatch(/from "\.\.\/\.\.\/assets\/[^/]+\/aula\.js"/);
+      expect(text).toContain('from "./aula-provide-beff-aula.js"');
+      expect(text).not.toContain("assets/");
       expect(text).not.toContain(PROVIDED_IMPORTS["@beff/aula"]);
 
       // The pages: the list and the video, each with its title.
