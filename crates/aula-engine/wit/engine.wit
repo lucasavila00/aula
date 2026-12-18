@@ -694,6 +694,33 @@ interface engine {
   /// A point cloud (Manim `PMobject`): a square of side `side` on each point. The frame draws
   /// each square as Manim's camera draws a point: a block of whole pixels.
   point-squares: func(points: list<point>, side: f64) -> result<mobject, diagnostic>;
+  /// The style options of a shape (Manim's VMobject keyword arguments).
+  record style-options {
+    color: option<color>,
+    fill-color: option<color>,
+    fill-opacity: option<f64>,
+    stroke-color: option<color>,
+    stroke-width: option<f64>,
+    stroke-opacity: option<f64>,
+  }
+  /// Manim `ArcBetweenPoints`: the arc and the angle it turns by.
+  record arc-shape { mobject: mobject, angle: f64 }
+  /// Manim `Angle`: the mark and its angle in radians.
+  record angle-shape { mobject: mobject, value: f64 }
+  /// A brace and the index of its tip control point.
+  record brace-shape { mobject: mobject, tip: u32 }
+  /// The options of `angle` (Manim `Angle`'s keyword arguments, with their defaults filled).
+  record angle-options {
+    radius: option<f64>,
+    quadrant: point,
+    other-angle: bool,
+    dot: bool,
+    dot-radius: option<f64>,
+    dot-distance: f64,
+    dot-color: option<color>,
+    elbow: bool,
+    style: style-options,
+  }
   rectangle: func(width: f64, height: f64) -> result<mobject, diagnostic>;
   rounded-rectangle: func(width: f64, height: f64, radius: f64) -> result<mobject, diagnostic>;
   square: func(side: f64) -> result<mobject, diagnostic>;
@@ -710,6 +737,33 @@ interface engine {
   /// `n / 2`.
   star: func(n: u32, outer-radius: f64, inner-radius: option<f64>, density: f64, start-angle: f64) -> result<mobject, diagnostic>;
   line: func(start: point, end: point, buff: f64, path-arc: f64) -> result<mobject, diagnostic>;
+  /// Manim `ArcBetweenPoints`: an arc from `start` to `end` that turns by `angle`, or on a
+  /// circle of `radius`, and the angle it turns by.
+  arc-between-points: func(start: point, end: point, radius: option<f64>, angle: f64, num-components: u32) -> result<arc-shape, diagnostic>;
+  /// Manim `TangentialArc`: an arc that touches both lines.
+  tangential-arc: func(line1: borrow<mobject>, line2: borrow<mobject>, radius: f64, corner: point, num-components: u32) -> result<arc-shape, diagnostic>;
+  /// Manim `Circle.surround`: scales and places the circle `m` around `other`.
+  surround: func(m: borrow<mobject>, other: borrow<mobject>, dim-to-match: u32, stretch: bool, buffer-factor: f64) -> result<_, diagnostic>;
+  /// Manim `Circle.point_at_angle`: the point of `m` at `angle` around its circle.
+  point-at-angle: func(m: borrow<mobject>, angle: f64) -> result<point, diagnostic>;
+  /// Manim `ArcPolygonFromArcs`: the closed path between the ends of the arcs.
+  arc-polygon-from-arcs: func(arcs: list<borrow<mobject>>) -> result<mobject, diagnostic>;
+  /// Manim `Angle`: an arc or elbow between two lines.
+  angle: func(line1: borrow<mobject>, line2: borrow<mobject>, options: angle-options) -> result<angle-shape, diagnostic>;
+  /// Manim `round_corners`: replaces the path of `m` with rounded corners.
+  round-corners: func(m: borrow<mobject>, radii: list<f64>, evenly-distribute-anchors: bool, components-per-rounded-corner: u32) -> result<_, diagnostic>;
+  /// Manim `RegularPolygram`'s vertex groups.
+  regular-groups: func(num-vertices: u32, density: u32, radius: f64, start-angle: option<f64>) -> result<list<list<point>>, diagnostic>;
+  /// Adds the grid lines of a rectangle to `m` (`grid_xstep` and `grid_ystep`).
+  add-grid: func(m: borrow<mobject>, width: f64, height: f64, grid-xstep: option<f64>, grid-ystep: option<f64>, color: option<color>) -> result<_, diagnostic>;
+  /// The control points of a box around `mobjects`, `buff` out, with rounded corners.
+  box-around: func(mobjects: list<borrow<mobject>>, buff: point, corner-radius: f64) -> result<list<point>, diagnostic>;
+  /// Manim `Brace`: a curly brace on `m` in `direction`, and the index of its tip. `buff`
+  /// defaults to 0.2 and `sharpness` to 2.
+  brace: func(m: borrow<mobject>, direction: point, buff: option<f64>, sharpness: option<f64>) -> result<brace-shape, diagnostic>;
+  /// Manim `ArcBrace`: a brace bent along `arc` (a default arc when none). `buff` defaults to
+  /// 0.2 and `sharpness` to 2.
+  arc-brace: func(arc: option<borrow<mobject>>, direction: point, buff: option<f64>, sharpness: option<f64>) -> result<brace-shape, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
   dashed: func(m: borrow<mobject>, num-dashes: u32, dashed-ratio: f64, dash-offset: f64, equal-lengths: bool) -> result<mobject, diagnostic>;
   arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;

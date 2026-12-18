@@ -428,15 +428,7 @@ describe("aula web in fixtures", () => {
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<
-        | AssetsCapability
-        | ClockCapability
-        | HostedFilesCapability
-        | RunStorageCapability
-        | TexCapability
-        | WatchCapability
-      >({
-        ...tested,
+      Capabilities.create<ClockCapability | HostedFilesCapability | WatchCapability>({
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
         hostedFiles: (files) => hostedFiles(base, CACHE, files),

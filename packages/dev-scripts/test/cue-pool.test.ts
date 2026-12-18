@@ -96,10 +96,7 @@ function poolOf(size: number): { capabilities: PoolBag; ended: () => boolean[]; 
   }
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<
-      AssetsCapability | ClockCapability | EnvCapability | HttpCapability | RunStorageCapability | ThreadCapability
-    >({
-      ...tested,
+    Capabilities.create<ClockCapability | EnvCapability | HttpCapability | RunStorageCapability | ThreadCapability>({
       runStorage: testStorage(),
       http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
       env: { variables: {}, temp: "", cores: size, freeMemory: () => Number.POSITIVE_INFINITY },

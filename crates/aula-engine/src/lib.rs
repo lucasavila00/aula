@@ -153,6 +153,15 @@ fn wrong(label: &str, param: &str, expected: &str, got: String) -> Diagnostic {
     )
 }
 
+/// The error of a method on a Mobject that has no own points.
+fn no_points(label: &str, m: &Mob) -> Diagnostic {
+    crate::convert::err_code(
+        format!("{label}: the {} has no points of its own", m.class_name()),
+        Some("call it on a part that has points, such as mob.submobjects[0]"),
+        "mobject-no-points",
+    )
+}
+
 /// A finite number.
 pub(crate) fn num(label: &str, param: &str, x: f64) -> Result<f64, Diagnostic> {
     if x.is_finite() {
@@ -1229,6 +1238,252 @@ impl Guest for Component {
             color(l, "color", &c)?,
             num(l, "buff", buff)?,
         )))
+    }
+    fn arc_between_points(
+        start: (f64, f64),
+        end: (f64, f64),
+        radius: Option<f64>,
+        angle: f64,
+        num_components: u32,
+    ) -> Result<bindings::exports::aula::engine::engine::ArcShape, Diagnostic> {
+        let l = "ArcBetweenPoints";
+        let start = pt(l, "start", start)?;
+        let end = pt(l, "end", end)?;
+        let radius = radius.map(|r| num("Arc", "radius", r)).transpose()?;
+        let angle = if radius.is_none() { num("Arc", "angle", angle)? } else { angle };
+        let (m, turned) = aula_mobject::shapes::arc_between_points(
+            start,
+            end,
+            radius,
+            angle,
+            num_components as usize,
+        )
+        .map_err(|e| crate::convert::err_code(e, None, "bad-argument"))?;
+        let turned = num("Arc", "angle", turned)?;
+        Ok(bindings::exports::aula::engine::engine::ArcShape {
+            mobject: mobject::wrap(m),
+            angle: turned,
+        })
+    }
+    fn tangential_arc(
+        line1: mobject::Borrow<'_>,
+        line2: mobject::Borrow<'_>,
+        radius: f64,
+        corner: (f64, f64),
+        num_components: u32,
+    ) -> Result<bindings::exports::aula::engine::engine::ArcShape, Diagnostic> {
+        let l = "TangentialArc";
+        let radius = num("Arc", "radius", radius)?;
+        let corner = pt(l, "corner", corner)?;
+        let a = mobject::of(&line1);
+        let b = mobject::of(&line2);
+        if !a.has_points() {
+            return Err(no_points("Mobject.getStart", &a));
+        }
+        if !b.has_points() {
+            return Err(no_points("Mobject.getStart", &b));
+        }
+        let (m, angle) =
+            aula_mobject::shapes::tangential_arc(&a, &b, radius, corner, num_components as usize)
+                .map_err(|e| crate::convert::err_code(e, None, "bad-argument"))?;
+        let angle = num("Arc", "angle", angle)?;
+        Ok(bindings::exports::aula::engine::engine::ArcShape { mobject: mobject::wrap(m), angle })
+    }
+    fn surround(
+        m: mobject::Borrow<'_>,
+        other: mobject::Borrow<'_>,
+        dim: u32,
+        stretch: bool,
+        buffer_factor: f64,
+    ) -> Result<(), Diagnostic> {
+        if dim > 1 {
+            return Err(crate::convert::err_code(
+                format!("Mobject.replace: dimToMatch must be 0 (x) or 1 (y); got the number {dim}"),
+                None,
+                "mobject-bad-dim",
+            ));
+        }
+        let buffer_factor = num("Mobject.scale", "scaleFactor", buffer_factor)?;
+        let m = mobject::of(&m);
+        let other = mobject::of(&other);
+        aula_mobject::shapes::circle_surround(&m, &other, dim as usize, stretch, buffer_factor);
+        Ok(())
+    }
+    fn point_at_angle(m: mobject::Borrow<'_>, angle: f64) -> Result<(f64, f64), Diagnostic> {
+        let l = "Mobject.pointFromProportion";
+        let m = mobject::of(&m);
+        if !m.has_points() {
+            return Err(no_points(l, &m));
+        }
+        let p = angle / std::f64::consts::TAU;
+        let alpha = p - p.floor();
+        num(l, "alpha", alpha)?;
+        Ok(point(aula_mobject::geometry::point_at_angle(&m, angle)))
+    }
+    fn arc_polygon_from_arcs(
+        arcs: Vec<mobject::Borrow<'_>>,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let arcs: Vec<Mob> = arcs.iter().map(mobject::of).collect();
+        let m = aula_mobject::shapes::arc_polygon_from_arcs(&arcs);
+        aula_mobject::limits::curves(&m, m.class_name()).map_err(crate::convert::breach)?;
+        Ok(mobject::wrap(m))
+    }
+    fn angle(
+        line1: mobject::Borrow<'_>,
+        line2: mobject::Borrow<'_>,
+        options: bindings::exports::aula::engine::engine::AngleOptions,
+    ) -> Result<bindings::exports::aula::engine::engine::AngleShape, Diagnostic> {
+        let l = "Angle";
+        let a = mobject::of(&line1);
+        let b = mobject::of(&line2);
+        if !a.has_points() {
+            return Err(no_points("Mobject.getStart", &a));
+        }
+        if !b.has_points() {
+            return Err(no_points("Mobject.getStart", &b));
+        }
+        let quadrant = pt(l, "quadrant", options.quadrant)?;
+        let dot_color = if options.dot {
+            options
+                .dot_color
+                .map(|c| color("Mobject.setColor", "color", &c))
+                .transpose()?
+                .unwrap_or_else(aula_mobject::color::ink)
+        } else {
+            aula_mobject::color::ink()
+        };
+        let style = mobject::style(options.style)?;
+        let (m, value) = aula_mobject::shapes::angle(
+            &a,
+            &b,
+            options.radius,
+            quadrant,
+            options.other_angle,
+            options.dot,
+            options.dot_radius,
+            num(l, "dotDistance", options.dot_distance)?,
+            dot_color,
+            options.elbow,
+            &style,
+        );
+        Ok(bindings::exports::aula::engine::engine::AngleShape { mobject: mobject::wrap(m), value })
+    }
+    fn round_corners(
+        m: mobject::Borrow<'_>,
+        radii: Vec<f64>,
+        evenly_distribute_anchors: bool,
+        components_per_rounded_corner: u32,
+    ) -> Result<(), Diagnostic> {
+        let m = mobject::of(&m);
+        let ps = aula_mobject::shapes::round_corners(
+            &m,
+            &radii,
+            evenly_distribute_anchors,
+            components_per_rounded_corner as usize,
+        );
+        if m.set_points(&ps).is_none() {
+            return Err(crate::convert::err_code(
+                format!(
+                    "Mobject.setPoints: points must be one point or four points for each curve (a multiple of 4); got {}",
+                    ps.len()
+                ),
+                Some(
+                    "each curve is [anchor, handle, handle, anchor], as mob.getPoints() gives them",
+                ),
+                "mobject-bad-points",
+            ));
+        }
+        aula_mobject::limits::curves(&m, m.class_name()).map_err(crate::convert::breach)?;
+        Ok(())
+    }
+    fn regular_groups(
+        num_vertices: u32,
+        density: u32,
+        radius: f64,
+        start_angle: Option<f64>,
+    ) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
+        let l = "RegularPolygram";
+        let radius = num(l, "radius", radius)?;
+        let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
+        let groups = aula_mobject::geometry::regular_groups(
+            num_vertices as usize,
+            density as usize,
+            radius,
+            start,
+        );
+        Ok(groups.into_iter().map(points).collect())
+    }
+    fn add_grid(
+        m: mobject::Borrow<'_>,
+        width: f64,
+        height: f64,
+        grid_xstep: Option<f64>,
+        grid_ystep: Option<f64>,
+        c: Option<String>,
+    ) -> Result<(), Diagnostic> {
+        let color = c.map(|c| color("Mobject.setColor", "color", &c)).transpose()?;
+        aula_mobject::shapes::add_grid(
+            &mobject::of(&m),
+            width,
+            height,
+            grid_xstep,
+            grid_ystep,
+            color,
+        );
+        Ok(())
+    }
+    fn box_around(
+        mobjects: Vec<mobject::Borrow<'_>>,
+        buff: (f64, f64),
+        corner_radius: f64,
+    ) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        let mobjects: Vec<Mob> = mobjects.iter().map(mobject::of).collect();
+        Ok(points(aula_mobject::shapes::box_around(&mobjects, [buff.0, buff.1], corner_radius)))
+    }
+    fn brace(
+        m: mobject::Borrow<'_>,
+        direction: (f64, f64),
+        buff: Option<f64>,
+        sharpness: Option<f64>,
+    ) -> Result<bindings::exports::aula::engine::engine::BraceShape, Diagnostic> {
+        let l = "Brace";
+        let direction = pt(l, "direction", direction)?;
+        let buff = num(l, "buff", buff.unwrap_or(0.2))?;
+        let sharpness = num(l, "sharpness", sharpness.unwrap_or(2.0))?;
+        let (m, tip) = aula_mobject::shapes::brace(&mobject::of(&m), direction, buff, sharpness)
+            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
+        Ok(bindings::exports::aula::engine::engine::BraceShape {
+            mobject: mobject::wrap(m),
+            tip: tip as u32,
+        })
+    }
+    fn arc_brace(
+        arc: Option<mobject::Borrow<'_>>,
+        direction: (f64, f64),
+        buff: Option<f64>,
+        sharpness: Option<f64>,
+    ) -> Result<bindings::exports::aula::engine::engine::BraceShape, Diagnostic> {
+        let l = "ArcBrace";
+        let direction = pt(l, "direction", direction)?;
+        let buff = num(l, "buff", buff.unwrap_or(0.2))?;
+        let sharpness = num(l, "sharpness", sharpness.unwrap_or(2.0))?;
+        let arc_mobject = match &arc {
+            Some(b) => {
+                let m = mobject::of(b);
+                if !m.has_points() {
+                    return Err(no_points("Mobject.pointFromProportion", &m));
+                }
+                Some(m)
+            }
+            None => None,
+        };
+        let (m, tip) =
+            aula_mobject::shapes::arc_brace(arc_mobject.as_ref(), direction, buff, sharpness)
+                .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
+        Ok(bindings::exports::aula::engine::engine::BraceShape {
+            mobject: mobject::wrap(m),
+            tip: tip as u32,
+        })
     }
     fn decimal_number(
         value: f64,

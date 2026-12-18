@@ -66,8 +66,7 @@ async function checkOn(
   const err: string[] = [];
   // A new folder of kept cue times: each check times its cues.
   await using cues = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
-  const log = Capabilities.create<AssetsCapability | RunStorageCapability | LogCapability | TexCapability>({
-    ...tested,
+  const log = Capabilities.create<LogCapability>({
     log: collectingLog(out, err),
   });
   const narrator = pooledNarrators(
@@ -85,10 +84,7 @@ async function checkOn(
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
-    Capabilities.create<
-      AssetsCapability | ClockCapability | EnvCapability | NarratorCapability | RunStorageCapability | TexCapability
-    >({
-      ...tested,
+    Capabilities.create<ClockCapability | EnvCapability | NarratorCapability>({
       clock: stillClock,
       env: { variables: {}, temp: os.tmpdir(), cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
       narrator,
