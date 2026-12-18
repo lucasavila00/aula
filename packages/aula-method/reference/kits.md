@@ -26,30 +26,38 @@ A picture of one video stays in its folder. When a second video needs it, move i
 
 ### Editorial rules
 
-The core has no style rule. The rules are in `theme.ruleSet`. The types `Rule`, `Hooks` and the facts (`Stage`, `ParagraphFacts`, `ChapterFacts`, `TimedMove`, `TimedChapter`, `VideoFacts`) document each hook.
+The core has no style rule. The rules are in `theme.rules`: a record from the rule id to its rule or its setting. The types `Rule`, `Hooks` and the facts (`Stage`, `ParagraphFacts`, `ChapterFacts`, `TimedMove`, `TimedChapter`, `VideoFacts`) document each hook. `ThemePart["rules"]` types the ids and options of the rules that the program ships.
 
-- `method()` of `@beff/aula-method` gives the rules of the method. The root gives it in its theme module.
-- A theme part that gives `ruleSet` adds its rules to the rules of the parts before it. For one rule id, the nearest part wins. So a video adds a rule with `theme: { ruleSet: [mine] }`.
+- `method` of `@beff/aula-method` is a theme part that gives the rules of the method. The root gives it in its theme module.
+- A theme part that gives `rules` adds its rules and settings to the parts before it. So a video adds a rule with `theme: { rules: { mine } }` and turns a rule off with `theme: { rules: { "slow-move": "off" } }`.
 - A rule keeps its state between hooks in the closure of `create`.
 - A rule reports with `report`. It never throws: a throw is the error `rule-threw`.
-- The rule id is the code of its findings.
+- The rule id, the key of `rules`, is the code of its findings.
 
-To change a rule of the method, give `config.rules` to `method()` in the root theme. It has the shape of ESLint:
+| Value for an id | Meaning |
+| --- | --- |
+| A `Rule` | Defines the rule, with its options and its default severity. A later rule replaces the rule and its settings. |
+| `"off"`, `"warn"`, `"error"` | Sets the severity of the rule that a part before it defines. |
+| `[severity, options]` | Sets the severity and lays its options over the options before them and the defaults of the rule. |
+
+The rules run in the order in which their ids first appear. An unknown rule id (with the nearest id), a wrong severity, an option that the rule does not have, or an option of the wrong type is an error.
+
+To change a rule of the method, merge a part over `method` in the root theme:
 
 ```ts
 // theme.ts
+import { m } from "@beff/aula";
 import { method } from "@beff/aula-method";
 
-export default method({
+export default m.mergeTheme(method, {
   rules: {
     "slow-move": ["warn", { factor: 4 }],
     "layout-overlap": "error",
     "music-same-bed": "off",
   },
+  music: { track: "major-125" },
 });
 ```
-
-`method()` throws on an unknown id or a wrong option.
 
 ### Check the sources
 
@@ -66,7 +74,7 @@ The theme of a video is these parts, in order. For each field, the nearest part 
 3. The `theme` of each series, from the root down.
 4. The `theme` of the video.
 
-Three fields add up: `picture.fonts`, `narration.lexicon` and `ruleSet`. For one font face, word or rule id, the nearest part wins.
+Three fields add up: `picture.fonts`, `narration.lexicon` and `rules`. For one font face or word, the nearest part wins; for one rule id, the parts are applied in order ([Editorial rules](#editorial-rules)).
 
 - Lay parts over each other with `m.mergeTheme(...parts)`.
 - An unknown field or a wrong value is an error at the call.
@@ -85,12 +93,12 @@ The root theme is the default export of the theme module that `aula.json` names:
 import { m } from "@beff/aula";
 import { method } from "@beff/aula-method";
 
-export default m.mergeTheme(method(), { music: { track: "major-125" } });
+export default m.mergeTheme(method, { music: { track: "major-125" } });
 ```
 
 - `theme` can be a package specifier, such as `"my-kit/theme"`. The kit exports a theme part as the default export of that subpath. A specifier that does not resolve is `bad-entry`.
-- `m.theme` is fixed: a release does not change its style. `export default {}` uses only the core.
-- `method()` can change its style and its rules in a release.
+- `m.theme` has the look, and is fixed: a release does not change its style. `export default {}` uses only the core.
+- `method` has the rules, and can change them in a release.
 
 ## The notice
 

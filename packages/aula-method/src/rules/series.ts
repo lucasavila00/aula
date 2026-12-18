@@ -1,6 +1,6 @@
 // The rules of the videos of a series: one call with every video of the checked folder.
 
-import type { Rule, VideoFacts } from "@beff/aula";
+import type { NoOptions, Rule, VideoFacts } from "@beff/aula";
 
 const HINT = 'change the seed of one video (for example, add "-2" to it): the seed only picks the bed';
 
@@ -26,8 +26,7 @@ const places = (group: readonly VideoFacts[]) => ({
 });
 
 /** `music-same-seed`: two videos of the series with the same music seed. */
-export const musicSameSeed: Rule = {
-  id: "music-same-seed",
+export const musicSameSeed: Rule<NoOptions> = {
   options: {},
   create: () => ({
     series(videos, report) {
@@ -45,8 +44,7 @@ export const musicSameSeed: Rule = {
 };
 
 /** `music-same-bed`: two videos of the series whose seeds pick the same music bed. */
-export const musicSameBed: Rule = {
-  id: "music-same-bed",
+export const musicSameBed: Rule<NoOptions> = {
   options: {},
   create: () => ({
     series(videos, report) {

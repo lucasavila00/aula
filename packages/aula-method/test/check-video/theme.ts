@@ -1,3 +1,3 @@
 import { method } from "@beff/aula-method";
 
-export default method();
+export default method;

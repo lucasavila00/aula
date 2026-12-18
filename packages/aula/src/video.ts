@@ -32,6 +32,7 @@ import {
   type Weight,
 } from "./engine.ts";
 import type { AulaThumbnail, Lazy } from "./thumbnail.ts";
+import type { Rule } from "./rules.ts";
 import {
   checkAccent,
   checkThemePart,
@@ -62,7 +63,7 @@ export interface AulaVideoFields {
   /** The house style of the video: its part of a theme. For each field, the video's value wins,
    * then its series, then its library, then the theme of the root's `aula.json`,
    * then `m.theme` (`resolveVideos`). The font files, the words of
-   * the lexicon and the rules (`ruleSet`) add up. */
+   * the lexicon and the rules (`rules`) add up. */
   theme?: ThemePart | null | undefined;
   /** The chapters, in order, as lazy parts (ADR 16): `() => import("./chapter.ts")` for each, a
    * module whose default export is an `AulaChapter`. The page loads a chapter only when it plays
@@ -231,7 +232,7 @@ export interface AulaSeriesFields {
   /** The house style of its videos: its part of a theme. A video takes each field from its own
    * part, else from its series, else from its library, else from the theme of the root's
    * `aula.json`, else from `m.theme` (`resolveVideos`); the font files, the words of the lexicon
-   * and the rules (`ruleSet`) add up. */
+   * and the rules (`rules`) add up. */
   theme?: ThemePart | null | undefined;
 }
 
@@ -494,10 +495,68 @@ export interface ResolvedRoot {
   readonly videos: LazyVideo[];
 }
 
+/** True for a rule: an object of its `options` and its `create` function. */
+const isRule = (v: unknown): v is Rule =>
+  typeof v === "object" && v != null && !Array.isArray(v) && typeof Reflect.get(v, "create") === "function";
+
+/** The edit distance of `a` and `b`. */
+function distance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = row[0] ?? 0;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const above = row[j] ?? 0;
+      row[j] = Math.min(above + 1, (row[j - 1] ?? 0) + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return row[b.length] ?? 0;
+}
+
+/** The rule id of `ids` nearest to `id` (the first, in the order of the record, of the nearest). */
+function nearest(id: string, ids: readonly string[]): string {
+  let best = "";
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const candidate of ids) {
+    const d = distance(id, candidate);
+    if (d < bestDistance) {
+      best = candidate;
+      bestDistance = d;
+    }
+  }
+  return best;
+}
+
+/** Faults when `theme` has an entry of `rules` that is still a setting: the id has no rule. */
+function checkRules(theme: Theme, call: Error): void {
+  const entries: readonly (readonly [string, unknown])[] = Object.entries(theme.rules);
+  const ids = entries.filter(([, value]) => isRule(value)).map(([id]) => id);
+  for (const [id, value] of entries) {
+    if (isRule(value)) continue;
+    const near = nearest(id, ids);
+    throw new AulaError(
+      {
+        severity: "error",
+        code: "api-error",
+        message:
+          near === ""
+            ? `AulaVideo: theme.rules: unknown rule id ${JSON.stringify(id)}`
+            : `AulaVideo: theme.rules: unknown rule id ${JSON.stringify(id)}; did you mean ${JSON.stringify(near)}?`,
+        hint: "give a rule in the theme, or correct the id",
+        stack: [],
+        related: [],
+      },
+      call,
+    );
+  }
+}
+
 /** `video`, in the series `series`, under the theme parts `parts` from the root down, for
  * `inputs`. */
 function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
   const theme = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme);
+  checkRules(theme, video.call);
   checkAccent("AulaVideo", theme, video.call);
   return {
     ...video,

@@ -50,13 +50,13 @@ A draft is `AulaVideo({ draft: true, … })`. `aula check`, `aula web` and `aula
 
 ## The settings
 
-The player has eight settings: narrator, captions, caption colours, spoken word, speed, pauses, music mix and mode. A setting has the video's value until the viewer picks another. The video's value comes from the theme:
+The player has eight settings: narrator, captions, caption colours, spoken word, speed, pauses, music mix and mode. A setting has the video's value or recommendation until the viewer picks another. It comes from the theme:
 
 | Setting | Theme field | Default |
 | --- | --- | --- |
-| Narrator | `theme.narration.narrator` | `aula/aula` |
+| Narrator | `theme.narration.narrator` | the recommended voice (`aula/aula` by default) |
 | Captions | `theme.captions` (`on`, `size`, `colors`) | on, medium, white on dark |
-| Pauses | `theme.narration.paragraphPauseSeconds`, `sentencePauseSeconds` | 2 s, 1 s |
+| Pauses | `theme.narration.paragraphPauseSeconds`, `sentencePauseSeconds` | [Pauses](./narration.md#pauses) |
 | Mode | `theme.mode` (forces the mode) | the browser's mode |
 | Spoken word, speed, music mix | none | off, 1×, aula's mix |
 

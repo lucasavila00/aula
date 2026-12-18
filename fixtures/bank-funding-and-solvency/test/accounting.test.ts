@@ -25,7 +25,7 @@ async function findings(...moves: OpenMove[]): Promise<string[]> {
       id: "a-run",
       music: false,
       title: say`A run`,
-      theme: { ...theme, ruleSet: [accounting] },
+      theme: { ...theme, rules: { "bank-accounting-cash": accounting } },
       thumbnail: () =>
         Promise.resolve({
           default: AulaThumbnail((theme) => m.Square({ sideLength: 4, color: theme.picture.accent })),

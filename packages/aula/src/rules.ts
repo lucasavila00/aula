@@ -1,7 +1,7 @@
 // The style rules of `aula check` (#1392): the API that a rule is written in, and the runner
 // that calls its hooks. The core holds no style rule. It gives read-only facts about the video
 // (the text of each chapter, the stage after each animation, the narrator's clock) and calls the
-// hooks of the rules of the theme (`theme.ruleSet`); each rule reports its findings. The rules of
+// hooks of the rules of the theme (`theme.rules`); each rule reports its findings. The rules of
 // aula are in `@beff/aula-method`, and a kit or a project writes its own in the same way.
 //
 // The engine measures the stage in Rust (the boxes, the font sizes, the missing glyphs, the
@@ -141,13 +141,40 @@ export interface Hooks {
   series?: ((videos: readonly VideoFacts[], report: Report) => void) | null | undefined;
 }
 
-/** One style rule. `id` is its code in the findings (`warning[layout-tiny]: …`). `options` are
- * its numbers, with their defaults; `languages` gives the defaults of a narration language, which
- * replace `options` for that language; `create` gets them. */
+/** The severity of a rule or of its setting: `"off"` removes the rule, `"warn"` reports its
+ * findings as warnings, and `"error"` as errors (`aula check` fails). */
+export type RuleSeverity = "off" | "warn" | "error";
+
+/** The options of a rule that has none: no key is accepted. */
+export type NoOptions = { readonly [option: string]: never };
+
+/** The options of the rule `R`, as its definition declares them. */
+export type OptionsOf<R> = R extends Rule<infer Options> ? Options : never;
+
+/** The setting of one rule in a theme part: a severity, or `[severity, options]` (an option left
+ * out keeps its default). */
+export type RuleSetting<Options> =
+  | RuleSeverity
+  | readonly [severity: RuleSeverity, options?: Partial<Options> | null | undefined];
+
+/** The options of each rule id that the packages of a program ship: a package adds its ids by
+ * declaration merging, derived from its `rules` record. */
+// oxlint-disable-next-line typescript/no-empty-interface -- a package adds its rule ids by declaration merging
+export interface RuleOptions {}
+
+/** The ids and options of a rules record, for a package to add to `RuleOptions` by declaration
+ * merging. */
+export type RuleOptionsOf<Rules> = {
+  readonly [Id in keyof Rules]: OptionsOf<Rules[Id]>;
+};
+
+/** One style rule. Its key in `theme.rules` is its code in the findings (`warning[layout-tiny]: …`).
+ * `options` are its numbers, with their defaults; `languages` gives the defaults of a narration
+ * language, which replace `options` for that language; `create` gets them. */
 export interface Rule<Options extends object = object> {
-  readonly id: string;
-  /** The severity of its findings: `"warning"` (the default) or `"error"` (`aula check` fails). */
-  readonly severity?: "error" | "warning" | null | undefined;
+  /** The severity of its findings: `"warn"` (the default), `"error"` (`aula check` fails), or
+   * `"off"` (the run skips the rule). */
+  readonly severity?: RuleSeverity | null | undefined;
   readonly options: Options;
   /** The option defaults for a narration language: the language of the root's `aula.json` picks
    * one. An option given in the theme wins for every language. */
@@ -157,23 +184,20 @@ export interface Rule<Options extends object = object> {
   create(options: Options): Hooks;
 }
 
-/** The rules of a theme. */
-export type RuleSet = readonly Rule[];
-
 /** The findings of the rules of one pass, each one time: a finding with the code, the message and
  * the place of one before it is dropped. */
 class Findings {
   readonly list: Diagnostic[] = [];
   readonly #seen = new Set<string>();
 
-  add(rule: Rule, finding: Parameters<Report>[0], fallback: Location | undefined | null): void {
+  add(id: string, rule: Rule, finding: Parameters<Report>[0], fallback: Location | undefined | null): void {
     const location = finding.at ?? fallback;
-    const key = JSON.stringify([rule.id, finding.message, location]);
+    const key = JSON.stringify([id, finding.message, location]);
     if (this.#seen.has(key)) return;
     this.#seen.add(key);
     this.list.push({
-      severity: rule.severity ?? "warning",
-      code: rule.id,
+      severity: rule.severity === "error" ? "error" : "warning",
+      code: id,
       message: finding.message,
       ...(location == null ? {} : { location }),
       ...(finding.hint == null ? {} : { hint: finding.hint }),
@@ -183,13 +207,13 @@ class Findings {
   }
 
   /** The error of a hook that threw, at `place`. */
-  threw(rule: Rule, hook: string, thrown: unknown, place: Location | undefined | null): void {
+  threw(id: string, hook: string, thrown: unknown, place: Location | undefined | null): void {
     const why = thrown instanceof Error ? thrown.message : String(thrown);
     const location = place;
     this.list.push({
       severity: "error",
       code: "rule-threw",
-      message: `the rule ${rule.id} threw in its ${hook} hook: ${why}`,
+      message: `the rule ${id} threw in its ${hook} hook: ${why}`,
       ...(location == null ? {} : { location }),
       hint: "a rule reports its findings and never throws: fix the rule of the kit",
       stack: [],
@@ -201,14 +225,15 @@ class Findings {
 /** The created rules of one pass, and their findings. */
 class Run {
   readonly findings = new Findings();
-  readonly #rules: { rule: Rule; hooks: Hooks }[] = [];
+  readonly #rules: { id: string; rule: Rule; hooks: Hooks }[] = [];
 
-  constructor(ruleSet: RuleSet, place: Location | undefined | null, language: NarrationLanguage) {
-    for (const rule of ruleSet) {
+  constructor(rules: Readonly<Record<string, Rule>>, place: Location | undefined | null, language: NarrationLanguage) {
+    for (const [id, rule] of Object.entries(rules)) {
+      if (rule.severity === "off") continue;
       const options: object = { ...rule.options, ...rule.languages?.[language] };
       const made = runUserCode(() => rule.create(options));
-      if (made._tag === "Left") this.findings.threw(rule, "create", made.left, place);
-      else this.#rules.push({ rule, hooks: made.right });
+      if (made._tag === "Left") this.findings.threw(id, "create", made.left, place);
+      else this.#rules.push({ id, rule, hooks: made.right });
     }
   }
 
@@ -220,15 +245,15 @@ class Run {
   /** Calls the hook `name` of each rule with `call`, in the order of the rules; `place` is the
    * default place of a finding and the place of a hook that throws. */
   call(name: keyof Hooks, place: Location | undefined | null, call: (hooks: Hooks, report: Report) => void): void {
-    for (const { rule, hooks } of this.#rules) {
+    for (const { id, rule, hooks } of this.#rules) {
       if (hooks[name] == null) continue;
       const report: Report = (finding) => {
-        this.findings.add(rule, finding, place);
+        this.findings.add(id, rule, finding, place);
       };
       const ran = runUserCode(() => {
         call(hooks, report);
       });
-      if (ran._tag === "Left") this.findings.threw(rule, name, ran.left, place);
+      if (ran._tag === "Left") this.findings.threw(id, name, ran.left, place);
     }
   }
 }
@@ -303,8 +328,13 @@ export class OrderRules {
   readonly #plays: boolean;
 
   /** @internal */
-  constructor(ruleSet: RuleSet, handle: RawChapter, place: Location | undefined | null, language: NarrationLanguage) {
-    this.#run = new Run(ruleSet, place, language);
+  constructor(
+    rules: Readonly<Record<string, Rule>>,
+    handle: RawChapter,
+    place: Location | undefined | null,
+    language: NarrationLanguage,
+  ) {
+    this.#run = new Run(rules, place, language);
     this.#handle = handle;
     this.#plays = this.#run.has("play");
   }
@@ -343,12 +373,12 @@ export class OrderRules {
 /** The findings of the hooks of the narrator's clock of one chapter: `timedMove` for each move,
  * then `timedChapter` (not for the title card, `chapter` undefined). */
 export function timedFindings(
-  ruleSet: RuleSet,
+  rules: Readonly<Record<string, Rule>>,
   moves: readonly TimedMove[],
   chapter: TimedChapter | undefined | null,
   language: NarrationLanguage,
 ): Diagnostic[] {
-  const run = new Run(ruleSet, chapter?.place, language);
+  const run = new Run(rules, chapter?.place, language);
   for (const move of moves) {
     run.call("timedMove", move.place, (hooks, report) => hooks.timedMove?.(move, report));
   }
@@ -358,14 +388,14 @@ export function timedFindings(
   return run.findings.list;
 }
 
-/** The findings of the `series` hooks of the rules of `ruleSet` on the videos of a checked folder,
+/** The findings of the `series` hooks of the rules of `rules` on the videos of a checked folder,
  * in the narration `language` of the root. Each finding gives its place (`at`). */
 export function seriesFindings(
-  ruleSet: RuleSet,
+  rules: Readonly<Record<string, Rule>>,
   videos: readonly VideoFacts[],
   language: NarrationLanguage,
 ): Diagnostic[] {
-  const run = new Run(ruleSet, undefined, language);
+  const run = new Run(rules, undefined, language);
   run.call("series", videos[0]?.place, (hooks, report) => hooks.series?.(videos, report));
   return run.findings.list;
 }

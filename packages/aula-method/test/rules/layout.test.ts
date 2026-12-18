@@ -2,35 +2,24 @@
 // were the layout audit of the engine: the same findings, the same messages.
 import { expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  checkChapter,
-  m,
-  paragraph,
-  say,
-  show,
-  type Rule,
-  videoRun,
-} from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, checkChapter, m, paragraph, say, show, videoRun } from "@beff/aula";
 
 import { rules } from "../../src/rules/index.ts";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 const theme: m.ThemePart = {
-  ruleSet: rules,
+  rules,
   picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", docked: "#888888" },
 };
 
 /** The findings of `aula check` on a chapter of one move that runs `move`, with the theme part
- * `picture` and the rules `ruleSet`: `severity code: message`. */
+ * `picture` and the `rules`: `severity code: message`. */
 async function findings(
   move: (s: m.Scene) => void,
   options: {
     picture?: m.ThemePart["picture"] | null | undefined;
-    ruleSet?: readonly Rule[] | null | undefined;
+    rules?: m.ThemePart["rules"] | null | undefined;
     camera?: "off" | "push-in" | "drift" | "breathe" | null | undefined;
   },
 ): Promise<string[]> {
@@ -47,7 +36,7 @@ async function findings(
       id: "layout",
       music: false,
       title: say`Layout`,
-      theme: { ...theme, ruleSet: options.ruleSet ?? rules, picture: { ...theme.picture, ...options.picture } },
+      theme: { ...theme, rules: options.rules ?? rules, picture: { ...theme.picture, ...options.picture } },
       chapters: [lazy(chapter)],
     }),
   );
@@ -316,5 +305,5 @@ test("a text over the notice of a card is an overlap that names it", async () =>
 
 test("a video whose theme has no rule has no finding of the layout", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(await shown(() => [label("tiny", 10), label("ok 日本", 28).moveTo([7, 0])], { ruleSet: [] })).toEqual([]);
+  expect(await shown(() => [label("tiny", 10), label("ok 日本", 28).moveTo([7, 0])], { rules: {} })).toEqual([]);
 });

@@ -3780,7 +3780,7 @@ export interface ParagraphOptions {
 }
 
 /** Starts a paragraph: one narration cue. `notes` is plain data that `aula timeline` prints
- * under the paragraph, and that the rules of the theme read (`theme.ruleSet`, the `paragraph`
+ * under the paragraph, and that the rules of the theme read (`theme.rules`, the `paragraph`
  * hook). `options.lead` starts each move of the paragraph a little before its words; a framework
  * sets it (`@beff/aula-method` gives 0.1 s). */
 export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): TimelineItem {
@@ -4192,7 +4192,7 @@ export class Scene {
   /** A finding of a component on the picture: a warning with stable `code` and `message`, at the
    * calling line or at `at`, for what only the code of the component knows. `aula check` reports
    * it. Assert on `code` in tests, never on `message`. A style rule is a rule of the theme
-   * (`theme.ruleSet`), not a call of `warn`. */
+   * (`theme.rules`), not a call of `warn`. */
   warn(code: string, message: string, at?: Location | null | undefined): void {
     const location = at ?? this.#place();
     this.#warnings.push({ severity: "warning", code, message, location, stack: [], related: [] });
@@ -4431,7 +4431,7 @@ export function readTimeline(
 
 /** Checks a chapter (`aula check`): calls `timeline`, then each move in list order, with no clock
  * and no narration. Each animation jumps to its end, and the rules of the theme
- * (`theme.ruleSet`) see the stage after it, each paragraph after its last move (with `exists`,
+ * (`theme.rules`) see the stage after it, each paragraph after its last move (with `exists`,
  * `Host.exists`) and the chapter at its end. `read` is the text of the chapter from its text pass
  * (`readTimeline`), when the caller ran it: the check then runs no text pass of its own. A
  * chapter error is thrown (a AulaError, a WIT `result` error or the JS error). */
@@ -4447,7 +4447,7 @@ export function checkTimeline(
   const handle = ofRun(
     engine().Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background, slot.language, slot.lexicon),
   );
-  const rules = new OrderRules(theme.ruleSet, handle, text.place, slot.language);
+  const rules = new OrderRules(theme.rules, handle, text.place, slot.language);
   const scene = Scene.of(handle, slot, undefined, rules);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   const facts = chapterFacts(text, slot, exists);
@@ -4492,7 +4492,7 @@ export function checkTitleCard(
   const handle = ofRun(
     engine().Chapter.orderPass(0, slot.count + 1, theme.picture.background, slot.language, undefined),
   );
-  const rules = new OrderRules(theme.ruleSet, handle, at, slot.language);
+  const rules = new OrderRules(theme.rules, handle, at, slot.language);
   const scene = playCard(
     handle,
     slot,
@@ -4547,7 +4547,7 @@ const reportOf = (handle: RawChapter, slides: boolean): Diagnostic[] =>
 
 function finished(
   handle: RawChapter,
-  theme: Pick<Theme, "page" | "ruleSet">,
+  theme: Pick<Theme, "page" | "rules">,
   files: readonly Diagnostic[],
   language: NarrationLanguage,
   chapter?: ChapterFacts | null | undefined,
@@ -4555,10 +4555,10 @@ function finished(
   handle.finish();
   const pace = handle.pace();
   const timed =
-    theme.ruleSet.length === 0
+    Object.keys(theme.rules).length === 0
       ? []
       : timedFindings(
-          theme.ruleSet,
+          theme.rules,
           handle.timedMoves(),
           chapter == null ? undefined : { ...chapter, pace, timed: handle.timedParagraphs() },
           language,

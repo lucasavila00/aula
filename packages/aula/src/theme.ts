@@ -17,7 +17,7 @@ import {
 } from "aula-engine";
 import { card } from "./card.ts";
 import { type Card, type Notice, type Weight, weightNumber } from "./engine.ts";
-import type { Rule, RuleSet } from "./rules.ts";
+import type { Rule, RuleOptions, RuleSeverity, RuleSetting } from "./rules.ts";
 import type { FontFile } from "./video.ts";
 
 /** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost), each
@@ -64,11 +64,13 @@ export interface Theme {
    * wins over the viewer's, and the player has no Appearance setting. The picture does not change
    * with the mode. */
   mode: "viewer" | Mode;
-  /** The style rules of `aula check`: each rule reads the facts of the video and reports
-   * its findings. `m.theme` has none: the core holds no style rule. A base theme gives them, as
-   * `method()` of `@beff/aula-method` does. A part that gives `ruleSet` adds its rules to the
-   * rules of the parts before it; for one rule id, the nearest part wins. */
-  ruleSet: RuleSet;
+  /** The style rules of `aula check`: each key is the id of a rule (the code of its findings),
+   * and the rule reads the facts of the video and reports its findings. `m.theme` has none: the
+   * core holds no style rule. A base theme gives them, as `method` of `@beff/aula-method` does. A
+   * part that gives `rules` adds its rules and settings to the parts before it: for one id, a
+   * later rule replaces the rule and its settings, and a later setting changes its severity and
+   * options. */
+  rules: Readonly<Record<string, Rule>>;
   /** What the engine draws: the frame, the chrome (the title card, the chapter cards and the
    * docked heading) and the fonts of the texts. The same in the player and in the export. */
   picture: {
@@ -130,10 +132,8 @@ export interface Theme {
   };
   /** What the narrator speaks. The same in the player and in the export. */
   narration: {
-    /** The voice that the video recommends: one of `voices`, and the voice of "Use recommended".
-     * It is only a recommendation (ADR 22): the run chooses the voice that speaks (`aula export
-     * --voice`, the player's settings), and `aula check` checks it against the catalog and the
-     * language of the video. */
+    /** The voice that this video recommends: one of `voices`. A run chooses the voice (`aula export
+     * --voice`, the player's settings). */
     narrator: string;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
      * the chapter: 0 or more. The pause is longer only when the narration waits for a move. */
@@ -179,14 +179,19 @@ export interface Theme {
 
 /** The groups of a theme. */
 /** The groups of fields of a theme. */
-export type ThemeGroup = Exclude<keyof Theme, "mode" | "ruleSet">;
+export type ThemeGroup = Exclude<keyof Theme, "mode" | "rules">;
 
 /** A part of a theme: each group and each field is optional, and each colour is a `ColorPart`. A
  * kit exports one, and a series and a video give one (`AulaSeries({ theme })`,
  * `AulaVideo({ theme })`). */
 export type ThemePart = {
   readonly mode?: Theme["mode"] | null | undefined;
-  readonly ruleSet?: RuleSet | null | undefined;
+  readonly rules?:
+    | {
+        readonly [Id in keyof RuleOptions]?: Rule | RuleSetting<RuleOptions[Id]> | null | undefined;
+      }
+    | null
+    | undefined;
 } & {
   readonly [G in ThemeGroup]?: {
     readonly [F in keyof Theme[G]]?: Theme[G][F] extends ColorPair ? ColorPart : NonNullable<Theme[G][F]>;
@@ -198,7 +203,7 @@ export type ThemePart = {
  * It gives no music track: each root gives its own (`theme.music.track`). */
 export const theme: Theme = {
   mode: "viewer",
-  ruleSet: [],
+  rules: {},
   picture: {
     background: "#0F1318",
     ink: "#FFFFFF",
@@ -474,24 +479,135 @@ const checks = (mode: unknown): { readonly [G in ThemeGroup]: { readonly [F in k
 /** The modes of a theme. */
 const MODES = ["viewer", "light", "dark"] as const;
 
-/** The check of `ruleSet`: a list of rules, each with a string `id`, an object of `options` and a
- * function `create`, and no two with one id. */
-const ruleSet: FieldCheck = (at, value) => {
-  const usage =
-    'ruleSet: [...rules] of rules { id: "my-rule", options: {}, create: (options) => ({ play(stage, report) {} }) }';
-  if (!Array.isArray(value)) fault(`${at} must be a list of rules`, usage);
-  const ids = new Set<string>();
-  for (const [i, rule] of value.entries()) {
-    const id: unknown = isObject(rule) ? Reflect.get(rule, "id") : undefined;
-    if (
-      typeof id !== "string" ||
-      !isObject(Reflect.get(rule, "options")) ||
-      typeof Reflect.get(rule, "create") !== "function"
-    ) {
-      fault(`${at}[${String(i)}] is not a rule`, usage);
+/** True for one of the three severities of a rule. */
+const isSeverity = (v: unknown): v is RuleSeverity => v === "off" || v === "warn" || v === "error";
+
+/** True for a rule: an object of its `options` and its `create` function. */
+const isRule = (v: unknown): v is Rule =>
+  isObject(v) && isObject(Reflect.get(v, "options")) && typeof Reflect.get(v, "create") === "function";
+
+/** True for an object, as a record of keys to values. */
+const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
+  typeof v === "object" && v != null && !Array.isArray(v);
+
+/** The setting of one rule: its severity and the options it gives. */
+interface RuleSettingValue {
+  readonly severity: RuleSeverity;
+  readonly options?: Readonly<Record<string, unknown>> | null | undefined;
+}
+
+/** The setting of one rule from its value in a theme part: its severity and the options it gives.
+ * Throws for a wrong shape or severity, or options that are not an object. */
+function settingOf(at: string, id: string, value: unknown): RuleSettingValue {
+  const rule = `the rule ${JSON.stringify(id)}`;
+  const usage = `give "off", "warn", "error" or [severity, options] for the rule ${JSON.stringify(id)}`;
+  let severity: unknown;
+  let options: unknown;
+  if (typeof value === "string") {
+    severity = value;
+  } else if (Array.isArray(value)) {
+    if (value.length === 0 || value.length > 2) fault(`${at}: ${rule}: ${usage}`);
+    [severity, options] = value;
+  } else {
+    fault(`${at}: ${rule} must be "off", "warn", "error" or [severity, options]`);
+  }
+  if (!isSeverity(severity)) {
+    fault(`${at}: ${rule} has the severity ${JSON.stringify(severity)}; give "off", "warn" or "error"`);
+  }
+  let given: Readonly<Record<string, unknown>> | undefined | null;
+  if (options != null) {
+    if (!isRecord(options)) fault(`${at}: ${rule}: its options must be an object`);
+    given = options;
+  }
+  return {
+    severity,
+    ...(given == null ? {} : { options: given }),
+  };
+}
+
+/** The options of `rule` given in a setting, checked against the options that the rule declares
+ * (its default values): each key exists, and each value has the type of its default. */
+function checkOptions(
+  at: string,
+  id: string,
+  rule: Rule,
+  given: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  const where = `${at}: the rule ${JSON.stringify(id)}`;
+  const allowed = Object.keys(rule.options);
+  for (const [key, value] of Object.entries(given)) {
+    if (!Object.hasOwn(rule.options, key)) {
+      fault(
+        allowed.length === 0
+          ? `${where} has no option ${JSON.stringify(key)}; it has no options`
+          : `${where} has no option ${JSON.stringify(key)}; its options are ${allowed.map((k) => JSON.stringify(k)).join(", ")}`,
+      );
     }
-    if (ids.has(id)) fault(`${at} has two rules with the id ${JSON.stringify(id)}`, "give each rule one id");
-    ids.add(id);
+    const expected = Reflect.get(rule.options, key);
+    if (typeof value !== typeof expected || (typeof value === "number" && !Number.isFinite(value))) {
+      fault(`${where}: the option ${JSON.stringify(key)} must be a ${typeof expected}; it is ${JSON.stringify(value)}`);
+    }
+  }
+  return given;
+}
+
+/** The language defaults of `rule`, without the options that `given` sets: an option set in the
+ * theme wins for every language. */
+function languageDefaults(rule: Rule, given: Readonly<Record<string, unknown>>): Rule["languages"] {
+  if (rule.languages == null) return rule.languages;
+  const keys = Object.keys(given);
+  if (keys.length === 0) return rule.languages;
+  return Object.fromEntries(
+    Object.entries(rule.languages).map(([language, options]) => {
+      if (options == null) return [language, options];
+      const rest: Record<string, unknown> = { ...options };
+      for (const key of keys) Reflect.deleteProperty(rest, key);
+      return [language, rest];
+    }),
+  );
+}
+
+/** A rule with `setting` folded into it: its severity wins, and its options go over the options of
+ * the rule. Checks the options that it gives. */
+function foldSetting(at: string, id: string, rule: Rule, setting: RuleSettingValue): Rule {
+  const options = setting.options == null ? undefined : checkOptions(at, id, rule, setting.options);
+  const languages = setting.options == null ? undefined : languageDefaults(rule, setting.options);
+  return {
+    ...rule,
+    severity: setting.severity,
+    ...(options == null ? {} : { options: { ...rule.options, ...options } }),
+    ...(languages == null ? {} : { languages }),
+  };
+}
+
+/** Two settings of an id without a rule yet: the later severity wins, and its options go over the
+ * options of the earlier one. */
+function mergeSettings(earlier: RuleSettingValue, later: RuleSettingValue): RuleSettingValue {
+  if (earlier.options == null && later.options == null) return { severity: later.severity };
+  return {
+    severity: later.severity,
+    options: { ...earlier.options, ...later.options },
+  };
+}
+
+/** The check of `rules`: a record from a rule id to a rule, one of the three severities, or
+ * `[severity, options]`. */
+const rules: FieldCheck = (at, value) => {
+  const usage =
+    'rules: { "my-rule": { options: {}, create: (options) => ({ play(stage, report) {} }) }, "other-rule": "off" }';
+  if (!isObject(value)) fault(`${at} must be an object of rules by id`, usage);
+  for (const [id, entry] of Object.entries(value)) {
+    if (isRule(entry)) {
+      const severity: unknown = Reflect.get(entry, "severity");
+      if (severity != null && !isSeverity(severity)) {
+        fault(
+          `${at}: the rule ${JSON.stringify(id)} has the severity ${JSON.stringify(severity)}; give "off", "warn" or "error"`,
+        );
+      }
+      continue;
+    }
+    if (isObject(entry)) fault(`${at}[${JSON.stringify(id)}] is not a rule`, usage);
+    settingOf(at, id, entry);
   }
 };
 
@@ -510,15 +626,15 @@ export function checkThemePart(name: string, part: unknown, call: Error, field: 
       oneOf(MODES)(`${name}: ${field}.mode`, fields, call);
       continue;
     }
-    if (group === "ruleSet") {
-      ruleSet(`${name}: ${field}.ruleSet`, fields, call);
+    if (group === "rules") {
+      rules(`${name}: ${field}.rules`, fields, call);
       continue;
     }
     const fieldChecks = Object.hasOwn(table, group) ? table[group] : undefined;
     if (fieldChecks == null) {
       fault(
         `${name}: a theme has no group ${group}`,
-        `give only mode, ruleSet and the groups ${Object.keys(table).join(", ")}`,
+        `give only mode, rules and the groups ${Object.keys(table).join(", ")}`,
       );
     }
     if (!isObject(fields)) fault(`${name}: ${field}.${group} must be an object of fields`, usage);
@@ -575,29 +691,40 @@ const modesOf = (value: ColorPart, mode: Theme["mode"] | undefined | null): Part
  * Each mode of a page colour is a field of its own: `{ dark: "#8AB4F8" }` keeps the light colour
  * of the parts before it, and in a part that forces a mode a plain colour is the colour of that
  * mode. The font files (`picture.fonts`), the words (`narration.lexicon`) and the rules
- * (`ruleSet`) add up: for one family, weight and style the last file wins, for one word the
- * last reading, and for one rule id the nearest part's rule. The rules stay in the order in
- * which their ids first appear, so a rule that a later part gives again keeps the place of
- * the parts before it. With `m.theme` first, the result is a complete theme. A video with a
- * kit and no series: `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`. */
+ * (`rules`) add up: for one family, weight and style the last file wins, for one word the last
+ * reading, and for one rule id the parts are applied in order. A later rule replaces the rule and
+ * its settings. A later setting changes the severity and lays its options over the options before
+ * them and the defaults of the rule. The rules stay in the order in which their ids first appear.
+ * With `m.theme` first, the result is a complete theme. A video with a kit and no series:
+ * `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`. */
 export function mergeTheme(base: Theme, ...parts: readonly ThemePart[]): Theme;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
 export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | ThemePart {
   const call = new Error("m.mergeTheme");
   const merged: Record<string, Record<string, unknown>> = {};
   let mode: Theme["mode"] | undefined | null;
-  const byId = new Map<string, Rule>();
+  const byId = new Map<string, Rule | RuleSettingValue>();
   let given = false;
   let files: readonly FontFile[] | undefined | null;
   let words: Lexicon | undefined | null;
   let accent: Partial<ColorPair> | undefined | null;
   for (const part of parts) {
     checkThemePart("m.mergeTheme", part, call, "theme");
-    const { mode: forced, ruleSet: rules, ...groups } = part;
+    const { mode: forced, rules: partRules, ...groups } = part;
     if (forced != null) mode = forced;
-    if (rules != null) {
+    if (partRules != null) {
       given = true;
-      for (const rule of rules) byId.set(rule.id, rule);
+      for (const [id, entry] of Object.entries(partRules)) {
+        if (isRule(entry)) {
+          byId.set(id, entry);
+          continue;
+        }
+        const setting = settingOf("m.mergeTheme: theme.rules", id, entry);
+        const prior = byId.get(id);
+        if (prior != null && isRule(prior)) byId.set(id, foldSetting("m.mergeTheme: theme.rules", id, prior, setting));
+        else if (prior != null) byId.set(id, mergeSettings(prior, setting));
+        else byId.set(id, setting);
+      }
     }
     for (const [group, fields] of Object.entries(groups)) {
       Object.assign((merged[group] ??= {}), fields);
@@ -609,6 +736,12 @@ export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | Th
   if (files != null) Object.assign((merged["picture"] ??= {}), { fonts: files });
   if (words != null) Object.assign((merged["narration"] ??= {}), { lexicon: words });
   if (accent != null) Object.assign((merged["page"] ??= {}), { accent });
-  const withRules = given ? { ruleSet: [...byId.values()], ...merged } : merged;
+  const mergedRules = Object.fromEntries(
+    [...byId].map(([id, value]) => [
+      id,
+      isRule(value) ? value : value.options == null ? value.severity : [value.severity, value.options],
+    ]),
+  );
+  const withRules = given ? { rules: mergedRules, ...merged } : merged;
   return mode == null ? withRules : { mode, ...withRules };
 }

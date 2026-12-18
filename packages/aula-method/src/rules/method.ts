@@ -2,7 +2,7 @@
 // each paragraph names the one mechanism that the viewer must understand, and its sources.
 // They read only the paragraphs whose notes have a `mechanism`: the paragraphs of the method.
 
-import type { ParagraphFacts, Rule } from "@beff/aula";
+import type { NoOptions, ParagraphFacts, Rule } from "@beff/aula";
 
 /** The notes of a paragraph of the method, or undefined for another paragraph. */
 function methodNotes(p: ParagraphFacts): { mechanism: string; sources: readonly string[] } | undefined | null {
@@ -18,8 +18,7 @@ function isPath(source: string): boolean {
 }
 
 /** `method-no-mechanism`: a paragraph of the method with an empty mechanism. */
-export const methodNoMechanism: Rule = {
-  id: "method-no-mechanism",
+export const methodNoMechanism: Rule<NoOptions> = {
   options: {},
   create: () => ({
     paragraph(p, _, report) {
@@ -30,8 +29,7 @@ export const methodNoMechanism: Rule = {
 };
 
 /** `method-missing-source`: a source of a paragraph of the method that is a path, and not a file. */
-export const methodMissingSource: Rule = {
-  id: "method-missing-source",
+export const methodMissingSource: Rule<NoOptions> = {
   options: {},
   create: () => ({
     paragraph(p, chapter, report) {

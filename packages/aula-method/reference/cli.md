@@ -46,7 +46,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - With chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
 - It ends with the count line: `<name>: N errors, M warnings, T open moves`.
 - An open move (a `show` with no function) is a hold. It is not a finding.
-- The core has only error rules. The style warnings come from the rules of the theme (`method()` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
+- The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. Assert on `code`, never on `message`.
 - The cue clocks are kept in the `cues/` folder of the asset cache. If an entry does not parse, delete that folder.
 
@@ -74,7 +74,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 
 - Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
 - It runs `check` first. An error or an open move stops it.
-- It narrates the video in the run, with `--voice` or the narrator of the theme.
+- It narrates the video in the run, with `--voice` or the voice that the theme recommends.
 - It draws the captions in the picture, as the player shows them, with the size and colours of `theme.captions`. `--captions track` gives a clean picture and a soft subtitle track, `--captions srt` a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video, and the notice of a non-commercial voice before it.
 - It needs `ffmpeg` on the `PATH`.
@@ -145,6 +145,6 @@ A code that is not in this list comes from a kit or a rule of the theme.
 | Method: root | `music-same-seed`, `music-same-bed` |
 | Method: paragraph notes | `method-no-mechanism`, `method-missing-source` |
 
-The method codes are warnings unless marked. They come only from `method()` in the theme.
+The method codes are warnings unless marked. They come only from the rules of the theme (`method` in the root theme).
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `unreachable`, `js-callback-threw`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

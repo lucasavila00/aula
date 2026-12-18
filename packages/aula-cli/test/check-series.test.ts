@@ -154,13 +154,12 @@ async function kitSpecifierRoot() {
     [
       "export default {",
       '  picture: { background: "#102030" },',
-      "  ruleSet: [",
-      "    {",
-      '      id: "kit-only-rule",',
+      "  rules: {",
+      '    "kit-only-rule": {',
       "      options: {},",
       '      create: () => ({ chapter: (_chapter, report) => report({ message: "the kit rule fired" }) }),',
       "    },",
-      "  ],",
+      "  },",
       "};",
       "",
     ].join("\n"),
@@ -365,7 +364,7 @@ test("--video <id> <chapter> on a series checks only that video and chapter, wit
   );
   expect(ok).toBe(true);
   const text = out.join("\n");
-  // The rule of `method()` runs: the root theme came from the series root's theme.ts, not from
+  // The rule of `method` runs: the root theme came from the series root's theme.ts, not from
   // the video (which gives none, so a check of its folder alone has no such rule).
   expect(text).toContain("warning[paragraph-no-move]: the paragraph has no move");
   // Only the chapter `one` of `intro`: not `two` of intro, and not `outro` at all.

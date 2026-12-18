@@ -76,8 +76,8 @@ const codes = (project: ResolvedVideo, index: number): (string | null | undefine
  * its theme sees it. */
 function stages<T>(project: ResolvedVideo, index: number, read: (stage: Stage) => T): T[] {
   const seen: T[] = [];
-  const probe: Rule = { id: "probe", options: {}, create: () => ({ play: (stage) => seen.push(read(stage)) }) };
-  checkChapter({ ...project, theme: { ...project.theme, ruleSet: [probe] } }, index, {});
+  const probe: Rule = { options: {}, create: () => ({ play: (stage) => seen.push(read(stage)) }) };
+  checkChapter({ ...project, theme: { ...project.theme, rules: { probe } } }, index, {});
   return seen;
 }
 

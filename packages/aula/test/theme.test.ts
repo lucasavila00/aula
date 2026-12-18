@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 
 import { fileAsset, AulaError, runUserCode } from "aula-engine";
-import { AulaThumbnail, AulaVideo, isAulaVideo, m, resolveVideo, say, videoRun } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, isAulaVideo, m, resolveVideo, say, videoRun, type Rule } from "../src/index.ts";
 import { EN } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
@@ -14,7 +14,7 @@ test("m.theme gives every field of every group", async () => {
   expect(m.theme.music).toEqual({});
   expect(m.theme.mode).toBe("viewer");
   // The core has no style rule (#1392): a kit gives them.
-  expect(m.theme.ruleSet).toEqual([]);
+  expect(m.theme.rules).toEqual({});
   expect(m.theme.narration).toEqual({
     narrator: "aula/aula",
     paragraphPauseSeconds: 2,
@@ -260,4 +260,121 @@ test("the accent of the page needs 4.5:1 on the page of its mode, and on its cho
   );
   // A part alone has no page to check: the video that takes it does.
   expect(codeOf(() => m.mergeTheme({ page: { accent: { light: "#FFFF00" } } }))).toBeUndefined();
+});
+
+/** A rule with no options, with a chapter hook that reports `message`. */
+const probeRule = (message: string): Rule => ({
+  options: {},
+  create: () => ({ chapter: (_chapter, report) => report({ message }) }),
+});
+
+/** A whole-number rule with one `factor` option. */
+const slow = (options: { factor: number }): Rule<{ factor: number }> => ({
+  options,
+  create: () => ({}),
+});
+
+test('rules merge per id in the order ids first appear: "off"/"warn"/"error" set severity, options overlay', async () => {
+  await using run = await videoRun(await nodeEngine());
+  const a = slow({ factor: 3 });
+  const b = slow({ factor: 5 });
+  const merged = m.mergeTheme(
+    m.theme,
+    { rules: { "slow-move": a } },
+    { rules: { "slow-move": ["warn", { factor: 4 }] } },
+    { rules: { "slow-move": "error" } },
+  );
+  expect(merged.rules["slow-move"]).toEqual({ ...a, severity: "error", options: { factor: 4 } });
+  // A later rule replaces the rule and its settings.
+  const replaced = m.mergeTheme(
+    m.theme,
+    { rules: { "slow-move": ["warn", { factor: 4 }] } },
+    { rules: { "slow-move": b } },
+  );
+  expect(replaced.rules["slow-move"]).toBe(b);
+  // The rules stay in the order in which their ids first appear.
+  const ordered = m.mergeTheme(
+    m.theme,
+    { rules: { b: probeRule("b"), a: slow({ factor: 3 }) } },
+    { rules: { a: "off", c: probeRule("c") } },
+  );
+  expect(Object.keys(ordered.rules)).toEqual(["b", "a", "c"]);
+  expect(ordered.rules["a"]?.severity).toBe("off");
+});
+
+test("mergeTheme is associative for settings: a later setting keeps the options of an earlier one", async () => {
+  await using run = await videoRun(await nodeEngine());
+  const slowRule: Rule<{ factor: number }> = { options: { factor: 3 }, create: () => ({}) };
+  const rule = { rules: { "slow-move": slowRule } };
+  const setting = { rules: { "slow-move": ["warn", { factor: 4 }] as const } };
+  const later = { rules: { "slow-move": "error" as const } };
+  const left = m.mergeTheme(m.mergeTheme(m.theme, rule, setting), later);
+  const right = m.mergeTheme(m.theme, rule, m.mergeTheme(setting, later));
+  expect(left).toEqual(right);
+  expect(left.rules["slow-move"]).toMatchObject({ severity: "error", options: { factor: 4 } });
+  expect(right.rules["slow-move"]).toMatchObject({ severity: "error", options: { factor: 4 } });
+});
+
+test("a theme setting wins over the language defaults of a rule for every language", async () => {
+  await using run = await videoRun(await nodeEngine());
+  const wordy: Rule<{ maxWords: number }> = {
+    options: { maxWords: 45 },
+    languages: { "pt-br": { maxWords: 40 }, es: { maxWords: 40 } },
+    create: () => ({}),
+  };
+  const merged = m.mergeTheme(m.theme, { rules: { wordy } }, { rules: { wordy: ["warn", { maxWords: 50 }] } });
+  expect(merged.rules["wordy"]?.options).toEqual({ maxWords: 50 });
+  expect(merged.rules["wordy"]?.languages).toEqual({ "pt-br": {}, es: {} });
+  const later = m.mergeTheme(merged, { rules: { wordy: "error" } });
+  expect(later.rules["wordy"]?.options).toEqual({ maxWords: 50 });
+  expect(later.rules["wordy"]?.languages).toEqual({ "pt-br": {}, es: {} });
+});
+
+test("a rule setting names an id of the theme, and an unknown id is an error with the nearest id", async () => {
+  await using run = await videoRun(await nodeEngine());
+  expect(codeOf(() => resolved({ rules: { "slow-mov": "off" } }))).toBe("api-error");
+  const rootTheme: m.ThemePart = { rules: { "slow-move": { options: { factor: 3 }, create: () => ({}) } } };
+  const video = videoWith({ rules: { "slow-mov": "off" } });
+  if (!isAulaVideo(video)) throw new Error("not a video");
+  expect(() => resolveVideo(video, { ...EN, rootTheme })).toThrow(
+    'unknown rule id "slow-mov"; did you mean "slow-move"?',
+  );
+});
+
+test("a rule setting checks its severity, options and option types at the complete theme", async () => {
+  await using run = await videoRun(await nodeEngine());
+  const slowRule: Rule<{ factor: number }> = { options: { factor: 3 }, create: () => ({}) };
+  const rootTheme: m.ThemePart = { rules: { "slow-move": slowRule } };
+  const atRoot = (part: m.ThemePart) => {
+    const video = videoWith(part);
+    if (!isAulaVideo(video)) throw new Error("not a video");
+    return resolveVideo(video, { ...EN, rootTheme });
+  };
+  expect(() => atRoot({ rules: { "slow-move": ["warn", { speed: 4 }] } })).toThrow(
+    'the rule "slow-move" has no option "speed"; its options are "factor"',
+  );
+  expect(() => atRoot({ rules: { "slow-move": ["warn", { factor: "4" }] } })).toThrow(
+    'the rule "slow-move": the option "factor" must be a number; it is "4"',
+  );
+  expect(() => atRoot({ rules: { "slow-move": ["warn", { factor: Number.NaN }] } })).toThrow(
+    'the rule "slow-move": the option "factor" must be a number; it is null',
+  );
+  expect(() => videoWith({ rules: { "slow-move": "fatal" } })).toThrow(
+    'the rule "slow-move" has the severity "fatal"; give "off", "warn" or "error"',
+  );
+  expect(() => videoWith({ rules: { "slow-move": 3 } })).toThrow(
+    'the rule "slow-move" must be "off", "warn", "error" or [severity, options]',
+  );
+  expect(() => videoWith({ rules: { "slow-move": ["warn", 4] } })).toThrow(
+    'the rule "slow-move": its options must be an object',
+  );
+  expect(() => videoWith({ rules: [] })).toThrow("theme.rules must be an object of rules by id");
+  expect(() => videoWith({ rules: { "slow-move": {} } })).toThrow('theme.rules["slow-move"] is not a rule');
+  const noOptions: Rule = { options: {}, create: () => ({}) };
+  const rootNo = { rules: { "layout-brief": noOptions } };
+  expect(() => {
+    const video = videoWith({ rules: { "layout-brief": ["warn", { gap: 1 }] } });
+    if (!isAulaVideo(video)) throw new Error("not a video");
+    return resolveVideo(video, { ...EN, rootTheme: rootNo });
+  }).toThrow('the rule "layout-brief" has no option "gap"; it has no options');
 });
