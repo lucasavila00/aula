@@ -61,7 +61,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method()` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. Assert on `code`, never on `message`.
-- The cue clocks are kept in `node_modules/.cache/aula/cues/`. If an entry does not parse, delete that folder.
+- The cue clocks are kept in the `cues/` folder of the asset cache. If an entry does not parse, delete that folder.
 
 ## timeline
 

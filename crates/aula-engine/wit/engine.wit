@@ -914,23 +914,37 @@ interface engine {
   /// reading.
   record lexicon-entry { word: string, reading: word-reading }
 
+  /// The project lexicon of a video (`theme.narration.lexicon`) in the engine's form, made one
+  /// time for a run: each pass of each chapter borrows it.
+  resource lexicon {
+    /// The lexicon of `entries` for a narration in `language` (`"en"`, `"pt-BR"` or `"es"`). An
+    /// entry with a problem (`problems`) is left out.
+    of: static func(language: string, entries: list<lexicon-entry>) -> lexicon;
+    /// The problems of the entries, at `place` (the `AulaVideo` call): a key that is not one
+    /// word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token table, or
+    /// a reading with no phonemes for `aula`, in the language of the lexicon.
+    problems: func(place: location) -> list<diagnostic>;
+  }
+
   /// One narration chapter being built: the items of the chapter format.
   resource chapter {
     /// Each pass takes `language`, the language of the narration (`"en"`, `"pt-BR"` or `"es"`):
-    /// the rules that read a `say` follow it.
+    /// the rules that read a `say` follow it. With `lexicon` (a lexicon of the same language),
+    /// each `say` speaks each word of the lexicon as a `pronounce` word, unless the word is a
+    /// `pronounce` word already. The title card and a Manim construct have none.
     /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
-    text-pass: static func(chapter: u32, count: u32, language: string) -> result<chapter, diagnostic>;
+    text-pass: static func(chapter: u32, count: u32, language: string, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
     /// The order pass of chapter `chapter` of `count` (`aula check`): the moves with no clock
     /// and no frames, and the checks of the picture after each animation. The picture is on
     /// frames of colour `background` (the theme's `picture.background`).
-    order-pass: static func(chapter: u32, count: u32, background: color, language: string) -> result<chapter, diagnostic>;
+    order-pass: static func(chapter: u32, count: u32, background: color, language: string, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` of `count` against the narration of this chapter, on
     /// frames of colour `background`. The narration has a cue for the heading (or the title) and
     /// for each paragraph. Each move runs once. The scene leaves out the linear keys that the
     /// sampler interpolates to within a small error (`prune`); only a test of that rule turns it
     /// off. With `oracle`, the recording takes no description of an animation: it keeps every
     /// look and every key (only the tests that compare the frames against it use it).
-    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, prune: bool, oracle: bool, language: string) -> result<chapter, diagnostic>;
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, prune: bool, oracle: bool, language: string, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
     /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
     /// leaves of each frame. The scene keeps every key.
@@ -949,10 +963,6 @@ interface engine {
     /// A say: its parts in order. A written word that is not one word, or a phoneme that is not
     /// in Kokoro's token table, is a problem of the chapter.
     say: func(place: location, parts: list<say-part>) -> result<_, diagnostic>;
-    /// The project lexicon, before the first item. Each `say` after it speaks each word of the
-    /// lexicon as a `pronounce` word, unless the word is a `pronounce` word already. An entry
-    /// that `check-lexicon` refuses is left out.
-    lexicon: func(entries: list<lexicon-entry>);
     /// A move: its note and its timing text, a share of its say (`25%`) or seconds (`3s`). No
     /// timing is an error.
     show: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
@@ -1099,8 +1109,8 @@ interface engine {
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project
-  /// lexicon `lexicon` in misaki's inline form, as each `say` has (an entry that
-  /// `check-lexicon` refuses is left out). A `pronounce` whose reading the narrator cannot
+  /// lexicon `lexicon` in misaki's inline form, as each `say` has (an entry with
+  /// a problem, `lexicon.problems`, is left out). A `pronounce` whose reading the narrator cannot
   /// read is the error of this call: no title part is spoken as written or dropped. The words
   /// of each heading are the words of the `heading-spoken` of its chapter text.
   /// `paragraph-pause` and `sentence-pause` are the seconds between two paragraphs and between
@@ -1473,7 +1483,7 @@ interface engine {
   /// Frames per second of a chapter run and of its scene.
   fps: func() -> f64;
   /// The phonemes of English text as Kokoro's British voices read it: the project lexicon
-  /// `lexicon` (an entry that `check-lexicon` refuses is left out), then aula's pronunciation
+  /// `lexicon` (an entry with a problem, `lexicon.problems`, is left out), then aula's pronunciation
   /// lexicon (crates/aula-engine/src/lexicon.rs), then misaki 0.9.4's British G2P
   /// (crates/aula-voice-g2p), with eSpeak NG for the words its dictionaries do not have. An error
   /// where misaki raises one (for example a number of more than 4,300 digits).
@@ -1491,10 +1501,6 @@ interface engine {
   /// first needs the tags of the language. Without this call, the tags of a text of the language
   /// are an error. Another language is an error.
   load-tagger: func(language: string, spacy: list<u8>, tagger: list<u8>, labels: list<u8>, symbols: list<u8>) -> result<_, diagnostic>;
-  /// The problems of a project lexicon, at `place` (the `AulaVideo` call): a key that is
-  /// not one word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token
-  /// table, or a reading with no phonemes for `aula`, in `language`, the language of the narration.
-  check-lexicon: func(language: string, place: location, entries: list<lexicon-entry>) -> list<diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` item with the same parts gives in `language`, the language of the
   /// narration.

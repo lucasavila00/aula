@@ -4,20 +4,11 @@
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import { type AssetsCapability, fault, type RunStorageCapability } from "aula-engine";
-import { AULA_VOICE_WEIGHT_FILES, type TextCue, type Narrators } from "aula-voice";
-import {
-  checkVoiceFiles,
-  CUE_TASK,
-  cachedAsset,
-  keptPredict,
-  keptTryTime,
-  placed,
-  type FsCapability,
-  type CueTimesCapability,
-} from "aula-voice/node";
+import { attempt, type TaskRef } from "aula-project";
+import { type AssetsCapability, type Either, fault, once, type RunStorageCapability } from "aula-engine";
+import type { TextCue, Narrators } from "aula-voice";
+import { checkVoiceFiles, CUE_TASK, keptPredict, keptTryTime, type FsCapability } from "aula-voice/node";
 import type * as cue from "aula-voice/cue-task";
-import type { TaskRef } from "aula-project";
 
 import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
 import { getPoolMemoized, nodeTask } from "./pool-node.ts";
@@ -32,7 +23,6 @@ const PREPARE = nodeTask<typeof cue.prepare>(CUE_TASK, "prepare");
 type PooledCapabilities = Capabilities<
   | AssetsCapability
   | ClockCapability
-  | CueTimesCapability
   | EnvCapability
   | FsCapability
   | HttpCapability
@@ -41,13 +31,33 @@ type PooledCapabilities = Capabilities<
   | ThreadCapability
 >;
 
-/** The narrators on the worker pool, with the files of the voices in the asset cache `cache`: the
- * `narrator` of the CLI. Each cue is a task (cue-task.ts of aula-voice) on the next free worker,
- * with the narrator of its voice in that worker, so a caller that gives many cues at once gets them
- * made in parallel, with the same bytes as one process. This process gets the files of the voice
- * before the first cue (it downloads them once), so the workers only read them. `tryTime` and
- * `predict` keep their results in `cueTimes`: a kept cue is not timed again. */
-export function pooledNarrators(capabilities: PooledCapabilities, cache: string): Narrators {
+/** The worker of the predicted clock of `language`: its cues run there, in order, after its voice
+ * start (`getVoiceStartMemoized`). */
+const predictWorker = (language: NarrationLanguage): string => `voice:${language}`;
+
+/** The voice start of `language`, kept in `runStorage`: one worker of the pool (`predictWorker`)
+ * loads aula-voice of the language, and each predicted cue of the language runs on that worker
+ * after it. The start gives no error: the cues give it. */
+function getVoiceStartMemoized(
+  capabilities: Capabilities<
+    AssetsCapability | ClockCapability | EnvCapability | LogCapability | RunStorageCapability | ThreadCapability
+  >,
+  language: NarrationLanguage,
+): Promise<Either<unknown, void>> {
+  return once(capabilities, `voice:${language}`, () =>
+    attempt(getPoolMemoized(capabilities).run(PREPARE, language, { affinity: predictWorker(language) })),
+  );
+}
+
+/** The narrators on the worker pool, with the files of the voices in the asset cache `cache` and the
+ * kept cue times in the folder `cues`: the `narrator` of the CLI. Each cue is a task (cue-task.ts
+ * of aula-voice) with the narrator of its voice in its worker. A cue of the sound goes to the next
+ * free worker, so a caller that gives many cues at once gets them made in parallel, with the same
+ * bytes as one process. A predicted cue goes to the one worker of the voice start of its language.
+ * This process checks the files of the voice before the first cue (it downloads a missing file
+ * once), so the workers only read them. `files` also starts the voice of the language. `tryTime`
+ * and `predict` keep their results in `cues`: a kept cue is not timed again. */
+export function pooledNarrators(capabilities: PooledCapabilities, cache: string, cues: string): Narrators {
   const files = async (voice: Voice, language: NarrationLanguage): Promise<void> => {
     const result = await checkVoiceFiles(capabilities, cache, voice, language);
     if (result._tag === "Left") {
@@ -61,6 +71,7 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string)
     language: NarrationLanguage,
     words: readonly string[],
     text: TextCue,
+    affinity?: string | null | undefined,
   ): Promise<R> => {
     await files(voice, language);
     // Only the fields of the text: a script cue has more, and the task sends its argument.
@@ -73,7 +84,7 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string)
         language,
         text: { plain: [...plain], sentences: Array.from(sentences), sentencePause },
       },
-      {},
+      { affinity },
     );
   };
   return {
@@ -81,34 +92,21 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string)
       speak: (words, text) => run(SPEAK, voice, language, words, text),
       time: (words, text) => run(TIME, voice, language, words, text),
       tryTime: (words, text) =>
-        keptTryTime(capabilities, voice, language, words, text, () => run(TRY_TIME, voice, language, words, text)),
+        keptTryTime(capabilities, cues, voice, language, words, text, () =>
+          run(TRY_TIME, voice, language, words, text),
+        ),
       // The predicted clock is aula-voice's, whatever the voice of the run: the task needs only
       // aula-voice's weight file, of the language of the video.
       predict: (words, text) =>
-        keptPredict(capabilities, language, words, text, () => run(PREDICT, DEFAULT_VOICE, language, words, text)),
+        keptPredict(capabilities, cues, language, words, text, async () => {
+          void getVoiceStartMemoized(capabilities, language);
+          return run(PREDICT, DEFAULT_VOICE, language, words, text, predictWorker(language));
+        }),
     }),
-    files: (voice, language) => checkVoiceFiles(capabilities, cache, voice, language),
+    files: async (voice, language) => {
+      const result = await checkVoiceFiles(capabilities, cache, voice, language);
+      if (result._tag === "Right") void getVoiceStartMemoized(capabilities, language);
+      return result;
+    },
   };
-}
-
-/** Starts one worker of the pool now, and loads aula-voice there, so that its load overlaps the
- * start of the command (the bundle of the project). Not before an aula-voice weight file is in the
- * asset cache `cache`: the first cue gets it. Any language's file will do: the worker loads the
- * language of the run at its first cue. */
-export async function warmNarrator(
-  capabilities: Capabilities<
-    | AssetsCapability
-    | ClockCapability
-    | EnvCapability
-    | FsCapability
-    | LogCapability
-    | RunStorageCapability
-    | ThreadCapability
-  >,
-  cache: string,
-): Promise<void> {
-  const weights = await placed(capabilities, AULA_VOICE_WEIGHT_FILES);
-  if (weights.some((file) => capabilities.fs.existsSync(cachedAsset(cache, file)))) {
-    getPoolMemoized(capabilities).warm(1, PREPARE);
-  }
 }

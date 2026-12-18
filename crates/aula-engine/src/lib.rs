@@ -451,6 +451,7 @@ impl Guest for Component {
     type Animation = AnimationRes;
     type Tracker = mobject::TrackerRes;
     type Chapter = chapter::ChapterRes;
+    type Lexicon = chapter::LexiconRes;
 
     // shapes, animations and constants: see mobject.rs; text rules: text.rs
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
@@ -1631,21 +1632,6 @@ impl Guest for Component {
         symbols: Vec<u8>,
     ) -> Result<(), Diagnostic> {
         text::load_tagger(&language, spacy, tagger, labels, symbols)
-    }
-    fn check_lexicon(
-        language: String,
-        at: bindings::aula::engine::types::Location,
-        entries: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
-    ) -> Vec<Diagnostic> {
-        let at = crate::convert::place(&at);
-        crate::lexicon::project(entries, crate::lexicon::FrontEnd::of(&language))
-            .1
-            .into_iter()
-            .map(|(code, message, hint)| {
-                let d = aula_diagnostic::Diagnostic::error(message).code(code).at(at.clone());
-                crate::convert::diagnostic(&if hint.is_empty() { d } else { d.hint(hint) })
-            })
-            .collect()
     }
     fn check_title(
         language: String,

@@ -32,7 +32,7 @@ import {
 import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter, voiceNarrator } from "aula-voice";
-import { type FsCapability, timeEachCue, type CueTimesCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
@@ -63,7 +63,6 @@ const files = Capabilities.create<
 type PoolBag = Capabilities<
   | AssetsCapability
   | ClockCapability
-  | CueTimesCapability
   | EnvCapability
   | FsCapability
   | HttpCapability
@@ -98,20 +97,13 @@ function poolOf(size: number): { capabilities: PoolBag; ended: () => boolean[]; 
   const capabilities = Capabilities.extend(
     files,
     Capabilities.create<
-      | AssetsCapability
-      | ClockCapability
-      | CueTimesCapability
-      | EnvCapability
-      | HttpCapability
-      | RunStorageCapability
-      | ThreadCapability
+      AssetsCapability | ClockCapability | EnvCapability | HttpCapability | RunStorageCapability | ThreadCapability
     >({
       ...tested,
       runStorage: testStorage(),
       http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
       env: { variables: {}, temp: "", cores: size, freeMemory: () => Number.POSITIVE_INFINITY },
       clock: idleClock,
-      cueTimes: timeEachCue,
       thread: (entry, options) => {
         const worker = new CountedWorker(entry, options);
         const thread = { done: false };
@@ -139,8 +131,10 @@ const isTask = (message: unknown): boolean => kindOf(message) === "task";
 /** True when `message` is the result or the error of a task, from a worker. */
 const isAnswer = (message: unknown): boolean => kindOf(message) === "result" || kindOf(message) === "fail";
 
-/** The narrator of the CLI on the pool of `capabilities`. */
-const voiceOn = (capabilities: PoolBag) => pooledNarrators(capabilities, ASSETS).of("aula/aula", "en");
+/** The narrator of the CLI on the pool of `capabilities`, with the folder of the kept cue times of
+ * the CLI: the narration speaks, and a spoken cue is not kept. */
+const voiceOn = (capabilities: PoolBag) =>
+  pooledNarrators(capabilities, ASSETS, path.join(ASSETS, "cues")).of("aula/aula", "en");
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {

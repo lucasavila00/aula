@@ -1,5 +1,6 @@
 // The kept cue times (#1224): the result of timing each cue is kept in a folder, so the next run of
-// `aula timeline` (and `check`, `preview`) times only the cues that changed.
+// `aula timeline` (and `check`, `preview`) times only the cues that changed. One run times a cue
+// one time, and a new run on the same folder reads it.
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -9,15 +10,7 @@ import { fileURLToPath } from "node:url";
 import { type TexCapability, type AssetsCapability, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { type Narrators, oneNarrator, type TextCue, type Timing, type NarratorCapability } from "aula-voice";
-import {
-  type CueTimes,
-  type CueTimesCapability,
-  type FsCapability,
-  keptCueTimes,
-  keptPredict,
-  keptTryTime,
-  timeEachCue,
-} from "aula-voice/node";
+import { type FsCapability, keptPredict, keptTryTime } from "aula-voice/node";
 import { beforeAll, expect, test } from "vitest";
 
 import { stillClock } from "./fixtures/clock.ts";
@@ -45,11 +38,12 @@ const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCa
 
 beforeAll(async () => {});
 
-/** `given`, with its `tryTime` and `predict` kept in `cueTimes`, as the CLI keeps the cues of the
- * pool. */
-function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators {
-  const capabilities = Capabilities.create<CueTimesCapability | RunStorageCapability>({
-    cueTimes,
+/** `given`, with its `tryTime` and `predict` kept in the folder `cues`, as the CLI keeps the cues
+ * of the pool. Each call is a new run: its own `runStorage`. */
+function keepingCueTimes(given: Narrators, cues: string): Narrators {
+  const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+    ...tested,
+    fs: testFs,
     runStorage: memoryStorage(),
   });
   return {
@@ -59,8 +53,9 @@ function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators {
       return {
         ...narrator,
         tryTime: (words, text) =>
-          keptTryTime(capabilities, voice, language, words, text, () => narrator.tryTime(words, text)),
-        predict: (words, text) => keptPredict(capabilities, language, words, text, () => narrator.predict(words, text)),
+          keptTryTime(capabilities, cues, voice, language, words, text, () => narrator.tryTime(words, text)),
+        predict: (words, text) =>
+          keptPredict(capabilities, cues, language, words, text, () => narrator.predict(words, text)),
       };
     },
   };
@@ -82,7 +77,7 @@ function narrators(folder: string, timed: string[], predicted: string[]): Narrat
         return prediction.predict(words, text);
       },
     }),
-    keptCueTimes(files, folder, "1.0.0"),
+    folder,
   );
 }
 
@@ -242,8 +237,9 @@ function countingNarrators(calls: { count: number }): Narrators {
 
 test("tryTime of phonon/hugh then of aula/aula on the same cue calls the inner narrator once", async () => {
   await using run = await videoRun(await nodeEngine());
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const calls = { count: 0 };
-  const kept = keepingCueTimes(countingNarrators(calls), timeEachCue);
+  const kept = keepingCueTimes(countingNarrators(calls), folder.path);
   const words = ["A", "square."];
   const phonon = await kept.of("phonon/hugh", "en").tryTime(words, textOf(words));
   const aula = await kept.of("aula/aula", "en").tryTime(words, textOf(words));
@@ -257,15 +253,32 @@ test("warm kept cue times serve the aula clock from the Phonon entry", async () 
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
   const firstCalls = { count: 0 };
-  const first = keepingCueTimes(countingNarrators(firstCalls), keptCueTimes(files, folder.path, "1.0.0"));
+  const first = keepingCueTimes(countingNarrators(firstCalls), folder.path);
   await first.of("phonon/hugh", "en").tryTime(words, textOf(words));
   await first.of("aula/aula", "en").tryTime(words, textOf(words));
   expect(firstCalls.count).toBe(1);
   const warmCalls = { count: 0 };
-  const warm = keepingCueTimes(countingNarrators(warmCalls), keptCueTimes(files, folder.path, "1.0.0"));
+  const warm = keepingCueTimes(countingNarrators(warmCalls), folder.path);
   const phonon = await warm.of("phonon/hugh", "en").tryTime(words, textOf(words));
   const aula = await warm.of("aula/aula", "en").tryTime(words, textOf(words));
   expect(warmCalls.count).toBe(0);
   expect(phonon).toEqual({ _tag: "Right", right: phononTiming });
   expect(aula).toEqual({ _tag: "Right", right: aulaTiming });
+});
+
+test("one run times a cue one time, and a new run on the same folder times it no more", async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
+  const words = ["A", "square."];
+  const predicted: string[] = [];
+  const narrator = narrators(folder.path, [], predicted).of("aula/aula", "en");
+  const [first, second] = await Promise.all([
+    narrator.predict(words, textOf(words)),
+    narrator.predict(words, textOf(words)),
+  ]);
+  expect(second).toEqual(first);
+  expect(predicted).toEqual(["A square."]);
+  const again: string[] = [];
+  expect(await narrators(folder.path, [], again).of("aula/aula", "en").predict(words, textOf(words))).toEqual(first);
+  expect(again).toEqual([]);
 });
