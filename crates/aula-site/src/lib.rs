@@ -28,7 +28,7 @@ mod voices;
 pub use files::{
     BundleFile, CodeFile, CopyFile, FileRoot, LanguageFiles, PageVideo, SiteCode, SiteContent,
     SiteFile, SiteFilesOptions, SiteListedSeries, SiteListedVideo, SiteListing, SiteRoot,
-    content_type, earlier_files, site_files,
+    VIDEO_PAGE_MARK, content_type, earlier_files, site_files,
 };
 pub use out::{SiteRemoval, bundle_name};
 

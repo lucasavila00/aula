@@ -13,7 +13,7 @@ export {
   AULA_VOICE_RELEASE_PT,
   aulaVoiceUrl,
 } from "./aula-voice.ts";
-export type { KeptTiming, ModelFile, Timing } from "./aula-voice.ts";
+export type { SpeechTiming, ModelFile, Timing } from "./aula-voice.ts";
 export { voiceNarrator } from "./narrator.ts";
 export type { Narrator, NarratorCapability, Narrators, Speech, TextCue, VoiceDownload } from "./narrator.ts";
 export { getPhononModelMemoized, phononLanguage } from "./phonon.ts";

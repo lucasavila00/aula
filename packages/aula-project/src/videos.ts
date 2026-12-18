@@ -468,7 +468,7 @@ class Build {
           const timeline = this.timelines[index];
           return timeline ? { tag: "drawn", val: timeline } : { tag: "estimate", val: estimate };
         }),
-        this.engine().engine.fps(),
+        this.engine().site.catalog().fps,
         this.language(),
       );
       this.timed = {

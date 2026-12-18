@@ -16,6 +16,7 @@ import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location } from "./generated/interfaces/aula-engine-types.js";
 import type { Thrown } from "./generated/interfaces/aula-engine-engine.js";
 import { ownModule } from "./asset.ts";
+import * as engineConstants from "./generated/constants.ts";
 
 /** One frame of a call stack: its function, and its file as the host names it, line and
  * column. */
@@ -53,9 +54,8 @@ export interface MediaSource {
 // The frames of this module are never the line of a use of a file.
 ownModule(new Error("run.ts"));
 
-/** Frames per second of the scenes: the engine's rate (`fps()` of the engine, which
- * `constants.test.ts` checks), as a value here: an import does not load the engine. */
-export const FPS = 60;
+/** Frames per second of the scenes and of a chapter run, from the engine's `constants`. */
+export const { FPS } = engineConstants;
 
 /** The name of chapter 0, the title card. */
 export const TITLE = "title";

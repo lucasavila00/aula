@@ -35,7 +35,7 @@ import {
   Problems,
 } from "aula-engine";
 
-import { inScriptOrder, type KeptTiming, type TextCue, type Timing, timeChapter } from "aula-voice";
+import { inScriptOrder, type SpeechTiming, type TextCue, type Timing, timeChapter } from "aula-voice";
 
 /** What the engine needs: aula's files and the values of the run. */
 type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
@@ -44,11 +44,11 @@ type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
  * words of a cue from aula-voice's duration predictor alone, whatever the voice of the run, with
  * no sound. `no-speech` when the cue has no phonemes or no spoken sound (no catch). */
 export interface PredictClock {
-  predict(words: readonly string[], text: TextCue): Promise<KeptTiming>;
+  predict(words: readonly string[], text: TextCue): Promise<SpeechTiming>;
 }
 
 /** How one cue is timed: its clock, or null for a cue with no words. */
-type TimeCue = (cue: ScriptCue) => Promise<KeptTiming | null | undefined>;
+type TimeCue = (cue: ScriptCue) => Promise<SpeechTiming | null | undefined>;
 
 /** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter, and the
  * cue-no-spoken finding of each cue with no spoken words, by chapter, in the order of the script.

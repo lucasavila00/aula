@@ -186,9 +186,30 @@ export {
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.ts";
 export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
-export { readScene, SLOT } from "./scene.ts";
+export { readScene } from "./scene.ts";
 export type { SceneData } from "./scene.ts";
 export type { SceneKey, SceneLayer } from "./generated/interfaces/aula-engine-engine.js";
+export {
+  BLACK,
+  DL,
+  DOWN,
+  DR,
+  FRAME_HEIGHT,
+  FRAME_WIDTH,
+  KIND,
+  LAYER,
+  LEFT,
+  OP_WORDS,
+  ORIGIN,
+  PIXEL_WIDTH,
+  RIGHT,
+  SLOT,
+  UL,
+  UP,
+  UR,
+  VIDEO_PAGE_MARK,
+  WHITE,
+} from "./generated/constants.ts";
 export { importTex } from "./tex.ts";
 export type { TexCapability, TexClient, TexSource } from "./tex.ts";
 export {

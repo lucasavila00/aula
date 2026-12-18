@@ -1,27 +1,22 @@
-// The errors of the renderer's calls. jco throws the `string` error of a WIT `result` as a
-// ComponentError whose payload is that text. Each call of the component is wrapped here, in one
-// place where the binding loads, so that it throws an Error with the renderer's text and the
-// ComponentError as its cause: a new call of the WIT gets it too.
+// The errors of the renderer's calls. jco throws the `string` error of a WIT `result` as that
+// string. Each call of the component is wrapped here, in one place where the binding loads, so
+// that it throws an Error with the renderer's text: a new call of the WIT gets it too.
 import { render as binding } from "./generated/aula-render.js";
-
-function isPayloadError(value: unknown): value is Error & { readonly payload: string } {
-  return value instanceof Error && "payload" in value && typeof value.payload === "string";
-}
 
 /** True for the class of a resource: jco makes its class and its prototype with no prototype. */
 function isResource(value: Function): value is Function & { prototype: object } {
   return Object.getPrototypeOf(value) == null;
 }
 
-/** Wraps one call so it throws a ComponentError (`isPayloadError`) as an Error with its payload
- * as the message and the component error as its cause. Any other throw goes up as it is. */
+/** Wraps one call so it throws a string error as an Error with that text as the message. Any
+ * other throw goes up as it is. */
 const wrapped = (call: Function) =>
   function (this: unknown, ...args: unknown[]): unknown {
     try {
       return Reflect.apply(call, this, args);
     } catch (error: unknown) {
-      if (!isPayloadError(error)) throw error;
-      throw new Error(error.payload, { cause: error });
+      if (typeof error !== "string") throw error;
+      throw new Error(error, { cause: error });
     }
   };
 
