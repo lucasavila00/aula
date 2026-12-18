@@ -5,7 +5,7 @@ import { engine } from "./run-engine.ts";
 import {
   type Animation,
   type DecimalNumberOptions,
-  type ShapeStyleOptions,
+  type ShapeStyle,
   type TexOptions,
   type TextOptions,
   BLACK,
@@ -71,7 +71,7 @@ export interface GridConfig {
 }
 
 /** The style options as the engine's record. */
-function styleOptionsRecord(style: ShapeStyleOptions) {
+function styleOptionsRecord(style: ShapeStyle) {
   return {
     ...(style.color == null ? {} : { color: style.color }),
     ...(style.fillColor == null ? {} : { fillColor: style.fillColor }),
@@ -98,7 +98,7 @@ export interface TableOptions {
   elementToMobject?: ElementToMobject | null | undefined;
   elementToMobjectConfig?: ElementConfig | null | undefined;
   arrangeInGridConfig?: GridConfig | null | undefined;
-  lineConfig?: ShapeStyleOptions | null | undefined;
+  lineConfig?: ShapeStyle | null | undefined;
 }
 
 /** What Table keeps besides its node. */
@@ -194,7 +194,7 @@ export class TableMobject extends Mobject {
   }
   /** The rectangle of the cell at `pos` (`[row, column]`, from 1), with half the buffs around the
    * entries, as a Polygon with the style options. */
-  getCell(pos: readonly [number, number] = [1, 1], opts: ShapeStyleOptions = {}): Mobject {
+  getCell(pos: readonly [number, number] = [1, 1], opts: ShapeStyle = {}): Mobject {
     const cells = this.#p.mobTable.flat().map(raw);
     const rowLengths = Uint32Array.from(this.#p.mobTable, (row) => row.length);
     const corners = engine().tableCell(cells, rowLengths, [pos[0], pos[1]], this.hBuff, this.vBuff);
