@@ -55,8 +55,9 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
       page.document.getElementById(config.pageDataId)?.textContent ?? "{}",
     );
     const weights = data["weights"];
-    if (typeof weights !== "string" || weights === "") throw new Error("the page's data has no aula-voice weights URL");
-    const url = new URL(weights, page.document.baseURI).href;
+    const at = typeof weights === "object" && weights != null && "url" in weights ? weights.url : null;
+    if (typeof at !== "string" || at === "") throw new Error("the page's data has no aula-voice weights URL");
+    const url = new URL(at, page.document.baseURI).href;
     const net = (): Promise<Response> => page.fetch(url);
     if (page.caches == null) return net();
     return page.caches

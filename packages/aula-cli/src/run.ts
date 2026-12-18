@@ -6,7 +6,7 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { ResolvedVideo, Voice } from "@beff/aula";
+import type { ResolvedVideo } from "@beff/aula";
 import {
   wrongArgument,
   type CaptionsMode,
@@ -17,7 +17,6 @@ import {
   type RunStorageCapability,
   getEngineMemoized,
 } from "aula-engine";
-import { voiceArgument } from "aula-voice";
 import type { SpawnCapability } from "aula-project/node";
 import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
@@ -31,11 +30,11 @@ export function rootOf(cwd: string, args: Args): string {
   return path.resolve(cwd, given == null ? "." : String(given));
 }
 
-/** The voice of the run (`--voice <voice>`), when the command line gives one: `voice-unknown`
- * when it is not a voice. With none, the run speaks the narrator of the project's theme. */
-export function voiceOption(values: ReadonlyMap<string, number | string>): Voice | undefined | null {
+/** The voice of the run (`--voice <voice>`), when the command line gives one. The engine checks
+ * it (`run-voice`). With none, the run speaks the narrator of the project's theme. */
+export function voiceOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
   const value = values.get("--voice");
-  return value == null ? undefined : voiceArgument(String(value));
+  return value == null ? undefined : String(value);
 }
 
 /** The options of `check`: the root (absolute), the chapter numbers (only when the root gives one

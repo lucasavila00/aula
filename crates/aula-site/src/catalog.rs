@@ -1,0 +1,284 @@
+//! The rules on the registry of the narration languages and of the voices
+//! (`voices.rs`, written by `packages/dev-scripts/phonon-voices.ts`): which voice speaks
+//! which language, the files of a voice in a language and the key of a kept speech, and the voice
+//! of a run with its errors (`voice-unknown`, `voice-language`). The engine gives them through WIT
+//! (`catalog`, `voice-files` and `run-voice` of the `site` interface); TypeScript has no copy.
+
+use aula_diagnostic::Diagnostic;
+
+use crate::PinnedFile;
+pub use crate::voices::NarrationLanguage;
+use crate::voices::{LANGUAGES, VOICES};
+
+/// The provider of a voice: the narrator code that runs it, and the first part of its id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Provider {
+    /// aula-voice, which the engine runs: it reads phonemes.
+    Aula,
+    /// A voice of Phonon (Gradium), on the runtime `phonon-tts`: it reads text.
+    Phonon,
+}
+
+/// The gender of a voice, for the dialog of the voices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gender {
+    /// A female voice.
+    Female,
+    /// A male voice.
+    Male,
+}
+
+/// A pinned file of the registry: [`PinnedFile`] as a constant.
+#[derive(Clone, Copy, Debug)]
+pub struct Pin {
+    /// The base URL of its host.
+    pub host: &'static str,
+    /// Its name on the host.
+    pub name: &'static str,
+    /// Its size in bytes.
+    pub bytes: u32,
+    /// Its SHA-256, in hex.
+    pub sha256: &'static str,
+}
+
+impl Pin {
+    /// The file as a [`PinnedFile`].
+    pub fn file(&self) -> PinnedFile {
+        PinnedFile {
+            host: self.host.to_string(),
+            name: self.name.to_string(),
+            bytes: self.bytes,
+            sha256: self.sha256.to_string(),
+        }
+    }
+}
+
+/// A narration language: its enum value, its id (the case of the WIT enum), its tag (BCP 47, as
+/// `aula.json` gives it), the ISO 639-2 code of its subtitle track in an MP4, the locales of the
+/// Phonon voices that speak it (in the order of the dialog of the voices), and the weight file of
+/// its aula-voice.
+#[derive(Clone, Copy, Debug)]
+pub struct Language {
+    /// The language.
+    pub language: NarrationLanguage,
+    /// The case of the WIT enum `narration-language`.
+    pub id: &'static str,
+    /// The tag of `aula.json`.
+    pub tag: &'static str,
+    /// The ISO 639-2 code of the subtitle track: `eng`, `por` or `spa`.
+    pub subtitle: &'static str,
+    /// The locales of the Phonon voices that speak it.
+    pub locales: &'static [&'static str],
+    /// The weight file of aula-voice of the language.
+    pub aula_voice: Pin,
+}
+
+/// A voice: its id (`<provider>/<voice>`), its provider, the locale of its speech (BCP 47), its
+/// name, its gender, a description of one line, the license of its model (a `CC-BY-NC-4.0` voice
+/// is non-commercial), and its files. `aula/aula` has no files of its own: the language gives
+/// them ([`Voice::files_in`]).
+#[derive(Clone, Copy, Debug)]
+pub struct Voice {
+    /// `<provider>/<voice>`.
+    pub id: &'static str,
+    /// The provider.
+    pub provider: Provider,
+    /// The locale of its speech.
+    pub locale: &'static str,
+    /// Its name.
+    pub name: &'static str,
+    /// Its gender.
+    pub gender: Gender,
+    /// One line for the dialog of the voices.
+    pub description: &'static str,
+    /// The license of its model.
+    pub license: &'static str,
+    /// The files of a Phonon voice: the weights, the tokenizer and the config of its model, then
+    /// its own file.
+    pub files: &'static [Pin],
+}
+
+impl NarrationLanguage {
+    /// The row of the language.
+    pub fn info(self) -> &'static Language {
+        &LANGUAGES[self as usize]
+    }
+
+    /// The tag of the language, as `aula.json` gives it: `en`, `pt-BR` or `es`.
+    pub fn tag(self) -> &'static str {
+        self.info().tag
+    }
+}
+
+/// The narration languages, in the order of [`NarrationLanguage`].
+pub fn languages() -> &'static [Language] {
+    &LANGUAGES
+}
+
+/// The voices, in the order of the dialog of the voices: `aula/aula`, then the Phonon voices.
+pub fn voices() -> &'static [Voice] {
+    &VOICES
+}
+
+/// The voice `id`, if aula has it.
+pub fn voice(id: &str) -> Option<&'static Voice> {
+    VOICES.iter().find(|voice| voice.id == id)
+}
+
+impl Voice {
+    /// True when the voice speaks `language`: `aula/aula` speaks every language (the language
+    /// gives its model); a Phonon voice speaks the language whose locales have its locale.
+    pub fn speaks(&self, language: NarrationLanguage) -> bool {
+        self.provider == Provider::Aula || language.info().locales.contains(&self.locale)
+    }
+
+    /// The files of the voice speaking `language`: the aula-voice weight file of the language for
+    /// `aula/aula`, the files of the voice for a Phonon voice.
+    pub fn files_in(&self, language: NarrationLanguage) -> Vec<PinnedFile> {
+        match self.provider {
+            Provider::Aula => vec![language.info().aula_voice.file()],
+            Provider::Phonon => self.files.iter().map(Pin::file).collect(),
+        }
+    }
+
+    /// Every file of the voice: of `aula/aula`, the weight file of each language.
+    pub fn all_files(&self) -> Vec<PinnedFile> {
+        match self.provider {
+            Provider::Aula => LANGUAGES.iter().map(|language| language.aula_voice.file()).collect(),
+            Provider::Phonon => self.files.iter().map(Pin::file).collect(),
+        }
+    }
+}
+
+/// The files of a voice that speaks a language, and its key in the key of a kept clock or
+/// speech: its id and the first 12 hex digits of the SHA-256 of each file. A new pin never uses
+/// an old sound.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VoiceFiles {
+    /// The files.
+    pub files: Vec<PinnedFile>,
+    /// The key.
+    pub key: String,
+}
+
+/// The ids of `voices`, joined with `, `.
+fn ids<'a>(voices: impl Iterator<Item = &'a Voice>) -> String {
+    voices.map(|voice| voice.id).collect::<Vec<_>>().join(", ")
+}
+
+/// `voice-unknown`: `id` is not a voice, given as `--voice` when `given`.
+fn unknown(id: &str, given: bool) -> Diagnostic {
+    let message = if given {
+        format!("--voice {id} is not a voice of aula")
+    } else {
+        format!("\"{id}\" is not a voice of aula")
+    };
+    Diagnostic::error(message)
+        .code("voice-unknown")
+        .hint(format!("give one of the voices: {}", ids(VOICES.iter())))
+}
+
+/// `voice-language`: `voice` does not speak `language`.
+fn wrong_language(voice: &Voice, language: NarrationLanguage) -> Diagnostic {
+    let tag = language.tag();
+    Diagnostic::error(format!("--voice {} cannot speak a {tag} video", voice.id))
+        .code("voice-language")
+        .hint(format!(
+            "give a voice of {tag}: {}",
+            ids(VOICES.iter().filter(|each| each.speaks(language)))
+        ))
+}
+
+/// The files of the voice `id` speaking `language`, and its key. `voice-unknown` when `id` is not
+/// a voice, `voice-language` when it does not speak `language`.
+pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<VoiceFiles, Diagnostic> {
+    let voice = voice(id).ok_or_else(|| unknown(id, false))?;
+    if !voice.speaks(language) {
+        return Err(wrong_language(voice, language));
+    }
+    let files = voice.files_in(language);
+    let key = std::iter::once(voice.id)
+        .chain(files.iter().map(|file| &file.sha256[..12.min(file.sha256.len())]))
+        .collect::<Vec<_>>()
+        .join(":");
+    Ok(VoiceFiles { files, key })
+}
+
+/// The voice of a run in `language`: `given` (`--voice`), else `recommended` (the narrator of the
+/// theme). `voice-unknown` when it is not a voice, `voice-language` when it does not speak
+/// `language`.
+pub fn run_voice(
+    given: Option<&str>,
+    recommended: &str,
+    language: NarrationLanguage,
+) -> Result<&'static Voice, Diagnostic> {
+    let id = given.unwrap_or(recommended);
+    let voice = voice(id).ok_or_else(|| unknown(id, given.is_some()))?;
+    if !voice.speaks(language) {
+        return Err(wrong_language(voice, language));
+    }
+    Ok(voice)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_languages_are_in_the_order_of_the_enum() {
+        for (index, language) in LANGUAGES.iter().enumerate() {
+            assert_eq!(language.language as usize, index);
+        }
+        let tags: Vec<_> = languages().iter().map(|language| language.tag).collect();
+        assert_eq!(tags, ["en", "pt-BR", "es"]);
+    }
+
+    #[test]
+    fn each_voice_has_one_id_and_its_provider_starts_it() {
+        let mut seen = std::collections::HashSet::new();
+        for voice in voices() {
+            assert!(seen.insert(voice.id), "{} twice", voice.id);
+            let provider = match voice.provider {
+                Provider::Aula => "aula/",
+                Provider::Phonon => "phonon/",
+            };
+            assert!(voice.id.starts_with(provider));
+        }
+        assert_eq!(voices()[0].id, "aula/aula");
+    }
+
+    #[test]
+    fn aula_voice_speaks_every_language_with_the_file_of_the_language() {
+        let en = voice_files("aula/aula", NarrationLanguage::En).unwrap();
+        let pt = voice_files("aula/aula", NarrationLanguage::PtBr).unwrap();
+        assert_ne!(en.key, pt.key);
+        assert!(pt.key.contains("b9ce01b0f64c"));
+        assert_eq!(pt.files.len(), 1);
+    }
+
+    #[test]
+    fn a_phonon_voice_speaks_only_its_language() {
+        let hugh = voice("phonon/hugh").unwrap();
+        assert!(hugh.speaks(NarrationLanguage::En));
+        assert!(!hugh.speaks(NarrationLanguage::PtBr));
+        let spanish = voices().iter().filter(|voice| voice.locale.starts_with("es-")).count();
+        assert_eq!(spanish, 25);
+        let files = voice_files("phonon/hugh", NarrationLanguage::En).unwrap();
+        assert_eq!(files.files.len(), 4);
+        assert!(files.key.starts_with("phonon/hugh:"));
+    }
+
+    #[test]
+    fn the_voice_of_a_run_names_the_wrong_value() {
+        let given = run_voice(Some("nope"), "aula/aula", NarrationLanguage::En).unwrap_err();
+        assert_eq!(given.code.as_deref(), Some("voice-unknown"));
+        assert_eq!(given.message, "--voice nope is not a voice of aula");
+        let wrong =
+            run_voice(Some("phonon/hugh"), "aula/aula", NarrationLanguage::PtBr).unwrap_err();
+        assert_eq!(wrong.code.as_deref(), Some("voice-language"));
+        assert_eq!(wrong.message, "--voice phonon/hugh cannot speak a pt-BR video");
+        assert!(wrong.hint.unwrap().starts_with("give a voice of pt-BR: aula/aula, phonon/"));
+        let theme = run_voice(None, "phonon/hugh", NarrationLanguage::En).unwrap();
+        assert_eq!(theme.id, "phonon/hugh");
+    }
+}

@@ -16,6 +16,9 @@ import { createHash } from "node:crypto";
 import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
+  catalogLanguage,
+  catalogVoice,
+  getCatalogMemoized,
   getG2pMemoized,
   memoryStorage,
   type RunStorageCapability,
@@ -25,13 +28,11 @@ import { expect, test } from "vitest";
 
 import {
   aulaVoiceModel,
-  aulaVoiceOf,
   getPhononModelMemoized,
   voiceNarrator,
   narratedChapter,
   type PhononCapability,
   phononLanguage,
-  VOICES,
 } from "aula-voice";
 import { PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
 import { spokenSamples } from "./test-inputs.ts";
@@ -99,7 +100,8 @@ async function rawSound(
   voice: "aula/aula" | typeof PHONON_TEST_VOICE,
 ): Promise<(text: string) => Promise<Float32Array>> {
   if (voice === "aula/aula") {
-    const model = aulaVoiceModel(engine, await capabilities.assets.hosted(aulaVoiceOf("en")));
+    const english = catalogLanguage(await getCatalogMemoized(capabilities), "en").aulaVoice;
+    const model = aulaVoiceModel(engine, await capabilities.assets.hosted(english));
     return async (text) => {
       const calls = engine.tts
         .tokenBatches(text, "en", [])
@@ -113,10 +115,10 @@ async function rawSound(
       return out;
     };
   }
-  const entry = VOICES[voice];
+  const entry = catalogVoice(await getCatalogMemoized(capabilities), voice);
   const [weights, tokenizer, config, file] = entry.files;
   if (!weights || !tokenizer || !config || !file) throw new Error(`the voice ${voice} has no files`);
-  const model = getPhononModelMemoized(capabilities, [weights, tokenizer, config], phononLanguage(entry.language));
+  const model = getPhononModelMemoized(capabilities, [weights, tokenizer, config], phononLanguage(entry.locale));
   const id = await model.voice(file, voice);
   return (text) => model.sound(id, text, voice);
 }

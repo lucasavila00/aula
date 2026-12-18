@@ -10,7 +10,6 @@
 
 import type { Readable } from "@tanstack/store";
 
-import type { Voice } from "@beff/aula";
 import type { SitePaths } from "aula-engine";
 import type { Listing, TimelineChapter, UiStrings } from "aula-site";
 
@@ -103,7 +102,7 @@ export interface Shell {
   /** The build tag of the Info dialog: the aula and aula-voice versions of the page, the commit of
    * a Pages build ("" outside one), and the voice that speaks the video (null before its first
    * build). */
-  build: { tag: string; commit: string; voice: Readable<Voice | null | undefined> };
+  build: { tag: string; commit: string; voice: Readable<string | null | undefined> };
   /** Calls `listener` after each change of the files of the site (`aula web`). */
   changes: { changed(listener: () => void): void };
 }

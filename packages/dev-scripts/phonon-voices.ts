@@ -1,14 +1,15 @@
-// `node packages/dev-scripts/phonon-voices.ts`: writes the table of the Phonon voices (#934) from
-// the pinned catalogue. It reads the size, the SHA-256 and the source URL of each file from
+// `node packages/dev-scripts/phonon-voices.ts`: writes the one registry of the narration languages
+// and the voices, crates/aula-site/src/voices.rs, from the pinned catalogue. It reads the size, the SHA-256 and the source URL of each file from
 // `phonon/files.tsv` beside this script (the files that the asset host serves, #1523), downloads the pinned `voices.jsonl` and checks it, and keeps the English voices of
 // the catalogue (locale en-us or en-gb; no character voices), on Phonon 31M (Apache-2.0), and the
 // Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438), and the
-// Spanish voices (locales es-mx and es-es), on Phonon 40M es (CC BY-NC 4.0, #1440). It writes:
-// - packages/aula-engine/src/narrators.ts: `NARRATORS`, the facts of each voice by its id (#1040):
-//   `aula/aula`, then the Phonon voices, `phonon/<name in lower case, with no accent>`, with their
-//   provider, their language (the locale of the catalogue), their name, their gender, their
-//   description and the license of their model;
-// - packages/aula-voice/src/phonon-files.ts: the pinned files of the model and of each voice.
+// Spanish voices (locales es-mx and es-es), on Phonon 40M es (CC BY-NC 4.0, #1440). The Rust file
+// has the narration languages (their tags, the locales of their voices and the weight file of
+// aula-voice of each), the files of the Phonon models, and each voice: `aula/aula`, then the Phonon
+// voices, `phonon/<name in lower case, with no accent>`, with their provider, their locale, their
+// name, their gender, their description, the license of their model and their files. The engine
+// gives it through WIT (`catalog` of the `site` interface); TypeScript has no copy.
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -37,12 +38,6 @@ const rows: Row[] = readFileSync(tsv, "utf8")
 const row = (file: string, repo?: string | null | undefined): Row => {
   const found = rows.find((r) => r.file === file && (repo == null || r.source.includes(`/gradium/${repo}/`)));
   if (found == null) throw new Error(`files.tsv has no ${file}${repo == null ? "" : ` of ${repo}`}`);
-  return found;
-};
-/** The LICENSE row of the license group `license`. */
-const licenseRow = (license: string): Row => {
-  const found = rows.find((r) => r.file === "LICENSE" && r.license === license);
-  if (found == null) throw new Error(`files.tsv has no LICENSE of ${license}`);
   return found;
 };
 
@@ -103,8 +98,9 @@ for (const v of catalogueVoices) {
   if (v.gender !== "female" && v.gender !== "male") throw new Error(`${v.name} has the gender ${v.gender}`);
 }
 
-/** A pinned file on the host of the Phonon files (`pinned` of the written module). */
-const pinned = (r: Row): string => `pinned({ name: "${r.file}", bytes: ${r.bytes}, sha256: "${r.sha256}" })`;
+/** A pinned file on the host of the Phonon files, as Rust. */
+const pinned = (r: Row): string =>
+  `Pin { host: PHONON_HOST, name: ${JSON.stringify(r.file)}, bytes: ${r.bytes}, sha256: ${JSON.stringify(r.sha256)} }`;
 
 const id = (v: Entry): string =>
   `phonon/${v.name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, "-")}`;
@@ -113,140 +109,153 @@ const ids = catalogueVoices.map(id);
 const modelOf = (v: Entry): string => localeOf(v).model;
 if (new Set(ids).size !== ids.length) throw new Error("two voices have the same id");
 
-const header = "// Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit.\n";
-/** The row of `NARRATORS` of a voice, as TypeScript. */
-const narrator = (key: string, info: Record<string, string>): string =>
-  `  "${key}": { ${Object.entries(info)
-    .map(([field, value]) => `${field}: ${JSON.stringify(value)}`)
-    .join(", ")} },`;
-writeFileSync(
-  `${ROOT}/packages/aula-engine/src/narrators.ts`,
-  `${header}
-import type { NarratorInfo } from "./voices.ts";
+/** The narration languages, in the order of the WIT enum `narration-language`: the variant of the
+ * Rust enum, the case of the WIT enum, the tag of `aula.json` (BCP 47), the locales of the
+ * Phonon voices that speak it (in the order of the dialog of the voices), and the release of
+ * aula-voice of the language: the host and the SHA-256 of its weight file, and the ISO 639-2 code
+ * of its subtitle track in an MP4 (the bibliographic code that ffmpeg writes). Every aula-voice
+ * weight file is `aula-voice.avw` of 17,204,864 bytes. */
+const LANGUAGES = [
+  {
+    variant: "En",
+    id: "en",
+    tag: "en",
+    subtitle: "eng",
+    locales: ["en-GB", "en-US"],
+    host: "https://aula.lucasavila.com/aula-voice/models/aula-voice/",
+    sha256: "1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89",
+  },
+  {
+    variant: "PtBr",
+    id: "pt-br",
+    tag: "pt-BR",
+    subtitle: "por",
+    locales: ["pt-BR"],
+    host: "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/",
+    sha256: "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e",
+  },
+  {
+    variant: "Es",
+    id: "es",
+    tag: "es",
+    subtitle: "spa",
+    locales: ["es-MX", "es-ES"],
+    host: "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/",
+    sha256: "5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff",
+  },
+] as const;
 
-/** The voices of aula, by id \`<provider>/<voice>\`: \`aula/aula\` (aula's own voice, which learns
- * from Kokoro's British voice bf_emma), then the English voices of Phonon, its Brazilian
- * Portuguese voices and its Spanish voices, \`phonon/<name>\`. The license of each is the license
- * of its model: a \`CC-BY-NC-4.0\` voice (Phonon 40M) is non-commercial. */
-export const NARRATORS = {
+/** The model files of a Phonon model (weights, tokenizer, config), as a Rust constant. */
+const model = (name: string, repo: string, doc: string): string =>
+  `/// ${doc}\nconst ${name}: [Pin; 3] = [\n${["model.q8.gguf", "tokenizer.json", "config.json"]
+    .map((file) => `    ${pinned(row(file, repo))},`)
+    .join("\n")}\n];`;
+
+/** A row of `VOICES`, as Rust. */
+const voice = (fields: {
+  id: string;
+  provider: string;
+  locale: string;
+  name: string;
+  gender: string;
+  description: string;
+  license: string;
+  files: string;
+}): string =>
+  `    Voice {
+        id: ${JSON.stringify(fields.id)},
+        provider: Provider::${fields.provider},
+        locale: ${JSON.stringify(fields.locale)},
+        name: ${JSON.stringify(fields.name)},
+        gender: Gender::${fields.gender === "female" ? "Female" : "Male"},
+        description: ${JSON.stringify(fields.description)},
+        license: ${JSON.stringify(fields.license)},
+        files: ${fields.files},
+    },`;
+
+const out = `${ROOT}/crates/aula-site/src/voices.rs`;
+writeFileSync(
+  out,
+  `// Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit.
+//! The one registry of the narration languages and of the voices: the ids, the tags and the
+//! locales of the languages, the weight file of aula-voice of each language, the files of the
+//! Phonon models, and the facts and the files of each voice. The rules that read it are in
+//! [\`crate::catalog\`].
+
+use crate::catalog::{Gender, Language, Pin, Provider, Voice};
+
+/// A narration language: the required \`language\` of a root's \`aula.json\`. \`En\` narrates in
+/// English (its voices are British and American English), \`PtBr\` in Brazilian Portuguese and
+/// \`Es\` in Spanish.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NarrationLanguage {
+${LANGUAGES.map((l) => `    /// \`${l.tag}\`.\n    ${l.variant},`).join("\n")}
+}
+
+/// The narration languages, in the order of [\`NarrationLanguage\`].
+pub(crate) const LANGUAGES: [Language; ${LANGUAGES.length}] = [
+${LANGUAGES.map(
+  (l) => `    Language {
+        language: NarrationLanguage::${l.variant},
+        id: ${JSON.stringify(l.id)},
+        tag: ${JSON.stringify(l.tag)},
+        subtitle: ${JSON.stringify(l.subtitle)},
+        locales: &[${l.locales.map((locale) => JSON.stringify(locale)).join(", ")}],
+        aula_voice: Pin {
+            host: ${JSON.stringify(l.host)},
+            name: "aula-voice.avw",
+            bytes: 17_204_864,
+            sha256: ${JSON.stringify(l.sha256)},
+        },
+    },`,
+).join("\n")}
+];
+
+/// The host of the Phonon files: the asset host.
+const PHONON_HOST: &str = "${BASE}/";
+
+${model("PHONON_31M_EN", "phonon-31m-en", "Phonon 31M, English (Apache-2.0).")}
+
+${model("PHONON_40M_PT", "phonon-40m-pt", "Phonon 40M, Portuguese (CC BY-NC 4.0: no commercial use).")}
+
+${model("PHONON_40M_ES", "phonon-40m-es", "Phonon 40M, Spanish (CC BY-NC 4.0: no commercial use).")}
+
+/// The voices, by id \`<provider>/<voice>\`: \`aula/aula\` (aula's own voice, which learns from
+/// Kokoro's British voice bf_emma; its files are the aula-voice weight file of each language),
+/// then the English voices of Phonon, its Brazilian Portuguese voices and its Spanish voices. The
+/// license of each is the license of its model: a \`CC-BY-NC-4.0\` voice (Phonon 40M) is
+/// non-commercial. A Phonon voice's files are the weights, the tokenizer and the config of its
+/// model, then its own file.
+pub(crate) const VOICES: [Voice; ${catalogueVoices.length + 1}] = [
 ${[
-  narrator("aula/aula", {
-    provider: "aula",
-    language: "en-gb",
+  voice({
+    id: "aula/aula",
+    provider: "Aula",
+    locale: "en-GB",
     name: "aula-voice",
     gender: "female",
     description: "Fast, and loaded by default. aula's own voice.",
     license: "Apache-2.0",
+    files: "&[]",
   }),
-  ...catalogueVoices.map((v) =>
-    narrator(id(v), {
-      provider: "phonon",
-      language: v.locale,
+  ...catalogueVoices.map((v) => {
+    const [weights, tokenizer, config] = ["0", "1", "2"].map((i) => `${modelOf(v)}[${i}]`);
+    const file = row(v.filename.replace(/^voices\//, ""), "phonon-voices");
+    return voice({
+      id: id(v),
+      provider: "Phonon",
+      locale: localeOf(v).language,
       name: v.name,
       gender: v.gender,
       description: v.description,
       license: localeOf(v).license,
-    }),
-  ),
+      files: `&[${weights}, ${tokenizer}, ${config}, ${pinned(file)}]`,
+    });
+  }),
 ].join("\n")}
-} as const satisfies Record<string, NarratorInfo>;
-
-/** The id of a voice: a key of \`NARRATORS\`. */
-export type Narrator = keyof typeof NARRATORS;
+];
 `,
 );
-writeFileSync(
-  `${ROOT}/packages/aula-voice/src/phonon-files.ts`,
-  `${header}
-import type { PinnedFile } from "aula-engine";
-
-import type { VoiceEntry } from "./voices.ts";
-
-/** The host of the Phonon files: the asset host (\`aula.lucasavila.com\`, #956). */
-export const PHONON_HOST = "${BASE}/";
-
-/** \`file\` on the host of the Phonon files. */
-const pinned = (file: Omit<PinnedFile, "host">): PinnedFile => ({ host: PHONON_HOST, ...file });
-
-/** A model of Phonon: its weights, its tokenizer, its config and its license file, and its card. */
-interface PhononModelFiles {
-  weights: PinnedFile;
-  tokenizer: PinnedFile;
-  config: PinnedFile;
-  license: PinnedFile;
-  name: string;
-  source: string;
-  licenseId: string;
-}
-
-/** Phonon 31M, English (Apache-2.0). */
-const PHONON_31M_EN: PhononModelFiles = {
-  weights: ${pinned(row("model.q8.gguf", "phonon-31m-en"))},
-  tokenizer: ${pinned(row("tokenizer.json", "phonon-31m-en"))},
-  config: ${pinned(row("config.json", "phonon-31m-en"))},
-  license: ${pinned(licenseRow("apache-2.0"))},
-  name: "Phonon 31M",
-  source: "https://huggingface.co/gradium/phonon-31m-en",
-  licenseId: "Apache-2.0",
-};
-
-/** Phonon 40M, Portuguese (CC BY-NC 4.0: no commercial use, #1438). */
-const PHONON_40M_PT: PhononModelFiles = {
-  weights: ${pinned(row("model.q8.gguf", "phonon-40m-pt"))},
-  tokenizer: ${pinned(row("tokenizer.json", "phonon-40m-pt"))},
-  config: ${pinned(row("config.json", "phonon-40m-pt"))},
-  license: ${pinned(licenseRow("cc-by-nc-4.0"))},
-  name: "Phonon 40M",
-  source: "https://huggingface.co/gradium/phonon-40m-pt",
-  licenseId: "CC-BY-NC-4.0",
-};
-
-/** Phonon 40M, Spanish (CC BY-NC 4.0: no commercial use, #1440). */
-const PHONON_40M_ES: PhononModelFiles = {
-  weights: ${pinned(row("model.q8.gguf", "phonon-40m-es"))},
-  tokenizer: ${pinned(row("tokenizer.json", "phonon-40m-es"))},
-  config: ${pinned(row("config.json", "phonon-40m-es"))},
-  license: ${pinned(licenseRow("cc-by-nc-4.0"))},
-  name: "Phonon 40M",
-  source: "https://huggingface.co/gradium/phonon-40m-es",
-  licenseId: "CC-BY-NC-4.0",
-};
-
-/** The entry of the voice \`id\` (a model of Phonon of Gradium on the runtime \`phonon-tts\`): the
- * files of the model and the file of the voice. */
-function phononVoice<V extends string>(
-  id: V,
-  name: string,
-  language: VoiceEntry["language"],
-  model: PhononModelFiles,
-  file: PinnedFile,
-): Omit<VoiceEntry, "id"> & { id: V } {
-  const { weights, tokenizer, config, license } = model;
-  return {
-    id,
-    provider: "phonon",
-    language,
-    sampleRate: 24_000,
-    files: [weights, tokenizer, config, file],
-    card: {
-      name: \`\${model.name}, voice \${name}\`,
-      source: model.source,
-      license: model.licenseId,
-      licenseFile: license,
-    },
-  };
-}
-
-/** The entry of each voice in the table of the voices. */
-export const PHONON_VOICES = {
-${catalogueVoices
-  .map((v) => {
-    const file = row(v.filename.replace(/^voices\//, ""), "phonon-voices");
-    const language = localeOf(v).language;
-    return `  "${id(v)}": phononVoice("${id(v)}", "${v.name}", "${language}", ${modelOf(v)}, ${pinned(file)}),`;
-  })
-  .join("\n")}
-} as const;
-`,
-);
+const formatted = spawnSync("rustfmt", ["--edition", "2024", out], { stdio: "inherit" });
+if (formatted.status !== 0) throw new Error("rustfmt failed");
 console.log(`${ids.length} voices`);

@@ -586,25 +586,6 @@ pub(crate) fn srt(blocks: &[Block]) -> String {
     out
 }
 
-/// The ISO 639-2 code of the language of the BCP 47 tag `tag` (three letters, as the subtitle
-/// track of an MP4 needs; the bibliographic code that ffmpeg writes, `fre`, `ger`, `chi`), or
-/// none for a language that is not in the table.
-pub(crate) fn iso639(tag: &str) -> Option<&'static str> {
-    let primary = tag.split('-').next().unwrap_or("").to_ascii_lowercase();
-    Some(match primary.as_str() {
-        "de" => "ger",
-        "en" => "eng",
-        "es" => "spa",
-        "fr" => "fre",
-        "hi" => "hin",
-        "it" => "ita",
-        "ja" => "jpn",
-        "pt" => "por",
-        "zh" => "chi",
-        _ => return None,
-    })
-}
-
 /// The size of a caption.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Size {
@@ -1164,6 +1145,5 @@ mod tests {
         assert_eq!(srt(&blocks), "1\n00:00:01,000 --> 00:00:03,000\nOne, two.\n\n");
         assert_eq!(srt(&[]), "");
         assert_eq!(srt_time(3725.5), "01:02:05,500");
-        assert_eq!((iso639("pt-BR"), iso639("en"), iso639("xx")), (Some("por"), Some("eng"), None));
     }
 }

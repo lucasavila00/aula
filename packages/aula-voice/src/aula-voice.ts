@@ -3,10 +3,10 @@
 // that gives a duration for each token, with one model for each narration language. The engine
 // speaks a cue in one call (`speakCue` and `timeCue` of `aula-voice-tts.ts`): the G2P of the
 // language, the token batches, the model, the word times from the frames of the tokens, and the
-// pace. This module has the pinned files of each language and the clock of a cue.
+// pace. This module has the raw files of each release and the clock of a cue. The weight file of
+// each language is pinned in the registry of the engine (`LanguageInfo.aulaVoice` of the catalog).
 
-import { DEFAULT_NARRATION_LANGUAGE, type NarrationLanguage } from "@beff/aula";
-import type { CuePhonemes, PinnedFile } from "aula-engine";
+import type { CuePhonemes } from "aula-engine";
 
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
  * and the sample where each of its words starts, or null for an estimate with no word times. */
@@ -58,22 +58,6 @@ export const AULA_VOICE_FILES = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The host of aula-voice's weight file: the asset host (`aula.lucasavila.com`), at the file's SHA-256. */
-export const AULA_VOICE_HOST = "https://aula.lucasavila.com/aula-voice/models/aula-voice/";
-
-/** The engine's weight file of the model: aula-voice's quantized file ("AVW2": int8 for the
- * acoustic stack and the head blocks, f16 for three head tensors, the rest float32). aula-voice's
- * `aula_voice.avw2` writes it from the float32 file that `tts.weightFile` of the engine makes from
- * the release's `model.safetensors` and `config.json`. tts-tests/test/release.test.ts checks its
- * audio against that float32 file. The CLI and the page download this file from
- * `AULA_VOICE_HOST`. */
-export const AULA_VOICE_WEIGHTS: PinnedFile = {
-  host: AULA_VOICE_HOST,
-  name: "aula-voice.avw",
-  bytes: 17_204_864,
-  sha256: "1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89",
-};
-
 /** The URL of a raw file of the release. */
 export const aulaVoiceUrl = (file: ModelFile, release: string): string =>
   `https://github.com/lucasavila00/aula-voice/releases/download/${release}/${file.name}`;
@@ -98,17 +82,6 @@ export const AULA_VOICE_FILES_PT = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The host of the pt-BR weight file: the asset host (`aula.lucasavila.com`). */
-export const AULA_VOICE_HOST_PT = "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/";
-
-/** The engine's weight file of the pt-BR model, as `AULA_VOICE_WEIGHTS`. */
-export const AULA_VOICE_WEIGHTS_PT: PinnedFile = {
-  host: AULA_VOICE_HOST_PT,
-  name: "aula-voice.avw",
-  bytes: 17_204_864,
-  sha256: "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e",
-};
-
 /** The release of aula-voice for Spanish (#1418): the v0.2.13 student with no
  * change, trained from zero on Kokoro `ef_dora` (28.36 h) at step 90,000. Its
  * `config.json` has a `language` in `student_config`, a setting the engine does not use
@@ -128,51 +101,3 @@ export const AULA_VOICE_FILES_ES = {
     sha256: "7e121a941ae926d01a15c9e46bfd4feb977f2dbc27e0c6510e196f816738a77a",
   },
 } as const satisfies Record<string, ModelFile>;
-
-/** The host of the Spanish weight file: the asset host (`aula.lucasavila.com`), at the file's SHA-256. */
-export const AULA_VOICE_HOST_ES = "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/";
-
-/** The engine's weight file of the Spanish model, as `AULA_VOICE_WEIGHTS`. */
-export const AULA_VOICE_WEIGHTS_ES: PinnedFile = {
-  host: AULA_VOICE_HOST_ES,
-  name: "aula-voice.avw",
-  bytes: 17_204_864,
-  sha256: "5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff",
-};
-
-/** One narration language's aula-voice: its weight file on its host. Every language has its own
- * aula-voice: a video never speaks with the model of another language. Dispatch on a language is
- * a lookup in `LANGUAGE_PIPES`, never a branch on its tag: a new language is a new row here (and
- * in `NARRATION_LANGUAGES` of `aula-engine`). Each engine call that reads a cue takes its
- * language. */
-export interface LanguagePipe {
-  aulaVoice: PinnedFile;
-}
-
-/** The aula-voice of each narration language, by tag. */
-export const LANGUAGE_PIPES: Readonly<Record<NarrationLanguage, LanguagePipe>> = {
-  en: { aulaVoice: AULA_VOICE_WEIGHTS },
-  "pt-BR": { aulaVoice: AULA_VOICE_WEIGHTS_PT },
-  es: { aulaVoice: AULA_VOICE_WEIGHTS_ES },
-};
-
-/** The pipeline data of `language`: its row of `LANGUAGE_PIPES`, or the default language's row
- * for a tag the table does not declare (the terminal fallback of every registry). */
-export function languagePipe(language: NarrationLanguage): LanguagePipe {
-  return LANGUAGE_PIPES[language] ?? LANGUAGE_PIPES[DEFAULT_NARRATION_LANGUAGE];
-}
-
-/** The aula-voice weight file of `language`, on its host: its row's pin. */
-export function aulaVoiceOf(language: NarrationLanguage): PinnedFile {
-  return languagePipe(language).aulaVoice;
-}
-
-/** The pinned weight files of the languages, each once: every file a warm-up or a server may
- * have to serve. */
-export const AULA_VOICE_WEIGHT_FILES: readonly PinnedFile[] = [
-  ...new Map(
-    Object.values(LANGUAGE_PIPES)
-      .map((pipe) => pipe.aulaVoice)
-      .map((file) => [file.sha256, file] as const),
-  ).values(),
-];

@@ -29,6 +29,7 @@ import {
   recommendedVoice,
   resolveVideos,
   type ResolvedVideo,
+  catalogVoice,
   nonCommercial,
   VOICE_NOTICE,
 } from "@beff/aula";
@@ -670,9 +671,9 @@ export async function exportVideo(
   captions: CaptionsMode,
 ): Promise<boolean> {
   const voice = project.theme.narration.narrator;
-  if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
-  const names = chapterNames(project);
   const engine = await getEngineMemoized(capabilities);
+  if (nonCommercial(catalogVoice(engine.site.catalog(), voice))) capabilities.log.out(VOICE_NOTICE);
+  const names = chapterNames(project);
   const files = rootHost(capabilities, engine, root, folder);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
   // not stop it.

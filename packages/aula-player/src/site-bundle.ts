@@ -92,6 +92,7 @@ export function siteFiles(
         series: _series,
         media: _media,
         paths: _paths,
+        catalog: _catalog,
         code,
         ...workspace
       } = json.right;
@@ -109,6 +110,11 @@ export function siteFiles(
       const { json } = await now.site();
       if (json._tag === "Left") throw new Error("the site bundle has diagnostics: it has no paths");
       return json.right.paths;
+    },
+    catalog: async () => {
+      const { json } = await now.site();
+      if (json._tag === "Left") throw new Error("the site bundle has diagnostics: it has no catalog");
+      return json.right.catalog;
     },
     hostedUrl: async (file: Pick<PinnedFile, "name" | "sha256">) => {
       const url = (await now.site()).hosted.get(file.sha256);

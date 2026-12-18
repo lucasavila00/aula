@@ -4,25 +4,23 @@
 // while the bytes of its files arrive; then `start`, while a worker loads the runtime and the
 // model and makes the first answer. It ends with the answer to the first cue of the voice.
 
-import type { Voice } from "@beff/aula";
-import type { PinnedFile } from "aula-engine";
-import { VOICES } from "aula-voice";
+import type { PinnedFile, Voice } from "aula-engine";
 
-/** A voice that loads: its files download (`received` of `total` bytes), or every file is here and
- * the voice starts. */
+/** A voice that loads, by its id and its name: its files download (`received` of `total` bytes),
+ * or every file is here and the voice starts. */
 export type VoiceLoad =
-  | { voice: Voice; step: "download"; received: number; total: number }
-  | { voice: Voice; step: "start" };
+  | { voice: string; name: string; step: "download"; received: number; total: number }
+  | { voice: string; name: string; step: "start" };
 
 /** The loads of the voices of the page. `report` gets each change of the load that shows: null
  * when no voice loads. */
 export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void) {
   /** The bytes that arrived of each file, by its SHA-256. */
   const received = new Map<string, number>();
-  /** The voices that answered a cue: they do not load again. */
-  const ready = new Set<Voice>();
-  /** The cues of each voice that run now. */
-  const running = new Map<Voice, number>();
+  /** The voices that answered a cue, by id: they do not load again. */
+  const ready = new Set<string>();
+  /** The cues of each voice that run now, by id. */
+  const running = new Map<string, number>();
   /** The voice that loads now. */
   let loading: Voice | null | undefined = null;
   /** The load that shows, as JSON: a report only for a change. */
@@ -30,11 +28,11 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
   const show = (): void => {
     let load: VoiceLoad | null | undefined = null;
     if (loading != null) {
-      const { files } = VOICES[loading];
+      const { id, name, files } = loading;
       const got = files.reduce((sum, file) => sum + (received.get(file.sha256) ?? 0), 0);
       const total = files.reduce((sum, file) => sum + file.bytes, 0);
       load =
-        got >= total ? { voice: loading, step: "start" } : { voice: loading, step: "download", received: got, total };
+        got >= total ? { voice: id, name, step: "start" } : { voice: id, name, step: "download", received: got, total };
     }
     const text = JSON.stringify(load);
     if (text === shown) return;
@@ -43,7 +41,7 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
   };
   /** Starts the load of `voice`, if it is not aula-voice and did not answer a cue yet. */
   const load = (voice: Voice): void => {
-    if (VOICES[voice].provider === "aula" || ready.has(voice) || loading === voice) return;
+    if (voice.provider === "aula" || ready.has(voice.id) || loading?.id === voice.id) return;
     loading = voice;
     show();
   };
@@ -52,7 +50,7 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
     pick: load,
     /** A cue of `voice` was asked. */
     asked(voice: Voice): void {
-      running.set(voice, (running.get(voice) ?? 0) + 1);
+      running.set(voice.id, (running.get(voice.id) ?? 0) + 1);
       load(voice);
     },
     /** `bytes` of `file` arrived. */
@@ -62,17 +60,17 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
     },
     /** A cue of `voice` was answered. */
     answered(voice: Voice): void {
-      ready.add(voice);
-      if (loading !== voice) return;
+      ready.add(voice.id);
+      if (loading?.id !== voice.id) return;
       loading = null;
       show();
     },
     /** A cue of `voice` ended, with an answer or with none (the build dropped it). When no cue of
      * the voice runs and none was answered, its load no longer shows. */
     ended(voice: Voice): void {
-      const left = Math.max((running.get(voice) ?? 0) - 1, 0);
-      running.set(voice, left);
-      if (left > 0 || loading !== voice) return;
+      const left = Math.max((running.get(voice.id) ?? 0) - 1, 0);
+      running.set(voice.id, left);
+      if (left > 0 || loading?.id !== voice.id) return;
       loading = null;
       show();
     },

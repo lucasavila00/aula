@@ -103,17 +103,17 @@ test("the load of a voice: its name and its share, then its start, each with Can
     page.chapters(CHAPTERS, 40);
   });
   shown(() => {
-    page.render(waiting({ kind: "voice", voice: "phonon/hugh", received: 999, total: 1000 }, 1));
+    page.render(waiting({ kind: "voice", name: "Hugh", received: 999, total: 1000 }, 1));
   });
   expect(busy()).toBe("Loading the voice Hugh… 99%");
   expect(page.voiceCancel.hidden).toBe(false);
   expect(rings()).toEqual([1]);
   shown(() => {
-    page.render(waiting({ kind: "voice", voice: "phonon/hugh", received: 0, total: 0 }, 1));
+    page.render(waiting({ kind: "voice", name: "Hugh", received: 0, total: 0 }, 1));
   });
   expect(busy()).toBe("Loading the voice Hugh… 0%");
   shown(() => {
-    page.render(waiting({ kind: "start", voice: "phonon/hugh" }, 1));
+    page.render(waiting({ kind: "start", name: "Hugh" }, 1));
   });
   expect(busy()).toBe("Starting the voice Hugh…");
   expect(page.voiceCancel.hidden).toBe(false);

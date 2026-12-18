@@ -136,14 +136,14 @@ impl GuestChapter for ChapterRes {
     fn text_pass(
         chapter: u32,
         count: u32,
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize)),
             recording: Rc::default(),
             trace: Rc::default(),
             lexicon: RefCell::default(),
-            front_end: FrontEnd::of(&language),
+            front_end: FrontEnd::of(language.into()),
         }))
     }
 
@@ -151,7 +151,7 @@ impl GuestChapter for ChapterRes {
         chapter: u32,
         count: u32,
         background: crate::bindings::aula::engine::types::Color,
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(Chapter::order_pass(
@@ -162,7 +162,7 @@ impl GuestChapter for ChapterRes {
             recording: Rc::default(),
             trace: Rc::default(),
             lexicon: RefCell::default(),
-            front_end: FrontEnd::of(&language),
+            front_end: FrontEnd::of(language.into()),
         }))
     }
 
@@ -174,7 +174,7 @@ impl GuestChapter for ChapterRes {
         lint: bool,
         prune: bool,
         oracle: bool,
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
         let recording =
@@ -194,7 +194,7 @@ impl GuestChapter for ChapterRes {
             recording,
             trace: Rc::default(),
             lexicon: RefCell::default(),
-            front_end: FrontEnd::of(&language),
+            front_end: FrontEnd::of(language.into()),
         }))
     }
 

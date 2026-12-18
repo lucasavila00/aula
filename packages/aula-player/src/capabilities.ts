@@ -8,8 +8,17 @@
 // (src/site-bundle.ts). The browser never bundles code.
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { NarrationLanguage, Voice } from "@beff/aula";
-import type { Assets, Either, FileUrl, Diagnostic, PinnedFile, RunStorageCapability, SitePaths } from "aula-engine";
+import type { NarrationLanguage } from "@beff/aula";
+import type {
+  Assets,
+  Either,
+  FileUrl,
+  Diagnostic,
+  NarrationCatalog,
+  PinnedFile,
+  RunStorageCapability,
+  SitePaths,
+} from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { WorkspaceBundle } from "aula-project";
 import type { Speech as NarrationSpeech } from "aula-voice";
@@ -45,6 +54,10 @@ export interface FilesLike {
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
    * paths. A file that the site does not list rejects with an error that names it. */
   hostedUrl(file: Pick<PinnedFile, "name" | "sha256">): Promise<string>;
+  /** The engine's catalog (`SiteBundle.catalog` of aula-site): the voices and the narration
+   * languages, for the page, which has no engine on its main thread. It rejects when the bundle
+   * has diagnostics. */
+  catalog(): Promise<NarrationCatalog>;
   /** Calls `changed` each time the workspace changes. */
   watch(changed: () => void): void;
 }
@@ -185,9 +198,12 @@ export type PageCapabilities = Capabilities<PageIo>;
 export interface Site {
   /** The language of the root (#1459): the text of the whole app is resolved from it. */
   language: NarrationLanguage;
-  /** The voices that the site bundles (`aula site --copy-assets`, #1560): the dialog of the voices
-   * lists only these. Absent: every voice. */
-  voices: readonly Voice[] | null | undefined;
+  /** The voices of the site that speak its language (`PageData.voices`): the dialog of the voices
+   * lists only these, and a kept narrator is one of them. */
+  voices: readonly string[];
+  /** The weight file of aula-voice in the language of the root (`PageData.weights`): the app reads
+   * it when it opens a video. */
+  weights: PinnedFile;
   /** The page will not be cross-origin isolated and will not load again to become so (#1315,
    * src/isolation/register.ts): the app shows the error screen and plays no video. */
   isolationFailed: boolean;

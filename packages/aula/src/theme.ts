@@ -2,18 +2,16 @@
 // complete default theme (`m.theme`), the part that a kit, a series and a video give
 // (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
 // check of a part.
-import { engine } from "./run-engine.ts";
+import { engine, runEngine } from "./run-engine.ts";
 import {
   isAsset,
   notAsset,
   type Color,
   type Lexicon,
+  catalogVoice,
   DEFAULT_VOICE,
-  isVoice,
   nonCommercial,
   VOICE_NOTICE,
-  type Voice,
-  voices,
   AulaError,
   fault,
   PAGE_TOKENS,
@@ -134,7 +132,7 @@ export interface Theme {
     /** The voice that narrates the video when the run gives none: one of `voices`. The voice is
      * a setting of each run (`aula check --voice`, `aula export --voice`, the player's
      * settings); this field is only its default. */
-    narrator: Voice;
+    narrator: string;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
      * the chapter: 0 or more. The pause is longer only when the narration waits for a move. */
     paragraphPauseSeconds: number;
@@ -365,13 +363,14 @@ const notice: FieldCheck = (at, value) => {
 };
 
 const narrator: FieldCheck = (at, value, call) => {
-  if (isVoice(value)) return;
+  const { voices } = runEngine().site.catalog();
+  if (voices.some((voice) => voice.id === value)) return;
   throw new AulaError(
     {
       severity: "error",
       code: "voice-unknown",
       message: `${at}: ${JSON.stringify(value)} is not a voice of aula`,
-      hint: `give one of the voices: ${voices.map((v) => JSON.stringify(v)).join(", ")}; or leave it out for "${DEFAULT_VOICE}"`,
+      hint: `give one of the voices: ${voices.map((v) => JSON.stringify(v.id)).join(", ")}; or leave it out for "${DEFAULT_VOICE}"`,
       stack: [],
       related: [],
     },
@@ -612,7 +611,7 @@ export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | Th
  * `resolveVideos` calls it, on every complete theme, so no theme part, `false` included, and no
  * `--notice` removes or moves it. */
 export function withVoiceNotice(complete: Theme): Theme {
-  if (!nonCommercial(complete.narration.narrator)) return complete;
+  if (!nonCommercial(catalogVoice(runEngine().site.catalog(), complete.narration.narrator))) return complete;
   const own = noticeText(complete.picture.notice);
   const text = own == null ? VOICE_NOTICE : `${VOICE_NOTICE} · ${own}`;
   return { ...complete, picture: { ...complete.picture, notice: text } };

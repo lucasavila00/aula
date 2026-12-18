@@ -5,9 +5,8 @@ import { extname, join, normalize } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { SITE_WEIGHTS } from "../hosts.ts";
+import { ENGLISH_WEIGHTS, SITE_WEIGHTS } from "../hosts.ts";
 import { FIXTURES_SITE } from "../sites.ts";
-import { AULA_VOICE_WEIGHTS } from "aula-voice";
 
 // The page's download of aula-voice's weight file (#1530): one try, with no retry and no fallback.
 // A real HTTP server of the test serves the site of the fixtures (`aula site --copy-assets`, with
@@ -68,7 +67,7 @@ async function brokenSite(weights: (response: ServerResponse) => void) {
 /** The headers of the weight file. */
 const WEIGHT_HEADERS = {
   "Content-Type": "application/octet-stream",
-  "Content-Length": String(AULA_VOICE_WEIGHTS.bytes),
+  "Content-Length": String(ENGLISH_WEIGHTS.bytes),
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 
@@ -101,7 +100,7 @@ test("a weight file with another SHA-256 stops the app with the error screen, wh
 }) => {
   await using site = await brokenSite((response) => {
     response.writeHead(200, WEIGHT_HEADERS);
-    response.end(Buffer.alloc(AULA_VOICE_WEIGHTS.bytes));
+    response.end(Buffer.alloc(ENGLISH_WEIGHTS.bytes));
   });
   const asked = requests(page, site.weights);
   await page.goto(`${site.url}bank-funding-and-solvency/`);

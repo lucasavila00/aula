@@ -247,7 +247,7 @@ impl Notes {
 /// `scope`: one note for each word, at its first use, in the order of the script. A word with a
 /// capital first letter (the start of a sentence) and the same word in lower case are one word,
 /// and the note has the form in lower case. A language with no data for the word notes
-/// (`word-data` false) gets one `missing-data` note in their place.
+/// gets one `missing-data` note in their place.
 fn word_notes(o: &CheckOptions, unclear: &[Vec<Vec<UnclearWord>>]) -> Vec<WordNote> {
     let scope = o.scope.as_deref();
     let mut notes = Notes::default();
@@ -294,7 +294,7 @@ fn word_notes(o: &CheckOptions, unclear: &[Vec<Vec<UnclearWord>>]) -> Vec<WordNo
 /// and no dictionary for a word to miss. Its `uses` is the cues in the scope, its `place` the
 /// first cue.
 fn missing_data(o: &CheckOptions) -> Vec<WordNote> {
-    if o.word_data {
+    if crate::lexicon::FrontEnd::of(o.language.into()).has_word_data() {
         return vec![];
     }
     let cues: Vec<&ScriptCue> = o
@@ -306,7 +306,7 @@ fn missing_data(o: &CheckOptions) -> Vec<WordNote> {
         .collect();
     let Some(first) = cues.first() else { return vec![] };
     vec![WordNote {
-        word: o.language.clone(),
+        word: aula_site::catalog::NarrationLanguage::from(o.language).tag().to_string(),
         kind: NoteKind::MissingData,
         reading: "no ambiguous list and no dictionary to miss".into(),
         uses: cues.len() as u32,
@@ -391,7 +391,7 @@ pub(crate) fn video_check(
     chapters: Vec<CheckedChapter>,
     o: CheckOptions,
 ) -> Result<CheckedVideo, Diagnostic> {
-    let front_end = crate::lexicon::FrontEnd::of(&o.language);
+    let front_end = crate::lexicon::FrontEnd::of(o.language.into());
     let unclear = match &o.unclear {
         Some(lists) => lists.clone(),
         None => o

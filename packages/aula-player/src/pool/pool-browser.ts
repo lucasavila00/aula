@@ -86,6 +86,9 @@ export interface BrowserPoolOptions {
   size: number;
   /** The values that a worker can ask for, by name: each is made once, on the first question. */
   shared: Readonly<Record<string, () => Promise<unknown>>>;
+  /** A value that `shared` does not list, by its name (the file of a voice, whose pins the page
+   * reads in the site bundle); undefined when there is none. */
+  unlisted?: ((name: string) => (() => Promise<unknown>) | undefined | null) | null | undefined;
   /** A worker stopped with an error that no code handled: its crash. */
   crashed(crash: Crash): void;
   /** Writes a line about the pool (a bad message of a worker). */
@@ -96,7 +99,7 @@ export interface BrowserPoolOptions {
 export function browserPool(options: BrowserPoolOptions): Pool {
   const lazies = Lazy.scope();
   const value = lazies.keyed(async (name: string) => {
-    const make = options.shared[name];
+    const make = options.shared[name] ?? options.unlisted?.(name);
     if (make == null) throw new Error(`the pool shares no value ${name}`);
     return make();
   });

@@ -87,20 +87,16 @@ export type {
   TexSource,
 } from "aula-engine";
 export type { Asset } from "aula-engine";
-export {
-  DEFAULT_NARRATION_LANGUAGE,
-  DEFAULT_VOICE,
-  isNarrationLanguage,
-  isVoice,
-  NARRATION_LANGUAGES,
-  narrationLanguageInfo,
-  nonCommercial,
-  speaks,
-  VOICE_NOTICE,
-  voices,
+export { catalogLanguage, catalogVoice, DEFAULT_VOICE, nonCommercial, VOICE_NOTICE } from "aula-engine";
+export type {
+  Gender,
+  LanguageInfo,
+  NarrationCatalog,
+  NarrationLanguage,
+  Provider,
+  Voice,
+  VoicePins,
 } from "aula-engine";
-export type { NarrationLanguage, NarrationLanguageInfo, NarratorInfo, Provider, Voice } from "aula-engine";
-export { NARRATORS, type Narrator } from "aula-engine";
 export type {
   Card,
   AulaChapterFields,

@@ -15,7 +15,6 @@ import {
 import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
 
-import type { Voice } from "@beff/aula";
 import type { BuildState, Place, VoiceCapability } from "aula-site";
 import { readyEnd, readyParts } from "../src/ready.ts";
 import { KEEP_SECONDS, type LoadStems, videoBuild, windowChapters, type WindowSpan } from "../src/videos.ts";
@@ -232,7 +231,7 @@ function setup(options: {
   /** The calls of the narrator, with their voice. */
   const voices: string[] = [];
   /** The player's setting: the voice that it forces, or null to use the recommended voice. */
-  const setting: { picked: Voice | null | undefined } = { picked: null };
+  const setting: { picked: string | null | undefined } = { picked: null };
   /** The fake clock of the build, in milliseconds: a test moves it. */
   const time = { ms: 0 };
   /** The time of the clock at each request, by its text. */

@@ -16,10 +16,9 @@ import { CORE, G2P_DATA } from "./capability.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault } from "./errors.ts";
 import type { AssetsCapability } from "./files.ts";
-import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
+import type { Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 import { TAGGER_FILES } from "./tagger-files.ts";
-import type { NarrationLanguage } from "./voices.ts";
 
 type Root = Awaited<ReturnType<typeof instantiate>>;
 
@@ -133,7 +132,7 @@ const G2P_ORDER = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin",
 
 /** A narration language whose tagger is a file of the asset host: spaCy's `pt_core_news_sm` for
  * pt-BR and `es_core_news_sm` for es. */
-export type TaggerLanguage = "pt-BR" | "es";
+export type TaggerLanguage = Exclude<NarrationLanguage, "en">;
 
 /** The bytes of the G2P data file `name` of this package. */
 const g2pFile = (capabilities: Capabilities<AssetsCapability>, name: string): Promise<Uint8Array> =>
@@ -180,7 +179,7 @@ export function getG2pMemoized(
 }
 
 /** The tokenizer table of the tagger of each language. */
-const SPACY: Readonly<Record<TaggerLanguage, string>> = { "pt-BR": "spacy_pt.bin", es: "spacy_es.bin" };
+const SPACY: Readonly<Record<TaggerLanguage, string>> = { "pt-br": "spacy_pt.bin", es: "spacy_es.bin" };
 
 /** The engine with the tagger of `language` in it, for the line breaks of captions: loaded one
  * time for each language, on the first call for it. English's tagger is in the G2P data (`getG2pMemoized`).

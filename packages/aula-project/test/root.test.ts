@@ -12,19 +12,9 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import {
-  AulaSeries,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  recommendedVoice,
-  resolveVideos,
-  say,
-  voices,
-  videoRun,
-} from "@beff/aula";
+import { AulaSeries, AulaThumbnail, AulaVideo, m, recommendedVoice, resolveVideos, say, videoRun } from "@beff/aula";
 
-import { Problems, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { getCatalogMemoized, Problems, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { declaredRoot, inputsOf, loadEntry, type LoadModule } from "../src/node.ts";
 import type { FsCapability } from "aula-voice/node";
 import { attempt } from "../src/pool.ts";
@@ -270,13 +260,13 @@ test("a malformed aula.json is bad-aula-json, with the error of its format, befo
   );
   // The language is required (#1449).
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts"}`)).toBe(
-    'aula.json: (language) expected one of "en", "es", "pt-BR"..., received: undefined',
+    "aula.json: (language) expected string, received: undefined",
   );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "fr"}`)).toBe(
-    'aula.json: (language) expected one of "en", "es", "pt-BR"..., received: "fr"',
+    'aula.json: (language) expected one of "en", "pt-BR", "es", received: "fr"',
   );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": null}`)).toBe(
-    'aula.json: (language) expected one of "en", "es", "pt-BR"..., received: null',
+    "aula.json: (language) expected string, received: null",
   );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "extra": 1}`)).toBe(
     'aula.json: (extra) extra property. Allowed: "bundle", "entry", "language", "theme", "warningsAreErrors", received: 1',
@@ -303,7 +293,8 @@ test('bundle.voices of aula.json is "all" or a list of voice ids; a wrong id lis
   const wrong = await attempt(declared(`{"voices": ["phonon/nope"]}`));
   if (wrong._tag === "Right" || !(wrong.left instanceof Problems)) throw new Error("expected Problems");
   const message = wrong.left.diagnostics[0]?.message ?? "";
-  expect(message).toContain('(bundle.voices[0]) expected one of "aula/aula"');
+  const voices = (await getCatalogMemoized(capabilities)).voices.map((voice) => voice.id);
+  expect(message).toContain('(bundle.voices[0]) expected a voice id, received: "phonon/nope"');
   expect(message).toContain(`bundle.voices is "all" or a list of these voice ids: ${voices.join(", ")}`);
   expect(wrong.left.diagnostics[0]?.code).toBe("bad-aula-json");
   // `bundle` is an object.

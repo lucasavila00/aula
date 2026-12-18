@@ -147,8 +147,8 @@ export function buildHost(
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = fileReader(files);
     const host = workspaceHost(await plainFrames(capabilities), media);
-    const entry = await entryVideos(capabilities, prebuilt.right, host, capabilities.modules, (recommended, language) =>
-      effectiveVoice(recommended, choice, language),
+    const entry = await entryVideos(capabilities, prebuilt.right, host, capabilities.modules, (recommended) =>
+      effectiveVoice(recommended, choice),
     );
     if (entry._tag === "Left") return failed(entry.left);
     const video = entry.right.videos.find((one) => one.id === name);

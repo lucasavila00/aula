@@ -65,7 +65,7 @@ test("a wait for a drawing, a download, the music, a pause and a hidden page do 
   const fake = new Fake()
     .hold("a", waiting({ kind: "draw", chapter: 1 }), 30)
     .hold("a", waiting({ kind: "music", done: 1, total: 4 }), 30)
-    .hold("a", waiting({ kind: "voice", voice: "phonon/zoey", received: 1, total: 2 }), 30)
+    .hold("a", waiting({ kind: "voice", name: "Zoey", received: 1, total: 2 }), 30)
     .hold("a", PAUSED, 30)
     .hold("a", SPEAK, 29)
     .visible(false)
