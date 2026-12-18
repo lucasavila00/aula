@@ -95,12 +95,7 @@ export interface BraceOptions extends ShapeStyleOptions {
 }
 
 function styleBrace(brace: BraceMobject, opts: BraceOptions): BraceMobject {
-  const {
-    strokeWidth: strokeWidthValue = 0,
-    fillOpacity: fillOpacityValue = 1,
-    color: colorValue = ink(),
-    ...style
-  } = opts;
+  const { strokeWidth: strokeWidthValue, fillOpacity: fillOpacityValue, color: colorValue, ...style } = opts;
   const strokeWidth = strokeWidthValue ?? 0;
   const fillOpacity = fillOpacityValue ?? 1;
   const color = colorValue ?? ink();
@@ -113,10 +108,7 @@ function styleBrace(brace: BraceMobject, opts: BraceOptions): BraceMobject {
 /** A curly brace `buff` from `mobject`, on its side in `direction` (any direction), as wide as
  * the mobject seen from there (Manim `Brace`, with Manim's outline). */
 export function Brace(mobject: Mobject, direction: Point = DOWN, opts: BraceOptions = {}): BraceMobject {
-  const { buff: buffValue = 0.2, sharpness: sharpnessValue = 2 } = opts;
-  const buff = buffValue ?? 0.2;
-  const sharpness = sharpnessValue ?? 2;
-  const shape = engine().brace(raw(mobject), direction, buff, sharpness);
+  const shape = engine().brace(raw(mobject), direction, opts.buff, opts.sharpness);
   return styleBrace(new BraceMobject(shape.mobject, shape.tip), opts);
 }
 
@@ -140,10 +132,7 @@ export function ArcBrace(
   direction: Point = [1, 0],
   opts: BraceOptions = {},
 ): BraceMobject {
-  const { buff: buffValue = 0.2, sharpness: sharpnessValue = 2 } = opts;
-  const buff = buffValue ?? 0.2;
-  const sharpness = sharpnessValue ?? 2;
-  const shape = engine().arcBrace(arc == null ? undefined : raw(arc), direction, buff, sharpness);
+  const shape = engine().arcBrace(arc == null ? undefined : raw(arc), direction, opts.buff, opts.sharpness);
   return styleBrace(new BraceMobject(shape.mobject, shape.tip), opts);
 }
 

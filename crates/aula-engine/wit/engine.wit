@@ -790,10 +790,12 @@ interface engine {
   add-grid: func(m: borrow<mobject>, width: f64, height: f64, grid-xstep: option<f64>, grid-ystep: option<f64>, color: option<color>) -> result<_, diagnostic>;
   /// The control points of a box around `mobjects`, `buff` out, with rounded corners.
   box-around: func(mobjects: list<borrow<mobject>>, buff: point, corner-radius: f64) -> result<list<point>, diagnostic>;
-  /// Manim `Brace`: a curly brace on `m` in `direction`, and the index of its tip.
-  brace: func(m: borrow<mobject>, direction: point, buff: f64, sharpness: f64) -> result<brace-shape, diagnostic>;
-  /// Manim `ArcBrace`: a brace bent along `arc` (a default arc when none).
-  arc-brace: func(arc: option<borrow<mobject>>, direction: point, buff: f64, sharpness: f64) -> result<brace-shape, diagnostic>;
+  /// Manim `Brace`: a curly brace on `m` in `direction`, and the index of its tip. `buff`
+  /// defaults to 0.2 and `sharpness` to 2.
+  brace: func(m: borrow<mobject>, direction: point, buff: option<f64>, sharpness: option<f64>) -> result<brace-shape, diagnostic>;
+  /// Manim `ArcBrace`: a brace bent along `arc` (a default arc when none). `buff` defaults to
+  /// 0.2 and `sharpness` to 2.
+  arc-brace: func(arc: option<borrow<mobject>>, direction: point, buff: option<f64>, sharpness: option<f64>) -> result<brace-shape, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
   /// The dashes of a path: 15 dashes, a ratio of 0.5, no offset and equal lengths by default.
   dashed: func(m: borrow<mobject>, num-dashes: option<u32>, dashed-ratio: option<f64>, dash-offset: option<f64>, equal-lengths: option<bool>) -> result<mobject, diagnostic>;
@@ -816,30 +818,31 @@ interface engine {
   }
   /// A number in its face, one glyph child per character.
   decimal-number: func(value: f64, settings: number-settings) -> result<mobject, diagnostic>;
-  /// The settings of `number-line` (Manim `NumberLine`'s keyword arguments).
+  /// The settings of `number-line` (Manim `NumberLine`'s keyword arguments). An option that is
+  /// none takes Manim's default.
   record number-line-settings {
     x-range: tuple<f64, f64, f64>,
     length: option<f64>,
-    unit-size: f64,
-    include-ticks: bool,
-    tick-size: f64,
-    numbers-with-elongated-ticks: list<f64>,
-    longer-tick-multiple: f64,
-    exclude-origin-tick: bool,
-    rotation: f64,
-    stroke-width: f64,
-    color: color,
-    include-tip: bool,
-    tip-width: f64,
-    tip-height: f64,
+    unit-size: option<f64>,
+    include-ticks: option<bool>,
+    tick-size: option<f64>,
+    numbers-with-elongated-ticks: option<list<f64>>,
+    longer-tick-multiple: option<f64>,
+    exclude-origin-tick: option<bool>,
+    rotation: option<f64>,
+    stroke-width: option<f64>,
+    color: option<color>,
+    include-tip: option<bool>,
+    tip-width: option<f64>,
+    tip-height: option<f64>,
     include-numbers: bool,
-    font-size: f64,
+    font-size: option<f64>,
     /// The face of the numbers.
     number-face: face-style,
-    label-direction: point,
-    line-to-number-buff: f64,
+    label-direction: option<point>,
+    line-to-number-buff: option<f64>,
     num-decimal-places: u32,
-    numbers-to-exclude: list<f64>,
+    numbers-to-exclude: option<list<f64>>,
     numbers-to-include: option<list<f64>>,
   }
   /// A number line: its own path is the line, to the base of the tip; its children are the

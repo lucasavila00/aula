@@ -1520,13 +1520,13 @@ impl Guest for Component {
     fn brace(
         m: mobject::Borrow<'_>,
         direction: (f64, f64),
-        buff: f64,
-        sharpness: f64,
+        buff: Option<f64>,
+        sharpness: Option<f64>,
     ) -> Result<bindings::exports::aula::engine::engine::BraceShape, Diagnostic> {
         let l = "Brace";
         let direction = pt(l, "direction", direction)?;
-        let buff = num(l, "buff", buff)?;
-        let sharpness = num(l, "sharpness", sharpness)?;
+        let buff = num(l, "buff", buff.unwrap_or(0.2))?;
+        let sharpness = num(l, "sharpness", sharpness.unwrap_or(2.0))?;
         let (m, tip) = aula_mobject::shapes::brace(&mobject::of(&m), direction, buff, sharpness)
             .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
         Ok(bindings::exports::aula::engine::engine::BraceShape {
@@ -1537,13 +1537,13 @@ impl Guest for Component {
     fn arc_brace(
         arc: Option<mobject::Borrow<'_>>,
         direction: (f64, f64),
-        buff: f64,
-        sharpness: f64,
+        buff: Option<f64>,
+        sharpness: Option<f64>,
     ) -> Result<bindings::exports::aula::engine::engine::BraceShape, Diagnostic> {
         let l = "ArcBrace";
         let direction = pt(l, "direction", direction)?;
-        let buff = num(l, "buff", buff)?;
-        let sharpness = num(l, "sharpness", sharpness)?;
+        let buff = num(l, "buff", buff.unwrap_or(0.2))?;
+        let sharpness = num(l, "sharpness", sharpness.unwrap_or(2.0))?;
         let arc_mobject = match &arc {
             Some(b) => {
                 let m = mobject::of(b);
