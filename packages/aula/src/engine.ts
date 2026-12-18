@@ -1369,16 +1369,9 @@ export class Mobject {
   }
   /** As `setColorsByRadialGradient` (Manim `set_submobject_colors_by_radial_gradient`). */
   setSubmobjectColorsByRadialGradient(opts: RadialGradientOptions = {}): this {
-    const {
-      center: centerValue = this.getCenter(),
-      radius: radiusValue = 1,
-      innerColor: innerColorValue = WHITE,
-      outerColor: outerColorValue = BLACK,
-    } = opts;
-    const center = centerValue ?? this.getCenter();
-    const radius = radiusValue ?? 1;
-    const innerColor = innerColorValue ?? WHITE;
-    const outerColor = outerColorValue ?? BLACK;
+    const { center: givenCenter, radius: givenRadius, innerColor, outerColor } = opts;
+    const center = givenCenter ?? this.getCenter();
+    const radius = givenRadius ?? 1;
     for (const m of this.familyMembersWithPoints()) {
       const t = Math.min(norm(sub(m.getCenter(), center)) / radius, 1);
       m.setColor(engine().colorMix(innerColor, outerColor, t), { family: false });
@@ -1387,10 +1380,7 @@ export class Mobject {
   }
   /** Adds a `BackgroundRectangle` as the first child (Manim `add_background_rectangle`). */
   addBackgroundRectangle(opts: BackgroundRectangleOptions = {}): this {
-    const { color: colorValue = BLACK, opacity: opacityValue = 0.75, buff: buffValue = 0 } = opts;
-    const color = colorValue ?? BLACK;
-    const opacity = opacityValue ?? 0.75;
-    const buff = buffValue ?? 0;
+    const { color, opacity, buff } = opts;
     // m.BackgroundRectangle(this, { color, fillOpacity: opacity, buff }); geometry.ts imports this file.
     const rect = styled(wrap(engine().backgroundRectangle(raw(this), color, opacity, buff)), {
       strokeWidth: 0,
@@ -2895,7 +2885,7 @@ function textGradients(
   mob: Mobject,
   text: string,
   gradient: readonly Color[] | undefined | null,
-  t2g: Readonly<Record<string, readonly Color[]>>,
+  t2g: Readonly<Record<string, readonly Color[]>> | null | undefined,
 ): void {
   const glyphs = mob.submobjects;
   const index = glyphIndexes(text);
@@ -2906,7 +2896,7 @@ function textGradients(
       .forEach((c, k) => glyphs[ids[k] ?? -1]?.setColor(c));
   };
   if (gradient != null) paint(0, index.length, gradient);
-  for (const [key, colors] of Object.entries(t2g)) {
+  for (const [key, colors] of Object.entries(t2g ?? {})) {
     for (const [a, b] of textRanges(key, text)) paint(a, b, colors);
   }
 }
@@ -2914,46 +2904,24 @@ function textGradients(
 /** Text in a font family (Manim `Text`); the house font by default. All on-screen words use Text. Its submobjects are the
  * glyphs, one for each character that is not whitespace. */
 export function Text(text: string, opts: TextOptions = {}): Mobject {
-  const {
-    fontSize: fontSizeValue = 48,
-    color: colorValue = ink(),
-    fillOpacity: fillOpacityValue = 1,
-    strokeWidth: strokeWidthValue = 0,
-    lineSpacing: lineSpacingValue = -1,
-    t2c: t2cValue = {},
-    t2s: t2sValue = {},
-    t2w: t2wValue = {},
-    t2g: t2gValue = {},
-    gradient,
-    tabWidth: tabWidthValue = 4,
-    height,
-    width,
-  } = opts;
-  const fontSize = fontSizeValue ?? 48;
-  const color = colorValue ?? ink();
-  const fillOpacity = fillOpacityValue ?? 1;
-  const strokeWidth = strokeWidthValue ?? 0;
-  const lineSpacing = lineSpacingValue ?? -1;
-  const t2c = t2cValue ?? {};
-  const t2s = t2sValue ?? {};
-  const t2w = t2wValue ?? {};
-  const t2g = t2gValue ?? {};
-  const tabWidth = tabWidthValue ?? 4;
-  const content = text.replaceAll("\t", " ".repeat(tabWidth));
+  const { fontSize, color, fillOpacity, strokeWidth, lineSpacing, t2c, t2s, t2w, t2g, gradient, tabWidth } = opts;
+  const { height, width } = opts;
+  const content = text.replaceAll("\t", " ".repeat(tabWidth ?? 4));
   const mob = wrap(
     engine().text(content, {
       size: fontSize,
       color,
       face: faceStyle("Text", opts, "body"),
-      ...(lineSpacing === -1 ? {} : { lineSpacing: (1 + lineSpacing) / 1.3 }),
-      t2c: Object.entries(t2c),
-      t2w: Object.entries(t2w).map(([k, w]) => [k, weightNumber("Text", w)]),
-      t2s: Object.entries(t2s).map(([k, v]) => [k, slantOf(v)]),
+      lineSpacing,
+      fillOpacity,
+      strokeWidth,
+      t2c: t2c == null ? undefined : Object.entries(t2c),
+      t2w:
+        t2w == null ? undefined : Object.entries(t2w).map(([k, w]): [string, number] => [k, weightNumber("Text", w)]),
+      t2s: t2s == null ? undefined : Object.entries(t2s).map(([k, v]): [string, TextSlant] => [k, slantOf(v)]),
     }),
   );
   textGradients(mob, content, gradient, t2g);
-  if (fillOpacity !== 1) mob.setFill({ opacity: fillOpacity });
-  if (strokeWidth !== 0) mob.setStroke({ width: strokeWidth });
   if (height != null) mob.scaleToFitHeight(height);
   if (width != null) mob.scaleToFitWidth(width);
   return mob;
@@ -3267,20 +3235,13 @@ export type Tex = MathTexMobject;
 
 function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexOptions): MathTexMobject {
   const text = name === "Tex";
-  const {
-    fontSize: fontSizeValue = 48,
-    color: colorValue = ink(),
-    argSeparator: argSeparatorValue = text ? "" : " ",
-    substringsToIsolate: substringsToIsolateValue = [],
-    texToColorMap: texToColorMapValue = {},
-  } = opts;
-  const fontSize = fontSizeValue ?? 48;
-  const color = colorValue ?? ink();
-  const argSeparator = argSeparatorValue ?? (text ? "" : " ");
-  const substringsToIsolate = substringsToIsolateValue ?? [];
-  const texToColorMap = texToColorMapValue ?? {};
+  const { fontSize: givenFontSize, color, argSeparator: givenSeparator, substringsToIsolate, texToColorMap } = opts;
+  const fontSize = givenFontSize ?? 48;
+  const argSeparator = givenSeparator ?? (text ? "" : " ");
+  const isolate = substringsToIsolate ?? [];
+  const colorMap = texToColorMap ?? {};
   if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${String(fontSize)}`);
-  const parts = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
+  const parts = texParts(strings, [...isolate, ...Object.keys(colorMap)]);
   const runs = parts.flatMap((p, i) =>
     p.runs.map((r, j) => ({ ...r, after: j === p.runs.length - 1 && i < parts.length - 1 ? argSeparator : "" })),
   );
@@ -3313,7 +3274,7 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
       });
     }),
   );
-  return f.setColorByTexToColorMap(texToColorMap);
+  return f.setColorByTexToColorMap(colorMap);
 }
 
 function texArguments(args: readonly (string | TexOptions)[]): [string[], TexOptions] {
@@ -3353,28 +3314,27 @@ export function VMobject(opts: VMobjectOptions = {}): Mobject {
   const {
     jointType,
     capStyle,
-    closeNewPoints: closeNewPointsValue = false,
-    preFunctionHandleToAnchorScaleFactor: preFunctionHandleToAnchorScaleFactorValue = 0.01,
-    makeSmoothAfterApplyingFunctions: makeSmoothAfterApplyingFunctionsValue = false,
-    toleranceForPointEquality: toleranceForPointEqualityValue = 1e-6,
-    nPointsPerCubicCurve: nPointsPerCubicCurveValue = 4,
+    closeNewPoints,
+    preFunctionHandleToAnchorScaleFactor,
+    makeSmoothAfterApplyingFunctions,
+    toleranceForPointEquality,
+    nPointsPerCubicCurve,
     ...style
   } = opts;
-  const closeNewPoints = closeNewPointsValue ?? false;
-  const preFunctionHandleToAnchorScaleFactor = preFunctionHandleToAnchorScaleFactorValue ?? 0.01;
-  const makeSmoothAfterApplyingFunctions = makeSmoothAfterApplyingFunctionsValue ?? false;
-  const toleranceForPointEquality = toleranceForPointEqualityValue ?? 1e-6;
-  const nPointsPerCubicCurve = nPointsPerCubicCurveValue ?? 4;
-  if (nPointsPerCubicCurve !== 4) {
+  if (nPointsPerCubicCurve != null && nPointsPerCubicCurve !== 4) {
     wrong("VMobject", `nPointsPerCubicCurve must be 4; got ${String(nPointsPerCubicCurve)}`, "aula draws cubic curves");
   }
   const mob = shape(() => engine().polyline([]), style);
   if (jointType != null) mob.jointType = jointType;
   if (capStyle != null) mob.setCapStyle(capStyle);
-  mob.closeNewPoints = closeNewPoints;
-  mob.preFunctionHandleToAnchorScaleFactor = preFunctionHandleToAnchorScaleFactor;
-  mob.makeSmoothAfterApplyingFunctions = makeSmoothAfterApplyingFunctions;
-  mob.toleranceForPointEquality = toleranceForPointEquality;
+  if (closeNewPoints != null) mob.closeNewPoints = closeNewPoints;
+  if (preFunctionHandleToAnchorScaleFactor != null) {
+    mob.preFunctionHandleToAnchorScaleFactor = preFunctionHandleToAnchorScaleFactor;
+  }
+  if (makeSmoothAfterApplyingFunctions != null) {
+    mob.makeSmoothAfterApplyingFunctions = makeSmoothAfterApplyingFunctions;
+  }
+  if (toleranceForPointEquality != null) mob.toleranceForPointEquality = toleranceForPointEquality;
   return mob;
 }
 
@@ -3424,17 +3384,8 @@ export interface DashedVMobjectOptions {
 
 /** `vmobject` as dashes (Manim `DashedVMobject`), in the style of `vmobject`. */
 export function DashedVMobject(vmobject: Mobject, opts: DashedVMobjectOptions = {}): Mobject {
-  const {
-    numDashes: numDashesValue = 15,
-    dashedRatio: dashedRatioValue = 0.5,
-    dashOffset: dashOffsetValue = 0,
-    equalLengths: equalLengthsValue = true,
-  } = opts;
-  const numDashes = numDashesValue ?? 15;
-  const dashedRatio = dashedRatioValue ?? 0.5;
-  const dashOffset = dashOffsetValue ?? 0;
-  const equalLengths = equalLengthsValue ?? true;
-  if (!Number.isSafeInteger(numDashes) || numDashes < 0) {
+  const { numDashes, dashedRatio, dashOffset, equalLengths } = opts;
+  if (numDashes != null && (!Number.isSafeInteger(numDashes) || numDashes < 0)) {
     wrong("DashedVMobject", `numDashes must be a whole number; got ${String(numDashes)}`);
   }
   return wrap(engine().dashed(raw(vmobject), numDashes, dashedRatio, dashOffset, equalLengths));

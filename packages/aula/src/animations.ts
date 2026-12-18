@@ -673,8 +673,8 @@ export function FadeIn(...args: (Mobject | FadeInOptions)[]): TransformAnimation
   const [first, ...others] = items;
   if (first == null) return wrong("FadeIn", "no mobject to fade in", "write FadeIn(mob)");
   const mob = faded(first, others);
-  const { targetPosition, shift: given, scale: scaleValue = 1, ...rest } = o ?? {};
-  const scale = scaleValue ?? 1;
+  const { targetPosition, shift: given, scale, ...rest } = o ?? {};
+  const scaleValue = scale ?? 1;
   const shift = targetPosition == null ? (given ?? ORIGIN) : sub(centerOf(targetPosition), mob.getCenter());
   const pointTarget = targetPosition != null;
   const fadeShift = pointTarget ? mul(shift, -1) : shift;
@@ -688,7 +688,7 @@ export function FadeIn(...args: (Mobject | FadeInOptions)[]): TransformAnimation
     },
     {
       target: () => revealedCopy(mob),
-      start: () => fadedCopy(mob, true, shift, scale, pointTarget),
+      start: () => fadedCopy(mob, true, shift, scaleValue, pointTarget),
     },
   );
   return a;
@@ -700,11 +700,11 @@ export function FadeOut(...args: (Mobject | FadeOutOptions)[]): TransformAnimati
   const [first, ...others] = items;
   if (first == null) return wrong("FadeOut", "no mobject to fade out", "write FadeOut(mob)");
   const mob = faded(first, others);
-  const { targetPosition, shift: givenValue = ORIGIN, scale: scaleValue = 1, ...rest } = o ?? {};
-  const given = givenValue ?? ORIGIN;
-  const scale = scaleValue ?? 1;
-  const shift = targetPosition == null ? given : sub(centerOf(targetPosition), mob.getCenter());
-  const hooks = { target: () => fadedCopy(mob, false, shift, scale, targetPosition != null) };
+  const { targetPosition, shift, scale, ...rest } = o ?? {};
+  const given = shift ?? ORIGIN;
+  const scaleValue = scale ?? 1;
+  const shiftValue = targetPosition == null ? given : sub(centerOf(targetPosition), mob.getCenter());
+  const hooks = { target: () => fadedCopy(mob, false, shiftValue, scaleValue, targetPosition != null) };
   if (targetPosition != null) {
     const handle = engine().fadeOutTo(raw(mob), centerOf(targetPosition));
     return transformOf(handle, mob, undefined, { ...rest, scale } as TransformOptions, { remover: true }, hooks);
@@ -753,9 +753,7 @@ export function FadeTransform(
   targetMobject: Mobject,
   opts: FadeTransformOptions = {},
 ): FadeTransformAnimation {
-  const { stretch: stretchValue = true, dimToMatch: dimToMatchValue = 1, ...rest } = opts;
-  const stretch = stretchValue ?? true;
-  const dimToMatch = dimToMatchValue ?? 1;
+  const { stretch, dimToMatch, ...rest } = opts;
   const a = engineAnimation(
     FadeTransformAnimation,
     engine().fadeTransform(raw(mobject), raw(targetMobject), stretch, dimToMatch),
@@ -764,8 +762,8 @@ export function FadeTransform(
     {},
   );
   a.targetMobject = targetMobject;
-  a.stretch = stretch;
-  a.dimToMatch = dimToMatch;
+  if (stretch != null) a.stretch = stretch;
+  if (dimToMatch != null) a.dimToMatch = dimToMatch;
   a.replaceMobjectWithTargetInScene = true;
   return a;
 }
@@ -788,9 +786,7 @@ export function FadeTransformPieces(
   targetMobject: Mobject,
   opts: FadeTransformOptions = {},
 ): FadeTransformAnimation {
-  const { stretch: stretchValue = true, dimToMatch: dimToMatchValue = 1, ...rest } = opts;
-  const stretch = stretchValue ?? true;
-  const dimToMatch = dimToMatchValue ?? 1;
+  const { stretch, dimToMatch, ...rest } = opts;
   const a = engineAnimation(
     FadeTransformPiecesAnimation,
     engine().fadeTransformPieces(raw(mobject), raw(targetMobject), stretch, dimToMatch),
@@ -799,8 +795,8 @@ export function FadeTransformPieces(
     {},
   );
   a.targetMobject = targetMobject;
-  a.stretch = stretch;
-  a.dimToMatch = dimToMatch;
+  if (stretch != null) a.stretch = stretch;
+  if (dimToMatch != null) a.dimToMatch = dimToMatch;
   a.replaceMobjectWithTargetInScene = true;
   return a;
 }
@@ -815,12 +811,11 @@ export function Create(mobject: Mobject, opts: AnimationOptions = {}): Animation
 /** Undraws the strokes, then removes the mobject (Manim `Uncreate`: `Create` with
  * `reverseRateFunction` and `remover`). */
 export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animation {
-  const { reverseRateFunction: reverseRateFunctionValue = true, ...rest } = opts;
-  const reverseRateFunction = reverseRateFunctionValue ?? true;
-  if (!reverseRateFunction) {
+  const { reverseRateFunction, ...rest } = opts;
+  if (reverseRateFunction === false) {
     return engineAnimation(
       Animation,
-      engine().create(raw(mobject)),
+      engine().uncreate(raw(mobject), false),
       mobject,
       { ...rest, remover: rest.remover ?? true },
       {
@@ -828,7 +823,10 @@ export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animati
       },
     );
   }
-  const a = engineAnimation(Animation, engine().uncreate(raw(mobject)), mobject, rest, { lagRatio: 1, remover: true });
+  const a = engineAnimation(Animation, engine().uncreate(raw(mobject), reverseRateFunction), mobject, rest, {
+    lagRatio: 1,
+    remover: true,
+  });
   a.reverseRateFunction = true;
   return a;
 }
@@ -911,17 +909,17 @@ export function Write(
   vmobject: Mobject,
   opts: AnimationOptions & { reverse?: boolean | null | undefined } = {},
 ): DrawBorderThenFillAnimation {
-  const { reverse: reverseValue = false, ...rest } = opts;
-  const reverse = reverseValue ?? false;
+  const { reverse, ...rest } = opts;
+  const reversed = reverse === true;
   const parts = withPoints(vmobject).length;
   const a = engineAnimation(DrawBorderThenFillAnimation, engine().write(raw(vmobject), reverse), vmobject, rest, {
     rate: linear,
     lagRatio: Math.min(4 / Math.max(1, parts), 0.2),
-    introducer: !reverse,
-    remover: reverse,
+    introducer: !reversed,
+    remover: reversed,
   });
   a.strokeWidth = 1;
-  a.reverse = reverse;
+  a.reverse = reversed;
   return a;
 }
 /** `Write` backwards (Manim `Unwrite`). With `reverse` (the default) the last part is erased
@@ -931,16 +929,16 @@ export function Unwrite(
   vmobject: Mobject,
   opts: AnimationOptions & { reverse?: boolean | null | undefined } = {},
 ): DrawBorderThenFillAnimation {
-  const { reverse: reverseValue = true, ...rest } = opts;
-  const reverse = reverseValue ?? true;
+  const { reverse, ...rest } = opts;
+  const reversed = reverse !== false;
   const parts = withPoints(vmobject).length;
   const a = engineAnimation(DrawBorderThenFillAnimation, engine().unwrite(raw(vmobject), reverse), vmobject, rest, {
     rate: linear,
     lagRatio: Math.min(4 / Math.max(1, parts), 0.2),
-    remover: reverse,
+    remover: reversed,
   });
   a.strokeWidth = 1;
-  a.reverse = reverse;
+  a.reverse = reversed;
   a.reverseRateFunction = true;
   return a;
 }
@@ -1320,9 +1318,7 @@ export function Indicate(
   mobject: Mobject,
   opts: TransformOptions & { scaleFactor?: number | null | undefined; color?: Color | null | undefined } = {},
 ): TransformAnimation {
-  const { scaleFactor: scaleFactorValue = 1.2, color: colorValue = PURE_YELLOW, ...rest } = opts;
-  const scaleFactor = scaleFactorValue ?? 1.2;
-  const color = colorValue ?? PURE_YELLOW;
+  const { scaleFactor, color, ...rest } = opts;
   return transformOf(
     engine().indicate(raw(mobject), scaleFactor, color),
     mobject,
@@ -1332,7 +1328,11 @@ export function Indicate(
       rate: thereAndBack,
     },
     {
-      target: () => mobject.copy().scale(scaleFactor).setColor(color),
+      target: () =>
+        mobject
+          .copy()
+          .scale(scaleFactor ?? 1.2)
+          .setColor(color ?? PURE_YELLOW),
     },
   );
 }
@@ -1343,9 +1343,9 @@ export function FocusOn(
   focusPoint: Point | Mobject,
   opts: TransformOptions & { opacity?: number | null | undefined; color?: Color | null | undefined } = {},
 ): TransformAnimation {
-  const { opacity: opacityValue = 0.2, color: colorValue = GREY, ...rest } = opts;
-  const opacity = opacityValue ?? 0.2;
-  const color = colorValue ?? GREY;
+  const { opacity: givenOpacity, color: givenColor, ...rest } = opts;
+  const opacity = givenOpacity ?? 0.2;
+  const color = givenColor ?? GREY;
   const radius = FRAME_WIDTH / 2 + FRAME_HEIGHT / 2;
   const start = Dot(centerOf(focusPoint), { radius, strokeWidth: 0, fillColor: color, fillOpacity: 0 });
   const little = Dot(centerOf(focusPoint), { radius: 0 }).setFill(color, { opacity });
@@ -1403,25 +1403,17 @@ export class FlashAnimation extends Animation {
 /** Lines that flash outward around a point, or around the center of a mobject (Manim `Flash`).
  * Each line runs from `flashRadius` to `flashRadius + lineLength` from the center. */
 export function Flash(point: Point | Mobject, opts: FlashOptions = {}): FlashAnimation {
-  const {
-    lineLength: lineLengthValue = 0.2,
-    numLines: numLinesValue = 12,
-    flashRadius: flashRadiusValue = 0.1,
-    lineStrokeWidth: lineStrokeWidthValue = 3,
-    color: colorValue = PURE_YELLOW,
-    timeWidth: timeWidthValue = 1,
-    ...rest
-  } = opts;
-  const lineLength = lineLengthValue ?? 0.2;
-  const numLines = numLinesValue ?? 12;
-  const flashRadius = flashRadiusValue ?? 0.1;
-  const lineStrokeWidth = lineStrokeWidthValue ?? 3;
-  const color = colorValue ?? PURE_YELLOW;
-  const timeWidth = timeWidthValue ?? 1;
+  const { lineLength, numLines, flashRadius, lineStrokeWidth, color, timeWidth, ...rest } = opts;
   const center = centerOf(point);
   const options = { lineLength, numLines, flashRadius, lineStrokeWidth, color, timeWidth };
   const a = engineAnimation(FlashAnimation, engine().flash(center, options), undefined, rest, {});
-  Object.assign(a, { point: center, ...options });
+  a.point = center;
+  if (lineLength != null) a.lineLength = lineLength;
+  if (numLines != null) a.numLines = numLines;
+  if (flashRadius != null) a.flashRadius = flashRadius;
+  if (lineStrokeWidth != null) a.lineStrokeWidth = lineStrokeWidth;
+  if (color != null) a.color = color;
+  if (timeWidth != null) a.timeWidth = timeWidth;
   return a;
 }
 
@@ -1555,22 +1547,7 @@ export function Circumscribe(
   opts: CircumscribeOptions = {},
 ): Animation {
   const o = typeof shape === "function" ? { ...opts, shape } : shape;
-  const {
-    shape: frame,
-    fadeIn: fadeInValue = false,
-    fadeOut: fadeOutValue = false,
-    timeWidth: timeWidthValue = 0.3,
-    buff: buffValue = SMALL_BUFF,
-    color: colorValue = PURE_YELLOW,
-    strokeWidth: strokeWidthValue = 4,
-    ...rest
-  } = o;
-  const fadeIn = fadeInValue ?? false;
-  const fadeOut = fadeOutValue ?? false;
-  const timeWidth = timeWidthValue ?? 0.3;
-  const buff = buffValue ?? SMALL_BUFF;
-  const color = colorValue ?? PURE_YELLOW;
-  const strokeWidth = strokeWidthValue ?? 4;
+  const { shape: frame, fadeIn, fadeOut, timeWidth, buff, color, strokeWidth, ...rest } = o;
   const options = {
     shape: frame != null && circleFrames.has(frame) ? ("circle" as const) : ("rectangle" as const),
     fadeIn,
@@ -2126,10 +2103,10 @@ export function AnimationGroup(...args: (Animations | AnimationGroupOptions)[]):
 /** Starts each animation when the one before it is `lagRatio` (0.05) done (Manim `LaggedStart`). */
 export function LaggedStart(...args: (Animations | AnimationGroupOptions)[]): AnimationGroupAnimation {
   const [items, o = {}] = split<Animations, AnimationGroupOptions>(args);
-  const { lagRatio: lagRatioValue = 0.05, ...rest } = o ?? {};
-  const lagRatio = lagRatioValue ?? 0.05;
-  const a = groupOf("LaggedStart", items, rest, (raws) => engine().laggedStart(raws, lagRatio), lagRatio);
-  a.lagRatio = lagRatio;
+  const { lagRatio, ...rest } = o ?? {};
+  const lag = lagRatio ?? 0.05;
+  const a = groupOf("LaggedStart", items, rest, (raws) => engine().laggedStart(raws, lagRatio), lag);
+  a.lagRatio = lag;
   return a;
 }
 /** Plays the animations one after another (Manim `Succession`; `lagRatio` 1). */
@@ -2241,14 +2218,13 @@ export function TransformMatchingTex(
   targetMobject: MathTexMobject,
   opts: TransformMatchingOptions = {},
 ): TransformMatchingAnimation {
-  const { transformMismatches: _t, fadeTransformMismatches: _f, keyMap: keyMapValue = {}, ...rest } = opts;
-  const keyMap = keyMapValue ?? {};
+  const { transformMismatches: _t, fadeTransformMismatches: _f, keyMap, ...rest } = opts;
   const handle = engine().transformMatching(
     raw(mobject),
     raw(targetMobject),
     [...mobject.texStrings],
     [...targetMobject.texStrings],
-    Object.entries(keyMap),
+    keyMap == null ? undefined : Object.entries(keyMap),
     mismatchMode(opts),
   );
   const a = engineAnimation(TransformMatchingAnimation, handle, mobject, rest, {});
@@ -2266,12 +2242,11 @@ export function TransformMatchingShapes(
   targetMobject: Mobject,
   opts: TransformMatchingOptions = {},
 ): TransformMatchingAnimation {
-  const { transformMismatches: _t, fadeTransformMismatches: _f, keyMap: keyMapValue = {}, ...rest } = opts;
-  const keyMap = keyMapValue ?? {};
+  const { transformMismatches: _t, fadeTransformMismatches: _f, keyMap, ...rest } = opts;
   const handle = engine().transformMatchingShapes(
     raw(mobject),
     raw(targetMobject),
-    Object.entries(keyMap),
+    keyMap == null ? undefined : Object.entries(keyMap),
     mismatchMode(opts),
   );
   const a = engineAnimation(TransformMatchingAnimation, handle, mobject, rest, {});
