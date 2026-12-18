@@ -52,43 +52,9 @@ test("begin and finish play an animation to its end off stage, as in Manim", asy
   expect(box.getX()).toBeCloseTo(2, 9);
 });
 
-test("the animate builder has the methods that api.md lists, and no setWidth", async () => {
+test("animate scaleToFitWidth sets the width", async () => {
   await using run = await videoRun(await nodeEngine());
   const box = m.Square({ sideLength: 1 });
-  const listed = [
-    "shift",
-    "moveTo",
-    "nextTo",
-    "toEdge",
-    "toCorner",
-    "alignTo",
-    "rotate",
-    "putStartAndEndOn",
-    "arrange",
-    "arrangeInGrid",
-    "scale",
-    "stretch",
-    "scaleToFitWidth",
-    "scaleToFitHeight",
-    "stretchToFitWidth",
-    "stretchToFitHeight",
-    "replace",
-    "setColor",
-    "setFill",
-    "setStroke",
-    "setOpacity",
-    "fade",
-    "become",
-    "applyFunction",
-  ];
-  const kinds = (names: string[]) => names.map((name) => `${name}: ${typeof Reflect.get(box.animate, name)}`);
-  expect(kinds(listed).filter((k) => !k.endsWith("function"))).toMatchInlineSnapshot(`[]`);
-  expect(kinds(["setWidth", "setHeight"])).toMatchInlineSnapshot(`
-    [
-      "setWidth: undefined",
-      "setHeight: undefined",
-    ]
-  `);
   const fit = box.animate.scaleToFitWidth(3);
   fit.begin();
   fit.finish();

@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, AulaChapter, say, videoRun } from "@beff/aula";
-import { chapterNames, Problems } from "aula-engine";
+import { chapterNames } from "aula-engine";
 import { header } from "aula-video";
 import { describe, expect, test } from "vitest";
 
@@ -15,12 +15,9 @@ import { checkOptions, fileArgument, siteOptions, webOptions } from "../src/run.
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-// A wrong argument throws Problems: the snapshot is its diagnostics.
-expect.addSnapshotSerializer({
-  test: (value: unknown) => value instanceof Problems,
-  serialize: (value: Problems, config, indentation, depth, refs, printer) =>
-    printer(value.diagnostics, config, indentation, depth, refs),
-});
+/** Expects that a file argument is refused with one `wrong-argument` diagnostic. */
+const wrongArgument = (message: string, hint: string) =>
+  expect.objectContaining({ diagnostics: [expect.objectContaining({ code: "wrong-argument", message, hint })] });
 
 const options = (argv: string[]) => siteOptions("/work", parseArgs("site", argv));
 const web = (argv: string[]) => webOptions("/work", parseArgs("web", argv));
@@ -83,33 +80,13 @@ describe("aula CLI", () => {
     await using run = await videoRun(await nodeEngine());
     expect(fileArgument("/work", "out/video.mp4", { extensions: [".mp4"], what: "video" })).toBe("/work/out/video.mp4");
     expect(fileArgument("/work", "/abs/clip.mp4", { extensions: [".mp4"], what: "video" })).toBe("/abs/clip.mp4");
-    expect(() => fileArgument("/work", "out/video.mov", { extensions: [".mp4"], what: "video" }))
-      .toThrowErrorMatchingInlineSnapshot(`
-      [
-        {
-          "code": "wrong-argument",
-          "hint": "the path is /work/out/video.mov",
-          "message": "the video path must end with .mp4",
-          "related": [],
-          "severity": "error",
-          "stack": [],
-        },
-      ]
-    `);
+    expect(() => fileArgument("/work", "out/video.mov", { extensions: [".mp4"], what: "video" })).toThrow(
+      wrongArgument("the video path must end with .mp4", "the path is /work/out/video.mov"),
+    );
     expect(fileArgument("/work", "captions.srt", { extensions: [".srt"], what: "SRT" })).toBe("/work/captions.srt");
-    expect(() => fileArgument("/work", "captions.txt", { extensions: [".srt"], what: "SRT" }))
-      .toThrowErrorMatchingInlineSnapshot(`
-      [
-        {
-          "code": "wrong-argument",
-          "hint": "the path is /work/captions.txt",
-          "message": "the SRT path must end with .srt",
-          "related": [],
-          "severity": "error",
-          "stack": [],
-        },
-      ]
-    `);
+    expect(() => fileArgument("/work", "captions.txt", { extensions: [".srt"], what: "SRT" })).toThrow(
+      wrongArgument("the SRT path must end with .srt", "the path is /work/captions.txt"),
+    );
     expect(() => fileArgument("/work", "a.mp4", { extensions: [".srt"], what: "SRT" })).toThrow(
       "the SRT path must end with .srt",
     );

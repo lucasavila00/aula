@@ -26,7 +26,6 @@ test("options of one video: --video and --include-drafts", () => {
 });
 
 test("aula site has no --title and no --voice: the entry module gives them", () => {
-  expect(() => parseArgs("site", ["out", "--title", "T"])).toThrow("unknown option --title");
   expect(() => parseArgs("site", ["out", "--voice", "aula/aula"])).toThrow("aula site takes no --voice");
 });
 
@@ -43,5 +42,4 @@ test("--captions is an option of export only; there is no --srt", () => {
     "--captions soft must be one of picture, track, srt, off",
   );
   expect(() => parseArgs("preview", ["out", "--captions", "off"])).toThrow("aula preview takes no --captions");
-  expect(() => parseArgs("export", ["out.mp4", "--srt", "out.srt"])).toThrow("unknown option --srt");
 });

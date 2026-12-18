@@ -152,9 +152,7 @@ test("a narrator that gives another number of word starts is an error", async ()
       [CUES],
       () => {},
     ),
-  ).rejects.toMatchObject({
-    diagnostic: { message: 'the narrator gave 1 word starts for the 2 words of "One heading."' },
-  });
+  ).rejects.toThrow('the narrator gave 1 word starts for the 2 words of "One heading."');
 });
 
 test("the start of each sentence of a speech reaches its cue, and the clock gives the same", async () => {
@@ -178,10 +176,6 @@ test("the start of each sentence of a speech reaches its cue, and the clock give
   expect(timeChapter(engine, [cue], [timing]).cues[0]?.sentences).toEqual(narration.cues[0]?.sentences);
   // Another number of sentence starts is an error.
   expect(() => narratedChapter(engine, [cue], [{ ...speech, sentences: [0] }])).toThrow(
-    expect.objectContaining({
-      diagnostic: expect.objectContaining({
-        message: 'the narrator gave 1 sentence starts for the 2 sentences of "It runs. Then stops."',
-      }),
-    }),
+    'the narrator gave 1 sentence starts for the 2 sentences of "It runs. Then stops."',
   );
 });

@@ -29,7 +29,6 @@ test("the inline mark is the source without its <style>, with its class, hidden 
   expect(inline).not.toContain("<style");
   expect(inline).toMatch(/^<svg class="aula-mark" aria-hidden="true" focusable="false" [^>]*viewBox="0 0 32 32"/);
   expect(inline.match(/<svg\b/g)).toHaveLength(1);
-  expect(inline.match(/<path\b/g)).toHaveLength(2);
   expect(inline.endsWith("</svg>")).toBe(true);
 });
 

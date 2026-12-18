@@ -45,18 +45,13 @@ test("the same versions do not throw", async () => {
 
 test("another version of @beff/aula or of @beff/aula-method is version-mismatch, with the three versions", async () => {
   await using aula = await installed({ "@beff/aula": "0.33.0", "@beff/aula-method": "0.35.0" });
-  expect(await mismatch(aula.path, "0.35.0")).toMatchInlineSnapshot(`
-    [
-      {
-        "code": "version-mismatch",
-        "hint": "run npx -y @beff/aula-cli@latest install",
-        "message": "the aula packages have different versions: @beff/aula 0.33.0, @beff/aula-cli 0.35.0, @beff/aula-method 0.35.0",
-        "related": [],
-        "severity": "error",
-        "stack": [],
-      },
-    ]
-  `);
+  expect(await mismatch(aula.path, "0.35.0")).toMatchObject([
+    {
+      code: "version-mismatch",
+      hint: "run npx -y @beff/aula-cli@latest install",
+      message: "the aula packages have different versions: @beff/aula 0.33.0, @beff/aula-cli 0.35.0, @beff/aula-method 0.35.0",
+    },
+  ]);
   await using method = await installed({ "@beff/aula": "0.33.0", "@beff/aula-method": "0.36.0" });
   const [found] = (await mismatch(method.path, "0.33.0")) ?? [];
   expect(found?.code).toBe("version-mismatch");

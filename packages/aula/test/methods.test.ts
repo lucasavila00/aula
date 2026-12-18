@@ -8,9 +8,6 @@ import { nodeEngine } from "../src/node.ts";
 
 const round = (p: readonly number[]) => p.map((x) => Number(x.toFixed(3)));
 
-/** An engine error (a WIT `result` error) with `message`. */
-const engineError = (message: string) => expect.objectContaining({ diagnostic: expect.objectContaining({ message }) });
-
 const right = (d: m.Mobject, dt: number) => {
   d.shift([dt, 0]);
 };
@@ -55,7 +52,7 @@ test("TransformFromCopy leaves the source; MoveToTarget and Restore", async () =
       0,
     ]
   `);
-  expect(() => m.MoveToTarget(m.Dot())).toThrow(engineError("MoveToTarget: the Mobject has no target"));
+  expect(() => m.MoveToTarget(m.Dot())).toThrow("MoveToTarget: the Mobject has no target");
   expect(() => m.Dot().target).toThrow("target: the Mobject has no target");
 });
 

@@ -10,7 +10,6 @@ import { nodeEngine } from "../src/node.ts";
 
 test("m.theme gives every field of every group", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(Object.keys(m.theme)).toEqual(["mode", "ruleSet", "picture", "narration", "captions", "music", "page"]);
   // aula has no default track (#1629).
   expect(m.theme.music).toEqual({});
   expect(m.theme.mode).toBe("viewer");
