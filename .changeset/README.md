@@ -6,7 +6,7 @@ Each command of the CLI stops when the three installed versions are different (A
 
 ## Release
 
-1. Open a "Version packages" PR off `main`, and run `pnpm changeset version` in it. Add the new version to `packages/aula-cloud/players.json`. The owner merges it.
+1. Open a "Version packages" PR off `main`, and run `pnpm version-packages` in it: `changeset version`, then the new version goes into `packages/aula-cloud/players.json`. The owner merges it.
 2. The owner publishes a GitHub release with the tag `v<version>`. `.github/workflows/publish.yml` runs `pack-check.sh` and publishes to npm with OIDC. There is no dry run: fix a bad release with a new version.
 
 `packages/dev-scripts/pack-check.sh` builds, packs and checks the five tarballs: no tests or sources, the changelogs, the licenses, an install with an example kit, version skew, the types, the player's template and `aula-cloud init`. CI's lint job runs it on each PR.

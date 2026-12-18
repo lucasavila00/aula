@@ -26,6 +26,6 @@ The version is the one in the player's `aula-player.json`. A bundle of `aula sit
 
 ## Work on it
 
-- `players.json` lists the released player versions. The "Version packages" PR of a release adds the new version. `init` adds the version of this package too.
+- `players.json` lists the released player versions. `pnpm version-packages` of a release adds the new version (`scripts/players.ts`). `init` adds the version of this package too.
 - `src/init.ts` writes the project; `src/cli.ts` is the command.
 - `packages/web-tests/tests/cloud.spec.ts` runs a written project with `npm run dev` and plays a video in it.
