@@ -10,13 +10,11 @@ import type { ResolvedVideo } from "@beff/aula";
 import {
   wrongArgument,
   type CaptionsMode,
-  type EngineClient,
-  type TexCapability,
   type VideoFormat,
   type AssetsCapability,
   type Host,
   type RunStorageCapability,
-  getEngineMemoized,
+  runEngine,
 } from "aula-engine";
 import type { SpawnCapability } from "aula-project/node";
 import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
@@ -89,10 +87,10 @@ export function fileArgument(cwd: string, value: string, options: FileArgumentOp
 
 /** The format of `aula export` (the engine's `exportFormat`) of `--resolution` and `--fps`, as
  * numbers by `parseArgs`, which checks them against their choices in args.ts. */
-export function exportFormat(engine: EngineClient, values: ReadonlyMap<string, number | string>): VideoFormat {
+export function exportFormat(values: ReadonlyMap<string, number | string>): VideoFormat {
   const resolution = values.get("--resolution");
   const fps = values.get("--fps");
-  return engine.engine.exportFormat(
+  return runEngine().engine.exportFormat(
     typeof resolution === "number" ? resolution : undefined,
     typeof fps === "number" ? fps : undefined,
   );
@@ -131,7 +129,6 @@ export async function run(
     | LogCapability
     | NarratorCapability
     | SpawnCapability
-    | TexCapability
     | ThreadCapability
   >,
   cwd: string,
@@ -159,7 +156,7 @@ export async function run(
       );
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
-      const format = exportFormat(await getEngineMemoized(capabilities), values);
+      const format = exportFormat(values);
       return commands.exportVideo(capabilities, cwd, folder, project, file, format, captionsMode(values), files);
     }
     case "timeline":

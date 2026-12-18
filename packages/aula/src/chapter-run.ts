@@ -1,7 +1,7 @@
 // Running a project's chapters on the engine, for the CLI's runner (in Node) and the web app's
 // in-browser build alike: reading one chapter and drawing it, with every failure turned into a
 // diagnostic at its chapter line (`run.ts` of aula-engine).
-import { engine, runEngine, runLexicon } from "./run-engine.ts";
+import { engine } from "./run-engine.ts";
 import {
   type AulaChapter,
   type ChapterRun,
@@ -23,6 +23,7 @@ import type { ResolvedVideo } from "./video.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
   runUserCode,
+  runLexicon,
   badReadings,
   assetName,
   type AssetPlace,
@@ -61,7 +62,7 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
   using pass = openRun();
   const run = runUserCode(f);
   if (run._tag === "Left") {
-    const thrown = diagnosticOf(runEngine(), run.left, file, host);
+    const thrown = diagnosticOf(run.left, file, host);
     return { ok: false, diagnostics: [{ ...thrown, message: `${where}: ${thrown.message}` }] };
   }
   return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
@@ -125,7 +126,7 @@ function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; pro
   const place = assetPlace(project, host, -1, definedAt(project, host));
   const problems: Diagnostic[] = [];
   const files = project.theme.picture.fonts.map((font): LoadedFont => {
-    const found = resolveAsset(runEngine(), place, font.file, project.call, "fonts");
+    const found = resolveAsset(place, font.file, project.call, "fonts");
     const written = assetName(host, font.file);
     const fail = (d: Diagnostic): LoadedFont["bytes"] => {
       problems.push({
@@ -219,7 +220,7 @@ export function withProjectFonts<T>(project: FontProject, host: Host, f: () => T
  * gives them once for the project. A text in a family or a weight that has no file is an error
  * at the text. */
 export function checkFonts(project: FontProject, options: ReadOptions): Diagnostic[] {
-  const host = options.host ?? nodeHost(runEngine());
+  const host = options.host ?? nodeHost();
   const location = placeOf(project, host);
   const problems = fontProblems(project, host);
   return [
@@ -253,7 +254,7 @@ function projectSlot(
     frames: (e) => host.frames(e),
     language: project.language,
     lexicon: chapter == null ? undefined : runLexicon(project),
-    asset: (file, used, use) => resolveAsset(runEngine(), place, file, used, use),
+    asset: (file, used, use) => resolveAsset(place, file, used, use),
     assetName: (file) => assetName(host, file),
   };
 }
@@ -262,7 +263,7 @@ function projectSlot(
  * second, on a black background. There is no project, no narration and no heading. The host
  * reads the files of `m.Image` (by default, the file system of Node). */
 export function renderScene(draw: (s: Scene) => void, options: ReadOptions): SceneRun {
-  const host = options.host ?? nodeHost(runEngine());
+  const host = options.host ?? nodeHost();
   const place: AssetPlace = { host, related: [], fallback: undefined };
   return drawScene(draw, {
     number: 0,
@@ -273,7 +274,7 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions): Sce
     // A Manim construct has no narration: no `say` reads the language.
     language: "en",
     lexicon: undefined,
-    asset: (file, used, use) => resolveAsset(runEngine(), place, file, used, use),
+    asset: (file, used, use) => resolveAsset(place, file, used, use),
     assetName: (file) => assetName(host, file),
   });
 }
@@ -285,7 +286,7 @@ export function readChapter(
   index: number,
   options: ReadOptions,
 ): ChapterResult<ChapterText> {
-  const host = options.host ?? nodeHost(runEngine());
+  const host = options.host ?? nodeHost();
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
@@ -311,7 +312,7 @@ export function checkChapter(
   index: number,
   options: ChapterCheckOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
-  const host = options.host ?? nodeHost(runEngine());
+  const host = options.host ?? nodeHost();
   const { theme } = project;
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
@@ -339,7 +340,7 @@ export function checkLexicon(
   project: Pick<ResolvedVideo, "theme" | "call" | "language">,
   options: ReadOptions,
 ): Diagnostic[] {
-  const host = options.host ?? nodeHost(runEngine());
+  const host = options.host ?? nodeHost();
   const frame = definedAt(project, host);
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
   const { lexicon } = project.theme.narration;
@@ -357,7 +358,7 @@ export function checkTitle(
   project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "language">,
   options: ReadOptions,
 ): Diagnostic[] {
-  const host = options.host ?? nodeHost(runEngine());
+  const host = options.host ?? nodeHost();
   const at = definedAt(project, host);
   const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
@@ -374,7 +375,7 @@ export function renderThumbnail(
   module: unknown,
   options: ReadOptions,
 ): ChapterResult<SceneRun> {
-  const host = options.host ?? nodeHost(runEngine());
+  const host = options.host ?? nodeHost();
   const thumbnail: unknown = typeof module === "object" && module != null ? Reflect.get(module, "default") : undefined;
   if (!isAulaThumbnail(thumbnail)) {
     const { diagnostic } = invalidThumbnail(null);
@@ -418,7 +419,7 @@ export function renderChapter(
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
-  const host = options.host ?? nodeHost(runEngine());
+  const host = options.host ?? nodeHost();
   const drawing = {
     narration: options.narration,
     lint: options.lint ?? false,

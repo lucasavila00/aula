@@ -1,24 +1,16 @@
 // An engine that does not load: each operation that needs it rejects with the error of the load,
 // not with an error of an engine that is missing.
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { type AssetsCapability, type RunStorageCapability, type TexCapability, memoryStorage } from "aula-engine";
+import { requireTex } from "aula-engine/node";
 import type { FsCapability } from "aula-voice/node";
 
 import { testFs } from "./fixtures/capabilities.ts";
-import { printDiagnostics } from "../src/problems.ts";
-import { tokensFor } from "../src/tokens.ts";
-import { pickVideo } from "../src/workspace-load.ts";
-import { recommendedVoice, videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
+import { videoRun } from "@beff/aula";
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const failed = new Error("the engine files are not there");
-const tested = await nodeEngine();
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   runStorage: memoryStorage(),
   assets: {
@@ -27,21 +19,9 @@ const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunSt
     hosted: async () => ({ _tag: "Left" as const, left: failed.message }),
   },
   fs: testFs,
-  tex: tested.tex,
+  tex: { sync: requireTex },
 });
 
-test("each operation rejects with the error of the engine load", async () => {
-  await using run = await videoRun(await nodeEngine());
-  await expect(
-    pickVideo(capabilities, ROOT, path.join(ROOT, "fixtures"), {
-      command: "check",
-      includeDrafts: false,
-      one: true,
-      rules: true,
-      voice: recommendedVoice,
-      notice: undefined,
-    }),
-  ).rejects.toBe(failed);
-  await expect(printDiagnostics(capabilities, ROOT, [], () => undefined)).rejects.toBe(failed);
-  await expect(tokensFor(capabilities, "en", {})("Hello.")).rejects.toBe(failed);
+test("a run of an engine that does not load rejects with the error of the load", async () => {
+  await expect(videoRun(capabilities)).rejects.toBe(failed);
 });

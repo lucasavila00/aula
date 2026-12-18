@@ -29,7 +29,6 @@ import {
   fileAsset,
   stackFrames,
   type ChapterText,
-  type EngineClient,
   type Diagnostic,
   type Narration,
   chapterNarration,
@@ -97,8 +96,8 @@ const CLIPS = fileURLToPath(new URL("../../fixtures/embed-clip/", import.meta.ur
 
 /** The host of the cases on `engine`: V8 frames, and the files of an `embed` from
  * `fixtures/embed-clip` (the video folder of a case is this folder, which has no clips). */
-export const hostOf = (engine: EngineClient): Host => ({
-  frames: (made) => stackFrames(engine, made),
+export const hostOf = (): Host => ({
+  frames: (made) => stackFrames(made),
   name: (file) => file,
   exists: () => true,
   media: (file) => {
@@ -726,8 +725,8 @@ export const caseNamed = (name: string): StressCase | undefined | null => CASES.
 /** The narration of chapter `text` of `built`: the cue of each paragraph of `built.timed` lasts
  * `t` seconds (when `t` is above 0), each other cue 0.3 s for each word. The words are spread
  * evenly over their cue. No narrator runs. */
-function narrate(engine: EngineClient, built: Built, text: ChapterText, t: number): Narration {
-  const cues = narrationScript(engine, built.project, [text])[1] ?? [];
+function narrate(built: Built, text: ChapterText, t: number): Narration {
+  const cues = narrationScript(built.project, [text])[1] ?? [];
   const spoken = cues.map((cue, i) => {
     const seconds = t > 0 && built.timed.includes(i) ? t : Math.max(cue.words.length * 0.3, 0.6);
     const step = seconds / Math.max(cue.words.length, 1);
@@ -736,7 +735,7 @@ function narrate(engine: EngineClient, built: Built, text: ChapterText, t: numbe
       words: Uint32Array.from(cue.words, (_, k) => Math.round(k * step * 1000)),
     };
   });
-  return chapterNarration(engine, cues, spoken, 1000);
+  return chapterNarration(cues, spoken, 1000);
 }
 
 /** The first error of `all`. */
@@ -757,20 +756,14 @@ export interface Drawn {
  * `readChapter`, then `renderChapter` on the narration, inside an aula run. `scene` gets the scene
  * of each chapter (the stills of the bench). It stops at the first error. `now` is the clock in
  * milliseconds. */
-export function draw(
-  engine: EngineClient,
-  built: Built,
-  t: number,
-  now: () => number,
-  scene: (bytes: Uint8Array) => void,
-): Drawn {
-  const host = hostOf(engine);
+export function draw(built: Built, t: number, now: () => number, scene: (bytes: Uint8Array) => void): Drawn {
+  const host = hostOf();
   const scenes: number[] = [];
   let seconds = 0;
   for (let index = 1; index <= built.project.chapters.length; index++) {
     const read = readChapter(built.project, index, { host });
     if (read.value == null || !read.ok) return { error: firstError(read.diagnostics), scenes, seconds };
-    const narration = narrate(engine, built, read.value, t);
+    const narration = narrate(built, read.value, t);
     const start = now();
     const run = renderChapter(built.project, index, { narration, host });
     seconds += (now() - start) / 1000;

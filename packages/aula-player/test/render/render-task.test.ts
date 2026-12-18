@@ -20,7 +20,6 @@ import {
   estimateNarration,
   fileAsset,
   type FileUrl,
-  getG2pMemoized,
   type Host,
   narrationScript,
   getSamplerMemoized,
@@ -36,8 +35,6 @@ import { scenePort, slide, slidePort, take } from "../../src/render/render-task.
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-/** The engine of the tests. */
-const engine = await getG2pMemoized(tested);
 /** The lazies of the tests: they live as long as the test file. */
 /** The number of compiles of the sampler module. */
 let samplerMakes = 0;
@@ -69,7 +66,7 @@ const PHOTO = new Uint8Array(
 
 /** A host whose one file is `photo.png`, as in picture.test.ts of the core. */
 const photoHost: Host = {
-  frames: (made: Error) => stackFrames(engine, made),
+  frames: (made: Error) => stackFrames(made),
   name: (file) => file,
   exists: () => true,
   media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
@@ -107,7 +104,7 @@ beforeAll(async () => {
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     host: photoHost,
-    narration: estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");

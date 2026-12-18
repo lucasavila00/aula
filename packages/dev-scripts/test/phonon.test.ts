@@ -10,7 +10,6 @@ import {
   catalogLanguage,
   catalogVoice,
   getCatalogMemoized,
-  getG2pMemoized,
   narrationScript,
   stackFrames,
   memoryStorage,
@@ -38,14 +37,6 @@ import { PHONON_SECOND_VOICE, PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests, and its catalog. */
-const engine = await getG2pMemoized(await nodeEngine());
-const catalog = await getCatalogMemoized(await nodeEngine());
-/** The words of the longest piece of a sentence that the engine gives one call. */
-const CHUNK_WORDS = catalog.chunkWords;
-/** The files of the voice `voice` of the catalog. */
-const filesOf = (voice: string) => catalogVoice(catalog, voice).files;
-
 /** The SHA-256 of the samples of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
 
@@ -72,7 +63,8 @@ beforeAll(async () => {
 
 /** The bytes of a file of the voice of the tests, from the asset cache (`assets.hosted`). */
 const file = async (index: number): Promise<Uint8Array> => {
-  const pinned = filesOf(PHONON_TEST_VOICE)[index];
+  const catalog = await getCatalogMemoized(await nodeEngine());
+  const pinned = catalogVoice(catalog, PHONON_TEST_VOICE).files[index];
   if (!pinned) throw new Error(`the voice has no file ${String(index)}`);
   await using runStorage = memoryStorage();
   const got = await voiceBag(runStorage).assets.hosted(pinned);
@@ -85,6 +77,7 @@ test(
   { timeout: 300_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
+    const CHUNK_WORDS = (await getCatalogMemoized(await nodeEngine())).chunkWords;
     const [weights, tokenizer, config, voice] = await Promise.all([0, 1, 2, 3].map(file));
     if (!weights || !tokenizer || !config || !voice) throw new Error("a file is missing");
     const model = await runtime.Model.load(weights, tokenizer, config, "q8", "en", "default", [], "cpu");
@@ -153,7 +146,7 @@ test(
     await using run = await videoRun(await nodeEngine());
     await using runStorage = memoryStorage();
     const host = {
-      frames: (made: Error) => stackFrames(engine, made),
+      frames: (made: Error) => stackFrames(made),
       name: (name: string) => path.basename(name),
       exists: () => true,
     };
@@ -175,7 +168,7 @@ test(
     );
     const read = readChapter(project, 1, { host });
     if (read.value == null) throw new Error("the chapter did not read");
-    const cue = narrationScript(engine, project, [read.value])[1]?.[1];
+    const cue = narrationScript(project, [read.value])[1]?.[1];
     if (cue == null) throw new Error("the script has no paragraph");
     const speech = await voiceNarrator(voiceBag(runStorage), PHONON_TEST_VOICE, "en").speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
@@ -185,7 +178,7 @@ test(
 /** The paragraph cue of a project with the say `item` and the lexicon `lexicon`. */
 const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
   const host = {
-    frames: (made: Error) => stackFrames(engine, made),
+    frames: (made: Error) => stackFrames(made),
     name: (name: string) => path.basename(name),
     exists: () => true,
   };
@@ -203,7 +196,7 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
   );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
-  const cue = narrationScript(engine, project, [read.value])[1]?.[1];
+  const cue = narrationScript(project, [read.value])[1]?.[1];
   if (cue == null) throw new Error("the script has no paragraph");
   return cue;
 };
@@ -236,6 +229,8 @@ test(
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
+    const catalog = await getCatalogMemoized(await nodeEngine());
+    const filesOf = (voice: string) => catalogVoice(catalog, voice).files;
     await using runStorage = memoryStorage();
     const base = voiceBag(runStorage);
     let runtimes = 0;

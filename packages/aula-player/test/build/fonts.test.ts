@@ -16,7 +16,6 @@ import { expect, test } from "vitest";
 
 import { recommendedVoice, renderChapter, resolveChapters, videoRun } from "@beff/aula";
 import {
-  getG2pMemoized,
   narrationScript,
   type ScriptCue,
   type TexCapability,
@@ -54,9 +53,6 @@ const stillClock = {
   pause: () => Promise.resolve(),
   after: () => ({ [Symbol.dispose]: () => undefined }),
 };
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(tested);
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
@@ -226,17 +222,16 @@ test(
       player,
       (url) => import(/* @vite-ignore */ url),
     );
-    const disk = workspaceHost(await plainFrames(tested), mediaOf);
+    const disk = workspaceHost(await plainFrames(), mediaOf);
     const loaded = await loadBuiltVideos(capabilities, bundle, disk, exportModules, recommendedVoice, undefined, true);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos[0];
     if (video == null) throw new Error("the bundle has no video");
     const project = await resolveChapters(video);
-    const script = narrationScript(engine, project, texts(project, disk));
+    const script = narrationScript(project, texts(project, disk));
     expect(script.length).toBe(count);
     script.forEach((cues: ScriptCue[], index) => {
       const narration = timeChapter(
-        engine,
         cues,
         cues.map((cue) => clock(cue.words)),
       );

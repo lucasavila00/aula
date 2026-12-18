@@ -11,7 +11,7 @@ import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { getG2pMemoized, Lazy, narrationScript, stackFrames, memoryStorage } from "aula-engine";
+import { Lazy, narrationScript, stackFrames, memoryStorage } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -20,9 +20,6 @@ import { narrateScript, voiceNarrator } from "aula-voice";
 import { PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 beforeAll(async () => {
   const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
@@ -55,7 +52,7 @@ function silences(samples: Float32Array, rate: number, shortest: number): number
 /** The two paragraphs of the test, two sentences each, with the default pauses. */
 async function paragraphs() {
   const host = {
-    frames: (made: Error) => stackFrames(engine, made),
+    frames: (made: Error) => stackFrames(made),
     name: (name: string) => path.basename(name),
     exists: () => true,
   };
@@ -84,7 +81,7 @@ async function paragraphs() {
   if (read.value == null) throw new Error("the chapter did not read");
   // The two paragraph cues, without the heading: the pause after the first is the pause between
   // paragraphs.
-  return (narrationScript(engine, project, [read.value])[1] ?? []).slice(1);
+  return (narrationScript(project, [read.value])[1] ?? []).slice(1);
 }
 
 test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
@@ -102,7 +99,6 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
     expect(cues[0]?.pause).toBe(2);
     const narrator = voiceNarrator(voiceBag(runStorage), voice, "en");
     const chapters = await narrateScript(
-      engine,
       (words, text) => narrator.speak(words, text),
       [cues],
       () => undefined,

@@ -3,12 +3,9 @@
 import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
-import { estimateNarration, getG2pMemoized, narrationScript } from "aula-engine";
+import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: m.ThemePart = {
   picture: {
@@ -54,7 +51,7 @@ async function timings(
       chapters: [],
     }),
   );
-  const narration = estimateNarration(engine, narrationScript(engine, project, [])[0] ?? [], "en");
+  const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return [...rows].map(([name, row]) => `${name.padEnd(6)} ${row.join(" ")}`);

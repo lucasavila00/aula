@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show, AulaThumbnail, videoRun } from "@beff/aula";
 import {
+  runEngine,
   AulaError,
-  getG2pMemoized,
   settled,
   type TexCapability,
   type AssetsCapability,
@@ -45,6 +45,9 @@ const RATE = 24_000;
 
 /** The default format of `aula export`: 1280×720 at 60 fps. */
 const VIDEO = { width: 1280, height: 720, fps: 60 };
+
+/** The format of the `--resolution` and `--fps` options `values`. */
+const formatOf = (values: [string, number][]) => exportFormat(new Map(values));
 
 /** A narrator that speaks each word in 0.3 seconds (7200 samples at 24 kHz): sample `i` of a cue
  * is `signal(i)`. */
@@ -120,16 +123,14 @@ test("a missing ffmpeg is one clear error", async () => {
 
 test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (the width is the height × 16 / 9)", async () => {
   await using opened = await videoRun(await nodeEngine());
-  const engine = await getG2pMemoized(await nodeEngine());
-  const format = (values: [string, number][]) => exportFormat(engine, new Map(values));
-  expect(format([])).toEqual(VIDEO);
-  expect(format([["--resolution", 720]])).toEqual({ width: 1280, height: 720, fps: 60 });
-  expect(format([["--resolution", 1080]])).toEqual({ width: 1920, height: 1080, fps: 60 });
-  expect(format([["--resolution", 1440]])).toEqual({ width: 2560, height: 1440, fps: 60 });
-  expect(format([["--resolution", 2160]])).toEqual({ width: 3840, height: 2160, fps: 60 });
-  expect(format([["--fps", 30]])).toEqual({ width: 1280, height: 720, fps: 30 });
+  expect(formatOf([])).toEqual(VIDEO);
+  expect(formatOf([["--resolution", 720]])).toEqual({ width: 1280, height: 720, fps: 60 });
+  expect(formatOf([["--resolution", 1080]])).toEqual({ width: 1920, height: 1080, fps: 60 });
+  expect(formatOf([["--resolution", 1440]])).toEqual({ width: 2560, height: 1440, fps: 60 });
+  expect(formatOf([["--resolution", 2160]])).toEqual({ width: 3840, height: 2160, fps: 60 });
+  expect(formatOf([["--fps", 30]])).toEqual({ width: 1280, height: 720, fps: 30 });
   expect(
-    format([
+    formatOf([
       ["--resolution", 2160],
       ["--fps", 30],
     ]),
@@ -278,7 +279,6 @@ test.skipIf(!media && process.env["CI"] == null)(
   { timeout: 60_000 },
   async () => {
     await using opened = await videoRun(await nodeEngine());
-    const engine = await getG2pMemoized(await nodeEngine());
     const capabilities = Capabilities.create<SpawnCapability>({ spawn });
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aula-resample-"));
     const sound = cueSound(2);
@@ -300,7 +300,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         stills: [],
         paragraphs: [],
       };
-      using mixer = engine.music.ChapterMix.silent(timeline, rate);
+      using mixer = runEngine().music.ChapterMix.silent(timeline, rate);
       return mixer.mix([sound], 1);
     };
     const base = mixOf(RATE);

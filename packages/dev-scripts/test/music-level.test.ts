@@ -28,9 +28,9 @@ import { Capabilities } from "@beff/diy";
 import { TRACKS, videoRun } from "@beff/aula";
 import {
   type DrawnTimeline,
-  getG2pMemoized,
   Lazy,
   narrationScript,
+  runEngine,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -49,10 +49,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
-const MIX = engine.site.catalog().mix;
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
@@ -90,19 +86,20 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
+    const MIX = runEngine().site.catalog().mix;
     await using lazies = Lazy.scope();
     await using runStorage = memoryStorage();
     const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(PROJECT), path.basename(PROJECT));
     const project = loaded.video;
     if (project.music === false) throw new Error("the long music fixture has no music");
-    const script = narrationScript(engine, project, texts(project, loaded.host));
+    const script = narrationScript(project, texts(project, loaded.host));
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
     const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-    const { narration } = narratedChapter(engine, cues, speeches);
+    const { narration } = narratedChapter(cues, speeches);
     const rate = narration.sampleRate;
 
     const { seed } = project.music;
@@ -187,12 +184,7 @@ test(
 
     console.log(`music-level: narration ${voice.toFixed(1)} LUFS`);
     for (const track of TRACKS) {
-      const bed = loadMusicBed(
-        engine,
-        track,
-        await musicStems(voiceBag(runStorage), pickBed(engine, track, seed).files),
-        MIX,
-      );
+      const bed = loadMusicBed(track, await musicStems(voiceBag(runStorage), pickBed(track, seed).files), MIX);
       const all = levels(bed, 4);
       const pulse = levels(bed, 2);
       const low = levels(bed, 1);

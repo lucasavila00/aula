@@ -20,7 +20,6 @@ import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
   estimateNarration,
-  getG2pMemoized,
   narrationScript,
   OP,
   OP_WORDS,
@@ -40,9 +39,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
@@ -431,7 +427,7 @@ function agrees(
  * not a whole frame (a move that is compressed or stretched). */
 function betweenTapeFrames(oracle: Uint8Array): Set<number> {
   const frames = new Set<number>();
-  for (const layer of readScene(engine, oracle).layers) {
+  for (const layer of readScene(oracle).layers) {
     for (const time of layer.segments.flatMap((s) => s.tracks.flat().map((key) => key.time))) {
       if (time === Math.round(time)) continue;
       frames.add(Math.floor(time));
@@ -451,9 +447,9 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
   const problems: string[] = [];
   for (const project of projects) {
     const h = loaded.host;
-    const script = narrationScript(engine, project, texts(project, h));
+    const script = narrationScript(project, texts(project, h));
     for (const [index, cues] of script.entries()) {
-      const narration = estimateNarration(engine, cues, "en");
+      const narration = estimateNarration(cues, "en");
       const drawn = renderChapter(project, index, { host: h, narration })?.value?.scene;
       const kept = renderChapter(project, index, { host: h, narration, oracle: true })?.value?.scene;
       if (drawn == null || kept == null) throw new Error(`${project.id} chapter ${String(index)} did not draw`);

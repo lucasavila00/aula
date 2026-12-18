@@ -5,12 +5,9 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show, videoRun } from "../src/index.ts";
-import { getG2pMemoized, stackFrames } from "aula-engine";
+import { stackFrames } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const SOURCE = `const x = 1;\n\nfunction f() {\n  return x;\n}`;
 
@@ -102,7 +99,7 @@ test("a language with no grammar is an error at the Code call", async () => {
     }),
   );
   const host = {
-    frames: (made: Error) => stackFrames(engine, made),
+    frames: (made: Error) => stackFrames(made),
     name: (file: string) => path.basename(file),
     exists: () => true,
   };
@@ -117,7 +114,7 @@ test("a language with no grammar is an error at the Code call", async () => {
       ],
     ]
   `);
-  const before = call == null ? undefined : stackFrames(engine, call)[0]?.line;
+  const before = call == null ? undefined : stackFrames(call)[0]?.line;
   expect(diagnostics[0]?.location?.line).toBe((before ?? 0) + 1);
   expect(diagnostics[0]?.hint).toContain("TypeScript");
 });

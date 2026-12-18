@@ -24,7 +24,6 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import {
   estimateNarration,
-  getG2pMemoized,
   Lazy,
   narrationScript,
   type TexCapability,
@@ -44,9 +43,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 /** The seconds of sound that the engine keeps before the first sound and after the last sound of a
  * cue (`LEAD_MARGIN` and `TRAIL_MARGIN` of crates/aula-script/src/pace.rs). */
@@ -84,14 +80,14 @@ test(
     for (const folder of found) {
       const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(folder), path.basename(folder));
       const project = loaded.video;
-      const script = narrationScript(engine, project, texts(project, loaded.host));
+      const script = narrationScript(project, texts(project, loaded.host));
       for (const cue of script.flat()) {
         if (cue.kind !== "paragraph") continue;
         const timing = await narrator.time(cue.words, cue);
         measured += timing.samples / timing.sampleRate;
         pauses += (cue.sentences.length - 1) * cue.sentencePause;
         margins += MARGINS;
-        const estimate = estimateNarration(engine, [cue], "en");
+        const estimate = estimateNarration([cue], "en");
         const [one] = estimate.cues;
         if (!one) throw new Error(`no estimate of ${JSON.stringify(cue.text)}`);
         estimated += (one.endFrame - one.startFrame) / estimate.sampleRate;

@@ -11,11 +11,7 @@ import { taskRef } from "aula-project";
 
 import type { EnvCapability, ThreadCapability } from "../../../src/capabilities.ts";
 import { getPoolMemoized } from "../../../src/pool-node.ts";
-import { nodeEngine } from "@beff/aula/node";
 import { stillClock } from "../clock.ts";
-
-/** The root bag of a test. */
-const tested = await nodeEngine();
 
 /** A signal of `n` samples, and its sum: the same on any worker. */
 export function signal(
@@ -45,7 +41,11 @@ export async function nested(): Promise<string> {
   const capabilities = Capabilities.create<
     AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >({
-    ...tested,
+    assets: {
+      packaged: () => Promise.reject(new Error("the task has no engine")),
+      wasm: () => Promise.reject(new Error("the task has no engine")),
+      hosted: async () => ({ _tag: "Left" as const, left: "the task has no engine" }),
+    },
     runStorage,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),

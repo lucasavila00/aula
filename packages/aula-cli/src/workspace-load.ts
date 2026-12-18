@@ -45,16 +45,15 @@ import {
   Problems,
   type Host,
   type MediaSource,
-  type TexCapability,
   planned,
   settled,
   once,
   type AssetsCapability,
   type RunStorageCapability,
-  getEngineMemoized,
+  runEngine,
 } from "aula-engine";
 
-import { recommendedVoice, videoRun } from "@beff/aula";
+import { recommendedVoice } from "@beff/aula";
 
 import { getBundlerMemoized, nodeTree, type NodeTree } from "./bundler.ts";
 
@@ -256,7 +255,7 @@ async function getPreparedRoot(
  * no `aula.json`, `bad-entry` naming its `aula.json` when a declared entry or theme module does
  * not exist, and the errors of the bundle. The bundle is built one time in the run. */
 export async function withRoot<T>(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   root: string,
   folder: string,
   includeDrafts: boolean,
@@ -268,7 +267,7 @@ export async function withRoot<T>(
     const label = options.folderLabel ?? (path.relative(root, folder) || ".");
     return { _tag: "Left", left: [noAulaJson(label)] };
   }
-  const engine = await getEngineMemoized(capabilities);
+  const engine = runEngine();
   const named = (at: string): string => path.relative(root, at) || at;
   const missing = (kind: "entry" | "theme"): Problems => {
     const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
@@ -300,7 +299,7 @@ export async function withRoot<T>(
   };
   const preparedRoot = await getPreparedRoot(capabilities, folder, tree, treeRoot, modules);
   const frames = await bundleFrames(capabilities, getSourceMapsMemoized(capabilities).original);
-  const node = nodeHost(capabilities, engine, root, [fileURLToPath(import.meta.url)]);
+  const node = nodeHost(capabilities, root, [fileURLToPath(import.meta.url)]);
   const namedTree = (file: string): string | null | undefined => {
     if (file === "" || /^[a-z][a-z0-9+.-]*:/i.test(file)) return undefined;
     return node.name(tree.diskPath(file));
@@ -359,7 +358,7 @@ export async function withRoot<T>(
     return loaded;
   }
   await using lazies = Lazy.scope();
-  const listed = planned(engine, () =>
+  const listed = planned(() =>
     engine.engine.runVideos(
       {
         command: "site",
@@ -374,12 +373,7 @@ export async function withRoot<T>(
     .filter((video) => video.skip == null)
     .map(({ id }) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
   const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
-    const opened = await loadProject(
-      engine,
-      listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
-      host,
-    );
-    return opened;
+    return await loadProject(listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`), host);
   });
   return await use({
     root,
@@ -397,14 +391,12 @@ export async function withRoot<T>(
 /** The one video of a command, from the workspace of an open root: the video of the root or
  * `--video` of its series, picked by the engine's `run-videos` only. Its chapters are not loaded. */
 export async function selectVideo(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   built: Pick<BuiltRoot, "root" | "declared" | "workspace">,
   pick: VideoPickOptions,
 ): Promise<LazyVideo> {
-  const engine = await getEngineMemoized(capabilities);
   const videos = built.workspace.videos.map(({ id, draft }) => ({ id, draft: draft ?? false }));
-  const [picked] = planned(engine, () =>
-    engine.engine.runVideos(
+  const [picked] = planned(() =>
+    runEngine().engine.runVideos(
       {
         command: pick.command,
         entry: path.relative(built.root, built.declared.entry),
@@ -424,7 +416,7 @@ export async function selectVideo(
 /** The one video of a command of `folder`, loaded through `withRoot` and picked by the engine's
  * `run-videos` only (`selectVideo`). Throws Problems when the root or the pick fails. */
 export async function pickVideo(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   root: string,
   folder: string,
   options: RootLoadOptions & VideoPickOptions,
@@ -442,7 +434,7 @@ export async function pickVideo(
     },
     async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
       _tag: "Right",
-      right: await selectVideo(capabilities, built, options),
+      right: await selectVideo(built, options),
     }),
   );
   if (found._tag === "Left") throw new Problems(found.left);
@@ -454,7 +446,6 @@ export async function pickVideo(
  * module that does not load, and with `thumbnails` the errors of each thumbnail, drawn here
  * (`aula check`, ADR 10). It loads the chapters of `ids` only. */
 export async function rootPartFindingsOf(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
   built: BuiltRoot,
   ids: readonly string[],
   thumbnails: boolean,
@@ -481,10 +472,9 @@ export async function rootPartFindingsOf(
       });
   const fromTree = relativeTo(built.treeRoot);
   const fromHost = relativeTo(built.root);
-  const partFindingsOf = await partFindings(capabilities, built.bundle, projects);
+  const partFindingsOf = await partFindings(built.bundle, projects);
   const drawn = await Promise.all(
     projects.map(async (project): Promise<[string, Diagnostic[]]> => {
-      await using run = await videoRun(capabilities);
       const parts = fromTree(partFindingsOf.get(project.id) ?? []);
       const module = await project.thumbnailModule();
       if (module._tag === "Left") return [project.id, [...fromHost(module.left), ...parts]];
@@ -499,7 +489,7 @@ export async function rootPartFindingsOf(
 /** The findings of the lazy parts of the listed videos `ids` of `root`, by id (ADR 16):
  * `rootPartFindingsOf` on the bundle of `root`. It loads the chapters of `ids` only. */
 export async function rootPartFindings(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   root: string,
   includeDrafts: boolean,
   ids: readonly string[],
@@ -513,7 +503,7 @@ export async function rootPartFindings(
     { rules: false, voice: recommendedVoice, notice: undefined, folderLabel: root },
     async (built): Promise<Either<Diagnostic[], Map<string, Diagnostic[]>>> => ({
       _tag: "Right",
-      right: await rootPartFindingsOf(capabilities, built, ids, thumbnails),
+      right: await rootPartFindingsOf(built, ids, thumbnails),
     }),
   );
   if (found._tag === "Left") throw new Problems(found.left);
@@ -542,7 +532,7 @@ interface ResolvedRoot {
  * with skip lines means every video was a draft. The bundle keeps the drafts, and the page leaves
  * them out unless `includeDrafts`. */
 export async function resolveRootProjects(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>,
   root: string,
   includeDrafts: boolean,
 ): Promise<Either<Diagnostic[], ResolvedRoot>> {
@@ -560,17 +550,17 @@ export async function resolveRootProjects(
       const failed = loaded.flatMap((project) => (project._tag === "Left" ? project.left : []));
       if (failed.length > 0) return { _tag: "Left", left: failed };
       const projects = loaded.flatMap((project) => (project._tag === "Right" ? [project.right] : []));
-      const problems = [...(await partFindings(capabilities, built.bundle, projects)).values()].flat();
+      const problems = [...(await partFindings(built.bundle, projects)).values()].flat();
       if (problems.length > 0) return { _tag: "Left", left: problems };
       return { _tag: "Right", right: { ...built, projects } };
     },
   );
   if (resolved._tag === "Left") return resolved;
   const { declared, bundle, inputs, workspace, projects } = resolved.right;
-  const engine = await getEngineMemoized(capabilities);
+  const engine = runEngine();
   const run = { command: "site", entry: root, series: workspace.root !== "video", includeDrafts, one: false };
   const videos = workspace.videos.map((video) => ({ id: video.id, draft: video.draft ?? false }));
-  for (const { skip } of planned(engine, () => engine.engine.runVideos(run, videos)))
+  for (const { skip } of planned(() => engine.engine.runVideos(run, videos)))
     if (skip != null) capabilities.log.out(skip);
   // The voices that `--copy-assets` bundles besides the aula voice (#1560): `bundle.voices` of the
   // root's aula.json.

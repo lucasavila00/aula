@@ -92,7 +92,7 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, getCatalogMemoized, getEngineMemoized, memoryStorage, once, planned, Problems, settled } =
+const { diagnosticsOf, getCatalogMemoized, memoryStorage, once, planned, Problems, runEngine, settled } =
   await import("aula-engine");
 const { packagedFiles, requireTex } = await import("aula-engine/node");
 
@@ -244,8 +244,7 @@ async function start(command: CommandName, args: Args): Promise<number> {
       ? undefined
       : join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
   // The out-of-date notice is held before the command starts: it prints last, also after an error.
-  const outdated =
-    latest == null ? undefined : (await getEngineMemoized(capabilities)).engine.updateNotice(latest, version);
+  const outdated = latest == null ? undefined : runEngine().engine.updateNotice(latest, version);
   if (outdated != null) output.notice(outdated);
   // `install` puts the three aula packages at one version: it runs on any versions.
   if (command === "install") return installAula(rootOf(cwd, args), version, args.flags.has("--dry-run"));
@@ -336,9 +335,8 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     const root = rootOf(cwd, args);
     const includeDrafts = args.flags.has("--include-drafts");
     const videoArg = args.values.get("--video");
-    const engine = await getEngineMemoized(capabilities);
     const voice = (recommended: string, spokenLanguage: NarrationLanguage): string =>
-      planned(engine, () => engine.site.runVoice(undefined, recommended, spokenLanguage)).id;
+      planned(() => runEngine().site.runVoice(undefined, recommended, spokenLanguage)).id;
     const found = await withRoot(
       capabilities,
       cwd,
@@ -347,7 +345,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
       { rules: true, voice, notice: undefined, folderLabel: relative(cwd, root) || "." },
       async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
         _tag: "Right",
-        right: await selectVideo(capabilities, built, {
+        right: await selectVideo(built, {
           command,
           only: videoArg == null ? undefined : String(videoArg),
           includeDrafts,
@@ -363,11 +361,10 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   // The commands of one video: the video of the root, or `--video <id>` of its series.
   const root = rootOf(cwd, args);
   const given = voiceOption(args.values);
-  const engine = await getEngineMemoized(capabilities);
   // The engine checks the voice of the run: `voice-unknown`, and `voice-language` for a voice that
   // cannot speak the language of the video.
   const voice = (recommended: string, language: NarrationLanguage): string =>
-    planned(engine, () => engine.site.runVoice(given == null ? undefined : given, recommended, language)).id;
+    planned(() => runEngine().site.runVoice(given == null ? undefined : given, recommended, language)).id;
   const notice = noticeOption(args.values);
   const includeDrafts = args.flags.has("--include-drafts");
   const videoArg = args.values.get("--video");
@@ -378,7 +375,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     includeDrafts,
     { rules: true, voice, notice, folderLabel: relative(cwd, root) || "." },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
-      const picked = await selectVideo(capabilities, built, {
+      const picked = await selectVideo(built, {
         command,
         only: videoArg == null ? undefined : String(videoArg),
         includeDrafts,
@@ -390,8 +387,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
       const { targetChapters } = await import("aula-video");
       // `preview` takes its out folder first.
       const targets = command === "preview" ? args.positional.slice(1) : args.positional;
-      const only =
-        command === "export" ? null : await targetChapters(capabilities, picked, targets, command === "preview");
+      const only = command === "export" ? null : targetChapters(picked, targets, command === "preview");
       const video = await resolveChapters(picked, only);
       const ok = await run(
         capabilities,
@@ -411,13 +407,22 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   return found.right ? 0 : 1;
 }
 
-try {
-  process.exitCode = await main(process.argv.slice(2));
-} catch (e) {
-  // An error of a user module is at its line, from the working directory.
-  const engine = await getEngineMemoized(capabilities);
-  await printDiagnostics(capabilities, cwd, diagnosticsOf(engine, e, host(capabilities, engine, cwd)), (text) =>
-    capabilities.log.err(text.trimEnd()),
-  );
-  process.exitCode = 1;
+/** Runs the CLI in the run of its capabilities: print and version need no engine. */
+async function runCli(): Promise<number> {
+  const argv = process.argv.slice(2);
+  const line = commandLine(argv);
+  if (line.kind === "print" || line.kind === "version") return await main(argv);
+  const { videoRun } = await import("@beff/aula");
+  await using aulaRun = await videoRun(capabilities);
+  try {
+    return await main(argv);
+  } catch (e) {
+    // An error of a user module is at its line, from the working directory.
+    await printDiagnostics(capabilities, cwd, diagnosticsOf(e, host(capabilities, cwd)), (text) =>
+      capabilities.log.err(text.trimEnd()),
+    );
+    return 1;
+  }
 }
+
+process.exitCode = await runCli();

@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
-  getG2pMemoized,
+  runEngine,
   narrationScript,
   type TexCapability,
   type Host,
@@ -44,10 +44,14 @@ import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
-const engine = await getG2pMemoized(tested);
+
+async function catalogOfTest() {
+  await using run = await videoRun(await nodeEngine());
+  return runEngine().site.catalog();
+}
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const catalog = engine.site.catalog();
+const catalog = await catalogOfTest();
 const RATE = catalog.sampleRate;
 const MIX = catalog.mix;
 
@@ -88,8 +92,8 @@ const stems = trackOf("major-125").instruments.map((_, i) =>
 
 /** The audio of each chapter in the web app: the build of the video, with a seek to each chapter,
  * until every cue of the chapter is spoken. */
-async function webAudio(project: Parameters<typeof localProject>[1], files: Host): Promise<Float32Array[]> {
-  const local = localProject(engine, project, files);
+async function webAudio(project: Parameters<typeof localProject>[0], files: Host): Promise<Float32Array[]> {
+  const local = localProject(project, files);
   const built = videoBuild(
     Capabilities.create<AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability>({
       ...tested,
@@ -130,11 +134,10 @@ async function webAudio(project: Parameters<typeof localProject>[1], files: Host
 }
 
 /** The audio of each chapter of `aula export`. */
-function exportedAudio(project: Parameters<typeof localProject>[1], hosted: Host): Float32Array[] {
-  const script = narrationScript(engine, project, texts(project, hosted));
+function exportedAudio(project: Parameters<typeof localProject>[0], hosted: Host): Float32Array[] {
+  const script = narrationScript(project, texts(project, hosted));
   const chapters = script.map((cues, index) => {
     const narrated = narratedChapter(
-      engine,
       cues,
       cues.map((cue) => speak(cue.words)),
     );
@@ -142,7 +145,7 @@ function exportedAudio(project: Parameters<typeof localProject>[1], hosted: Host
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
     return { timeline: drawn.value.timeline, speeches: narrated.speeches };
   });
-  return exportAudio(engine, loadMusicBed(engine, "major-125", stems, MIX), chapters).chapters;
+  return exportAudio(loadMusicBed("major-125", stems, MIX), chapters).chapters;
 }
 
 /** The place where each instrument enters the arc of the chapters (crates/aula-stage/src/music.rs). */

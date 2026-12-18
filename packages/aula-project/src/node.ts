@@ -10,10 +10,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import {
-  type EngineClient,
   type Host,
   type Diagnostic,
-  type AssetsCapability,
   once,
   type RunStorageCapability,
   stackFrames,
@@ -68,7 +66,7 @@ export { declaredRoot };
 /** The root that the `aula.json` of `folder` declares (`declaredRoot`), read one time in the run
  * and kept in `runStorage`: the start of a command and the load of the root read the same file. */
 export function getDeclaredRootMemoized(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | RunStorageCapability>,
   root: string,
   folder: string,
 ): Promise<DeclaredRoot | null | undefined> {
@@ -129,12 +127,7 @@ export function diskPath(capabilities: Capabilities<FsCapability>, root: string,
  * `node_modules/<name>/…`. aula's own files (the engine, and the files `glue`: the caller's
  * own files) have no name. An imported file is named the same way (`assetModule`: its absolute
  * path). It reads the file system for `exists` and `media`. */
-export function host(
-  capabilities: Capabilities<FsCapability>,
-  engine: EngineClient,
-  root: string,
-  glue: readonly string[],
-): Host {
+export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[]): Host {
   const all = [...GLUE, ...glue];
   const name = (file: string): string | undefined | null => {
     if (!file.startsWith("/") || all.some((g) => file.startsWith(g))) return undefined;
@@ -145,7 +138,7 @@ export function host(
     return `node_modules/${installed.name}/${path.relative(installed.folder, file).split(path.sep).join("/")}`;
   };
   return {
-    frames: (made) => stackFrames(engine, made),
+    frames: (made) => stackFrames(made),
     name,
     exists: (file) => capabilities.fs.existsSync(path.resolve(root, file)),
     media: (file) => {

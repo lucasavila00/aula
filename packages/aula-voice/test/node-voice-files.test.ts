@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
+import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 import { type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
@@ -42,6 +43,7 @@ const fetched = (urls: readonly string[], file: string): number =>
   urls.filter((url) => url.endsWith(`/${file}`)).length;
 
 test("two voices at the same time fetch aula-voice.avw once, with one downloading line", async () => {
+  await using run = await videoRun(await nodeEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-files-"));
   const urls: string[] = [];
   const downloading: string[] = [];
@@ -57,6 +59,7 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
 });
 
 test("two Phonon voices fetch the three shared model files once each", async () => {
+  await using run = await videoRun(await nodeEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-files-"));
   const urls: string[] = [];
   await using runStorage = memoryStorage();

@@ -30,7 +30,7 @@ export async function fixtureVideo(
       folderLabel: path.relative(cwd, folder) || ".",
     },
     async (built): Promise<{ _tag: "Right"; right: { video: ResolvedVideo; host: Host } }> => {
-      const lazy = await selectVideo(capabilities, built, {
+      const lazy = await selectVideo(built, {
         command: "timeline",
         only: id == null ? undefined : id,
         includeDrafts: false,

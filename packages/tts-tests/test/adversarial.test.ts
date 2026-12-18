@@ -3,6 +3,7 @@
 // - determinism: the same bytes from fresh and reused instances, in any call order, after longer inputs;
 // - bad inputs and bad weight files: a clear error, never a wrong result, a crash or a hang;
 // - golden hashes: SHA-256 of the output on fixed inputs (a change of any output byte shows here).
+import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { readHeader } from "../src/format.ts";
@@ -10,20 +11,17 @@ import { integers, randomWeights, sha256, STUDENT_CONFIG, type WeightOptions } f
 import { GOLDEN, load, options, type Call, type Model } from "../src/narrator.ts";
 import { refusal } from "./refuses.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getG2pMemoized } from "aula-engine";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const IDS = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 const bytes = (o: WeightOptions): Uint8Array => new Uint8Array(randomWeights(o));
 /** A model with random weights whose durations are about `frames` frames a token. */
-const narrator = (frames: number): Model => load(engine, bytes({ durationBias: Math.log1p(frames) }));
+const narrator = (frames: number): Model => load(bytes({ durationBias: Math.log1p(frames) }));
 const speak = (n: Model, ids: readonly number[], c: Call) => n.speak(Uint32Array.from(ids), options(c));
 
 // --- Determinism ------------------------------------------------------------------------------------
 
-test("the same bytes from fresh and reused instances, in any call order", { timeout: 60_000 }, () => {
+test("the same bytes from fresh and reused instances, in any call order", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(await nodeEngine());
   const a = narrator(4);
   const short = speak(a, IDS, {});
   const next = integers(11);
@@ -44,7 +42,8 @@ test("the same bytes from fresh and reused instances, in any call order", { time
   expect(b.memoryBytes()).toBe(memory);
 });
 
-test("given durations give audio of that length", () => {
+test("given durations give audio of that length", async () => {
+  await using run = await videoRun(await nodeEngine());
   const n = narrator(4);
   const durations = IDS.map((_, i) => 1 + (i % 5));
   const out = speak(n, IDS, { durations });
@@ -53,14 +52,16 @@ test("given durations give audio of that length", () => {
   expect(out.audio.every(Number.isFinite) && out.audio.some((x) => x !== 0)).toBe(true);
 });
 
-test("golden hashes of the output", () => {
+test("golden hashes of the output", async () => {
+  await using run = await videoRun(await nodeEngine());
   const out = speak(narrator(4), IDS, {});
   expect({ durations: sha256(out.durations), audio: sha256(out.audio) }).toEqual(GOLDEN);
 });
 
 // --- Bad inputs: a clear error ------------------------------------------------------------------------
 
-test("bad inputs give a clear error", () => {
+test("bad inputs give a clear error", async () => {
+  await using run = await videoRun(await nodeEngine());
   const s = narrator(4);
   expect(() => speak(s, [], {})).toThrow(refusal(/no tokens/));
   expect(() => speak(s, [1, 178], {})).toThrow(refusal(/out of range/));
@@ -77,7 +78,8 @@ test("bad inputs give a clear error", () => {
   }
 });
 
-test("the engine gives the same bytes after a failed call", () => {
+test("the engine gives the same bytes after a failed call", async () => {
+  await using run = await videoRun(await nodeEngine());
   const n = narrator(4);
   const before = sha256(speak(n, IDS, {}).audio);
   expect(() => speak(n, [1, 2], { durations: [2 ** 23, 1] })).toThrow(refusal(/frames/));
@@ -86,7 +88,8 @@ test("the engine gives the same bytes after a failed call", () => {
 
 // --- Bad weight files: a clear error ------------------------------------------------------------------
 
-test("weight files that are truncated, padded or not weight files fail with a clear error", () => {
+test("weight files that are truncated, padded or not weight files fail with a clear error", async () => {
+  await using run = await videoRun(await nodeEngine());
   const good = bytes({});
   const { data } = readHeader(randomWeights({}));
   for (const cut of [
@@ -104,25 +107,26 @@ test("weight files that are truncated, padded or not weight files fail with a cl
     good.length - 16,
     good.length - 1,
   ]) {
-    expect(() => load(engine, good.slice(0, cut))).toThrow(refusal(/weight file|header|size|truncated|short/i));
+    expect(() => load(good.slice(0, cut))).toThrow(refusal(/weight file|header|size|truncated|short/i));
   }
   const longer = new Uint8Array(good.length + 16);
   longer.set(good);
-  expect(() => load(engine, longer)).toThrow(refusal(/size|after/));
+  expect(() => load(longer)).toThrow(refusal(/size|after/));
   const wrongMagic = good.slice();
   wrongMagic[0] = 0x42;
-  expect(() => load(engine, wrongMagic)).toThrow(refusal(/not an engine weight file/));
+  expect(() => load(wrongMagic)).toThrow(refusal(/not an engine weight file/));
   const badLength = good.slice();
   new DataView(badLength.buffer).setUint32(4, 0xffffffff, true);
-  expect(() => load(engine, badLength)).toThrow(refusal(/weight file|header/i));
+  expect(() => load(badLength)).toThrow(refusal(/weight file|header/i));
   const nan = bytes({ poke: { name: "model.voices.weight", index: 3, value: Number.NaN } });
-  expect(() => load(engine, nan)).toThrow(refusal(/finite/));
+  expect(() => load(nan)).toThrow(refusal(/finite/));
 });
 
 /** A weight file made with `o`. */
-const file = (o: WeightOptions) => (): Model => load(engine, bytes(o));
+const file = (o: WeightOptions) => (): Model => load(bytes(o));
 
-test("a header whose shapes or config do not match the model fails with a clear error", () => {
+test("a header whose shapes or config do not match the model fails with a clear error", async () => {
+  await using run = await videoRun(await nodeEngine());
   // A vocabulary in the config larger than the token table: ids past the table would read other weights.
   expect(file({ config: { vocab: 500, voices: 2, channels: 192, head_blocks: 8 } })).toThrow(refusal(/vocab|shape/));
   expect(file({ config: { vocab: 178, voices: 9, channels: 192, head_blocks: 8 } })).toThrow(refusal(/voice|shape/));
@@ -134,7 +138,8 @@ test("a header whose shapes or config do not match the model fails with a clear 
   );
 });
 
-test("a model whose config.json settings differ from the engine's constants fails with a clear error", () => {
+test("a model whose config.json settings differ from the engine's constants fails with a clear error", async () => {
+  await using run = await videoRun(await nodeEngine());
   expect(file({ studentConfig: { ...STUDENT_CONFIG, harmonic_limit: 0.2083 } })).toThrow(
     refusal(/^the model's config\.json has harmonic_limit 0\.2083; the engine has 0\.1042$/),
   );

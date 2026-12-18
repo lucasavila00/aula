@@ -20,9 +20,9 @@ import {
   type AssetsCapability,
   catalogVoice,
   getCatalogMemoized,
-  getEngineMemoized,
   fault,
   inStep,
+  runEngine,
   type RunStorageCapability,
   type PinnedFile,
   once,
@@ -213,14 +213,14 @@ function join(frames: readonly Float32Array[]): Float32Array {
 /** The speech of a cue: each sentence by `sound`, paced, and the start of each word from the
  * speech of the reference by the warp (`warpedSpeech` of the engine). */
 async function speech(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  capabilities: Capabilities<RunStorageCapability>,
   words: readonly string[],
   text: TextCue,
   sound: (text: string) => Promise<Float32Array>,
   reference: Narrator,
 ): Promise<Speech> {
   // The engine has the sentences and paces the speech.
-  const { tts } = await getEngineMemoized(capabilities);
+  const { tts } = runEngine();
   const { sampleRate } = await getCatalogMemoized(capabilities);
   const cue = cueText(text.plain, text);
   const sounds = await Promise.all(tts.sentenceTexts(cue).map((sentence) => sound(sentence)));

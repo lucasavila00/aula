@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { getG2pMemoized, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { diskPath, host } from "aula-project/node";
 import { expect, test } from "vitest";
 
@@ -15,9 +15,6 @@ import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 test("the close of a bundler stops its esbuild, also after a build error", async () => {
   await using run = await videoRun(await nodeEngine());
@@ -54,7 +51,7 @@ test("a nested package is the copy the host loaded, in the tree and in diskPath"
   const tree = nodeTree(capabilities, root);
   // The host of Node loaded the package from the nested copy (its `name` records the folder):
   // walking up from the root would find the other copy instead.
-  expect(host(capabilities, engine, root, []).name(path.join(nested, "logo.svg"))).toBe(
+  expect(host(capabilities, root, []).name(path.join(nested, "logo.svg"))).toBe(
     "node_modules/nested-copy-pkg/logo.svg",
   );
   const file = "node_modules/nested-copy-pkg/logo.svg";

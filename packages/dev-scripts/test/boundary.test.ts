@@ -6,8 +6,8 @@
 //   where it lands. Tooling may import any package, and no other package imports tooling;
 // - only tooling reaches into another package by a relative path: the others import its entry;
 // - an import of a package names an entry of its `exports` (`.`, `./node`): no other subpath;
-// - no source of a package other than `@beff/aula` imports `tts` or `music` from aula-engine: a
-//   function gets the engine of its bag (`getEngineMemoized(capabilities)`);
+// - only `aula-engine` holds the global of a run: no source of another package imports `engine`,
+//   `tts` or `music` from aula-engine (each gets it with `runEngine()`);
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-engine/wit/engine.wit. A type that names a class
 //   of its file is a wrapper, not a mirror;
@@ -234,16 +234,16 @@ function namesFrom(text: string, module: string): string[] {
     .filter((name) => name !== "");
 }
 
-test("only the authoring API of @beff/aula holds the engine of a run: no other source imports tts or music", () => {
-  // Each other package gets the engine as an argument or with `getEngineMemoized(capabilities)`.
-  const held = new Set(["tts", "music"]);
-  const bad = FOLDERS.filter((folder) => folder.startsWith("packages/") && folder !== "packages/aula")
+test("only aula-engine holds the global of a run: no other source imports engine, tts or music", () => {
+  // Each other package gets the engine of the open run with `runEngine()`.
+  const held = new Set(["engine", "tts", "music"]);
+  const bad = FOLDERS.filter((folder) => folder.startsWith("packages/") && folder !== "packages/aula-engine")
     .flatMap(sources)
     .filter((file) => file.includes(`${path.sep}src${path.sep}`))
     .filter((file) => namesFrom(readFileSync(path.join(ROOT, file), "utf8"), "aula-engine").some((n) => held.has(n)));
   expect(bad).toEqual([]);
   // A guard against a check that reads nothing.
-  expect(namesFrom('import { type A, tts as t } from "aula-engine";', "aula-engine")).toEqual(["A", "tts"]);
+  expect(namesFrom('import { type A, engine as e } from "aula-engine";', "aula-engine")).toEqual(["A", "engine"]);
 });
 
 /** The `exports` keys of the package.json of a package. */

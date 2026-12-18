@@ -14,6 +14,7 @@
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
 import { hostedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
+import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { ASSETS, voiceBag } from "../../dev-scripts/assets.ts";
@@ -21,10 +22,7 @@ import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { fit } from "../src/residual.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { catalogLanguage, getCatalogMemoized, getG2pMemoized, memoryStorage } from "aula-engine";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
+import { runEngine, catalogLanguage, getCatalogMemoized, memoryStorage } from "aula-engine";
 
 const TEXT = "Every run of the model gives the same sound, with no noise and no sampling.";
 const RATE = 24_000;
@@ -49,23 +47,24 @@ test(
   "the narration goes from the model to the mixer with only the cut, the fades and the gain",
   { timeout: 120_000 },
   async () => {
+    await using run = await videoRun(await nodeEngine());
     const [rawModel, rawConfig] = await hostedFiles(capabilities, ASSETS, [
-      releaseFile(engine, AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
-      releaseFile(engine, AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
+      releaseFile(AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
+      releaseFile(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
     ]);
     if (!rawModel || !rawConfig) throw new Error("no raw release files");
-    const float32 = load(engine, engine.tts.weightFile(rawModel, rawConfig));
+    const float32 = load(runEngine().tts.weightFile(rawModel, rawConfig));
     const english = catalogLanguage(await getCatalogMemoized(capabilities), "en").aulaVoice;
     const weights = await capabilities.assets.hosted(english);
     if (weights._tag === "Left") throw new Error(weights.left);
-    const model = load(engine, weights.right);
-    const batches = engine.tts.tokenBatches(TEXT, "en", []);
+    const model = load(weights.right);
+    const batches = runEngine().tts.tokenBatches(TEXT, "en", []);
     expect(batches).toHaveLength(1);
     const ids = [0, ...(batches[0]?.ids ?? []), 0];
 
     // (a) The reference: ONNX Runtime Web.
     ort.env.wasm.numThreads = 1;
-    const [onnx] = await hostedFiles(capabilities, ASSETS, [releaseFile(engine, AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
+    const [onnx] = await hostedFiles(capabilities, ASSETS, [releaseFile(AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
     if (!onnx) throw new Error("no ONNX export");
     const session = await ort.InferenceSession.create(onnx, {
       executionProviders: ["wasm"],
@@ -109,7 +108,7 @@ test(
     const start = RATE / 5;
     const end = start + c.length;
     const cue = { text: TEXT, startFrame: start, speechStartFrame: start, endFrame: end, words: [], sentences: [] };
-    const mixer = engine.music.ChapterMix.silent(
+    const mixer = runEngine().music.ChapterMix.silent(
       {
         sampleRate: RATE,
         samples: end + start,

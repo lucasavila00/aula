@@ -1,13 +1,10 @@
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show, videoRun } from "@beff/aula";
-import { estimateNarration, getG2pMemoized, narrationScript } from "aula-engine";
+import { estimateNarration, narrationScript } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {
@@ -55,9 +52,9 @@ test("the estimated narration pauses after each cue as the narration does", asyn
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
-  const chapters = narrationScript(engine, { titleParts: [{ text: "Banks" }], theme: m.theme, language: "en" }, [
-    text,
-  ]).map((cues) => estimateNarration(engine, cues, "en").cues);
+  const chapters = narrationScript({ titleParts: [{ text: "Banks" }], theme: m.theme, language: "en" }, [text]).map(
+    (cues) => estimateNarration(cues, "en").cues,
+  );
   expect(chapters.map((cues) => cues.map((c) => `${String(c.startFrame)}-${String(c.endFrame)} ${c.text}`)))
     .toMatchInlineSnapshot(`
       [
@@ -105,8 +102,8 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
     ["pt-br", 115],
     ["es", 115],
   ] as const) {
-    const chapters = narrationScript(engine, { titleParts: [{ text: "Banks" }], theme: m.theme, language }, [text]);
-    const estimate = estimateNarration(engine, chapters[1] ?? [], language);
+    const chapters = narrationScript({ titleParts: [{ text: "Banks" }], theme: m.theme, language }, [text]);
+    const estimate = estimateNarration(chapters[1] ?? [], language);
     const paragraphCue = estimate.cues[1];
     if (paragraphCue == null) throw new Error(`no paragraph cue in ${language}`);
     expect(paragraphCue.text).toBe("A bank owns loans.");

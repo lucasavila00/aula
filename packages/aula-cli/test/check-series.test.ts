@@ -115,7 +115,6 @@ function checkJson(
     | FsCapability
     | RunStorageCapability
     | LogCapability
-    | TexCapability
   >,
   root: string,
 ): Promise<number> {
