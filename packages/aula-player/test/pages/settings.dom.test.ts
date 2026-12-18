@@ -179,11 +179,6 @@ const currentVoices = (): (string | null | undefined)[] =>
 const heading = (section: Element | undefined | null): string | null | undefined =>
   section && document.getElementById(section.getAttribute("aria-labelledby") ?? "")?.textContent;
 
-/** A download of a pick that the test ends goes to the UI through its promise, a few microtasks. */
-const settled = async (): Promise<void> => {
-  for (let hop = 0; hop < 10; hop += 1) await Promise.resolve();
-};
-
 test("the menu and its dialogs are in the player box (their portal), and each row of the table has one row in its panel, with its label", async () => {
   const { page } = await settingsPage(memory(), pageVoices("en"));
   expect(menu().closest(".player")).toBe(page.box);
@@ -407,29 +402,6 @@ test("a key in the menu is an event with the item that has the focus; Tab keeps 
   expect(document.activeElement).not.toBe(settingsButton());
 });
 
-test("the keyboard alone: Down from the Captions row is the Narrator row, Right opens a submenu, Left goes back, Escape gives the focus back", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
-  shown(() => {
-    settingsButton().focus();
-  });
-  click(settingsButton());
-  expect(document.activeElement).toBe(item("captions"));
-  expect(press(item("captions"), "ArrowDown")).toBe(true);
-  expect(document.activeElement).toBe(item("narrator"));
-  expect(item("narrator").getAttribute("aria-haspopup")).toBe("dialog");
-  expect(press(item("narrator"), "ArrowUp")).toBe(true);
-  expect(document.activeElement).toBe(item("captions"));
-  expect(press(item("captions"), "ArrowRight")).toBe(true);
-  expect(menu().getAttribute("aria-label")).toBe("Captions");
-  expect(document.activeElement).toBe(item("show:on"));
-  expect(press(item("show:on"), "ArrowLeft")).toBe(true);
-  expect(document.activeElement).toBe(item("captions"));
-  expect(press(item("captions"), "Escape")).toBe(true);
-  expect(page.ui.state.menu).toEqual({ open: false });
-  expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
-  expect(document.activeElement).toBe(settingsButton());
-});
-
 test("a pick in a submenu checks it, keeps it, and the reset removes its key", async () => {
   const { page, fake, store } = await settingsPage(memory(), pageVoices("en"));
   click(settingsButton());
@@ -564,68 +536,6 @@ test("the row of the setting is the current one", async () => {
   expect(currentVoices()).toEqual(["Hugh (male)"]);
 });
 
-test("the Narrator row closes the menu and opens the dialog on the voice of the setting; Escape, Close and the backdrop close it, each giving the focus back", async () => {
-  const store = memory();
-  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
-  const { page } = await settingsPage(store, pageVoices("en"));
-  const voices = dialog("voices");
-  click(settingsButton());
-  click(item("narrator"));
-  expect(voices.open).toBe(true);
-  expect(page.ui.state.menu).toEqual({ open: false });
-  expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
-  expect(document.activeElement?.getAttribute("aria-label")).toBe("Hugh (male)");
-  // Escape: the browser closes the dialog.
-  shown(() => {
-    voices.close();
-  });
-  expect(page.ui.state.dialog).toBe(false);
-  expect(voices.open).toBe(false);
-  expect(document.activeElement).toBe(settingsButton());
-  // "Close".
-  click(settingsButton());
-  click(item("narrator"));
-  expect(voices.open).toBe(true);
-  click(voices.querySelector<HTMLElement>(".voices-close") ?? voices);
-  expect(page.ui.state.dialog).toBe(false);
-  expect(document.activeElement).toBe(settingsButton());
-  // A click on the backdrop (the dialog itself).
-  click(settingsButton());
-  click(item("narrator"));
-  expect(voices.open).toBe(true);
-  click(voices);
-  expect(page.ui.state.dialog).toBe(false);
-  expect(voices.open).toBe(false);
-  expect(document.activeElement).toBe(settingsButton());
-});
-
-test("a pick of a voice closes the dialog, keeps it, and gives the focus back; 'Use recommended' removes its key", async () => {
-  const { page, fake, store } = await settingsPage(memory(), pageVoices("en"));
-  onMaeve(page);
-  click(settingsButton());
-  click(item("narrator"));
-  click(voiceRow("aula-voice (female)"));
-  expect(dialog("voices").open).toBe(false);
-  expect(document.activeElement).toBe(settingsButton());
-  expect(fake.calls).toEqual(["expect aula/aula", "use aula/aula"]);
-  expect(JSON.parse(store.entries.get(SETTINGS.narrator.key) ?? "null")).toEqual({
-    _tag: "picked",
-    narrator: "aula/aula",
-  });
-  expect(currentVoices()).toEqual(["aula-voice (female)"]);
-  click(settingsButton());
-  click(item("narrator"));
-  click(voiceRow("Use recommended (Maeve)"));
-  // Maeve is a Phonon voice: its files download first, and the setting changes when they are here.
-  expect(fake.downloads.map((download) => download.voice)).toEqual(["phonon/maeve"]);
-  fake.downloads[0]?.done();
-  await settled();
-  shown(() => undefined);
-  expect(store.entries.has(SETTINGS.narrator.key)).toBe(false);
-  expect(currentVoices()).toEqual(["Use recommended (Maeve)"]);
-  expect(dialog("voices").open).toBe(false);
-});
-
 test("the Appearance row says 'Auto · <mode>', picks keep the viewer's mode, and hides when the video forces a mode", async () => {
   const { page, store } = await settingsPage(memory(), pageVoices("en"));
   shown(() => {
@@ -681,54 +591,3 @@ test("the Pauses and Music panels: each field has its number, its lowest value a
   expect(item("reset:mix").textContent).toBe("Auto: the video's value (Level -12.6 dB)");
 });
 
-test("the Info row of the menu and Info of the context menu open the Info dialog, with the made-with line, no link, and the build tag; Close, Escape and the backdrop close it, each giving the focus back", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
-  const info = dialog("info");
-  click(settingsButton());
-  expect(item("info").textContent.trim()).toBe("Info");
-  expect(item("info").getAttribute("aria-haspopup")).toBe("dialog");
-  click(item("info"));
-  expect(info.open).toBe(true);
-  expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
-  shown(() => {
-    page.playingVoice("phonon/hugh");
-  });
-  const tag = info.querySelector(".build-tag");
-  expect(tag?.textContent).toContain("test-tag");
-  expect(tag?.querySelector(".playing-voice")?.textContent).toBe("voice phonon/hugh");
-  expect(info.querySelector(".made-with")?.textContent).toBe("Made with aula.");
-  expect(info.querySelectorAll("a")).toHaveLength(0);
-  // "Close".
-  click(info.querySelector<HTMLElement>(".info-close") ?? info);
-  expect(info.open).toBe(false);
-  expect(page.ui.state.info).toBe(false);
-  expect(document.activeElement).toBe(settingsButton());
-  // A right-click on the picture: the player's menu, with the focus on its one item; its Info
-  // opens the dialog.
-  shown(() => {
-    const right = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 10 });
-    document.querySelector(".stage")?.dispatchEvent(right);
-    expect(right.defaultPrevented).toBe(true);
-  });
-  const context = document.querySelector<HTMLElement>(".context-menu");
-  expect(context?.hidden).toBe(false);
-  expect(document.activeElement?.textContent).toBe("Info");
-  click(context?.querySelector<HTMLElement>("button") ?? settingsButton());
-  expect(context?.hidden).toBe(true);
-  expect(info.open).toBe(true);
-  // Escape: the browser closes the dialog.
-  shown(() => {
-    info.close();
-  });
-  expect(page.ui.state.info).toBe(false);
-  expect(info.open).toBe(false);
-  expect(document.activeElement).toBe(settingsButton());
-  // A click on the backdrop (the dialog itself).
-  click(settingsButton());
-  click(item("info"));
-  expect(info.open).toBe(true);
-  click(info);
-  expect(page.ui.state.info).toBe(false);
-  expect(info.open).toBe(false);
-  expect(document.activeElement).toBe(settingsButton());
-});

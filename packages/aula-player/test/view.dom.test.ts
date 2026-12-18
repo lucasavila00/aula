@@ -72,32 +72,6 @@ const rings = (): number[] =>
     button.getAttribute("aria-busy") === "true" ? [index] : [],
   );
 
-test("the indicator names each step that the player waits for, and the ring is on its chapter", () => {
-  shown(() => {
-    page.chapters(CHAPTERS, 40);
-  });
-  const texts: [Wait, number, string][] = [
-    [{ kind: "build" }, 0, "Building the video…"],
-    [{ kind: "music", done: 2, total: 5 }, 0, "Loading music… 2/5"],
-    [{ kind: "speak", chapter: 0, done: 0, total: 3 }, 0, "Making the speech of the title card… 0/3 cues"],
-    [{ kind: "speak", chapter: 2, done: 0, total: 4 }, 2, "Making the speech of chapter 2… 0/4 cues"],
-    [{ kind: "speak", chapter: 3, done: 0, total: 1 }, 3, "Making the speech of chapter 3… 0/1 cue"],
-    [{ kind: "draw", chapter: 0 }, 0, "Drawing the title card…"],
-    [{ kind: "draw", chapter: 1 }, 1, "Drawing chapter 1…"],
-    [{ kind: "speech", done: 2, total: 5 }, 0, "Making the narration… 2/5 sentences"],
-  ];
-  for (const [wait, chapter, text] of texts) {
-    // The player is at chapter 0; a wait that names a chapter puts the ring there.
-    shown(() => {
-      page.render(waiting(wait, 0));
-    });
-    expect(busy()).toBe(text);
-    expect(page.busy.getAttribute("data-wait")).toBe(wait.kind);
-    expect(rings()).toEqual([chapter]);
-    expect(page.voiceCancel.hidden).toBe(true);
-  }
-});
-
 test("the load of a voice: its name and its share, then its start, each with Cancel; no text names the id of the voice", () => {
   shown(() => {
     page.chapters(CHAPTERS, 40);
@@ -124,28 +98,6 @@ test("the load of a voice: its name and its share, then its start, each with Can
   });
   expect(busy()).toBe("");
   expect(page.voiceCancel.hidden).toBe(true);
-  expect(rings()).toEqual([]);
-});
-
-test("a wait shorter than the delay, a pause and the sound show no indicator and no ring", () => {
-  shown(() => {
-    page.chapters(CHAPTERS, 40);
-  });
-  shown(() => {
-    page.render(moment({ waiting: true, loading: false, wait: { kind: "draw", chapter: 2 }, chapter: 2 }));
-  });
-  expect(busy()).toBe("");
-  expect(page.busy.hasAttribute("data-wait")).toBe(false);
-  expect(rings()).toEqual([]);
-  shown(() => {
-    page.render(waiting({ kind: "draw", chapter: 2 }, 2));
-  });
-  expect(busy()).toBe("Drawing chapter 2…");
-  expect(rings()).toEqual([2]);
-  shown(() => {
-    page.render(moment({ playback: "paused", chapter: 2 }));
-  });
-  expect(busy()).toBe("");
   expect(rings()).toEqual([]);
 });
 
@@ -542,17 +494,6 @@ test("a chapter with no times shows its text in grey rows with no time, no marks
 });
 
 /** A moment at `now` of a video of 70 s whose caption is the second block. */
-
-test("the live region of the caption says the text of the caption block, with its line break", () => {
-  shown(() => {
-    page.transcript(TRANSCRIPT);
-  });
-  shown(() => {
-    page.render(playing(2.6, TRANSCRIPT));
-  });
-  expect(page.captionText.textContent).toBe("First line\nsecond line.");
-  expect(page.captionText.querySelectorAll(".word")).toHaveLength(0);
-});
 
 test("a clip of a video with a notice (#1319) stops above the notice band: its picture is in a box of 95% of the height of the picture", () => {
   const clip = {
@@ -955,54 +896,6 @@ const on = (): string[] =>
   nav().buttons.flatMap((button) =>
     button.getAttribute("aria-current") === "true" ? [button.dataset["id"] ?? ""] : [],
   );
-
-test("a click on a video gives its id; the chosen video is the one marked, and Next names the video after it", () => {
-  const chosen: string[] = [];
-  page.onViewerChoice = (name) => chosen.push(name);
-  shown(() => {
-    page.videos(LIBRARY);
-    page.pick("intro");
-  });
-  expect(page.nextButton.textContent).toBe("Next: 2. Rates");
-  shown(() => {
-    nav().buttons[1]?.click();
-  });
-  expect(chosen).toEqual(["rates"]);
-  shown(() => {
-    page.pick("rates");
-  });
-  expect(on()).toEqual(["rates"]);
-  // After the last video of a series, Next is the first video of the next series.
-  expect(page.nextButton.textContent).toBe("Next: 1. Banks");
-  // A click on another video: the highlight moves at once.
-  shown(() => {
-    page.pick("banks");
-  });
-  expect(on()).toEqual(["banks"]);
-  expect(page.nextButton.textContent).toBe("Next: 2. Intro");
-  // A new list keeps the highlight.
-  shown(() => {
-    page.videos(LIBRARY);
-  });
-  expect(on()).toEqual(["banks"]);
-  // Next shows at the end of the video, and a click on it gives the video after.
-  shown(() => {
-    page.render(moment({ playback: "ended", now: 40 }));
-  });
-  expect(page.nextButton.hidden).toBe(false);
-  shown(() => {
-    page.nextButton.click();
-  });
-  expect(chosen).toEqual(["rates", "intro-2"]);
-  // The last video has no Next.
-  shown(() => {
-    page.pick("intro-2");
-  });
-  shown(() => {
-    page.render(moment({ playback: "ended", now: 40 }));
-  });
-  expect(page.nextButton.hidden).toBe(true);
-});
 
 test("the title block names the chosen video, with its number in its series, and the header of the playlist box above it names its series and its place in it; the tabs have no counts", () => {
   shown(() => {

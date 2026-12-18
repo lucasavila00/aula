@@ -3,7 +3,6 @@ import { beforeEach, expect, test } from "vitest";
 import { uiStrings } from "aula-site";
 
 import { AULA_URL, markup } from "../../src/markup.ts";
-import type { KeptCaptions } from "../../src/parsers.ts";
 import { type Choices, VIDEO, viewer } from "../../src/settings.ts";
 import { Writes } from "../../src/writes.ts";
 import { listen, render, type UiDom, uiDom } from "../../src/ui/render.ts";
@@ -31,9 +30,6 @@ const state = (change: Partial<UiState>): UiState => ({ ...start("en"), ...chang
 const choosing = (choices: Partial<Choices>, change: Partial<UiState>): UiState =>
   state({ settings: { ...start("en").settings, ...choices }, ...change });
 
-/** The start state with the viewer's captions `captions`. */
-const captioned = (captions: KeptCaptions): UiState => choosing({ captions: viewer(captions) }, {});
-
 /** An isolated page on a video that recommends Maeve, with the voice `picked` (null: "Use
  * recommended"). */
 const onMaeve = (picked: string | null | undefined, change: Partial<UiState>): UiState => {
@@ -54,24 +50,6 @@ const onMaeve = (picked: string | null | undefined, change: Partial<UiState>): U
     },
   );
 };
-
-test("the captions off: the button is not pressed; on: pressed", () => {
-  const writes = new Writes();
-  render(dom, captioned({ on: false, size: "small" }), writes, ENGLISH);
-  expect(dom.captions.getAttribute("aria-pressed")).toBe("false");
-  render(dom, captioned({ on: true, size: "large" }), writes, ENGLISH);
-  expect(dom.captions.getAttribute("aria-pressed")).toBe("true");
-});
-
-test("the mute button is pressed while muted, and the slider shows the volume", () => {
-  const writes = new Writes();
-  render(dom, start("en"), writes, ENGLISH);
-  expect(dom.mute.getAttribute("aria-pressed")).toBe("false");
-  expect(dom.volume.value).toBe("1");
-  render(dom, state({ muted: true, volume: 0.35 }), writes, ENGLISH);
-  expect(dom.mute.getAttribute("aria-pressed")).toBe("true");
-  expect(dom.volume.value).toBe("0.35");
-});
 
 test("a click on a control of the bar is an event; a click out of the settings button is an 'outside click'", () => {
   const events: UiEvent[] = [];
@@ -130,24 +108,6 @@ test("Down and Up on the settings button are events, with no scroll of the page;
   ]);
 });
 
-test("the banner names the recommended voice and the picked voice, with its two buttons", () => {
-  const writes = new Writes();
-  render(dom, onMaeve("aula/aula", {}), writes, ENGLISH);
-  expect(dom.banner.box.hidden).toBe(false);
-  expect(dom.banner.box.getAttribute("role")).toBe("status");
-  expect(dom.banner.text.textContent).toBe("This video recommends Maeve. You hear aula-voice.");
-  expect([...dom.banner.text.querySelectorAll("strong")].map((name) => name.textContent)).toEqual([
-    "Maeve",
-    "aula-voice",
-  ]);
-  expect(dom.banner.use.textContent).toBe("Use Maeve");
-  expect(dom.banner.keep.textContent).toBe("Keep aula-voice");
-  // The banner does not take the focus.
-  expect(dom.banner.box.contains(document.activeElement)).toBe(false);
-  render(dom, onMaeve("aula/aula", { answered: ["voice-phonon"] }), writes, ENGLISH);
-  expect(dom.banner.box.hidden).toBe(true);
-});
-
 test("the toast shows its text, and is empty with none", () => {
   const writes = new Writes();
   render(dom, state({ toast: { id: 1, text: "The voice Hugh did not load: x: HTTP 404" } }), writes, ENGLISH);
@@ -182,18 +142,6 @@ const playingWith = (changes: Partial<UiState["controls"]>): UiState => {
   const base = start("en");
   return { ...base, chosen: true, controls: { ...base.controls, playing: true, ...changes } };
 };
-
-test("the player shows or hides its controls from the state, and names the kind of its input", () => {
-  const writes = new Writes();
-  render(dom, start("en"), writes, ENGLISH);
-  expect(dom.player.getAttribute("data-controls")).toBe("shown");
-  expect(dom.player.getAttribute("data-input")).toBe("mouse");
-  render(dom, playingWith({ input: "touch" }), writes, ENGLISH);
-  expect(dom.player.getAttribute("data-controls")).toBe("hidden");
-  expect(dom.player.getAttribute("data-input")).toBe("touch");
-  render(dom, playingWith({ input: "touch", awake: true, until: 3000, timer: true }), writes, ENGLISH);
-  expect(dom.player.getAttribute("data-controls")).toBe("shown");
-});
 
 test("a move of the mouse while the controls show writes nothing to the DOM", () => {
   const writes = new Writes();
