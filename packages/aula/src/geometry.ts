@@ -1369,19 +1369,16 @@ export function RegularPolygon(
   opts: StyleOptions & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
 ): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
-  return styled(
-    new PolygramMobject(engine().regularPolygon(n, radius ?? 1, startAngle == null ? undefined : startAngle)),
-    {
-      color: BLUE,
-      ...style,
-    },
-  );
+  return styled(new PolygramMobject(engine().regularPolygon(n, radius ?? 1, startAngle)), {
+    color: BLUE,
+    ...style,
+  });
 }
 export function Triangle(
   opts: StyleOptions & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
 ): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
-  return styled(new PolygramMobject(engine().triangle(radius ?? 1, startAngle == null ? undefined : startAngle)), {
+  return styled(new PolygramMobject(engine().triangle(radius ?? 1, startAngle)), {
     color: BLUE,
     ...style,
   });
@@ -1403,13 +1400,7 @@ export function Star(n = 5, opts: StarOptions = {}): PolygramMobject {
     startAngle: startAngleValue = TAU / 4,
     ...style
   } = opts;
-  const star = engine().star(
-    n,
-    outerRadiusValue ?? 1,
-    innerRadius == null ? undefined : innerRadius,
-    densityValue ?? 2,
-    startAngleValue ?? TAU / 4,
-  );
+  const star = engine().star(n, outerRadiusValue ?? 1, innerRadius, densityValue ?? 2, startAngleValue ?? TAU / 4);
   return styled(new PolygramMobject(star), { color: BLUE, ...style });
 }
 
