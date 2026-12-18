@@ -16,9 +16,9 @@ import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
 
 import type { Voice } from "@beff/aula";
-import type { BuildState, MusicCapability, Place, VoiceCapability } from "aula-site";
+import type { BuildState, Place, VoiceCapability } from "aula-site";
 import { readyEnd, readyParts } from "../src/ready.ts";
-import { KEEP_SECONDS, localVideos, windowChapters, type WindowSpan } from "../src/videos.ts";
+import { KEEP_SECONDS, type LoadStems, videoBuild, windowChapters, type WindowSpan } from "../src/videos.ts";
 import type { LocalVideo } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
@@ -238,15 +238,10 @@ function setup(options: {
   /** The time of the clock at each request, by its text. */
   const started = new Map<string, number>();
   const capabilities = Capabilities.create<
-    AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
+    AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability
   >({
     ...tested,
     clock: fakeClock(() => time.ms),
-    musicStems: (files, loaded) => {
-      events.push(`music ${files.map((f) => f.name).join(" ")}`);
-      options.music?.loaded?.(loaded);
-      return options.music?.stems ?? Promise.reject(new Error("this project has no music"));
-    },
     voice: {
       workers: () => options.workers ?? 1,
       speak: async ({ words }, voice) => {
@@ -272,13 +267,24 @@ function setup(options: {
     },
   });
   // Each load resolves the videos for the player's setting, as the page's load does (#1461).
-  const built = localVideos(capabilities, { picked: null }, () => {
-    loads.count++;
-    return Promise.resolve({
-      _tag: "Right",
-      right: listedOf(projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator }))),
-    });
-  });
+  /** The stems of the music: each load is an event. */
+  const loadStems: LoadStems = (files, loaded) => {
+    events.push(`music ${files.map((f) => f.name).join(" ")}`);
+    options.music?.loaded?.(loaded);
+    return options.music?.stems ?? Promise.reject(new Error("this project has no music"));
+  };
+  const built = videoBuild(
+    capabilities,
+    { picked: null },
+    () => {
+      loads.count++;
+      return Promise.resolve({
+        _tag: "Right",
+        right: listedOf(projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator }))),
+      });
+    },
+    loadStems,
+  );
   // Omitted gives the default rate; an explicit `soundRate: null` is a player that gives none.
   const soundRate = "soundRate" in options ? options.soundRate : 24_000;
   if (soundRate != null) built.rate(soundRate);
@@ -938,12 +944,9 @@ describe("the app's build", () => {
   test("an empty list is a build error for any chosen name", async () => {
     await using run = await videoRun(await nodeEngine());
     const states = new Map<string, BuildState>();
-    const empty = localVideos(
-      Capabilities.create<
-        AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
-      >({
+    const empty = videoBuild(
+      Capabilities.create<AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability>({
         ...tested,
-        musicStems: () => Promise.reject(new Error("no music")),
         clock: fakeClock(() => 0),
         voice: {
           speak: () => Promise.reject(new Error("no voice")),
@@ -952,6 +955,7 @@ describe("the app's build", () => {
       }),
       { picked: null },
       () => Promise.resolve({ _tag: "Right", right: listedOf([]) }),
+      () => Promise.reject(new Error("no music")),
     );
     empty.rate(24_000);
     empty.build.watch("any", { changed: (state) => states.set("any", state) });

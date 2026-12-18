@@ -23,7 +23,14 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type WorkspaceBundle } from "aula-project";
+import {
+  bundleWorkspace,
+  declaredEntryTree,
+  ROOT_ENTRY,
+  type Tree,
+  type WorkspaceBundle,
+  type WorkspaceFiles,
+} from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -31,7 +38,6 @@ import { host, loadVideo, writtenBundle } from "aula-project/node";
 
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
-import type { FilesAnswer, FilesQuestion } from "../../src/build/protocol.ts";
 import { portNarrator } from "../../src/narrator/port.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -93,15 +99,16 @@ const tree = declaredEntryTree(files, {
   warningsAreErrors: false,
 });
 
-/** The page's answer to a question of the build worker: the prebuilt bundle of the example (as
- * `aula web` serves it), or the bytes of a file from the disk. */
-async function answer(question: FilesQuestion, bundle: WorkspaceBundle, asked: string[]): Promise<FilesAnswer> {
-  if (question.kind === "bundle") return { kind: "bundle", result: { _tag: "Right", right: bundle } };
-  if (question.kind === "hosted") throw new Error(`the example hosts no file ${question.name}`);
-  asked.push(question.path);
-  const full = diskPath(question.path);
-  return { kind: "bytes", bytes: isFile(full) ? new Uint8Array(await fs.readFile(full)) : null };
-}
+/** The page's files: the prebuilt bundle of the example (as `aula web` serves it), and the bytes
+ * of a file from the disk. `asked` gets the path of each file read. */
+const pageFiles = (bundle: WorkspaceBundle, asked: string[]): WorkspaceFiles => ({
+  bundle: () => Promise.resolve({ _tag: "Right", right: bundle }),
+  bytes: async (file) => {
+    asked.push(file);
+    const full = diskPath(file);
+    return isFile(full) ? new Uint8Array(await fs.readFile(full)) : null;
+  },
+});
 
 /** The fake narrator's clock of a cue: 0.25 seconds for each word. */
 const RATE = 24_000;
@@ -153,7 +160,7 @@ test(
       Capabilities.create<BuildWorkerIo>({
         ...tested,
         clock: stillClock,
-        workspace: (_tree, question) => answer(question, bundle, asked),
+        workspace: { open: () => pageFiles(bundle, asked) },
         stage: () => undefined,
         // The files of the bundle, written with the provided packages, as `aula site` writes them.
         modules: await writtenBundle(
@@ -169,7 +176,6 @@ test(
           },
           (url) => import(/* @vite-ignore */ url),
         ),
-        musicStems: () => Promise.reject(new Error("the example has no music")),
         voice: portNarrator(channel.port1, { aulaVoice: 4, phonon: 1 }),
       }),
       (message) => {

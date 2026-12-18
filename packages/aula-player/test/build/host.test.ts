@@ -13,7 +13,7 @@ import { type BuildWorkerCapabilities, type BuildWorkerIo, buildHost } from "../
 import { type NarratorWorkers, portNarrator } from "../../src/narrator/port.ts";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import type { SlideChapterBytes } from "../../src/render/protocol.ts";
-import type { FilesAnswer, FilesQuestion, FromBuild, LoadStage } from "../../src/build/protocol.ts";
+import type { FromBuild, LoadStage } from "../../src/build/protocol.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The output frames of the scene `scene`, read by the sampler. */
@@ -77,20 +77,23 @@ function buildBag(
   return Capabilities.create<BuildWorkerIo>({
     ...tested,
     clock: stillClock,
-    workspace: (_tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
-      asked.questions.push(question.kind);
-      return Promise.resolve(
-        question.kind === "bundle"
-          ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-          : { kind: "bytes", bytes: null },
-      );
+    workspace: {
+      open: () => ({
+        bundle: () => {
+          asked.questions.push("bundle");
+          return Promise.resolve({ _tag: "Right", right: BUNDLE });
+        },
+        bytes: () => {
+          asked.questions.push("bytes");
+          return Promise.resolve(null);
+        },
+      }),
     },
     modules,
     stage: (stage) => {
       asked.stages.push(stage);
     },
     voice: portNarrator(narrator, workers),
-    musicStems: () => Promise.reject(new Error("no music in this test")),
   });
 }
 

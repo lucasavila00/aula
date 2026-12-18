@@ -23,7 +23,8 @@ import {
   PACKAGED_FILES,
   SAMPLER,
 } from "aula-engine/capability";
-import type { Pool } from "aula-project";
+import { MUSIC_LIBRARY } from "aula-music";
+import { attempt, type Pool } from "aula-project";
 import { AULA_VOICE_WEIGHT_FILES, VOICES } from "aula-voice";
 // The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
 import phononOneThread from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
@@ -36,7 +37,7 @@ import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
 import { browserPool, browserSize, phononWorkers } from "./pool-browser.ts";
-import { hostedFileName, packagedName, wasmName } from "./voice-files.ts";
+import { hostedFileName, packagedName, type SharedFile, wasmName } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
 export type PagePoolCapabilities = Capabilities<
@@ -151,6 +152,21 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
             entry.provider === "aula"
               ? []
               : entry.files.map((file) => [hostedFileName(file), () => voiceFile(capabilities, file)]),
+          ),
+        ),
+        // The stems of the music library: the build asks for those of a bed. A stem that does not
+        // download is shared as its message, and the build shows it as an error of the music.
+        ...Object.fromEntries(
+          Object.values(MUSIC_LIBRARY.tracks).flatMap((track) =>
+            track.instruments.flatMap((instrument) =>
+              instrument.takes.map((file) => [
+                hostedFileName(file),
+                async (): Promise<SharedFile> => {
+                  const got = await attempt(hostedShare(capabilities, file, () => undefined));
+                  return got._tag === "Right" ? got.right : { failed: got.left.message };
+                },
+              ]),
+            ),
           ),
         ),
         // The weights and the labels of each tagger: a worker asks for them when its engine first

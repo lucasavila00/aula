@@ -9,15 +9,15 @@
 // gives it to the page with its stack as the browser gives it.
 
 import { Capabilities } from "@beff/diy";
-import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
+import type { AssetsCapability, Diagnostic, Either, RunStorageCapability, TexCapability } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
-import type { LoadFile } from "aula-project";
+import type { LoadFile, WorkspaceFiles } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
+import type { BuiltWorkspace } from "../capabilities.ts";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
-import { type BuildWorkerCapabilities, type BuildWorkerIo, buildHost, hostedUrl } from "./host.ts";
+import { type BuildWorkerCapabilities, type BuildWorkerIo, buildHost } from "./host.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
-import { hostedStems } from "./stems.ts";
 
 /** What the page gives the build. */
 export interface BuildStart {
@@ -50,9 +50,32 @@ export function open(
   /** The questions about the page's files that wait for their answer, by their id. */
   let asked = 0;
   const answers = new Map<number, (answer: FilesAnswer) => void>();
-  /** The last snapshot of the page's files that the build asked about: the stems of the music
-   * come from it, as a change of the workspace (`aula web`) can list other stems. */
-  let tree = 0;
+  const ask = (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
+    const id = asked++;
+    const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
+    answers.set(id, resolve);
+    post({ kind: "files", id, tree, question }, []);
+    return promise;
+  };
+  /** The snapshots of the page's files: the page answers each question from the files of its
+   * snapshot. */
+  let trees = 0;
+  const files = (): WorkspaceFiles => {
+    const tree = trees++;
+    return {
+      bundle: async (): Promise<Either<Diagnostic[], BuiltWorkspace> | null | undefined> => {
+        const answer = await ask(tree, { kind: "bundle" });
+        if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
+        return answer.result;
+      },
+      bytes: async (path) => {
+        const answer = await ask(tree, { kind: "bytes", path });
+        if (answer.kind !== "bytes")
+          throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
+        return answer.bytes;
+      },
+    };
+  };
   // The files of the bundle, by their paths from the site root (`code/…`, ADR 16): the site root
   // is two folders above the build's folder, `assets/<id>/`. Each file imports the provided
   // packages of this build by a relative URL (`aula site` links them), so it shares this
@@ -62,36 +85,17 @@ export function open(
     const url = new URL(path, root).href;
     return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
   };
-  /** The stems of the music beds, at their URLs in the site bundle: the copy in the Cache
-   * Storage, or a download that is checked and then kept (src/asset-cache.ts). */
-  const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
   const build: BuildWorkerCapabilities = Capabilities.create<BuildWorkerIo>({
     assets: capabilities.assets,
     clock: capabilities.clock,
     runStorage: capabilities.runStorage,
     tex: capabilities.tex,
     voice: portNarrator(start.narrator, start.workers),
-    workspace: (at: number, question: FilesQuestion): Promise<FilesAnswer> => {
-      tree = Math.max(tree, at);
-      const id = asked++;
-      const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
-      answers.set(id, resolve);
-      post({ kind: "files", id, tree: at, question }, []);
-      return promise;
-    },
+    workspace: { open: files },
     modules,
     stage: (stage) => {
       post({ kind: "stage", stage }, []);
     },
-    musicStems: (files, loaded) =>
-      hostedStems(
-        build,
-        store,
-        (at) => fetch(at),
-        (file) => hostedUrl(build, tree, file),
-        files,
-        loaded,
-      ),
   });
   const host = buildHost(
     build,

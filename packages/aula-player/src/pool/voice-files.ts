@@ -1,6 +1,6 @@
 // The names of the shared values of the page (`BrowserPoolOptions.shared`) that hold aula's own
 // files: the files of its packages, their compiled modules, and the hosted files of the voices that
-// are not aula-voice and of the taggers. The page reads a file when a worker asks for it.
+// are not aula-voice, of the taggers and of the music. The page reads a file when a worker asks for it.
 
 import { fault, type FileUrl, type PinnedFile } from "aula-engine";
 import { CORE, G2P_DATA, SAMPLER } from "aula-engine/capability";
@@ -26,3 +26,7 @@ export const wasmName = (url: FileUrl): string => `wasm:${fileName(url)}`;
 
 /** The name of the shared value that holds the bytes of the hosted file `file`, by its SHA-256. */
 export const hostedFileName = (file: PinnedFile): string => `hosted-file:${file.sha256}`;
+
+/** A hosted file as the page shares it: its bytes, or the message of a download that failed (a
+ * stem of the music: the build shows it as an error of the music). */
+export type SharedFile = ArrayBuffer | SharedArrayBuffer | { failed: string };

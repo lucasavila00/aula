@@ -14,9 +14,9 @@ import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
-import type { BuildState, MusicCapability, Tuning, VoiceCapability } from "aula-site";
+import type { BuildState, Tuning, VoiceCapability } from "aula-site";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
-import { localVideos } from "../src/videos.ts";
+import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
@@ -69,12 +69,9 @@ async function build() {
   );
   /** The pause between the sentences of each cue that the narrator was asked for. */
   const asked: { sentencePause: number }[] = [];
-  const built = localVideos(
-    Capabilities.create<
-      AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
-    >({
+  const built = videoBuild(
+    Capabilities.create<AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability>({
       ...tested,
-      musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
       clock: fakeClock(() => 0),
       voice: {
         speak: (cue) => {
@@ -86,6 +83,7 @@ async function build() {
     }),
     { picked: null },
     () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
+    () => Promise.resolve({ _tag: "Right", right: stems }),
   );
   built.rate(RATE);
   let last: BuildState | null | undefined = null;
