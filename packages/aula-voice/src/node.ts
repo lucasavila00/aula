@@ -68,6 +68,10 @@ export type FsCapability = Capability<"fs", FsLike>;
 
 /** What a download into the asset cache uses: the files, the network and the log. */
 type DownloadCapabilities = Capabilities<FsCapability | HttpCapability | LogCapability>;
+/** What a download that reports its failure from the engine uses: the above and the engine. */
+type EngineDownloadCapabilities = Capabilities<
+  AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability
+>;
 /** Why a download failed in transport: the code of its cause (`ECONNRESET`), or the message of
  * the cause, or the message of the error. A rejected `fetch` arrives as `fetch failed`, whose
  * cause alone says what failed; without the cause the reason would name nothing. */
@@ -167,14 +171,6 @@ async function download(
   return { _tag: "Right", right: body };
 }
 
-/** The bytes of `got`, or the error of its failed download. */
-export function bytesOf(got: Either<VoiceDownload, Uint8Array>): Uint8Array {
-  if (got._tag === "Right") return got.right;
-  const { url, reason } = got.left;
-  const file = url.split("/").at(-1) ?? url;
-  return fault(`cannot download ${file} from ${url}: ${reason}`, "run the command again; if it fails again, report it");
-}
-
 /** The asset cache of aula, from the environment `env` and the home folder `home`: `AULA_CACHE`,
  * or `~/.cache/aula/assets`. */
 export const assetCache = (env: Readonly<Record<string, string | undefined | null>>, home: string): string =>
@@ -197,12 +193,20 @@ export function hostedFile(
 /** The bytes of each of the hosted files `files`, in the asset cache `cache` (`hostedFile`). A
  * file that cannot be had is an error. */
 export async function hostedFiles(
-  capabilities: DownloadCapabilities,
+  capabilities: EngineDownloadCapabilities,
   cache: string,
   files: readonly HostedFile[],
 ): Promise<Uint8Array[]> {
+  const { site } = await getEngineMemoized(capabilities);
   const bytes: Uint8Array[] = [];
-  for (const file of files) bytes.push(bytesOf(await hostedFile(capabilities, cache, file)));
+  for (const file of files) {
+    const got = await hostedFile(capabilities, cache, file);
+    if (got._tag === "Left") {
+      const { hint, message } = site.downloadError(got.left.url, got.left.reason);
+      fault(message, hint);
+    }
+    bytes.push(got.right);
+  }
   return bytes;
 }
 
@@ -226,9 +230,9 @@ export async function hostedBytes(
   const [hosted] = await placed(capabilities, [file]);
   const got = await hostedFile(capabilities, cache, hosted ?? fault(`no place of ${file.name}`));
   if (got._tag === "Right") return got;
-  const { url, reason } = got.left;
-  const name = url.split("/").at(-1) ?? url;
-  return { _tag: "Left", left: `cannot download ${name} from ${url}: ${reason}` };
+  const { site } = await getEngineMemoized(capabilities);
+  const { message } = site.downloadError(got.left.url, got.left.reason);
+  return { _tag: "Left", left: message };
 }
 
 /** The token path with no model (`tokenBatches` of the engine): the token ids of each model run of
@@ -284,16 +288,8 @@ export async function checkVoiceFiles(
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, void>> {
   const { site } = await getEngineMemoized(capabilities);
-  const { defaultVoice } = site.catalog();
-  const files = new Map(
-    [...site.voiceFiles(defaultVoice, language).files, ...site.voiceFiles(voice, language).files].map((file) => [
-      file.sha256,
-      file,
-    ]),
-  );
-  for (const got of await Promise.all(
-    [...files.values()].map((file) => getVoiceFileMemoized(capabilities, cache, file)),
-  )) {
+  const files = site.voiceFiles(voice, language).files;
+  for (const got of await Promise.all(files.map((file) => getVoiceFileMemoized(capabilities, cache, file)))) {
     if (got._tag === "Left") return got;
   }
   return { _tag: "Right", right: undefined };

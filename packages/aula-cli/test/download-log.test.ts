@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { getEngine } from "aula-engine";
+import { type AssetsCapability, getEngine, type RunStorageCapability } from "aula-engine";
 import type { StemFile } from "aula-music";
 import { expect, test } from "vitest";
 
@@ -45,7 +45,10 @@ test("an HTTP 404 logs the start line, asks once, and fails with the file and it
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];
   let calls = 0;
-  const capabilities = Capabilities.create<FsCapability | HttpCapability | LogCapability>({
+  const capabilities = Capabilities.create<
+    AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability
+  >({
+    ...tested,
     fs: testFs,
     http: () => {
       calls++;
@@ -67,7 +70,10 @@ test("a download that succeeds logs only the start line", async () => {
   if (file == null) throw new Error("no hosted file");
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | HttpCapability | LogCapability>({
+  const capabilities = Capabilities.create<
+    AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability
+  >({
+    ...tested,
     fs: testFs,
     http: () => Promise.resolve(new Response(BYTES)),
     log: collectingLog([], errLines),

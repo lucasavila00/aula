@@ -180,9 +180,9 @@ impl Voice {
     }
 }
 
-/// The files of a voice that speaks a language, and its key in the key of a kept clock or
-/// speech: its id and the first 12 hex digits of the SHA-256 of each file. A new pin never uses
-/// an old sound.
+/// The files of a voice that speaks a language, with the files of the default voice in that
+/// language (each file one time), and its key in the key of a kept clock or speech: its id and
+/// the first 12 hex digits of the SHA-256 of each file. A new pin never uses an old sound.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VoiceFiles {
     /// The files.
@@ -219,15 +219,23 @@ fn wrong_language(voice: &Voice, language: NarrationLanguage) -> Diagnostic {
         ))
 }
 
-/// The files of the voice `id` speaking `language`, and its key. `voice-unknown` when `id` is not
-/// a voice, `voice-language` when it does not speak `language`.
+/// The files of the voice `id` speaking `language` and of the default voice in that language,
+/// each one time, in the order of the default voice then the voice; and its key. `voice-unknown`
+/// when `id` is not a voice, `voice-language` when it does not speak `language`.
 pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<VoiceFiles, Diagnostic> {
-    let voice = voice(id).ok_or_else(|| unknown(id, false))?;
-    if !voice.speaks(language) {
-        return Err(wrong_language(voice, language));
+    let chosen = voice(id).ok_or_else(|| unknown(id, false))?;
+    if !chosen.speaks(language) {
+        return Err(wrong_language(chosen, language));
     }
-    let files = voice.files_in(language);
-    let key = std::iter::once(voice.id)
+    let default = voice(default_voice()).ok_or_else(|| unknown(default_voice(), false))?;
+    let mut seen = std::collections::HashSet::new();
+    let files: Vec<PinnedFile> = default
+        .files_in(language)
+        .into_iter()
+        .chain(chosen.files_in(language))
+        .filter(|file| seen.insert(file.sha256.clone()))
+        .collect();
+    let key = std::iter::once(chosen.id)
         .chain(files.iter().map(|file| &file.sha256[..12.min(file.sha256.len())]))
         .collect::<Vec<_>>()
         .join(":");
@@ -306,7 +314,8 @@ mod tests {
         let spanish = voices().iter().filter(|voice| voice.locale.starts_with("es-")).count();
         assert_eq!(spanish, 25);
         let files = voice_files("phonon/hugh", NarrationLanguage::En).unwrap();
-        assert_eq!(files.files.len(), 4);
+        assert_eq!(files.files.len(), 5);
+        assert_eq!(files.files[0].name, "aula-voice.avw");
         assert!(files.key.starts_with("phonon/hugh:"));
     }
 

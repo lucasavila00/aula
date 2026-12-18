@@ -29,5 +29,5 @@ export type {
   VoiceCapability,
   VoiceLike,
 } from "./video-types.ts";
-export { VIEWS, chapterLabel, chapterNumber, VIDEO_PAGE_MARK, viewLabel, viewOf, viewTitle, viewsOf } from "./views.ts";
+export { VIEWS, chapterLabel, chapterNumber, VIDEO_PAGE_MARK, viewLabel, viewOf, viewTitle } from "./views.ts";
 export type { ViewName } from "aula-engine";

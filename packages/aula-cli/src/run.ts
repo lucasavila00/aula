@@ -121,18 +121,18 @@ export async function run(
   }
 }
 
-/** The options of `web`: the root (absolute), the
- * port, the listen host (default `127.0.0.1`), and `--include-drafts`. */
+/** The options of `web`: the root (absolute), the port, the listen host (none: the engine's
+ * default), and `--include-drafts`. */
 export function webOptions(
   cwd: string,
   args: Args,
-): { root: string; port: number; host: string; includeDrafts: boolean } {
+): { root: string; port: number; host: string | null | undefined; includeDrafts: boolean } {
   const port = args.values.get("--port");
   const host = args.values.get("--host");
   return {
     root: rootOf(cwd, args),
     port: typeof port === "number" ? port : 0,
-    host: typeof host === "string" ? host : "127.0.0.1",
+    host: typeof host === "string" ? host : undefined,
     includeDrafts: args.flags.has("--include-drafts"),
   };
 }
