@@ -27,11 +27,12 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::f64::consts::TAU;
 use std::rc::Rc;
 
 use crate::color::Color;
 use crate::declare::{Kind as Declared, Outbox, Window, drawable, same_ends, same_form};
-use crate::geometry::P;
+use crate::geometry::{P, Vec2Ext};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
 use crate::rate::{Named, Rate};
@@ -703,7 +704,6 @@ impl Animation for Morph {
 
 /// Manim's `path_along_arc`: the point from `a` to `b` at `t` on an arc of `angle`.
 pub fn along_arc(a: P, b: P, t: f64, angle: f64) -> P {
-    use crate::geometry::Vec2Ext;
     let v = b.sub(a);
     let half = v.mul(0.5);
     let centre = a.add(half).add([-half[1], half[0]].mul(1.0 / (angle / 2.0).tan()));
@@ -1451,7 +1451,7 @@ pub fn transform_matching_shapes(
 
 /// Manim's `get_mobject_key` of `TransformMatchingShapes`: the own points, centred, at
 /// height 1, rounded to 3 decimals.
-fn shape_key(m: &Mob) -> String {
+pub fn shape_key(m: &Mob) -> String {
     let points = m.points();
     let (lo, hi) =
         points.iter().fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), p| {
@@ -1590,6 +1590,368 @@ fn matching(
         groups,
         extras: Mob::group([]),
     }))
+}
+
+/// The control points of the part of `points` from `a` to `b` (Manim's `becomePartial` of
+/// `Write` and `ShowPartial`), four for each curve: the number of curves stays, with point
+/// curves at the ends. None when `points` has no whole curve.
+pub fn become_partial_points(points: &[P], a: f64, b: f64) -> Option<Vec<P>> {
+    let n = points.len() / 4;
+    if n == 0 {
+        return None;
+    }
+    if a <= 0.0 && b >= 1.0 {
+        return Some(points.to_vec());
+    }
+    let origin = [0.0, 0.0];
+    let curve = |i: usize| -> [P; 4] {
+        let at = |k: usize| points.get(4 * i + k).copied().unwrap_or(origin);
+        [at(0), at(1), at(2), at(3)]
+    };
+    let at = |x: f64| -> (usize, f64) {
+        if x >= 1.0 {
+            (n - 1, 1.0)
+        } else if x <= 0.0 {
+            (0, 0.0)
+        } else {
+            let v = x * n as f64;
+            let i = v.floor();
+            (i as usize, v - i)
+        }
+    };
+    let (li, lr) = at(a);
+    let (ui, ur) = at(b);
+    let mut curves: Vec<[P; 4]> = Vec::new();
+    if li == ui {
+        curves.push(crate::path::cubic_partial(&curve(li), lr, ur));
+    } else {
+        curves.push(crate::path::cubic_partial(&curve(li), lr, 1.0));
+        for i in (li + 1)..ui {
+            curves.push(curve(i));
+        }
+        curves.push(crate::path::cubic_partial(&curve(ui), 0.0, ur));
+    }
+    let first = curves.first().map(|c| c[0]).unwrap_or(origin);
+    let last = curves.last().map(|c| c[3]).unwrap_or(origin);
+    let after = n.saturating_sub(li + curves.len());
+    let mut out = Vec::with_capacity(n * 4);
+    for _ in 0..li {
+        out.extend([first; 4]);
+    }
+    for c in curves {
+        out.extend(c);
+    }
+    for _ in 0..after {
+        out.extend([last; 4]);
+    }
+    Some(out)
+}
+
+/// Manim's `path_along_circles(arc, center)`: the points at progress `alpha` between `starts`
+/// and `ends`, each turning by `arc` about `center` (a `path_func`).
+pub fn path_along_circles(starts: &[P], ends: &[P], alpha: f64, arc: f64, center: P) -> Vec<P> {
+    let turn = |p: P, angle: f64| -> P {
+        let (s, c) = angle.sin_cos();
+        let d = p.sub(center);
+        [center[0] + d[0] * c - d[1] * s, center[1] + d[0] * s + d[1] * c]
+    };
+    starts
+        .iter()
+        .enumerate()
+        .map(|(i, &p)| {
+            let back = turn(ends.get(i).copied().unwrap_or(p), -arc);
+            let mixed = [p[0] + (back[0] - p[0]) * alpha, p[1] + (back[1] - p[1]) * alpha];
+            turn(mixed, alpha * arc)
+        })
+        .collect()
+}
+
+/// Manim's `spiral_path(angle)`: the points at progress `alpha` between `starts` and `ends`,
+/// each turning by `(alpha - 1) * angle` about its start (a `path_func`).
+pub fn spiral_path(starts: &[P], ends: &[P], alpha: f64, angle: f64) -> Vec<P> {
+    starts
+        .iter()
+        .enumerate()
+        .map(|(i, &p)| {
+            let e = ends.get(i).copied().unwrap_or(p);
+            let (s, c) = ((alpha - 1.0) * angle).sin_cos();
+            let d = e.sub(p);
+            [p[0] + alpha * (d[0] * c - d[1] * s), p[1] + alpha * (d[0] * s + d[1] * c)]
+        })
+        .collect()
+}
+
+/// `p` mapped by the 2x2 `matrix` `[a, b, c, d]` about `about`: `matrix · (p - about) +
+/// about`.
+pub fn apply_matrix_point(p: P, matrix: [f64; 4], about: P) -> P {
+    let d = p.sub(about);
+    [matrix[0] * d[0] + matrix[1] * d[1] + about[0], matrix[2] * d[0] + matrix[3] * d[1] + about[1]]
+}
+
+/// The mean of the points of the family of `m` (Manim `get_center_of_mass`), or its center
+/// when it has no points.
+fn center_of_mass(m: &Mob) -> P {
+    let points: Vec<P> = m.family().iter().flat_map(Mob::points).collect();
+    if points.is_empty() {
+        return m.get_center();
+    }
+    let mut sum = [0.0, 0.0];
+    for p in &points {
+        sum[0] += p[0];
+        sum[1] += p[1];
+    }
+    let n = points.len() as f64;
+    [sum[0] / n, sum[1] / n]
+}
+
+/// The `min` of two numbers as JavaScript's `Math.min` gives it.
+fn js_min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a < b {
+        a
+    } else {
+        b
+    }
+}
+
+/// Manim `SpiralIn`: the submobjects of `shapes` fly in along a spiral from `scale_factor`
+/// times their distance to its centre, and fade in during the first `fade_in_fraction`.
+struct SpiralIn {
+    mob: Mob,
+    originals: Vec<Mob>,
+    moves: Vec<(P, P)>,
+    shape_center: P,
+    fade_in_fraction: f64,
+    rate: Rate,
+    remover: bool,
+    suspend: bool,
+}
+
+impl SpiralIn {
+    fn apply(&self, alpha: f64) {
+        let t = self.rate.at(alpha);
+        for (i, shape) in self.mob.children().iter().enumerate() {
+            let (Some(original), Some(&(initial, final_))) =
+                (self.originals.get(i), self.moves.get(i))
+            else {
+                continue;
+            };
+            shape.restore();
+            let fill = original.fill_opacity();
+            let stroke = original.stroke_opacity();
+            shape.shift([(final_[0] - initial[0]) * t, (final_[1] - initial[1]) * t]);
+            shape.rotate_about(TAU * t, self.shape_center);
+            let center = center_of_mass(shape);
+            shape.rotate_about(-TAU * t, center);
+            shape.set_fill_opacity(js_min(fill, (t * fill) / self.fade_in_fraction));
+            shape.set_stroke_opacity(js_min(stroke, (t * stroke) / self.fade_in_fraction));
+        }
+    }
+}
+
+impl Animation for SpiralIn {
+    fn begin(&mut self, _stage: &mut Stage) {
+        if self.suspend {
+            self.mob.suspend_updating();
+        }
+        self.apply(0.0);
+    }
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
+        self.apply(alpha);
+    }
+    fn finish(&mut self, stage: &mut Stage) {
+        self.apply(1.0);
+        if self.suspend {
+            self.mob.resume_updating();
+        }
+        if self.remover {
+            stage.remove(&self.mob);
+        }
+    }
+    fn mobject(&self) -> Option<Mob> {
+        Some(self.mob.clone())
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn set_remover(&mut self) {
+        self.remover = true;
+    }
+    fn set_suspend_updating(&mut self, suspend: bool) {
+        self.suspend = suspend;
+    }
+}
+
+/// Manim `SpiralIn(shapes)`: the submobjects of `shapes` fly in on a spiral from `scale_factor`
+/// times their distance to its center, and fade in during the first `fade_in_fraction`.
+pub fn spiral_in(shapes: &Mob, scale_factor: f64, fade_in_fraction: f64) -> Anim {
+    let originals = shapes.copy().children();
+    let center = shapes.get_center();
+    let moves = shapes
+        .children()
+        .into_iter()
+        .map(|shape| {
+            let final_ = shape.get_center();
+            let initial = [
+                final_[0] + (final_[0] - center[0]) * scale_factor,
+                final_[1] + (final_[1] - center[1]) * scale_factor,
+            ];
+            shape.move_to(initial);
+            shape.save_state();
+            (initial, final_)
+        })
+        .collect();
+    Anim::new(Box::new(SpiralIn {
+        mob: shapes.clone(),
+        originals,
+        moves,
+        shape_center: center,
+        fade_in_fraction,
+        rate: Rate::Named(Named::Smooth),
+        remover: false,
+        suspend: true,
+    }))
+}
+
+/// Manim `ApplyWave(mob)`: a wave passes along the mobject from left to right and moves its
+/// points in `direction` by up to `amplitude`; `wave_func` shapes it, `time_width` is its
+/// width and `ripples` its number of ripples.
+pub fn apply_wave(
+    mob: &Mob,
+    direction: P,
+    amplitude: f64,
+    wave_func: Rate,
+    time_width: f64,
+    ripples: f64,
+) -> Anim {
+    let x_min = mob.get_left()[0];
+    let x_max = mob.get_right()[0];
+    let n = direction.norm();
+    let vect = if n == 0.0 {
+        [0.0, 0.0]
+    } else {
+        [(amplitude * direction[0]) / n, (amplitude * direction[1]) / n]
+    };
+    Anim::new(Box::new(ApplyWave {
+        mob: mob.clone(),
+        x_min,
+        x_max,
+        vect,
+        time_width,
+        ripples,
+        wave_func,
+        rate: Rate::Named(Named::Smooth),
+        lag_ratio: 0.0,
+        remover: false,
+        suspend: true,
+        members: vec![],
+    }))
+}
+
+struct ApplyWave {
+    mob: Mob,
+    x_min: f64,
+    x_max: f64,
+    vect: P,
+    time_width: f64,
+    ripples: f64,
+    wave_func: Rate,
+    rate: Rate,
+    lag_ratio: f64,
+    remover: bool,
+    suspend: bool,
+    members: Vec<(Mob, Vec<P>)>,
+}
+
+impl ApplyWave {
+    fn wave_value(&self, t: f64) -> f64 {
+        match &self.wave_func {
+            Rate::Named(n) => n.at(t, None).unwrap_or(t),
+            Rate::Custom(f) => f(t),
+        }
+    }
+
+    fn wave(&self, time: f64) -> f64 {
+        let mut t = 1.0 - time;
+        if t >= 1.0 || t <= 0.0 {
+            return 0.0;
+        }
+        let phases = self.ripples * 2.0;
+        let mut phase = (t * phases).trunc();
+        if phase == 0.0 {
+            return self.wave_value(t * phases);
+        }
+        if phase == phases - 1.0 {
+            t -= phase / phases;
+            return (1.0 - self.wave_value(t * phases)) * (2.0 * (self.ripples % 2.0) - 1.0);
+        }
+        phase = ((phase - 1.0) / 2.0).trunc();
+        t -= (2.0 * phase + 1.0) / phases;
+        (1.0 - 2.0 * self.wave_value(t * self.ripples)) * (1.0 - 2.0 * (phase % 2.0))
+    }
+
+    fn map_point(&self, p: P, t: f64) -> P {
+        let upper = 0.0 + (1.0 + self.time_width - 0.0) * t;
+        let lower = upper - self.time_width;
+        let across = (p[0] - self.x_min) / (self.x_max - self.x_min);
+        let time = (across - lower) / (upper - lower);
+        let nudge = self.wave(time);
+        [p[0] + nudge * self.vect[0], p[1] + nudge * self.vect[1]]
+    }
+}
+
+impl Animation for ApplyWave {
+    fn begin(&mut self, stage: &mut Stage) {
+        if self.suspend {
+            self.mob.suspend_updating();
+        }
+        let start = self.mob.copy();
+        self.members = self
+            .mob
+            .family_with_points()
+            .into_iter()
+            .zip(start.family_with_points())
+            .map(|(m, s)| (m, s.points()))
+            .collect();
+        self.interpolate(0.0, stage);
+    }
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
+        let count = self.members.len();
+        for (i, (m, points)) in self.members.iter().enumerate() {
+            let t = sub_alpha(alpha, i, count, self.lag_ratio, &|x| self.rate.at(x));
+            let moved: Vec<P> = points.iter().map(|&p| self.map_point(p, t)).collect();
+            let _ = m.set_points(&moved);
+        }
+    }
+    fn finish(&mut self, stage: &mut Stage) {
+        self.interpolate(1.0, stage);
+        if self.suspend {
+            self.mob.resume_updating();
+        }
+        if self.remover {
+            stage.remove(&self.mob);
+        }
+    }
+    fn mobject(&self) -> Option<Mob> {
+        Some(self.mob.clone())
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, lag_ratio: f64) {
+        self.lag_ratio = lag_ratio;
+    }
+    fn set_remover(&mut self) {
+        self.remover = true;
+    }
+    fn set_suspend_updating(&mut self, suspend: bool) {
+        self.suspend = suspend;
+    }
+    fn default_run_time(&self) -> f64 {
+        2.0
+    }
 }
 
 #[cfg(test)]
