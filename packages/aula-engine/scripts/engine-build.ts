@@ -95,6 +95,256 @@ function stripNames(bytes: Uint8Array): Uint8Array {
   return Buffer.concat(kept);
 }
 
+interface WasmReader {
+  bytes: Uint8Array;
+  at: number;
+  end: number;
+}
+
+/** A LEB128 number of `reader` (unsigned). */
+function readUleb(reader: WasmReader): number {
+  let value = 0;
+  let shift = 0;
+  for (;;) {
+    if (reader.at >= reader.end) throw new Error("wasm ends in a LEB128 number");
+    const byte = reader.bytes[reader.at++] ?? 0;
+    value += (byte & 0x7f) * 2 ** shift;
+    shift += 7;
+    if ((byte & 0x80) === 0) return value;
+  }
+}
+
+/** A UTF-8 string of `reader` (its length first). */
+function wasmString(reader: WasmReader): string {
+  const length = readUleb(reader);
+  const end = reader.at + length;
+  if (end > reader.end) throw new Error("wasm string ends past its section");
+  const text = new TextDecoder().decode(reader.bytes.subarray(reader.at, end));
+  reader.at = end;
+  return text;
+}
+
+/** The TypeScript type of a wasm value type. */
+function wasmType(byte: number): string {
+  switch (byte) {
+    case 0x7f:
+    case 0x7d:
+    case 0x7c:
+      return "number";
+    case 0x7e:
+      return "bigint";
+    default:
+      throw new Error(`sampler.wasm has an unknown value type 0x${byte.toString(16)}`);
+  }
+}
+
+interface WasmFunctionType {
+  params: string[];
+  results: string[];
+}
+
+interface WasmExport {
+  name: string;
+  kind: number;
+  index: number;
+}
+
+/** The TypeScript interface of the exports of the sampler core module `bytes`, from its type,
+ * function and export sections. */
+function samplerExportsSource(bytes: Uint8Array): string {
+  let types: WasmFunctionType[] = [];
+  const importedFunctions: number[] = [];
+  let functionTypes: number[] = [];
+  const exports: WasmExport[] = [];
+  const whole: WasmReader = { bytes, at: 8, end: bytes.length };
+  while (whole.at < whole.end) {
+    const id = bytes[whole.at++] ?? 0;
+    const size = readUleb(whole);
+    const end = whole.at + size;
+    if (end > whole.end) throw new Error("wasm section ends past the file");
+    const section: WasmReader = { bytes, at: whole.at, end };
+    if (id === 1) {
+      types = [];
+      const count = readUleb(section);
+      for (let i = 0; i < count; i++) {
+        const form = bytes[section.at++] ?? 0;
+        if (form !== 0x60) throw new Error(`sampler.wasm has a type that is not a function (0x${form.toString(16)})`);
+        const params = Array.from({ length: readUleb(section) }, () => wasmType(bytes[section.at++] ?? 0));
+        const results = Array.from({ length: readUleb(section) }, () => wasmType(bytes[section.at++] ?? 0));
+        types.push({ params, results });
+      }
+    } else if (id === 2) {
+      const count = readUleb(section);
+      for (let i = 0; i < count; i++) {
+        wasmString(section);
+        wasmString(section);
+        const kind = bytes[section.at++] ?? 0;
+        if (kind !== 0) throw new Error(`sampler.wasm imports a non-function kind ${String(kind)}`);
+        importedFunctions.push(readUleb(section));
+      }
+    } else if (id === 3) {
+      functionTypes = Array.from({ length: readUleb(section) }, () => readUleb(section));
+    } else if (id === 7) {
+      const count = readUleb(section);
+      for (let i = 0; i < count; i++) {
+        exports.push({ name: wasmString(section), kind: bytes[section.at++] ?? 0, index: readUleb(section) });
+      }
+    }
+    whole.at = end;
+  }
+  const typeOf = (index: number): WasmFunctionType => {
+    const typeIndex =
+      index < importedFunctions.length ? importedFunctions[index] : functionTypes[index - importedFunctions.length];
+    const type = typeIndex == null ? undefined : types[typeIndex];
+    if (type == null) throw new Error(`sampler.wasm has no type for function ${String(index)}`);
+    return type;
+  };
+  const lines = exports.map((one) => {
+    if (one.kind === 2) return `  ${one.name}: { buffer: ArrayBuffer };`;
+    if (one.kind !== 0) throw new Error(`sampler.wasm exports ${one.name} with kind ${String(one.kind)}`);
+    const type = typeOf(one.index);
+    const params = type.params.map((param, i) => `arg${String(i)}: ${param}`).join(", ");
+    const result = type.results.length === 0 ? "void" : type.results.join(", ");
+    return `  ${one.name}(${params}): ${result};`;
+  });
+  return [
+    "// Written by scripts/engine-build.ts from the type, function and export sections of sampler.wasm.",
+    "// Do not edit: `pnpm build:engine` replaces it.",
+    "",
+    "/** The exports of crates/aula-sampler. */",
+    "export interface SamplerExports {",
+    ...lines,
+    "}",
+    "",
+  ].join("\n");
+}
+
+/** The constants that `constants` of the engine returns, with the names of the generated file. */
+interface GeneratedConstants {
+  origin: [number, number];
+  up: [number, number];
+  down: [number, number];
+  left: [number, number];
+  right: [number, number];
+  ul: [number, number];
+  ur: [number, number];
+  dl: [number, number];
+  dr: [number, number];
+  frameWidth: number;
+  frameHeight: number;
+  pixelWidth: number;
+  white: string;
+  black: string;
+  fps: number;
+  ops: { clear: number; fill: number; stroke: number; picture: number };
+  opWords: { clear: number; fill: number; stroke: number; picture: number };
+  slots: {
+    outline: number;
+    position: number;
+    scale: number;
+    fillColor: number;
+    rotation: number;
+    fillOpacity: number;
+    opacity: number;
+    strokeColor: number;
+    strokeOpacity: number;
+    strokeWidth: number;
+    morph: number;
+  };
+  kinds: {
+    hold: number;
+    transform: number;
+    morph: number;
+    raw: number;
+    partial: number;
+    borderFill: number;
+    along: number;
+  };
+  layers: { chrome: number; picture: number; fill: number; stroke: number; notice: number };
+  videoPageMark: string;
+}
+
+function numberText(value: number): string {
+  if (!Number.isFinite(value)) throw new Error(`the engine constant ${String(value)} is not a finite number`);
+  return String(value);
+}
+
+function pointText(point: readonly [number, number]): string {
+  return `[${numberText(point[0] ?? 0)}, ${numberText(point[1] ?? 0)}]`;
+}
+
+function objectText(name: string, entries: readonly (readonly [string, number])[]): string {
+  const fields = entries.map(([key, value]) => `${key}: ${numberText(value)}`).join(", ");
+  return `export const ${name} = { ${fields} } as const;`;
+}
+
+/** The TypeScript values of `constants` of the engine, with no import of the engine. */
+function constantsSource(c: GeneratedConstants): string {
+  return [
+    "// Written by scripts/engine-build.ts from `constants` of the engine (crates/aula-engine/src/mobject.rs).",
+    "// Do not edit: `pnpm build:engine` replaces it. It has no import of the engine.",
+    "",
+    `export const ORIGIN: [number, number] = ${pointText(c.origin)};`,
+    `export const UP: [number, number] = ${pointText(c.up)};`,
+    `export const DOWN: [number, number] = ${pointText(c.down)};`,
+    `export const LEFT: [number, number] = ${pointText(c.left)};`,
+    `export const RIGHT: [number, number] = ${pointText(c.right)};`,
+    `export const UL: [number, number] = ${pointText(c.ul)};`,
+    `export const UR: [number, number] = ${pointText(c.ur)};`,
+    `export const DL: [number, number] = ${pointText(c.dl)};`,
+    `export const DR: [number, number] = ${pointText(c.dr)};`,
+    `export const FRAME_HEIGHT = ${numberText(c.frameHeight)};`,
+    `export const FRAME_WIDTH = ${numberText(c.frameWidth)};`,
+    `export const PIXEL_WIDTH = ${numberText(c.pixelWidth)};`,
+    `export const WHITE = ${JSON.stringify(c.white)};`,
+    `export const BLACK = ${JSON.stringify(c.black)};`,
+    `export const FPS = ${numberText(c.fps)};`,
+    objectText("OP", [
+      ["CLEAR", c.ops.clear],
+      ["FILL", c.ops.fill],
+      ["STROKE", c.ops.stroke],
+      ["PICTURE", c.ops.picture],
+    ]),
+    objectText("OP_WORDS", [
+      ["CLEAR", c.opWords.clear],
+      ["FILL", c.opWords.fill],
+      ["STROKE", c.opWords.stroke],
+      ["PICTURE", c.opWords.picture],
+    ]),
+    objectText("SLOT", [
+      ["OUTLINE", c.slots.outline],
+      ["POSITION", c.slots.position],
+      ["SCALE", c.slots.scale],
+      ["FILL_COLOR", c.slots.fillColor],
+      ["ROTATION", c.slots.rotation],
+      ["FILL_OPACITY", c.slots.fillOpacity],
+      ["OPACITY", c.slots.opacity],
+      ["STROKE_COLOR", c.slots.strokeColor],
+      ["STROKE_OPACITY", c.slots.strokeOpacity],
+      ["STROKE_WIDTH", c.slots.strokeWidth],
+      ["MORPH", c.slots.morph],
+    ]),
+    objectText("KIND", [
+      ["HOLD", c.kinds.hold],
+      ["TRANSFORM", c.kinds.transform],
+      ["MORPH", c.kinds.morph],
+      ["RAW", c.kinds.raw],
+      ["PARTIAL", c.kinds.partial],
+      ["BORDER_FILL", c.kinds.borderFill],
+      ["ALONG", c.kinds.along],
+    ]),
+    objectText("LAYER", [
+      ["CHROME", c.layers.chrome],
+      ["PICTURE", c.layers.picture],
+      ["FILL", c.layers.fill],
+      ["STROKE", c.layers.stroke],
+      ["NOTICE", c.layers.notice],
+    ]),
+    `export const VIDEO_PAGE_MARK = ${JSON.stringify(c.videoPageMark)};`,
+    "",
+  ].join("\n");
+}
+
 /** jco writes a WIT `option<T>` as `T | undefined` (or `field?: T` in a record), and reads both
  * `null` and `undefined` as none. Widen each option to `T | null | undefined` so a wrapper passes
  * an option through with no conversion. */
@@ -127,7 +377,8 @@ function plugInto(socket: Uint8Array, plug: string): Uint8Array {
 /** Builds one component and its JS bindings. */
 async function build(component: Component): Promise<void> {
   // jco is a development dependency: only a checkout builds the components.
-  const { componentNew, transpile } = await import("@bytecodealliance/jco");
+  const { componentNew } = await import("@bytecodealliance/jco");
+  const { transpileBytes } = await import("@bytecodealliance/jco-transpile");
   // The G2P's data files (#600): `build.rs` copies them where the env says, and the copies
   // reach `generated/` with the components (below).
   const dataDir = join(ROOT, "target", "aula-voice-g2p-data");
@@ -150,13 +401,12 @@ async function build(component: Component): Promise<void> {
   const wasm = join(ROOT, "target/wasm32-unknown-unknown/release", `${component.crate.replace("-", "_")}.wasm`);
   let built = await componentNew(readFileSync(wasm));
   for (const plug of component.plugs ?? []) built = plugInto(built, plug);
-  const { files } = await transpile(built, {
+  const { files } = await transpileBytes(built, {
     name: component.name,
     ...(component.lazy === true ? { instantiation: "async" as const } : {}),
     // The runtime with no diagnostics: the glue of the debug profile calls `debugLog` (it reads
     // `process.env.JCO_DEBUG`) on each call into the engine.
     runtimeProfile: "checked",
-    quiet: true,
   });
   rmSync(component.out, { recursive: true, force: true });
   for (const [name, bytes] of Object.entries(files)) {
@@ -191,7 +441,7 @@ async function build(component: Component): Promise<void> {
 }
 
 /** Builds the sampler's core module into the engine's folder (after the engine, which clears
- * that folder). */
+ * that folder), and its TypeScript exports from the module. */
 function buildSampler(): void {
   const args = [
     "build",
@@ -205,10 +455,32 @@ function buildSampler(): void {
   ];
   cargo(args, "build crates/aula-sampler");
   const wasm = join(ROOT, "target/wasm32-unknown-unknown/release/aula_sampler.wasm");
-  writeFileSync(join(ROOT, COMPONENT_OUTPUTS.engine, "sampler.wasm"), stripNames(readFileSync(wasm)));
+  const dir = join(ROOT, COMPONENT_OUTPUTS.engine);
+  const bytes = stripNames(readFileSync(wasm));
+  writeFileSync(join(dir, "sampler.wasm"), bytes);
+  writeFileSync(join(dir, "sampler-exports.ts"), samplerExportsSource(bytes));
+}
+
+declare const WebAssembly: {
+  compile(bytes: Uint8Array): Promise<unknown>;
+};
+
+/** Loads the built engine component in Node, calls `constants`, and writes the TypeScript
+ * values into the engine's generated folder. */
+async function writeConstants(): Promise<void> {
+  const { engineClient } = await import("../src/load.ts");
+  const { CORE } = await import("../src/capability.ts");
+  const modules: Record<string, unknown> = {};
+  for (const url of Object.values(CORE)) {
+    modules[url.href] = await WebAssembly.compile(readFileSync(fileURLToPath(url)));
+  }
+  const client = await engineClient(modules);
+  const constants: GeneratedConstants = client.engine.constants();
+  writeFileSync(join(ROOT, COMPONENT_OUTPUTS.engine, "constants.ts"), constantsSource(constants));
 }
 
 for (const component of COMPONENTS) await build(component);
+await writeConstants();
 buildSampler();
 // The licenses of the Rust crates in the three wasm files (rust-licenses.ts).
 writeRustLicenses(ROOT, join(ROOT, COMPONENT_OUTPUTS.engine, RUST_LICENSES_FILE));

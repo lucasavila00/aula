@@ -1,5 +1,5 @@
-// The errors of the engine's calls. jco throws the `diagnostic` error of a WIT `result` as a
-// ComponentError whose message is `[object Object]`. Each call of the engine is wrapped here, in
+// The errors of the engine's calls. jco throws the `diagnostic` error of a WIT `result` as that
+// plain object. Each call of the engine is wrapped here, in
 // one place, so that it throws that diagnostic as an AulaError with its text: a new call of the
 // WIT gets it too.
 import { AulaError } from "./errors.ts";
@@ -14,21 +14,18 @@ function isResource(value: Function): value is Function & { prototype: object } 
   return Object.getPrototypeOf(value) == null;
 }
 
-/** The interfaces of the engine with each call wrapped: the wrapped call throws the diagnostic
- * of a ComponentError (`isComponentError`) as an AulaError, and adds it to `thrown`. A function of
+/** The interfaces of the engine with each call wrapped: the wrapped call throws a thrown
+ * diagnostic as an AulaError, and adds it to `thrown`. A function of
  * an interface is wrapped in a new object; the methods and the static functions of a resource
  * are wrapped in its class, which is this instance's own. Any other throw goes up as it is. */
-export function diagnosticErrors(
-  isComponentError: (value: unknown) => value is Error & { readonly payload: unknown },
-  thrown: WeakSet<AulaError>,
-): <T extends object>(exports: T) => T {
+export function diagnosticErrors(thrown: WeakSet<AulaError>): <T extends object>(exports: T) => T {
   const wrapped = (call: Function) =>
     function (this: unknown, ...args: unknown[]): unknown {
       try {
         return Reflect.apply(call, this, args);
       } catch (error: unknown) {
-        if (!isComponentError(error) || !isDiagnostic(error.payload)) throw error;
-        const surfaced = new AulaError(error.payload);
+        if (!isDiagnostic(error)) throw error;
+        const surfaced = new AulaError(error);
         thrown.add(surfaced);
         throw surfaced;
       }

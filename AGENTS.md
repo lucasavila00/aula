@@ -121,6 +121,5 @@ Open limits that we keep. Do not report them again. If one causes a real problem
 | --- | --- |
 | aula-voice-tts runs on one thread (30× real time is enough). | #366 |
 | aula does not stop chapter code that uses `Math.random()`, `Date` or outside state. | #414 |
-| Without JSPI, jco's glue makes the engine load slow. `packages/aula-engine/src/load.ts` has a workaround; remove it when jco ships the fix. | bytecodealliance/jco#2630 |
 | Playwright's WebKit on Linux sometimes freezes during playback. Re-run the job. Remove this row when Playwright ships WebKit r2411. | #1565 |
 | Each pool worker holds its own G2P data and voice weights: the component model has no shared memory. | #948 |

@@ -4,8 +4,8 @@
 import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
-import { estimateNarration, getG2pMemoized, narrationScript, readScene, SLOT } from "aula-engine";
-import { KIND, LAYER } from "./scene.ts";
+import { estimateNarration, getG2pMemoized, narrationScript, readScene } from "aula-engine";
+import { KIND, LAYER, SLOT } from "./scene.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
