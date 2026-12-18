@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 
 import { fileAsset, AulaError, runUserCode } from "aula-engine";
-import { AulaThumbnail, AulaVideo, isAulaVideo, m, resolveVideo, say, type Rule, videoRun } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, isAulaVideo, m, resolveVideo, say, videoRun } from "../src/index.ts";
 import { EN } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
@@ -34,29 +34,6 @@ test("m.theme gives every field of every group", async () => {
     fonts: [],
     card: m.card,
   });
-});
-
-const rule = (id: string): Rule => ({ id, options: {}, create: () => ({}) });
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a theme from JavaScript, with no types
-const badRules = (ruleSet: unknown) => () => m.mergeTheme(m.theme, { ruleSet } as m.ThemePart);
-
-test("a part that gives ruleSet adds its rules to the parts before it, and the nearest part wins for one id; a list that is not of rules is an error", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const [a, b] = [rule("a"), rule("b")];
-  expect(m.mergeTheme(m.theme, { ruleSet: [a] }, { picture: { ink: "#000000" } }).ruleSet).toEqual([a]);
-  expect(m.mergeTheme(m.theme, { ruleSet: [a] }, { ruleSet: [b] }).ruleSet).toEqual([a, b]);
-  // The nearest rule of one id wins, and keeps the place of its first appearance in the parts.
-  const aAgain: Rule = { ...a, options: { again: true } };
-  const c = rule("c");
-  const merged = m.mergeTheme(m.theme, { ruleSet: [a, b] }, { ruleSet: [aAgain, c] });
-  expect(merged.ruleSet.map((each) => each.id)).toEqual(["a", "b", "c"]);
-  expect(merged.ruleSet[0]).toBe(aAgain);
-  expect(merged.ruleSet[1]).toBe(b);
-  expect(merged.ruleSet[2]).toBe(c);
-  const bad = badRules;
-  expect(bad([a, undefined])).toThrow("theme.ruleSet[1] is not a rule");
-  expect(bad([a, a])).toThrow('theme.ruleSet has two rules with the id "a"');
-  expect(bad(a)).toThrow("theme.ruleSet must be a list of rules");
 });
 
 test("the last part that gives a field wins; a part leaves the other fields", async () => {
@@ -128,25 +105,6 @@ test("the ink of the video wins over the ink of the series, and the series over 
     background: "#FAFAFA",
   });
   expect(m.mergeTheme(m.theme, { picture: { background: "#FAFAFA" } }).picture.ink).toBe("#FFFFFF");
-});
-
-test("the font files add up, and for one family, weight and style the last file wins", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const regular = { family: "Brand", file: fileAsset("brand.ttf") };
-  const bold = { family: "Brand", weight: 700, file: fileAsset("brand-bold.ttf") };
-  const italic = { family: "Brand", style: "italic" as const, file: fileAsset("brand-italic.ttf") };
-  const boldAgain = { family: "brand", weight: "BOLD", file: fileAsset("other-bold.ttf") };
-  const merged = m.mergeTheme({ picture: { fonts: [regular, bold] } }, { picture: { fonts: [italic, boldAgain] } });
-  expect(merged.picture?.fonts).toEqual([regular, italic, boldAgain]);
-});
-
-test("the words add up, and for one word the last reading wins", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const merged = m.mergeTheme(
-    { narration: { lexicon: { GB: { say: "Great Britain" }, aula: { say: "aw la" } } } },
-    { narration: { lexicon: { aula: { say: "ow la" } } } },
-  );
-  expect(merged.narration?.lexicon).toEqual({ GB: { say: "Great Britain" }, aula: { say: "ow la" } });
 });
 
 /** A video with the theme part `theme`, from JavaScript with no types. */

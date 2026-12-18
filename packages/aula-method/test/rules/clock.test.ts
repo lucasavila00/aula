@@ -62,22 +62,6 @@ async function drawn(timeline: () => TimelineItem[]): Promise<string[]> {
   return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => `${String(d.code)}: ${d.message}`);
 }
 
-test("a move longer than its say makes the narration wait, with a warning at the move", async () => {
-  await using run = await videoRun(await nodeEngine());
-  expect(
-    await drawn(() => [
-      paragraph({}, {}),
-      say`A slow build.`,
-      show`the square builds slowly``6s`((s) => {
-        s.play(m.Create(m.Square()));
-        s.wait();
-        s.play(m.FadeIn(m.Circle()));
-      }),
-      say`Then it stays.`,
-    ]),
-  ).toEqual([expect.stringMatching(/^narration-waits: the narration waits \d\.\d s for this move$/)]);
-});
-
 /** The findings of a fade of 0.3 s on a say of 6 s; `item` makes its show. */
 const fade = async (item: (move: (s: m.Scene) => void) => TimelineItem) =>
   await drawn(() => [

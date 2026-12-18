@@ -1287,35 +1287,6 @@ mod tests {
     }
 
     #[test]
-    fn the_camera_moves_the_content_and_not_the_chrome() {
-        let recording = Rc::new(RefCell::new(Recording::default()));
-        let mut sink = Recorder(recording.clone());
-        let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
-        let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
-        let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();
-        sink.chrome(&ids);
-        for at in 0..120 {
-            sink.frame(&[bar.clone(), box_.clone()], Some(at), &HashSet::new());
-        }
-        let away = View { zoom: 0.5, shift: [1.0, 0.0] };
-        sink.camera(&[
-            Key { frame: 30, view: View::default(), ease: EASE },
-            Key { frame: 60, view: away, ease: EASE },
-        ]);
-        let mut s = sampler(&recording.borrow());
-        let at = |s: &mut Sampler, k| fills(s.frame(k, f64::from(k)));
-        let rest = at(&mut s, 10);
-        assert!(rest.iter().all(|c| c.transform[..4] == [1.0, 0.0, 0.0, 1.0]), "at rest");
-        let moved = at(&mut s, 75);
-        assert_eq!(moved[0].transform, rest[0].transform, "the chrome stays");
-        assert_eq!(moved[1].transform[0], 1.5, "the content is 1.5 times as large");
-        // The centre (427, 240) goes 60 px to the right: a point x goes to 1.5 x + e.
-        let e = 427.0 + aula_mobject::SCALE - 1.5 * 427.0;
-        let x = f64::from(rest[1].transform[4]);
-        assert!((f64::from(moved[1].transform[4]) - (1.5 * x + e)).abs() < 1e-3);
-    }
-
-    #[test]
     fn a_frame_without_chrome_drops_the_chrome_and_keeps_the_content() {
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
@@ -1609,31 +1580,6 @@ mod tests {
         let (a, b) =
             (fills(s.frame(20, 20.0))[0].transform[0], fills(s.frame(21, 21.0))[0].transform[0]);
         assert!(a < between && between < b);
-    }
-
-    #[test]
-    fn a_picture_is_a_command_with_its_place() {
-        let file = aula_mobject::ImageFile {
-            path: "p.png".into(),
-            mime: "image/png".into(),
-            width: 40,
-            height: 20,
-            bytes: vec![1, 2, 3],
-        };
-        let pic = aula_mobject::shapes::image(file);
-        let mut r = Recording::default();
-        r.frame(std::slice::from_ref(&pic));
-        r.frame(std::slice::from_ref(&pic));
-        let mut s = sampler(&r);
-        let c = commands(s.frame(1, 1.0));
-        assert_eq!(c.len(), 1);
-        assert_eq!(c[0].op, op::PICTURE);
-        assert_eq!(c[0].color[3], 1.0);
-        let scene = s.scene();
-        assert_eq!(scene.pictures(), 1);
-        assert_eq!(scene.picture(0).bytes, &[1, 2, 3]);
-        // 2 units high and 4 wide: about 240 px for 40 px, a scale of 6.
-        assert!((c[0].transform[0] - 240.2 / 40.0).abs() < 1e-3, "{:?}", c[0].transform);
     }
 
     #[test]

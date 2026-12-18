@@ -35,6 +35,9 @@ import { nodeEngine } from "../src/node.ts";
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
 
+/** The line of the call to `here`, in this file. */
+const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
+
 const theme: ThemePart = {
   picture: {
     background: "#000000",
@@ -104,11 +107,13 @@ test("the tags take only a template", async () => {
 
 test("a line break in the text is an error at the item", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(await failure(() => [paragraph({}, {}), say`one\ntwo`])).toMatchInlineSnapshot(
-    `"timeline.test.ts:107: video timeline, chapter 1: say: write the text on one line"`,
+  const sayLine = here() + 1;
+  expect(await failure(() => [paragraph({}, {}), say`one\ntwo`])).toBe(
+    `timeline.test.ts:${String(sayLine)}: video timeline, chapter 1: say: write the text on one line`,
   );
-  expect(await failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
-    `"timeline.test.ts:110: video timeline, chapter 1: show: write the text on one line"`,
+  const showLine = here() + 1;
+  expect(await failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toBe(
+    `timeline.test.ts:${String(showLine)}: video timeline, chapter 1: show: write the text on one line`,
   );
 });
 
@@ -152,16 +157,16 @@ test("a say has one move at most", async () => {
 
 test("timeline gives each item with its line, its second and the notes of each paragraph", async () => {
   await using run = await videoRun(await nodeEngine());
-  const text = (
-    await read(() => [
-      paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }, {}),
-      say`A square with sides of one unit has an area of one.`,
-      show`a unit square fades in``25%`(() => {}),
-      paragraph({}, {}),
-      say`So.`,
-      show`it holds``25%`,
-    ])
-  ).value;
+  const line = here() + 2;
+  const chapterItems = (): TimelineItem[] => [
+    paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }, {}),
+    say`A square with sides of one unit has an area of one.`,
+    show`a unit square fades in``25%`(() => {}),
+    paragraph({}, {}),
+    say`So.`,
+    show`it holds``25%`,
+  ];
+  const text = (await read(chapterItems)).value;
   if (text == null) throw new Error("the chapter did not read");
   const items = engineTimeline(
     engine,
@@ -177,7 +182,7 @@ test("timeline gives each item with its line, its second and the notes of each p
   expect(
     items.map((r) =>
       [
-        `${r.place?.file ?? ""}:${String(r.place?.line ?? 0)}`,
+        `${r.place?.file ?? ""}:${String((r.place?.line ?? 0) - line)}`,
         r.seconds?.toFixed(1),
         r.kind,
         r.text,
@@ -187,12 +192,12 @@ test("timeline gives each item with its line, its second and the notes of each p
     ),
   ).toMatchInlineSnapshot(`
     [
-      "timeline.test.ts:157 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
-      "timeline.test.ts:158 | 2.0 | say | A square with sides of one unit has an area of one. | ",
-      "timeline.test.ts:159 | 2.0 | show | a unit square fades in | 25%",
-      "timeline.test.ts:160 | 6.6 | paragraph |  | ",
-      "timeline.test.ts:161 | 6.6 | say | So. | ",
-      "timeline.test.ts:162 | 6.6 | open | it holds | 25%",
+      "timeline.test.ts:0 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
+      "timeline.test.ts:1 | 2.0 | say | A square with sides of one unit has an area of one. | ",
+      "timeline.test.ts:2 | 2.0 | show | a unit square fades in | 25%",
+      "timeline.test.ts:3 | 6.6 | paragraph |  | ",
+      "timeline.test.ts:4 | 6.6 | say | So. | ",
+      "timeline.test.ts:5 | 6.6 | open | it holds | 25%",
     ]
   `);
   // With no narration, every item is there with no second.
@@ -310,42 +315,6 @@ test("a lead below 0 or not a number is an error at its paragraph", async () => 
       /^timeline\.test\.ts:\d+: video timeline, chapter 1: paragraph: lead must be a number of 0 or more$/,
     );
   }
-});
-
-/** One paragraph with one open move. */
-const oneMove = (): TimelineItem[] => [paragraph({}, {}), say`A square.`, show`a square``25%`];
-
-/** The code and the hint of each diagnostic of reading a chapter with these extra fields. */
-const cameraCodes = async (fields: Record<string, unknown>) => {
-  // @ts-expect-error a chapter of plain JavaScript can leave out `camera` or give another value
-  const chapter = AulaChapter({
-    id: "timeline",
-    heading: say`Timeline`,
-    metaphor: "a sheet",
-    timeline: oneMove,
-    ...fields,
-  });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "timeline",
-      music: false,
-      title: say`Timeline`,
-      theme,
-      chapters: [lazy(chapter)],
-    }),
-  );
-  return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
-};
-
-test("a chapter needs a camera mode, and the error lists the modes", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const [none] = await cameraCodes({});
-  expect(none?.[0]).toBe("chapter-no-camera");
-  for (const mode of ["push-in", "drift", "breathe", "off"]) expect(none?.[1]).toContain(mode);
-  expect((await cameraCodes({ camera: "zoom" })).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
-  expect((await cameraCodes({ camera: 3 })).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
-  expect(await cameraCodes({ camera: "drift" })).toEqual([]);
 });
 
 test("paragraph with no argument, and with only its notes, is paragraph with the former defaults passed explicitly", async () => {

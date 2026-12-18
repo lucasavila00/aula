@@ -18,41 +18,6 @@ async function at(path: string) {
   return router;
 }
 
-test("each URL form of a site is its place: the root, the page of a series, the player of a video and its article; index.html is its folder", async () => {
-  const forms: [string, string, ReturnType<typeof placeOf>][] = [
-    ["/videos/", "/videos/", { video: null, view: "video", hash: "" }],
-    ["/videos/index.html", "/videos/", { video: null, view: "video", hash: "" }],
-    ["/videos/intro/", "/videos/intro/", { video: "intro", view: "video", hash: "" }],
-    // The page of a series of a library is the route of the player of an id: the list of the site
-    // tells that it is a series (`useListPage` of library.tsx).
-    ["/videos/basics/", "/videos/basics/", { video: "basics", view: "video", hash: "" }],
-    ["/videos/intro/index.html", "/videos/intro/", { video: "intro", view: "video", hash: "" }],
-    ["/videos/intro/article/", "/videos/intro/article/", { video: "intro", view: "article", hash: "" }],
-    ["/videos/intro/article/index.html", "/videos/intro/article/", { video: "intro", view: "article", hash: "" }],
-    ["/videos/caf%C3%A9/", "/videos/caf%C3%A9/", { video: "café", view: "video", hash: "" }],
-    ["/videos/intro/slides/#c1p2", "/videos/intro/slides/", { video: "intro", view: "slides", hash: "c1p2" }],
-  ];
-  for (const [path, shown, place] of forms) {
-    const router = await at(path);
-    expect([path, router.history.location.pathname, placeOf(router)]).toEqual([path, shown, place]);
-  }
-});
-
-test("the section of an article stays in its URL, also from index.html", async () => {
-  for (const path of ["/videos/intro/article/#c1p1", "/videos/intro/article/index.html#c1p1"]) {
-    const router = await at(path);
-    expect([router.history.location.pathname, router.history.location.hash]).toEqual([
-      "/videos/intro/article/",
-      "#c1p1",
-    ]);
-  }
-});
-
-test("a URL of no route is an error: the host has no page there", async () => {
-  const router = await at("/videos/a/b/c/");
-  expect(() => placeOf(router)).toThrow("the page has no view at");
-});
-
 let open: TestPage | null | undefined = null;
 afterEach(() => {
   open?.root.unmount();

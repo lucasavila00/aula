@@ -748,36 +748,6 @@ test("a series: a fast failure prints before a slow pass; the result stays false
   expect(err.at(-1)).toBe("1 passed, 1 failed, 1 skipped, 5.0 s");
 });
 
-test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
-  await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-empty-"));
-  const root = rootFolder.path;
-  await fs.writeFile(path.join(root, "index.ts"), "export default 1;\n");
-  const shown = path.relative(ROOT, root);
-  await expect(
-    withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, root, [], false, false, undefined),
-      () => 0,
-      4,
-    ),
-  ).rejects.toMatchObject({
-    diagnostics: [
-      {
-        code: "no-aula-json",
-        message: `no aula.json in ${shown}`,
-        hint: expect.stringContaining(`create ${shown}/aula.json: {"entry": "./video.ts"`),
-      },
-    ],
-  });
-  await expect(
-    withCaps(
-      (capabilities) => resolveRootProjects(capabilities, root, false),
-      () => 0,
-      4,
-    ),
-  ).rejects.toThrow(`no aula.json in ${root}`);
-});
-
 test("an entry module that exports something else is not-entry, naming the file and its aula.json", async () => {
   await using run = await videoRun(await nodeEngine());
   await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-other-"));

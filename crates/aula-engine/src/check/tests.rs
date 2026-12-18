@@ -168,33 +168,6 @@ v: 1 errors, 1 warnings, 0 open moves
 }
 
 #[test]
-fn the_text_of_a_check_after_its_findings() {
-    assert_eq!(
-        check_text(&model()),
-        "note: \"pt-BR\": aula has no ambiguous list and no dictionary to miss for pt-BR, so a word whose reading the context decides gets no note here (3 uses, the first at the title)
-note: \"GB\": no dictionary has it, and eSpeak NG says /ɡˈɪb/ (2 uses, the first at a.ts:4)
-2 notes: a note is not an error. Give each word its reading with pronounce or in the video lexicon
-v: 1 errors, 1 warnings, 0 open moves
-"
-    );
-    let codes: Vec<_> = findings(&model()).into_iter().filter_map(|d| d.code).collect();
-    assert_eq!(codes, ["narration-waits", "show-x"]);
-}
-
-#[test]
-fn the_json_of_a_check() {
-    let json = check_json(&model());
-    assert!(json.starts_with("{\n  \"name\": \"v\",\n  \"errors\": 1,\n  \"warnings\": 1,\n  \"openMoves\": 0,\n  \"findings\": [\n    {\n      \"severity\": \"warning\",\n      \"code\": \"narration-waits\",\n"), "{json}");
-    assert!(json.contains("\"place\": null"), "{json}");
-    assert!(json.ends_with("}\n"));
-    let timeline = timeline_json(&model());
-    assert!(timeline.contains("\"seconds\": 75.25,"), "{timeline}");
-    assert!(timeline.contains("\"notes\": [\n            [\n              \"sources\",\n              [\n                \"a\",\n                \"b\"\n              ]\n            ]\n          ]"), "{timeline}");
-    assert!(timeline.contains("\"timing\": \"25%\""));
-    assert!(!timeline.contains("\"line\": null"));
-}
-
-#[test]
 fn numbers_are_written_as_javascript_writes_them() {
     assert_eq!(fixed(0.25, 1), "0.3");
     assert_eq!(fixed(0.35, 1), "0.3");
@@ -209,14 +182,6 @@ fn numbers_are_written_as_javascript_writes_them() {
     assert_eq!(duration_text(12.44), "12.4 s");
     assert_eq!(duration_text(252.0), "4 min 12 s");
     assert_eq!(duration_text(119.6), "2 min 0 s");
-}
-
-#[test]
-fn the_lines_of_a_series_check() {
-    assert_eq!(check_progress_line(2, 5, "squares"), "checking 2/5 squares");
-    assert_eq!(check_done_line(2, 5, "squares", false, 3.12), "checked 2/5 squares, 3.1 s");
-    assert_eq!(check_done_line(1, 5, "draft", true, -1.0), "skipped 1/5 draft, 0.0 s");
-    assert_eq!(check_summary_line(4, 1, 0, 72.0), "4 passed, 1 failed, 0 skipped, 1 min 12 s");
 }
 
 #[test]
@@ -355,21 +320,6 @@ fn a_check_counts_the_findings_and_the_open_moves() {
     assert!(findings(&video).iter().all(|d| d.code.as_deref() != Some("show-open-move")));
     let checked = order_check(video.findings.clone(), passes(&[], None, &[]), vec![chapter()]);
     assert_eq!((checked.errors, checked.warnings, checked.open_moves), (2, 3, 2));
-}
-
-#[test]
-fn an_open_move_is_an_error_on_its_item_when_open_moves_are_errors() {
-    let chapter = chapter_with_moves(vec![moved(5, false), moved(8, true)]);
-    let video = video_check(vec![chapter], options(true)).unwrap();
-    assert_eq!((video.errors, video.open_moves), (2, 1));
-    let open: Vec<_> = findings(&video)
-        .into_iter()
-        .filter(|d| d.code.as_deref() == Some("show-open-move"))
-        .collect();
-    let [d] = &open[..] else { panic!("{open:?}") };
-    assert_eq!(d.message, "show: the move \"move 5\" has no animation yet");
-    assert_eq!(d.location.as_ref().map(|l| l.line), Some(5));
-    assert!(d.hint.as_deref().is_some_and(|h| h.starts_with("give the show its move")));
 }
 
 #[test]

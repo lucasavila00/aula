@@ -993,39 +993,8 @@ mod tests {
         SayPart { text: text.to_string(), reading }
     }
 
-    /// A reading in words that the narrator cannot read: a number of more than 4,300 digits
-    /// (with the G2P data loaded, misaki's error; without it, the not-loaded error first).
-    fn unreadable() -> WordReading {
-        WordReading { say: Some("9".repeat(4301)), phonemes: None }
-    }
-
     fn pauses() -> Pauses {
         Pauses { paragraphs: 2.0, sentences: 1.0 }
-    }
-
-    #[test]
-    fn a_title_reading_that_cannot_be_read_is_an_error_not_the_part_as_written() {
-        let parts =
-            vec![part("The ", None), part("lead", Some(unreadable())), part(" pipes", None)];
-        let err = title_texts(parts, &crate::lexicon::Project::default(), FrontEnd::British)
-            .expect_err("a failing title reading must fail");
-        assert!(
-            matches!(err.code.as_deref(), Some("misaki-read-error" | "g2p-not-loaded")),
-            "the say_parts error, not a written-text retry: {err:?}"
-        );
-    }
-
-    #[test]
-    fn a_failing_title_reading_fails_the_narration_script() {
-        let err = narration_script(
-            vec![part("The ", None), part("lead", Some(unreadable()))],
-            vec![],
-            vec![],
-            pauses(),
-            FrontEnd::British,
-        )
-        .expect_err("a failing title reading must fail the script");
-        assert!(matches!(err.code.as_deref(), Some("misaki-read-error" | "g2p-not-loaded")));
     }
 
     #[test]

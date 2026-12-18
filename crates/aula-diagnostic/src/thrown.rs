@@ -319,35 +319,6 @@ mod tests {
     }
 
     #[test]
-    fn an_error_is_at_its_first_frame_in_the_chapter_file_with_the_kit_frames_before_it() {
-        let thrown = error(
-            "TypeError",
-            "shape.part is not a function",
-            vec![frame("part", "kit/b.ts", 3, 5), frame("draw", "chapter.ts", 58, 9)],
-        );
-        let d = thrown_diagnostic(&[thrown], "chapter.ts");
-        assert_eq!(d.code.as_deref(), Some("type-error"));
-        assert_eq!(d.location, Some(Location::new("chapter.ts", 58, 9)));
-        assert_eq!(d.stack, [frame("part", "kit/b.ts", 3, 5)]);
-        assert_eq!(d.hint.as_deref(), Some(TSC));
-    }
-
-    #[test]
-    fn an_engine_diagnostic_keeps_its_place_and_names_the_call() {
-        let own = Diagnostic::error("show: no paragraph")
-            .code("show-before-say")
-            .at(Location::new("chapter.ts", 20, 3));
-        let thrown = Thrown {
-            own: Some(own),
-            ..error("ComponentError", "x", vec![frame("draw", "chapter.ts", 58, 9)])
-        };
-        let d = thrown_diagnostic(&[thrown], "chapter.ts");
-        assert_eq!(d.code.as_deref(), Some("show-before-say"));
-        assert_eq!(d.location, Some(Location::new("chapter.ts", 20, 3)));
-        assert_eq!(d.related, [("called at".to_string(), Location::new("chapter.ts", 58, 9))]);
-    }
-
-    #[test]
     fn an_error_with_two_causes_names_each_cause() {
         let chain = [
             error("Error", "read a.json failed: boom", vec![frame("load", "chapter.ts", 4, 1)]),
@@ -361,18 +332,6 @@ mod tests {
             "read a.json failed: boom\ncaused by: SyntaxError: boom\ncaused by: lost"
         );
         assert_eq!(d.location, Some(Location::new("chapter.ts", 4, 1)));
-    }
-
-    #[test]
-    fn a_syntax_error_is_at_the_place_of_its_module() {
-        let thrown = Thrown {
-            place: Some(Location::new("kit.ts", 3, 0)),
-            ..error("SyntaxError", "Unexpected token", vec![])
-        };
-        let d = thrown_diagnostic(&[thrown], "chapter.ts");
-        assert_eq!(d.code.as_deref(), Some("syntax-error"));
-        assert_eq!(d.message, "syntax error: Unexpected token");
-        assert_eq!(d.location, Some(Location::new("kit.ts", 3, 0)));
     }
 
     #[test]

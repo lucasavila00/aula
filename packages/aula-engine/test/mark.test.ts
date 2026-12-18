@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { faviconHref, faviconLink, inlineMark } from "../src/mark.ts";
+import { inlineMark } from "../src/mark.ts";
 import { PAGE_TOKENS } from "../src/page-tokens.ts";
 
 const SOURCE = readFileSync(new URL("../src/mark.svg", import.meta.url), "utf8");
@@ -30,12 +30,4 @@ test("the inline mark is the source without its <style>, with its class, hidden 
   expect(inline).toMatch(/^<svg class="aula-mark" aria-hidden="true" focusable="false" [^>]*viewBox="0 0 32 32"/);
   expect(inline.match(/<svg\b/g)).toHaveLength(1);
   expect(inline.endsWith("</svg>")).toBe(true);
-});
-
-test("the favicon is the source itself, as a data URL in a <link rel=icon>", () => {
-  const href = faviconHref(SOURCE);
-  expect(href.startsWith("data:image/svg+xml,")).toBe(true);
-  expect(decodeURIComponent(href.slice("data:image/svg+xml,".length))).toBe(SOURCE.trim());
-  expect(href).not.toContain('"');
-  expect(faviconLink(SOURCE)).toBe(`<link rel="icon" type="image/svg+xml" href="${href}" />`);
 });

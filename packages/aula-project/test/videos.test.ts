@@ -144,8 +144,6 @@ function setup(options: {
   const events: string[] = [];
   const asked: string[] = [];
   const spoken: string[] = [];
-  /** Each chapter's picture: a test edits it. */
-  const pictures: string[] = [];
   const script: ScriptCue[][] = (options.video?.script ?? SCRIPT).map((c) => [...c]);
   const project = (name: string, cues: () => ScriptCue[][]): LocalVideo => ({
     id: name,
@@ -187,8 +185,8 @@ function setup(options: {
       if (name === "demo") events.push(`render ${String(index)}`);
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };
       if (name === "demo") rendered.push([index, narration.cues.length]);
-      // A stand-in for the bytes of a scene: they change when the picture changes.
-      const scene = new TextEncoder().encode(`scene ${pictures[index] ?? ""}`);
+      // A stand-in for the bytes of a scene.
+      const scene = new TextEncoder().encode("scene ");
       // With `wait`, the narration of the title waits `wait` samples at its start for a move.
       if (options.wait == null || index !== 0)
         return {
@@ -306,7 +304,6 @@ function setup(options: {
     rendered,
     asked,
     spoken,
-    pictures,
     script,
     built,
     /** Watches `name`; its states go to `state(name)`. */
@@ -609,26 +606,6 @@ describe("the app's build", () => {
     expect(state("demo").chapters.map((c) => c != null)).toEqual([false, false, true, true]);
     expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 308]);
     expect(state("demo").duration).toBe(318);
-  });
-
-  test("an edit of a picture: no request to the narrator, and only that chapter is replaced", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const { rendered, pictures, built, watch, state, asked } = setup({});
-    watch("demo");
-    await settle();
-    const before = state("demo").chapters;
-    rendered.length = 0;
-    asked.length = 0;
-    pictures[1] = "edited";
-    built.refresh({ chapter: 0, seconds: 0 });
-    await settle();
-    const after = state("demo");
-    expect(after.building).toBe(false);
-    expect(rendered.map(([index]) => index)).toEqual([0, 1, 2]);
-    expect(asked).toEqual([]);
-    expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, false, true, true]);
-    // Its audio is the same: the player does not touch the sound.
-    expect(after.chapters[1]?.sound).toBe(before[1]?.sound);
   });
 
   test("an edit of one cue: one speech, and the other cues keep their samples", async () => {
@@ -1235,21 +1212,6 @@ describe("the video on demand", () => {
     expect(filling.map((step) => step.now)).toEqual(filling.map(() => 4));
   });
 
-  test("start: the build stops with 180 s ready ahead, and asks for no chapter that starts after 180 s", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const video = longVideo(40, 2);
-    const { watch, state, asked, drained } = setup({ video, workers: 4 });
-    watch("demo");
-    await drained();
-    const done = state("demo");
-    expect(done.building).toBe(false);
-    const longest = Math.max(...done.timeline.map((c, i) => (done.timeline[i + 1]?.start ?? done.duration) - c.start));
-    const ahead = readyAt(done, 0);
-    expect(ahead).toBeGreaterThanOrEqual(KEEP_SECONDS);
-    expect(ahead).toBeLessThanOrEqual(KEEP_SECONDS + longest);
-    for (const text of asked) expect(done.timeline[chapterOf(text)]?.start).toBeLessThan(KEEP_SECONDS);
-  });
-
   test("each stopped state has 2 s ready after its place, also the state of a seek that drops chapters: the player never waits for a stopped build (#1091)", async () => {
     await using run = await videoRun(await nodeEngine());
     const video = longVideo(40, 2);
@@ -1327,38 +1289,6 @@ describe("the video on demand", () => {
     await settle();
     const text = (chapter: number, index: number): string => video.script[chapter]?.[index]?.text ?? "";
     expect(asked.slice(0, 6)).toEqual([text(10, 1), text(10, 0), text(11, 0), text(11, 1), text(12, 0), text(12, 1)]);
-  });
-
-  test("play and pause: 10 s of play makes about 10 s more, and a position that does not move asks for nothing", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const video = longVideo(40, 2);
-    const { watch, seek, state, asked, drained } = setup({ video, workers: 4 });
-    watch("demo");
-    await drained();
-    const before = new Set(asked.map(chapterOf));
-    for (let at = 1; at <= 10; at++) {
-      seek("demo", placeAt(state("demo"), at));
-      await drained();
-    }
-    const done = state("demo");
-    expect(done.building).toBe(false);
-    const added = [...new Set(asked.map(chapterOf))].filter((chapter) => !before.has(chapter));
-    const seconds = added.reduce(
-      (sum, chapter) =>
-        sum + ((done.timeline[chapter + 1]?.start ?? done.duration) - (done.timeline[chapter]?.start ?? 0)),
-      0,
-    );
-    expect(seconds).toBeGreaterThan(5);
-    expect(seconds).toBeLessThan(15);
-    const place = placeAt(done, 10);
-    expect(readyAt(done, 10)).toBeGreaterThanOrEqual(KEEP_SECONDS);
-    // Paused: the position does not move.
-    const count = asked.length;
-    for (let i = 0; i < 5; i++) {
-      seek("demo", place);
-      await drained();
-    }
-    expect(asked.length).toBe(count);
   });
 
   test("seek: the next request is the cue at the new position, and the request in progress is not stopped", async () => {

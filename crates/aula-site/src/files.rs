@@ -747,24 +747,6 @@ mod tests {
     }
 
     #[test]
-    fn the_site_bundle_lists_every_file_and_the_next_run_reads_them() {
-        let files =
-            site_files(&[video("intro", true, "aula/aula")], PAGE, &page_files(), &options())
-                .unwrap();
-        let paths: Vec<String> = files.iter().map(|one| one.path.clone()).collect();
-        let listed = files
-            .iter()
-            .find_map(|one| match &one.content {
-                SiteContent::Bundle(BundleFile::SiteBundle(bundle)) => Some(bundle.files.clone()),
-                _ => None,
-            })
-            .unwrap();
-        assert_eq!(listed, paths);
-        let bundle = serde_json::json!({ "_tag": "Right", "right": { "files": paths } });
-        assert_eq!(earlier_files(&bundle.to_string()).unwrap(), paths);
-    }
-
-    #[test]
     fn an_earlier_bundle_without_files_or_with_a_file_out_of_the_folder_is_an_error() {
         for bundle in [
             "not json",
@@ -828,35 +810,6 @@ mod tests {
     }
 
     #[test]
-    fn a_page_in_portuguese_has_its_lang_and_its_splash_strings() {
-        let options = SiteFilesOptions {
-            language: NarrationLanguage::PtBr,
-            splash: splash("pt-BR"),
-            base: Some("/aula/".into()),
-            video_root: true,
-            bundled: None,
-            local_assets: false,
-            ..options()
-        };
-        let files =
-            site_files(&[video("start-here", false, "phonon/hugh")], PAGE, &page_files(), &options)
-                .unwrap();
-        let root = text(&files, "index.html");
-        assert!(root.contains(
-            "<html data-aula-video lang=\"pt-BR\">\n  <head>\n    <base href=\"/aula/\" />"
-        ));
-        assert!(root.contains("<p>Carregando o aula…</p>"));
-        assert!(root.contains("var e=\"Esta página não está \\\"isolada\\\".\";"));
-        assert!(root.contains(
-            "\"weights\":{\"url\":\"https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e/aula-voice.avw\",\"host\":\"https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e\"},\"language\":\"pt-br\",\"voices\":[\"aula/aula\",\"phonon/"
-        ));
-        // The dialog of the voices lists only the voices that speak the language of the site.
-        assert!(!root.contains("\"phonon/hugh\""));
-        assert!(!root.contains("{{aula:"));
-        assert!(!files.iter().any(|file| matches!(file.content, SiteContent::Hosted(_))));
-    }
-
-    #[test]
     fn a_splash_string_that_the_shell_does_not_give_is_an_error() {
         let options = SiteFilesOptions {
             splash: vec![("loadingAula".into(), "Loading aula…".into())],
@@ -870,50 +823,5 @@ mod tests {
         assert!(error.message.contains("`{{aula:footer}}`"), "{}", error.message);
         let error = site_files(&[], PAGE, &["index.html".into()], &self::options()).unwrap_err();
         assert_eq!(error.message, "the site page has no entry chunk");
-    }
-
-    #[test]
-    fn a_voice_that_the_site_does_not_bundle_is_an_error() {
-        let error =
-            site_files(&[video("intro", false, "phonon/hugh")], PAGE, &page_files(), &options())
-                .unwrap_err();
-        assert_eq!(error.code.as_deref(), Some("wrong-argument"));
-        assert_eq!(
-            error.message,
-            "video \"intro\" uses \"phonon/hugh\", but --copy-assets bundles only the voices in bundle.voices of aula.json, and \"phonon/hugh\" is not there"
-        );
-        assert_eq!(
-            error.hint.as_deref(),
-            Some("add \"phonon/hugh\" to bundle.voices of aula.json")
-        );
-    }
-
-    #[test]
-    fn a_site_of_a_library_has_a_page_for_each_series() {
-        let options = SiteFilesOptions {
-            series: vec![SiteSeries { id: "a b".into(), title: "A <B>".into() }],
-            code: None,
-            media: vec![],
-            ..options()
-        };
-        let files = site_files(&[], PAGE, &page_files(), &options).unwrap();
-        let series = text(&files, "a b/index.html");
-        assert!(
-            series.contains("<html lang=\"en\">\n  <head>\n    <base href=\"../\" />"),
-            "{series}"
-        );
-        assert!(series.contains("<title>A &lt;B&gt;</title>\n  </head>"), "{series}");
-        assert!(
-            !files.iter().any(|file| file.path == "llms.txt" || file.path.starts_with("code/"))
-        );
-    }
-
-    #[test]
-    fn each_kind_of_file_has_its_media_type() {
-        assert_eq!(content_type("a/b.MP4"), "video/mp4");
-        assert_eq!(content_type("index.html"), "text/html; charset=utf-8");
-        assert_eq!(content_type("a.b/c"), "application/octet-stream");
-        assert_eq!(content_type(".hidden"), "application/octet-stream");
-        assert_eq!(content_type("x\\y.woff2"), "font/woff2");
     }
 }

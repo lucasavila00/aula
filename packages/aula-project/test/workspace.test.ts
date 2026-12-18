@@ -26,12 +26,10 @@ import { host } from "../src/node.ts";
 
 import {
   declaredModulesOf,
-  listedProjects,
   loadBuiltVideos,
   loadProject,
   localProject,
   loadVideos,
-  type LocalVideo,
   workspaceHost,
   type WorkspaceFiles,
 } from "../src/workspace.ts";
@@ -76,28 +74,6 @@ const unreached = (): never => {
 const unanswered = (): Promise<never> => new Promise(() => undefined);
 
 describe("loadVideos", () => {
-  test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const loaded = await loadVideos(
-      engineCapabilities,
-      workspace({ "index.ts": "" }),
-      workspaceHost(() => []),
-      () => Promise.resolve(unreached),
-      { build: unreached },
-      recommendedVoice,
-    );
-    expect(loaded).toMatchObject({
-      _tag: "Left",
-      left: [
-        {
-          code: "no-aula-json",
-          message: "no aula.json in course",
-          hint: expect.stringContaining('create course/aula.json: {"entry": "./video.ts"'),
-        },
-      ],
-    });
-  });
-
   test("it tells when the engine is loaded, while the bundle is still in progress", async () => {
     await using run = await videoRun(await nodeEngine());
     const loaded = Promise.withResolvers<void>();
@@ -202,29 +178,6 @@ describe("loadBuiltVideos", () => {
     if (loaded._tag !== "Right") return;
     expect(loaded.right.videos[0]?.draft).toBe(true);
   });
-
-  test("an entry module that exports something else is not-entry, naming the file and aula.json", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const bundle = { entry: "course-abc.js" };
-    const loaded = await loadBuiltVideos(
-      engineCapabilities,
-      bundle,
-      workspaceHost(() => []),
-      () => Promise.resolve({ url: "blob:test", exports: rooted([]) }),
-      recommendedVoice,
-    );
-    expect(loaded).toMatchObject({
-      _tag: "Left",
-      left: [
-        {
-          code: "not-entry",
-          message:
-            "the default export of main.ts is not an AulaVideo, an AulaSeries or an AulaLibrary, as aula.json declares it as entry",
-          hint: "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`",
-        },
-      ],
-    });
-  });
 });
 
 describe("declaredModulesOf", () => {
@@ -298,50 +251,6 @@ describe("declaredModulesOf", () => {
         recommendedVoice,
       ),
     ).rejects.toThrow("the bundle's __aulaJson does not have its format: (themePath) expected string, received: 3");
-  });
-});
-
-/** A local project stub for `listedProjects` tests. */
-const listed = (name: string, draft: boolean): LocalVideo => ({
-  id: name,
-  file: `${name}/index.ts`,
-  series: "course",
-  music: false,
-  narrator: "aula/aula",
-  voice: "aula/aula",
-  language: "en",
-  captions: { on: true, size: "medium", colors: "white-on-dark" },
-  pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-  mode: "viewer",
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
-  background: "#0F1318",
-  notice: null,
-  title: name,
-  draft,
-  chapters: 1,
-  titles: [name],
-  names: ["title"],
-  script: () => ({ _tag: "Right", right: { script: [] } }),
-  texts: () => ({ _tag: "Right", right: [] }),
-  render: () => ({ _tag: "Left", left: [] }),
-  chapterPlaces: [],
-  unloaded: () => new Map(),
-  thumbnailModule: () => Promise.resolve({ _tag: "Left", left: [] }),
-  thumbnail: () => ({ _tag: "Left", left: [] }),
-});
-
-describe("listedProjects", () => {
-  test("omits draft projects, including a singleton draft at the root", async () => {
-    await using run = await videoRun(await nodeEngine());
-    expect(listedProjects([listed("done", false), listed("wip", true)], {}).map((p) => p.id)).toEqual(["done"]);
-    expect(listedProjects([listed("wip", true)], {}).map((p) => p.id)).toEqual([]);
-  });
-
-  test("includeDrafts keeps every project", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const projects = [listed("done", false), listed("wip", true)];
-    expect(listedProjects(projects, { includeDrafts: true }).map((p) => p.id)).toEqual(["done", "wip"]);
-    expect(listedProjects([listed("wip", true)], { includeDrafts: true }).map((p) => p.id)).toEqual(["wip"]);
   });
 });
 

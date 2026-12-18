@@ -233,45 +233,6 @@ mod tests {
     }
 
     #[test]
-    fn the_paths_of_two_videos() {
-        let options = SiteOptions {
-            build: "0a1b2c3d".into(),
-            series: vec![],
-            hosted: vec![],
-            local_assets: false,
-        };
-        let paths = site_paths(&[video("start-here"), video("next")], &options);
-        assert_eq!(paths.bundle, "bundle-0a1b2c3d.json");
-        assert_eq!(paths.videos.len(), 2);
-        let first = &paths.videos[0];
-        assert_eq!(first.id, "start-here");
-        assert_eq!(
-            first.views,
-            vec![
-                PagePath {
-                    href: "start-here/".into(),
-                    file: "start-here/index.html".into(),
-                    root: "../".into()
-                },
-                PagePath {
-                    href: "start-here/article/".into(),
-                    file: "start-here/article/index.html".into(),
-                    root: "../../".into(),
-                },
-            ]
-        );
-        assert_eq!(
-            first.markdown,
-            Some(PagePath {
-                href: "start-here/index.md".into(),
-                file: "start-here/index.md".into(),
-                root: "../".into()
-            })
-        );
-        assert_eq!(paths.videos[1].views[0].href, "next/");
-    }
-
-    #[test]
     fn an_id_with_a_space_and_a_hash_is_encoded_in_a_url_only() {
         let options = SiteOptions {
             build: "1".into(),

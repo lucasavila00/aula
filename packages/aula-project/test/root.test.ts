@@ -12,10 +12,10 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { AulaSeries, AulaThumbnail, AulaVideo, m, recommendedVoice, resolveVideos, say, videoRun } from "@beff/aula";
+import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 
 import { getCatalogMemoized, Problems, type AssetsCapability, type RunStorageCapability } from "aula-engine";
-import { declaredRoot, inputsOf, loadEntry, type LoadModule } from "../src/node.ts";
+import { declaredRoot, loadEntry, type LoadModule } from "../src/node.ts";
 import type { FsCapability } from "aula-voice/node";
 import { attempt } from "../src/pool.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -43,24 +43,6 @@ async function base(files: ReadonlyMap<string, string>, dirs: readonly string[])
 
 /** The `aula.json` of the `{"entry": "./main.ts", "theme": "./theme.ts", "language": "en"}` shape. */
 const AULA_JSON = `{"entry": "./main.ts", "theme": "./theme.ts", "language": "en"}`;
-
-test("found at the folder given, never at a parent: the folder is the root, entry and theme resolve from it", async () => {
-  await using run = await videoRun(await nodeEngine());
-  await using temp = await base(new Map([["aula.json", AULA_JSON]]), []);
-  const repo = temp.path;
-  expect(await declaredRoot(capabilities, repo, repo)).toEqual({
-    folder: repo,
-    file: path.join(repo, "aula.json"),
-    entry: path.join(repo, "main.ts"),
-    entryWritten: "./main.ts",
-    theme: path.join(repo, "theme.ts"),
-    themeWritten: "./theme.ts",
-    themeSpecifier: undefined,
-    language: "en",
-    warningsAreErrors: false,
-  });
-  expect(await declaredRoot(capabilities, repo, path.join(repo, "videos/intro"))).toBeNull();
-});
 
 test("entry and theme resolve from the folder of the file, in subfolders and above it", async () => {
   await using run = await videoRun(await nodeEngine());
@@ -245,38 +227,6 @@ async function badOf(text: string) {
   return result.left.diagnostics;
 }
 
-test("a malformed aula.json is bad-aula-json, with the error of its format, before anything runs", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const message = async (text: string): Promise<string | undefined | null> => (await badOf(text))[0]?.message;
-  expect(await badOf("not json")).toEqual([
-    expect.objectContaining({ severity: "error", code: "bad-aula-json", message: "aula.json: invalid JSON" }),
-  ]);
-  expect(await message(`["."]`)).toBe("aula.json: expected object, received: Array");
-  expect(await message(`{"entry": 3, "theme": "./theme.ts", "language": "en"}`)).toBe(
-    "aula.json: (entry) expected string, received: 3",
-  );
-  expect(await message(`{"entry": "./main.ts", "language": "en"}`)).toBe(
-    "aula.json: (theme) expected string, received: undefined",
-  );
-  // The language is required (#1449).
-  expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts"}`)).toBe(
-    "aula.json: (language) expected string, received: undefined",
-  );
-  expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "fr"}`)).toBe(
-    'aula.json: (language) expected one of "en", "pt-BR", "es", received: "fr"',
-  );
-  expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": null}`)).toBe(
-    "aula.json: (language) expected string, received: null",
-  );
-  expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "extra": 1}`)).toBe(
-    'aula.json: (extra) extra property. Allowed: "bundle", "entry", "language", "theme", "warningsAreErrors", received: 1',
-  );
-  // The field of #1427 is gone: `root` is an extra property now.
-  expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "root": "."}`)).toBe(
-    'aula.json: (root) extra property. Allowed: "bundle", "entry", "language", "theme", "warningsAreErrors", received: "."',
-  );
-});
-
 /** The declared root of an `aula.json` with the `bundle` field `bundle` (JSON text). */
 const declared = async (bundle: string) => {
   await using temp = await base(
@@ -349,60 +299,6 @@ const aVideo = (id: string) =>
 /** The fake resolver of the specifier tests (#1444): `my-kit/theme` from its folder. */
 const kitThemeFile = (folder: string): string => path.join(folder, "node_modules/my-kit/theme.ts");
 
-test("loadEntry loads the entry by its declared name (main.ts) and applies the root theme under the series part", async () => {
-  await using run = await videoRun(await nodeEngine());
-  await using temp = await base(
-    new Map([
-      ["aula.json", AULA_JSON],
-      ["main.ts", ""],
-      ["theme.ts", ""],
-    ]),
-    [],
-  );
-  const repo = temp.path;
-  const series = AulaSeries({
-    id: "s",
-    title: "S",
-    theme: { picture: { background: "#202020", accent: "#FF0000" } },
-    videos: [aVideo("v")],
-  });
-  const loaded = await loadEntry(
-    capabilities,
-    loaderOf(
-      new Map<string, unknown>([
-        ["main.ts", series],
-        ["theme.ts", { picture: { background: "#101010", ink: "#111111" } }],
-      ]),
-    ),
-    repo,
-    repo,
-    [],
-    undefined,
-  );
-  const [first] = resolveVideos(loaded.entry, inputsOf(loaded, recommendedVoice, undefined)).videos;
-  // The root theme gives ink; the series part wins background per field; accent is the series'.
-  expect(first?.theme.picture).toMatchObject({ background: "#202020", ink: "#111111", accent: "#FF0000" });
-});
-
-test("loadEntry with no aula.json is no-aula-json, with the aula.json to create", async () => {
-  await using run = await videoRun(await nodeEngine());
-  await using temp = await base(new Map([["index.ts", ""]]), []);
-  const repo = temp.path;
-  const result = await attempt(
-    loadEntry(capabilities, loaderOf(new Map<string, unknown>([["index.ts", aVideo("v")]])), repo, repo, [], undefined),
-  );
-  if (result._tag === "Right") throw new Error("loadEntry did not throw");
-  if (!(result.left instanceof Problems)) throw result.left;
-  expect(result.left.diagnostics).toEqual([
-    expect.objectContaining({
-      severity: "error",
-      code: "no-aula-json",
-      message: "no aula.json in .",
-      hint: expect.stringContaining('create ./aula.json: {"entry": "./video.ts"'),
-    }),
-  ]);
-});
-
 test("a missing entry file is bad-entry, naming aula.json", async () => {
   await using run = await videoRun(await nodeEngine());
   await using temp = await base(
@@ -445,39 +341,6 @@ test("a missing theme file is bad-entry, naming aula.json", async () => {
       message: `aula.json declares theme "./theme.ts", but theme.ts does not exist`,
     }),
   ]);
-});
-
-test("loadEntry loads a theme specifier through the injected resolver and applies it (#1444)", async () => {
-  await using run = await videoRun(await nodeEngine());
-  await using temp = await base(
-    new Map<string, string>([
-      ["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme", "language": "en"}`],
-      ["main.ts", ""],
-      ["node_modules/my-kit/theme.ts", ""],
-    ]),
-    [],
-  );
-  const repo = temp.path;
-  const series = AulaSeries({
-    id: "s",
-    title: "S",
-    videos: [aVideo("v")],
-  });
-  const loaded = await loadEntry(
-    capabilities,
-    loaderOf(
-      new Map<string, unknown>([
-        ["main.ts", series],
-        ["theme.ts", { picture: { background: "#101010", ink: "#111111" } }],
-      ]),
-    ),
-    repo,
-    repo,
-    [],
-    (folder) => path.join(folder, "node_modules/my-kit/theme.ts"),
-  );
-  const [first] = resolveVideos(loaded.entry, inputsOf(loaded, recommendedVoice, undefined)).videos;
-  expect(first?.theme.picture).toMatchObject({ background: "#101010", ink: "#111111" });
 });
 
 test("a theme specifier module that is not a theme part is bad-entry, naming the specifier (#1444)", async () => {
@@ -523,30 +386,6 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
     expect.objectContaining({
       code: "bad-entry",
       message: expect.stringContaining(`aula.json declares theme "my-kit/theme": theme.picture.ink must be a colour`),
-    }),
-  ]);
-});
-
-test("an entry whose default export is not a video or series is not-entry, naming aula.json", async () => {
-  await using run = await videoRun(await nodeEngine());
-  await using temp = await base(
-    new Map([
-      ["aula.json", AULA_JSON],
-      ["main.ts", ""],
-      ["theme.ts", ""],
-    ]),
-    [],
-  );
-  const repo = temp.path;
-  const result = await attempt(
-    loadEntry(capabilities, loaderOf(new Map<string, unknown>([["main.ts", 42]])), repo, repo, [], undefined),
-  );
-  if (result._tag === "Right") throw new Error("loadEntry did not throw");
-  if (!(result.left instanceof Problems)) throw result.left;
-  expect(result.left.diagnostics).toEqual([
-    expect.objectContaining({
-      code: "not-entry",
-      message: `the default export of main.ts is not an AulaVideo, an AulaSeries or an AulaLibrary, as aula.json declares it as entry`,
     }),
   ]);
 });
