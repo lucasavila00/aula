@@ -83,19 +83,55 @@ export const SPLASH_STYLE = `
 @media (prefers-reduced-motion:reduce){#splash[data-state="done"]{transition:none}#splash .splash-bar span{transition:none}#splash li[data-mode="loading"] .splash-mark{animation:none}}
 `.trim();
 
-/** A classic inline script for the head, run before anything else. It sets the mode of the page
- * (`data-mode` of the root, #1214) before the first paint, so a dark page has no white flash: the
- * viewer's kept mode (`SETTINGS.mode` of src/settings.ts, under the key of the page's site:
- * `siteKey`, whose source this script carries, as `siteStore` reads it), else the
- * browser's. This read is display-only: it cannot import the app's Beff parsers, and it decides
- * nothing trusted — `SETTINGS.mode` re-reads the same key with `Parsers.KeptMode`
- * (src/parsers.ts) when the app starts, and an invalid kept value falls back there as it does
- * here. The UI sets it again when it starts, with the mode that a video forces. And while the
- * page's script has not started (`data-live`), an error of the page (a file that did not load, or a
- * script that threw at once) says so on the splash, in place of a splash that waits for ever. A
- * page that aula loads again (`RELOAD_MARK`) says nothing: the reload stops its files. It is
- * inline and classic, because the page's own script is the file that can be missing. */
-/** The inline script above, with the message `appDidNotLoad` of a page whose script did not load. */
+/** The splash's inline script: `splashScript` turns its source into the script of the page's head,
+ * so it names only its parameters and the page it gets. A classic script for the head, run before
+ * anything else. It sets the mode of the page (`data-mode` of the root, #1214) before the first
+ * paint, so a dark page has no white flash: the viewer's kept mode (`SETTINGS.mode` of
+ * src/settings.ts, under the key of the page's site: `siteKey`, whose source this script carries,
+ * as `siteStore` reads it), else the browser's. This read is display-only: it cannot import the
+ * app's Beff parsers, and it decides nothing trusted — `SETTINGS.mode` re-reads the same key with
+ * `Parsers.KeptMode` (src/parsers.ts) when the app starts, and an invalid kept value falls back
+ * there as it does here. The UI sets it again when it starts, with the mode that a video forces.
+ * And while the page's script has not started (`data-live`), an error of the page (a file that did
+ * not load, or a script that threw at once) says so on the splash, in place of a splash that waits
+ * for ever. A page that aula loads again (`RELOAD_MARK`) says nothing: the reload stops its files.
+ * It is inline and classic, because the page's own script is the file that can be missing. */
+function splashScriptRun(
+  page: Pick<Window, "localStorage" | "document" | "matchMedia" | "addEventListener">,
+  appDidNotLoad: string,
+  modeKey: string,
+  reloadMark: string,
+  siteKeyOf: (baseURI: string, key: string) => string,
+): void {
+  let mode: string | undefined;
+  try {
+    const kept = page.localStorage.getItem(siteKeyOf(page.document.baseURI, modeKey));
+    const parsed: unknown = kept == null ? null : JSON.parse(kept);
+    if (typeof parsed === "object" && parsed != null && "mode" in parsed) {
+      const value = parsed.mode;
+      if (typeof value === "string") mode = value;
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  if (mode !== "light" && mode !== "dark") {
+    mode = page.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  page.document.documentElement.setAttribute("data-mode", mode);
+  page.addEventListener(
+    "error",
+    () => {
+      const splash = page.document.getElementById("splash");
+      if (!splash || splash.hasAttribute("data-live") || page.document.documentElement.hasAttribute(reloadMark)) return;
+      splash.setAttribute("data-failed", "");
+      const status = splash.querySelector(".splash-status");
+      if (status) status.textContent = appDidNotLoad;
+    },
+    true,
+  );
+}
+
+/** The inline script, with the message `appDidNotLoad` of a page whose script did not load. */
 export function splashScript(appDidNotLoad: string): string {
-  return `(function(){var m;try{m=JSON.parse(localStorage.getItem((${siteKey.toString()})(document.baseURI,${JSON.stringify(SETTINGS.mode.key)}))).mode}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-mode",m)})();addEventListener("error",function(){var s=document.getElementById("splash");if(!s||s.hasAttribute("data-live")||document.documentElement.hasAttribute("${RELOAD_MARK}"))return;s.setAttribute("data-failed","");var t=s.querySelector(".splash-status");if(t)t.textContent=${JSON.stringify(appDidNotLoad)}},true);`;
+  return `(${splashScriptRun.toString()})({localStorage:localStorage,document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(appDidNotLoad)},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)},(${siteKey.toString()}));`;
 }

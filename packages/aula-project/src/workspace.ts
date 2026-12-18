@@ -26,6 +26,7 @@ import {
   type DrawnTimeline,
   narrationScript,
   paragraphTexts,
+  parseJson,
   type ScriptCue,
   Problems,
   type TexCapability,
@@ -378,7 +379,7 @@ export async function loadVideos(
   const root = await files.name();
   const text = await files.read("aula.json");
   if (text == null) return { _tag: "Left", left: [noAulaJson(root)] };
-  const json = await attempt(Promise.resolve().then(() => JSON.parse(text) as unknown));
+  const json = parseJson(text);
   const parsed =
     json._tag === "Right" ? Parsers.AulaJson.safeParse(json.right, { disallowExtraProperties: true }) : null;
   if (parsed?.success !== true) {

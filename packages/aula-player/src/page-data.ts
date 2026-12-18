@@ -7,6 +7,7 @@
 // parsed with `Parsers.PageData` of aula-project, and a failure is one error of its failures.
 
 import { Parsers, type PageData } from "aula-project";
+import { parseJson } from "aula-engine";
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
@@ -24,7 +25,9 @@ export function pageData(document: {
 }): PageData {
   const text = document.getElementById(PAGE_DATA_ID)?.textContent;
   if (!text) throw new Error(`the page has no element #${PAGE_DATA_ID}`);
-  const parsed = Parsers.PageData.safeParse(JSON.parse(text));
+  const json = parseJson(text);
+  if (json._tag === "Left") throw json.left;
+  const parsed = Parsers.PageData.safeParse(json.right);
   if (!parsed.success) {
     throw new Error(`the page's data (#${PAGE_DATA_ID}): ${printErrors(parsed.errors)}`);
   }

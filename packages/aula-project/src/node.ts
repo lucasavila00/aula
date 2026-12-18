@@ -37,6 +37,7 @@ import {
   error,
   type Diagnostic,
   Problems,
+  parseJson,
   wrongArgument,
   type TexCapability,
   textEngine,
@@ -121,9 +122,9 @@ function exportsFallback(
     if (capabilities.fs.existsSync(manifestFile)) {
       // A manifest that is not JSON throws here, as the bundler's reading does: the caller
       // (`declared`) takes it as a specifier that resolves nothing.
-      const parsed = Parsers.PackageJson.safeParse(
-        JSON.parse(capabilities.fs.readFileSync(manifestFile, "utf8")) as unknown,
-      );
+      const manifest = parseJson(capabilities.fs.readFileSync(manifestFile, "utf8"));
+      if (manifest._tag === "Left") throw manifest.left;
+      const parsed = Parsers.PackageJson.safeParse(manifest.right);
       if (parsed.success) {
         const { exports, module, main } = parsed.data;
         let target: string | null | undefined = null;

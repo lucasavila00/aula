@@ -17,6 +17,7 @@ import {
   type AssetsCapability,
   error,
   getCatalogMemoized,
+  parseJson,
   Problems,
   type RunStorageCapability,
   taggedLanguage,
@@ -112,7 +113,7 @@ async function declared(
   const catalog = await getCatalogMemoized(capabilities);
   const read = await attempt(Promise.resolve().then(() => capabilities.fs.readFileSync(file, "utf8")));
   if (read._tag === "Left") throw badAULAJson(shown, "cannot be read", catalog);
-  const json = await attempt(Promise.resolve().then(() => JSON.parse(read.right) as unknown));
+  const json = parseJson(read.right);
   if (json._tag === "Left") throw badAULAJson(shown, "invalid JSON", catalog);
   const parsed = Parsers.AulaJson.safeParse(json.right, { disallowExtraProperties: true });
   if (!parsed.success) throw badAULAJson(shown, printErrors(parsed.errors), catalog);
