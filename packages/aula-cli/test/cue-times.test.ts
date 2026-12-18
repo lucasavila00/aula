@@ -88,10 +88,7 @@ async function timelineIn(folder: string): Promise<{ text: string; timed: string
   const timed: string[] = [];
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<
-      AssetsCapability | ClockCapability | RunStorageCapability | LogCapability | NarratorCapability | TexCapability
-    >({
-      ...tested,
+    Capabilities.create<ClockCapability | LogCapability | NarratorCapability>({
       clock: stillClock,
       log: collectingLog(out, null),
       narrator: narrators(folder, [], timed),

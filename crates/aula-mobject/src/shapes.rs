@@ -1,13 +1,14 @@
 //! Shape constructors with Manim's geometry and default style (white stroke of width 4,
 //! no fill). Set colours afterwards: `rectangle(2.0, 1.0).set_stroke(ASSET, 2.5, 1.0)`.
 
-use std::f64::consts::{FRAC_PI_2, TAU};
+use std::f64::consts::{FRAC_PI_2, PI, TAU};
 use std::rc::Rc;
 
 use crate::color::{Color, WHITE};
-use crate::geometry::{P, Vec2Ext};
+use crate::geometry::{P, Vec2Ext, arc_geometry, kahan_norm, line_intersection};
 use crate::mobject::{ImageFile, Kind, Mob, Style};
-use crate::path::{Path, Subpath, straight};
+use crate::path::{Path, Subpath, path_length, straight};
+use crate::svg::svg_points;
 
 fn shape(path: Path) -> Mob {
     Mob::new(Kind::Shape, path, Style::default())
@@ -435,6 +436,580 @@ pub fn annular_sector(inner: f64, outer: f64, angle: f64, start_angle: f64) -> M
         .set_fill(WHITE, 1.0)
         .set_stroke(WHITE, 0.0, 1.0)
         .named("AnnularSector")
+}
+
+/// The style options of a shape (Manim's VMobject keyword arguments).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StyleArgs {
+    /// Fill and stroke colour together (Manim `color`).
+    pub color: Option<Color>,
+    /// Fill colour (Manim `fill_color`).
+    pub fill_color: Option<Color>,
+    /// Fill opacity (Manim `fill_opacity`).
+    pub fill_opacity: Option<f64>,
+    /// Stroke colour (Manim `stroke_color`).
+    pub stroke_color: Option<Color>,
+    /// Stroke width (Manim `stroke_width`).
+    pub stroke_width: Option<f64>,
+    /// Stroke opacity (Manim `stroke_opacity`).
+    pub stroke_opacity: Option<f64>,
+}
+
+impl StyleArgs {
+    /// Applies the style options in Manim's order: `color`, `fill` and `stroke`.
+    pub fn apply(&self, m: &Mob) -> Mob {
+        if let Some(c) = self.color {
+            m.restyle(true, |s| {
+                s.fill = c;
+                s.stroke = c;
+            });
+        }
+        m.restyle(true, |s| {
+            if let Some(c) = self.fill_color {
+                s.fill = c;
+            }
+            if let Some(o) = self.fill_opacity {
+                s.fill_opacity = o;
+            }
+        });
+        m.restyle(true, |s| {
+            if let Some(c) = self.stroke_color {
+                s.stroke = c;
+            }
+            if let Some(w) = self.stroke_width {
+                s.stroke_width = w;
+            }
+            if let Some(o) = self.stroke_opacity {
+                s.stroke_opacity = o;
+            }
+        });
+        m.clone()
+    }
+}
+
+/// JavaScript's `Math.min`: NaN if either is NaN.
+fn js_min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a < b {
+        a
+    } else {
+        b
+    }
+}
+
+/// JavaScript's `Math.max`: NaN if either is NaN.
+fn js_max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a > b {
+        a
+    } else {
+        b
+    }
+}
+
+/// JavaScript's `Math.sign`, with NaN for NaN.
+fn js_sign(x: f64) -> f64 {
+    if x.is_nan() {
+        f64::NAN
+    } else if x > 0.0 {
+        1.0
+    } else if x < 0.0 {
+        -1.0
+    } else {
+        x
+    }
+}
+
+/// `x` limited to -1 .. 1, with NaN kept.
+fn clamp_unit(x: f64) -> f64 {
+    js_max(-1.0, js_min(1.0, x))
+}
+
+/// A number as JavaScript prints it (for brace path data and messages).
+fn number_text(x: f64) -> String {
+    if x.is_nan() {
+        "NaN".into()
+    } else if x == f64::INFINITY {
+        "Infinity".into()
+    } else if x == f64::NEG_INFINITY {
+        "-Infinity".into()
+    } else if x == 0.0 {
+        "0".into()
+    } else {
+        format!("{x}")
+    }
+}
+
+fn dot_product(a: P, b: P) -> f64 {
+    a[0] * b[0] + a[1] * b[1]
+}
+
+fn cross(a: P, b: P) -> f64 {
+    a[0] * b[1] - a[1] * b[0]
+}
+
+fn normalize(v: P) -> P {
+    let n = kahan_norm(v);
+    if n > 0.0 { v.mul(1.0 / n) } else { [0.0, 0.0] }
+}
+
+fn unit_vector(m: &Mob) -> P {
+    let v = m.end().sub(m.start());
+    let n = kahan_norm(v);
+    if n == 0.0 { [0.0, 0.0] } else { v.mul(1.0 / n) }
+}
+
+fn push_straight(out: &mut Vec<P>, a: P, b: P) {
+    out.push(a);
+    out.extend_from_slice(&straight(a, b));
+}
+
+fn corners_points(vertices: &[P]) -> Vec<P> {
+    let mut out = Vec::new();
+    for w in vertices.windows(2) {
+        push_straight(&mut out, w[0], w[1]);
+    }
+    out
+}
+
+fn path_from_points(points: &[P]) -> Mob {
+    let m = shape(Path::default());
+    if !points.is_empty() {
+        let _ = m.set_points(points);
+    }
+    m
+}
+
+/// Manim `put_start_and_end_on`: scales, turns and moves the mobject so its start and end go to
+/// `start` and `end`.
+fn put_start_and_end_on(m: &Mob, start: P, end: P) -> Mob {
+    let (s0, e0) = (m.start(), m.end());
+    let (v0, v1) = (e0.sub(s0), end.sub(start));
+    if v0[0] == 0.0 && v0[1] == 0.0 {
+        return m.shift(start.sub(s0));
+    }
+    let k = kahan_norm(v1) / kahan_norm(v0);
+    let angle = v1[1].atan2(v1[0]) - v0[1].atan2(v0[0]);
+    m.scale_about(k, s0).rotate_about(angle, s0).shift(start.sub(s0))
+}
+
+fn arc_with_angle(start: P, end: P, radius: f64, angle: f64, num_components: usize) -> (Mob, f64) {
+    let m = arc(radius, 0.0, angle, num_components.max(2));
+    if angle == 0.0 {
+        let mut ps = Vec::with_capacity(4);
+        push_straight(&mut ps, [-1.0, 0.0], [1.0, 0.0]);
+        let _ = m.set_points(&ps);
+    }
+    (put_start_and_end_on(&m, start, end), angle)
+}
+
+/// Manim `ArcBetweenPoints`: an arc from `start` to `end` that turns by `angle`, or on the
+/// circle of `radius` (a negative radius bends it the other way).
+pub fn arc_between_points(
+    start: P,
+    end: P,
+    radius: Option<f64>,
+    angle: f64,
+    num_components: usize,
+) -> Result<(Mob, f64), String> {
+    let mut angle = angle;
+    if let Some(radius) = radius {
+        let sign = if radius < 0.0 { -2.0 } else { 2.0 };
+        let r = radius.abs();
+        let half = kahan_norm(end.sub(start)) / 2.0;
+        if r < half {
+            return Err(format!(
+                "ArcBetweenPoints: the radius {} is smaller than half the distance between the points ({})",
+                number_text(r),
+                number_text(half)
+            ));
+        }
+        let height = r - (r * r - half * half).sqrt();
+        angle = ((r - height) / r).acos() * sign;
+    }
+    let radius = radius.unwrap_or(1.0);
+    Ok(arc_with_angle(start, end, radius, angle, num_components))
+}
+
+/// Manim `Circle.surround`: scales and places `m` around `other`, then grows it by
+/// `buffer_factor`.
+pub fn circle_surround(m: &Mob, other: &Mob, dim: usize, stretch: bool, buffer_factor: f64) {
+    if stretch {
+        m.replace_stretched(other);
+    } else {
+        match dim {
+            0 => m.scale_to_fit_width(other.width()),
+            _ => m.scale_to_fit_height(other.height()),
+        };
+        m.move_to_mob(other);
+    }
+    let width = kahan_norm([other.width(), other.height()]);
+    m.scale_to_fit_width(width);
+    m.scale(buffer_factor);
+}
+
+/// Manim `TangentialArc`: an arc of `radius` that touches both lines `line1` and `line2`.
+/// `corner` is the side of each line from the intersection.
+pub fn tangential_arc(
+    line1: &Mob,
+    line2: &Mob,
+    radius: f64,
+    corner: P,
+    num_components: usize,
+) -> Result<(Mob, f64), String> {
+    let at = line_intersection((line1.start(), line1.end()), (line2.start(), line2.end()))
+        .ok_or_else(|| "TangentialArc: the lines are parallel".to_string())?;
+    let u1 = unit_vector(line1).mul(corner[0]);
+    let u2 = unit_vector(line2).mul(corner[1]);
+    let corner_angle = clamp_unit(dot_product(u1, u2)).acos();
+    let d = radius / (corner_angle / 2.0).tan();
+    let t1 = at.add(u1.mul(d));
+    let t2 = at.add(u2.mul(d));
+    let (s, e) = if cross(u1, u2) < 0.0 { (t1, t2) } else { (t2, t1) };
+    arc_between_points(s, e, Some(radius), TAU / 4.0, num_components)
+}
+
+/// The path of Manim `ArcPolygonFromArcs`: the arcs' own points, with straight pieces between
+/// the end of each arc and the start of the next.
+pub fn arc_polygon_from_arcs(arcs: &[Mob]) -> Mob {
+    let mut ps: Vec<P> = Vec::new();
+    for (i, a1) in arcs.iter().enumerate() {
+        let a2 = &arcs[(i + 1) % arcs.len()];
+        let own = a1.points();
+        ps.extend_from_slice(&own);
+        let (from, to) = (a1.end(), a2.start());
+        let ratio = kahan_norm(to.sub(from)) / path_length(&own);
+        if !ratio.is_finite() {
+            continue;
+        }
+        let n = (((own.len() as f64 / 4.0) * ratio).floor() + 1.0).max(1.0) as usize;
+        for k in 0..n {
+            let a = from.lerp(to, k as f64 / n as f64);
+            let b = from.lerp(to, (k + 1) as f64 / n as f64);
+            push_straight(&mut ps, a, b);
+        }
+    }
+    path_from_points(&ps)
+}
+
+/// Manim `Angle`: an arc (or with `elbow`, a right-angle mark) between two lines, and the
+/// angle in radians.
+pub fn angle(
+    line1: &Mob,
+    line2: &Mob,
+    radius: Option<f64>,
+    quadrant: P,
+    other_angle: bool,
+    with_dot: bool,
+    dot_radius: Option<f64>,
+    dot_distance: f64,
+    dot_color: Color,
+    elbow: bool,
+    style: &StyleArgs,
+) -> (Mob, f64) {
+    let m = style.apply(&shape(Path::default()));
+    let Some(inter) = line_intersection((line1.start(), line1.end()), (line2.start(), line2.end()))
+    else {
+        return (m, 0.0);
+    };
+    let dist = |l: &Mob, q: f64| {
+        let p = if q == 1.0 { l.end() } else { l.start() };
+        kahan_norm(p.sub(inter))
+    };
+    let nearest = js_min(dist(line1, quadrant[0]), dist(line2, quadrant[1]));
+    let r = radius.unwrap_or(if nearest < 0.6 { (2.0 / 3.0) * nearest } else { 0.4 });
+    let u1 = unit_vector(line1);
+    let u2 = unit_vector(line2);
+    let a1 = inter.add(u1.mul(quadrant[0] * r));
+    let a2 = inter.add(u2.mul(quadrant[1] * r));
+    if elbow {
+        let middle = inter.add(u1.mul(quadrant[0] * r)).add(u2.mul(quadrant[1] * r));
+        let ps = corners_points(&[a1, middle, a2]);
+        let _ = m.set_points(&ps);
+        return (m, 0.0);
+    }
+    let d1 = a1.sub(inter);
+    let d2 = a2.sub(inter);
+    let t1 = d1[1].atan2(d1[0]);
+    let t2 = d2[1].atan2(d2[0]);
+    let value = if other_angle {
+        if t2 < t1 { t2 - t1 } else { -TAU + (t2 - t1) }
+    } else if t2 > t1 {
+        t2 - t1
+    } else {
+        TAU - (t1 - t2)
+    };
+    let arc_mobject = arc(r, t1, value, ARC_COMPONENTS).shift(inter);
+    let _ = m.set_points(&arc_mobject.points());
+    if with_dot {
+        let toward = normalize(arc_mobject.get_center().sub(inter));
+        let pos = inter.add(toward.mul(r * dot_distance));
+        let d = dot(pos, dot_radius.unwrap_or(r / 10.0), dot_color);
+        m.add(&d);
+    }
+    (m, value)
+}
+
+/// The vertex groups of a path: the anchors of each polygon, split where a curve ends where it
+/// started (Manim `Polygram.get_vertex_groups`).
+fn vertex_groups(m: &Mob) -> Vec<Vec<P>> {
+    let ps = m.points();
+    let mut groups: Vec<Vec<P>> = Vec::new();
+    let mut group: Vec<P> = Vec::new();
+    for c in ps.as_chunks::<4>().0 {
+        group.push(c[0]);
+        let first = group[0];
+        if kahan_norm(c[3].sub(first)) <= 1e-6 {
+            groups.push(std::mem::take(&mut group));
+        }
+    }
+    groups
+}
+
+/// Manim `round_corners`: the control points of `m` with each corner rounded by an arc of its
+/// radius (from `radii`, in turn; an empty list uses 0).
+pub fn round_corners(
+    m: &Mob,
+    radii: &[f64],
+    evenly_distribute_anchors: bool,
+    components_per_rounded_corner: usize,
+) -> Vec<P> {
+    let mut out: Vec<P> = Vec::new();
+    for group in vertex_groups(m) {
+        let n = group.len();
+        if n == 0 {
+            continue;
+        }
+        let mut arcs: Vec<Mob> = Vec::with_capacity(n);
+        for i in 0..n {
+            let v1 = group[i];
+            let v2 = group[(i + 1) % n];
+            let v3 = group[(i + 2) % n];
+            let d1 = v2.sub(v1);
+            let d2 = v3.sub(v2);
+            let r = if radii.is_empty() { 0.0 } else { radii[i % radii.len()] };
+            let mut angle =
+                clamp_unit(dot_product(normalize(d1), normalize(d2))).acos() * js_sign(r);
+            let max_cut = js_min(kahan_norm(d1), kahan_norm(d2)) / 2.0;
+            let cut = js_max(-max_cut, js_min(max_cut, r * (angle / 2.0).tan()));
+            angle *= js_sign(cross(d1, d2));
+            let start = v2.sub(normalize(d1).mul(cut));
+            let end = v2.add(normalize(d2).mul(cut));
+            let (a, _) =
+                arc_with_angle(start, end, 1.0, angle, components_per_rounded_corner.max(2));
+            arcs.push(a);
+        }
+        let real: Vec<&Mob> = arcs.iter().filter(|a| a.points().len() > 4).collect();
+        let average = if real.is_empty() {
+            1.0
+        } else {
+            let total_length: f64 = real.iter().map(|a| path_length(&a.points())).sum();
+            let total_count: f64 = real.iter().map(|a| a.points().len() as f64).sum::<f64>() / 4.0;
+            total_length / total_count
+        };
+        let ordered: Vec<&Mob> = if arcs.is_empty() {
+            Vec::new()
+        } else {
+            std::iter::once(&arcs[arcs.len() - 1]).chain(arcs[..arcs.len() - 1].iter()).collect()
+        };
+        for i in 0..ordered.len() {
+            let a1 = ordered[i];
+            let a2 = ordered[(i + 1) % ordered.len()];
+            out.extend_from_slice(&a1.points());
+            let (from, to) = (a1.end(), a2.start());
+            let k = if evenly_distribute_anchors {
+                js_max(1.0, (kahan_norm(to.sub(from)) / average).ceil() + 1.0) as usize
+            } else {
+                1
+            };
+            for j in 0..k {
+                let a = from.lerp(to, j as f64 / k as f64);
+                let b = from.lerp(to, (j + 1) as f64 / k as f64);
+                push_straight(&mut out, a, b);
+            }
+        }
+    }
+    out
+}
+
+/// Manim `Rectangle` and `Square`'s grid lines: adds a group of lines to `m` for each step
+/// that is set.
+pub fn add_grid(
+    m: &Mob,
+    width: f64,
+    height: f64,
+    grid_xstep: Option<f64>,
+    grid_ystep: Option<f64>,
+    color: Option<Color>,
+) {
+    let corner: P = [-width / 2.0, height / 2.0];
+    let mut lines: Vec<Mob> = Vec::new();
+    let rule = |step: Option<f64>| -> Option<f64> {
+        step.filter(|s| *s != 0.0 && !s.is_nan()).map(f64::abs)
+    };
+    let style_line = |l: &Mob| {
+        if let Some(c) = color {
+            l.restyle(true, |s| {
+                s.fill = c;
+                s.stroke = c;
+            });
+        }
+    };
+    if let Some(step) = rule(grid_xstep) {
+        let count = js_max(0.0, (width / step).trunc() - 1.0);
+        let mut children = Vec::new();
+        let mut i = 0.0;
+        while i < count {
+            let x = (i + 1.0) * step;
+            let l = line(corner.add([x, 0.0]), corner.add([x, -height]));
+            style_line(&l);
+            children.push(l);
+            i += 1.0;
+        }
+        lines.push(Mob::group(children));
+    }
+    if let Some(step) = rule(grid_ystep) {
+        let count = js_max(0.0, (height / step).trunc() - 1.0);
+        let mut children = Vec::new();
+        let mut i = 0.0;
+        while i < count {
+            let y = (i + 1.0) * step;
+            let l = line(corner.add([0.0, -y]), corner.add([width, -y]));
+            style_line(&l);
+            children.push(l);
+            i += 1.0;
+        }
+        lines.push(Mob::group(children));
+    }
+    if !lines.is_empty() {
+        m.add(&Mob::group(lines));
+    }
+}
+
+/// The control points of a box around `mobjects`, `buff` out, with corners of `corner_radius`
+/// (Manim `boxAround` of the shape matchers).
+pub fn box_around(mobjects: &[Mob], buff: P, corner_radius: f64) -> Vec<P> {
+    let mut bounds = mobjects.iter().filter_map(Mob::bounds);
+    let (lo, hi) = match bounds.next() {
+        None => ([0.0, 0.0], [0.0, 0.0]),
+        Some(first) => bounds.fold(first, |(lo, hi), (b_lo, b_hi)| {
+            ([lo[0].min(b_lo[0]), lo[1].min(b_lo[1])], [hi[0].max(b_hi[0]), hi[1].max(b_hi[1])])
+        }),
+    };
+    let (w, h) = (hi[0] - lo[0] + 2.0 * buff[0], hi[1] - lo[1] + 2.0 * buff[1]);
+    let boxm =
+        if corner_radius > 0.0 { rounded_rectangle(w, h, corner_radius) } else { rectangle(w, h) };
+    boxm.move_to(lo.lerp(hi, 0.5));
+    boxm.points()
+}
+
+/// Manim's brace outline, an SVG path; `{0}` and `{1}` are the lengths of the straight parts.
+const BRACE_PATH: &str = "m0.01216 0c-0.01152 0-0.01216 6.103e-4 -0.01216 0.01311v0.007762c0.06776 0.122 0.1799 0.1455 \
+0.2307 0.1455h{0}c0.03046 3.899e-4 0.07964 0.00449 0.1246 0.02636 0.0537 0.02695 0.07418 \
+0.05816 0.08648 0.07769 0.001562 0.002538 0.004539 0.002563 0.01098 0.002563 0.006444-2e-8 \
+0.009421-2.47e-5 0.01098-0.002563 0.0123-0.01953 0.03278-0.05074 0.08648-0.07769 0.04491\
+-0.02187 0.09409-0.02597 0.1246-0.02636h{0}c0.05077 0 0.1629-0.02346 0.2307-0.1455v-0.007762\
+c-1.78e-6 -0.0125-6.365e-4 -0.01311-0.01216-0.01311-0.006444-3.919e-8 -0.009348 2.448e-5 \
+-0.01091 0.002563-0.0123 0.01953-0.03278 0.05074-0.08648 0.07769-0.04491 0.02187-0.09416 \
+0.02597-0.1246 0.02636h{1}c-0.04786 0-0.1502 0.02094-0.2185 0.1256-0.06833-0.1046-0.1706\
+-0.1256-0.2185-0.1256h{1}c-0.03046-3.899e-4 -0.07972-0.004491-0.1246-0.02636-0.0537-0.02695 \
+-0.07418-0.05816-0.08648-0.07769-0.001562-0.002538-0.004467-0.002563-0.01091-0.002563z";
+
+/// The width of the brace outline with no straight parts (Manim's `default_min_width`).
+const MIN_WIDTH: f64 = 0.90552;
+
+/// Manim `Brace`: a curly brace on `mobject`, on its side in `direction`, and the index of its
+/// tip control point.
+pub fn brace(
+    mobject: &Mob,
+    direction: P,
+    buff: f64,
+    sharpness: f64,
+) -> Result<(Mob, usize), String> {
+    let angle = -direction[0].atan2(direction[1]) + PI;
+    let turned = mobject.copy().rotate_about(-angle, [0.0, 0.0]);
+    let left = turned.critical([-1.0, -1.0]);
+    let target_width = turned.critical([1.0, -1.0])[0] - left[0];
+    let linear = js_max(0.0, (target_width * sharpness - MIN_WIDTH) / 2.0);
+    let d = BRACE_PATH.replace("{0}", &number_text(linear)).replace("{1}", &number_text(-linear));
+    let points: Vec<P> = svg_points(&d)?.into_iter().flatten().map(|p| [p[0], -p[1]]).collect();
+    let outline = polyline(&[[0.0, 0.0], [1.0, 0.0]]);
+    if outline.set_points(&points).is_none() {
+        return Err("the brace outline has bad points".into());
+    }
+    let bottom = outline.get_bottom();
+    let mut tip = 0usize;
+    if let Some((&first, rest)) = points.split_first() {
+        let mut best = kahan_norm(first.sub(bottom));
+        for (i, &p) in rest.iter().enumerate() {
+            let d = kahan_norm(p.sub(bottom));
+            if d < best {
+                best = d;
+                tip = i + 1;
+            }
+        }
+    }
+    outline.stretch_to_fit_width(target_width, [0.0, 0.0]);
+    let shift = left.sub(outline.critical([-1.0, 1.0])).add([0.0, -1.0].mul(buff));
+    outline.shift(shift);
+    outline.rotate_about(angle, [0.0, 0.0]);
+    Ok((outline, tip))
+}
+
+fn scale_handle_to_anchor_distances(m: &Mob, factor: f64) {
+    for node in m.family() {
+        let mut n = node.node_mut();
+        for subpath in &mut n.path.subpaths {
+            let mut last = subpath.start;
+            for c in &mut subpath.curves {
+                c[0] = last.add(c[0].sub(last).mul(factor));
+                c[1] = c[2].add(c[1].sub(c[2]).mul(factor));
+                last = c[2];
+            }
+        }
+    }
+}
+
+fn apply_exponential(m: &Mob) {
+    let factor = 0.01;
+    scale_handle_to_anchor_distances(m, factor);
+    m.apply_points(|p| {
+        let e = p[0].exp();
+        [e * p[1].cos(), e * p[1].sin()]
+    });
+    scale_handle_to_anchor_distances(m, 1.0 / factor);
+}
+
+/// Manim `ArcBrace`: a brace bent along `arc` (a default arc of radius 1, start angle -1 and
+/// angle 2 when none), and the index of its tip control point.
+pub fn arc_brace(
+    arc_mobject: Option<&Mob>,
+    direction: P,
+    buff: f64,
+    sharpness: f64,
+) -> Result<(Mob, usize), String> {
+    let g = match arc_mobject {
+        Some(a) => arc_geometry(a),
+        None => {
+            let a = arc(1.0, -1.0, 2.0, ARC_COMPONENTS);
+            arc_geometry(&a)
+        }
+    };
+    let line_mobject = line([0.0, g.start_angle], [0.0, g.start_angle + g.angle]);
+    let (brace_mobject, tip) = if g.radius >= 1.0 {
+        line_mobject.scale_about(g.radius, [0.0, 0.0]);
+        let (b, tip) = brace(&line_mobject, direction, buff, sharpness)?;
+        b.scale_about(1.0 / g.radius, [0.0, 0.0]);
+        (b, tip)
+    } else {
+        brace(&line_mobject, direction, buff, sharpness)?
+    };
+    brace_mobject.shift([js_max(g.radius, 0.3).ln(), 0.0]);
+    apply_exponential(&brace_mobject);
+    brace_mobject.shift(g.center);
+    Ok((brace_mobject, tip))
 }
 
 #[cfg(test)]

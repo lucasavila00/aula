@@ -511,23 +511,12 @@ export type ArcBetweenPointsOptions = Omit<ArcOptions, "startAngle" | "arcCenter
  * `ArcBetweenPoints`). A positive angle bends it counter-clockwise. */
 export function ArcBetweenPoints(start: Point, end: Point, opts: ArcBetweenPointsOptions = {}): ArcMobject {
   const { radius, ...rest } = opts;
-  let { angle = TAU / 4 } = opts;
-  if (radius != null) {
-    const sign = radius < 0 ? -2 : 2;
-    const r = Math.abs(radius);
-    const half = norm(sub(start, end)) / 2;
-    if (r < half) {
-      wrong(
-        "ArcBetweenPoints",
-        `the radius ${String(r)} is smaller than half the distance between the points (${String(half)})`,
-      );
-    }
-    const height = r - Math.sqrt(r * r - half * half);
-    angle = Math.acos((r - height) / r) * sign;
-  }
-  const arc = Arc({ ...rest, radius: radius ?? 1, angle });
-  if (angle === 0) arc.setPoints(straight(LEFT, RIGHT));
-  return arc.putStartAndEndOn(start, end);
+  const angle = opts.angle ?? TAU / 4;
+  const numComponents = Math.max(2, Math.round(opts.numComponents ?? 9));
+  const shape = engine().arcBetweenPoints(start, end, radius, angle, numComponents);
+  const arc = tipable(new ArcMobject(shape.mobject), rest);
+  arc.angle = shape.angle;
+  return arc;
 }
 
 /** The options of CurvedArrow and CurvedDoubleArrow. */
@@ -570,14 +559,12 @@ export class CircleMobject extends ArcMobject {
     const dimToMatch = dimToMatchValue ?? 0;
     const stretch = stretchValue ?? false;
     const bufferFactor = bufferFactorValue ?? 1.2;
-    this.replace(mobject, { dimToMatch, stretch });
-    this.width = Math.hypot(mobject.width, mobject.height);
-    return this.scale(bufferFactor);
+    engine().surround(raw(this), raw(mobject), dimToMatch, stretch, bufferFactor);
+    return this;
   }
   /** The point at `angle` (radians from the start of the circle, Manim `point_at_angle`). */
   pointAtAngle(angle: number): Point {
-    const p = angle / TAU;
-    return this.pointFromProportion(p - Math.floor(p));
+    return engine().pointAtAngle(raw(this), angle);
   }
   /** The circle through three points (Manim `Circle.from_three_points`). */
   fromThreePoints(p1: Point, p2: Point, p3: Point, opts: StyleOptions = {}): CircleMobject {
@@ -743,18 +730,7 @@ export function ArcPolygonFromArcs(...args: (Mobject | StyleOptions)[]): ArcPoly
   if (!arcs.every((a) => a instanceof ArcMobject)) {
     wrong("ArcPolygonFromArcs", "all the arguments must be arcs (m.Arc or m.ArcBetweenPoints)");
   }
-  const ps: Point[] = [];
-  arcs.forEach((a1, i) => {
-    const a2 = arcs[(i + 1) % arcs.length] ?? a1;
-    const own = a1.getPoints();
-    ps.push(...own);
-    const [from, to] = [a1.getEnd(), a2.getStart()];
-    const ratio = norm(sub(to, from)) / engine().pathLength(own);
-    if (!Number.isFinite(ratio)) return;
-    const n = Math.max(1, Math.floor((own.length / 4) * ratio) + 1);
-    for (let k = 0; k < n; k++) ps.push(...straight(interpolate(from, to, k / n), interpolate(from, to, (k + 1) / n)));
-  });
-  const m = new ArcPolygonMobject(pathNode(ps));
+  const m = new ArcPolygonMobject(engine().arcPolygonFromArcs(arcs.map(raw)));
   styled(m, style ?? {});
   return m.add(arcs);
 }
@@ -769,15 +745,12 @@ export function TangentialArc(
 ): ArcMobject {
   const { corner: cornerValue = [1, 1], ...rest } = opts;
   const corner = cornerValue ?? [1, 1];
-  const at = engine().lineIntersection([line1.getStart(), line1.getEnd()], [line2.getStart(), line2.getEnd()]);
-  if (at == null) return wrong("TangentialArc", "the lines are parallel");
-  const u1 = mul(line1.getUnitVector(), corner[0]);
-  const u2 = mul(line2.getUnitVector(), corner[1]);
-  const cornerAngle = Math.acos(Math.max(-1, Math.min(1, dot(u1, u2))));
-  const d = radius / Math.tan(cornerAngle / 2);
-  const [t1, t2] = [add(at, mul(u1, d)), add(at, mul(u2, d))];
-  const [s, e] = cross2d(u1, u2) < 0 ? [t1, t2] : [t2, t1];
-  return ArcBetweenPoints(s, e, { ...rest, radius });
+  const cornerPoint: Point = [corner[0], corner[1]];
+  const numComponents = Math.max(2, Math.round(opts.numComponents ?? 9));
+  const shape = engine().tangentialArc(raw(line1), raw(line2), radius, cornerPoint, numComponents);
+  const arc = tipable(new ArcMobject(shape.mobject), rest);
+  arc.angle = shape.angle;
+  return arc;
 }
 
 // --- lines -----------------------------------------------------------------------------
@@ -1151,33 +1124,28 @@ export function Angle(line1: Mobject, line2: Mobject, opts: AngleOptions = {}): 
   const dotDistance = dotDistanceValue ?? 0.55;
   const dotColor = dotColorValue ?? ink();
   const elbow = elbowValue ?? false;
-  const m = styled(new AngleMobject(pathNode([])), style);
+  const quadrantPoint: Point = [quadrant[0], quadrant[1]];
+  const shape = engine().angle(raw(line1), raw(line2), {
+    ...(radius == null ? {} : { radius }),
+    quadrant: quadrantPoint,
+    otherAngle,
+    dot: withDot,
+    ...(dotRadius == null ? {} : { dotRadius }),
+    dotDistance,
+    dotColor,
+    elbow,
+    style: {
+      ...(style.color == null ? {} : { color: style.color }),
+      ...(style.fillColor == null ? {} : { fillColor: style.fillColor }),
+      ...(style.fillOpacity == null ? {} : { fillOpacity: style.fillOpacity }),
+      ...(style.strokeColor == null ? {} : { strokeColor: style.strokeColor }),
+      ...(style.strokeWidth == null ? {} : { strokeWidth: style.strokeWidth }),
+      ...(style.strokeOpacity == null ? {} : { strokeOpacity: style.strokeOpacity }),
+    },
+  });
+  const m = new AngleMobject(shape.mobject);
   m.lines = [line1, line2];
-  const inter = engine().lineIntersection([line1.getStart(), line1.getEnd()], [line2.getStart(), line2.getEnd()]);
-  if (inter == null) return m;
-  const dist = (l: Mobject, q: number): number => norm(sub(q === 1 ? l.getEnd() : l.getStart(), inter));
-  const nearest = Math.min(dist(line1, quadrant[0]), dist(line2, quadrant[1]));
-  const r = radius ?? (nearest < 0.6 ? (2 / 3) * nearest : 0.4);
-  const a1 = add(inter, mul(line1.getUnitVector(), quadrant[0] * r));
-  const a2 = add(inter, mul(line2.getUnitVector(), quadrant[1] * r));
-  if (elbow) {
-    const middle = add(
-      add(inter, mul(line1.getUnitVector(), quadrant[0] * r)),
-      mul(line2.getUnitVector(), quadrant[1] * r),
-    );
-    m.setPoints(corners([a1, middle, a2]));
-    return m;
-  }
-  const [t1, t2] = [angleOfVector(sub(a1, inter)), angleOfVector(sub(a2, inter))];
-  const value = otherAngle ? (t2 < t1 ? t2 - t1 : -TAU + (t2 - t1)) : t2 > t1 ? t2 - t1 : TAU - (t1 - t2);
-  m.angleValue = value;
-  const arc = Arc({ radius: r, angle: value, startAngle: t1, arcCenter: inter });
-  m.setPoints(arc.getPoints());
-  if (withDot) {
-    const toward = normalize(sub(arc.getCenter(), inter));
-    const d = Dot(ORIGIN, { radius: dotRadius ?? r / 10, color: dotColor });
-    m.add(d.moveTo(add(inter, mul(toward, r * dotDistance))));
-  }
+  m.angleValue = shape.value;
   return m;
 }
 /** The angle at `B` from `A` to `C` (Manim `Angle.from_three_points`). */
@@ -1238,42 +1206,14 @@ export class PolygramMobject extends Mobject {
     const evenlyDistributeAnchors = evenlyDistributeAnchorsValue ?? false;
     const componentsPerRoundedCorner = componentsPerRoundedCornerValue ?? 2;
     if (radius === 0) return this;
-    const out: Point[] = [];
-    for (const group of this.getVertexGroups()) {
-      const n = group.length;
-      const radii =
-        typeof radius === "number" ? group.map(() => radius) : group.map((_, i) => radius[i % radius.length] ?? 0);
-      const arcs = group.map((_, i) => {
-        const [v1, v2, v3] = [group[i], group[(i + 1) % n], group[(i + 2) % n]];
-        if (!v1 || !v2 || !v3) return ArcBetweenPoints(ORIGIN, ORIGIN, { angle: 0 });
-        const [d1, d2] = [sub(v2, v1), sub(v3, v2)];
-        const r = radii[i] ?? 0;
-        let angle = Math.acos(Math.max(-1, Math.min(1, dot(normalize(d1), normalize(d2))))) * Math.sign(r);
-        const maxCut = Math.min(norm(d1), norm(d2)) / 2;
-        const cut = Math.max(-maxCut, Math.min(maxCut, r * Math.tan(angle / 2)));
-        angle *= Math.sign(cross2d(d1, d2));
-        return ArcBetweenPoints(sub(v2, mul(normalize(d1), cut)), add(v2, mul(normalize(d2), cut)), {
-          angle,
-          numComponents: componentsPerRoundedCorner,
-        });
-      });
-      const real = arcs.filter((a) => a.getPoints().length > 4);
-      const average =
-        real.length > 0
-          ? real.reduce((s, a) => s + engine().pathLength(a.getPoints()), 0) /
-            (real.reduce((s, a) => s + a.getPoints().length, 0) / 4)
-          : 1;
-      const ordered = [arcs.at(-1), ...arcs.slice(0, -1)].filter((a) => a != null);
-      ordered.forEach((a1, i) => {
-        const a2 = ordered[(i + 1) % ordered.length] ?? a1;
-        out.push(...a1.getPoints());
-        const [from, to] = [a1.getEnd(), a2.getStart()];
-        const k = evenlyDistributeAnchors ? Math.max(1, Math.ceil(norm(sub(to, from)) / average) + 1) : 1;
-        for (let j = 0; j < k; j++)
-          out.push(...straight(interpolate(from, to, j / k), interpolate(from, to, (j + 1) / k)));
-      });
-    }
-    return this.setPoints(out);
+    const radii = typeof radius === "number" ? [radius] : [...radius];
+    engine().roundCorners(
+      raw(this),
+      Float64Array.from(radii),
+      evenlyDistributeAnchors,
+      Math.max(2, Math.round(componentsPerRoundedCorner)),
+    );
+    return this;
   }
 }
 
@@ -1287,32 +1227,6 @@ export function Polygon(...args: (Points | StyleOptions)[]): PolygramMobject {
   const [vertices, style] = split<Points, StyleOptions>(args);
   return styled(new PolygramMobject(engine().polygon(flatPoints(vertices))), { color: BLUE, ...style });
 }
-/** The vertex groups of a regular star polygon {numVertices/density} (Manim `RegularPolygram`). */
-function regularGroups(
-  numVertices: number,
-  density: number,
-  radius: number,
-  startAngle?: number | null | undefined,
-): Point[][] {
-  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
-  const gons = gcd(numVertices, density);
-  const n = numVertices / gons;
-  const d = density / gons;
-  const gen = (start?: number | null | undefined): [Point[], number] => {
-    const [vs, s] = regularVertices(n, { radius, startAngle: start });
-    const out: Point[] = [];
-    let i = 0;
-    do {
-      out.push(vs[i] ?? ORIGIN);
-      i = (i + d) % n;
-    } while (i !== 0);
-    return [out, s];
-  };
-  const [first, s0] = gen(startAngle);
-  const groups = [first];
-  for (let i = 1; i < gons; i++) groups.push(gen(s0 + ((i / gons) * TAU) / n)[0]);
-  return groups;
-}
 /** The options of RegularPolygram (Manim's keyword arguments). */
 export type RegularPolygramOptions = StyleOptions & {
   density?: number | null | undefined;
@@ -1324,7 +1238,8 @@ export function RegularPolygram(numVertices: number, opts: RegularPolygramOption
   const { density: densityValue = 2, radius: radiusValue = 1, startAngle, ...style } = opts;
   const density = densityValue ?? 2;
   const radius = radiusValue ?? 1;
-  return Polygram(...regularGroups(numVertices, density, radius, startAngle), style);
+  const groups = engine().regularGroups(numVertices, density, radius, startAngle);
+  return Polygram(...groups, style);
 }
 export function RegularPolygon(
   n = 6,
@@ -1369,23 +1284,6 @@ export type RectangleOptions = StyleOptions & {
   /** Horizontal grid lines this far apart. */
   gridYstep?: number | null | undefined;
 };
-function addGrid(m: Mobject, width: number, height: number, o: RectangleOptions): void {
-  const { gridXstep, gridYstep, color } = o;
-  const corner: Point = [-width / 2, height / 2];
-  const lines = VGroup();
-  const style = color == null ? {} : { color };
-  if (gridXstep) {
-    const step = Math.abs(gridXstep);
-    const xs = Array.from({ length: Math.max(0, Math.trunc(width / step) - 1) }, (_, i) => (i + 1) * step);
-    lines.add(VGroup(xs.map((x) => Line(add(corner, [x, 0]), add(corner, [x, -height]), style))));
-  }
-  if (gridYstep) {
-    const step = Math.abs(gridYstep);
-    const ys = Array.from({ length: Math.max(0, Math.trunc(height / step) - 1) }, (_, i) => (i + 1) * step);
-    lines.add(VGroup(ys.map((y) => Line(add(corner, [0, -y]), add(corner, [width, -y]), style))));
-  }
-  if (lines.length > 0) m.add(lines);
-}
 /** A rectangle (Manim `Rectangle`). `color` is the first positional argument, as in Manim:
  * `Rectangle(m.BLUE, { width: 2 })`, or the `color` option. */
 export function Rectangle(
@@ -1397,11 +1295,7 @@ export function Rectangle(
   const w = width ?? 4;
   const h = height ?? 2;
   const m = styled(new PolygramMobject(engine().rectangle(width, height)), style);
-  addGrid(m, w, h, {
-    ...(gridXstep == null ? {} : { gridXstep }),
-    ...(gridYstep == null ? {} : { gridYstep }),
-    ...style,
-  });
+  engine().addGrid(raw(m), w, h, gridXstep, gridYstep, style.color);
   return m;
 }
 /** A rectangle with round corners (Manim `RoundedRectangle`). A list of radii rounds the
@@ -1436,11 +1330,7 @@ export function Square(
   const { sideLength, gridXstep, gridYstep, ...style } = opts;
   const side = sideLength ?? 2;
   const m = styled(new SquareMobject(engine().square(sideLength)), style);
-  addGrid(m, side, side, {
-    ...(gridXstep == null ? {} : { gridXstep }),
-    ...(gridYstep == null ? {} : { gridYstep }),
-    ...style,
-  });
+  engine().addGrid(raw(m), side, side, gridXstep, gridYstep, style.color);
   return m;
 }
 
@@ -1495,22 +1385,8 @@ export function ConvexHull(
 
 /** A margin: one number, or `[x, y]`. */
 export type Buff = number | readonly [number, number];
-function boundsOf(ms: readonly Mobject[]): [Point, Point] {
-  const all = ms.map((m) => m.bounds()).filter((b) => b != null);
-  if (all.length === 0) return [ORIGIN, ORIGIN];
-  return [
-    [Math.min(...all.map((b) => b[0][0])), Math.min(...all.map((b) => b[0][1]))],
-    [Math.max(...all.map((b) => b[1][0])), Math.max(...all.map((b) => b[1][1]))],
-  ];
-}
-/** The control points of a box around `ms`, `buff` out, with round corners of `cornerRadius`. */
-function boxAround(ms: readonly Mobject[], buff: Buff, cornerRadius: number): Point[] {
-  const [bx, by] = typeof buff === "number" ? [buff, buff] : buff;
-  const [lo, hi] = boundsOf(ms);
-  const [w, h] = [hi[0] - lo[0] + 2 * bx, hi[1] - lo[1] + 2 * by];
-  const box = cornerRadius > 0 ? engine().roundedRectangle(w, h, cornerRadius) : engine().rectangle(w, h);
-  box.moveTo(interpolate(lo, hi, 0.5));
-  return box.getPoints();
+function buffPoint(buff: Buff): Point {
+  return typeof buff === "number" ? [buff, buff] : [buff[0], buff[1]];
 }
 
 /** A box around one or more mobjects (Manim `SurroundingRectangle`): `SurroundingRectangle(a, b, opts)`. */
@@ -1524,7 +1400,7 @@ export function SurroundingRectangle(
   const { color, buff, cornerRadius, ...style } = o ?? {};
   const first = ms[0] ?? wrong("SurroundingRectangle", "give at least one Mobject");
   const m = new PolygramMobject(engine().surroundingRectangle(raw(first), color, 0));
-  m.setPoints(boxAround(ms, buff ?? SMALL_BUFF, cornerRadius ?? 0));
+  m.setPoints(engine().boxAround(ms.map(raw), buffPoint(buff ?? SMALL_BUFF), cornerRadius ?? 0));
   return styled(m, style);
 }
 
@@ -1560,7 +1436,7 @@ export function BackgroundRectangle(
   const { color, fillOpacity, buff, cornerRadius, ...style } = o ?? {};
   const first = ms[0] ?? wrong("BackgroundRectangle", "give at least one Mobject");
   const m = new BackgroundRectangleMobject(engine().backgroundRectangle(raw(first), color, fillOpacity, 0));
-  m.setPoints(boxAround(ms, buff ?? 0, cornerRadius ?? 0));
+  m.setPoints(engine().boxAround(ms.map(raw), buffPoint(buff ?? 0), cornerRadius ?? 0));
   m.originalFillOpacity = m.getFillOpacity();
   styled(m, style);
   return m;

@@ -10,8 +10,8 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
     FaceStyle, FontDefaults, Glyph, GridOptions, GuestMobject, GuestTracker, JointType, LoadedFont,
-    Mobject, MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, TextRole, TextSettings,
-    TextSlant,
+    Mobject, MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, StyleOptions, TextRole,
+    TextSettings, TextSlant,
 };
 use crate::point;
 use crate::{AnimationRes, Callback, color, color_or, hex, num, num_or, pt, pts, run, threw};
@@ -59,6 +59,22 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnosti
     style.t2w = t2w;
     style.t2s = o.t2s.into_iter().map(|(k, s)| (k, slant(s))).collect();
     aula_mobject::text::text_styled(&content, size, c, &style).map(wrap).map_err(font_error)
+}
+
+/// The style options of a shape, checked (Manim's `styled` order: color, fill, stroke).
+pub(crate) fn style(o: StyleOptions) -> Result<aula_mobject::shapes::StyleArgs, Diagnostic> {
+    let color_of =
+        |label: &str, c: Option<String>| c.map(|c| color(label, "color", &c)).transpose();
+    let num_of =
+        |label: &str, param: &str, x: Option<f64>| x.map(|x| num(label, param, x)).transpose();
+    Ok(aula_mobject::shapes::StyleArgs {
+        color: color_of("Mobject.setColor", o.color)?,
+        fill_color: color_of("Mobject.setFill", o.fill_color)?,
+        fill_opacity: num_of("Mobject.setFill", "opacity", o.fill_opacity)?,
+        stroke_color: color_of("Mobject.setStroke", o.stroke_color)?,
+        stroke_width: num_of("Mobject.setStroke", "width", o.stroke_width)?,
+        stroke_opacity: num_of("Mobject.setStroke", "opacity", o.stroke_opacity)?,
+    })
 }
 
 /// The diagnostic of a text whose family or weight does not exist.
