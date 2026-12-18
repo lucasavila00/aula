@@ -531,11 +531,7 @@ test("the scene: foreground, replace, clear, top-level mobjects and updaters", a
     seen.cleared = s.getTopLevelMobjects().length;
     expect(() => {
       s.replace(c, d);
-    }).toThrow(
-      expect.objectContaining({
-        diagnostic: expect.objectContaining({ message: "s.replace: the old Mobject is not on the stage" }),
-      }),
-    );
+    }).toThrow("s.replace: the old Mobject is not on the stage");
   });
   expect(seen).toMatchInlineSnapshot(`
     {

@@ -369,7 +369,7 @@ describe("the pool with fake workers", () => {
   test("run in a worker throws task-in-task: a task never waits for another task", () => {
     const pool = createPool(fakeTransport().transport, { ...options, inWorker: true });
     expect(() => pool.run(TASK, 1, {})).toThrow(
-      expect.objectContaining({ diagnostic: expect.objectContaining({ code: "task-in-task" }) }),
+      "a task put the task double of file:///tasks/double.js on the worker pool",
     );
   });
 

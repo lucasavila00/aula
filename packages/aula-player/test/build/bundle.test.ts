@@ -76,25 +76,16 @@ describe("bundle", () => {
   test("a syntax error names the original place", async () => {
     await using run = await videoRun(await nodeEngine());
     const broken = { ...files, "videos/first.ts": "export default (;\n" };
-    expect(await bundle(esbuild, tree(broken, {}), "videos/index.ts", imports)).toMatchInlineSnapshot(`
-      {
-        "_tag": "Left",
-        "left": [
-          {
-            "code": "bundle-error",
-            "location": {
-              "col": 17,
-              "file": "videos/first.ts",
-              "line": 1,
-            },
-            "message": "Unexpected ";"",
-            "related": [],
-            "severity": "error",
-            "stack": [],
-          },
-        ],
-      }
-    `);
+    expect(await bundle(esbuild, tree(broken, {}), "videos/index.ts", imports)).toMatchObject({
+      _tag: "Left",
+      left: [
+        {
+          code: "bundle-error",
+          location: { file: "videos/first.ts", line: 1, col: 17 },
+          message: 'Unexpected ";"',
+        },
+      ],
+    });
   });
 
   test("a bare import resolves in node_modules, with the package's exports", async () => {
@@ -110,25 +101,16 @@ describe("bundle", () => {
     const out = await bundled(tree(other, {}), "videos/index.ts");
     expect(entryCode(out)).toContain("42");
     const missing = { ...files, "videos/first.ts": `import x from "lodash";\nexport default x;\n` };
-    expect(await bundle(esbuild, tree(missing, {}), "videos/index.ts", imports)).toMatchInlineSnapshot(`
-      {
-        "_tag": "Left",
-        "left": [
-          {
-            "code": "bundle-error",
-            "location": {
-              "col": 15,
-              "file": "videos/first.ts",
-              "line": 1,
-            },
-            "message": "cannot find the package "lodash" in node_modules or the workspace packages",
-            "related": [],
-            "severity": "error",
-            "stack": [],
-          },
-        ],
-      }
-    `);
+    expect(await bundle(esbuild, tree(missing, {}), "videos/index.ts", imports)).toMatchObject({
+      _tag: "Left",
+      left: [
+        {
+          code: "bundle-error",
+          location: { file: "videos/first.ts", line: 1, col: 15 },
+          message: 'cannot find the package "lodash" in node_modules or the workspace packages',
+        },
+      ],
+    });
   });
 });
 

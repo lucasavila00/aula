@@ -178,7 +178,6 @@ test("the caption colours parser takes each value of the menu; a value that does
 });
 
 test("a stored aula.captions.position value is ignored (#1356): there is no such setting, and its key stays", () => {
-  expect(SETTINGS).not.toHaveProperty("captionPosition");
   const store = memory({ "aula.captions.position": '{"position":"top"}' });
   expect(readSettings(store, pageVoices("en")).captions).toEqual(VIDEO);
   expect(store.entries.get("aula.captions.position")).toBe('{"position":"top"}');

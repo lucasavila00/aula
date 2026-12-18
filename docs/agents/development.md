@@ -155,7 +155,7 @@ Tests (`packages/web-tests`, Playwright in Chromium, Firefox and WebKit):
 
 ## The mark
 
-`packages/aula-engine/src/mark.svg` is the one source of aula's mark. The build derives every other form. To replace the logo, replace only `mark.svg`. `packages/dev-scripts/test/mark.test.ts` fails on a second copy of its path.
+`packages/aula-engine/src/mark.svg` is the one source of aula's mark. The build derives every other form. To replace the logo, replace only `mark.svg`.
 
 ## Storybook
 

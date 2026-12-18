@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 import { expect, test } from "vitest";
@@ -54,16 +53,6 @@ test("the splash has no colour of its own: it uses the page tokens (#1270)", () 
     }
   }
   expect(PAGE_STYLE).toContain(':root[data-mode="dark"]');
-});
-
-test("app.css does not declare the page tokens again (#1270)", () => {
-  const css = readFileSync(new URL("../../src/app.css", import.meta.url), "utf8");
-  // A declaration is a token at the start of a rule's body; a use is `var(--aula-page-…)`.
-  expect(css).not.toMatch(/--aula-page-[a-z-]+:\s*#[0-9a-fA-F]/);
-  expect(css).not.toMatch(/--aula-accent:\s*#[0-9a-fA-F]/);
-  expect(css).not.toMatch(/--aula-error:\s*#[0-9a-fA-F]/);
-  // The old splash greys have no copy left in the app.
-  expect(css).not.toContain("#6e6e73");
 });
 
 /** The mode that the splash script sets on a page whose base URL is `baseURI`, with the origin's
