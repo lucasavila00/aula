@@ -27,6 +27,7 @@ mod tts;
 mod update;
 
 use std::cell::{Cell, RefCell};
+use std::f64::consts::TAU;
 use std::rc::Rc;
 
 use aula_mobject::{Anim, Color, Mob, P};
@@ -174,6 +175,16 @@ pub(crate) fn num(label: &str, param: &str, x: f64) -> Result<f64, Diagnostic> {
     }
 }
 
+/// A finite number, or the Manim default when the option is absent.
+pub(crate) fn num_or(
+    label: &str,
+    param: &str,
+    x: Option<f64>,
+    default: f64,
+) -> Result<f64, Diagnostic> {
+    Ok(x.map(|x| num(label, param, x)).transpose()?.unwrap_or(default))
+}
+
 /// A point of two finite numbers.
 pub(crate) fn pt(label: &str, param: &str, p: (f64, f64)) -> Result<P, Diagnostic> {
     if p.0.is_finite() && p.1.is_finite() {
@@ -201,6 +212,16 @@ pub(crate) fn color(label: &str, param: &str, s: &str) -> Result<Color, Diagnost
     } else {
         Err(wrong(label, param, "a colour \"#RRGGBB\"", format!("the string {s:?}")))
     }
+}
+
+/// `"#RRGGBB"`, or the Manim default when the option is absent.
+pub(crate) fn color_or(
+    label: &str,
+    param: &str,
+    c: Option<String>,
+    default: Color,
+) -> Result<Color, Diagnostic> {
+    Ok(c.map(|c| color(label, param, &c)).transpose()?.unwrap_or(default))
 }
 
 /// The hex form of a colour, each channel truncated as Manim's `to_hex` does.
@@ -1086,10 +1107,14 @@ impl Guest for Component {
         .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
         Ok(points(aula_mobject::implicit::implicit_function_points(&curves, smooth)))
     }
-    fn label_point(rings: Vec<Vec<(f64, f64)>>, precision: f64) -> Result<(f64, f64), Diagnostic> {
+    fn label_point(
+        rings: Vec<Vec<(f64, f64)>>,
+        precision: Option<f64>,
+    ) -> Result<(f64, f64), Diagnostic> {
         let l = "LabeledPolygram";
         let rings = rings.iter().map(|r| pts(l, "vertices", r)).collect::<Result<Vec<_>, _>>()?;
-        aula_mobject::geometry::label_point(&rings, num(l, "precision", precision)?)
+        let precision = num_or(l, "precision", precision, 0.01)?;
+        aula_mobject::geometry::label_point(&rings, precision)
             .map(point)
             .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))
     }
@@ -1187,65 +1212,78 @@ impl Guest for Component {
     fn point_cloud_dot_points(epsilon: f64, radius: f64) -> Vec<(f64, f64)> {
         points(aula_mobject::effects::point_cloud_dot_points(epsilon, radius))
     }
-    fn rectangle(w: f64, h: f64) -> Result<mobject::Handle, Diagnostic> {
+    fn rectangle(w: Option<f64>, h: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
         let l = "Rectangle";
-        Ok(mobject::wrap(aula_mobject::shapes::rectangle(
-            num(l, "width", w)?,
-            num(l, "height", h)?,
-        )))
+        let w = num_or(l, "width", w, 4.0)?;
+        let h = num_or(l, "height", h, 2.0)?;
+        Ok(mobject::wrap(aula_mobject::shapes::rectangle(w, h)))
     }
-    fn rounded_rectangle(w: f64, h: f64, r: f64) -> Result<mobject::Handle, Diagnostic> {
+    fn rounded_rectangle(
+        w: Option<f64>,
+        h: Option<f64>,
+        r: Option<f64>,
+    ) -> Result<mobject::Handle, Diagnostic> {
         let l = "RoundedRectangle";
-        Ok(mobject::wrap(aula_mobject::shapes::rounded_rectangle(
-            num(l, "width", w)?,
-            num(l, "height", h)?,
-            num(l, "cornerRadius", r)?,
-        )))
+        let w = num_or(l, "width", w, 4.0)?;
+        let h = num_or(l, "height", h, 2.0)?;
+        let r = num_or(l, "cornerRadius", r, 0.5)?;
+        Ok(mobject::wrap(aula_mobject::shapes::rounded_rectangle(w, h, r)))
     }
-    fn square(side: f64) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(aula_mobject::shapes::square(num("Square", "sideLength", side)?)))
+    fn square(side: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Square";
+        let side = num_or(l, "sideLength", side, 2.0)?;
+        Ok(mobject::wrap(aula_mobject::shapes::square(side)))
     }
-    fn arc(r: f64, start: f64, angle: f64, n: u32) -> Result<mobject::Handle, Diagnostic> {
+    fn arc(
+        r: Option<f64>,
+        start: Option<f64>,
+        angle: Option<f64>,
+        n: Option<u32>,
+    ) -> Result<mobject::Handle, Diagnostic> {
         let l = "Arc";
+        let n = n.unwrap_or(aula_mobject::shapes::ARC_COMPONENTS as u32) as usize;
         Ok(mobject::wrap(aula_mobject::shapes::arc(
-            num(l, "radius", r)?,
-            num(l, "startAngle", start)?,
-            num(l, "angle", angle)?,
-            n as usize,
+            num_or(l, "radius", r, 1.0)?,
+            num_or(l, "startAngle", start, 0.0)?,
+            num_or(l, "angle", angle, TAU / 4.0)?,
+            n,
         )))
     }
-    fn circle(r: f64) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(aula_mobject::shapes::circle(num("Circle", "radius", r)?)))
+    fn circle(r: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Circle";
+        let r = num_or(l, "radius", r, 1.0)?;
+        Ok(mobject::wrap(aula_mobject::shapes::circle(r)))
     }
-    fn dot(p: (f64, f64), r: f64, c: String) -> Result<mobject::Handle, Diagnostic> {
+    fn dot(p: (f64, f64), r: Option<f64>, c: String) -> Result<mobject::Handle, Diagnostic> {
         let l = "Dot";
         Ok(mobject::wrap(aula_mobject::shapes::dot(
             pt(l, "point", p)?,
-            num(l, "radius", r)?,
+            num_or(l, "radius", r, 0.08)?,
             color(l, "color", &c)?,
         )))
     }
-    fn ellipse(w: f64, h: f64) -> Result<mobject::Handle, Diagnostic> {
+    fn ellipse(w: Option<f64>, h: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
         let l = "Ellipse";
-        Ok(mobject::wrap(aula_mobject::shapes::ellipse(num(l, "width", w)?, num(l, "height", h)?)))
+        let w = num_or(l, "width", w, 2.0)?;
+        let h = num_or(l, "height", h, 1.0)?;
+        Ok(mobject::wrap(aula_mobject::shapes::ellipse(w, h)))
     }
     fn annular_sector(
-        inner: f64,
-        outer: f64,
-        angle: f64,
-        start: f64,
+        inner: Option<f64>,
+        outer: Option<f64>,
+        angle: Option<f64>,
+        start: Option<f64>,
     ) -> Result<mobject::Handle, Diagnostic> {
         let l = "AnnularSector";
-        Ok(mobject::wrap(aula_mobject::shapes::annular_sector(
-            num(l, "innerRadius", inner)?,
-            num(l, "outerRadius", outer)?,
-            num(l, "angle", angle)?,
-            num(l, "startAngle", start)?,
-        )))
+        let inner = num_or(l, "innerRadius", inner, 1.0)?;
+        let outer = num_or(l, "outerRadius", outer, 2.0)?;
+        let angle = num_or(l, "angle", angle, TAU / 4.0)?;
+        let start = num_or(l, "startAngle", start, 0.0)?;
+        Ok(mobject::wrap(aula_mobject::shapes::annular_sector(inner, outer, angle, start)))
     }
     fn regular_polygon(
         n: u32,
-        radius: f64,
+        radius: Option<f64>,
         start_angle: Option<f64>,
     ) -> Result<mobject::Handle, Diagnostic> {
         let l = "RegularPolygon";
@@ -1253,48 +1291,50 @@ impl Guest for Component {
             return Err(wrong(l, "n", "a whole number >= 3", format!("the number {n}")));
         }
         let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
-        let m = aula_mobject::shapes::regular_polygon(n as usize, num(l, "radius", radius)?, start);
+        let radius = num_or(l, "radius", radius, 1.0)?;
+        let m = aula_mobject::shapes::regular_polygon(n as usize, radius, start);
         Ok(mobject::wrap(m))
     }
-    fn triangle(radius: f64, start_angle: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
+    fn triangle(
+        radius: Option<f64>,
+        start_angle: Option<f64>,
+    ) -> Result<mobject::Handle, Diagnostic> {
         let l = "Triangle";
         let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
-        Ok(mobject::wrap(aula_mobject::shapes::triangle(num(l, "radius", radius)?, start)))
+        let radius = num_or(l, "radius", radius, 1.0)?;
+        Ok(mobject::wrap(aula_mobject::shapes::triangle(radius, start)))
     }
     fn star(
         n: u32,
-        outer: f64,
+        outer: Option<f64>,
         inner: Option<f64>,
-        density: f64,
-        start_angle: f64,
+        density: Option<f64>,
+        start_angle: Option<f64>,
     ) -> Result<mobject::Handle, Diagnostic> {
         let l = "Star";
         if n < 2 {
             return Err(wrong(l, "n", "a whole number >= 2", format!("the number {n}")));
         }
+        let outer = num_or(l, "outerRadius", outer, 1.0)?;
         let inner = inner.map(|r| num(l, "innerRadius", r)).transpose()?;
-        let m = aula_mobject::shapes::star(
-            n as usize,
-            num(l, "outerRadius", outer)?,
-            inner,
-            num(l, "density", density)?,
-            num(l, "startAngle", start_angle)?,
-        )
-        .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
+        let density = num_or(l, "density", density, 2.0)?;
+        let start_angle = num_or(l, "startAngle", start_angle, TAU / 4.0)?;
+        let m = aula_mobject::shapes::star(n as usize, outer, inner, density, start_angle)
+            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
         Ok(mobject::wrap(m))
     }
     fn line(
         start: (f64, f64),
         end: (f64, f64),
-        buff: f64,
-        path_arc: f64,
+        buff: Option<f64>,
+        path_arc: Option<f64>,
     ) -> Result<mobject::Handle, Diagnostic> {
         let l = "Line";
         Ok(mobject::wrap(aula_mobject::shapes::line_with(
             pt(l, "start", start)?,
             pt(l, "end", end)?,
-            num(l, "buff", buff)?,
-            num(l, "pathArc", path_arc)?,
+            num_or(l, "buff", buff, 0.0)?,
+            num_or(l, "pathArc", path_arc, 0.0)?,
         )))
     }
     fn cubic_bezier(
@@ -1371,14 +1411,14 @@ impl Guest for Component {
     }
     fn surrounding_rectangle(
         m: mobject::Borrow<'_>,
-        c: String,
-        buff: f64,
+        c: Option<String>,
+        buff: Option<f64>,
     ) -> Result<mobject::Handle, Diagnostic> {
         let l = "SurroundingRectangle";
         Ok(mobject::wrap(aula_mobject::shapes::surrounding_rectangle(
             &mobject::of(&m),
-            color(l, "color", &c)?,
-            num(l, "buff", buff)?,
+            color_or(l, "color", c, aula_mobject::color::YELLOW)?,
+            num_or(l, "buff", buff, aula_mobject::shapes::SMALL_BUFF)?,
         )))
     }
     fn arc_between_points(

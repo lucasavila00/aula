@@ -496,22 +496,10 @@ export type ArcOptions = TipableOptions & {
 
 /** An arc of `radius` about `arcCenter`, counter-clockwise from `startAngle` by `angle`. */
 export function Arc(opts: ArcOptions = {}): ArcMobject {
-  const {
-    radius: radiusNullish = 1,
-    startAngle: startAngleNullish = 0,
-    angle: angleNullish = TAU / 4,
-    numComponents: numComponentsNullish = 9,
-    arcCenter: arcCenterNullish = ORIGIN,
-    ...rest
-  } = opts;
-  const radius = radiusNullish ?? 1;
-  const startAngle = startAngleNullish ?? 0;
-  const angle = angleNullish ?? TAU / 4;
-  const numComponents = numComponentsNullish ?? 9;
-  const arcCenter = arcCenterNullish ?? ORIGIN;
-  const m = new ArcMobject(engine().arc(radius, startAngle, angle, Math.max(2, Math.round(numComponents))));
-  m.angle = angle;
-  return tipable(m.shift(arcCenter), rest);
+  const { radius, startAngle, angle, numComponents, arcCenter, ...rest } = opts;
+  const m = new ArcMobject(engine().arc(radius, startAngle, angle, Math.max(2, Math.round(numComponents ?? 9))));
+  m.angle = angle ?? TAU / 4;
+  return tipable(m.shift(arcCenter ?? ORIGIN), rest);
 }
 
 /** The options of ArcBetweenPoints (Manim's keyword arguments). */
@@ -596,8 +584,7 @@ function circleThrough(p1: Point, p2: Point, p3: Point, opts: ShapeStyleOptions)
 
 /** A circle of `radius` (Manim `Circle`). */
 export function Circle(opts: ShapeStyleOptions & { radius?: number | null | undefined } = {}): CircleMobject {
-  const { radius: radiusValue = 1, ...style } = opts;
-  const radius = radiusValue ?? 1;
+  const { radius, ...style } = opts;
   return styled(new CircleMobject(engine().circle(radius)), { color: RED, ...style });
 }
 /** The circle through three points (Manim `Circle.from_three_points`). */
@@ -610,8 +597,7 @@ export function Dot(
   point: Point = ORIGIN,
   opts: ShapeStyleOptions & { radius?: number | null | undefined } = {},
 ): CircleMobject {
-  const { radius: radiusValue = 0.08, ...style } = opts;
-  const radius = radiusValue ?? 0.08;
+  const { radius, ...style } = opts;
   return styled(new CircleMobject(engine().dot(point, radius, ink())), style);
 }
 /** A dot with a white ring (Manim `AnnotationDot`). */
@@ -652,9 +638,7 @@ export function LabeledDot(
 export function Ellipse(
   opts: ShapeStyleOptions & { width?: number | null | undefined; height?: number | null | undefined } = {},
 ): CircleMobject {
-  const { width: widthValue = 2, height: heightValue = 1, ...style } = opts;
-  const width = widthValue ?? 2;
-  const height = heightValue ?? 1;
+  const { width, height, ...style } = opts;
   return styled(new CircleMobject(engine().ellipse(width, height)), { color: RED, ...style });
 }
 /** The options of AnnularSector (Manim's keyword arguments). */
@@ -667,22 +651,10 @@ export type AnnularSectorOptions = ShapeStyleOptions & {
 };
 /** A filled ring piece: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
 export function AnnularSector(opts: AnnularSectorOptions = {}): ArcMobject {
-  const {
-    innerRadius: innerRadiusNullish = 1,
-    outerRadius: outerRadiusNullish = 2,
-    angle: angleNullish = TAU / 4,
-    startAngle: startAngleNullish = 0,
-    arcCenter: arcCenterNullish = ORIGIN,
-    ...style
-  } = opts;
-  const innerRadius = innerRadiusNullish ?? 1;
-  const outerRadius = outerRadiusNullish ?? 2;
-  const angle = angleNullish ?? TAU / 4;
-  const startAngle = startAngleNullish ?? 0;
-  const arcCenter = arcCenterNullish ?? ORIGIN;
+  const { innerRadius, outerRadius, angle, startAngle, arcCenter, ...style } = opts;
   const m = new ArcMobject(engine().annularSector(innerRadius, outerRadius, angle, startAngle));
-  m.angle = angle;
-  return styled(m, style).shift(arcCenter);
+  m.angle = angle ?? TAU / 4;
+  return styled(m, style).shift(arcCenter ?? ORIGIN);
 }
 /** A filled circle piece (Manim `Sector`): an AnnularSector with inner radius 0. */
 export function Sector(
@@ -700,20 +672,12 @@ export function Annulus(
     arcCenter?: Point | null | undefined;
   } = {},
 ): CircleMobject {
-  const {
-    innerRadius: innerRadiusValue = 1,
-    outerRadius: outerRadiusValue = 2,
-    arcCenter: arcCenterValue = ORIGIN,
-    ...style
-  } = opts;
-  const innerRadius = innerRadiusValue ?? 1;
-  const outerRadius = outerRadiusValue ?? 2;
-  const arcCenter = arcCenterValue ?? ORIGIN;
-  const m = new CircleMobject(engine().circle(outerRadius));
+  const { innerRadius, outerRadius, arcCenter, ...style } = opts;
+  const m = new CircleMobject(engine().circle(outerRadius ?? 2));
   const inner = new CircleMobject(engine().circle(innerRadius)).getPoints().toReversed();
   m.setPoints([...m.getPoints(), ...inner]);
   styled(m, { fillOpacity: 1, strokeWidth: 0, color: ink() });
-  return styled(m, style).shift(arcCenter);
+  return styled(m, style).shift(arcCenter ?? ORIGIN);
 }
 
 function isList<T>(v: T | readonly T[] | undefined | null): v is readonly T[] {
@@ -814,7 +778,7 @@ export class LineMobject extends TipableVMobjectMobject {
     opts: { buff?: number | null | undefined; pathArc?: number | null | undefined } = {},
   ): this {
     const [s, e] = ends(start, end);
-    const h = engine().line(s, e, opts.buff ?? 0, opts.pathArc ?? 0);
+    const h = engine().line(s, e, opts.buff, opts.pathArc);
     return this.setPoints(h.getPoints());
   }
   /** Bends the line into an arc of `newValue` between its ends (Manim `set_path_arc`). */
@@ -844,9 +808,7 @@ export class LineMobject extends TipableVMobjectMobject {
 /** A line from `start` to `end`, points or mobjects. `buff` leaves a gap at both ends;
  * `pathArc` bends it into an arc of that angle (counter-clockwise for a positive angle). */
 export function Line(start: Point | Mobject = LEFT, end: Point | Mobject = RIGHT, opts: LineOptions = {}): LineMobject {
-  const { buff: buffValue = 0, pathArc: pathArcValue = 0, ...rest } = opts;
-  const buff = buffValue ?? 0;
-  const pathArc = pathArcValue ?? 0;
+  const { buff, pathArc, ...rest } = opts;
   const [s, e] = ends(start, end);
   return tipable(new LineMobject(engine().line(s, e, buff, pathArc)), rest);
 }
@@ -880,21 +842,12 @@ export function DashedLine(
   end: Point | Mobject = RIGHT,
   opts: DashedLineOptions = {},
 ): DashedLineMobject {
-  const {
-    dashLength: dashLengthValue = 0.05,
-    dashedRatio: dashedRatioValue = 0.5,
-    buff: buffValue = 0,
-    pathArc: pathArcValue = 0,
-    ...rest
-  } = opts;
-  const dashLength = dashLengthValue ?? 0.05;
-  const dashedRatio = dashedRatioValue ?? 0.5;
-  const buff = buffValue ?? 0;
-  const pathArc = pathArcValue ?? 0;
+  const { dashLength, dashedRatio, buff, pathArc, ...rest } = opts;
   const [s, e] = ends(start, end);
   const line = engine().line(s, e, buff, pathArc);
   const length = norm(sub(e, s));
-  const n = Math.max(2, Math.ceil((length / dashLength) * dashedRatio));
+  const ratio = dashedRatio ?? 0.5;
+  const n = Math.max(2, Math.ceil((length / (dashLength ?? 0.05)) * ratio));
   const m = new DashedLineMobject(engine().dashed(line, n, dashedRatio, 0, true));
   return tipable(m, rest);
 }
@@ -1002,33 +955,42 @@ function makeArrow<T extends ArrowMobject>(
   double: boolean,
 ): T {
   const {
-    color: colorValue = ink(),
-    strokeWidth: strokeWidthValue = 6,
-    buff: buffValue = MED_SMALL_BUFF,
-    tipLength: tipLengthValue = 0.35,
-    maxTipLengthToLengthRatio: maxTipLengthToLengthRatioValue = 0.25,
-    maxStrokeWidthToLengthRatio: maxStrokeWidthToLengthRatioValue = 5,
-    pathArc: pathArcValue = 0,
+    color: colorValue,
+    strokeWidth: strokeWidthValue,
+    buff: buffValue,
+    tipLength: tipLengthValue,
+    maxTipLengthToLengthRatio: maxTipLengthToLengthRatioValue,
+    maxStrokeWidthToLengthRatio: maxStrokeWidthToLengthRatioValue,
+    pathArc,
     tipShape,
     tipShapeEnd,
     tipShapeStart,
-    tipStyle: tipStyleValue = {},
+    tipStyle: tipStyleValue,
     ...style
   } = o;
-  const color = colorValue ?? ink();
-  const strokeWidth = strokeWidthValue ?? 6;
   const buff = buffValue ?? MED_SMALL_BUFF;
+  const strokeWidth = strokeWidthValue ?? 6;
   const tipLength = tipLengthValue ?? 0.35;
   const maxTipLengthToLengthRatio = maxTipLengthToLengthRatioValue ?? 0.25;
   const maxStrokeWidthToLengthRatio = maxStrokeWidthToLengthRatioValue ?? 5;
-  const pathArc = pathArcValue ?? 0;
   const tipStyle = tipStyleValue ?? {};
   const [s, e] = ends(start, end);
   const endShape = tipShapeEnd ?? tipShape;
-  const plain = pathArc === 0 && endShape == null && tipShapeStart == null && Object.keys(tipStyle).length === 0;
+  const plain =
+    (pathArc == null || pathArc === 0) &&
+    endShape == null &&
+    tipShapeStart == null &&
+    Object.keys(tipStyle).length === 0;
   let m: T;
   if (plain) {
-    const options = { color, strokeWidth, buff, tipLength, maxTipLengthToLengthRatio, maxStrokeWidthToLengthRatio };
+    const options = {
+      color: colorValue,
+      strokeWidth: strokeWidthValue,
+      buff: buffValue,
+      tipLength: tipLengthValue,
+      maxTipLengthToLengthRatio: maxTipLengthToLengthRatioValue,
+      maxStrokeWidthToLengthRatio: maxStrokeWidthToLengthRatioValue,
+    };
     m = make(double ? engine().doubleArrow(s, e, options) : engine().arrow(s, e, options));
     const endTip = child(m, 0, (h) => new ArrowTipMobject(h));
     if (endTip) m.assignTipAttr(endTip, false);
@@ -1036,7 +998,7 @@ function makeArrow<T extends ArrowMobject>(
     if (back) m.assignTipAttr(back, true);
   } else {
     m = make(engine().line(s, e, buff, pathArc));
-    m.setColor(color).setStroke({ width: strokeWidth });
+    m.setColor(colorValue ?? ink()).setStroke({ width: strokeWidth });
   }
   m.tipLength = tipLength;
   m.tipStyle = tipStyle;
@@ -1284,7 +1246,7 @@ export function RegularPolygon(
   opts: ShapeStyleOptions & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
 ): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
-  return styled(new PolygramMobject(engine().regularPolygon(n, radius ?? 1, startAngle)), {
+  return styled(new PolygramMobject(engine().regularPolygon(n, radius, startAngle)), {
     color: BLUE,
     ...style,
   });
@@ -1293,7 +1255,7 @@ export function Triangle(
   opts: ShapeStyleOptions & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
 ): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
-  return styled(new PolygramMobject(engine().triangle(radius ?? 1, startAngle)), {
+  return styled(new PolygramMobject(engine().triangle(radius, startAngle)), {
     color: BLUE,
     ...style,
   });
@@ -1308,14 +1270,8 @@ export type StarOptions = ShapeStyleOptions & {
 /** A star of `n` points (Manim `Star`). Without `innerRadius`, `density` sets it: 2 makes the
  * lines of a pentagram. */
 export function Star(n = 5, opts: StarOptions = {}): PolygramMobject {
-  const {
-    outerRadius: outerRadiusValue = 1,
-    innerRadius,
-    density: densityValue = 2,
-    startAngle: startAngleValue = TAU / 4,
-    ...style
-  } = opts;
-  const star = engine().star(n, outerRadiusValue ?? 1, innerRadius, densityValue ?? 2, startAngleValue ?? TAU / 4);
+  const { outerRadius, innerRadius, density, startAngle, ...style } = opts;
+  const star = engine().star(n, outerRadius, innerRadius, density, startAngle);
   return styled(new PolygramMobject(star), { color: BLUE, ...style });
 }
 
@@ -1335,11 +1291,11 @@ export function Rectangle(
   opts: RectangleOptions = {},
 ): PolygramMobject {
   const o = typeof color === "string" ? { ...opts, color } : { ...color, ...opts };
-  const { width: widthValue = 4, height: heightValue = 2, gridXstep, gridYstep, ...style } = o;
-  const width = widthValue ?? 4;
-  const height = heightValue ?? 2;
+  const { width, height, gridXstep, gridYstep, ...style } = o;
+  const w = width ?? 4;
+  const h = height ?? 2;
   const m = styled(new PolygramMobject(engine().rectangle(width, height)), style);
-  engine().addGrid(raw(m), width, height, gridXstep, gridYstep, style.color);
+  engine().addGrid(raw(m), w, h, gridXstep, gridYstep, style.color);
   return m;
 }
 /** A rectangle with round corners (Manim `RoundedRectangle`). A list of radii rounds the
@@ -1349,9 +1305,7 @@ export function RoundedRectangle(
     cornerRadius?: number | readonly number[] | null | undefined;
   } = {},
 ): PolygramMobject {
-  const { width: widthValue = 4, height: heightValue = 2, cornerRadius: cornerRadiusValue = 0.5, ...style } = opts;
-  const width = widthValue ?? 4;
-  const height = heightValue ?? 2;
+  const { width, height, cornerRadius: cornerRadiusValue, ...style } = opts;
   const cornerRadius = cornerRadiusValue ?? 0.5;
   if (typeof cornerRadius === "number") {
     return styled(new PolygramMobject(engine().roundedRectangle(width, height, cornerRadius)), style);
@@ -1373,10 +1327,10 @@ export class SquareMobject extends PolygramMobject {
 export function Square(
   opts: Omit<RectangleOptions, "width" | "height"> & { sideLength?: number | null | undefined } = {},
 ): SquareMobject {
-  const { sideLength: sideLengthValue = 2, gridXstep, gridYstep, ...style } = opts;
-  const sideLength = sideLengthValue ?? 2;
+  const { sideLength, gridXstep, gridYstep, ...style } = opts;
+  const side = sideLength ?? 2;
   const m = styled(new SquareMobject(engine().square(sideLength)), style);
-  engine().addGrid(raw(m), sideLength, sideLength, gridXstep, gridYstep, style.color);
+  engine().addGrid(raw(m), side, side, gridXstep, gridYstep, style.color);
   return m;
 }
 
@@ -1446,18 +1400,10 @@ export function SurroundingRectangle(
     Mobject,
     ShapeStyleOptions & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined }
   >(args);
-  const {
-    color: colorValue = PURE_YELLOW,
-    buff: buffValue = SMALL_BUFF,
-    cornerRadius: cornerRadiusValue = 0,
-    ...style
-  } = o ?? {};
-  const color = colorValue ?? PURE_YELLOW;
-  const buff = buffValue ?? SMALL_BUFF;
-  const cornerRadius = cornerRadiusValue ?? 0;
+  const { color, buff, cornerRadius, ...style } = o ?? {};
   const first = ms[0] ?? wrong("SurroundingRectangle", "give at least one Mobject");
   const m = new PolygramMobject(engine().surroundingRectangle(raw(first), color, 0));
-  m.setPoints(engine().boxAround(ms.map(raw), buffPoint(buff), cornerRadius));
+  m.setPoints(engine().boxAround(ms.map(raw), buffPoint(buff ?? SMALL_BUFF), cornerRadius ?? 0));
   return styled(m, style);
 }
 
@@ -1493,26 +1439,12 @@ export function BackgroundRectangle(
     Mobject,
     ShapeStyleOptions & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined }
   >(args);
-  const {
-    color: colorValue = BLACK,
-    fillOpacity: fillOpacityValue = 0.75,
-    buff: buffValue = 0,
-    cornerRadius: cornerRadiusValue = 0,
-    strokeWidth: strokeWidthValue = 0,
-    strokeOpacity: strokeOpacityValue = 0,
-    ...style
-  } = o ?? {};
-  const color = colorValue ?? BLACK;
-  const fillOpacity = fillOpacityValue ?? 0.75;
-  const buff = buffValue ?? 0;
-  const cornerRadius = cornerRadiusValue ?? 0;
-  const strokeWidth = strokeWidthValue ?? 0;
-  const strokeOpacity = strokeOpacityValue ?? 0;
+  const { color, fillOpacity, buff, cornerRadius, ...style } = o ?? {};
   const first = ms[0] ?? wrong("BackgroundRectangle", "give at least one Mobject");
   const m = new BackgroundRectangleMobject(engine().backgroundRectangle(raw(first), color, fillOpacity, 0));
-  m.setPoints(engine().boxAround(ms.map(raw), buffPoint(buff), cornerRadius));
-  m.originalFillOpacity = fillOpacity;
-  styled(m, { strokeWidth, strokeOpacity, ...style });
+  m.setPoints(engine().boxAround(ms.map(raw), buffPoint(buff ?? 0), cornerRadius ?? 0));
+  m.originalFillOpacity = m.getFillOpacity();
+  styled(m, style);
   return m;
 }
 
@@ -1653,8 +1585,7 @@ export function LabeledPolygram(
     ShapeStyleOptions & LabelOptions & { label: string | Mobject; precision?: number | null | undefined }
   >(args);
   if (o == null) return wrong("LabeledPolygram", "the options need a label", "LabeledPolygram(vertices, { label })");
-  const { label, precision: precisionValue = 0.01, labelConfig: _l, boxConfig: _b, frameConfig: _f, ...style } = o;
-  const precision = precisionValue ?? 0.01;
+  const { label, precision, labelConfig: _l, boxConfig: _b, frameConfig: _f, ...style } = o;
   const m = Polygram(...groups, style);
   const l = Label(label, labelOptions(o));
   l.moveTo(

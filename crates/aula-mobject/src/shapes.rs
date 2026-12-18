@@ -73,7 +73,13 @@ pub fn image(file: ImageFile) -> Mob {
 }
 
 /// Manim's `Arc` default: 9 anchors, so 8 cubics.
-const ARC_COMPONENTS: usize = 9;
+pub const ARC_COMPONENTS: usize = 9;
+
+/// Manim's `SMALL_BUFF`: the default gap of a `SurroundingRectangle`.
+pub const SMALL_BUFF: f64 = 0.1;
+
+/// Manim's `MED_SMALL_BUFF`: the default gap at the ends of an `Arrow`.
+const MED_SMALL_BUFF: f64 = 0.25;
 
 /// Cubic curves of a circular arc, built as Manim's `Arc` builds them: `num_components`
 /// anchors evenly spaced on the unit circle, handles along the tangents, then scaled by
@@ -287,9 +293,9 @@ pub struct ArrowOpts {
 impl Default for ArrowOpts {
     fn default() -> Self {
         ArrowOpts {
-            color: WHITE,
+            color: crate::color::ink(),
             stroke_width: 6.0,
-            buff: 0.25,
+            buff: MED_SMALL_BUFF,
             tip_length: 0.35,
             max_tip_length_to_length_ratio: 0.25,
             max_stroke_width_to_length_ratio: 5.0,
