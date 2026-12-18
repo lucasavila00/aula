@@ -258,6 +258,8 @@ export default defineConfig({
           "packages/aula-voice/src/node.ts",
           "packages/aula-project/src/pool.ts",
           "packages/aula-project/src/update.ts",
+          "packages/aula-project/src/effects.ts",
+          "packages/aula-player/src/narrator/download.ts",
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",
         ],

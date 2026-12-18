@@ -15,7 +15,7 @@ const engine = await getEngineMemoized({
   runStorage: memoryStorage(),
   assets: {
     ...packagedFiles((url) => readFile(url)),
-    hosted: (file) => Promise.reject(new Error(`no hosted file in this test (${file.name})`)),
+    hosted: (file) => Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
   },
 });
 

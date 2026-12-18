@@ -158,10 +158,10 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       packaged: async (url) => new Uint8Array(await (await fetched(url)).arrayBuffer()),
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
       // The page reads only aula-voice's weight file: a worker asks for the other hosted files.
-      hosted: (file) =>
+      hosted: async (file) =>
         file.sha256 === pageWeights.sha256
-          ? getPageWeightsMemoized()
-          : Promise.reject(new Error(`the page reads no hosted file (${file.name}): a worker asks for it`)),
+          ? { _tag: "Right" as const, right: await getPageWeightsMemoized() }
+          : { _tag: "Left" as const, left: `the page reads no hosted file (${file.name}): a worker asks for it` },
       cache,
     },
     clock: {

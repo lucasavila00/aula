@@ -141,7 +141,7 @@ export type PageAssetsCapability = Capability<
   "assets",
   Omit<Assets, "packaged" | "hosted"> & {
     packaged(url: FileUrl): Promise<Uint8Array<ArrayBuffer>>;
-    hosted(file: PinnedFile): Promise<Uint8Array<ArrayBuffer>>;
+    hosted(file: PinnedFile): Promise<Either<string, Uint8Array<ArrayBuffer>>>;
     cache: AssetStore;
   }
 >;

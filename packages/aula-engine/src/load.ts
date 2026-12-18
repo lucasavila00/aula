@@ -199,7 +199,9 @@ export function getTaggerMemoized(
       g2pFile(capabilities, SPACY[language]),
       g2pFile(capabilities, "symbols.bin"),
     ]);
-    client.engine.loadTagger(language, spacy, weights, labels, symbols);
+    if (weights._tag === "Left") throw new Error(weights.left);
+    if (labels._tag === "Left") throw new Error(labels.left);
+    client.engine.loadTagger(language, spacy, weights.right, labels.right, symbols);
     return client;
   });
 }

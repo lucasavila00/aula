@@ -25,7 +25,7 @@ const capabilities = Capabilities.extend(
     assets: {
       packaged: () => Promise.reject(failed),
       wasm: () => Promise.reject(failed),
-      hosted: () => Promise.reject(failed),
+      hosted: async () => ({ _tag: "Left" as const, left: failed.message }),
     },
     fs: testFs,
   }),

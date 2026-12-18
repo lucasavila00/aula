@@ -25,6 +25,7 @@ import { type AulaJsonBundle, Parsers } from "./parsers.ts";
 import { notALanguage } from "./bundle.ts";
 import { attempt } from "./pool.ts";
 import { isThemeSpecifier } from "./workspace.ts";
+import { read } from "./effects.ts";
 
 /** Resolves a package specifier of a `theme` field (#1444) like an import from `folder` (the
  * folder of `aula.json`): the absolute path of its module, or undefined when it does not
@@ -110,9 +111,9 @@ async function declared(
 ): Promise<DeclaredRoot> {
   const shown = path.relative(root, file) || file;
   const catalog = await getCatalogMemoized(capabilities);
-  const read = await attempt(Promise.resolve().then(() => capabilities.fs.readFileSync(file, "utf8")));
-  if (read._tag === "Left") throw badAULAJson(shown, "cannot be read", catalog);
-  const json = await attempt(Promise.resolve().then(() => JSON.parse(read.right) as unknown));
+  const text = await read(capabilities, file, "utf8");
+  if (text._tag === "Left") throw badAULAJson(shown, "cannot be read", catalog);
+  const json = await attempt(Promise.resolve().then(() => JSON.parse(text.right) as unknown));
   if (json._tag === "Left") throw badAULAJson(shown, "invalid JSON", catalog);
   const parsed = Parsers.AulaJson.safeParse(json.right, { disallowExtraProperties: true });
   if (!parsed.success) throw badAULAJson(shown, printErrors(parsed.errors), catalog);

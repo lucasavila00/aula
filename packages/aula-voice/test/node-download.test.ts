@@ -73,12 +73,12 @@ test("a download that succeeds keeps the file and reports one start", async () =
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   const starts: string[] = [];
   const got = counted(() => Promise.resolve(new Response(BYTES)));
-  expect(await hostedBytes(bagOf(got.fetch, starts), cacheFolder.path, FILE)).toEqual(BYTES);
+  expect(await hostedBytes(bagOf(got.fetch, starts), cacheFolder.path, FILE)).toEqual({ _tag: "Right", right: BYTES });
   expect(got.calls()).toBe(1);
   expect(starts).toEqual(["Downloading pulse-0.wav"]);
   expect(await folderOf(cacheFolder.path)).toEqual(["pulse-0.wav"]);
   // A second ask reads the kept file: no download.
-  expect(await hostedBytes(bagOf(got.fetch, starts), cacheFolder.path, FILE)).toEqual(BYTES);
+  expect(await hostedBytes(bagOf(got.fetch, starts), cacheFolder.path, FILE)).toEqual({ _tag: "Right", right: BYTES });
   expect(got.calls()).toBe(1);
 });
 
@@ -89,9 +89,10 @@ test("a file at its place in the cache is read as it is: no hash and no download
   // Other bytes than the pinned file: only a check of its SHA-256 would see them.
   await fs.writeFile(kept, "other bytes");
   const got = counted(() => Promise.resolve(new Response(BYTES)));
-  expect(await hostedBytes(bagOf(got.fetch, []), cacheFolder.path, FILE)).toEqual(
-    new TextEncoder().encode("other bytes"),
-  );
+  expect(await hostedBytes(bagOf(got.fetch, []), cacheFolder.path, FILE)).toEqual({
+    _tag: "Right",
+    right: new TextEncoder().encode("other bytes"),
+  });
   expect(got.calls()).toBe(0);
 });
 
@@ -158,9 +159,10 @@ for (const { name, answer, reason } of [
   test(`${name} fails at once with the file, its URL and the reason, and keeps nothing`, async () => {
     await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
     const got = counted(answer);
-    await expect(hostedBytes(bagOf(got.fetch, []), cacheFolder.path, FILE)).rejects.toThrow(
-      `cannot download pulse-0.wav from ${URL_OF_FILE}: ${reason}`,
-    );
+    expect(await hostedBytes(bagOf(got.fetch, []), cacheFolder.path, FILE)).toEqual({
+      _tag: "Left",
+      left: `cannot download pulse-0.wav from ${URL_OF_FILE}: ${reason}`,
+    });
     expect(got.calls()).toBe(1);
     expect(existsSync(path.dirname(path.join(cacheFolder.path, FILE.sha256, FILE.name)))).toBe(false);
   });
@@ -169,7 +171,7 @@ for (const { name, answer, reason } of [
 test("a body with an invalid Content-Length is accepted by its SHA-256 (the length is optional in HTTP)", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   const fetch: Http = () => Promise.resolve(new Response(BYTES, { headers: { "Content-Length": "not a number" } }));
-  expect(await hostedBytes(bagOf(fetch, []), cacheFolder.path, FILE)).toEqual(BYTES);
+  expect(await hostedBytes(bagOf(fetch, []), cacheFolder.path, FILE)).toEqual({ _tag: "Right", right: BYTES });
 });
 
 test("two workers that ask for the same file at once both download it, and one whole file is kept", async () => {
@@ -187,8 +189,8 @@ test("two workers that ask for the same file at once both download it, and one w
     hostedBytes(bagOf(fetch, []), cacheFolder.path, FILE),
   ]);
   expect(asked).toHaveLength(2);
-  expect(first).toEqual(BYTES);
-  expect(second).toEqual(BYTES);
+  expect(first).toEqual({ _tag: "Right", right: BYTES });
+  expect(second).toEqual({ _tag: "Right", right: BYTES });
   expect(await folderOf(cacheFolder.path)).toEqual(["pulse-0.wav"]);
   expect(new Uint8Array(await fs.readFile(path.join(cacheFolder.path, FILE.sha256, FILE.name)))).toEqual(BYTES);
 });

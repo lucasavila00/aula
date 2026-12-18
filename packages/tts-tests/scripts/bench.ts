@@ -21,7 +21,10 @@ if (onnxPath == null || weightsPath == null || cuesPath == null) {
 }
 ort.env.wasm.numThreads = 1;
 const engine = await getEngineMemoized({
-  assets: { ...packagedFiles((url) => readFile(url)), hosted: () => Promise.reject(new Error("no hosted file")) },
+  assets: {
+    ...packagedFiles((url) => readFile(url)),
+    hosted: () => Promise.resolve({ _tag: "Left" as const, left: "no hosted file" }),
+  },
   runStorage: memoryStorage(),
 });
 const weights = new Uint8Array(await readFile(weightsPath));

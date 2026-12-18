@@ -74,7 +74,7 @@ const capabilities: Capabilities<WorkerCapability> = Capabilities.create<WorkerC
   fs: nodeFs,
   assets: {
     packaged: (url) => nodeFs.readFile(new URL(url.href)),
-    hosted: (file): Promise<Uint8Array> => hostedBytes(capabilities, cache, file),
+    hosted: (file) => hostedBytes(capabilities, cache, file),
     // The core modules that the main thread compiled.
     wasm: async (url) =>
       data.engine[url.href] ?? fault(`the main thread shares no compiled module ${url.href}`, "report it"),

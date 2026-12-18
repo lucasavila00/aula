@@ -4,8 +4,6 @@
 
 import { createStore, type Store } from "@tanstack/store";
 
-import { attempt } from "aula-project";
-
 import { keepChoice } from "../settings.ts";
 import type { UiStrings } from "aula-site";
 import { Writes } from "../writes.ts";
@@ -59,11 +57,11 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState, strings: UiSt
       case "prepare": {
         const { id } = effect;
         download = new AbortController();
-        void attempt(edge.prepare(effect.voice, download.signal)).then((result) => {
+        void edge.prepare(effect.voice, download.signal).then((result) => {
           ui.send(
             result._tag === "Right"
               ? { type: "prepared", id }
-              : { type: "prepare failed", id, message: result.left.message },
+              : { type: "prepare failed", id, message: result.left },
           );
         });
         return;

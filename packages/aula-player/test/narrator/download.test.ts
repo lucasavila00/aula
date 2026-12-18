@@ -133,7 +133,8 @@ test("a Phonon file downloads, is checked, and reports its progress", async () =
     new Map([["https://host.test/abc/voice.bin", () => new Response(new Uint8Array([1, 2, 3]))]]),
   );
   const got = await files(file, URL_OF);
-  expect([...new Uint8Array(got)]).toEqual([1, 2, 3]);
+  if (got._tag === "Left") throw new Error(got.left);
+  expect([...new Uint8Array(got.right)]).toEqual([1, 2, 3]);
   expect(asked).toEqual(["https://host.test/abc/voice.bin"]);
   expect(progress.at(-1)).toEqual(["voice.bin", 3]);
 });
@@ -141,15 +142,21 @@ test("a Phonon file downloads, is checked, and reports its progress", async () =
 test("a Phonon file that the host does not have: the error names the file's URL and the HTTP status", async () => {
   const file = pinned("voice.bin", [1]);
   const { files } = host(new Map());
-  await expect(files(file, URL_OF)).rejects.toThrow(/^https:\/\/host\.test\/abc\/voice\.bin: HTTP 404$/);
+  expect(await files(file, URL_OF)).toEqual({
+    _tag: "Left",
+    left: "https://host.test/abc/voice.bin: HTTP 404",
+  });
 });
 
 test("a Phonon file with other bytes: the error names the file and its SHA-256", async () => {
   const file = pinned("voice.bin", [1, 2]);
   const { files } = host(new Map([["https://host.test/abc/voice.bin", () => new Response(new Uint8Array([9, 9]))]]));
-  await expect(files(file, URL_OF)).rejects.toThrow(
-    /^voice\.bin: https:\/\/host\.test\/abc\/voice\.bin: the file has the SHA-256 /,
-  );
+  expect(await files(file, URL_OF)).toEqual({
+    _tag: "Left",
+    left: expect.stringMatching(
+      /^voice\.bin: https:\/\/host\.test\/abc\/voice\.bin: the file has the SHA-256 /,
+    ),
+  });
 });
 
 test("a download that fails in the network or in its body rejects with the file's URL and the cause, with no retry (#1530)", async () => {
