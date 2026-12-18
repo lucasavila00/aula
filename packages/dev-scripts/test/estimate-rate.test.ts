@@ -104,7 +104,7 @@ test(
     // The estimate has no margins: it is the sound and the pauses between sentences of each cue.
     expect(Math.abs(estimated / (measured - margins) - 1)).toBeLessThanOrEqual(0.02);
     // The pt-BR rate (`PT_CHARS_PER_SECOND`, #1429) and the es rate
-    // (`ES_CHARS_PER_SECOND`, #1418) are constants of the estimate's branch per language: they
+    // (`ES_CHARS_PER_SECOND`, #1418) are constants of `crates/aula-script/src/narration.rs`: they
     // are pinned in `estimate.test.ts` of @beff/aula-cli, with no model run.
   },
 );

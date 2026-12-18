@@ -98,7 +98,7 @@ The narration is the clock. You do not write times.
 - A chapter has no move before its first `say`.
 - To start a move on a later word, split the `say` at that word.
 - Write about one spoken line for each picture change.
-- `check`, `preview` and `timeline` use a predicted clock; `export` and `web` use the real word times. A finding near a limit can differ.
+- `check`, `preview` and `timeline` use the predicted clock ([Arguments](./cli.md#arguments)).
 
 ## How long a move takes
 

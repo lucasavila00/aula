@@ -14,22 +14,21 @@ A voice id is `<provider>/<voice>`.
 | `phonon/<name>` (25 voices, e.g. `phonon/rebeca`) | [Phonon 40M es](https://huggingface.co/gradium/phonon-40m-es) | es | CC BY-NC 4.0 |
 
 - The voice is a setting of the run, not of the video. `export --voice` or the player's voice setting gives it. Else `theme.narration.narrator` gives it.
-- `check`, `timeline` and `preview` take no `--voice`. They make no audio. They time the narration with the duration predictor of aula-voice (the predicted clock). It is close to the clock of the speech, not exact: a finding near a limit can move.
+- `check`, `timeline` and `preview` take no `--voice`. They make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
 - A voice of another language than the root is the error `voice-language`. `aula check` finds it for the recommended narrator; `aula export --voice` finds it for the voice of the run.
 - A Phonon 40M voice adds the notice `VOICE_NOTICE` (non-commercial) to every frame and to the MP4 metadata. No theme part and no `--notice` removes it.
 - Phonon reads text, not phonemes. It gets the `say` of each reading, else the written word.
-- A sentence has at most 22 spoken words for every voice. A longer one is the error `sentence-too-long`.
 - Phonon gives no word times. aula-voice speaks the same cue, and a time warp maps its word starts to the Phonon sound.
 
 ## Languages
 
 The required `language` of the root's `aula.json` sets the language of every video: `"en"`, `"pt-BR"` or `"es"`. It picks the aula-voice weight file, the G2P and the text of the web app.
 
-| Language | G2P | Estimate (chars/s) |
-| --- | --- | --- |
-| en | misaki (British) | 19.5 |
-| pt-BR | eSpeak NG `pt-br` | 15.7 |
-| es | eSpeak NG `es-419` | 15.6 |
+| Language | G2P |
+| --- | --- |
+| en | misaki (British) |
+| pt-BR | eSpeak NG `pt-br` |
+| es | eSpeak NG `es-419` |
 
 A number counts as its spoken words.
 
@@ -43,22 +42,20 @@ The spoken step writes numbers, amounts, units, dates, symbols and file names as
 
 ## Pauses
 
-aula makes all the silence. Each speech has exactly 150 ms before its first sound and 200 ms after its last sound. The pause between two speeches includes these margins.
+aula makes all the silence.
 
 | Pause | Value |
 | --- | --- |
 | Between sentences | `theme.narration.sentencePauseSeconds` (1.0) |
 | Between paragraphs | `theme.narration.paragraphPauseSeconds` (2.0) |
-| After the title | 1.7 s |
-| After a heading | 1.5 s |
-| End of a chapter | at least 2.0 s |
-| Minimum | 0.35 s |
 
 A pause is longer only when the narration waits for a move.
 
 ## The script
 
 The narration speaks the title, then the heading and the paragraphs of each chapter. A paragraph is its `say` texts joined with one space. aula keeps no narration on disk.
+
+A sentence has at most 22 spoken words, for every voice (`sentence-too-long`).
 
 Write math as words in `say`, and draw the formula with `m.MathTex`. A `say` with LaTeX is an error.
 
