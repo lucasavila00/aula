@@ -399,6 +399,16 @@ fn keyed<T: Copy>(ranges: &[(Vec<(usize, usize)>, T)], at: usize, default: T) ->
         .map_or(default, |(_, v)| *v)
 }
 
+/// The factor of the font's line height from Manim's `line_spacing`: none or -1 is the
+/// font's spacing, 1; another value puts the baselines `(1 + line_spacing) / 1.3` times as
+/// far apart.
+pub fn line_spacing_factor(line_spacing: Option<f64>) -> f64 {
+    match line_spacing {
+        None | Some(-1.0) => 1.0,
+        Some(x) => (1.0 + x) / 1.3,
+    }
+}
+
 /// Text (Manim `Text`) with its family, colour, weight, slant and line spacing options.
 /// Each line is shaped in runs of one weight and slant; the pen goes on across runs. A
 /// family or a weight that does not exist is an error.

@@ -47,8 +47,9 @@ mod bindings {
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
     AnimationBorrow, BooleanOp, CircumscribeFrame, CircumscribeSettings, CodeSettings,
-    FlashSettings, Glyph, GraphLayout, Guest, GuestAnimation, LayoutOptions, MarkedText,
-    Mismatches, Rate, RateName, TextSettings,
+    ExpandDirection, FieldRange, FlashSettings, Glyph, GraphLayout, Guest, GuestAnimation,
+    LayoutOptions, MarkedText, Mismatches, Rate, RateName, StreamLine as StreamLineRecord,
+    TextSettings, TracedPathState,
 };
 
 /// The component.
@@ -392,21 +393,28 @@ fn named(r: RateName) -> aula_mobject::rate::Named {
     }
 }
 
-/// Puts rate function `r` on `a`. A JS function that throws or returns no number counts as
-/// a callback that threw (`run` turns it into an error) and gives `t`.
-fn with_rate(a: Anim, r: Rate) -> Anim {
+/// The engine's rate function of a WIT rate: a built-in one, or JS function `f` through
+/// `call-rate`.
+fn rate_of(r: Rate) -> aula_mobject::rate::Rate {
     match r {
-        Rate::Named(name) => a.rate(named(name)),
+        Rate::Named(name) => aula_mobject::rate::Rate::Named(named(name)),
         Rate::Custom(f) => {
             let cb = Callback(f);
-            a.rate(move |t| {
+            let rate: Rc<dyn Fn(f64) -> f64> = Rc::new(move |t| {
                 bindings::aula::engine::host::call_rate(cb.id(), t).unwrap_or_else(|| {
                     threw();
                     t
                 })
-            })
+            });
+            aula_mobject::rate::Rate::Custom(rate)
         }
     }
+}
+
+/// Puts rate function `r` on `a`. A JS function that throws or returns no number counts as
+/// a callback that threw (`run` turns it into an error) and gives `t`.
+fn with_rate(a: Anim, r: Rate) -> Anim {
+    a.rate(rate_of(r))
 }
 
 impl GuestAnimation for AnimationRes {
@@ -686,7 +694,11 @@ impl Guest for Component {
     fn code(code: String, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::code(code, settings)
     }
-    fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<mobject::Handle, Diagnostic> {
+    fn tex(
+        name: String,
+        parts: Vec<Vec<Glyph>>,
+        c: Option<String>,
+    ) -> Result<mobject::Handle, Diagnostic> {
         mobject::tex(name, parts, c)
     }
     fn v_group(children: Vec<mobject::Borrow<'_>>) -> Result<mobject::Handle, Diagnostic> {
@@ -889,6 +901,51 @@ impl Guest for Component {
         ));
         (point(a), point(b))
     }
+    fn become_partial_points(points_: Vec<(f64, f64)>, a: f64, b: f64) -> Option<Vec<(f64, f64)>> {
+        aula_mobject::anim::become_partial_points(&raw_points(&points_), a, b).map(points)
+    }
+    fn path_along_circles(
+        starts: Vec<(f64, f64)>,
+        ends: Vec<(f64, f64)>,
+        alpha: f64,
+        arc: f64,
+        center: (f64, f64),
+    ) -> Vec<(f64, f64)> {
+        points(aula_mobject::anim::path_along_circles(
+            &raw_points(&starts),
+            &raw_points(&ends),
+            alpha,
+            arc,
+            [center.0, center.1],
+        ))
+    }
+    fn spiral_path(
+        starts: Vec<(f64, f64)>,
+        ends: Vec<(f64, f64)>,
+        alpha: f64,
+        angle: f64,
+    ) -> Vec<(f64, f64)> {
+        points(aula_mobject::anim::spiral_path(
+            &raw_points(&starts),
+            &raw_points(&ends),
+            alpha,
+            angle,
+        ))
+    }
+    fn apply_matrix_point(
+        p: (f64, f64),
+        matrix: (f64, f64, f64, f64),
+        about: (f64, f64),
+    ) -> (f64, f64) {
+        point(aula_mobject::anim::apply_matrix_point(
+            [p.0, p.1],
+            [matrix.0, matrix.1, matrix.2, matrix.3],
+            [about.0, about.1],
+        ))
+    }
+    fn shape_key(m: mobject::Borrow<'_>) -> String {
+        aula_mobject::anim::shape_key(&mobject::of(&m))
+    }
     fn svg_path(d: String) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
         let subpaths = aula_mobject::svg::svg_points(&d).map_err(|e| {
             crate::convert::err_code(
@@ -1033,9 +1090,16 @@ impl Guest for Component {
         let c = [num(l, "r", c.0)?, num(l, "g", c.1)?, num(l, "b", c.2)?, num(l, "alpha", c.3)?];
         Ok(aula_mobject::color::hex_of(c, with_alpha))
     }
-    fn color_mix(a: String, b: String, alpha: f64) -> Result<String, Diagnostic> {
+    fn color_mix(a: Option<String>, b: Option<String>, alpha: f64) -> Result<String, Diagnostic> {
         let l = "interpolateColor";
-        let (a, b) = (parsed(l, &a)?, parsed(l, &b)?);
+        let a = match a {
+            Some(a) => parsed(l, &a)?,
+            None => aula_mobject::color::WHITE,
+        };
+        let b = match b {
+            Some(b) => parsed(l, &b)?,
+            None => aula_mobject::color::BLACK,
+        };
         Ok(a.lerp(b, num(l, "alpha", alpha)?).to_hex())
     }
     fn color_gradient(colors: Vec<String>, n: u32) -> Result<Vec<String>, Diagnostic> {
@@ -1073,6 +1137,15 @@ impl Guest for Component {
         let l = "PMobject";
         let side = num(l, "strokeWidth", side)?;
         Ok(mobject::wrap(aula_mobject::shapes::point_squares(&pts(l, "points", &points)?, side)))
+    }
+    fn square_centres(points_: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+        points(aula_mobject::effects::square_centres(&raw_points(&points_)))
+    }
+    fn arange(start: f64, stop: f64, step: f64) -> Vec<f64> {
+        aula_mobject::effects::arange(start, stop, step)
+    }
+    fn point_cloud_dot_points(epsilon: f64, radius: f64) -> Vec<(f64, f64)> {
+        points(aula_mobject::effects::point_cloud_dot_points(epsilon, radius))
     }
     fn rectangle(w: Option<f64>, h: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
         let l = "Rectangle";
@@ -1215,20 +1288,18 @@ impl Guest for Component {
     }
     fn dashed(
         m: mobject::Borrow<'_>,
-        n: u32,
+        n: Option<u32>,
         ratio: Option<f64>,
-        offset: f64,
-        equal_lengths: bool,
+        offset: Option<f64>,
+        equal_lengths: Option<bool>,
     ) -> Result<mobject::Handle, Diagnostic> {
         let l = "DashedVMobject";
-        let ratio = num_or(l, "dashedRatio", ratio, 0.5)?;
-        let offset = num(l, "dashOffset", offset)?;
         Ok(mobject::wrap(aula_mobject::shapes::dashed_pattern(
             &mobject::of(&m),
-            n as usize,
-            ratio,
-            offset,
-            equal_lengths,
+            n.unwrap_or(15) as usize,
+            num(l, "dashedRatio", ratio.unwrap_or(0.5))?,
+            num(l, "dashOffset", offset.unwrap_or(0.0))?,
+            equal_lengths.unwrap_or(true),
         )))
     }
     fn arrow(
@@ -1262,11 +1333,15 @@ impl Guest for Component {
         buff: Option<f64>,
     ) -> Result<mobject::Handle, Diagnostic> {
         let l = "BackgroundRectangle";
+        let c = match c {
+            Some(c) => color(l, "color", &c)?,
+            None => aula_mobject::color::BLACK,
+        };
         Ok(mobject::wrap(aula_mobject::shapes::background_rectangle(
             &mobject::of(&m),
-            color_or(l, "color", c, aula_mobject::color::BLACK)?,
-            num_or(l, "fillOpacity", opacity, 0.75)?,
-            num_or(l, "buff", buff, 0.0)?,
+            c,
+            num(l, "fillOpacity", opacity.unwrap_or(0.75))?,
+            num(l, "buff", buff.unwrap_or(0.0))?,
         )))
     }
     fn surrounding_rectangle(
@@ -1485,13 +1560,13 @@ impl Guest for Component {
     fn brace(
         m: mobject::Borrow<'_>,
         direction: (f64, f64),
-        buff: f64,
-        sharpness: f64,
+        buff: Option<f64>,
+        sharpness: Option<f64>,
     ) -> Result<bindings::exports::aula::engine::engine::BraceShape, Diagnostic> {
         let l = "Brace";
         let direction = pt(l, "direction", direction)?;
-        let buff = num(l, "buff", buff)?;
-        let sharpness = num(l, "sharpness", sharpness)?;
+        let buff = num(l, "buff", buff.unwrap_or(0.2))?;
+        let sharpness = num(l, "sharpness", sharpness.unwrap_or(2.0))?;
         let (m, tip) = aula_mobject::shapes::brace(&mobject::of(&m), direction, buff, sharpness)
             .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
         Ok(bindings::exports::aula::engine::engine::BraceShape {
@@ -1502,13 +1577,13 @@ impl Guest for Component {
     fn arc_brace(
         arc: Option<mobject::Borrow<'_>>,
         direction: (f64, f64),
-        buff: f64,
-        sharpness: f64,
+        buff: Option<f64>,
+        sharpness: Option<f64>,
     ) -> Result<bindings::exports::aula::engine::engine::BraceShape, Diagnostic> {
         let l = "ArcBrace";
         let direction = pt(l, "direction", direction)?;
-        let buff = num(l, "buff", buff)?;
-        let sharpness = num(l, "sharpness", sharpness)?;
+        let buff = num(l, "buff", buff.unwrap_or(0.2))?;
+        let sharpness = num(l, "sharpness", sharpness.unwrap_or(2.0))?;
         let arc_mobject = match &arc {
             Some(b) => {
                 let m = mobject::of(b);
@@ -1588,10 +1663,11 @@ impl Guest for Component {
         target: mobject::Borrow<'_>,
         source_keys: Vec<String>,
         target_keys: Vec<String>,
-        key_map: Vec<(String, String)>,
+        key_map: Option<Vec<(String, String)>>,
         mismatches: Mismatches,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let (s, t) = (mobject::of(&source), mobject::of(&target));
+        let key_map = key_map.unwrap_or_default();
         for (param, m, keys) in [("source", &s, &source_keys), ("target", &t, &target_keys)] {
             let n = m.children().len();
             if keys.len() != n {
@@ -1628,9 +1704,10 @@ impl Guest for Component {
     fn fade_transform(
         a: mobject::Borrow<'_>,
         b: mobject::Borrow<'_>,
-        stretch: bool,
-        dim: u32,
+        stretch: Option<bool>,
+        dim: Option<u32>,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let (stretch, dim) = (stretch.unwrap_or(true), dim.unwrap_or(1));
         if dim > 1 {
             return Err(wrong(
                 "FadeTransform",
@@ -1649,9 +1726,10 @@ impl Guest for Component {
     fn fade_transform_pieces(
         a: mobject::Borrow<'_>,
         b: mobject::Borrow<'_>,
-        stretch: bool,
-        dim: u32,
+        stretch: Option<bool>,
+        dim: Option<u32>,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let (stretch, dim) = (stretch.unwrap_or(true), dim.unwrap_or(1));
         if dim > 1 {
             return Err(wrong(
                 "FadeTransformPieces",
@@ -1670,25 +1748,40 @@ impl Guest for Component {
     fn create(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(aula_mobject::anim::create(&mobject::of(&m)))
     }
-    fn uncreate(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_mobject::anim::uncreate(&mobject::of(&m)))
+    fn uncreate(
+        m: mobject::Borrow<'_>,
+        reverse_rate_function: Option<bool>,
+    ) -> mobject::AnimHandle {
+        let m = mobject::of(&m);
+        let a = if reverse_rate_function.unwrap_or(true) {
+            aula_mobject::anim::uncreate(&m)
+        } else {
+            aula_mobject::anim::create(&m)
+        };
+        AnimationRes::handle(a)
     }
-    fn write(m: mobject::Borrow<'_>, reverse: bool) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_mobject::effects::write(&mobject::of(&m), reverse))
+    fn write(m: mobject::Borrow<'_>, reverse: Option<bool>) -> mobject::AnimHandle {
+        AnimationRes::handle(aula_mobject::effects::write(
+            &mobject::of(&m),
+            reverse.unwrap_or(false),
+        ))
     }
-    fn unwrite(m: mobject::Borrow<'_>, reverse: bool) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_mobject::effects::unwrite(&mobject::of(&m), reverse))
+    fn unwrite(m: mobject::Borrow<'_>, reverse: Option<bool>) -> mobject::AnimHandle {
+        AnimationRes::handle(aula_mobject::effects::unwrite(
+            &mobject::of(&m),
+            reverse.unwrap_or(true),
+        ))
     }
     fn transform_matching_shapes(
         source: mobject::Borrow<'_>,
         target: mobject::Borrow<'_>,
-        key_map: Vec<(String, String)>,
+        key_map: Option<Vec<(String, String)>>,
         mismatches: Mismatches,
     ) -> mobject::AnimHandle {
         AnimationRes::handle(aula_mobject::anim::transform_matching_shapes(
             &mobject::of(&source),
             &mobject::of(&target),
-            &key_map,
+            &key_map.unwrap_or_default(),
             mismatches_of(mismatches),
         ))
     }
@@ -1745,11 +1838,15 @@ impl Guest for Component {
     }
     fn indicate(
         m: mobject::Borrow<'_>,
-        scale_factor: f64,
-        c: String,
+        scale_factor: Option<f64>,
+        c: Option<String>,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let l = "Indicate";
-        let (k, c) = (num(l, "scaleFactor", scale_factor)?, color(l, "color", &c)?);
+        let k = num(l, "scaleFactor", scale_factor.unwrap_or(1.2))?;
+        let c = match c {
+            Some(c) => color(l, "color", &c)?,
+            None => aula_mobject::color::YELLOW,
+        };
         Ok(AnimationRes::handle(aula_mobject::anim::indicate(&mobject::of(&m), k, c)))
     }
     fn circumscribe(
@@ -1763,25 +1860,32 @@ impl Guest for Component {
                 CircumscribeFrame::Rectangle => Frame::Rectangle,
                 CircumscribeFrame::Circle => Frame::Circle,
             },
-            fade_in: o.fade_in,
-            fade_out: o.fade_out,
-            time_width: num(l, "timeWidth", o.time_width)?,
-            buff: num(l, "buff", o.buff)?,
-            color: color(l, "color", &o.color)?,
-            stroke_width: num(l, "strokeWidth", o.stroke_width)?,
+            fade_in: o.fade_in.unwrap_or(false),
+            fade_out: o.fade_out.unwrap_or(false),
+            time_width: num(l, "timeWidth", o.time_width.unwrap_or(0.3))?,
+            buff: num(l, "buff", o.buff.unwrap_or(0.1))?,
+            color: match o.color {
+                Some(c) => color(l, "color", &c)?,
+                None => aula_mobject::color::YELLOW,
+            },
+            stroke_width: num(l, "strokeWidth", o.stroke_width.unwrap_or(4.0))?,
         };
         Ok(AnimationRes::handle(aula_mobject::effects::circumscribe(&mobject::of(&m), o)))
     }
     fn flash(p: (f64, f64), o: FlashSettings) -> Result<mobject::AnimHandle, Diagnostic> {
         let l = "Flash";
+        let c = match o.color {
+            Some(c) => color(l, "color", &c)?,
+            None => aula_mobject::color::YELLOW,
+        };
         Ok(AnimationRes::handle(aula_mobject::effects::flash(
             pt(l, "point", p)?,
-            num(l, "lineLength", o.line_length)?,
-            o.num_lines as usize,
-            num(l, "flashRadius", o.flash_radius)?,
-            num(l, "lineStrokeWidth", o.line_stroke_width)?,
-            color(l, "color", &o.color)?,
-            num(l, "timeWidth", o.time_width)?,
+            num(l, "lineLength", o.line_length.unwrap_or(0.2))?,
+            o.num_lines.unwrap_or(12) as usize,
+            num(l, "flashRadius", o.flash_radius.unwrap_or(0.1))?,
+            num(l, "lineStrokeWidth", o.line_stroke_width.unwrap_or(3.0))?,
+            c,
+            num(l, "timeWidth", o.time_width.unwrap_or(1.0))?,
         )))
     }
     fn rotate(
@@ -1820,9 +1924,9 @@ impl Guest for Component {
     }
     fn lagged_start(
         anims: Vec<AnimationBorrow<'_>>,
-        lag: f64,
+        lag: Option<f64>,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
-        let lag = num("LaggedStart", "lagRatio", lag)?;
+        let lag = num("LaggedStart", "lagRatio", lag.unwrap_or(0.05))?;
         Ok(AnimationRes::handle(aula_mobject::anim::lagged_start(
             nested("LaggedStart", &anims)?,
             lag,
@@ -1833,6 +1937,257 @@ impl Guest for Component {
     }
     fn wait() -> mobject::AnimHandle {
         AnimationRes::handle(aula_mobject::anim::wait())
+    }
+    fn spiral_in(
+        shapes: mobject::Borrow<'_>,
+        scale_factor: f64,
+        fade_in_fraction: f64,
+    ) -> mobject::AnimHandle {
+        AnimationRes::handle(aula_mobject::anim::spiral_in(
+            &mobject::of(&shapes),
+            scale_factor,
+            fade_in_fraction,
+        ))
+    }
+    fn apply_wave(
+        m: mobject::Borrow<'_>,
+        direction: (f64, f64),
+        amplitude: f64,
+        wave_func: Rate,
+        time_width: f64,
+        ripples: f64,
+    ) -> mobject::AnimHandle {
+        AnimationRes::handle(aula_mobject::anim::apply_wave(
+            &mobject::of(&m),
+            [direction.0, direction.1],
+            amplitude,
+            rate_of(wave_func),
+            time_width,
+            ripples,
+        ))
+    }
+    fn homotopy_point(p: (f64, f64), about: (f64, f64), f: u32) -> Result<(f64, f64), Diagnostic> {
+        let cb = Callback(f);
+        run(|| {
+            Ok(point(aula_mobject::motion::homotopy_point(
+                [p.0, p.1],
+                [about.0, about.1],
+                |relative| match bindings::aula::engine::host::call_point(cb.id(), point(relative))
+                {
+                    Some((x, y)) => [x, y],
+                    None => {
+                        threw();
+                        relative
+                    }
+                },
+            )))
+        })
+    }
+    fn phase_flow_dt(virtual_time: f64, t: f64, last: f64) -> f64 {
+        aula_mobject::motion::phase_flow_dt(virtual_time, t, last)
+    }
+    fn phase_flow_point(p: (f64, f64), v: (f64, f64), dt: f64) -> (f64, f64) {
+        point(aula_mobject::motion::phase_flow_point([p.0, p.1], [v.0, v.1], dt))
+    }
+    fn banner_expand(
+        banner: mobject::Borrow<'_>,
+        m: mobject::Borrow<'_>,
+        anim: mobject::Borrow<'_>,
+        shapes: mobject::Borrow<'_>,
+        square: mobject::Borrow<'_>,
+        scale_factor: f64,
+        run_time: f64,
+        direction: ExpandDirection,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        use aula_mobject::effects::ExpandDirection as BannerDirection;
+        let run_time =
+            chapter::seconds("Animation", "runTime", run_time, 0.0, "a number of seconds >= 0")?;
+        let direction = match direction {
+            ExpandDirection::Left => BannerDirection::Left,
+            ExpandDirection::Right => BannerDirection::Right,
+            ExpandDirection::Center => BannerDirection::Center,
+        };
+        Ok(AnimationRes::handle(aula_mobject::effects::banner_expand(
+            &mobject::of(&banner),
+            &mobject::of(&m),
+            &mobject::of(&anim),
+            &mobject::of(&shapes),
+            &mobject::of(&square),
+            scale_factor,
+            run_time,
+            direction,
+        )))
+    }
+    fn banner_spiral_in(
+        shapes: mobject::Borrow<'_>,
+        run_time: f64,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let run_time =
+            chapter::seconds("Animation", "runTime", run_time, 0.0, "a number of seconds >= 0")?;
+        Ok(AnimationRes::handle(aula_mobject::effects::banner_spiral_in(
+            &mobject::of(&shapes),
+            run_time,
+        )))
+    }
+    fn animated_boundary_alpha(total_time: f64, cycle_rate: f64) -> f64 {
+        aula_mobject::effects::animated_boundary_alpha(total_time, cycle_rate)
+    }
+    fn animated_boundary_update(
+        total_time: f64,
+        cycle_rate: f64,
+        dt: f64,
+        back_and_forth: bool,
+        colors: Vec<String>,
+        max_stroke_width: f64,
+        draw: f64,
+        fade: f64,
+        growing: mobject::Borrow<'_>,
+        fading: mobject::Borrow<'_>,
+        vmobject: mobject::Borrow<'_>,
+    ) -> Result<f64, Diagnostic> {
+        let l = "AnimatedBoundary";
+        let colors = colors
+            .iter()
+            .enumerate()
+            .map(|(i, c)| color(l, &format!("colors[{i}]"), c))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(aula_mobject::effects::animated_boundary_update(
+            total_time,
+            cycle_rate,
+            dt,
+            back_and_forth,
+            &colors,
+            max_stroke_width,
+            draw,
+            fade,
+            &mobject::of(&growing),
+            &mobject::of(&fading),
+            &mobject::of(&vmobject),
+        ))
+    }
+    fn traced_path_update(
+        points_: Vec<(f64, f64)>,
+        p: (f64, f64),
+        dissipating_time: Option<f64>,
+        time: Option<f64>,
+        dt: f64,
+    ) -> TracedPathState {
+        let (points, time) = aula_mobject::effects::traced_path_update(
+            &raw_points(&points_),
+            [p.0, p.1],
+            dissipating_time,
+            time,
+            dt,
+        );
+        TracedPathState { points: points.into_iter().map(point).collect(), time }
+    }
+    fn field_ranges(x: Option<FieldRange>, y: Option<FieldRange>) -> (Vec<f64>, Vec<f64>) {
+        let range = |r: Option<FieldRange>| r.map(|r| (r.lo, r.hi, r.step));
+        aula_mobject::motion::field_ranges(range(x), range(y))
+    }
+    fn vector_field_color(
+        value: f64,
+        min: f64,
+        max: f64,
+        colors: Vec<String>,
+    ) -> Result<String, Diagnostic> {
+        let l = "VectorField";
+        let colors = colors
+            .iter()
+            .enumerate()
+            .map(|(i, c)| color(l, &format!("colors[{i}]"), c))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(hex(aula_mobject::motion::vector_field_color(value, min, max, &colors)))
+    }
+    fn vectorized_rgba_gradient(
+        values: Vec<f64>,
+        start: f64,
+        end: f64,
+        colors: Vec<String>,
+        opacity: f64,
+    ) -> Result<Vec<(f64, f64, f64, f64)>, Diagnostic> {
+        let l = "VectorField";
+        let colors = colors
+            .iter()
+            .enumerate()
+            .map(|(i, c)| color(l, &format!("colors[{i}]"), c))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(aula_mobject::motion::vectorized_rgba_gradient(&values, start, end, &colors, opacity)
+            .into_iter()
+            .map(|[r, g, b, a]| (r, g, b, a))
+            .collect())
+    }
+    fn stream_lines_lag(lag_ratio: Option<f64>, time: f64, count: f64) -> f64 {
+        aula_mobject::motion::stream_lines_lag(lag_ratio, time, count)
+    }
+    fn stream_lines_order(count: u32, randoms: Vec<f64>) -> Vec<u32> {
+        aula_mobject::motion::stream_lines_order(count as usize, &randoms)
+    }
+    fn stream_line_start_time(random: f64, virtual_time: f64, warm_up: bool) -> f64 {
+        aula_mobject::motion::stream_line_start_time(random, virtual_time, warm_up)
+    }
+    fn stream_lines_flow_ratio(time: f64, duration: f64, flow_speed: f64) -> f64 {
+        aula_mobject::motion::stream_lines_flow_ratio(time, duration, flow_speed)
+    }
+    fn passing_flash_bounds(alpha: f64, time_width: f64) -> (f64, f64) {
+        let (lo, hi) = aula_mobject::motion::passing_flash_bounds(alpha, time_width);
+        (lo, hi)
+    }
+    fn stream_lines_advance(time: f64, dt: f64, flow_speed: f64, virtual_time: f64) -> f64 {
+        aula_mobject::motion::stream_lines_advance(time, dt, flow_speed, virtual_time)
+    }
+    fn stream_lines_end_settings(virtual_time: f64, flow_speed: f64, time_width: f64) -> f64 {
+        aula_mobject::motion::stream_lines_end_settings(virtual_time, flow_speed, time_width)
+    }
+    fn stream_lines_end_times(t0: f64, virtual_time: f64, flow_speed: f64) -> (f64, f64) {
+        aula_mobject::motion::stream_lines_end_times(t0, virtual_time, flow_speed)
+    }
+    fn stream_lines_end_time(t0: f64, alpha: f64, virtual_time: f64) -> f64 {
+        aula_mobject::motion::stream_lines_end_time(t0, alpha, virtual_time)
+    }
+    fn stream_lines_end_ratio(time: f64, duration: f64, flow_speed: f64) -> f64 {
+        aula_mobject::motion::stream_lines_end_ratio(time, duration, flow_speed)
+    }
+    fn stream_lines(
+        field_func: u32,
+        x_range: Option<FieldRange>,
+        y_range: Option<FieldRange>,
+        noise_factor: Option<f64>,
+        n_repeats: f64,
+        dt: f64,
+        virtual_time: f64,
+        max_anchors_per_line: f64,
+        padding: f64,
+    ) -> Result<Vec<StreamLineRecord>, Diagnostic> {
+        let cb = Callback(field_func);
+        let range = |r: Option<FieldRange>| r.map(|r| (r.lo, r.hi, r.step));
+        run(|| {
+            let lines = aula_mobject::motion::stream_lines(
+                |p| match bindings::aula::engine::host::call_point(cb.id(), point(p)) {
+                    Some((x, y)) => [x, y],
+                    None => {
+                        threw();
+                        [0.0, 0.0]
+                    }
+                },
+                range(x_range),
+                range(y_range),
+                noise_factor,
+                n_repeats,
+                dt,
+                virtual_time,
+                max_anchors_per_line,
+                padding,
+            );
+            Ok(lines
+                .into_iter()
+                .map(|l| StreamLineRecord {
+                    anchors: l.anchors.into_iter().map(point).collect(),
+                    middle: point(l.middle),
+                    duration: l.duration,
+                })
+                .collect())
+        })
     }
 
     fn constants() -> bindings::exports::aula::engine::engine::EngineConstants {

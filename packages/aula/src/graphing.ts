@@ -6,7 +6,7 @@ import { engine } from "./run-engine.ts";
 import {
   type DecimalNumberMobject,
   type DecimalNumberOptions,
-  type StyleOptions,
+  type ShapeStyleOptions,
   BLACK,
   DL,
   DOWN,
@@ -482,25 +482,27 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
   const handle = engine().numberLine({
     xRange,
     ...(opts.length == null ? {} : { length: opts.length }),
-    unitSize: opts.unitSize ?? 1,
-    includeTicks: opts.includeTicks ?? true,
-    tickSize: settings.tickSize,
-    numbersWithElongatedTicks: Float64Array.from(settings.numbersWithElongatedTicks),
-    longerTickMultiple: settings.longerTickMultiple,
-    excludeOriginTick: settings.excludeOriginTick,
-    rotation: opts.rotation ?? 0,
-    strokeWidth: opts.strokeWidth ?? 2,
-    color: opts.color ?? ink(),
-    includeTip: settings.includeTip,
-    tipWidth: opts.tipWidth ?? 0.35,
-    tipHeight: opts.tipHeight ?? 0.35,
+    unitSize: opts.unitSize,
+    includeTicks: opts.includeTicks,
+    tickSize: opts.tickSize,
+    ...(opts.numbersWithElongatedTicks == null
+      ? {}
+      : { numbersWithElongatedTicks: Float64Array.from(opts.numbersWithElongatedTicks) }),
+    longerTickMultiple: opts.longerTickMultiple,
+    excludeOriginTick: opts.excludeOriginTick,
+    rotation: opts.rotation,
+    strokeWidth: opts.strokeWidth,
+    color: opts.color,
+    includeTip: opts.includeTip,
+    tipWidth: opts.tipWidth,
+    tipHeight: opts.tipHeight,
     includeNumbers: includeNumbers && plain,
-    fontSize: settings.fontSize,
+    fontSize: opts.fontSize,
     numberFace: faceStyle("NumberLine", numberConfig, "body"),
-    labelDirection: settings.labelDirection,
-    lineToNumberBuff: settings.lineToNumberBuff,
+    labelDirection: opts.labelDirection,
+    lineToNumberBuff: opts.lineToNumberBuff,
     numDecimalPlaces: places,
-    numbersToExclude: Float64Array.from(settings.numbersToExclude),
+    ...(opts.numbersToExclude == null ? {} : { numbersToExclude: Float64Array.from(opts.numbersToExclude) }),
     ...(opts.numbersToInclude == null ? {} : { numbersToInclude: Float64Array.from(opts.numbersToInclude) }),
   });
   const line = new NumberLineMobject(handle, settings);
@@ -742,8 +744,8 @@ export abstract class CoordinateSystem extends Mobject {
     index: number,
     point: Point,
     opts: {
-      lineFunc?: ((start: Point, end: Point, style: StyleOptions) => Mobject) | null | undefined;
-      lineConfig?: StyleOptions | null | undefined;
+      lineFunc?: ((start: Point, end: Point, style: ShapeStyleOptions) => Mobject) | null | undefined;
+      lineConfig?: ShapeStyleOptions | null | undefined;
       color?: Color | null | undefined;
       strokeWidth?: number | null | undefined;
     } = {},
@@ -780,7 +782,7 @@ export abstract class CoordinateSystem extends Mobject {
    * of `xRange` (or every `xRange[2]` with a step). */
   plot(
     fn: (x: number) => number,
-    opts: StyleOptions & {
+    opts: ShapeStyleOptions & {
       xRange?: Range | null | undefined;
       useVectorized?: boolean | null | undefined;
       /** Colours along the graph by value: a list of colours spread over the range of the axis
@@ -845,7 +847,7 @@ export abstract class CoordinateSystem extends Mobject {
    * squares on the values of `func` on a grid of about `maxQuads` cells. */
   plotImplicitCurve(
     func: (x: number, y: number) => number,
-    opts: StyleOptions & { minDepth?: number | null | undefined; maxQuads?: number | null | undefined } = {},
+    opts: ShapeStyleOptions & { minDepth?: number | null | undefined; maxQuads?: number | null | undefined } = {},
   ): Mobject {
     const { minDepth: minDepthValue = 5, maxQuads: maxQuadsValue = 1500, ...style } = opts;
     const minDepth = minDepthValue ?? 5;
@@ -870,7 +872,7 @@ export abstract class CoordinateSystem extends Mobject {
   /** The curve of `function(t)` = `[x, y]` in coordinates (Manim `plot_parametric_curve`). */
   plotParametricCurve(
     fn: (t: number) => readonly [number, number],
-    opts: StyleOptions & { tRange?: Range | null | undefined; useVectorized?: boolean | null | undefined } = {},
+    opts: ShapeStyleOptions & { tRange?: Range | null | undefined; useVectorized?: boolean | null | undefined } = {},
   ): Mobject {
     const { tRange: tRangeValue = [0, 1, 0.01], useVectorized: _, ...style } = opts;
     const tRange = tRangeValue ?? [0, 1, 0.01];
@@ -883,7 +885,7 @@ export abstract class CoordinateSystem extends Mobject {
   /** The curve of `rFunc(theta)` in polar coordinates (Manim `plot_polar_graph`). */
   plotPolarGraph(
     rFunc: (theta: number) => number,
-    opts: StyleOptions & { thetaRange?: Range | null | undefined } = {},
+    opts: ShapeStyleOptions & { thetaRange?: Range | null | undefined } = {},
   ): Mobject {
     const { thetaRange: thetaRangeValue = [0, TAU, 0.01], ...style } = opts;
     const thetaRange = thetaRangeValue ?? [0, TAU, 0.01];
@@ -932,7 +934,7 @@ export abstract class CoordinateSystem extends Mobject {
       buff?: number | null | undefined;
       color?: Color | null | undefined;
       dot?: boolean | null | undefined;
-      dotConfig?: (StyleOptions & { radius?: number | null | undefined }) | null | undefined;
+      dotConfig?: (ShapeStyleOptions & { radius?: number | null | undefined }) | null | undefined;
     } = {},
   ): Mobject {
     const {
@@ -1033,7 +1035,7 @@ export abstract class CoordinateSystem extends Mobject {
    * colours fills with the first. */
   getArea(
     graph: PlotMobject,
-    opts: StyleOptions & {
+    opts: ShapeStyleOptions & {
       xRange?: readonly [number, number] | null | undefined;
       color?: Color | readonly Color[] | null | undefined;
       opacity?: number | null | undefined;
@@ -1079,7 +1081,7 @@ export abstract class CoordinateSystem extends Mobject {
   /** The graph of the derivative of `graph` (Manim `plot_derivative_graph`). */
   plotDerivativeGraph(
     graph: PlotMobject,
-    opts: StyleOptions & { xRange?: Range | null | undefined } = {},
+    opts: ShapeStyleOptions & { xRange?: Range | null | undefined } = {},
   ): PlotMobject {
     const { color: colorValue = GREEN, ...rest } = opts;
     const color = colorValue ?? GREEN;
@@ -1089,7 +1091,7 @@ export abstract class CoordinateSystem extends Mobject {
    * `plot_antiderivative_graph`), with the trapezoid rule on `samples` points. */
   plotAntiderivativeGraph(
     graph: PlotMobject,
-    opts: StyleOptions & {
+    opts: ShapeStyleOptions & {
       yIntercept?: number | null | undefined;
       samples?: number | null | undefined;
       useVectorized?: boolean | null | undefined;
@@ -1198,7 +1200,7 @@ export abstract class CoordinateSystem extends Mobject {
       labelColor?: Color | null | undefined;
       triangleSize?: number | null | undefined;
       triangleColor?: Color | null | undefined;
-      lineFunc?: ((start: Point, end: Point, style: StyleOptions) => Mobject) | null | undefined;
+      lineFunc?: ((start: Point, end: Point, style: ShapeStyleOptions) => Mobject) | null | undefined;
       lineColor?: Color | null | undefined;
     } = {},
   ): Mobject {
@@ -1320,11 +1322,11 @@ export class AxesMobject extends CoordinateSystem {
   plotLineGraph(
     xValues: readonly number[],
     yValues: readonly number[],
-    opts: StyleOptions & {
+    opts: ShapeStyleOptions & {
       lineColor?: Color | null | undefined;
       addVertexDots?: boolean | null | undefined;
       vertexDotRadius?: number | null | undefined;
-      vertexDotStyle?: StyleOptions | null | undefined;
+      vertexDotStyle?: ShapeStyleOptions | null | undefined;
     } = {},
   ): VDictMobject {
     const {

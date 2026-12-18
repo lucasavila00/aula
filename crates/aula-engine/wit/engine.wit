@@ -401,7 +401,7 @@ interface engine {
   // shapes
   /// A formula (`name` is "MathTex" or "Tex"): one child per part, one filled glyph per
   /// path, centred on the origin.
-  tex: func(name: string, parts: list<list<glyph>>, color: color) -> result<mobject, diagnostic>;
+  tex: func(name: string, parts: list<list<glyph>>, color: option<color>) -> result<mobject, diagnostic>;
   /// The slant of a text: `italic` needs an italic face of the family (the built-in
   /// families draw a faux italic); `oblique` is a faux italic, a shear of the upright face.
   enum text-slant { upright, italic, oblique }
@@ -422,16 +422,23 @@ interface engine {
   }
   /// The options of `Text`. Each `t2*` key is a substring or a slice `"[start:end]"`.
   record text-settings {
-    size: f64,
-    color: color,
+    /// The font size: 48 by default.
+    size: option<f64>,
+    /// The colour: the ink by default.
+    color: option<color>,
     face: face-style,
-    /// The distance between baselines, as a factor of the font's line height.
+    /// Manim's `line_spacing`: -1 (or none) is the font's spacing; another value puts the
+    /// baselines `(1 + lineSpacing) / 1.3` times as far apart.
     line-spacing: option<f64>,
-    t2c: list<tuple<string, color>>,
+    /// The fill opacity of the glyphs: 1 by default.
+    fill-opacity: option<f64>,
+    /// The stroke width of the glyphs: 0 by default.
+    stroke-width: option<f64>,
+    t2c: option<list<tuple<string, color>>>,
     /// A weight, as the weight of `face`.
-    t2w: list<tuple<string, u16>>,
+    t2w: option<list<tuple<string, u16>>>,
     /// A slant, as the slant of `face`.
-    t2s: list<tuple<string, text-slant>>,
+    t2s: option<list<tuple<string, text-slant>>>,
   }
   /// The role of a text: which family and weight it gets when it names none (`set-fonts`).
   enum text-role { body, heading, mono }
@@ -571,6 +578,21 @@ interface engine {
   path-part: func(points: list<point>, a: f64, b: f64) -> result<list<point>, diagnostic>;
   /// The arc length of control points, four for each curve.
   path-length: func(points: list<point>) -> result<f64, diagnostic>;
+  /// The control points of the part of `points` from `a` to `b` (Manim's `becomePartial`),
+  /// four for each curve, keeping the number of curves with point curves at the ends. None
+  /// when `points` has no whole curve.
+  become-partial-points: func(points: list<point>, a: f64, b: f64) -> option<list<point>>;
+  /// The points at progress `alpha` between `starts` and `ends` on arcs about `center`:
+  /// each point turns by `arc` about `center` while it moves (Manim `path_along_circles`).
+  path-along-circles: func(starts: list<point>, ends: list<point>, alpha: f64, arc: f64, center: point) -> list<point>;
+  /// The points at progress `alpha` between `starts` and `ends`, each turning by
+  /// `(alpha - 1) * angle` about its start (Manim `spiral_path`).
+  spiral-path: func(starts: list<point>, ends: list<point>, alpha: f64, angle: f64) -> list<point>;
+  /// `p` mapped by the 2x2 `matrix` `[a, b, c, d]` about `about` (Manim `apply_matrix`).
+  apply-matrix-point: func(p: point, matrix: tuple<f64, f64, f64, f64>, about: point) -> point;
+  /// Manim's `TransformMatchingShapes` key of the points of `m`: the own points, centred,
+  /// at height 1, rounded to 3 decimals.
+  shape-key: func(m: borrow<mobject>) -> string;
   /// The control points of SVG path data, four for each curve, one list for each subpath, in
   /// the coordinates of the SVG (y down). The commands are `M L H V C S Q T Z`, absolute and
   /// relative; any other is an error.
@@ -676,7 +698,8 @@ interface engine {
   color-hex: func(channels: tuple<f64, f64, f64, f64>, with-alpha: bool) -> result<color, diagnostic>;
   /// Manim's `interpolate_color`, as "#RRGGBB": the hex form truncates, as Manim's does. The
   /// colours are in the hex forms of `color-channels`.
-  color-mix: func(a: color, b: color, alpha: f64) -> result<color, diagnostic>;
+  /// With no `a`, white; with no `b`, black.
+  color-mix: func(a: option<color>, b: option<color>, alpha: f64) -> result<color, diagnostic>;
   /// `n` colours spread evenly over `colors`, the first and the last at the ends (Manim
   /// `color_gradient`), as "#RRGGBB".
   color-gradient: func(colors: list<color>, n: u32) -> result<list<color>, diagnostic>;
@@ -723,6 +746,15 @@ interface engine {
     elbow: bool,
     style: style-options,
   }
+  /// The centres of the point squares of `points` (16 points for each square, four curves
+  /// each).
+  square-centres: func(points: list<point>) -> list<point>;
+  /// NumPy's `arange(start, stop, step)`: `start + i * step` for `ceil((stop - start) / step)`
+  /// values when that is positive.
+  arange: func(start: f64, stop: f64, step: f64) -> list<f64>;
+  /// The points of `PointCloudDot`: rings `epsilon` apart up to `radius`, with
+  /// `floor(2π (r + epsilon) / epsilon)` points on each ring.
+  point-cloud-dot-points: func(epsilon: f64, radius: f64) -> list<point>;
   /// Manim `Rectangle` defaults: width 4, height 2.
   rectangle: func(width: option<f64>, height: option<f64>) -> result<mobject, diagnostic>;
   /// Manim `RoundedRectangle` defaults: width 4, height 2, radius 0.5.
@@ -769,13 +801,15 @@ interface engine {
   add-grid: func(m: borrow<mobject>, width: f64, height: f64, grid-xstep: option<f64>, grid-ystep: option<f64>, color: option<color>) -> result<_, diagnostic>;
   /// The control points of a box around `mobjects`, `buff` out, with rounded corners.
   box-around: func(mobjects: list<borrow<mobject>>, buff: point, corner-radius: f64) -> result<list<point>, diagnostic>;
-  /// Manim `Brace`: a curly brace on `m` in `direction`, and the index of its tip.
-  brace: func(m: borrow<mobject>, direction: point, buff: f64, sharpness: f64) -> result<brace-shape, diagnostic>;
-  /// Manim `ArcBrace`: a brace bent along `arc` (a default arc when none).
-  arc-brace: func(arc: option<borrow<mobject>>, direction: point, buff: f64, sharpness: f64) -> result<brace-shape, diagnostic>;
+  /// Manim `Brace`: a curly brace on `m` in `direction`, and the index of its tip. `buff`
+  /// defaults to 0.2 and `sharpness` to 2.
+  brace: func(m: borrow<mobject>, direction: point, buff: option<f64>, sharpness: option<f64>) -> result<brace-shape, diagnostic>;
+  /// Manim `ArcBrace`: a brace bent along `arc` (a default arc when none). `buff` defaults to
+  /// 0.2 and `sharpness` to 2.
+  arc-brace: func(arc: option<borrow<mobject>>, direction: point, buff: option<f64>, sharpness: option<f64>) -> result<brace-shape, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
-  /// The dash ratio defaults to 0.5.
-  dashed: func(m: borrow<mobject>, num-dashes: u32, dashed-ratio: option<f64>, dash-offset: f64, equal-lengths: bool) -> result<mobject, diagnostic>;
+  /// The dashes of a path: 15 dashes, a ratio of 0.5, no offset and equal lengths by default.
+  dashed: func(m: borrow<mobject>, num-dashes: option<u32>, dashed-ratio: option<f64>, dash-offset: option<f64>, equal-lengths: option<bool>) -> result<mobject, diagnostic>;
   arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
   double-arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
   /// Manim `BackgroundRectangle` defaults: black, fill opacity 0.75, buff 0.
@@ -796,30 +830,31 @@ interface engine {
   }
   /// A number in its face, one glyph child per character.
   decimal-number: func(value: f64, settings: number-settings) -> result<mobject, diagnostic>;
-  /// The settings of `number-line` (Manim `NumberLine`'s keyword arguments).
+  /// The settings of `number-line` (Manim `NumberLine`'s keyword arguments). An option that is
+  /// none takes Manim's default.
   record number-line-settings {
     x-range: tuple<f64, f64, f64>,
     length: option<f64>,
-    unit-size: f64,
-    include-ticks: bool,
-    tick-size: f64,
-    numbers-with-elongated-ticks: list<f64>,
-    longer-tick-multiple: f64,
-    exclude-origin-tick: bool,
-    rotation: f64,
-    stroke-width: f64,
-    color: color,
-    include-tip: bool,
-    tip-width: f64,
-    tip-height: f64,
+    unit-size: option<f64>,
+    include-ticks: option<bool>,
+    tick-size: option<f64>,
+    numbers-with-elongated-ticks: option<list<f64>>,
+    longer-tick-multiple: option<f64>,
+    exclude-origin-tick: option<bool>,
+    rotation: option<f64>,
+    stroke-width: option<f64>,
+    color: option<color>,
+    include-tip: option<bool>,
+    tip-width: option<f64>,
+    tip-height: option<f64>,
     include-numbers: bool,
-    font-size: f64,
+    font-size: option<f64>,
     /// The face of the numbers.
     number-face: face-style,
-    label-direction: point,
-    line-to-number-buff: f64,
+    label-direction: option<point>,
+    line-to-number-buff: option<f64>,
     num-decimal-places: u32,
-    numbers-to-exclude: list<f64>,
+    numbers-to-exclude: option<list<f64>>,
     numbers-to-include: option<list<f64>>,
   }
   /// A number line: its own path is the line, to the base of the tip; its children are the
@@ -842,16 +877,20 @@ interface engine {
   fade-in: func(m: borrow<mobject>) -> animation;
   fade-out: func(m: borrow<mobject>) -> animation;
   fade-out-to: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
-  /// `stretch` false fits `dim-to-match` (0 x, 1 y) and keeps the shape.
-  fade-transform: func(a: borrow<mobject>, b: borrow<mobject>, stretch: bool, dim-to-match: u32) -> result<animation, diagnostic>;
+  /// `stretch` false fits `dim-to-match` (0 x, 1 y) and keeps the shape. `stretch` is true
+  /// and `dim-to-match` 1 by default.
+  fade-transform: func(a: borrow<mobject>, b: borrow<mobject>, stretch: option<bool>, dim-to-match: option<u32>) -> result<animation, diagnostic>;
   /// `fade-transform` member by member, as one animation.
-  fade-transform-pieces: func(a: borrow<mobject>, b: borrow<mobject>, stretch: bool, dim-to-match: u32) -> result<animation, diagnostic>;
+  fade-transform-pieces: func(a: borrow<mobject>, b: borrow<mobject>, stretch: option<bool>, dim-to-match: option<u32>) -> result<animation, diagnostic>;
   create: func(m: borrow<mobject>) -> animation;
-  uncreate: func(m: borrow<mobject>) -> animation;
-  /// `reverse`: the last part first, and `m` is removed at the end.
-  write: func(m: borrow<mobject>, reverse: bool) -> animation;
+  /// `reverse-rate-function`: the rate runs backwards: true by default. With false, the
+  /// animation is `create`.
+  uncreate: func(m: borrow<mobject>, reverse-rate-function: option<bool>) -> animation;
+  /// `reverse`: the last part first, and `m` is removed at the end. False by default.
+  write: func(m: borrow<mobject>, reverse: option<bool>) -> animation;
   /// Manim `Unwrite(m, reverse)`: `write` with the rate function backwards, then removed.
-  unwrite: func(m: borrow<mobject>, reverse: bool) -> animation;
+  /// `reverse` is true by default.
+  unwrite: func(m: borrow<mobject>, reverse: option<bool>) -> animation;
   /// `stroke-width` and `stroke-color`, when given, are the width and colour of every outline.
   draw-border-then-fill: func(m: borrow<mobject>, stroke-width: option<f64>, stroke-color: option<color>) -> result<animation, diagnostic>;
   /// `point-color`: the colour at the start of the growth.
@@ -859,28 +898,29 @@ interface engine {
   grow-from-edge: func(m: borrow<mobject>, edge: point, point-color: option<color>) -> result<animation, diagnostic>;
   grow-from-center: func(m: borrow<mobject>, point-color: option<color>) -> result<animation, diagnostic>;
   grow-arrow: func(arrow: borrow<mobject>, point-color: option<color>) -> result<animation, diagnostic>;
-  indicate: func(m: borrow<mobject>, scale-factor: f64, color: color) -> result<animation, diagnostic>;
+  /// `scale-factor` is 1.2 and `color` is `PURE_YELLOW` by default.
+  indicate: func(m: borrow<mobject>, scale-factor: option<f64>, color: option<color>) -> result<animation, diagnostic>;
   /// The shape of `circumscribe`.
   enum circumscribe-frame { rectangle, circle }
   /// Manim's arguments of `Circumscribe`.
   record circumscribe-settings {
     shape: circumscribe-frame,
-    fade-in: bool,
-    fade-out: bool,
-    time-width: f64,
-    buff: f64,
-    color: color,
-    stroke-width: f64,
+    fade-in: option<bool>,
+    fade-out: option<bool>,
+    time-width: option<f64>,
+    buff: option<f64>,
+    color: option<color>,
+    stroke-width: option<f64>,
   }
   circumscribe: func(m: borrow<mobject>, options: circumscribe-settings) -> result<animation, diagnostic>;
-  /// Manim's `Flash` at `p`.
+  /// Manim's `Flash` at `p`: its options are 0.2, 12, 0.1, 3, `PURE_YELLOW` and 1 by default.
   record flash-settings {
-    line-length: f64,
-    num-lines: u32,
-    flash-radius: f64,
-    line-stroke-width: f64,
-    color: color,
-    time-width: f64,
+    line-length: option<f64>,
+    num-lines: option<u32>,
+    flash-radius: option<f64>,
+    line-stroke-width: option<f64>,
+    color: option<color>,
+    time-width: option<f64>,
   }
   flash: func(p: point, options: flash-settings) -> result<animation, diagnostic>;
   rotate: func(m: borrow<mobject>, angle: f64, about: point) -> result<animation, diagnostic>;
@@ -889,10 +929,10 @@ interface engine {
   /// source key and a target key whose parts fade-transform piece by piece.
   /// What a matching transform does with the parts that have no match.
   enum mismatches { fade, transform, fade-transform }
-  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> result<animation, diagnostic>;
+  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>, key-map: option<list<tuple<string, string>>>, mismatches: mismatches) -> result<animation, diagnostic>;
   /// Manim `TransformMatchingShapes`: members with points match by their shape.
   /// `key-map`: a source key and a target key whose parts fade-transform piece by piece.
-  transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> animation;
+  transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>, key-map: option<list<tuple<string, string>>>, mismatches: mismatches) -> animation;
   /// The value of built-in rate function `name` at `t`. Outside 0..1, `there-and-back` and
   /// `there-and-back-with-pause` are 0 (Manim's `zero`), and the others 0 below and 1 above
   /// (Manim's `unit_interval`). `argument` is the inflection of `smooth`, `rush-into`,
@@ -906,10 +946,87 @@ interface engine {
   /// default run time.
   driven: func(m: option<borrow<mobject>>, begin: u32, step: u32, finish: u32, run-time: f64) -> result<animation, diagnostic>;
   animation-group: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
-  lagged-start: func(anims: list<borrow<animation>>, lag-ratio: f64) -> result<animation, diagnostic>;
+  /// `lag-ratio` is 0.05 by default.
+  lagged-start: func(anims: list<borrow<animation>>, lag-ratio: option<f64>) -> result<animation, diagnostic>;
   succession: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
   /// Manim `Wait()`: changes nothing for its run time.
   wait: func() -> animation;
+  /// Manim `SpiralIn(shapes)`: the submobjects of `shapes` fly in on a spiral from
+  /// `scale-factor` times their distance to its center, and fade in during the first
+  /// `fade-in-fraction`.
+  spiral-in: func(shapes: borrow<mobject>, scale-factor: f64, fade-in-fraction: f64) -> animation;
+  /// Manim `ApplyWave(m)`: a wave passes along `m` from left to right and moves its points in
+  /// `direction` by up to `amplitude`; `wave-func` shapes it, `time-width` is its width and
+  /// `ripples` its number of ripples.
+  apply-wave: func(m: borrow<mobject>, direction: point, amplitude: f64, wave-func: rate, time-width: f64, ripples: f64) -> animation;
+  /// The point of a homotopy: JS function `f` takes the point relative to `about` and its
+  /// result is moved back by `about`.
+  homotopy-point: func(p: point, about: point, f: u32) -> result<point, diagnostic>;
+  /// The time step of `PhaseFlow` at progress `t` from `last`.
+  phase-flow-dt: func(virtual-time: f64, t: f64, last: f64) -> f64;
+  /// The point of `PhaseFlow`: `p + dt * v`.
+  phase-flow-point: func(p: point, v: point, dt: f64) -> point;
+  /// The direction in which `ManimBanner.expand` slides the shapes.
+  enum expand-direction { left, right, center }
+  /// Manim `ManimBanner.expand`: the shapes slide away and uncover the letters `anim`, then
+  /// the clone returns and the shapes are drawn again. `run-time` is split into the slide
+  /// (two thirds) and the return (one third).
+  banner-expand: func(banner: borrow<mobject>, m: borrow<mobject>, anim: borrow<mobject>, shapes: borrow<mobject>, square: borrow<mobject>, scale-factor: f64, run-time: f64, direction: expand-direction) -> result<animation, diagnostic>;
+  /// Manim's `SpiralIn` of the banner's shapes, with `run-time`.
+  banner-spiral-in: func(shapes: borrow<mobject>, run-time: f64) -> result<animation, diagnostic>;
+  /// The phase of one step of `AnimatedBoundary` at `total-time` and `cycle-rate`: its time
+  /// remainder within one second.
+  animated-boundary-alpha: func(total-time: f64, cycle-rate: f64) -> f64;
+  /// One step of the outline copies of `AnimatedBoundary`: with `back-and-forth`, the two
+  /// copies of `vmobject` draw and fade in `colors`, `max-stroke-width` wide; `draw` and
+  /// `fade` are the rate functions at the time of this step. Gives the new total time.
+  animated-boundary-update: func(total-time: f64, cycle-rate: f64, dt: f64, back-and-forth: bool, colors: list<color>, max-stroke-width: f64, draw: f64, fade: f64, growing: borrow<mobject>, fading: borrow<mobject>, vmobject: borrow<mobject>) -> result<f64, diagnostic>;
+  /// The next points and time of a `TracedPath`.
+  record traced-path-state { points: list<point>, time: option<f64> }
+  /// The next points and time of `TracedPath`: a cubic from the last point to `p`, and with
+  /// `dissipating-time` the time after `dt`, dropping the oldest curve after that time.
+  traced-path-update: func(points: list<point>, p: point, dissipating-time: option<f64>, time: option<f64>, dt: f64) -> traced-path-state;
+  /// The points of a field range: `[min, max]` or `[min, max, step]` (the step is 0.5).
+  record field-range { lo: f64, hi: f64, step: option<f64> }
+  /// The points of `x` and `y` field ranges: the frame by default, the step 0.5, and the end
+  /// included (Manim `field_ranges`).
+  field-ranges: func(x: option<field-range>, y: option<field-range>) -> tuple<list<f64>, list<f64>>;
+  /// The colour of a vector field at `value`: `colors` spread evenly from `min` to `max`,
+  /// mixed as `interpolateColor` (Manim `VectorField.pos_to_color`).
+  vector-field-color: func(value: f64, min: f64, max: f64, colors: list<color>) -> result<color, diagnostic>;
+  /// The colours of `values` for `getVectorizedRgbaGradientFunction`: each value scaled from
+  /// `start`..`end` to the gradient of `colors`, as `[r, g, b, opacity]` from 0 to 1.
+  vectorized-rgba-gradient: func(values: list<f64>, start: f64, end: f64, colors: list<color>, opacity: f64) -> result<list<tuple<f64, f64, f64, f64>>, diagnostic>;
+  /// The lag ratio of `StreamLines.create`: `lag-ratio`, or `time / 2 / max(1, count)`.
+  stream-lines-lag: func(lag-ratio: option<f64>, time: f64, count: f64) -> f64;
+  /// The order in which `StreamLines.create` draws `count` lines: the indices shuffled from
+  /// the last one down, dropping `floor(random * (i + 1))` steps with `randoms`.
+  stream-lines-order: func(count: u32, randoms: list<f64>) -> list<u32>;
+  /// The start time of one stream line: `random * virtual-time * (-1 with warm-up else 1)`.
+  stream-line-start-time: func(random: f64, virtual-time: f64, warm-up: bool) -> f64;
+  /// The progress of a stream line at `time`: `time / (duration / flow-speed)`, clamped to
+  /// 0..1.
+  stream-lines-flow-ratio: func(time: f64, duration: f64, flow-speed: f64) -> f64;
+  /// The part of a passing flash at `alpha`: its lower and upper proportions.
+  passing-flash-bounds: func(alpha: f64, time-width: f64) -> point;
+  /// The time of one step of a stream line: `time + dt * flow-speed`, wrapped into
+  /// `0..virtual-time`.
+  stream-lines-advance: func(time: f64, dt: f64, flow-speed: f64, virtual-time: f64) -> f64;
+  /// The run time of the drawing part of `StreamLines.endAnimation`.
+  stream-lines-end-settings: func(virtual-time: f64, flow-speed: f64, time-width: f64) -> f64;
+  /// The run times of the first parts of a stream line's end animation: when it waits
+  /// (`t0 <= 0`) and when it finishes the flow (`t0 > 0`), each at least 1e-3.
+  stream-lines-end-times: func(t0: f64, virtual-time: f64, flow-speed: f64) -> tuple<f64, f64>;
+  /// The time of a stream line in the ending flow at progress `alpha`.
+  stream-lines-end-time: func(t0: f64, alpha: f64, virtual-time: f64) -> f64;
+  /// The progress of the flash of a stream line at `time`: `min(time / (duration / flow-speed), 1)`.
+  stream-lines-end-ratio: func(time: f64, duration: f64, flow-speed: f64) -> f64;
+  /// One line of `StreamLines`: its anchors, the centre used for its colour, and the seconds
+  /// that its agent moved.
+  record stream-line { anchors: list<point>, middle: point, duration: f64 }
+  /// The lines of `StreamLines`: agents start near each grid point of `x-range` × `y-range`
+  /// and move with JS function `field-func` for `virtual-time`, in steps of `dt`.
+  stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: f64, dt: f64, virtual-time: f64, max-anchors-per-line: f64, padding: f64) -> result<list<stream-line>, diagnostic>;
 
   // constants
   record engine-constants {

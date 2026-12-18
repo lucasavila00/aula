@@ -7,9 +7,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::anim::{Anim, Animation, Morph, Stage, align_children};
+use crate::color::Color;
 use crate::geometry::P;
 use crate::mobject::Mob;
 use crate::path::Path;
+use crate::random::Random;
 use crate::rate::{Named, Rate};
 
 // --- Rotate --------------------------------------------------------------------------
@@ -389,6 +391,282 @@ pub fn always_redraw(make: impl Fn() -> Mob + 'static) -> Mob {
         h.become_copy_of(&make());
     });
     holder
+}
+
+/// The point of a homotopy: `f` takes the point relative to `about` and its result is moved back
+/// by `about` (`p - about` given to `f`, then `f(relative) + about`).
+pub fn homotopy_point(p: P, about: P, f: impl FnOnce(P) -> P) -> P {
+    let relative = [p[0] - about[0], p[1] - about[1]];
+    let r = f(relative);
+    [r[0] + about[0], r[1] + about[1]]
+}
+
+/// The time step of `PhaseFlow` at progress `t` from `last`: `virtual_time * (t - last)`.
+pub fn phase_flow_dt(virtual_time: f64, t: f64, last: f64) -> f64 {
+    virtual_time * (t - last)
+}
+
+/// The point of `PhaseFlow`: `p + dt * v`.
+pub fn phase_flow_point(p: P, v: P, dt: f64) -> P {
+    [p[0] + dt * v[0], p[1] + dt * v[1]]
+}
+
+/// The `min` of two numbers as JavaScript's `Math.min` gives it.
+fn js_min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a < b {
+        a
+    } else {
+        b
+    }
+}
+
+/// The `max` of two numbers as JavaScript's `Math.max` gives it.
+fn js_max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a > b {
+        a
+    } else {
+        b
+    }
+}
+
+/// The colour of a vector field at `value`: `colors` spread evenly from `min` to `max`, mixed
+/// as `interpolateColor` (Manim `VectorField.pos_to_color`).
+pub fn vector_field_color(value: f64, min: f64, max: f64, colors: &[Color]) -> Color {
+    let yellow = Color::hex("#F7D96F");
+    let value = js_min(js_max(value, min), max);
+    let mut alpha =
+        if max == min { 0.0 } else { ((value - min) / (max - min)) * (colors.len() as f64 - 1.0) };
+    let i = alpha.floor();
+    let first = if i.is_finite() && i >= 0.0 && (i as usize) < colors.len() {
+        colors[i as usize]
+    } else {
+        yellow
+    };
+    let j = js_min((alpha + 1.0).floor(), colors.len() as f64 - 1.0);
+    let second = if j.is_finite() && j >= 0.0 && (j as usize) < colors.len() {
+        colors[j as usize]
+    } else {
+        first
+    };
+    alpha %= 1.0;
+    first.lerp(second, alpha)
+}
+
+/// The colours of `values` for `getVectorizedRgbaGradientFunction`: each value scaled from
+/// `start`..`end` to the gradient of `colors`, as `[r, g, b, opacity]` from 0 to 1.
+pub fn vectorized_rgba_gradient(
+    values: &[f64],
+    start: f64,
+    end: f64,
+    colors: &[Color],
+    opacity: f64,
+) -> Vec<[f64; 4]> {
+    let yellow = Color::hex("#F7D96F");
+    values
+        .iter()
+        .map(|&v| {
+            let ratio = if end == start { 0.0 } else { (v - start) / (end - start) };
+            let alpha = js_min(js_max(ratio, 0.0), 1.0);
+            let scaled = alpha * (colors.len() as f64 - 1.0);
+            let i = scaled.floor();
+            let first = if i.is_finite() && i >= 0.0 && (i as usize) < colors.len() {
+                colors[i as usize]
+            } else {
+                yellow
+            };
+            let j = js_min((i + 1.0).floor(), colors.len() as f64 - 1.0);
+            let second = if j.is_finite() && j >= 0.0 && (j as usize) < colors.len() {
+                colors[j as usize]
+            } else {
+                yellow
+            };
+            let hex = first.lerp(second, scaled % 1.0).to_hex();
+            let [r, g, b, _] = crate::color::channels(&hex, 1.0).unwrap_or([0.0, 0.0, 0.0, 1.0]);
+            [r, g, b, opacity]
+        })
+        .collect()
+}
+
+/// The points of a field range: `x` and `y` are `[min, max]` or `[min, max, step]` (the step
+/// is 0.5), the frame by default, and the end is included (Manim `field_ranges`).
+pub fn field_ranges(
+    x: Option<(f64, f64, Option<f64>)>,
+    y: Option<(f64, f64, Option<f64>)>,
+) -> (Vec<f64>, Vec<f64>) {
+    let full = |r: Option<(f64, f64, Option<f64>)>, half: f64| -> Vec<f64> {
+        let (lo, hi, d) = match r {
+            Some((lo, hi, step)) => (lo, hi, step.unwrap_or(0.5)),
+            None => ((-half).floor(), half.ceil(), 0.5),
+        };
+        let n = ((hi + d - lo) / d).ceil();
+        let n = if n.is_finite() { n.max(0.0) as usize } else { 0 };
+        (0..n).map(|i| lo + i as f64 * d).collect()
+    };
+    (full(x, crate::FRAME_WIDTH / 2.0), full(y, crate::FRAME_HEIGHT / 2.0))
+}
+
+/// The step of a field range: its third value, or 0.5.
+fn field_step(r: Option<(f64, f64, Option<f64>)>) -> f64 {
+    r.and_then(|r| r.2).unwrap_or(0.5)
+}
+
+/// The lag ratio of `StreamLines.create`: `lag_ratio`, or `time / 2 / max(1, count)`.
+pub fn stream_lines_lag(lag_ratio: Option<f64>, time: f64, count: f64) -> f64 {
+    lag_ratio.unwrap_or(time / 2.0 / js_max(1.0, count))
+}
+
+/// The start time of one stream line: `random * virtual_time * (-1 with warm_up else 1)`.
+pub fn stream_line_start_time(random: f64, virtual_time: f64, warm_up: bool) -> f64 {
+    random * virtual_time * if warm_up { -1.0 } else { 1.0 }
+}
+
+/// The progress of a stream line at `time`: `time / (duration / flow_speed)`, clamped to 0..1.
+pub fn stream_lines_flow_ratio(time: f64, duration: f64, flow_speed: f64) -> f64 {
+    let run_time = duration / flow_speed;
+    js_min(js_max(time / run_time, 0.0), 1.0)
+}
+
+/// The part of a passing flash at `alpha`: its lower and upper proportions.
+pub fn passing_flash_bounds(alpha: f64, time_width: f64) -> (f64, f64) {
+    let upper = alpha * (1.0 + time_width);
+    (js_max(upper - time_width, 0.0), js_min(upper, 1.0))
+}
+
+/// The time of one step of a stream line: `time + dt * flow_speed`, wrapped into `0..virtual_time`.
+pub fn stream_lines_advance(time: f64, dt: f64, flow_speed: f64, virtual_time: f64) -> f64 {
+    let mut time = time + dt * flow_speed;
+    if time >= virtual_time {
+        time -= virtual_time;
+    }
+    time
+}
+
+/// The run time of the drawing part of `StreamLines.endAnimation`.
+pub fn stream_lines_end_settings(virtual_time: f64, flow_speed: f64, time_width: f64) -> f64 {
+    let max_run_time = virtual_time / flow_speed;
+    (max_run_time / (1.0 + time_width)) * crate::rate::ease_out_sine(0.001) * 1000.0
+}
+
+/// The run times of the first parts of a stream line's end animation: when it waits (`t0 <= 0`)
+/// and when it finishes the flow (`t0 > 0`), each at least 1e-3.
+pub fn stream_lines_end_times(t0: f64, virtual_time: f64, flow_speed: f64) -> (f64, f64) {
+    let max_run_time = virtual_time / flow_speed;
+    (js_max(-t0 / flow_speed, 1e-3), js_max(max_run_time - t0 / flow_speed, 1e-3))
+}
+
+/// The time of a stream line in the ending flow at progress `alpha`.
+pub fn stream_lines_end_time(t0: f64, alpha: f64, virtual_time: f64) -> f64 {
+    t0 + alpha * (virtual_time - t0)
+}
+
+/// The progress of the flash of a stream line at `time`: `min(time / (duration / flow_speed), 1)`.
+pub fn stream_lines_end_ratio(time: f64, duration: f64, flow_speed: f64) -> f64 {
+    js_min(time / (duration / flow_speed), 1.0)
+}
+
+/// The order in which `StreamLines.create` draws `count` lines: the indices shuffled from the
+/// last one down, dropping `Math.floor(random * (i + 1))` steps with `randoms`.
+pub fn stream_lines_order(count: usize, randoms: &[f64]) -> Vec<u32> {
+    let mut order: Vec<usize> = (0..count).collect();
+    for (k, i) in (1..count).rev().enumerate() {
+        let r = randoms.get(k).copied().unwrap_or(0.0);
+        let j = ((r * (i as f64 + 1.0)).floor() as usize).min(i);
+        order.swap(i, j);
+    }
+    order.into_iter().map(|i| i as u32).collect()
+}
+
+/// One line of `StreamLines`: its anchors, the centre used for its colour, and the seconds that
+/// its agent moved.
+pub struct StreamLine {
+    /// The anchors of the line, before smoothing.
+    pub anchors: Vec<P>,
+    /// The middle anchor, for the colour of the field.
+    pub middle: P,
+    /// The seconds that the agent moved.
+    pub duration: f64,
+}
+
+/// The lines of `StreamLines`: agents start near each grid point of `x_range` × `y_range` and
+/// move with `func` for `virtual_time`, in steps of `dt`. `noise_factor` is how far each start
+/// moves (half the y step by default); `padding` is how far an agent can leave the area;
+/// `max_anchors_per_line` thins its points (Manim `StreamLines`).
+pub fn stream_lines(
+    func: impl Fn(P) -> P,
+    x_range: Option<(f64, f64, Option<f64>)>,
+    y_range: Option<(f64, f64, Option<f64>)>,
+    noise_factor: Option<f64>,
+    n_repeats: f64,
+    dt: f64,
+    virtual_time: f64,
+    max_anchors_per_line: f64,
+    padding: f64,
+) -> Vec<StreamLine> {
+    let (xs, ys) = field_ranges(x_range, y_range);
+    let (x_step, y_step) = (field_step(x_range), field_step(y_range));
+    let noise = noise_factor.unwrap_or(y_step / 2.0);
+    let mut random = Random::new(0);
+    let x_min = xs.first().copied().unwrap_or(0.0);
+    let x_max = xs.last().copied().unwrap_or(0.0) + x_step;
+    let y_min = ys.first().copied().unwrap_or(0.0);
+    let y_max = ys.last().copied().unwrap_or(0.0) + y_step;
+    let outside = |p: P| {
+        p[0] < x_min - padding
+            || p[0] > x_max + padding - x_step
+            || p[1] < y_min - padding
+            || p[1] > y_max + padding - y_step
+    };
+    let max_steps_value = (virtual_time / dt).ceil() + 1.0;
+    let max_steps = if max_steps_value.is_finite() && max_steps_value > 0.0 {
+        max_steps_value as usize
+    } else {
+        0
+    };
+    let mut out = Vec::new();
+    let mut repeat = 0.0;
+    while repeat < n_repeats {
+        for &x in &xs {
+            for &y in &ys {
+                let (r1, r2) = (random.next(), random.next());
+                let start = [x - noise / 2.0 + noise * r1, y - noise / 2.0 + noise * r2];
+                let mut points = vec![start];
+                let mut steps = max_steps;
+                for k in 0..max_steps {
+                    let last = *points.last().unwrap_or(&start);
+                    let v = func(last);
+                    let next = [last[0] + v[0] * dt, last[1] + v[1] * dt];
+                    if outside(next) {
+                        steps = k;
+                        break;
+                    }
+                    points.push(next);
+                }
+                if steps == 0 {
+                    continue;
+                }
+                let every = js_max(1.0, (points.len() as f64 / max_anchors_per_line).floor());
+                let every =
+                    if every.is_finite() && every >= 1.0 { every as usize } else { usize::MAX };
+                let anchors: Vec<P> = points
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| i % every == 0)
+                    .map(|(_, &p)| p)
+                    .collect();
+                if anchors.len() < 2 {
+                    continue;
+                }
+                let middle = anchors.get(anchors.len() / 2).copied().unwrap_or(start);
+                out.push(StreamLine { anchors, middle, duration: steps as f64 * dt });
+            }
+        }
+        repeat += 1.0;
+    }
+    out
 }
 
 #[cfg(test)]
