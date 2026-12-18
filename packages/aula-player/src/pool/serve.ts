@@ -68,14 +68,9 @@ export function serveWorker(
       post({ kind: "want", name });
       return reply.promise;
     });
-  const serve = serveTasks(
-    options.services(shared),
-    post,
-    () => 0,
-    (module: string) => once(capabilities, `task-module:${module}`, () => options.load(module)),
-  );
-  // One task at a time, in the order they came.
-  let chain = Promise.resolve(true);
+  const load = (module: string): Promise<Record<string, unknown>> =>
+    once(capabilities, `task-module:${module}`, () => options.load(module));
+  const serve = serveTasks(options.services(shared), post, () => 0, load, () => scope.close());
   scope.addEventListener("message", (event) => {
     const message = event.data;
     if (message.kind === "shared") {
@@ -83,12 +78,7 @@ export function serveWorker(
       pending.delete(message.name);
       return;
     }
-    chain = chain.then(async (open) => {
-      if (!open) return false;
-      const more = await serve(message);
-      if (!more) scope.close();
-      return more;
-    });
+    serve(message);
   });
   post({ kind: "ready" });
 }

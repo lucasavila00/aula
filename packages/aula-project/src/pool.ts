@@ -208,6 +208,46 @@ export function poolSize(cores: number, freeMemory: number, workerMemory: number
   return Math.max(1, Math.min(cores, Math.floor(freeMemory / workerMemory)));
 }
 
+/** The memory of one worker at its peak, in bytes, for the size of the pool (`poolSize`) and before
+ * each worker starts (`memoryHolds`): in `aula export` of fixtures/bank-funding-and-solvency, 8
+ * worker threads that narrate and render added about 3.0 GB to the process, about 380 MB each.
+ * The estimate is 512 MB, above that, so that a burst of starts stays in the memory (#1221). */
+export const WORKER_MEMORY = 512 * 1024 * 1024;
+
+/** The cores of the machine in `/proc/cpuinfo` (Linux): the distinct pairs of `physical id` and
+ * `core id`. Undefined when the text has no core ids (another system, or a CPU that does not list
+ * them). */
+export function physicalCores(cpuinfo: string): number | undefined | null {
+  const cores = new Set<string>();
+  let chip = "0";
+  for (const line of cpuinfo.split("\n")) {
+    const [key = "", value = ""] = line.split(":").map((part) => part.trim());
+    if (key === "processor") chip = "0";
+    if (key === "physical id") chip = value;
+    if (key === "core id") cores.add(`${chip}:${value}`);
+  }
+  return cores.size === 0 ? undefined : cores.size;
+}
+
+/** The size of the pool for `cpus` (`navigator.hardwareConcurrency`) and `deviceMemory`
+ * (`navigator.deviceMemory`, in GiB, where the browser gives it): at most 2 workers (#1517), and
+ * otherwise one worker for each CPU less the page's thread, not more than half the memory holds,
+ * at least 1. */
+export const browserSize = (cpus: number | undefined | null, deviceMemory?: number | null | undefined): number =>
+  Math.min(
+    2,
+    poolSize(
+      Math.max(1, (cpus ?? 2) - 1),
+      deviceMemory == null ? Number.POSITIVE_INFINITY : (deviceMemory * 2 ** 30) / 2,
+      WORKER_MEMORY,
+    ),
+  );
+
+/** The Phonon workers of the page for `cpus`: at most 2 (#1517), otherwise `cpus` less 4, at least 1.
+ * The first worker runs the thread build (3 threads, `phonon-runtime.ts`); each other worker runs
+ * one thread. */
+export const phononWorkers = (cpus: number): number => Math.min(2, Math.max(1, cpus - 4));
+
 /** The memory that a pool leaves free for the system and the other programs: 1 GiB (#1221). */
 const MEMORY_RESERVE = 1024 * 1024 * 1024;
 
@@ -747,16 +787,19 @@ export function importModule(module: string): Promise<Record<string, unknown>> {
 
 /** The worker side of the pool: answers each task with the export `name` of its module (`load`
  * gives it: a lazy of the worker, so it loads once), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool, and
- * `memory` gives the memory of the worker. It gives `false` for a `shutdown` message. A task that
- * throws answers with its message and stack. */
+ * `memory` gives the memory of the worker. The tasks run one at a time, in the order they came. A
+ * `shutdown` message calls `stop` after the tasks before it, and each later message is dropped. A
+ * task that throws answers with its message and stack. */
 export function serveTasks(
   services: unknown,
   send: (message: WorkerMessage) => void,
   memory: () => number,
   load: (module: string) => Promise<Record<string, unknown>>,
-): (message: ParentMessage) => Promise<boolean> {
-  return async (message) => {
-    if (message.kind === "shutdown") return false;
+  stop: () => void,
+): (message: ParentMessage) => void {
+  let open = true;
+  let chain = Promise.resolve();
+  const serve = async (message: TaskRequest): Promise<void> => {
     const { id, module, name, arg } = message;
     try {
       const exported = (await load(module))[name];
@@ -773,7 +816,17 @@ export function serveTasks(
         memory: memory(),
       });
     }
-    return true;
+  };
+  return (message) => {
+    if (!open) return;
+    if (message.kind === "shutdown") {
+      open = false;
+      void chain.then(() => {
+        stop();
+      });
+      return;
+    }
+    chain = chain.then(() => serve(message));
   };
 }
 
