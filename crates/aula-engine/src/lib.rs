@@ -10,6 +10,8 @@ mod caption;
 mod chapter;
 mod check;
 mod convert;
+mod cues;
+mod files;
 mod lexicon;
 mod mobject;
 mod music;
@@ -21,6 +23,7 @@ mod site;
 mod speech;
 mod text;
 mod tts;
+mod update;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -28,7 +31,7 @@ use std::rc::Rc;
 use aula_mobject::{Anim, Color, Mob, P};
 
 /// The bindings that wit-bindgen generates from `wit/engine.wit`.
-#[allow(unsafe_code, missing_docs, clippy::all)]
+#[allow(unsafe_code, missing_docs, dead_code, clippy::all)]
 mod bindings {
     wit_bindgen::generate!({
         world: "aula:engine/aula",
@@ -1658,6 +1661,15 @@ impl Guest for Component {
     }
     fn misaki(text: String) -> Result<String, Diagnostic> {
         text::phonemize(&text)
+    }
+    fn update_notice(file: String, installed: String) -> Result<Option<String>, Diagnostic> {
+        update::notice(&file, &installed)
+    }
+    fn update_due(file: String, now: f64) -> bool {
+        update::due(&file, now)
+    }
+    fn keep_latest(file: String, now: f64, latest: String) -> Result<(), Diagnostic> {
+        update::keep_latest(&file, now, &latest)
     }
 }
 

@@ -15,7 +15,7 @@ import * as host from "./host.ts";
 import { CORE, G2P_DATA } from "./capability.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault } from "./errors.ts";
-import type { AssetsCapability } from "./files.ts";
+import { browserFiles, nodeFiles, type EngineFileHost, type EngineFs, type AssetsCapability } from "./files.ts";
 import type { Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 import { TAGGER_FILES } from "./tagger-files.ts";
@@ -62,6 +62,13 @@ export interface EngineClient {
   memoryBytes(): number;
 }
 
+/** The capabilities that load the engine: its files, and, at Node entries, the synchronous file
+ * operations of `capabilities.fs` for its `files` import (#1755). A bag with no `fs` (a browser,
+ * a test that reads no file) gets the browser's `files` import, whose calls return errors. */
+type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability> & {
+  readonly fs?: EngineFs | null | undefined;
+};
+
 /** The compiled core modules of the engine, by the `href` of each file (`getEngineModulesMemoized`). A
  * `WebAssembly.Module` can be posted to a thread: a worker gets them from its parent, and does not
  * compile them again. */
@@ -80,14 +87,19 @@ function jspiShim(): Disposable | undefined | null {
   };
 }
 
-/** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`). It keeps no state outside the client.
+/** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`) and its
+ * `files` import (none: the browser's). It keeps no state outside the client.
  *
  * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
  * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Firefox,
  * Safari) each of these 185 tests throws, and a throw in the very long init function of the glue
  * costs about 25 ms: 5 s for the load. So while the glue runs, a missing `promising` is a
  * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
-export async function engineClient(modules: EngineModules): Promise<EngineClient> {
+export async function engineClient(
+  modules: EngineModules,
+  files: EngineFileHost | EngineFs = browserFiles,
+): Promise<EngineClient> {
+  const fileHost: EngineFileHost = typeof files === "object" && "read" in files ? files : nodeFiles(files);
   const memories = new Set<CoreMemory>();
   const coreModule = (name: string): CoreModule => {
     const module = modules[CORE[name]?.href ?? name];
@@ -100,7 +112,7 @@ export async function engineClient(modules: EngineModules): Promise<EngineClient
   const root: Root = await Promise.resolve(
     instantiate(
       async (path) => coreModule(path),
-      { "aula:engine/host": host, "aula:engine/types": {} },
+      { "aula:engine/files": fileHost, "aula:engine/host": host, "aula:engine/types": {} },
       async (module: CoreModule, imports?: Record<string, unknown> | null | undefined) => {
         const instance = await WebAssembly.instantiate(module, imports);
         for (const value of Object.values<unknown>(instance.exports)) {
@@ -140,9 +152,7 @@ const g2pFile = (capabilities: Capabilities<AssetsCapability>, name: string): Pr
 
 /** The compiled core modules of the engine, by the `href` of each file: made one time for the run
  * (`assets.wasm`). The main thread gives them to its workers. */
-export function getEngineModulesMemoized(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-): Promise<EngineModules> {
+export function getEngineModulesMemoized(capabilities: EngineCapabilities): Promise<EngineModules> {
   return once(capabilities, "engine-modules", async () => {
     const urls = Object.values(CORE);
     const compiled = await Promise.all(urls.map((url) => capabilities.assets.wasm(url)));
@@ -151,17 +161,16 @@ export function getEngineModulesMemoized(
 }
 
 /** The engine of the run: made one time, on the first call. */
-export function getEngineMemoized(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-): Promise<EngineClient> {
-  return once(capabilities, "engine", async () => engineClient(await getEngineModulesMemoized(capabilities)));
+export function getEngineMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
+  return once(capabilities, "engine", async () => {
+    const fs = capabilities.fs;
+    return engineClient(await getEngineModulesMemoized(capabilities), fs == null ? browserFiles : nodeFiles(fs));
+  });
 }
 
 /** The engine with the G2P data in it (English's text rules and tagger): loaded one time, on the
  * first call. The engine's G2P functions fail without the data. */
-export function getG2pMemoized(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-): Promise<EngineClient> {
+export function getG2pMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "g2p", async () => {
     const [client, [gold, silver, spacy, taggerFile, symbols]] = await Promise.all([
       getEngineMemoized(capabilities),
@@ -186,7 +195,7 @@ const SPACY: Readonly<Record<TaggerLanguage, string>> = { "pt-br": "spacy_pt.bin
  * The tagger of pt-BR or es reads its files of the asset host, its tokenizer table and the symbol
  * table, and no file of English. */
 export function getTaggerMemoized(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  capabilities: EngineCapabilities,
   language: NarrationLanguage,
 ): Promise<EngineClient> {
   if (language === "en") return getG2pMemoized(capabilities);
@@ -207,9 +216,6 @@ export function getTaggerMemoized(
 /** The engine with what it reads the text of `language` with: English's G2P data (misaki), or
  * nothing more for pt-BR and es, whose text eSpeak NG in the engine reads. Call it where text of
  * the language is first read (the load of a root, a narrator). */
-export function textEngine(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  language: NarrationLanguage,
-): Promise<EngineClient> {
+export function textEngine(capabilities: EngineCapabilities, language: NarrationLanguage): Promise<EngineClient> {
   return language === "en" ? getG2pMemoized(capabilities) : getEngineMemoized(capabilities);
 }

@@ -63,7 +63,7 @@ import {
 export type { FsCapability };
 
 export { missingModuleError, type DeclaredRoot, type ResolveSpecifier };
-export { outOfDate, refreshLatest } from "./update.ts";
+export { refreshLatest } from "./update.ts";
 export { INSTALL_COMMAND, install } from "./install.ts";
 export { runShown } from "./effects.ts";
 export type { Outcome, SpawnCapability } from "./effects.ts";

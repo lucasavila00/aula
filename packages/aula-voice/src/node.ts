@@ -12,7 +12,6 @@
 // - The kept cue times (`getCueTimeMemoized`): the result of timing a cue, a file in
 //   `<cache>/cues/`, kept between runs of one build of aula (`getCueBuildMemoized`).
 
-import { createHash } from "node:crypto";
 import type { existsSync, readFileSync, statSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 import { readFile } from "node:fs/promises";
@@ -22,9 +21,13 @@ import path from "node:path";
 import type { Capabilities, Capability } from "@beff/diy";
 import { DEFAULT_VOICE, type Lexicon, type NarrationLanguage } from "@beff/aula";
 import {
+  type CueKey,
   type Either,
+  type EngineFs,
   fault,
-  inStep,
+  type KeptClock,
+  type KeptReference,
+  type KeptTiming,
   type RunStorageCapability,
   lexiconEntries,
   type TokenBatch,
@@ -32,7 +35,6 @@ import {
   type PinnedFile,
   textEngine,
   type AssetsCapability,
-  getCatalogMemoized,
   getEngineMemoized,
   once,
 } from "aula-engine";
@@ -40,7 +42,6 @@ import { CORE, type HttpCapability, type LogCapability } from "aula-engine/capab
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 import type { TextCue, VoiceDownload } from "./narrator.ts";
-import { describeDecodeErrors, Parsers } from "./parsers.ts";
 import type { PhononRuntime } from "./phonon.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
@@ -65,7 +66,7 @@ type FsLike = Pick<
   existsSync: typeof existsSync;
   statSync: typeof statSync;
   readFileSync: typeof readFileSync;
-};
+} & Partial<Omit<EngineFs, "readFileSync">>;
 export type FsCapability = Capability<"fs", FsLike>;
 
 /** What a download into the asset cache uses: the files, the network and the log. */
@@ -85,8 +86,11 @@ function transportReason(error: unknown): string {
   return String(error);
 }
 
-/** The SHA-256 of `bytes`, in hexadecimal. */
-const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+/** The SHA-256 of `bytes`, in lowercase hexadecimal (Web Crypto). */
+async function digestHex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 /** Writes `bytes` to `destination` atomically through a unique sibling temporary folder, so
  * concurrent processes never race on one `.part` path. */
@@ -129,7 +133,7 @@ async function download(
     return { _tag: "Right", right: new Uint8Array(capabilities.fs.readFileSync(destination)) };
   }
   capabilities.log.err(`Downloading ${path.basename(destination)}`);
-  let body: Uint8Array;
+  let body: Uint8Array<ArrayBuffer>;
   let plain: boolean;
   let expected: number | null | undefined;
   try {
@@ -160,7 +164,7 @@ async function download(
   if (plain && expected != null && !Number.isNaN(expected) && expected !== 0 && body.byteLength !== expected) {
     return { _tag: "Left", left: { url, status: null, reason: "the download is not complete" } };
   }
-  if (sha256(body) !== hash)
+  if ((await digestHex(body)) !== hash)
     return { _tag: "Left", left: { url, status: null, reason: "the download has the wrong SHA-256" } };
   await writeAtomic(capabilities, destination, body);
   return { _tag: "Right", right: body };
@@ -305,51 +309,135 @@ export function getCueBuildMemoized(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
 ): Promise<string> {
   return once(capabilities, "cueBuild", async () => {
-    const hash = createHash("sha256");
-    for (const bytes of await Promise.all(Object.values(CORE).map((url) => capabilities.assets.packaged(url)))) {
-      hash.update(bytes);
-    }
-    for (const row of (await getCatalogMemoized(capabilities)).languages) hash.update(row.aulaVoice.sha256);
-    return hash.digest("hex");
+    const { tts } = await getEngineMemoized(capabilities);
+    const core = await Promise.all(Object.values(CORE).map((url) => capabilities.assets.packaged(url)));
+    return tts.cueBuild(core);
   });
 }
 
 /** What the kept cue times use: aula's files (the build), the files, and the values of the run. */
 type CueCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
 
+/** The WIT key of the cue: the voice (none: the predicted clock), its words and text. */
+function cueKeyOf(
+  voice: string | null | undefined,
+  language: NarrationLanguage,
+  words: readonly string[],
+  text: TextCue,
+): CueKey {
+  const { plain, sentences, sentencePause } = text;
+  return {
+    ...(voice == null ? {} : { voice }),
+    language,
+    words: [...words],
+    plain: [...plain],
+    sentences: Uint32Array.from(sentences),
+    sentencePause,
+  };
+}
+
 /** The `runStorage` key of the cue with the key `key`. */
-const cueKey = (key: string): string => `cue:${key}`;
+const cueKey = (key: CueKey): string => `cue:${JSON.stringify({ ...key, sentences: Array.from(key.sentences) })}`;
+
+/** A WIT clock as the `Timing` of aula-voice. */
+function timingOfClock(clock: KeptClock): Timing {
+  return {
+    samples: clock.samples,
+    sampleRate: clock.sampleRate,
+    words: clock.words == null ? null : Array.from(clock.words),
+    sentences: clock.sentences == null ? null : Array.from(clock.sentences),
+    ...(clock.sounds == null ? {} : { sounds: Array.from(clock.sounds) }),
+    ...(clock.spoken == null ? {} : { spoken: clock.spoken }),
+    ...(clock.cue == null
+      ? {}
+      : {
+          cue: {
+            phonemes: clock.cue.phonemes,
+            alone: [...clock.cue.alone],
+            unknowns: [...clock.cue.unknowns],
+          },
+        }),
+    ...(clock.reference == null ? {} : { reference: timingOfReference(clock.reference) }),
+  };
+}
+
+/** A WIT reference clock as the `Timing` of aula-voice. */
+function timingOfReference(reference: KeptReference): Timing {
+  return {
+    samples: reference.samples,
+    sampleRate: reference.sampleRate,
+    words: reference.words == null ? null : Array.from(reference.words),
+    sentences: reference.sentences == null ? null : Array.from(reference.sentences),
+    ...(reference.sounds == null ? {} : { sounds: Array.from(reference.sounds) }),
+    ...(reference.spoken == null ? {} : { spoken: reference.spoken }),
+  };
+}
+
+/** A kept cue time as the `Either` of aula-voice. */
+function timingOfKept(kept: KeptTiming): Either<NoSpokenKind, Timing> {
+  if (kept.tag === "no-speech") return { _tag: "Left", left: kept.val };
+  return { _tag: "Right", right: timingOfClock(kept.val) };
+}
+
+/** A `Timing` as the WIT clock that the engine keeps. */
+function clockOfTiming(timing: Timing): KeptClock {
+  return {
+    samples: timing.samples,
+    sampleRate: timing.sampleRate,
+    ...(timing.words == null ? {} : { words: Uint32Array.from(timing.words) }),
+    ...(timing.sentences == null ? {} : { sentences: Uint32Array.from(timing.sentences) }),
+    ...(timing.sounds == null ? {} : { sounds: Uint32Array.from(timing.sounds) }),
+    ...(timing.spoken == null ? {} : { spoken: timing.spoken }),
+    ...(timing.cue == null
+      ? {}
+      : {
+          cue: {
+            phonemes: timing.cue.phonemes,
+            alone: [...timing.cue.alone],
+            unknowns: [...timing.cue.unknowns],
+          },
+        }),
+    ...(timing.reference == null ? {} : { reference: referenceOfTiming(timing.reference) }),
+  };
+}
+
+/** A `Timing.reference` as the WIT reference clock that the engine keeps. */
+function referenceOfTiming(reference: Timing): KeptReference {
+  return {
+    samples: reference.samples,
+    sampleRate: reference.sampleRate,
+    ...(reference.words == null ? {} : { words: Uint32Array.from(reference.words) }),
+    ...(reference.sentences == null ? {} : { sentences: Uint32Array.from(reference.sentences) }),
+    ...(reference.sounds == null ? {} : { sounds: Uint32Array.from(reference.sounds) }),
+    ...(reference.spoken == null ? {} : { spoken: reference.spoken }),
+  };
+}
+
+/** An `Either` as the WIT kept cue time that the engine writes. */
+function keptOfTiming(timing: Either<NoSpokenKind, Timing>): KeptTiming {
+  if (timing._tag === "Left") return { tag: "no-speech", val: timing.left };
+  return { tag: "timing", val: clockOfTiming(timing.right) };
+}
 
 /** The result of timing the cue with the key `key` (`Narrator.tryTime` or `Narrator.predict`),
- * kept in `runStorage` and in the folder `cues` (`<cache>/cues`): the file of the cue when it is
- * there, else the result of `make`, written to its file atomically (`writeAtomic`), so several aula
- * processes at once are safe. The name of the file is the SHA-256 of the build
- * (`getCueBuildMemoized`) and the key. A file that does not parse is an error with its path.
- * Nothing deletes old files. */
+ * kept in `runStorage` and in the folder `cues` (`<cache>/cues`): the engine reads the file of the
+ * cue when it is there, else this calls `make`, and the engine writes the result to its file
+ * atomically (`keep-cue`), so several aula processes at once are safe. The name of the file is the
+ * SHA-256 of the build (`getCueBuildMemoized`) and the key. A file that does not parse is an error
+ * with its path. Nothing deletes old files. */
 function getCueTimeMemoized(
   capabilities: CueCapabilities,
   cues: string,
-  key: string,
+  key: CueKey,
   make: () => Promise<Either<NoSpokenKind, Timing>>,
 ): Promise<Either<NoSpokenKind, Timing>> {
   return once(capabilities, cueKey(key), async () => {
     const build = await getCueBuildMemoized(capabilities);
-    const encoder = new TextEncoder();
-    const file = path.join(cues, `${sha256(encoder.encode(`${build}\n${key}`))}.json`);
-    if (capabilities.fs.existsSync(file)) {
-      const text = await capabilities.fs.readFile(file, "utf8");
-      // A file that does not parse fails with its path: `read <file> failed: <error>`. The file
-      // is from an earlier run, so it is outside data: Beff validates it, and a shape it cannot
-      // read fails here rather than becoming wrong timings.
-      const kept: Either<NoSpokenKind, Timing> = await inStep(`read ${file}`, () => {
-        const parsed = Parsers.KeptCueTiming.safeParse(JSON.parse(text) as unknown);
-        if (!parsed.success) throw new Error(describeDecodeErrors(parsed.errors));
-        return parsed.data;
-      });
-      return kept;
-    }
+    const { tts } = await getEngineMemoized(capabilities);
+    const kept = tts.keptCue(cues, build, key);
+    if (kept != null) return timingOfKept(kept);
     const made = await make();
-    await writeAtomic(capabilities, file, encoder.encode(JSON.stringify(made)));
+    tts.keepCue(cues, build, key, keptOfTiming(made));
     return made;
   });
 }
@@ -370,12 +458,10 @@ export function keptTryTime(
   text: TextCue,
   make: () => Promise<Either<NoSpokenKind, Timing>>,
 ): Promise<Either<NoSpokenKind, Timing>> {
-  const { plain, sentences, sentencePause } = text;
-  const keyOf = (each: string): string =>
-    JSON.stringify({ voice: each, language, words, plain, sentences: Array.from(sentences), sentencePause });
-  const result = getCueTimeMemoized(capabilities, cues, keyOf(voice), make);
+  const result = getCueTimeMemoized(capabilities, cues, cueKeyOf(voice, language, words, text), make);
   if (voice === DEFAULT_VOICE) return result;
-  void once(capabilities, cueKey(keyOf(DEFAULT_VOICE)), () =>
+  const referenceKey = cueKeyOf(DEFAULT_VOICE, language, words, text);
+  void once(capabilities, cueKey(referenceKey), () =>
     result.then((timed) => {
       if (timed._tag === "Left") return timed;
       const reference = timed.right.reference;
@@ -398,14 +484,5 @@ export function keptPredict(
   text: TextCue,
   make: () => Promise<Either<NoSpokenKind, Timing>>,
 ): Promise<Either<NoSpokenKind, Timing>> {
-  const { plain, sentences, sentencePause } = text;
-  const key = JSON.stringify({
-    predicted: true,
-    language,
-    words,
-    plain,
-    sentences: Array.from(sentences),
-    sentencePause,
-  });
-  return getCueTimeMemoized(capabilities, cues, key, make);
+  return getCueTimeMemoized(capabilities, cues, cueKeyOf(null, language, words, text), make);
 }

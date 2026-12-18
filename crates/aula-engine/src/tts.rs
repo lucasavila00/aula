@@ -8,8 +8,8 @@ use aula_voice_tts::{Engine, Options};
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
-    CuePhonemes, CueSpeech, CueText, CueTiming, Encoding, Guest, GuestTtsModel, NoSpeech,
-    SpeakOptions, TokenBatch, TtsModel, TtsOutput,
+    CueKey, CuePhonemes, CueSpeech, CueText, CueTiming, Encoding, Guest, GuestTtsModel,
+    KeptTiming, NoSpeech, SpeakOptions, TokenBatch, TtsModel, TtsOutput,
 };
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
@@ -85,6 +85,24 @@ impl Guest for Component {
     }
     fn weight_file(model: Vec<u8>, config: Vec<u8>) -> Result<Vec<u8>, Diagnostic> {
         run(|| aula_voice_tts::weight_file(&model, &config).map_err(fail))
+    }
+    fn cue_build(core: Vec<Vec<u8>>) -> String {
+        crate::cues::build(&core)
+    }
+    fn kept_cue(
+        cues: String,
+        build: String,
+        key: CueKey,
+    ) -> Result<Option<KeptTiming>, Diagnostic> {
+        run(|| crate::cues::kept(&cues, &build, &key))
+    }
+    fn keep_cue(
+        cues: String,
+        build: String,
+        key: CueKey,
+        timing: KeptTiming,
+    ) -> Result<(), Diagnostic> {
+        run(|| crate::cues::keep(&cues, &build, &key, &timing))
     }
 }
 

@@ -9,14 +9,11 @@
     "./cue-task": "./src/cue-task.ts"
   },
   "scripts": {
-    "prepare": "beff -p beff.json",
-    "build:parsers": "beff -p beff.json",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
     "@beff/aula": "workspace:*",
     "aula-engine": "workspace:*",
-    "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.38",
     "phonon-tts": "0.8.5"
   }

@@ -8,7 +8,18 @@
 // nice 10 (`LOW_PRIORITY`, #1221): on Linux nice is per thread.
 
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import { parentPort, workerData } from "node:worker_threads";
@@ -46,7 +57,19 @@ const data: PoolWorkerData = workerData;
 // never closed.
 const runStorage = memoryStorage();
 const lazies = Lazy.scope();
-const nodeFs = { ...fs, existsSync, statSync, readFileSync };
+const nodeFs = {
+  ...fs,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+};
 // The tagger of each language loads from the asset cache on its first use only.
 const cache = assetCache(process.env, os.homedir());
 
