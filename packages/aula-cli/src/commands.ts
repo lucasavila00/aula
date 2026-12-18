@@ -17,7 +17,6 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 
 import {
-  DEFAULT_VOICE,
   isAulaVideo,
   type LazyVideo,
   resolveChapters,
@@ -59,10 +58,11 @@ import {
   planned,
   type AssetsCapability,
   type RunStorageCapability,
+  getCatalogMemoized,
   getEngineMemoized,
   getTaggerMemoized,
 } from "aula-engine";
-import { bedName, loadMusicBed, musicStems, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
+import { loadMusicBed, musicStems, pickBed, seriesChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   checkTimed,
@@ -563,13 +563,14 @@ export async function preview(
   const files = rootHost(capabilities, engine, root, folder);
   // The cues go to the narrator during the order pass.
   await using run = await videoRun(capabilities);
+  const { defaultVoice } = await getCatalogMemoized(capabilities);
   const { checked, timed: n } = await checkTimed(
     capabilities,
     project,
     files,
     only,
     () => capabilities.clock.pause(),
-    async (cues) => clock(capabilities, await projectNarrator(capabilities, project, DEFAULT_VOICE, files), cues, only),
+    async (cues) => clock(capabilities, await projectNarrator(capabilities, project, defaultVoice, files), cues, only),
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
     [],
   );
@@ -825,9 +826,10 @@ async function videoAudio(
   const engine = await getEngineMemoized(capabilities);
   if (project.music === false) return exportAudio(engine, null, chapters);
   const { track } = project.music;
-  const files = pickBed(engine, track, project.music.seed);
-  const bed = loadMusicBed(engine, track, await musicStems(capabilities, files), MUSIC_MIX);
-  const music = { bed: bedName(track, files), seed: project.music.seed };
+  const picked = pickBed(engine, track, project.music.seed);
+  const { mix } = await getCatalogMemoized(capabilities);
+  const bed = loadMusicBed(engine, track, await musicStems(capabilities, picked.files), mix);
+  const music = { bed: picked.name, seed: project.music.seed };
   capabilities.log.out(engine.engine.exportLine({ tag: "music", val: music }));
   return exportAudio(engine, bed, chapters);
 }

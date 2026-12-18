@@ -4,7 +4,6 @@
 
 import { expect, test } from "vitest";
 
-import { DEFAULT_VOICE } from "@beff/aula";
 import {
   error,
   type CheckedChapter,
@@ -18,7 +17,9 @@ import {
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const { engine } = await getG2pMemoized(await nodeEngine());
+const client = await getG2pMemoized(await nodeEngine());
+const { engine } = client;
+const defaultVoice = client.site.catalog().defaultVoice;
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -110,7 +111,7 @@ const check = (chapters: CheckedChapter[], findings: Diagnostic[], more: Partial
     name: "v",
     title: "How speech is made",
     storyboard: "bars for phonemes",
-    voice: DEFAULT_VOICE,
+    voice: defaultVoice,
     findings,
     titleCard: { read: [], rules: [], timing: [], unspoken: [] },
     targets: chapters.map((_, chapter) => ({ chapter })),

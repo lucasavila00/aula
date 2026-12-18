@@ -13,10 +13,6 @@ import type { AssetsCapability } from "./files.ts";
 import { getEngineMemoized } from "./load.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
-/** The narrator of `m.theme`: the voice of a run that gives none, when no part of the theme
- * gives a narrator. */
-export const DEFAULT_VOICE = "aula/aula";
-
 /** The catalog of the engine of the run: read one time. */
 export function getCatalogMemoized(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,

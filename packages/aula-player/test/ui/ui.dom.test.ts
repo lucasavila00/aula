@@ -1,6 +1,5 @@
 import { createStore } from "@tanstack/store";
 import type { Either } from "aula-engine";
-import { MUSIC_MIX } from "aula-music";
 import type { VoiceChoice } from "aula-voice";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -17,7 +16,7 @@ import { uiStrings } from "aula-site";
 import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
 import { AWAKE_MS, setting, TURN_MS, type UiEvent, voiceChoice } from "../../src/ui/state.ts";
-import { pageVoices, started } from "../fixtures/catalog.ts";
+import { CATALOG, pageVoices, started } from "../fixtures/catalog.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
 
 const ENGLISH = uiStrings("en");
@@ -1029,7 +1028,7 @@ test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value 
   expect(row.getAttribute("data-choice")).toBe("viewer");
   expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":3,"sentencePauseSeconds":0.25}');
   expect(fake.calls.at(-1)).toBe(
-    `tune ${JSON.stringify({ pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.25 }, mix: MUSIC_MIX })}`,
+    `tune ${JSON.stringify({ pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.25 }, mix: CATALOG.mix })}`,
   );
   // A pause under 0 changes nothing: the field shows the pause again when it loses the focus.
   typeIn(field, "-1");
@@ -1039,7 +1038,7 @@ test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value 
   expect(field.value).toBe("0.5");
   expect(row.querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");
   expect(store.getItem(SETTINGS.pauses.key)).toBeNull();
-  expect(fake.calls.at(-1)).toBe(`tune ${JSON.stringify({ pauses: null, mix: MUSIC_MIX })}`);
+  expect(fake.calls.at(-1)).toBe(`tune ${JSON.stringify({ pauses: null, mix: CATALOG.mix })}`);
 });
 
 test("a number field keeps the typed text until the viewer leaves it or presses Enter; a step applies at once", () => {
@@ -1089,7 +1088,7 @@ test("the Music row: a typed duck keeps the viewer's mix, and a new page reads i
   expect([level.value, bass.value]).toEqual(["-12.6", "-6"]);
   typeIn(bass, "-9");
   leave(bass);
-  const mix = { ...MUSIC_MIX, ducksDb: { ...MUSIC_MIX.ducksDb, bass: -9 } };
+  const mix = { ...CATALOG.mix, ducksDb: { ...CATALOG.mix.ducksDb, bass: -9 } };
   expect(fake.calls.at(-1)).toBe(`tune ${JSON.stringify({ pauses: null, mix })}`);
   expect(row.getAttribute("data-choice")).toBe("viewer");
   const again = open(fakeEdge(store), null);

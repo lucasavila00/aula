@@ -3,9 +3,16 @@
 
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
-import { DEFAULT_VOICE, type NarrationLanguage } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 import type { TaskRef } from "aula-project";
-import { type AssetsCapability, type Either, fault, once, type RunStorageCapability } from "aula-engine";
+import {
+  type AssetsCapability,
+  type Either,
+  fault,
+  getCatalogMemoized,
+  once,
+  type RunStorageCapability,
+} from "aula-engine";
 import type { TextCue, Narrators } from "aula-voice";
 import { checkVoiceFiles, CUE_TASK, keptPredict, keptTryTime, type FsCapability } from "aula-voice/node";
 import type * as cue from "aula-voice/cue-task";
@@ -44,9 +51,14 @@ function getVoiceStartMemoized(
   >,
   language: NarrationLanguage,
 ): Promise<Either<unknown, void>> {
-  return once(capabilities, `voice:${language}`, () =>
-    getPoolMemoized(capabilities).tryRun(PREPARE, language, { affinity: predictWorker(language) }),
-  );
+  return once(capabilities, `voice:${language}`, async () => {
+    const { defaultVoice } = await getCatalogMemoized(capabilities);
+    return getPoolMemoized(capabilities).tryRun(
+      PREPARE,
+      { voice: defaultVoice, language },
+      { affinity: predictWorker(language) },
+    );
+  });
 }
 
 /** The narrators on the worker pool, with the files of the voices in the asset cache `cache` and the
@@ -101,8 +113,9 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string,
       // aula-voice's weight file, of the language of the video.
       predict: (words, text) =>
         keptPredict(capabilities, cues, language, words, text, async () => {
+          const { defaultVoice } = await getCatalogMemoized(capabilities);
           void getVoiceStartMemoized(capabilities, language);
-          return run(PREDICT, DEFAULT_VOICE, language, words, text, predictWorker(language));
+          return run(PREDICT, defaultVoice, language, words, text, predictWorker(language));
         }),
     }),
     files: async (voice, language) => {

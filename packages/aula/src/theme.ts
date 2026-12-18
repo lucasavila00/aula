@@ -2,7 +2,7 @@
 // complete default theme (`m.theme`), the part that a kit, a series and a video give
 // (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
 // check of a part.
-import { engine, runEngine } from "./run-engine.ts";
+import { engine, runDefaultVoice, runEngine } from "./run-engine.ts";
 import {
   isAsset,
   notAsset,
@@ -10,7 +10,6 @@ import {
   type Diagnostic,
   type Lexicon,
   catalogVoice,
-  DEFAULT_VOICE,
   nonCommercial,
   VOICE_NOTICE,
   AulaError,
@@ -194,7 +193,7 @@ export type ThemePart = {
 };
 
 /** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
- * the house font, the default card, the voice `"aula/aula"`, and the captions on, white on dark.
+ * the house font, the default card, the default voice of the catalog, and the captions on, white on dark.
  * It gives no music track: each root gives its own (`theme.music.track`). */
 export const theme: Theme = {
   mode: "viewer",
@@ -220,7 +219,9 @@ export const theme: Theme = {
     notice: false,
   },
   narration: {
-    narrator: DEFAULT_VOICE,
+    get narrator() {
+      return runDefaultVoice() ?? "";
+    },
     paragraphPauseSeconds: 2.0,
     sentencePauseSeconds: 1.0,
     lexicon: {},
@@ -374,14 +375,14 @@ const narrator: FieldCheck = (at, value) => {
  * engine's catalog when the theme gives one: else `voice-unknown` at `call`, the call of `name`. */
 export function checkNarrator(name: string, value: string | null | undefined, call: Error): void {
   if (value == null) return;
-  const { voices } = runEngine().site.catalog();
+  const { voices, defaultVoice } = runEngine().site.catalog();
   if (voices.some((voice) => voice.id === value)) return;
   throw new AulaError(
     {
       severity: "error",
       code: "voice-unknown",
       message: `${name}: theme.narration.narrator: ${JSON.stringify(value)} is not a voice of aula`,
-      hint: `give one of the voices: ${voices.map((v) => JSON.stringify(v.id)).join(", ")}; or leave it out for "${DEFAULT_VOICE}"`,
+      hint: `give one of the voices: ${voices.map((v) => JSON.stringify(v.id)).join(", ")}; or leave it out for "${defaultVoice}"`,
       stack: [],
       related: [],
     },

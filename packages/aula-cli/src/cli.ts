@@ -277,11 +277,11 @@ async function start(command: CommandName, args: Args): Promise<number> {
 /** Starts the voice of the language that the `aula.json` of `folder` declares
  * (`Narrators.files`): one worker of the pool loads aula-voice of that language. */
 async function startVoice(folder: string): Promise<void> {
-  const { DEFAULT_VOICE } = await import("@beff/aula");
   const { getDeclaredRootMemoized } = await import("aula-project/node");
   const declared = await settled(getDeclaredRootMemoized(capabilities, cwd, folder));
   if (declared._tag === "Left" || declared.right == null) return;
-  await settled(capabilities.narrator.files(DEFAULT_VOICE, declared.right.language));
+  const { defaultVoice } = await getCatalogMemoized(capabilities);
+  await settled(capabilities.narrator.files(defaultVoice, declared.right.language));
 }
 
 /** Installs aula at `version` in `folder` (`aula install`): it prints each step that was done (or
