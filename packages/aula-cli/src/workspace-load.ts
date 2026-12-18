@@ -3,7 +3,7 @@
 // rules so chapter checks never run.
 // The host reads the files of the folder, so the text of a chapter reads as in `aula check` (the
 // article of a video, #1261, and the first paragraph of its page).
-// One resolver turns a root folder into the list of videos; draft filtering is shared.
+// One resolver turns a root folder into the list of videos; the engine's `run-videos` filters drafts.
 
 import type { LogCapability } from "aula-engine/capability";
 import { existsSync } from "node:fs";
@@ -23,7 +23,6 @@ import {
   ROOT_ENTRY,
   SOURCE_PREFIX,
   type WorkspaceBundle,
-  listedProjects,
   loadBuiltVideos,
   type LoadedWorkspace,
   loadProject,
@@ -110,7 +109,20 @@ async function withWorkspace<T>(
   // pick resolves again in the browser (#1461).
   const loaded = await loadBuiltVideos(capabilities, workspaceBundle, host, modules, recommendedVoice);
   if (loaded._tag === "Left") return loaded;
-  const listed = listedProjects(loaded.right.videos, { includeDrafts });
+  const listed = planned(() =>
+    runEngine().engine.runVideos(
+      {
+        command: "site",
+        entry: workspaceBundle.name,
+        series: loaded.right.root !== "video",
+        includeDrafts,
+        one: false,
+      },
+      loaded.right.videos.map((video) => ({ id: video.id, draft: video.draft ?? false })),
+    ),
+  )
+    .filter((video) => video.skip == null)
+    .map(({ id }) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
   const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
     const opened = await loadProject(listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`), host);
     return opened;

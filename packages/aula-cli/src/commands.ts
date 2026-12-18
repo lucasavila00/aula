@@ -20,8 +20,6 @@ import {
   isAulaVideo,
   type LazyVideo,
   resolveChapters,
-  m,
-  noticeBand,
   noticeText,
   renderChapter,
   recommendedVoice,
@@ -33,12 +31,12 @@ import {
 } from "@beff/aula";
 import {
   chapterNames,
+  type CheckLines,
   narrationScript,
   type DrawnTimeline,
   type Sheet,
   type Narration,
   type TimedVideo,
-  asErrors,
   fault,
   Lazy,
   type CaptionsMode,
@@ -74,7 +72,7 @@ import {
 } from "aula-video";
 import { PoolFailure, thumbnailModule, thumbnailScene } from "aula-project";
 import { stillPng } from "./still-png.ts";
-import { diskPath, inputsOf, type LoadedEntry, type SpawnCapability } from "aula-project/node";
+import { diskPath, inputsOf, type LoadedEntry, type SpawnCapability, withSource } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type { EnvCapability, LoadUserModuleCapability, ThreadCapability } from "./capabilities.ts";
 
@@ -82,7 +80,7 @@ import { duration, ffmpeg, hasAudio } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { renderClip, renderPictures } from "./render.ts";
 import { Parsers } from "./parsers.ts";
-import { findingsJson, printDiagnostics } from "./problems.ts";
+import { printDiagnostics } from "./problems.ts";
 
 import { tempFolder } from "./temp.ts";
 import { host, loadEntry, rootHost } from "./video.ts";
@@ -182,19 +180,6 @@ const onDisk = (capabilities: Capabilities<FsCapability>, root: string, sheets: 
     }),
   }));
 
-/** The counts of a check. */
-interface Counts {
-  name: string;
-  errors: number;
-  warnings: number;
-  openMoves: number;
-}
-
-/** Prints the count line. */
-function printCounts(capabilities: Capabilities<LogCapability>, counts: Counts): void {
-  capabilities.log.out(runEngine().engine.countLine(counts.name, counts.errors, counts.warnings, counts.openMoves));
-}
-
 /** The model of `project` for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
  * chapter when none), with the cues timed only with aula-voice's durations (#1384). The narrator
  * of the theme is not read. */
@@ -219,6 +204,24 @@ async function modelOf(
   );
 }
 
+/** The diagnostics with their source line from `root` when the output is text: a file read; the
+ * engine makes the text. */
+async function findingsWithSources(
+  capabilities: Capabilities<FsCapability>,
+  root: string,
+  findings: readonly Diagnostic[],
+  json: boolean,
+): Promise<Diagnostic[]> {
+  if (json) return [...findings];
+  return await Promise.all(findings.map((finding) => withSource(capabilities, root, finding)));
+}
+
+/** Prints the stdout and stderr lines of a check-run step. */
+function printCheckLines(capabilities: Capabilities<LogCapability>, lines: CheckLines): void {
+  for (const line of lines.err) capabilities.log.err(line);
+  for (const line of lines.out) capabilities.log.out(line);
+}
+
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given):
  * the order pass, and with no error the timing on the predicted clock (#1362, #1384: the duration
  * predictor of aula-voice alone, whatever the voice of the run) with its warnings (narration
@@ -238,18 +241,17 @@ export async function check(
   json: boolean,
   parts: readonly Diagnostic[],
 ): Promise<boolean> {
-  const { ok, lines } = await checkLines(capabilities, root, folder, project, only, json, parts, false);
-  for (const line of lines) capabilities.log.out(line);
+  const { ok, lines } = await checkProjectLines(capabilities, root, folder, project, only, json, parts, false);
+  printCheckLines(capabilities, lines);
   return ok;
 }
 
 /** What `check` uses, besides the log. */
 type CheckCapability = AssetsCapability | ClockCapability | FsCapability | NarratorCapability | RunStorageCapability;
 
-/** `check`, with the lines that it prints in place of printing them: `ok` is false when it found
- * an error. A series check prints the lines of each video when its check ends. With
- * `openMovesAreErrors` (`aula export`), each open move is an error. */
-async function checkLines(
+/** The check-run of one video `project`: `ok` is false when it found an error, and `lines` are the
+ * lines that it prints. With `openMovesAreErrors` (`aula export`), each open move is an error. */
+async function checkProjectLines(
   capabilities: Capabilities<CheckCapability>,
   root: string,
   folder: string,
@@ -258,7 +260,7 @@ async function checkLines(
   json: boolean,
   parts: readonly Diagnostic[],
   openMovesAreErrors: boolean,
-): Promise<{ ok: boolean; lines: string[] }> {
+): Promise<{ ok: boolean; lines: CheckLines }> {
   const model = await checkModel(
     capabilities,
     project,
@@ -268,35 +270,17 @@ async function checkLines(
     parts,
     openMovesAreErrors,
   );
-  const ok = model.errors === 0;
-  if (json) return { ok, lines: [runEngine().engine.checkJson(model).trimEnd()] };
-  const lines: string[] = [];
-  await printDiagnostics(capabilities, root, runEngine().engine.checkFindings(model), (text) => void lines.push(text));
-  lines.push(...runEngine().engine.checkText(model).trimEnd().split("\n"));
-  return { ok, lines };
-}
-
-/** One project's captured check: its exit sense and the stdout lines to print when it finishes. */
-interface CheckSlot {
-  ok: boolean;
-  lines: readonly string[];
-  skipped: boolean;
-}
-
-/** A video `name` of a series whose check stopped with `error` (a cue that failed): a failed
- * check, with the diagnostics of the error as its lines (with `json`, one JSON object). */
-async function failedCheck(
-  capabilities: Capabilities<FsCapability>,
-  cwd: string,
-  name: string,
-  json: boolean,
-  error: Error,
-): Promise<CheckSlot> {
-  const diagnostics = diagnosticsOf(error, host(capabilities, cwd));
-  if (json) return { ok: false, lines: [await findingsJson(name, diagnostics)], skipped: false };
-  const text: string[] = [];
-  await printDiagnostics(capabilities, cwd, diagnostics, (part) => text.push(part.trimEnd()));
-  return { ok: false, lines: (text.length > 0 ? text.join("\n") : error.message).split("\n"), skipped: false };
+  using checks = new (runEngine().engine.CheckRun)([{ id: project.id, skip: null }], json, project.warningsAreErrors);
+  const findings = await findingsWithSources(capabilities, root, runEngine().engine.checkFindings(model), json);
+  const lines = checks.checked(0, model, findings, 0);
+  const end = checks.end(0);
+  return {
+    ok: end.ok,
+    lines: {
+      out: [...end.lines.out, ...lines.out],
+      err: [...end.lines.err, ...lines.err],
+    },
+  };
 }
 
 /** The videos of the entry `root`, each as its root gives it, in an aula run. */
@@ -359,34 +343,12 @@ export async function checkRoot(
     video: listed.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
   }));
   const projects = loaded.filter((each) => each.skip == null);
-
-  // Progress lines only when the root lists more than one project, so a single-project run
-  // keeps the same stdout and stderr as before.
-  const progress = loaded.length > 1;
+  using checks = new (runEngine().engine.CheckRun)(
+    loaded.map((entry) => ({ id: entry.label, skip: entry.skip })),
+    json,
+    root.warningsAreErrors,
+  );
   const started = capabilities.clock.now();
-  let passed = 0;
-  let failed = 0;
-  let skipped = 0;
-  let ok = true;
-
-  // Print a finished project's lines at once, in completion order: its own lines stay together,
-  // and a draft prints its skip line as soon as it resolves instead of waiting for earlier videos.
-  // The tally only counts, so the order of publishing does not change the summary or the result.
-  const publish = (slot: CheckSlot, index: number, label: string, projectStarted: number): void => {
-    if (progress) {
-      const elapsed = capabilities.clock.now() - projectStarted;
-      capabilities.log.err(
-        runEngine().engine.checkDoneLine(index + 1, loaded.length, label, slot.skipped, elapsed / 1000),
-      );
-    }
-    for (const line of slot.lines) capabilities.log.out(line);
-    if (slot.skipped) skipped += 1;
-    else if (slot.ok) passed += 1;
-    else {
-      failed += 1;
-      ok = false;
-    }
-  };
 
   // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
   await using lazies = Lazy.scope();
@@ -420,38 +382,35 @@ export async function checkRoot(
           site !== true,
           unloadedInNode,
         );
-  const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
+  const failedVideo = async (index: number, projectStarted: number, error: Error): Promise<void> => {
+    const diagnostics = diagnosticsOf(error, host(capabilities, cwd));
+    const findings = await findingsWithSources(capabilities, cwd, diagnostics, json);
+    const seconds = (capabilities.clock.now() - projectStarted) / 1000;
+    printCheckLines(capabilities, checks.failed(index, findings, seconds));
+  };
+  const checkOne = async (video: LazyVideo, index: number, projectStarted: number): Promise<void> => {
     const chapterLoad = await chapters(video.id);
-    let checked: Either<Error, CheckSlot>;
     if (chapterLoad._tag === "Left") {
-      checked = chapterLoad;
-    } else {
-      try {
-        const lines = await checkLines(
-          capabilities,
-          cwd,
-          folder,
-          chapterLoad.right,
-          only,
-          json,
-          parts.get(chapterLoad.right.id) ?? [],
-          false,
-        );
-        checked = { _tag: "Right", right: { ...lines, skipped: false } };
-      } catch (error: unknown) {
-        if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
-        checked = { _tag: "Left", left: error };
-      }
+      await failedVideo(index, projectStarted, chapterLoad.left);
+      return;
     }
-    // One video: its error goes up as it is.
-    if (!progress) {
-      if (checked._tag === "Left") throw checked.left;
-      return checked.right;
+    try {
+      const model = await checkModel(
+        capabilities,
+        chapterLoad.right,
+        rootHost(capabilities, cwd, folder),
+        only,
+        () => capabilities.clock.pause(),
+        parts.get(chapterLoad.right.id) ?? [],
+        false,
+      );
+      const findings = await findingsWithSources(capabilities, cwd, runEngine().engine.checkFindings(model), json);
+      const seconds = (capabilities.clock.now() - projectStarted) / 1000;
+      printCheckLines(capabilities, checks.checked(index, model, findings, seconds));
+    } catch (error: unknown) {
+      if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
+      await failedVideo(index, projectStarted, error);
     }
-    // A failure of the pool itself goes up.
-    return checked._tag === "Right"
-      ? checked.right
-      : await failedCheck(capabilities, cwd, video.id, json, checked.left);
   };
 
   // Every video starts now, in the order of the series, so its cues go into the queue of the pool
@@ -459,10 +418,13 @@ export async function checkRoot(
   await Promise.all(
     loaded.map(async (entry, index) => {
       const projectStarted = capabilities.clock.now();
-      if (progress) capabilities.log.err(runEngine().engine.checkProgressLine(index + 1, loaded.length, entry.label));
-      const slot: CheckSlot =
-        entry.skip == null ? await checkOne(entry.video) : { ok: true, lines: [entry.skip], skipped: true };
-      publish(slot, index, entry.label, projectStarted);
+      printCheckLines(capabilities, checks.started(index));
+      if (entry.skip != null) {
+        const seconds = (capabilities.clock.now() - projectStarted) / 1000;
+        printCheckLines(capabilities, checks.skipped(index, seconds));
+        return;
+      }
+      await checkOne(entry.video, index, projectStarted);
     }),
   );
 
@@ -475,15 +437,11 @@ export async function checkRoot(
     projects.map((each) => each.video),
     rootHost(capabilities, cwd, folder),
   );
-  const series = root.warningsAreErrors ? asErrors(built) : built;
-  if (series.length > 0 && json) capabilities.log.out(await findingsJson(path.basename(folder), series));
-  else if (series.length > 0) await printDiagnostics(capabilities, cwd, series, (text) => capabilities.log.out(text));
-  if (series.some((d) => d.severity === "error")) ok = false;
-  if (progress) {
-    const seconds = (capabilities.clock.now() - started) / 1000;
-    capabilities.log.err(runEngine().engine.checkSummaryLine(passed, failed, skipped, seconds));
-  }
-  return ok;
+  const series = await findingsWithSources(capabilities, cwd, built, json);
+  printCheckLines(capabilities, checks.series(path.basename(folder), series));
+  const end = checks.end((capabilities.clock.now() - started) / 1000);
+  printCheckLines(capabilities, end.lines);
+  return end.ok;
 }
 
 /** `aula timeline`: the one text view of a video, for the agent that makes it: the storyboard
@@ -545,7 +503,7 @@ export async function preview(
   if (checked.failed || n == null) {
     const found = await orderCheck(project, checked, new Map());
     await printDiagnostics(capabilities, root, found.findings.filter(isError), (text) => capabilities.log.out(text));
-    printCounts(capabilities, { name: project.id, ...found });
+    capabilities.log.out(runEngine().engine.countLine(project.id, found.errors, found.warnings, found.openMoves));
     return false;
   }
   const all = checked.texts;
@@ -590,7 +548,6 @@ export async function preview(
               out: job.out,
               page,
               guides: !noGuides,
-              noticeBand: noticeBand(project.theme),
             }),
           ),
         )),
@@ -599,11 +556,11 @@ export async function preview(
     const found = await orderCheck(project, checked, timing);
     if (stopped) {
       await printDiagnostics(capabilities, root, found.findings.filter(isError), (text) => capabilities.log.out(text));
-      printCounts(capabilities, { name: project.id, ...found });
+      capabilities.log.out(runEngine().engine.countLine(project.id, found.errors, found.warnings, found.openMoves));
       return false;
     }
     for (const line of jobs.flatMap((job) => job.written)) capabilities.log.out(line);
-    printCounts(capabilities, { name: project.id, ...found });
+    capabilities.log.out(runEngine().engine.countLine(project.id, found.errors, found.warnings, found.openMoves));
     return plan.thumbnail ? previewThumbnail(capabilities, root, folder, project, out) : true;
   });
 }
@@ -673,8 +630,8 @@ export async function exportVideo(
   // An open move is an error too: a video has no hold for a move that is not written.
   const thumbnail = await nativeThumbnail(capabilities, root, folder, project);
   const parts = thumbnail._tag === "Left" ? thumbnail.left : [];
-  const checked = await checkLines(capabilities, root, folder, project, [], false, parts, true);
-  for (const line of checked.lines) capabilities.log.out(line);
+  const checked = await checkProjectLines(capabilities, root, folder, project, [], false, parts, true);
+  printCheckLines(capabilities, checked.lines);
   if (!checked.ok) {
     capabilities.log.out(runEngine().engine.exportLine({ tag: "stopped", val: project.id }));
     return false;
@@ -726,7 +683,6 @@ export async function exportVideo(
       format,
       captions,
       captionsOn: theme.captions.on,
-      noticeBand: noticeBand(theme) / m.FRAME_HEIGHT,
       background: theme.picture.background,
       ...(notice == null ? {} : { notice }),
       language: project.language,

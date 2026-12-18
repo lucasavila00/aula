@@ -417,15 +417,6 @@ export const playerTheme = (
   notice: project.notice,
 });
 
-/** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
-export function listedProjects<T extends { draft: boolean | null | undefined }>(
-  projects: readonly T[],
-  options: { includeDrafts?: boolean | null | undefined },
-): T[] {
-  if (options.includeDrafts) return [...projects];
-  return projects.filter((project) => !project.draft);
-}
-
 /** `video` with its chapters (`resolveChapters`); a Left has the error of an import or of a chapter
  * module. */
 export async function loadedVideo(

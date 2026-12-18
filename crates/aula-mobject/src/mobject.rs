@@ -23,7 +23,7 @@ use std::rc::{Rc, Weak};
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::path::Path;
-use crate::{DOWN, FRAME_HEIGHT, FRAME_WIDTH, LEFT, ORIGIN, RIGHT, UP};
+use crate::{DOWN, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, RIGHT, UP};
 
 /// Fill and stroke of one node (Manim's VMobject style attributes).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -819,8 +819,9 @@ impl Mob {
         self.shift(target.sub(here).add(direction.mul(buff)))
     }
 
-    /// Manim's `to_corner(direction, buff)` (also `to_edge` for one-axis directions). With a
-    /// notice band ([`crate::notice_band`]), the bottom edge is the top of the band.
+    /// Manim's `to_corner(direction, buff)` (also `to_edge` for one-axis directions). With the
+    /// notice band ([`NOTICE_BAND`]) reserved at the bottom of the frame, the bottom edge is the
+    /// top of the band.
     pub fn to_corner(&self, direction: P, buff: f64) -> Mob {
         let half = [FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0];
         let here = self.critical(direction);
@@ -828,7 +829,7 @@ impl Mob {
         for k in 0..2 {
             let s = direction[k].signum() * (direction[k] != 0.0) as i32 as f64;
             // The top of the notice band is the bottom edge.
-            let band = if k == 1 && s < 0.0 { crate::notice_band() } else { 0.0 };
+            let band = if k == 1 && s < 0.0 { NOTICE_BAND } else { 0.0 };
             let target = s * half[k] + band;
             shift[k] = (target - here[k] - buff * direction[k]) * s.abs();
         }
@@ -1801,13 +1802,11 @@ mod tests {
 
     #[test]
     fn the_top_of_the_notice_band_is_the_bottom_edge() {
-        crate::set_notice_band(0.4);
         let down = rectangle(1.0, 1.0).to_edge([0.0, -1.0], 0.5);
         let corner = rectangle(1.0, 1.0).to_corner([1.0, -1.0], 0.5);
         let up = rectangle(1.0, 1.0).to_edge([0.0, 1.0], 0.5);
-        crate::set_notice_band(0.0);
-        assert!((down.bottom() + FRAME_HEIGHT / 2.0 - 0.9).abs() < 1e-9);
-        assert!((corner.bottom() + FRAME_HEIGHT / 2.0 - 0.9).abs() < 1e-9);
+        assert!((down.bottom() + FRAME_HEIGHT / 2.0 - (NOTICE_BAND + 0.5)).abs() < 1e-9);
+        assert!((corner.bottom() + FRAME_HEIGHT / 2.0 - (NOTICE_BAND + 0.5)).abs() < 1e-9);
         assert!((corner.right() - FRAME_WIDTH / 2.0 + 0.5).abs() < 1e-9);
         assert!((up.top() - 3.5).abs() < 1e-9);
     }

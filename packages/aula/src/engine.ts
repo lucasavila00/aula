@@ -63,6 +63,7 @@ import {
   DR as ENGINE_DR,
   FRAME_HEIGHT as ENGINE_FRAME_HEIGHT,
   FRAME_WIDTH as ENGINE_FRAME_WIDTH,
+  NOTICE_BAND as ENGINE_NOTICE_BAND,
   PIXEL_WIDTH as ENGINE_PIXEL_WIDTH,
   WHITE as ENGINE_WHITE,
   BLACK as ENGINE_BLACK,
@@ -95,6 +96,7 @@ const constants = {
   DR: ENGINE_DR,
   FRAME_HEIGHT: ENGINE_FRAME_HEIGHT,
   FRAME_WIDTH: ENGINE_FRAME_WIDTH,
+  NOTICE_BAND: ENGINE_NOTICE_BAND,
   PIXEL_WIDTH: ENGINE_PIXEL_WIDTH,
   WHITE: ENGINE_WHITE,
   BLACK: ENGINE_BLACK,
@@ -3981,22 +3983,14 @@ export interface Heading {
 /** The notice of a theme (`theme.picture.notice`): its text, or `false` for no notice. */
 export type Notice = string | { readonly text: string } | false;
 
-/** The height of the notice band, in frame units: the part of the frame at its bottom edge that
- * holds the notice of a video that has one. The content stays above it. */
-const NOTICE_BAND = 0.4;
-
-/** The share of the height of the frame that the notice band takes. */
-export const NOTICE_BAND_SHARE = NOTICE_BAND / FRAME_HEIGHT;
+/** The share of the height of the frame that the notice band takes, always reserved. */
+export const NOTICE_BAND_SHARE = constants.NOTICE_BAND / FRAME_HEIGHT;
 
 /** The text of `notice`, or undefined for no notice. */
 export function noticeText(notice: Notice): string | undefined | null {
   if (notice === false) return undefined;
   return typeof notice === "string" ? notice : notice.text;
 }
-
-/** The height of the notice band of a video with the theme `theme`, in frame units: 0 for a
- * theme with no notice. */
-export const noticeBand = (theme: Theme): number => (noticeText(theme.picture.notice) == null ? 0 : NOTICE_BAND);
 
 /** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
@@ -4396,7 +4390,7 @@ function playCard(
       : [
           Text(text, { fontSize: picture.numberSize, color: picture.docked })
             .toEdge(LEFT, { buff: 0.35 })
-            .setY(noticeBand(heading.theme) / 2 - FRAME_HEIGHT / 2),
+            .setY(constants.NOTICE_BAND / 2 - FRAME_HEIGHT / 2),
         ];
   const chrome = (...items: Mobject[]): void => {
     handle.chrome(mobjects([...notice, ...items]));

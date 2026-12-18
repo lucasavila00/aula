@@ -169,8 +169,8 @@ pub struct StageFacts {
     pub margin: P,
     /// The safe area: no camera mode moves a point of it out of the frame.
     pub safe_area: Bounds,
-    /// The notice band at the bottom of the frame, when the video has a notice.
-    pub notice_band: Option<Bounds>,
+    /// The notice band at the bottom of the frame: always reserved, with or without a notice.
+    pub notice_band: Bounds,
     /// The caption band: the bottom quarter of the frame, where captions show.
     pub caption_band: Bounds,
     /// Every text, the chrome too, in the order of the stage.
@@ -462,7 +462,6 @@ impl Chapter {
         let area = safe_area();
         let half = area.half();
         let frame = [FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0];
-        let band = aula_mobject::notice_band();
         let boxes: Vec<Bounds> = text_facts
             .iter()
             .map(|t| t.object.bounds)
@@ -474,8 +473,10 @@ impl Chapter {
             frame: Bounds { low: [-frame[0], -frame[1]], high: frame },
             margin: area.margin,
             safe_area: Bounds { low: [-half[0], -half[1]], high: half },
-            notice_band: (band > 0.0)
-                .then(|| Bounds { low: [-frame[0], -frame[1]], high: [frame[0], band - frame[1]] }),
+            notice_band: Bounds {
+                low: [-frame[0], -frame[1]],
+                high: [frame[0], aula_mobject::NOTICE_BAND - frame[1]],
+            },
             caption_band: Bounds {
                 low: [-frame[0], -frame[1]],
                 high: [frame[0], -aula_mobject::CAPTION_BAND],

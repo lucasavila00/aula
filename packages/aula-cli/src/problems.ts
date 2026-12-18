@@ -21,30 +21,9 @@ export async function printDiagnostics(
   for (const d of diagnostics) print(runEngine().engine.renderDiagnostic(await withSource(capabilities, root, d)));
 }
 
-/** The JSON object of a check named `name` whose findings are `diagnostics`, as `aula check
- * --json` prints a video: what a `--json` command prints for an error that stopped it. */
-export async function findingsJson(name: string, diagnostics: readonly Diagnostic[]): Promise<string> {
-  const { engine } = runEngine();
-  const model = engine.videoCheck([], {
-    name,
-    title: "",
-    storyboard: "",
-    voice: "",
-    findings: [...diagnostics],
-    titleCard: { read: [], rules: [], timing: [], unspoken: [] },
-    targets: [],
-    script: [],
-    // No video: no note reads the language.
-    language: "en",
-    warningsAreErrors: false,
-    openMovesAreErrors: false,
-  });
-  return engine.checkJson(model).trimEnd();
-}
-
 /** Runs `run`, a command with `--json`, named `name`: an error that stops it prints as one JSON
- * object (`findingsJson`), with the error as its finding, made as the text output makes it,
- * and the exit code is 1. */
+ * object, with the error as its finding, made as the text output makes it, and the exit code is
+ * 1. */
 export async function runJson(
   capabilities: Capabilities<FsCapability | LogCapability>,
   cwd: string,
@@ -56,7 +35,10 @@ export async function runJson(
   } catch (error: unknown) {
     if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
     const diagnostics = diagnosticsOf(error, host(capabilities, cwd));
-    capabilities.log.out(await findingsJson(name, diagnostics));
+    using checks = new (runEngine().engine.CheckRun)([], true, false);
+    const lines = checks.series(name, diagnostics);
+    for (const line of lines.err) capabilities.log.err(line);
+    for (const line of lines.out) capabilities.log.out(line);
     return 1;
   }
 }

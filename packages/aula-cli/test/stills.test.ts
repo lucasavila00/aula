@@ -237,17 +237,17 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
     log: silentLog,
   });
   for (const page of pages) {
-    await renderPictures(pool, { scene, out, page, guides: true, noticeBand: 0 });
+    await renderPictures(pool, { scene, out, page, guides: true });
   }
   const clean = path.join(out, "clean");
   for (const page of pages) {
-    await renderPictures(pool, { scene, out: clean, page, guides: false, noticeBand: 0 });
+    await renderPictures(pool, { scene, out: clean, page, guides: false });
   }
   using player = render.Player.load(await fs.readFile(scene));
   expect(stills.map((s) => s.note)).toEqual(["a square fades in", "a circle fades in"]);
   for (const still of stills) {
     const png = new Uint8Array(await fs.readFile(path.join(out, "stills", `${still.name}.png`)));
-    using picture = player.still(still.frame, true, 0);
+    using picture = player.still(still.frame, true);
     expect(png).toEqual(picture.png());
     const cleanPng = new Uint8Array(await fs.readFile(path.join(clean, "stills", `${still.name}.png`)));
     // Without the guide the still is the frame itself.
