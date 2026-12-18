@@ -23,7 +23,6 @@ export {
   embed,
   isAulaChapter,
   NOTICE_BAND_SHARE,
-  noticeBand,
   noticeText,
   paragraph,
   pronounce,
@@ -71,6 +70,7 @@ export {
   withProjectFonts,
 } from "./chapter-run.ts";
 export { videoRun } from "./run-engine.ts";
+export { runEngine } from "aula-engine";
 export type {
   Either,
   Assets,

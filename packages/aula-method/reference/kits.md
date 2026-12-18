@@ -96,7 +96,7 @@ export default m.mergeTheme(method(), { music: { track: "major-125" } });
 
 A notice is a short text on every frame that says who can see the video: `theme.picture.notice`. It merges as the other fields. `false` in a video removes the notice of its series.
 
-- The text is in a band at the bottom of the frame. The [safe area](./chapters.md#safe-area) ends above the band.
+- The text is in a band at the bottom of the frame. Every video reserves the band, with or without a notice. The [safe area](./chapters.md#safe-area) ends above the band.
 - `toEdge` and `toCorner` take the top of the band as the bottom edge.
 - `notice-overlap` warns at content in the band.
 - `aula export --notice "<text>"` replaces it in one file ([CLI](./cli.md#export)).

@@ -21,7 +21,6 @@ import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import {
-  getG2pMemoized,
   type RunStorageCapability,
   narrationScript,
   type ScriptCue,
@@ -44,9 +43,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
@@ -144,7 +140,7 @@ async function script(): Promise<ScriptCue[][]> {
     undefined,
     path.basename(FIXTURE),
   );
-  return narrationScript(engine, project, texts(project, host(files, engine, ROOT, [])));
+  return narrationScript(project, texts(project, host(files, ROOT, [])));
 }
 
 /** The narration of `chapters` on a pool of `size` workers, and the most threads that had a cue
@@ -158,7 +154,6 @@ async function narrated(
   await using runStorage = capabilities.runStorage;
   const voice = voiceOn(capabilities);
   const result = await narrateScript(
-    engine,
     (words, text) => voice.speak(words, text),
     chapters,
     () => undefined,
@@ -186,7 +181,6 @@ test(
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(
-      engine,
       (words, text) => here.speak(words, text),
       chapters,
       () => undefined,
@@ -212,7 +206,6 @@ test("a cue that fails stops the narration with its error, and no worker is left
     const voice = voiceOn(capabilities);
     await expect(
       narrateScript(
-        engine,
         (words, text) => voice.speak(words, text),
         broken,
         () => undefined,

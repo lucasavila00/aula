@@ -19,7 +19,7 @@ export {
 } from "./asset.ts";
 export type { Asset, AssetPlace, AssetUse, ImportProblem, ResolvedAsset } from "./asset.ts";
 export { captionAt } from "./caption.ts";
-export { Problems, asErrors, diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
+export { Problems, diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
 export { AulaError, aulaError, fault, inStep, parseJson, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
 export type {
@@ -38,6 +38,8 @@ export type {
   ChapterClip,
   ChapterSource,
   ChapterFindings,
+  CheckEnd,
+  CheckLines,
   CheckedChapter,
   OrderChecked,
   BundleGraph,
@@ -123,6 +125,17 @@ export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
 export {
+  getLexiconMemoized,
+  openRun,
+  runDefaultVoice,
+  runEngine,
+  runLexicon,
+  runRandom,
+  runTex,
+  seededRandom,
+} from "./run-engine.ts";
+export type { LexiconOf } from "./run-engine.ts";
+export {
   getEngineMemoized,
   engineClient,
   getEngineModulesMemoized,
@@ -204,6 +217,7 @@ export {
   KIND,
   LAYER,
   LEFT,
+  NOTICE_BAND,
   OP_WORDS,
   ORIGIN,
   PIXEL_WIDTH,
@@ -219,24 +233,17 @@ export { importTex } from "./tex.ts";
 export type { TexCapability, TexClient, TexSource } from "./tex.ts";
 export {
   chapterNarration,
-  check,
   estimateNarration,
   llmsTxt,
   narrationScript,
-  paragraphAt,
   paragraphFrames,
-  paragraphTexts,
   phonemize,
-  renderDiagnostic,
   scriptMarkdown,
-  soundStart,
   timeline,
   unclearWords,
   unclearWordsFrom,
   videoMarkdown,
   videoPace,
-  videoTimeline,
-  words,
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export {

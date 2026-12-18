@@ -33,10 +33,10 @@ import {
   type Either,
   fault,
   type Diagnostic,
-  type EngineClient,
   type PageVideo,
   planned,
   Problems,
+  runEngine,
   type SiteContent,
   type SiteFile as EngineSiteFile,
   type SiteFilesOptions,
@@ -44,11 +44,9 @@ import {
   videoMarkdown,
   wrongArgument,
   type AssetsCapability,
-  getEngineMemoized,
   type RunStorageCapability,
-  type TexCapability,
 } from "aula-engine";
-import { type NarrationLanguage, videoRun } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 import {
   firstParagraph,
   type LoadedWorkspace,
@@ -131,12 +129,8 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   return found;
 }
 
-/** The diagnostics of the scripts of `projects` that do not read, in an aula run. */
-async function scriptProblems(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
-  projects: readonly LocalVideo[],
-): Promise<Diagnostic[]> {
-  await using run = await videoRun(capabilities);
+/** The diagnostics of the scripts of `projects` that do not read, in the open aula run. */
+function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
   return projects.flatMap((project) => {
     const script = project.script();
     return script._tag === "Left" ? script.left : [];
@@ -144,10 +138,10 @@ async function scriptProblems(
 }
 
 /** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of the engine). */
-function markdownOf(engine: EngineClient, project: LocalVideo): string {
+function markdownOf(project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
-  return videoMarkdown(engine, project.title, texts.right, project.notice);
+  return videoMarkdown(project.title, texts.right, project.notice);
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -189,22 +183,19 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
  * the hosted files in the site (`hosts: "site"`), their copies. With diagnostics, the site has
  * only the page and the bundle, which carries them. */
 export async function siteFiles(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | HostedFilesCapability | RunStorageCapability | TexCapability
-  >,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteBuildOptions,
 ): Promise<Site> {
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  const engine = await getEngineMemoized(capabilities);
   const common = {
     ...(options.base == null ? {} : { base: options.base }),
     localAssets: options.hosts === "site",
   };
   const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, keyof typeof common>) =>
-    planned(engine, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
+    planned(() => runEngine().site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
   if (resolved._tag === "Left") {
     // A site with diagnostics has no root language: its page is in English.
     const language = "en";
@@ -222,7 +213,6 @@ export async function siteFiles(
   const tree = nodeTree(capabilities, folder);
   // The listing and the description of each page read the first paragraph of each video: they
   // run the code of the chapters.
-  await using run = await videoRun(capabilities);
   const listing = siteListing(resolved.right, projects);
   const projectById = new Map(projects.map((project) => [project.id, project]));
   const listedListing: SiteListing = {
@@ -297,8 +287,7 @@ export async function siteFiles(
       if (file.tag === "source-map") return codeOf(file.val).map;
       if (file.tag === "markdown") {
         const one = project.get(file.val) ?? fault(`no video ${file.val}`);
-        await using opened = await videoRun(capabilities);
-        return markdownOf(engine, one);
+        return markdownOf(one);
       }
       return fault("no file of the bundle");
     },
@@ -353,7 +342,7 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * stderr, and the result is false. */
 export async function site(
   capabilities: Capabilities<
-    AssetsCapability | RunStorageCapability | TexCapability | FsCapability | HostedFilesCapability | LogCapability
+    AssetsCapability | RunStorageCapability | FsCapability | HostedFilesCapability | LogCapability
   >,
   options: SiteArguments,
 ): Promise<boolean> {
@@ -363,14 +352,13 @@ export async function site(
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
   }
-  const engine = await getEngineMemoized(capabilities);
-  planned(engine, () => engine.site.siteOut(folder, out));
+  planned(() => runEngine().site.siteOut(folder, out));
   const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { projects } = resolved.right;
   if (projects.length === 0) return true;
   // A build does not finish with a chapter that fails: no file is written.
-  const failed = await scriptProblems(capabilities, projects);
+  const failed = scriptProblems(projects);
   if (failed.length > 0) {
     await printDiagnostics(capabilities, folder, failed, (line) => capabilities.log.err(line.trimEnd()));
     return false;
@@ -386,7 +374,7 @@ export async function site(
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The files of the earlier run, then each parent of theirs that is empty, deepest first.
-  const removal = planned(engine, () => engine.site.earlierFiles(out));
+  const removal = planned(() => runEngine().site.earlierFiles(out));
   const inOut = (file: string): string => path.join(out, ...file.split("/"));
   for (const file of removal.files) await capabilities.fs.rm(inOut(file), { force: true });
   for (const parent of removal.folders) {
@@ -402,6 +390,6 @@ export async function site(
     await capabilities.fs.writeFile(to, data);
     bytes += data.length;
   }
-  capabilities.log.out(engine.site.siteLine(out, projects.length, copied, BigInt(bytes)));
+  capabilities.log.out(runEngine().site.siteLine(out, projects.length, copied, BigInt(bytes)));
   return true;
 }

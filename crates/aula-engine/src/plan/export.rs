@@ -16,6 +16,9 @@ const RESAMPLE: &str = "aresample=48000:filter_size=256:phase_shift=10:cutoff=0.
 /// The audio codec of `aula export`: AAC-LC at 48 kHz, 256 kb/s, one channel.
 const AUDIO: [&str; 8] = ["-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "1"];
 
+/// The share of the height of the frame that the notice band takes, always reserved.
+const NOTICE_BAND_SHARE: f64 = aula_mobject::NOTICE_BAND / aula_mobject::FRAME_HEIGHT;
+
 /// The format of the export (`export-format`): H.264 at 1280×720 and 60 fps by default.
 pub(crate) fn export_format(height: Option<u32>, fps: Option<u32>) -> VideoFormat {
     let height = height.unwrap_or(720);
@@ -185,10 +188,10 @@ fn placed<'a>(clip: &VideoClip, on_disk: &'a ExportClip) -> Placed<'a> {
 }
 
 /// The filter of a clip's picture: at the rate of the video, fitted to its width and its height
-/// less the notice band (the notice of the video shows under a clip too), on `background`.
+/// less the notice band (always reserved at the bottom of the frame), on `background`.
 fn clip_box(options: &ExportOptions) -> String {
     let VideoFormat { width, height, fps } = options.format;
-    let height = height - (options.notice_band * f64::from(height)).round() as u32;
+    let height = height - (NOTICE_BAND_SHARE * f64::from(height)).round() as u32;
     format!(
         "fps={fps},scale={width}:{height}:force_original_aspect_ratio=decrease,\
          pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color={},setsar=1",
@@ -346,7 +349,6 @@ mod tests {
             format: export_format(None, None),
             captions,
             captions_on: true,
-            notice_band: 0.05,
             background: "#112233".into(),
             notice: Some("CC BY".into()),
             language: crate::bindings::aula::engine::types::NarrationLanguage::En,

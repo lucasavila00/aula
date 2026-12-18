@@ -14,13 +14,7 @@ import { fileURLToPath } from "node:url";
 import { renderChapter, videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { Capabilities } from "@beff/diy";
-import {
-  estimateNarration,
-  getG2pMemoized,
-  narrationScript,
-  type AssetsCapability,
-  type RunStorageCapability,
-} from "aula-engine";
+import { estimateNarration, narrationScript, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { host, loadEntry } from "aula-project/node";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -32,7 +26,6 @@ import { decodePng } from "./png.ts";
 import { videoOf } from "./root-video.ts";
 
 const tested = await nodeEngine();
-const engine = await getG2pMemoized(tested);
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...tested,
   fs: testFs,
@@ -45,13 +38,13 @@ test("each chapter of m-gallery draws the pixels of its still", { timeout: 300_0
   await using run = await videoRun(tested);
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const project = await videoOf(root, "m-gallery");
-  const disk = host(capabilities, engine, ROOT, []);
-  const script = narrationScript(engine, project, texts(project, disk));
+  const disk = host(capabilities, ROOT, []);
+  const script = narrationScript(project, texts(project, disk));
   const files = (await fs.readdir(STILLS)).toSorted();
   expect(files).toEqual(project.chapters.map((chapter) => `${chapter.id}.png`).toSorted());
   const changed: string[] = [];
   for (const [i, chapter] of project.chapters.entries()) {
-    const narration = estimateNarration(engine, script[i + 1] ?? [], "en");
+    const narration = estimateNarration(script[i + 1] ?? [], "en");
     const drawn = renderChapter(project, i + 1, { host: disk, narration });
     if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
     const [still, ...more] = drawn.value.timeline.stills;

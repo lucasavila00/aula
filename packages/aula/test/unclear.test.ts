@@ -17,21 +17,10 @@ import {
 } from "../src/index.ts";
 import type { Lexicon, NarrationLanguage } from "aula-engine";
 import type { SayTimelineItem, TimelineItem } from "../src/engine.ts";
-import {
-  getG2pMemoized,
-  narrationScript,
-  phonemize,
-  stackFrames,
-  unclearWords,
-  unclearWordsFrom,
-  words,
-} from "aula-engine";
+import { runEngine, narrationScript, phonemize, stackFrames, unclearWords } from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {
@@ -47,7 +36,7 @@ const theme: ThemePart = {
 };
 
 const host = {
-  frames: (made: Error) => stackFrames(engine, made),
+  frames: (made: Error) => stackFrames(made),
   name: (file: string) => path.basename(file),
   exists: () => true,
 };
@@ -73,8 +62,8 @@ const ofProject = async (
   );
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
-  const script = narrationScript(engine, project, read.value == null ? [] : [read.value]);
-  return script.flat().map((cue) => unclearWords(engine, project.language, cue.words));
+  const script = narrationScript(project, read.value == null ? [] : [read.value]);
+  return script.flat().map((cue) => unclearWords(project.language, cue.words));
 };
 
 /** The unclear words of the first paragraph of a one-chapter project with these timeline. */
@@ -83,14 +72,16 @@ const ofTimeline = async (timeline: () => TimelineItem[], lexicon: Lexicon) =>
 
 /** Each unclear word of a text as `kind word: reading`. */
 const lines = (text: string, language: NarrationLanguage) =>
-  unclearWords(engine, language, words(engine, text)).map((u) => `${u.kind} ${u.word}: ${u.reading}`);
+  runEngine()
+    .engine.unclearWords(language, runEngine().engine.words(text))
+    .map((u) => `${u.kind} ${u.word}: ${u.reading}`);
 
 test("an unknown word: no dictionary has it, so eSpeak NG reads it", async () => {
   await using run = await videoRun(await nodeEngine());
   expect(lines("The playhead moves, and Lottie keeps the Kolmogorov file.", "en")).toEqual([
-    `unknown playhead: ${phonemize(engine, "playhead", {})}`,
-    `unknown Lottie: ${phonemize(engine, "Lottie", {})}`,
-    `unknown Kolmogorov: ${phonemize(engine, "Kolmogorov", {})}`,
+    `unknown playhead: ${phonemize("playhead", {})}`,
+    `unknown Lottie: ${phonemize("Lottie", {})}`,
+    `unknown Kolmogorov: ${phonemize("Kolmogorov", {})}`,
   ]);
   // The word has no marks around it and no possessive, and each use is in the list.
   expect(lines("(Manim) and “Manim's” file. Manim, then.", "en").map((l) => l.split(":")[0])).toEqual([
@@ -99,7 +90,7 @@ test("an unknown word: no dictionary has it, so eSpeak NG reads it", async () =>
     "unknown Manim",
   ]);
   // The reading is the reading of the whole word, as the video lexicon takes it.
-  expect(lines("Use Node.js here.", "en")).toEqual([`unknown Node.js: ${phonemize(engine, "Node.js", {})}`]);
+  expect(lines("Use Node.js here.", "en")).toEqual([`unknown Node.js: ${phonemize("Node.js", {})}`]);
   // A code name is unknown only when a part of it is not a word.
   expect(lines("Call addUpdater with rateFunc.", "en").map((l) => l.split(":")[0])).toEqual(["unknown rateFunc"]);
 });
@@ -153,7 +144,7 @@ test("a word that pronounce decides is not in the list", async () => {
   await using run = await videoRun(await nodeEngine());
   // Only the use with no `pronounce`.
   expect(await ofTimeline(withPronounce, {})).toEqual([
-    { word: "Manim", kind: "unknown", reading: phonemize(engine, "Manim", {}) },
+    { word: "Manim", kind: "unknown", reading: phonemize("Manim", {}) },
   ]);
 });
 
@@ -163,7 +154,7 @@ test("a word that the video lexicon decides is not in the list", async () => {
   const lexicon: Lexicon = {
     Manim: { say: "man im" },
     // An entry with the reading that the word has now says that the reading is correct.
-    Lottie: { phonemes: { aula: phonemize(engine, "Lottie", {}) } },
+    Lottie: { phonemes: { aula: phonemize("Lottie", {}) } },
     GB: { say: "gigabytes" },
     sin: { say: "sine" },
   };
@@ -191,7 +182,12 @@ test("a localized cue takes the same path, with its own data (#1462)", async () 
     // A caller that supplies the parts and the alone-phonemes of its language gets the
     // unknown notes of that language, as English does.
     expect(
-      unclearWordsFrom(engine, language, words(engine, "O Docker aqui"), ["Docker"], ["u", "dˈɔkeɾ", "akˈi"]),
+      runEngine().engine.unclearWordsFrom(
+        language,
+        runEngine().engine.words("O Docker aqui"),
+        ["Docker"],
+        ["u", "dˈɔkeɾ", "akˈi"],
+      ),
     ).toEqual([{ word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" }]);
   }
   // English is unchanged after the localized cues.
@@ -205,7 +201,7 @@ test("a localized cue takes the same path, with its own data (#1462)", async () 
 test("the phonemes do not change", async () => {
   await using run = await videoRun(await nodeEngine());
   const text = "Manim draws the sin of x in GB at 3:00, and Lottie keeps it.";
-  const before = phonemize(engine, text, {});
-  unclearWords(engine, "en", words(engine, text));
-  expect(phonemize(engine, text, {})).toBe(before);
+  const before = phonemize(text, {});
+  runEngine().engine.unclearWords("en", runEngine().engine.words(text));
+  expect(phonemize(text, {})).toBe(before);
 });

@@ -2,7 +2,7 @@
 // complete default theme (`m.theme`), the part that a kit, a series and a video give
 // (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
 // check of a part.
-import { engine, runDefaultVoice, runEngine } from "./run-engine.ts";
+import { engine } from "./run-engine.ts";
 import {
   isAsset,
   notAsset,
@@ -15,6 +15,8 @@ import {
   AulaError,
   fault,
   PAGE_TOKENS,
+  runDefaultVoice,
+  runEngine,
   runUserCode,
 } from "aula-engine";
 import { card } from "./card.ts";
@@ -121,11 +123,11 @@ export interface Theme {
     card: Card;
     /** The notice of the video: a short text that says who can see it, such as
      * `"Confidential — do not share"`, or `false` for no notice (the default). It shows on every
-     * frame, the title card too, in a band 0.4 units high at the bottom edge of the frame, in the
-     * `docked` colour at `numberSize`. The content stays above the band: `toEdge` and `toCorner`
-     * take its top as the bottom edge, and `aula check` warns at content in it
-     * (`notice-overlap`). The pages of the video show the text too. In the part of a video,
-     * `false` removes the notice of its series. */
+     * frame, the title card too, in the notice band 0.4 units high at the bottom edge of the
+     * frame, in the `docked` colour at `numberSize`. Every video reserves the band, with or
+     * without a notice: the content stays above it, `toEdge` and `toCorner` take its top as the
+     * bottom edge, and `aula check` warns at content in it (`notice-overlap`). The pages of the
+     * video show the text too. In the part of a video, `false` removes the notice of its series. */
     notice: Notice;
   };
   /** What the narrator speaks. The same in the player and in the export. */

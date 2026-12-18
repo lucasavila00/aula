@@ -1,7 +1,7 @@
-// The notice of a theme (`theme.picture.notice`, #1319): its text in a band at the bottom edge
-// of every frame, the title card too. The content stays above the band: `toEdge` and `toCorner`
-// take its top as the bottom edge, and the facts of the stage give the band to the rules
-// (`notice-overlap` of @beff/aula-method).
+// The notice of a theme (`theme.picture.notice`, #1319): its text in the notice band at the
+// bottom edge of every frame, the title card too. Every video reserves the band, with or without
+// a notice: the content stays above it, `toEdge` and `toCorner` take its top as the bottom edge,
+// and the facts of the stage give the band to the rules (`notice-overlap` of @beff/aula-method).
 import { expect, test } from "vitest";
 
 import {
@@ -27,7 +27,6 @@ import {
 import {
   estimateNarration,
   type FrameCommands,
-  getG2pMemoized,
   narrationScript,
   OP,
   OP_WORDS,
@@ -39,9 +38,6 @@ import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import type { Lazy } from "../src/thumbnail.ts";
 import { nodeEngine } from "../src/node.ts";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const NOTICE = "Confidential — do not share";
 
@@ -153,23 +149,25 @@ async function edges(picture: NonNullable<m.ThemePart["picture"]>): Promise<numb
   return bottoms;
 }
 
-test("with a notice, toEdge and toCorner take the top of the band as the bottom edge", async () => {
+test("toEdge and toCorner take the top of the notice band as the bottom edge, with or without a notice", async () => {
   await using run = await videoRun(await nodeEngine());
-  for (const y of await edges({})) expect(y).toBeCloseTo(-m.FRAME_HEIGHT / 2 + 0.3, 6);
-  for (const y of await edges({ notice: NOTICE })) expect(y).toBeCloseTo(-m.FRAME_HEIGHT / 2 + 0.4 + 0.3, 6);
+  for (const picture of [{}, { notice: NOTICE }]) {
+    for (const y of await edges(picture)) expect(y).toBeCloseTo(-m.FRAME_HEIGHT / 2 + 0.4 + 0.3, 6);
+  }
 });
 
-/** A note in the notice band, in the safe area of a video with no notice. */
+/** A note in the notice band. */
 const low = (): m.Mobject => m.Text("too low", { fontSize: 20 }).moveTo([3, -3.6]);
 
 /** The top of the notice band and of the caption band, after the last play. */
 const bands = async (picture: NonNullable<m.ThemePart["picture"]>) =>
-  stages(await video(low, picture), 1, (stage) => [stage.noticeBand?.high[1], stage.captionBand.high[1]]).at(-1);
+  stages(await video(low, picture), 1, (stage) => [stage.noticeBand.high[1], stage.captionBand.high[1]]).at(-1);
 
-test("the stage gives the notice band of a video with a notice, and the caption band of every video (#1356)", async () => {
+test("the stage gives the notice band of every video, with or without a notice, and the caption band (#1356)", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(await bands({})).toEqual([undefined, -2]);
-  expect(await bands({ notice: NOTICE })).toEqual([-m.FRAME_HEIGHT / 2 + 0.4, -2]);
+  for (const picture of [{}, { notice: NOTICE }]) {
+    expect(await bands(picture)).toEqual([-m.FRAME_HEIGHT / 2 + 0.4, -2]);
+  }
 });
 
 /** A card that puts a text where the notice is, with no heading. */
@@ -181,13 +179,13 @@ const over: Card = (s) => {
 function chapterCues(project: ResolvedVideo, index: number) {
   const read = readChapter(project, index, {});
   if (read.value == null) throw new Error(`chapter ${index} did not read`);
-  return narrationScript(engine, project, [read.value])[index] ?? [];
+  return narrationScript(project, [read.value])[index] ?? [];
 }
 
 /** The scene of chapter `index` of `project` drawn (0 is the title card). */
 function drawnScene(project: ResolvedVideo, index: number): Uint8Array {
-  const cues = index === 0 ? (narrationScript(engine, project, [])[0] ?? []) : chapterCues(project, index);
-  const drawn = renderChapter(project, index, { narration: estimateNarration(engine, cues, "en") });
+  const cues = index === 0 ? (narrationScript(project, [])[0] ?? []) : chapterCues(project, index);
+  const drawn = renderChapter(project, index, { narration: estimateNarration(cues, "en") });
   if (!drawn.ok || drawn.value?.scene == null) {
     throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   }
@@ -231,7 +229,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
     // The title card (chapter 0) and chapter 1: the notice is its own layer, with the chrome.
     for (const index of [0, 1]) {
       const scene = drawnScene(project, index);
-      const notices = readScene(engine, scene).layers.filter((layer) => (layer.flags & LAYER.NOTICE) !== 0);
+      const notices = readScene(scene).layers.filter((layer) => (layer.flags & LAYER.NOTICE) !== 0);
       expect(notices.length > 0).toBe(present);
       expect(notices.every((layer) => (layer.flags & LAYER.CHROME) !== 0)).toBe(true);
       using sampler = module.load(scene);

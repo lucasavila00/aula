@@ -9,8 +9,9 @@
 // The engine gets the cue's `student_durations`; the release's graph predicts its own (the same).
 import { readFile } from "node:fs/promises";
 
-import { getEngineMemoized, memoryStorage } from "aula-engine";
-import { packagedFiles } from "aula-engine/node";
+import { videoRun } from "@beff/aula";
+import { memoryStorage } from "aula-engine";
+import { packagedFiles, requireTex } from "aula-engine/node";
 import * as ort from "onnxruntime-web";
 
 import { load, options, type Call } from "../src/narrator.ts";
@@ -20,21 +21,22 @@ if (onnxPath == null || weightsPath == null || cuesPath == null) {
   throw new Error("usage: bench.ts <model.onnx> <weights.avw> <cues.json>");
 }
 ort.env.wasm.numThreads = 1;
-const engine = await getEngineMemoized({
+await using run = await videoRun({
   assets: {
     ...packagedFiles((url) => readFile(url)),
     hosted: () => Promise.resolve({ _tag: "Left" as const, left: "no hosted file" }),
   },
   runStorage: memoryStorage(),
+  tex: { sync: requireTex },
 });
 const weights = new Uint8Array(await readFile(weightsPath));
 let loadMs = Infinity;
 for (let r = 0; r < 5; r++) {
   const start = performance.now();
-  load(engine, weights);
+  load(weights);
   loadMs = Math.min(loadMs, performance.now() - start);
 }
-const narrator = load(engine, weights);
+const narrator = load(weights);
 narrator.setParity(false);
 const session = await ort.InferenceSession.create(onnxPath, {
   executionProviders: ["wasm"],
@@ -78,7 +80,7 @@ const lists: ModelCall[][] = cues.map((cue: unknown) => {
 
 /** The best of 3 runs of `run` over `list`, in ms, and the seconds of audio. */
 async function time(
-  run: (c: ModelCall) => Promise<number>,
+  call: (c: ModelCall) => Promise<number>,
   list: readonly ModelCall[],
 ): Promise<{ ms: number; seconds: number }> {
   let best = Infinity;
@@ -86,7 +88,7 @@ async function time(
   for (let r = 0; r < 3; r++) {
     const start = performance.now();
     samples = 0;
-    for (const c of list) samples += await run(c);
+    for (const c of list) samples += await call(c);
     best = Math.min(best, performance.now() - start);
   }
   return { ms: best, seconds: samples / 24000 };

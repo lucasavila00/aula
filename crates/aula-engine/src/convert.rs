@@ -157,7 +157,7 @@ pub(crate) fn wit_stage(x: &aula_stage::StageFacts) -> StageFacts {
         frame: wit_box(&x.frame),
         margin: (x.margin[0], x.margin[1]),
         safe_area: wit_box(&x.safe_area),
-        notice_band: x.notice_band.as_ref().map(wit_box),
+        notice_band: wit_box(&x.notice_band),
         caption_band: wit_box(&x.caption_band),
         texts: x.texts.iter().map(text).collect(),
         regions: x.regions.iter().map(region).collect(),

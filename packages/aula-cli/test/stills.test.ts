@@ -21,13 +21,13 @@ import {
   videoRun,
 } from "@beff/aula";
 import {
+  runEngine,
   estimateNarration,
   narrationScript,
   type MediaSource,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
-  getG2pMemoized,
 } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
@@ -50,9 +50,6 @@ import { userCode } from "./user-code.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {
@@ -104,10 +101,7 @@ test("the still of a move is just before the next move", async () => {
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const estimate = estimateNarration(
-    engine,
-    narrationScript(engine, { titleParts: project.titleParts, theme: m.theme, language: project.language }, [
-      text,
-    ])[1] ?? [],
+    narrationScript({ titleParts: project.titleParts, theme: m.theme, language: project.language }, [text])[1] ?? [],
     "en",
   );
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
@@ -159,7 +153,7 @@ test(
       if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
       return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
     };
-    const host = workspaceHost(await plainFrames(tested), media);
+    const host = workspaceHost(await plainFrames(), media);
     await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-page-"));
     await using bundler = nodeBundler(() => import("esbuild-wasm"));
     const loaded = await loadVideos(
@@ -173,13 +167,13 @@ test(
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos.find((one) => one.id === "bank-funding-and-solvency");
     if (video == null) throw new Error("the bank video did not load");
-    const page = await loadProject(engine, video, host);
+    const page = await loadProject(video, host);
     if (page._tag === "Left") throw new Error(page.left.map((d) => d.message).join("\n"));
 
     const chapterOne = (project: typeof siteProject) => {
       const script = project.script();
       if (script._tag === "Left") throw new Error("the bank script did not read");
-      const run = project.render(1, estimateNarration(engine, script.right.script[1] ?? [], "en"));
+      const run = project.render(1, estimateNarration(script.right.script[1] ?? [], "en"));
       if (run._tag === "Left") throw new Error("the bank chapter did not draw");
       return {
         moves: [...run.right.timeline.moves],
@@ -224,7 +218,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(engine, narrationScript(engine, project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
   const drawn = renderChapter(project, 1, { narration });
   if (drawn.value == null) throw new Error("the chapter did not draw");
   await using outFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-"));
@@ -232,7 +226,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
   const { stills } = drawn.value.timeline;
-  const pages = engine.engine.previewPlan(drawn.value.timeline, undefined);
+  const pages = runEngine().engine.previewPlan(drawn.value.timeline, undefined);
   const pool = Capabilities.create<
     AssetsCapability | ClockCapability | EnvCapability | LogCapability | RunStorageCapability | ThreadCapability
   >({
@@ -243,17 +237,17 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
     log: silentLog,
   });
   for (const page of pages) {
-    await renderPictures(pool, { scene, out, page, guides: true, noticeBand: 0 });
+    await renderPictures(pool, { scene, out, page, guides: true });
   }
   const clean = path.join(out, "clean");
   for (const page of pages) {
-    await renderPictures(pool, { scene, out: clean, page, guides: false, noticeBand: 0 });
+    await renderPictures(pool, { scene, out: clean, page, guides: false });
   }
   using player = render.Player.load(await fs.readFile(scene));
   expect(stills.map((s) => s.note)).toEqual(["a square fades in", "a circle fades in"]);
   for (const still of stills) {
     const png = new Uint8Array(await fs.readFile(path.join(out, "stills", `${still.name}.png`)));
-    using picture = player.still(still.frame, true, 0);
+    using picture = player.still(still.frame, true);
     expect(png).toEqual(picture.png());
     const cleanPng = new Uint8Array(await fs.readFile(path.join(clean, "stills", `${still.name}.png`)));
     // Without the guide the still is the frame itself.

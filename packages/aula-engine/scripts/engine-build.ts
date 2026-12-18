@@ -13,7 +13,15 @@
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempDisposableSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  rmSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -232,6 +240,7 @@ interface GeneratedConstants {
   dr: [number, number];
   frameWidth: number;
   frameHeight: number;
+  noticeBand: number;
   pixelWidth: number;
   white: string;
   black: string;
@@ -295,6 +304,7 @@ function constantsSource(c: GeneratedConstants): string {
     `export const DR: [number, number] = ${pointText(c.dr)};`,
     `export const FRAME_HEIGHT = ${numberText(c.frameHeight)};`,
     `export const FRAME_WIDTH = ${numberText(c.frameWidth)};`,
+    `export const NOTICE_BAND = ${numberText(c.noticeBand)};`,
     `export const PIXEL_WIDTH = ${numberText(c.pixelWidth)};`,
     `export const WHITE = ${JSON.stringify(c.white)};`,
     `export const BLACK = ${JSON.stringify(c.black)};`,
@@ -468,6 +478,10 @@ declare const WebAssembly: {
 /** Loads the built engine component in Node, calls `constants`, and writes the TypeScript
  * values into the engine's generated folder. */
 async function writeConstants(): Promise<void> {
+  const path = join(ROOT, COMPONENT_OUTPUTS.engine, "constants.ts");
+  // The build just cleared the output folder: give the import graph a placeholder `constants.ts`
+  // (run.ts reads `FPS` at import) until the engine gives the real values.
+  if (!existsSync(path)) writeFileSync(path, "export const FPS = 60;\n");
   const { engineClient } = await import("../src/load.ts");
   const { CORE } = await import("../src/capability.ts");
   const modules: Record<string, unknown> = {};
@@ -476,7 +490,7 @@ async function writeConstants(): Promise<void> {
   }
   const client = await engineClient(modules);
   const constants: GeneratedConstants = client.engine.constants();
-  writeFileSync(join(ROOT, COMPONENT_OUTPUTS.engine, "constants.ts"), constantsSource(constants));
+  writeFileSync(path, constantsSource(constants));
 }
 
 for (const component of COMPONENTS) await build(component);
