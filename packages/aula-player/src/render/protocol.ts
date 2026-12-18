@@ -6,6 +6,10 @@
 
 import type { CaptionColors, CaptionSize } from "aula-engine";
 
+/** The key in `runStorage` of the milliseconds of each paint of the render worker: its entry
+ * (pool-worker-main.ts) gives them to a benchmark as `aulaPaintTimes`. */
+export const PAINT_TIMES = "paint-times";
+
 /** A message from the page to the render worker. */
 export type ToRender =
   /** The canvas of the stage, one time, and its size in pixels. */

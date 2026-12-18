@@ -1,4 +1,4 @@
-// The render task (render-task.ts) in Node, with plain fakes for its worker globals: a picture
+// The render task (render-task.ts) in Node, with plain fake capabilities: a picture
 // that does not decode must fail the texture task and the slide task with the decode message
 // (#1326), so the pool's error path shows it — not a frame or slide with the picture missing.
 
@@ -31,6 +31,7 @@ import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { scenePort, slide, slidePort, take } from "../../src/render/render-task.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -45,6 +46,13 @@ let samplerMakes = 0;
 const taskCapabilities = {
   ...tested,
   runStorage: memoryStorage(),
+  clock: {
+    now: () => 0,
+    wall: () => 0,
+    timeout: () => new AbortController().signal,
+    pause: () => Promise.resolve(),
+    after: () => ({ [Symbol.dispose]: () => undefined }),
+  },
   assets: {
     ...tested.assets,
     wasm: (url: FileUrl) => {
@@ -53,12 +61,6 @@ const taskCapabilities = {
     },
   },
 };
-
-// render-task.ts is a worker task module: it sets `aulaPaintTimes` on its `self` at its first task, and
-// Node has no `self`. Give it the worker scope's self (this realm) before importing it.
-// oxlint-disable-next-line no-restricted-globals -- the test is the worker scope of render-task.ts, a task module that touches its globals (oxlint.config.ts)
-Reflect.set(globalThis, "self", globalThis);
-const { scenePort, slide, slidePort, take } = await import("../../src/render/render-task.ts");
 
 /** The photo of the image-scene example, as the one file of `photoHost` (as in still.test.ts). */
 const PHOTO = new Uint8Array(
