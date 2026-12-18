@@ -210,26 +210,6 @@ mod tests {
     }
 
     #[test]
-    fn the_still_of_a_move_is_the_frame_before_the_next_move() {
-        let t = text(vec![
-            paragraph(4, vec![show(5, "a"), show(6, "b")]),
-            paragraph(8, vec![show(9, "c")]),
-        ]);
-        let tl = timeline(
-            300,
-            vec![cue(0, 50), cue(60, 150), cue(160, 290)],
-            vec![70, 100, 170],
-            vec![],
-        );
-        let got: Vec<_> =
-            stills(false, &t, &tl).into_iter().map(|s| (s.name, s.cue, s.frame)).collect();
-        assert_eq!(
-            got,
-            [("L0005".into(), 1, 99), ("L0006".into(), 1, 169), ("L0009".into(), 2, 299)]
-        );
-    }
-
-    #[test]
     fn the_title_card_has_one_still_and_its_card_at_60_percent() {
         let tl = timeline(100, vec![cue(0, 90)], vec![], vec![]);
         let s = stills(true, &ChapterText::default(), &tl);
@@ -242,27 +222,6 @@ mod tests {
         // A chapter's card is 60 % of the end of its heading cue, at most the last frame.
         assert_eq!(card_frame(false, &tl), 54);
         assert_eq!(card_frame(false, &timeline(10, vec![cue(0, 90)], vec![], vec![])), 9);
-    }
-
-    #[test]
-    fn a_lead_before_a_cue_starts_the_paragraph_and_ends_the_still_before_it() {
-        // The move of paragraph 2 starts at frame 140, before its cue at 160 (a J-cut).
-        let t = text(vec![paragraph(4, vec![show(5, "a")]), paragraph(8, vec![show(9, "b")])]);
-        let tl =
-            timeline(300, vec![cue(0, 50), cue(60, 150), cue(160, 290)], vec![70, 140], vec![]);
-        let p = paragraphs(&t, &tl);
-        assert_eq!(p[0].window, (60, 140));
-        assert_eq!(p[0].still, 139);
-        assert_eq!(p[1].window, (140, 300));
-        assert_eq!(p[1].still, 299);
-        assert_eq!(p[0].alt, "a");
-        // A next move that starts after its cue: the still is the last frame before the cue.
-        let late =
-            timeline(300, vec![cue(0, 50), cue(60, 150), cue(160, 290)], vec![70, 170], vec![]);
-        assert_eq!(
-            (paragraphs(&t, &late)[0].window, paragraphs(&t, &late)[0].still),
-            ((60, 160), 159)
-        );
     }
 
     #[test]

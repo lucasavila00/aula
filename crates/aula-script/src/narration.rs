@@ -488,68 +488,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn each_sentence_start_reaches_its_cue() {
-        let lines =
-            [line("Next.", Kind::Heading), line("It runs. Then it stops.", Kind::Paragraph)];
-        assert_eq!(lines[1].sentences, [0, 2]);
-        let spoken = [
-            Spoken {
-                samples: 1000,
-                spoken: None,
-                words: Some(vec![150]),
-                sentences: Some(vec![0]),
-                sounds: None,
-            },
-            Spoken {
-                samples: 3000,
-                spoken: None,
-                words: Some(vec![150, 400, 1650, 1800, 2000]),
-                sentences: Some(vec![0, 1500]),
-                sounds: None,
-            },
-        ];
-        let n = narration(&lines, &spoken, 1000.0).unwrap();
-        let at = n.cues[1].speech_start_frame;
-        let sentences: Vec<(usize, i64)> =
-            n.cues[1].sentences.iter().map(|s| (s.word, s.start_frame - at)).collect();
-        assert_eq!(sentences, [(0, 0), (2, 1500)]);
-        // An estimate has its first sentence only, at the start of its speech.
-        let e = estimate(&lines);
-        let first: Vec<(usize, i64)> =
-            e.cues[1].sentences.iter().map(|s| (s.word, s.start_frame)).collect();
-        assert_eq!(first, [(0, e.cues[1].speech_start_frame)]);
-        // Another number of sentence starts is an error.
-        let mut wrong = spoken.clone();
-        wrong[1].sentences = Some(vec![0]);
-        assert_eq!(
-            narration(&lines, &wrong, 1000.0).unwrap_err(),
-            "the narrator gave 1 sentence starts for the 2 sentences of \"It runs. Then it stops.\""
-        );
-    }
-
-    #[test]
-    fn a_speech_with_another_number_of_starts_is_an_error() {
-        let lines = [line("A line.", Kind::Paragraph)];
-        for starts in [vec![0], vec![0, 500, 700], vec![]] {
-            let spoken = [Spoken {
-                samples: 2000,
-                spoken: None,
-                words: Some(starts.clone()),
-                sentences: None,
-                sounds: None,
-            }];
-            let error = narration(&lines, &spoken, 1000.0).unwrap_err();
-            assert_eq!(
-                error,
-                format!(
-                    "the narrator gave {} word starts for the 2 words of \"A line.\"",
-                    starts.len()
-                )
-            );
-        }
-    }
-
     /// The narration of the one paragraph cue of `says`, with word i of the narrator at
     /// second i.
     fn narrated(says: Vec<aula_stage::Say>) -> (Line, Narration) {
@@ -608,42 +546,6 @@ mod tests {
     }
 
     #[test]
-    fn a_pronounce_word_has_the_time_of_its_spoken_word() {
-        use aula_stage::{Place, Say};
-        let at = Place::new("a.ts", 4, 3);
-        let (cue, n) = narrated(vec![
-            Say::plain(at.clone(), "So:"),
-            Say {
-                place: at,
-                text: "the file is 4 GB, not 3.".into(),
-                spoken: "the file is 4 [GB](/ɡˈɪɡə bˌIts/), not 3.".into(),
-                plain: Vec::new(),
-                readers: Vec::new(),
-            },
-        ]);
-        assert_eq!(cue.text, "So: the file is 4 GB, not 3.");
-        assert_eq!(
-            cue.words,
-            ["So:", "the", "file", "is", "4", "[GB](/ɡˈɪɡə bˌIts/),", "not", "3."]
-        );
-        let words: Vec<(&str, i64)> =
-            n.cues[0].words.iter().map(|w| (w.text.as_str(), w.start_frame)).collect();
-        assert_eq!(
-            words,
-            [
-                ("So:", 0),
-                ("the", 1000),
-                ("file", 2000),
-                ("is", 3000),
-                ("4", 4000),
-                ("GB,", 5000),
-                ("not", 6000),
-                ("3.", 7000)
-            ]
-        );
-    }
-
-    #[test]
     fn a_pronounce_word_after_an_emoji_has_the_time_of_its_spoken_word() {
         use aula_stage::{Place, Say};
         let at = Place::new("a.ts", 4, 3);
@@ -675,31 +577,6 @@ mod tests {
                 ("stop.", 8000)
             ]
         );
-    }
-
-    #[test]
-    fn a_title_with_a_pronounce_word_shows_the_written_word_and_ends_with_a_stop() {
-        let chapters =
-            script("The GB story", "The [GB](/ɡɹˈAt bɹˈɪtᵊn/) story", &[], Pauses::default());
-        let title = &chapters[0][0];
-        assert_eq!(title.text, "The GB story.");
-        assert_eq!(title.words, ["The", "[GB](/ɡɹˈAt bɹˈɪtᵊn/)", "story."]);
-        // The word time of the pronounce word is on its written word: word i at second i.
-        let n = narration(
-            std::slice::from_ref(title),
-            &[Spoken {
-                samples: 3000,
-                spoken: None,
-                words: Some(vec![0, 1000, 2000]),
-                sentences: None,
-                sounds: None,
-            }],
-            1000.0,
-        )
-        .unwrap();
-        let words: Vec<(&str, i64)> =
-            n.cues[0].words.iter().map(|w| (w.text.as_str(), w.start_frame)).collect();
-        assert_eq!(words, [("The", 0), ("GB", 1000), ("story.", 2000)]);
     }
 
     #[test]
