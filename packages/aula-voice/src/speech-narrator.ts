@@ -73,11 +73,17 @@ export function speechNarrator(
     return either.right;
   };
   return {
-    // A copy of the samples: a caller can transfer them to another thread, and the kept ones must
-    // stay for the next call.
+    // A copy of the samples and the word-time arrays: a caller can transfer them to another
+    // thread, and the kept ones must stay for the next call.
     speak: async (words, text) => {
       const said = await spoken(words, text);
-      return { ...said, samples: said.samples.slice() };
+      return {
+        ...said,
+        samples: said.samples.slice(),
+        ...(said.words == null ? {} : { words: said.words.slice() }),
+        ...(said.sentences == null ? {} : { sentences: said.sentences.slice() }),
+        ...(said.sounds == null ? {} : { sounds: said.sounds.slice() }),
+      };
     },
     time: async (words, text) => timingOf(await spoken(words, text)),
     tryTime: async (words, text): Promise<SpeechTiming> => {

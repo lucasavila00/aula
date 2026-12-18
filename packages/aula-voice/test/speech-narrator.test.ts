@@ -10,8 +10,15 @@ const speech: Speech = {
   sampleRate: 24_000,
   words: Uint32Array.of(0, 2400),
   sentences: Uint32Array.of(0),
+  sounds: Uint32Array.of(0),
   spoken: 2,
 };
+
+const buffers = (said: Speech): ArrayBuffer[] =>
+  [said.samples, said.words, said.sentences, said.sounds].flatMap((array) => {
+    const buffer = array?.buffer;
+    return buffer instanceof ArrayBuffer ? [buffer] : [];
+  });
 
 test("tryTime and then speak of the same cue call make once", async () => {
   const words = ["Hi", "you."];
@@ -29,6 +36,25 @@ test("tryTime and then speak of the same cue call make once", async () => {
   expect(spoken.samples).toEqual(speech.samples);
   expect(await narrator.time(words, text)).toEqual(timingOf(speech));
   expect(calls).toBe(1);
+});
+
+test("speak copies every buffer, so a caller can transfer each speech and speak again", async () => {
+  const narrator = speechNarrator(
+    async () => ({ _tag: "Right" as const, right: speech }),
+    async () => ({ tag: "timing" as const, val: timingOf(speech) }),
+  );
+  const words = ["Hi", "you."];
+  const text = { plain: words, sentences: [0], sentencePause: 0 };
+  const first = await narrator.speak(words, text);
+  structuredClone(first, { transfer: buffers(first) });
+  expect(buffers(first).every((buffer) => buffer.byteLength === 0)).toBe(true);
+  expect(speech.words?.buffer.byteLength).toBeGreaterThan(0);
+  const second = await narrator.speak(words, text);
+  expect(second.samples).toEqual(speech.samples);
+  expect(second.words).toEqual(speech.words);
+  expect(second.sentences).toEqual(speech.sentences);
+  expect(second.sounds).toEqual(speech.sounds);
+  expect(() => structuredClone(second, { transfer: buffers(second) })).not.toThrow();
 });
 
 test("a no-speech is returned by tryTime and thrown by speak and time", async () => {
