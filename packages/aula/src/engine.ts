@@ -371,7 +371,7 @@ export interface AboutOptions {
 }
 
 /** The options of `arrangeInGrid` (Manim's keyword arguments). */
-export interface GridOptions {
+export interface ArrangeInGridOptions {
   rows?: number | null | undefined;
   cols?: number | null | undefined;
   /** The gap between cells, or `[horizontal, vertical]`. */
@@ -1219,7 +1219,7 @@ export class Mobject {
   /** Puts the submobjects in a grid and keeps the center of the group (Manim
    * `arrange_in_grid`). With no `rows` and `cols`, the grid is about square; with one of them,
    * the other fits all the submobjects. */
-  arrangeInGrid(opts: GridOptions = {}): this {
+  arrangeInGrid(opts: ArrangeInGridOptions = {}): this {
     const buff = opts.buff ?? MED_SMALL_BUFF;
     const [buffX, buffY]: readonly [number, number] = typeof buff === "number" ? [buff, buff] : buff;
     raw(this).arrangeInGrid({

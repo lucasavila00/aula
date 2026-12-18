@@ -23,7 +23,7 @@ export type {
   StyleSettings,
   VMobjectOptions,
   BackgroundRectangleOptions,
-  GridOptions,
+  ArrangeInGridOptions as GridOptions,
   ImageOptions,
   MobjectAttributes,
   MobjectOptions,
