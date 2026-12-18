@@ -531,7 +531,6 @@ pub struct Chapter {
     /// word of their `say` (the render pass).
     lead: i64,
     /// The frame where each move started, in order (the render pass).
-    #[cfg(any(test, feature = "test-support"))]
     pub(crate) starts: Vec<i64>,
     /// The frames that the narration waited so far: the picture is this far after the audio.
     pub(crate) delay: i64,
@@ -621,7 +620,6 @@ impl Chapter {
             say_frames: 0,
             last_move: None,
             lead: 0,
-            #[cfg(any(test, feature = "test-support"))]
             starts: vec![],
             delay: 0,
             waits: vec![],
@@ -1150,7 +1148,6 @@ impl Chapter {
         };
         self.last_move = Some(place.clone());
         if self.pass == Pass::Render {
-            #[cfg(any(test, feature = "test-support"))]
             self.starts.push(self.frame);
             self.start_places.push(place.clone());
         }

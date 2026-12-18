@@ -5,7 +5,6 @@ use aula_install::{Files, PathKind};
 
 use crate::Component;
 use crate::bindings::aula::engine::files::PathKind as WitPathKind;
-use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::install::{
     Apply, Effect, Guest, InstallStep, Run, ShownEffect, Wait,
 };
@@ -31,11 +30,9 @@ impl Files for Host {
 
 fn effect(effect: aula_install::Effect) -> Effect {
     match effect {
-        aula_install::Effect::Run(run) => Effect::Run(Run {
-            command: run.command,
-            args: run.args,
-            cwd: run.cwd,
-        }),
+        aula_install::Effect::Run(run) => {
+            Effect::Run(Run { command: run.command, args: run.args, cwd: run.cwd })
+        }
         aula_install::Effect::Write(file, text) => Effect::Write((file, text)),
         aula_install::Effect::Remove(path) => Effect::Remove(path),
         aula_install::Effect::Link(at, target) => Effect::Link((at, target)),
@@ -64,10 +61,7 @@ fn step(step: aula_install::InstallStep) -> InstallStep {
 
 impl Guest for Component {
     fn install_packages(folder: String, version: String) -> Vec<InstallStep> {
-        aula_install::install_packages(&Host, &folder, &version)
-            .into_iter()
-            .map(step)
-            .collect()
+        aula_install::install_packages(&Host, &folder, &version).into_iter().map(step).collect()
     }
 
     fn install_skills(folder: String) -> Vec<InstallStep> {
