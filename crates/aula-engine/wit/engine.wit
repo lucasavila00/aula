@@ -586,10 +586,11 @@ interface engine {
   /// each point turns by `arc` about `center` while it moves (Manim `path_along_circles`).
   path-along-circles: func(starts: list<point>, ends: list<point>, alpha: f64, arc: f64, center: point) -> list<point>;
   /// The points at progress `alpha` between `starts` and `ends`, each turning by
-  /// `(alpha - 1) * angle` about its start (Manim `spiral_path`).
-  spiral-path: func(starts: list<point>, ends: list<point>, alpha: f64, angle: f64) -> list<point>;
+  /// `(alpha - 1) * angle` about its start (Manim `spiral_path`). `angle` is π/2 by default.
+  spiral-path: func(starts: list<point>, ends: list<point>, alpha: f64, angle: option<f64>) -> list<point>;
   /// `p` mapped by the 2x2 `matrix` `[a, b, c, d]` about `about` (Manim `apply_matrix`).
-  apply-matrix-point: func(p: point, matrix: tuple<f64, f64, f64, f64>, about: point) -> point;
+  /// `about` is the origin by default.
+  apply-matrix-point: func(p: point, matrix: tuple<f64, f64, f64, f64>, about: option<point>) -> point;
   /// Manim's `TransformMatchingShapes` key of the points of `m`: the own points, centred,
   /// at height 1, rounded to 3 decimals.
   shape-key: func(m: borrow<mobject>) -> string;
@@ -1074,13 +1075,14 @@ interface engine {
   /// Manim `Wait()`: changes nothing for its run time.
   wait: func() -> animation;
   /// Manim `SpiralIn(shapes)`: the submobjects of `shapes` fly in on a spiral from
-  /// `scale-factor` times their distance to its center, and fade in during the first
-  /// `fade-in-fraction`.
-  spiral-in: func(shapes: borrow<mobject>, scale-factor: f64, fade-in-fraction: f64) -> animation;
+  /// `scale-factor` (8 by default) times their distance to its center, and fade in during
+  /// the first `fade-in-fraction` (0.3 by default).
+  spiral-in: func(shapes: borrow<mobject>, scale-factor: option<f64>, fade-in-fraction: option<f64>) -> animation;
   /// Manim `ApplyWave(m)`: a wave passes along `m` from left to right and moves its points in
-  /// `direction` by up to `amplitude`; `wave-func` shapes it, `time-width` is its width and
-  /// `ripples` its number of ripples.
-  apply-wave: func(m: borrow<mobject>, direction: point, amplitude: f64, wave-func: rate, time-width: f64, ripples: f64) -> animation;
+  /// `direction` (UP by default) by up to `amplitude` (0.2 by default); `wave-func` (smooth
+  /// by default) shapes it, `time-width` (1 by default) is its width and `ripples` (1 by
+  /// default) its number of ripples.
+  apply-wave: func(m: borrow<mobject>, direction: option<point>, amplitude: option<f64>, wave-func: option<rate>, time-width: option<f64>, ripples: option<f64>) -> animation;
   /// The point of a homotopy: JS function `f` takes the point relative to `about` and its
   /// result is moved back by `about`.
   homotopy-point: func(p: point, about: point, f: u32) -> result<point, diagnostic>;

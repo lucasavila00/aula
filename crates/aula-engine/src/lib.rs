@@ -988,20 +988,21 @@ impl Guest for Component {
         starts: Vec<(f64, f64)>,
         ends: Vec<(f64, f64)>,
         alpha: f64,
-        angle: f64,
+        angle: Option<f64>,
     ) -> Vec<(f64, f64)> {
         points(aula_mobject::anim::spiral_path(
             &raw_points(&starts),
             &raw_points(&ends),
             alpha,
-            angle,
+            angle.unwrap_or(std::f64::consts::FRAC_PI_2),
         ))
     }
     fn apply_matrix_point(
         p: (f64, f64),
         matrix: (f64, f64, f64, f64),
-        about: (f64, f64),
+        about: Option<(f64, f64)>,
     ) -> (f64, f64) {
+        let about = about.unwrap_or((0.0, 0.0));
         point(aula_mobject::anim::apply_matrix_point(
             [p.0, p.1],
             [matrix.0, matrix.1, matrix.2, matrix.3],
@@ -2391,30 +2392,35 @@ impl Guest for Component {
     }
     fn spiral_in(
         shapes: mobject::Borrow<'_>,
-        scale_factor: f64,
-        fade_in_fraction: f64,
+        scale_factor: Option<f64>,
+        fade_in_fraction: Option<f64>,
     ) -> mobject::AnimHandle {
         AnimationRes::handle(aula_mobject::anim::spiral_in(
             &mobject::of(&shapes),
-            scale_factor,
-            fade_in_fraction,
+            scale_factor.unwrap_or(8.0),
+            fade_in_fraction.unwrap_or(0.3),
         ))
     }
     fn apply_wave(
         m: mobject::Borrow<'_>,
-        direction: (f64, f64),
-        amplitude: f64,
-        wave_func: Rate,
-        time_width: f64,
-        ripples: f64,
+        direction: Option<(f64, f64)>,
+        amplitude: Option<f64>,
+        wave_func: Option<Rate>,
+        time_width: Option<f64>,
+        ripples: Option<f64>,
     ) -> mobject::AnimHandle {
+        let direction = direction.unwrap_or((0.0, 1.0));
+        let wave_func = match wave_func {
+            Some(wave_func) => rate_of(wave_func),
+            None => aula_mobject::rate::Rate::Named(aula_mobject::rate::Named::Smooth),
+        };
         AnimationRes::handle(aula_mobject::anim::apply_wave(
             &mobject::of(&m),
             [direction.0, direction.1],
-            amplitude,
-            rate_of(wave_func),
-            time_width,
-            ripples,
+            amplitude.unwrap_or(0.2),
+            wave_func,
+            time_width.unwrap_or(1.0),
+            ripples.unwrap_or(1.0),
         ))
     }
     fn homotopy_point(p: (f64, f64), about: (f64, f64), f: u32) -> Result<(f64, f64), Diagnostic> {
