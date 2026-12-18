@@ -56,12 +56,12 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
   return { list, html };
 }
 
-/** The options of `player-page` of the engine. */
-type PlayerPageOptions = Parameters<ReturnType<typeof getEngine>["site"]["playerPage"]>[2];
-
 /** The `index.html` of the player in the folder `player`, filled by `player-page` of the engine
  * with `options`, as a host fills it. */
-export async function playerPage(player: string, options: PlayerPageOptions): Promise<string> {
+export async function playerPage(
+  player: string,
+  options: Parameters<ReturnType<typeof getEngine>["site"]["playerPage"]>[2],
+): Promise<string> {
   const manifest = await readFile(join(player, "aula-player.json"), "utf8");
   const bag = {
     runStorage: memoryStorage(),
