@@ -3,7 +3,7 @@
 // follow from it. A state only moves forward: a message that comes late, or a second load of the
 // projects after an edit, never takes a stage back.
 
-import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
+import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 
 /** `bytes` in MB (1024² bytes), with one decimal: the splash draws while the engine downloads. */
 export const megabytes = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(1);

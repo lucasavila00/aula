@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 
-import { uiStrings } from "aula-site";
+import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
 import { SplashFrame } from "../../src/splash/splash-frame.tsx";
 

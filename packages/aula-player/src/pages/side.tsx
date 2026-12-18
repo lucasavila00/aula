@@ -22,17 +22,15 @@ import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useRef } from "
 import {
   chapterLabel,
   chapterNumber,
-  plural,
   shownAt,
   titleOf,
-  fill,
-  type UiStrings,
   type Video,
   type ViewName,
   viewLabel,
   viewOf,
   VIEWS,
 } from "aula-site";
+import { plural, fill, type UiStrings } from "../ui-catalog/index.ts";
 
 import type { Shell } from "../shell.ts";
 import type { Transcribed } from "../player.ts";

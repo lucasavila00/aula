@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { expect, test } from "@playwright/test";
 import { SPLASH_STYLE, splashMarkup } from "../../aula-player/src/splash/markup.ts";
-import { fill, megabytes, uiStrings } from "aula-site";
+import { fill, uiStrings } from "../../aula-player/src/ui-catalog/index.ts";
+import { megabytes } from "../../aula-player/src/splash/model.ts";
+import { playerPage } from "../host-page.ts";
 import { ENGLISH_WEIGHTS } from "../hosts.ts";
 
 /** The source of aula's mark, which the splash shows before its name (#1532). */
@@ -25,7 +28,7 @@ for (const language of LANGUAGES) {
     }) => {
       await page.setViewportSize({ width, height: 700 });
       await page.setContent(
-        `<!doctype html><html><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash">${splashMarkup((key) => uiStrings(language).splash[key], MARK)}</div></body></html>`,
+        `<!doctype html><html lang="${language}"><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash">${splashMarkup(MARK)}</div></body></html>`,
       );
       // The longest detail that the rows show, in every row: the download of the voice's real
       // weight file, with three digits of each number (as `megabytes` of aula-site writes it).
@@ -70,7 +73,7 @@ for (const language of LANGUAGES) {
   test(`failed splash of ${language} at 360px: the whole line shows, with no bar and no rows`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 700 });
     await page.setContent(
-      `<!doctype html><html><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash" data-failed>${splashMarkup((key) => uiStrings(language).splash[key], MARK)}</div></body></html>`,
+      `<!doctype html><html lang="${language}"><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash" data-failed>${splashMarkup(MARK)}</div></body></html>`,
     );
     const line = page.locator("#splash .splash-status");
     await line.evaluate((element, text) => {
@@ -84,3 +87,40 @@ for (const language of LANGUAGES) {
     await expect(page.locator("#splash .splash-stages")).toBeHidden();
   });
 }
+
+// The page that a host writes (`player-page`) has the splash text of each language, and its CSS
+// shows the text of the page's `lang` (#1943): with no script at all, a pt-BR page is in
+// Portuguese.
+test("a pt-BR page with JavaScript off shows its splash in Portuguese, and no English text", async ({ browser }) => {
+  const html = await playerPage(fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url)), {
+    title: "Finanças",
+    video: false,
+    head: "",
+    data: {
+      list: "site.json",
+      weightsUrl: ENGLISH_WEIGHTS.name,
+      weights: {
+        host: ENGLISH_WEIGHTS.host,
+        name: ENGLISH_WEIGHTS.name,
+        bytes: ENGLISH_WEIGHTS.bytes,
+        sha256: ENGLISH_WEIGHTS.sha256,
+      },
+      language: "pt-br",
+      voices: ["aula/aula"],
+    },
+  });
+  await using context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  const url = "http://pt-br.test/";
+  await page.route("**/*", (route) =>
+    route.request().url() === url ? route.fulfill({ body: html, contentType: "text/html" }) : route.abort(),
+  );
+  await page.goto(url);
+  const portuguese = uiStrings("pt-BR").splash;
+  const english = uiStrings("en").splash;
+  const shown = await page.locator("#splash").innerText();
+  expect(shown).toContain(portuguese.needsJavaScript);
+  for (const text of Object.values(english)) {
+    if (typeof text === "string") expect(shown).not.toContain(text);
+  }
+});

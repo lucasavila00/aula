@@ -42,7 +42,8 @@ import {
 } from "../ui/state.ts";
 import type { Shell } from "../shell.ts";
 import { useDialog } from "./dom-effects.ts";
-import { type Pauses, fill, type UiStrings } from "aula-site";
+import { type Pauses } from "aula-site";
+import { fill, type UiStrings } from "../ui-catalog/index.ts";
 
 /** A row whose submenu is a group of options. */
 type OptionsRow = keyof typeof MENU_OPTIONS;

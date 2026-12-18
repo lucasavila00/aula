@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { getEngine, memoryStorage, type PinnedFile } from "aula-engine";
 import { packagedFiles, requireTex } from "aula-engine/node";
-import { uiStrings } from "aula-site";
 
 import { videoRun } from "../aula/src/run-engine.ts";
 import { FIXTURES_SITE } from "./sites.ts";
@@ -25,7 +24,6 @@ export interface HostPaths {
 
 /** The list of the host and the page (`player` is the folder of a player). */
 export async function hostPage(player: string, paths: HostPaths): Promise<{ list: unknown; html: string }> {
-  const manifest = await readFile(join(player, "aula-player.json"), "utf8");
   const name = (await readdir(FIXTURES_SITE)).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
   if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
   const list: unknown = JSON.parse(await readFile(join(FIXTURES_SITE, name), "utf8"));
@@ -41,29 +39,11 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
   );
   const weights: PinnedFile & { url: string } = Reflect.get(Object(data), "weights");
   const voices: string[] = Reflect.get(Object(data), "voices");
-  const strings = uiStrings("en");
-  const splash: [string, string][] = [
-    ...Object.entries(strings.splash).flatMap(([key, text]): [string, string][] =>
-      typeof text === "string" ? [[key, text]] : [],
-    ),
-    ["isolationError", strings.app.isolationError],
-  ];
-  const bag = {
-    runStorage: memoryStorage(),
-    assets: {
-      ...packagedFiles((url) => readFile(url)),
-      hosted: (file: PinnedFile) => Promise.resolve({ _tag: "Left" as const, left: `no hosted file (${file.name})` }),
-    },
-    tex: { sync: requireTex },
-  };
-  await using run = await videoRun(bag);
-  const template = await readFile(join(player, "index.html"), "utf8");
-  const html = getEngine(bag).site.playerPage(manifest, template, {
+  const html = await playerPage(player, {
     title: "Finance",
     video: true,
     base: paths.base,
     head: "",
-    splash,
     data: {
       list: paths.list,
       weightsUrl: `${paths.hosted}${weights.url.replace(/^aula-assets\//, "")}`,
@@ -74,6 +54,26 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
   });
   expect(html).not.toContain("{{aula:");
   return { list, html };
+}
+
+/** The options of `player-page` of the engine. */
+type PlayerPageOptions = Parameters<ReturnType<typeof getEngine>["site"]["playerPage"]>[2];
+
+/** The `index.html` of the player in the folder `player`, filled by `player-page` of the engine
+ * with `options`, as a host fills it. */
+export async function playerPage(player: string, options: PlayerPageOptions): Promise<string> {
+  const manifest = await readFile(join(player, "aula-player.json"), "utf8");
+  const bag = {
+    runStorage: memoryStorage(),
+    assets: {
+      ...packagedFiles((url) => readFile(url)),
+      hosted: (file: PinnedFile) => Promise.resolve({ _tag: "Left" as const, left: `no hosted file (${file.name})` }),
+    },
+    tex: { sync: requireTex },
+  };
+  await using run = await videoRun(bag);
+  const template = await readFile(join(player, "index.html"), "utf8");
+  return getEngine(bag).site.playerPage(manifest, template, options);
 }
 
 /** Waits until the build of the page is done, and plays. */

@@ -1082,10 +1082,17 @@ test("one held load: the splash paints before any script, the voice downloads fr
   // No script has run: the HTML alone shows the splash, over the whole window, with its rows.
   const splash = other.locator("#splash");
   await expect(splash).toBeVisible();
-  await expect(other.locator("#splash .splash-status")).toHaveText("Loading aula…");
-  expect(await other.locator("#splash li").evaluateAll((items) => items.map((item) => item.textContent ?? ""))).toEqual(
-    ["AppLoading…", "EngineWaiting", "VideosWaiting", "VoiceWaiting"],
-  );
+  // The page has the text of each language, and shows the text of its `lang` only (#1943).
+  await expect(other.locator("#splash .splash-status")).toHaveText("Loading aula…", { useInnerText: true });
+  expect(
+    await other
+      .locator("#splash li")
+      .evaluateAll((items) =>
+        items.map((item) =>
+          [...item.querySelectorAll<HTMLElement>(".splash-label, .splash-detail")].map((one) => one.innerText).join(""),
+        ),
+      ),
+  ).toEqual(["AppLoading…", "EngineWaiting", "VideosWaiting", "VoiceWaiting"]);
   const viewport = other.viewportSize();
   expect(await splash.boundingBox()).toMatchObject({ x: 0, y: 0, ...viewport });
   await expect(other.locator("main")).toHaveCount(0);

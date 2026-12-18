@@ -19,17 +19,8 @@ import { type CaptionBlock, type Either, Lazy, type SitePaths } from "aula-engin
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
 import { NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from "@beff/aula";
-import {
-  type BuildState,
-  type BuiltChapter,
-  type Listing,
-  nextOf,
-  shownAt,
-  type TimelineChapter,
-  fill,
-  plural,
-  type UiStrings,
-} from "aula-site";
+import { type BuildState, type BuiltChapter, type Listing, nextOf, shownAt, type TimelineChapter } from "aula-site";
+import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
 import { readyEnd, type Span } from "aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";

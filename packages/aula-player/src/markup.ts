@@ -16,7 +16,7 @@
 
 import { inlineMark } from "aula-engine";
 import MARK from "aula-engine/mark.svg?raw";
-import type { UiStrings } from "aula-site";
+import type { UiStrings } from "./ui-catalog/index.ts";
 
 /** The homepage of aula, where the aula link of the bar goes: the one URL that the viewer UI links
  * to (#1550). */

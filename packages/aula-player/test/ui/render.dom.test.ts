@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 
-import { uiStrings } from "aula-site";
+import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { AULA_URL, markup } from "../../src/markup.ts";
 import { type Choices, VIDEO, viewer } from "../../src/settings.ts";

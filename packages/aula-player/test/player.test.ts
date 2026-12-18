@@ -1,7 +1,8 @@
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import { type BuildState, type BuiltChapter, type Place, uiStrings } from "aula-site";
+import { type BuildState, type BuiltChapter, type Place } from "aula-site";
+import { uiStrings } from "../src/ui-catalog/index.ts";
 import { type CaptionBlock, type Diagnostic, memoryStorage, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { NOT_LISTED_CODE } from "aula-project";

@@ -12,7 +12,7 @@ import { PlayerDialogs } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
 import { focusPlayer, Page } from "../../src/view.ts";
 import type { LockWindow } from "../../src/fill-screen.ts";
-import { uiStrings } from "aula-site";
+import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
 import { AWAKE_MS, setting, TURN_MS, type UiEvent, voiceChoice } from "../../src/ui/state.ts";

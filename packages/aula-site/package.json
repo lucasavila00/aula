@@ -1,7 +1,7 @@
 {
   "name": "aula-site",
   "private": true,
-  "description": "The site of aula: the site bundle and the page titles, the markdown and slides views of a video, the UI strings of the player and the splash.",
+  "description": "The site of aula: the site bundle and the page titles, the markdown and slides views of a video.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

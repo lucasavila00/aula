@@ -7,7 +7,6 @@ import { expect, test } from "vitest";
 
 import { ENGLISH_CATALOG } from "../../src/ui-catalog/en.ts";
 import { fill, mergeCatalog, plural, UI_CATALOGS, uiStrings, type UiCatalog } from "../../src/ui-catalog/index.ts";
-import { VIEWS } from "../../src/views.ts";
 
 /** Every leaf of `value`, by its path. */
 function leaves(value: unknown, path: string): Map<string, unknown> {
@@ -79,10 +78,6 @@ test("plural picks the form of Intl.PluralRules of the given locale, falling bac
   // Portuguese puts 0 in `one` (its CLDR category), so the `one` form renders the count.
   expect(plural(forms, 0, "pt-BR")).toBe("{count} video");
   expect(plural(forms, 2, "pt-BR")).toBe("{count} videos");
-});
-
-test("the English view labels are the labels of VIEWS", () => {
-  for (const view of VIEWS) expect(uiStrings("en").views[view.name]).toBe(view.label);
 });
 
 test("uiStrings merges a registered catalog over English (a typed UiCatalog)", () => {

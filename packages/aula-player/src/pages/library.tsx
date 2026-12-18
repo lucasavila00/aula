@@ -18,17 +18,15 @@ import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
 import {
   chapterCount,
-  fill,
   type Listing,
   listedVideos,
   nextSeries,
-  plural,
   type Series,
   type Shown,
   shownAt,
-  type UiStrings,
   type Video,
 } from "aula-site";
+import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 
 import type { Shell } from "../shell.ts";
 import type { ThumbnailAsk, ThumbnailImage } from "../stills.ts";

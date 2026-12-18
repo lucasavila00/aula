@@ -14,7 +14,8 @@
 
 import type { Mode, NarrationCatalog, NarrationLanguage, Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
-import { uiStrings, type Pauses } from "aula-site";
+import { type Pauses } from "aula-site";
+import { uiStrings } from "./ui-catalog/index.ts";
 
 import { parseJson, type CaptionColors, type CaptionSize } from "aula-engine";
 import { type KeptCaptions, Parsers } from "./parsers.ts";

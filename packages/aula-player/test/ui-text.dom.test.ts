@@ -9,7 +9,7 @@ import { showCrash, showStale } from "../src/crash.ts";
 import { seriesListing, sitePathsOf, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import { pageData } from "../src/page-data.ts";
-import { uiStrings } from "aula-site";
+import { uiStrings } from "../src/ui-catalog/index.ts";
 
 import type { VideoTheme } from "../src/settings.ts";
 

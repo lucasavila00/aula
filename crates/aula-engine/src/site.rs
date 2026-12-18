@@ -121,7 +121,6 @@ fn page_video(one: PageVideo) -> Result<aula_site::PageVideo, Diagnostic> {
         video: video(one.video),
         title: one.title,
         description: one.description,
-        labels: one.labels,
         language: one.language.into(),
         narrator: one.narrator,
         music: one.music.map(|music| (music.track, music.seed)),
@@ -240,7 +239,6 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
         listing,
         aula: options.aula,
         language: options.language.into(),
-        splash: options.splash,
         base: options.base,
         code: options.code.map(|code| aula_site::SiteCode {
             entry: code.entry,
@@ -337,7 +335,6 @@ impl Guest for Component {
             video: options.video,
             base: options.base,
             head: options.head,
-            splash: options.splash,
             data: aula_site::PageData {
                 list,
                 weights_url,

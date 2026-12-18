@@ -5,7 +5,7 @@
 import { createStore, type Store } from "@tanstack/store";
 
 import { keepChoice } from "../settings.ts";
-import type { UiStrings } from "aula-site";
+import type { UiStrings } from "../ui-catalog/index.ts";
 import { Writes } from "../writes.ts";
 import type { UiEdge } from "./edge.ts";
 import { render, type UiDom } from "./render.ts";

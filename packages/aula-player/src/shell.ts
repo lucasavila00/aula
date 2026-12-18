@@ -11,7 +11,8 @@
 import type { Readable } from "@tanstack/store";
 
 import type { SitePaths } from "aula-engine";
-import type { Listing, TimelineChapter, UiStrings } from "aula-site";
+import type { Listing, TimelineChapter } from "aula-site";
+import type { UiStrings } from "./ui-catalog/index.ts";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Transcribed } from "./player.ts";
