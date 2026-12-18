@@ -104,6 +104,9 @@ import {
   soundStart,
   videoTimeline,
   getTaggerMemoized,
+  getEngineMemoized,
+  Lazy,
+  once,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -125,11 +128,19 @@ import {
   MUSIC_MIX,
   type MusicMix,
   pickBed,
+  type StemFile,
+  stemSamples,
 } from "aula-music";
-import { type Speech, timeChapter, type Timing, voiceKey } from "aula-voice";
+import { type Speech, timeChapter, type Timing, type VoiceChoice, voiceKey } from "aula-voice";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 
+import {
+  listedWorkspace,
+  type ModulesCapability,
+  type StageCapability,
+  type WorkspaceCapability,
+} from "./built-workspace.ts";
 import { attempt } from "./pool.ts";
 import { type Due, workersNeeded } from "./schedule.ts";
 import {
@@ -137,7 +148,6 @@ import {
   type BuildState,
   type BuildWatcher,
   type BuiltChapter,
-  type MusicCapability,
   type Place,
   type PlayedVideo,
   type PlayerTheme,
@@ -162,13 +172,22 @@ export interface ListedWorkspace {
   project(id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined;
 }
 
-/** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
- * the workspace's code. */
-export type LoadProjects = () => Promise<Either<Diagnostic[], ListedWorkspace>>;
+/** The workspace's projects, loaded from the files now on each call, each video resolved for the
+ * voice that speaks it with the player's setting `voices`; a Left has the diagnostics of the
+ * workspace's code. */
+export type LoadProjects = (voices: VoiceChoice) => Promise<Either<Diagnostic[], ListedWorkspace>>;
 
 export type BuildCapabilities = Capabilities<
-  AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
+  AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability
 >;
+
+/** The samples of the stems `files` of a music bed: a Left is why a file is not there (for
+ * example an HTTP status), which the build shows as an error. `loaded` gets the count of the files
+ * that are loaded, after each one. */
+export type LoadStems = (
+  files: readonly StemFile[],
+  loaded: (done: number) => void,
+) => Promise<Either<string, Int16Array[]>>;
 
 /** The answer of the narrator to a request that the build no longer needs: the voice of the
  * request is not the voice of the build now (the viewer chose another voice). The build drops it. */
@@ -858,13 +877,85 @@ class Build {
   }
 }
 
-/** The build over the projects that `loadProjects` loads. It mixes the sound of each chapter at
- * the rate of the player's sound (`rate`, #1110): the chapters have no sound before it. */
+/** The stems of a bed from aula's hosted files (`assets.hosted`), each read and checked one time
+ * for the run, all at the same time: the wait is the slowest stem. A stem that fails is kept too:
+ * there is no retry. */
+async function hostedStems(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  files: readonly StemFile[],
+  loaded: (done: number) => void,
+): Promise<Either<string, Int16Array[]>> {
+  let done = 0;
+  const got = await Promise.all(
+    files.map(async (file) => {
+      const one = await once(capabilities, `music-stem:${file.sha256}/${file.name}`, async () => {
+        const read = await attempt(capabilities.assets.hosted(file));
+        if (read._tag === "Left") return { _tag: "Left" as const, left: read.left.message };
+        return {
+          _tag: "Right" as const,
+          right: stemSamples(await getEngineMemoized(capabilities), read.right, file.name),
+        };
+      });
+      if (one._tag === "Right") loaded(++done);
+      return one;
+    }),
+  );
+  const stems: Int16Array[] = [];
+  for (const one of got) {
+    if (one._tag === "Left") return one;
+    stems.push(one.right);
+  }
+  return { _tag: "Right", right: stems };
+}
+
+/** The build over the listed projects of the page's files (`listedWorkspace`), with the player's
+ * setting of the voice `voices` at the start, and the stems of the music from aula's hosted
+ * files. A new load makes new lazies, then closes the ones of the load before (ADR 17). */
 export function localVideos(
+  capabilities: Capabilities<
+    | AssetsCapability
+    | ClockCapability
+    | ModulesCapability
+    | RunStorageCapability
+    | StageCapability
+    | TexCapability
+    | VoiceCapability
+    | WorkspaceCapability
+  >,
+  voices: VoiceChoice,
+): ReturnType<typeof videoBuild> {
+  let scope: ReturnType<typeof Lazy.scope> | null | undefined = null;
+  return videoBuild(
+    capabilities,
+    voices,
+    async (choice) => {
+      const lazies = Lazy.scope();
+      const before = scope;
+      scope = lazies;
+      await before?.[Symbol.asyncDispose]();
+      return listedWorkspace(capabilities, choice, lazies);
+    },
+    (files, loaded) => hostedStems(capabilities, files, loaded),
+  );
+}
+
+/** The build over the projects that `loadProjects` loads, with the player's setting of the voice
+ * `voices` at the start, and the stems of the music that `loadStems` loads. It mixes the sound of
+ * each chapter at the rate of the player's sound (`rate`): the chapters have no sound before it. */
+export function videoBuild(
   capabilities: BuildCapabilities,
+  voices: VoiceChoice,
   loadProjects: LoadProjects,
+  loadStems: LoadStems,
 ): {
   build: BuildLike;
+  /** The projects of the last load, or a load when there is none: the stills and the slides read
+   * them. */
+  projects(): Promise<Either<Diagnostic[], ListedWorkspace>>;
+  /** The player's setting of the voice is now `value`, with the player at `place` of its
+   * timeline: the build loads the projects again, so each video is resolved for the voice that
+   * speaks it. */
+  voices(value: VoiceChoice, place: Place): void;
   /** The rate of the player's sound, in samples per second: the player gives it at its first play,
    * when it makes its audio context. A page makes no audio context before a click: the build
    * mixes no sound before. Another rate after it is an error. */
@@ -902,10 +993,12 @@ export function localVideos(
   let playing = false;
   /** True after `stop`: no build runs again. */
   let stopped = false;
+  /** The player's setting of the voice now. */
+  let choice = voices;
   /** The projects of the last load: `list` loads them again, `refresh` drops them. */
   let loaded: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
   const loadVideos = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
-    loaded = loadProjects();
+    loaded = loadProjects(choice);
     return loaded;
   };
 
@@ -1153,40 +1246,45 @@ export function localVideos(
     build.loading = key;
     const files = pickBed(build.engine(), track, seed);
     build.stems = { done: 0, total: files.length };
-    void capabilities
-      .musicStems(files, (done) => {
-        build.stems = { done, total: files.length };
-        if (build.loading === key) build.changed();
-      })
-      .then(async (stems) => {
-        if (build.loading !== key) return;
-        build.loading = null;
-        if (stems._tag === "Left") {
-          build.musicError = error(`The music could not load: ${stems.left}`, { code: "music-load" });
-          build.changed();
-          return;
-        }
-        build.bed = {
-          key,
-          stems: stems.right,
-          mix: build.mix,
-          bed: loadMusicBed(build.engine(), track, stems.right, build.mix),
-        };
-        // The build of a video that the page left (a click on another video) mixes nothing more:
-        // its drawings go, and its mixes would delay the build of the new video.
-        await build.scored();
-      });
+    void loadStems(files, (done) => {
+      build.stems = { done, total: files.length };
+      if (build.loading === key) build.changed();
+    }).then(async (stems) => {
+      if (build.loading !== key) return;
+      build.loading = null;
+      if (stems._tag === "Left") {
+        build.musicError = error(`The music could not load: ${stems.left}`, { code: "music-load" });
+        build.changed();
+        return;
+      }
+      build.bed = {
+        key,
+        stems: stems.right,
+        mix: build.mix,
+        bed: loadMusicBed(build.engine(), track, stems.right, build.mix),
+      };
+      // The build of a video that the page left (a click on another video) mixes nothing more:
+      // its drawings go, and its mixes would delay the build of the new video.
+      await build.scored();
+    });
+  };
+
+  const refresh = (place: Place): void => {
+    loaded = null;
+    const build = current;
+    if (stopped || !build) return;
+    build.place = place;
+    // An edit tries the stems again.
+    build.musicError = null;
+    send(build, { type: "refresh" });
   };
 
   return {
-    refresh: (place) => {
-      loaded = null;
-      const build = current;
-      if (stopped || !build) return;
-      build.place = place;
-      // An edit tries the stems again.
-      build.musicError = null;
-      send(build, { type: "refresh" });
+    projects: () => loaded ?? loadVideos(),
+    refresh,
+    voices: (value, place) => {
+      choice = value;
+      refresh(place);
     },
     halt: () => {
       loaded = null;

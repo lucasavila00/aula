@@ -2,10 +2,13 @@
 // length of the file. The weight file of aula-voice reports both to the page's splash; the files of
 // a Phonon voice (#934) report them to the indicator of the load of the voice.
 
+import type { Capabilities } from "@beff/diy";
 import type { PinnedFile } from "aula-engine";
+import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import { attempt } from "aula-project";
 
-import { type AssetStore, assetResponse, keepAsset } from "../asset-cache.ts";
+import { assetResponse, keepAsset } from "../asset-cache.ts";
+import type { PageAssetsCapability, PageCapability } from "../capabilities.ts";
 
 /** The bytes of `response`'s body. `progress` gets the bytes that arrived, and `total`, at most once
  * in `every` milliseconds by `now`, and once at the end. `total` is the length of the pinned file
@@ -58,48 +61,41 @@ export async function namedByUrl<R>(url: string, running: Promise<R>): Promise<R
   return got.right;
 }
 
-/** What the downloads of the files of the Phonon voices use: the page gives its own. */
-export interface PhononDownload {
-  /** The page's Cache Storage and SubtleCrypto. */
-  store: AssetStore;
-  /** The network. */
-  fetch(url: string): Promise<Response>;
-  /** The time, in milliseconds. */
-  now(): number;
-  /** Gets the bytes of `file` that arrived. */
-  progress(file: PinnedFile, received: number): void;
-  /** The bytes for the workers: shared on an isolated page, else a buffer to copy. */
-  share(bytes: Uint8Array<ArrayBuffer>): ArrayBuffer | SharedArrayBuffer;
+/** Bytes for the workers: shared on an isolated page, else a buffer to copy for each worker that
+ * asks. */
+export function share(
+  capabilities: Capabilities<PageCapability>,
+  bytes: Uint8Array<ArrayBuffer>,
+): ArrayBuffer | SharedArrayBuffer {
+  if (!capabilities.page.isolated) return bytes.buffer;
+  const shared = new Uint8Array(new SharedArrayBuffer(bytes.byteLength));
+  shared.set(bytes);
+  return shared.buffer;
 }
 
-/** The files of the Phonon voices: a file is the copy in the Cache Storage, or a download from its
- * URL (its hosted file in the site bundle) that is checked and then kept (src/asset-cache.ts). Each call gets the file: the page's pool asks for
- * each file one time (its `shared` values are lazies of its scope), and keeps a failure. There is
- * no retry. It rejects with what failed: the file's URL and the cause (`<url>: HTTP 404`). */
-export function phononFiles(
-  download: PhononDownload,
-): (file: PinnedFile, url: string) => Promise<ArrayBuffer | SharedArrayBuffer> {
-  const { store } = download;
-  return async (file, url) => {
-    const response = await namedByUrl(
-      url,
-      assetResponse(store, url, (at) => download.fetch(at)),
-    );
-    if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-    const bytes = await namedByUrl(
-      url,
-      readWithProgress(
-        response,
-        file.bytes,
-        (received) => {
-          download.progress(file, received);
-        },
-        () => download.now(),
-        100,
-      ),
-    );
-    const checked = await keepAsset(store, url, bytes, file.sha256);
-    if (checked._tag === "Left") throw new Error(`${file.name}: ${checked.left}`);
-    return download.share(bytes);
-  };
+/** The hosted file `file` (a file of a Phonon voice or of a tagger) for the workers: the copy in the
+ * page's Cache Storage, or a download from `url` (its hosted file in the site bundle) that is
+ * checked and then kept (src/asset-cache.ts). `progress` gets the bytes that arrived. The page's
+ * pool asks for each file one time (its `shared` values are lazies of its scope), and keeps a
+ * failure. There is no retry. It rejects with what failed: the file's URL and the cause
+ * (`<url>: HTTP 404`). */
+export async function hostedFile(
+  capabilities: Capabilities<ClockCapability | HttpCapability | PageAssetsCapability | PageCapability>,
+  file: PinnedFile,
+  url: string,
+  progress: (received: number) => void,
+): Promise<ArrayBuffer | SharedArrayBuffer> {
+  const store = capabilities.assets.cache;
+  const response = await namedByUrl(
+    url,
+    assetResponse(store, url, (at) => capabilities.http(at)),
+  );
+  if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
+  const bytes = await namedByUrl(
+    url,
+    readWithProgress(response, file.bytes, progress, () => capabilities.clock.now(), 100),
+  );
+  const checked = await keepAsset(store, url, bytes, file.sha256);
+  if (checked._tag === "Left") throw new Error(`${file.name}: ${checked.left}`);
+  return share(capabilities, bytes);
 }

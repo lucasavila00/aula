@@ -1,61 +1,87 @@
-import { createStore } from "@tanstack/store";
 import { expect, test, vi } from "vitest";
 
+import { PAGE_DATA_ID } from "aula-site";
+
+import { getSideMemoized } from "../src/page-views.ts";
 import type { ToSlide } from "../src/render/protocol.ts";
 import type { Place } from "../src/route.ts";
-import { SIDE_START, type SideState } from "../src/shell.ts";
-import { videoSlides } from "../src/slides.ts";
+import { SIDE_START } from "../src/shell.ts";
+import { getSlidesMemoized } from "../src/slides.ts";
+import { fakePageBag, pageDataJson, unused } from "./fixtures/page-bag.ts";
 
-// The navigation of the slide show (slides.ts, #1526) with plain fakes: the build answers each
+// The navigation of the slide show (slides.ts) on a fake page: the build answers each
 // chapter (or holds it), the slide task records what it paints, and the URL is a variable that
 // the show replaces. The view of it, in the whole page, is in pages/slides.dom.test.ts.
+
+/** The document of a show: the page's data, and a splash that has not ended. */
+function showDocument(): Document {
+  document.body.innerHTML = "";
+  const data = document.createElement("script");
+  data.id = PAGE_DATA_ID;
+  data.type = "application/json";
+  data.textContent = pageDataJson("en");
+  const splash = document.createElement("div");
+  splash.id = "splash";
+  document.body.append(data, splash);
+  return document;
+}
 
 /** The paragraphs of each chapter of intro: the title card, two, one. */
 const PARAGRAPHS = [[], ["A dot appears.", "It moves."], ["Two dots."]];
 
 /** A slide show on fakes, at the fragment `hash` of the slides of intro, loaded. */
 function fakeShow(hash: string, held: number[]) {
-  const side = createStore<SideState>({
-    ...SIDE_START,
-    chosen: "intro",
-    chapters: PARAGRAPHS.map((_, at) => ({ title: `Chapter ${String(at)}`, start: at })),
-    paragraphs: PARAGRAPHS,
-  });
   const place: Place = { video: "intro", view: "slides", hash };
   const replaced: string[] = [];
   const painted: Extract<ToSlide, { kind: "show" }>[] = [];
   const asked: number[] = [];
   const gates = new Map(held.map((chapter) => [chapter, Promise.withResolvers<void>()]));
-  const done = { settled: 0 };
   let clock = 0;
-  const slides = videoSlides({
-    ask: async (_name, chapter, key) => {
-      asked.push(chapter);
-      await gates.get(chapter)?.promise;
-      const paragraphs = PARAGRAPHS[chapter] ?? [];
-      return {
-        key,
-        cardFrame: 0,
-        frames: paragraphs.map((_, p) => p),
-        windows: paragraphs.map((_, p) => [p, p + 1] as [number, number]),
-        alts: paragraphs.map((_, p) => `notes ${String(p)}`),
-        embeds: paragraphs.map(() => false),
-        textKeys: paragraphs.map(() => null),
-      };
+  const capabilities = fakePageBag({
+    document: showDocument(),
+    build: {
+      stills: unused,
+      thumbnail: unused,
+      slides: async (_name, chapter, key) => {
+        asked.push(chapter);
+        await gates.get(chapter)?.promise;
+        const paragraphs = PARAGRAPHS[chapter] ?? [];
+        return {
+          key,
+          cardFrame: 0,
+          frames: paragraphs.map((_, p) => p),
+          windows: paragraphs.map((_, p) => [p, p + 1] as [number, number]),
+          alts: paragraphs.map((_, p) => `notes ${String(p)}`),
+          embeds: paragraphs.map(() => false),
+          textKeys: paragraphs.map(() => null),
+        };
+      },
     },
-    paint: (message) => {
-      if (message.kind === "show") painted.push(message);
-      return Promise.resolve({ frame: message.kind === "show" ? message.frame : -1 });
+    render: {
+      stills: unused,
+      thumbnail: unused,
+      slide: (message) => {
+        if (message.kind === "show") painted.push(message);
+        return Promise.resolve({ frame: message.kind === "show" ? message.frame : -1 });
+      },
     },
-    frame: () => {
+    // A fake frame clock: each animation frame is one second after the one before.
+    frame: (callback) => {
       clock += 1000;
-      return Promise.resolve(clock);
-    },
-    side,
-    settled: () => {
-      done.settled += 1;
+      queueMicrotask(() => {
+        callback(clock);
+      });
     },
   });
+  getSideMemoized(capabilities).setState(() => ({
+    ...SIDE_START,
+    chosen: "intro",
+    chapters: PARAGRAPHS.map((_, at) => ({ title: `Chapter ${String(at)}`, start: at })),
+    paragraphs: PARAGRAPHS,
+  }));
+  const slides = getSlidesMemoized(capabilities);
+  /** The splash ended: a slide settled. */
+  const done = { ended: () => document.getElementById("splash")?.getAttribute("data-state") === "done" };
   // The URL: the show is at `place`, and its moves replace the fragment.
   slides.placed(place);
   slides.moved((_video, id) => {
@@ -100,7 +126,7 @@ test("the canvas paints the slide of the URL, settled, and ends the splash; befo
   await settledOn(show, "c1p2");
   expect(show.painted.at(-1)).toMatchObject({ frame: 1, chrome: false });
   expect(show.slides.state.get().info).toEqual({ chapter: 1, alts: ["notes 0", "notes 1"], embeds: [false, false] });
-  expect(show.done.settled).toBe(1);
+  expect(show.done.ended()).toBe(true);
   // The cold link replaces nothing: the URL is already there.
   expect(show.replaced).toEqual([]);
   cleanup();

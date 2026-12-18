@@ -54,7 +54,7 @@ const taskCapabilities = {
   },
 };
 
-// render-task.ts is a worker task module: it sets `aulaPaintTimes` on its `self` at import, and
+// render-task.ts is a worker task module: it sets `aulaPaintTimes` on its `self` at its first task, and
 // Node has no `self`. Give it the worker scope's self (this realm) before importing it.
 // oxlint-disable-next-line no-restricted-globals -- the test is the worker scope of render-task.ts, a task module that touches its globals (oxlint.config.ts)
 Reflect.set(globalThis, "self", globalThis);
@@ -135,7 +135,7 @@ test("the player's texture task fails with the decode message, and fails again i
   await using run = await videoRun(await nodeEngine());
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
-  await scenePort(null, { port: channel.port2 });
+  await scenePort(taskCapabilities, { port: channel.port2 });
   await take(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
   channel.port1.postMessage({ id: 1, scene: bad.slice() });
   await take(taskCapabilities, { kind: "add", index: 0, id: 1, captions: [] });
@@ -155,7 +155,7 @@ test("a slide show before any canvas is given paints nothing instead of failing 
   await using run = await videoRun(await nodeEngine());
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
-  await slidePort(null, { port: channel.port2 });
+  await slidePort(taskCapabilities, { port: channel.port2 });
   channel.port1.postMessage({ kind: "chapter", key: "chapter-early", scene: bad.slice(), texts: [] });
   await expect(
     slide(taskCapabilities, { kind: "show", key: "chapter-early", frame: 0, camera: 0, chrome: false, textKey: null }),
@@ -169,7 +169,7 @@ test("a slide whose picture does not decode fails the slide task with the decode
   await using run = await videoRun(await nodeEngine());
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
-  await slidePort(null, { port: channel.port2 });
+  await slidePort(taskCapabilities, { port: channel.port2 });
   await slide(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
   channel.port1.postMessage({ kind: "chapter", key: "chapter-1", scene: bad.slice(), texts: [] });
   await expect(

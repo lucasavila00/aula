@@ -1,7 +1,7 @@
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import { type BuildState, type BuiltChapter, PAGE_DATA_ID, type Place, uiStrings } from "aula-site";
+import { type BuildState, type BuiltChapter, type Place, uiStrings } from "aula-site";
 import { type CaptionBlock, type Diagnostic, memoryStorage, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { NOT_LISTED_CODE } from "aula-project";
@@ -20,29 +20,7 @@ import { type Clip, createPlayer, type Moment, type View } from "../src/player.t
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "../src/worklet.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-
-/** A part of the page that the player does not use. */
-const unused = (): never => {
-  throw new Error("the player used a part of the page that it does not use");
-};
-
-/** A message channel whose ports give each message to the other port at once. */
-function syncChannel(): MessageChannel {
-  const listeners: ((event: MessageEvent) => void)[][] = [[], []];
-  const port = (mine: 0 | 1) => ({
-    postMessage: (data: unknown): void => {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listeners read only `data`
-      for (const listener of listeners[1 - mine] ?? []) listener({ data } as MessageEvent);
-    },
-    addEventListener: (_type: "message", listener: (event: MessageEvent) => void): void => {
-      listeners[mine]?.push(listener);
-    },
-    start: () => undefined,
-    close: () => undefined,
-  });
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page uses only these members of the ports
-  return { port1: port(0), port2: port(1) } as unknown as MessageChannel;
-}
+import { dataDocument, syncChannel, unused } from "./fixtures/page-bag.ts";
 
 /** A worker thread that never answers: the build of the test answers on its port instead. */
 const silentWorker = (): Worker =>
@@ -52,15 +30,6 @@ const silentWorker = (): Worker =>
     addEventListener: () => undefined,
     terminate: () => undefined,
   }) as unknown as Worker;
-
-/** A document with only the page's data of an English site. */
-const pageDocument = {
-  baseURI: "https://host.example/site/",
-  getElementById: (id: string) =>
-    id === PAGE_DATA_ID
-      ? { textContent: JSON.stringify({ bundle: "bundle.json", weights: "aula-voice.avw", language: "en" }) }
-      : null,
-};
 
 /** The output rate of the fake audio: 1000 samples a second. */
 const OUT = 1000;
@@ -412,8 +381,7 @@ function setup() {
     | ThreadCapability
   >({
     runStorage: memoryStorage(),
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page reads only its data and its splash, which it has not
-    document: pageDocument as unknown as Document,
+    document: dataDocument("en"),
     files: { files: () => null },
     settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
     thread: { start: silentWorker, folder: "https://host.example/site/assets/test/", cores: 2, memory: null },

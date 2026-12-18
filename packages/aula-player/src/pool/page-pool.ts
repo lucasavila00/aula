@@ -23,7 +23,8 @@ import {
   PACKAGED_FILES,
   SAMPLER,
 } from "aula-engine/capability";
-import type { Pool } from "aula-project";
+import { MUSIC_LIBRARY } from "aula-music";
+import { attempt, type Pool } from "aula-project";
 import { AULA_VOICE_WEIGHT_FILES, VOICES } from "aula-voice";
 // The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
 import phononOneThread from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
@@ -31,12 +32,12 @@ import phononThreads from "phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm?url";
 
 import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
 import { CrashError } from "../crash.ts";
-import { phononFiles } from "../narrator/download.ts";
+import { hostedFile, share } from "../narrator/download.ts";
 import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
 import { browserPool, browserSize, phononWorkers } from "./pool-browser.ts";
-import { hostedFileName, packagedName, wasmName } from "./voice-files.ts";
+import { hostedFileName, packagedName, type SharedFile, wasmName } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
 export type PagePoolCapabilities = Capabilities<
@@ -56,17 +57,6 @@ export const narratorWorkers = (capabilities: Capabilities<ThreadCapability>): N
   aulaVoice: browserSize(capabilities.thread.cores, capabilities.thread.memory),
   phonon: phononWorkers(capabilities.thread.cores ?? 2),
 });
-
-/** Bytes for the workers: shared on an isolated page, else copied to each worker that asks. */
-function share(
-  capabilities: Capabilities<PageCapability>,
-  bytes: Uint8Array<ArrayBuffer>,
-): ArrayBuffer | SharedArrayBuffer {
-  if (!capabilities.page.isolated) return bytes.buffer;
-  const shared = new Uint8Array(new SharedArrayBuffer(bytes.byteLength));
-  shared.set(bytes);
-  return shared.buffer;
-}
 
 /** The absolute URL of the hosted file `file`, from the hosted files of the site bundle. */
 async function hostedUrl(capabilities: Capabilities<FilesCapability>, file: PinnedFile): Promise<string> {
@@ -106,16 +96,7 @@ async function hostedShare(
   file: PinnedFile,
   progress: (received: number) => void,
 ): Promise<ArrayBuffer | SharedArrayBuffer> {
-  const download = phononFiles({
-    store: capabilities.assets.cache,
-    fetch: (url) => capabilities.http(url),
-    now: () => capabilities.clock.now(),
-    progress: (_file, received) => {
-      progress(received);
-    },
-    share: (bytes) => share(capabilities, bytes),
-  });
-  return download(file, await hostedUrl(capabilities, file));
+  return hostedFile(capabilities, file, await hostedUrl(capabilities, file), progress);
 }
 
 /** A file of a Phonon voice: its download shows in the load of its voice. */
@@ -171,6 +152,21 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
             entry.provider === "aula"
               ? []
               : entry.files.map((file) => [hostedFileName(file), () => voiceFile(capabilities, file)]),
+          ),
+        ),
+        // The stems of the music library: the build asks for those of a bed. A stem that does not
+        // download is shared as its message, and the build shows it as an error of the music.
+        ...Object.fromEntries(
+          Object.values(MUSIC_LIBRARY.tracks).flatMap((track) =>
+            track.instruments.flatMap((instrument) =>
+              instrument.takes.map((file) => [
+                hostedFileName(file),
+                async (): Promise<SharedFile> => {
+                  const got = await attempt(hostedShare(capabilities, file, () => undefined));
+                  return got._tag === "Right" ? got.right : { failed: got.left.message };
+                },
+              ]),
+            ),
           ),
         ),
         // The weights and the labels of each tagger: a worker asks for them when its engine first

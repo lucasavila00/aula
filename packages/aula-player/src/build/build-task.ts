@@ -8,18 +8,16 @@
 // modules at their URLs in the site. An error that no code handles goes to the handler of the pool worker, which
 // gives it to the page with its stack as the browser gives it.
 
-import type { LoadFile } from "aula-project";
+import { Capabilities } from "@beff/diy";
+import type { AssetsCapability, Diagnostic, Either, RunStorageCapability, TexCapability } from "aula-engine";
+import type { ClockCapability } from "aula-engine/capability";
+import type { LoadFile, WorkspaceFiles } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
-import type { NarratorWorkers } from "../narrator/port.ts";
-
-import type { Capabilities } from "@beff/diy";
-import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
-import type { ClockCapability } from "aula-engine/capability";
-
-import { buildHost } from "./host.ts";
-import type { FromBuild, ToBuild } from "./protocol.ts";
-import { hostedStems } from "./stems.ts";
+import type { BuiltWorkspace } from "../capabilities.ts";
+import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
+import { type BuildWorkerCapabilities, type BuildWorkerIo, buildHost } from "./host.ts";
+import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
 
 /** What the page gives the build. */
 export interface BuildStart {
@@ -39,40 +37,83 @@ export interface BuildStart {
   folder: string;
 }
 
-/** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
+/** Starts the build in this worker: it lives with the worker, on the ports of `start`. It makes
+ * the bag of the build one time, from the I/O of the worker and the ports. */
 export function open(
   capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability>,
   start: BuildStart,
 ): Promise<void> {
   const { port, folder } = start;
-  /** The stems of the music beds, at their URLs in the site bundle: the copy in the Cache
-   * Storage, or a download that is checked and then kept (src/asset-cache.ts). */
-  const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
-  const musicStems = hostedStems(capabilities, store, (at) => fetch(at));
+  const post = (message: FromBuild, transfer: Transferable[]): void => {
+    port.postMessage(message, transfer);
+  };
+  /** The questions about the page's files that wait for their answer, by their id. */
+  let asked = 0;
+  const answers = new Map<number, (answer: FilesAnswer) => void>();
+  const ask = (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
+    const id = asked++;
+    const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
+    answers.set(id, resolve);
+    post({ kind: "files", id, tree, question }, []);
+    return promise;
+  };
+  /** The snapshots of the page's files: the page answers each question from the files of its
+   * snapshot. */
+  let trees = 0;
+  const files = (): WorkspaceFiles => {
+    const tree = trees++;
+    return {
+      bundle: async (): Promise<Either<Diagnostic[], BuiltWorkspace> | null | undefined> => {
+        const answer = await ask(tree, { kind: "bundle" });
+        if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
+        return answer.result;
+      },
+      bytes: async (path) => {
+        const answer = await ask(tree, { kind: "bytes", path });
+        if (answer.kind !== "bytes")
+          throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
+        return answer.bytes;
+      },
+    };
+  };
   // The files of the bundle, by their paths from the site root (`code/…`, ADR 16): the site root
   // is two folders above the build's folder, `assets/<id>/`. Each file imports the provided
   // packages of this build by a relative URL (`aula site` links them), so it shares this
   // worker's engine.
   const root = new URL("../../", folder);
-  const load: LoadFile = async (path) => {
+  const modules: LoadFile = async (path) => {
     const url = new URL(path, root).href;
     return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
   };
-  const host = buildHost(capabilities, {
-    post: (message: FromBuild, transfer: Transferable[]) => {
-      port.postMessage(message, transfer);
+  const build: BuildWorkerCapabilities = Capabilities.create<BuildWorkerIo>({
+    assets: capabilities.assets,
+    clock: capabilities.clock,
+    runStorage: capabilities.runStorage,
+    tex: capabilities.tex,
+    voice: portNarrator(start.narrator, start.workers),
+    workspace: { open: files },
+    modules,
+    stage: (stage) => {
+      post({ kind: "stage", stage }, []);
     },
-    sendSlides: (message, transfer) => {
+  });
+  const host = buildHost(
+    build,
+    post,
+    (message, transfer) => {
       start.slidePort.postMessage(message, transfer);
     },
-    load,
-    musicStems,
-    narrator: start.narrator,
-    voices: start.voices,
-    workers: start.workers,
-  });
+    start.voices,
+  );
   port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
-    host(event.data);
+    const message = event.data;
+    if (message.kind !== "files") {
+      host(message);
+      return;
+    }
+    const answer = answers.get(message.id);
+    answers.delete(message.id);
+    answer?.(message.answer);
   });
   port.start();
   return Promise.resolve();

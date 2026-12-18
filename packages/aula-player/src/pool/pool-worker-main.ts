@@ -81,7 +81,11 @@ const capabilities: Capabilities<
   assets: {
     packaged: (url) => sharedBytes(packagedName(url)),
     wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
-    hosted: (file) => sharedBytes(hostedFileName(file)),
+    hosted: async (file) => {
+      const value = await shared(hostedFileName(file));
+      if (typeof value === "object" && value != null && "failed" in value) throw new Error(String(value.failed));
+      return bytesOf(value);
+    },
   },
   clock: {
     now: () => performance.now(),
