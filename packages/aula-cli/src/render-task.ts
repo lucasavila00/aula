@@ -40,11 +40,11 @@ export async function pictures(capabilities: FileCapabilities, job: Pictures): P
   const out = path.join(job.out, folder, file);
   const tiles = await Promise.all(
     page.tiles.map(async (t) => {
-      const held = drawn.use(scene.still(t.frame, job.guides, job.noticeBand));
+      const held = drawn.use(scene.still(t.frame, job.guides));
       if (t.embed == null) return { name: t.name, picture: held };
       const picture =
         t.embed.picture == null ? undefined : new Uint8Array(await capabilities.fs.readFile(t.embed.picture));
-      return { name: t.name, picture: drawn.use(render.embedStill(held, picture, t.embed.lines, job.noticeBand)) };
+      return { name: t.name, picture: drawn.use(render.embedStill(held, picture, t.embed.lines)) };
     }),
   );
   await capabilities.fs.mkdir(path.dirname(out), { recursive: true });

@@ -1,18 +1,17 @@
 import { Capabilities } from "@beff/diy";
 import {
+  runEngine,
   type ChapterClip,
   type Diagnostic,
   type DrawnTimeline,
   type Either,
   estimateNarration,
-  getG2pMemoized,
   type Narration,
   type ScriptCue,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
 
 import type { BuildState, Place, VoiceCapability } from "aula-site";
@@ -28,7 +27,19 @@ import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
-const engine = await getG2pMemoized(tested);
+async function catalogOfTest() {
+  await using run = await videoRun(await nodeEngine());
+  return runEngine().site.catalog();
+}
+
+const catalog = await catalogOfTest();
+
+/** The row of `track` in the catalog. */
+function trackOf(track: string) {
+  const found = catalog.tracks.find((one) => one.id === track);
+  if (found == null) throw new Error(`the catalog has no track ${track}`);
+  return found;
+}
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
@@ -363,7 +374,7 @@ const lengthOf = (state: BuildState, index: number): number => {
 const mixed = (): number => {
   const one = { text: "", startFrame: 0, speechStartFrame: 0, endFrame: 1, words: [], sentences: [] };
   const timeline = drawnTimeline({ sampleRate: 24_000, endFrame: 1, cues: [one] }, 0, []);
-  using mixer = engine.music.ChapterMix.silent(timeline, 24_000);
+  using mixer = runEngine().music.ChapterMix.silent(timeline, 24_000);
   return mixer.mix([Float32Array.of(0.1)], 1)[0] ?? 0;
 };
 
@@ -385,7 +396,7 @@ const heard = (state: BuildState, index: number): boolean[] => {
 
 /** The engine's estimate of chapter `i`, in samples at 10 a second. */
 const estimate = (i: number): number => {
-  const e = estimateNarration(engine, SCRIPT[i] ?? [], "en");
+  const e = estimateNarration(SCRIPT[i] ?? [], "en");
   return Math.round((e.endFrame * 10) / e.sampleRate);
 };
 
@@ -534,7 +545,7 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     // Chapter 3 has no drawing yet (and is the last chapter): the middle of "B one." by the estimate.
-    const estimated = estimateNarration(engine, SCRIPT[3] ?? [], "en");
+    const estimated = estimateNarration(SCRIPT[3] ?? [], "en");
     const middle = estimated.cues[1];
     if (!middle) throw new Error("no estimate of B one.");
     seek("demo", { chapter: 3, seconds: (middle.startFrame + middle.endFrame) / 2 / estimated.sampleRate });
@@ -814,7 +825,7 @@ describe("the app's build", () => {
   test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {
     await using run = await videoRun(await nodeEngine());
     const stems = Promise.withResolvers<Either<string, Int16Array[]>>();
-    const rate = MUSIC_LIBRARY.sampleRate;
+    const rate = catalog.sampleRate;
     const progress: { report?: ((done: number) => void) | null | undefined } = {};
     const { built, watch, state, events, history } = setup({
       music: {
@@ -828,7 +839,7 @@ describe("the app's build", () => {
     });
     watch("demo");
     await Promise.all([built.idle(), settle()]);
-    const total = MUSIC_LIBRARY.tracks["major-125"].instruments.length;
+    const total = trackOf("major-125").instruments.length;
     const before = state("demo");
     expect(before.building).toBe(false);
     expect(before.stems).toEqual({ done: 0, total });
@@ -842,7 +853,7 @@ describe("the app's build", () => {
     // mixes of the other chapters.
     const loop = Int16Array.from({ length: 1000 }, (_, i) => ((i * 37) % 2000) - 1000);
     history.length = 0;
-    stems.resolve({ _tag: "Right", right: MUSIC_LIBRARY.tracks["major-125"].instruments.map(() => loop) });
+    stems.resolve({ _tag: "Right", right: trackOf("major-125").instruments.map(() => loop) });
     await settle();
     await built.idle();
     await settle();
@@ -871,9 +882,9 @@ describe("the app's build", () => {
     const { built, watch, state, events, drained } = setup({
       music: {
         seed: "my-video",
-        stems: Promise.resolve({ _tag: "Right", right: MUSIC_LIBRARY.tracks["major-125"].instruments.map(() => loop) }),
+        stems: Promise.resolve({ _tag: "Right", right: trackOf("major-125").instruments.map(() => loop) }),
       },
-      rate: MUSIC_LIBRARY.sampleRate,
+      rate: catalog.sampleRate,
     });
     watch("demo");
     await drained();
@@ -884,7 +895,7 @@ describe("the app's build", () => {
     const states: BuildState[] = [];
     built.build.watch("demo", { changed: (changed) => states.push(changed) });
     await drained();
-    const total = MUSIC_LIBRARY.tracks["major-125"].instruments.length;
+    const total = trackOf("major-125").instruments.length;
     const loading = states.filter((changed) => changed.stems != null);
     expect(loading.length).toBeGreaterThan(0);
     expect(loading.map((changed) => changed.stems?.total)).toEqual(loading.map(() => total));
@@ -1142,7 +1153,7 @@ function longVideo(chapters: number, cues: number): { script: ScriptCue[][]; clo
 function clocksOf(script: ScriptCue[][]): Record<string, number> {
   const clocks: Record<string, number> = {};
   for (const chapter of script) {
-    const estimated = estimateNarration(engine, chapter, "en");
+    const estimated = estimateNarration(chapter, "en");
     chapter.forEach((each, i) => {
       const narrated = estimated.cues[i];
       if (narrated)
@@ -1282,7 +1293,7 @@ describe("the video on demand", () => {
     const { watch, seek, asked } = setup({ video, workers: 4 });
     watch("demo");
     // The middle of cue 1 of chapter 10 by the estimate, before the first load ends.
-    const estimated = estimateNarration(engine, video.script[10] ?? [], "en");
+    const estimated = estimateNarration(video.script[10] ?? [], "en");
     const second = estimated.cues[1];
     if (!second) throw new Error("no estimate");
     seek("demo", { chapter: 10, seconds: (second.startFrame + second.endFrame) / 2 / estimated.sampleRate });
@@ -1341,7 +1352,7 @@ describe("the video on demand", () => {
     const video = { script, clocks: clocksOf(script) };
     const { watch, seek, asked, events, drained } = setup({ video, workers: 4 });
     watch("demo");
-    const estimated = estimateNarration(engine, video.script[1] ?? [], "en");
+    const estimated = estimateNarration(video.script[1] ?? [], "en");
     const at = estimated.cues[18];
     if (!at) throw new Error("no estimate");
     // In cue 18 of chapter 1: chapter 2 starts more than 180 s after, and it is the next chapter.

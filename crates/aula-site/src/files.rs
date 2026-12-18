@@ -104,15 +104,6 @@ pub struct SiteSeries {
     pub title: String,
 }
 
-/// The hosted files of a language.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LanguageFiles {
-    /// The language.
-    pub language: NarrationLanguage,
-    /// Its files.
-    pub files: Vec<PinnedFile>,
-}
-
 /// A video of a site, with what its pages say and what it loads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageVideo {
@@ -164,8 +155,6 @@ pub struct SiteFilesOptions {
     pub media: Vec<String>,
     /// The voices of `bundle.voices` of `aula.json` (`--copy-assets`); none: every voice.
     pub bundled: Option<Vec<String>>,
-    /// The files of the tagger of each language that has one.
-    pub taggers: Vec<LanguageFiles>,
     /// True when the page loads the hosted files from the site, which has copies of them.
     pub local_assets: bool,
 }
@@ -419,20 +408,15 @@ fn hosted_files(
             .hint(format!("add \"{voice}\" to bundle.voices of aula.json")));
         }
     }
-    let of = |files: &[LanguageFiles], language: NarrationLanguage| -> Vec<PinnedFile> {
-        files
-            .iter()
-            .filter(|one| one.language == language)
-            .flat_map(|one| one.files.clone())
-            .collect()
-    };
     let weights = options.language.info().aula_voice.file();
     let mut files = vec![weights.clone()];
     for video in videos {
         for voice in &in_site {
             files.extend(voice.files_in(video.language));
         }
-        files.extend(of(&options.taggers, video.language));
+        if let Some(tagger) = crate::taggers::tagger(video.language) {
+            files.extend(tagger.files());
+        }
         files.extend(video.stems.iter().cloned());
     }
     files.sort_by(|a, b| a.sha256.cmp(&b.sha256));
@@ -704,7 +688,6 @@ mod tests {
             }),
             media: vec!["intro/logo.svg".into()],
             bundled: Some(vec!["phonon/maeve".into()]),
-            taggers: vec![],
             local_assets: true,
         }
     }

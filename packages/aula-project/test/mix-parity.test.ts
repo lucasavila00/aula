@@ -19,14 +19,14 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
-  getG2pMemoized,
+  runEngine,
   narrationScript,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import { narratedChapter, type Speech } from "aula-voice";
-import { loadMusicBed, MUSIC_LIBRARY, MUSIC_MIX } from "aula-music";
+import { loadMusicBed } from "aula-music";
 import { expect, test } from "vitest";
 
 import { texts, exportAudio } from "aula-video";
@@ -43,10 +43,23 @@ import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
-const engine = await getG2pMemoized(tested);
+
+async function catalogOfTest() {
+  await using run = await videoRun(await nodeEngine());
+  return runEngine().site.catalog();
+}
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const RATE = MUSIC_LIBRARY.sampleRate;
+const catalog = await catalogOfTest();
+const RATE = catalog.sampleRate;
+const MIX = catalog.mix;
+
+/** The row of `track` in the catalog. */
+function trackOf(track: string) {
+  const found = catalog.tracks.find((one) => one.id === track);
+  if (found == null) throw new Error(`the catalog has no track ${track}`);
+  return found;
+}
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
@@ -72,14 +85,14 @@ const speak = (words: readonly string[]): Speech => {
 };
 
 /** Fake stems: one loop of 1 s for each instrument of the library. */
-const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) =>
+const stems = trackOf("major-125").instruments.map((_, i) =>
   Int16Array.from({ length: RATE }, (__, n) => Math.round((noise(String(i), n) - 0.5) * 20_000)),
 );
 
 /** The audio of each chapter in the web app: the build of the video, with a seek to each chapter,
  * until every cue of the chapter is spoken. */
-async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Float32Array[]> {
-  const local = localProject(engine, project, host(capabilities, engine, ROOT, []));
+async function webAudio(project: Parameters<typeof localProject>[0]): Promise<Float32Array[]> {
+  const local = localProject(project, host(capabilities, ROOT, []));
   const built = videoBuild(
     Capabilities.create<AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability>({
       ...tested,
@@ -120,12 +133,11 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
 }
 
 /** The audio of each chapter of `aula export`. */
-function exportedAudio(project: Parameters<typeof localProject>[1]): Float32Array[] {
-  const hosted = host(capabilities, engine, ROOT, []);
-  const script = narrationScript(engine, project, texts(project, hosted));
+function exportedAudio(project: Parameters<typeof localProject>[0]): Float32Array[] {
+  const hosted = host(capabilities, ROOT, []);
+  const script = narrationScript(project, texts(project, hosted));
   const chapters = script.map((cues, index) => {
     const narrated = narratedChapter(
-      engine,
       cues,
       cues.map((cue) => speak(cue.words)),
     );
@@ -133,16 +145,21 @@ function exportedAudio(project: Parameters<typeof localProject>[1]): Float32Arra
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
     return { timeline: drawn.value.timeline, speeches: narrated.speeches };
   });
-  return exportAudio(engine, loadMusicBed(engine, "major-125", stems, MUSIC_MIX), chapters).chapters;
+  return exportAudio(loadMusicBed("major-125", stems, MIX), chapters).chapters;
 }
 
+/** The place where each instrument enters the arc of the chapters (crates/aula-stage/src/music.rs). */
+const ENTER: Readonly<Record<string, number>> = { pulse: 0.25, piano: 0.5, pad: 0, bass: 0 };
+
 /** The instruments that play in chapter `index` of `count`, in the order of the library: the arc
- * of `enterAt`. A video of one chapter plays them all. */
+ * of the instruments. A video of one chapter plays them all. */
 const setOf = (index: number, count: number): string =>
   count === 1
-    ? MUSIC_LIBRARY.tracks["major-125"].instruments.map(({ name }) => name).join("+")
-    : MUSIC_LIBRARY.tracks["major-125"].instruments
-        .filter(({ enterAt }) => index >= enterAt * (count - 1))
+    ? trackOf("major-125")
+        .instruments.map(({ name }) => name)
+        .join("+")
+    : trackOf("major-125")
+        .instruments.filter(({ name }) => index >= (ENTER[name] ?? 0) * (count - 1))
         .map(({ name }) => name)
         .join("+");
 

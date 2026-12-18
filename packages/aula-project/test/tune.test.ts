@@ -8,14 +8,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { MUSIC_LIBRARY, MUSIC_MIX } from "aula-music";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, Tuning, VoiceCapability } from "aula-site";
-import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
+import { runEngine, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
@@ -24,14 +23,26 @@ import { nodeEngine } from "@beff/aula/node";
 
 import { fakeClock } from "./clock.ts";
 import type { ClockCapability } from "aula-engine/capability";
-import { getG2pMemoized } from "aula-engine";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
-const engine = await getG2pMemoized(tested);
+
+async function catalogOfTest() {
+  await using run = await videoRun(await nodeEngine());
+  return runEngine().site.catalog();
+}
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const RATE = MUSIC_LIBRARY.sampleRate;
+const catalog = await catalogOfTest();
+const RATE = catalog.sampleRate;
+const MIX = catalog.mix;
+
+/** The row of `track` in the catalog. */
+function trackOf(track: string) {
+  const found = catalog.tracks.find((one) => one.id === track);
+  if (found == null) throw new Error(`the catalog has no track ${track}`);
+  return found;
+}
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
@@ -49,7 +60,7 @@ const speak = (words: readonly string[]): Speech => {
 };
 
 /** Fake stems: one loop of 1 s for each instrument, each a different constant. */
-const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => new Int16Array(RATE).fill(1000 * (i + 1)));
+const stems = trackOf("major-125").instruments.map((_, i) => new Int16Array(RATE).fill(1000 * (i + 1)));
 
 /** The build of fixtures/two-columns with music, and each cue that the narrator was asked for. */
 async function build() {
@@ -62,11 +73,7 @@ async function build() {
     undefined,
     "two-columns",
   );
-  const local = localProject(
-    engine,
-    { ...loaded, music: { seed: "tune", track: "major-125" } },
-    host(capabilities, engine, ROOT, []),
-  );
+  const local = localProject({ ...loaded, music: { seed: "tune", track: "major-125" } }, host(capabilities, ROOT, []));
   /** The pause between the sentences of each cue that the narrator was asked for. */
   const asked: { sentencePause: number }[] = [];
   const built = videoBuild(
@@ -126,7 +133,7 @@ test("a new pause gives a narration with that pause, from the place that plays",
   const before = await chapter();
   expect(asked.every((cue) => cue.sentencePause === 1)).toBe(true);
   asked.length = 0;
-  tune({ pauses: { paragraphPauseSeconds: 0.5, sentencePauseSeconds: 0.25 }, mix: MUSIC_MIX });
+  tune({ pauses: { paragraphPauseSeconds: 0.5, sentencePauseSeconds: 0.25 }, mix: MIX });
   const after = await chapter();
   // The narrator speaks each cue again with the new pause between its sentences.
   expect(asked.length).toBeGreaterThan(0);
@@ -136,7 +143,7 @@ test("a new pause gives a narration with that pause, from the place that plays",
   expect(shorter).toContain(1.5 * RATE);
   expect(shorter.every((d) => d === 0 || d === 1.5 * RATE)).toBe(true);
   // The video's pauses again: the same narration as before.
-  tune({ pauses: null, mix: MUSIC_MIX });
+  tune({ pauses: null, mix: MIX });
   expect((await chapter()).cues).toEqual(before.cues);
 });
 
@@ -144,14 +151,14 @@ test("a new mix gives other music; aula's mix again gives the same samples", { t
   await using run = await videoRun(await nodeEngine());
   const { chapter, tune } = await build();
   const before = await chapter();
-  tune({ pauses: null, mix: { ...MUSIC_MIX, levelDb: MUSIC_MIX.levelDb - 10 } });
+  tune({ pauses: null, mix: { ...MIX, levelDb: MIX.levelDb - 10 } });
   const quiet = await chapter();
   expect(quiet.cues).toEqual(before.cues);
   expect(quiet.sound.length).toBe(before.sound.length);
   expect(quiet.sound.some((x, n) => x !== before.sound[n])).toBe(true);
-  tune({ pauses: null, mix: { ...MUSIC_MIX, ducksDb: { ...MUSIC_MIX.ducksDb, bass: -30 } } });
+  tune({ pauses: null, mix: { ...MIX, ducksDb: { ...MIX.ducksDb, bass: -30 } } });
   expect((await chapter()).sound.some((x, n) => x !== before.sound[n])).toBe(true);
-  tune({ pauses: null, mix: MUSIC_MIX });
+  tune({ pauses: null, mix: MIX });
   const again = await chapter();
   expect(again.sound.findIndex((x, n) => !Object.is(x, before.sound[n]))).toBe(-1);
 });

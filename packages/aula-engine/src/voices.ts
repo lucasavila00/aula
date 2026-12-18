@@ -9,19 +9,12 @@ import type { Capabilities } from "@beff/diy";
 
 import type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import type { LanguageInfo, NarrationCatalog, Voice } from "./generated/interfaces/aula-engine-site.js";
-import type { AssetsCapability } from "./files.ts";
-import { getEngineMemoized } from "./load.ts";
+import { runEngine } from "./run-engine.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
-/** The narrator of `m.theme`: the voice of a run that gives none, when no part of the theme
- * gives a narrator. */
-export const DEFAULT_VOICE = "aula/aula";
-
 /** The catalog of the engine of the run: read one time. */
-export function getCatalogMemoized(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-): Promise<NarrationCatalog> {
-  return once(capabilities, "catalog", async () => (await getEngineMemoized(capabilities)).site.catalog());
+export function getCatalogMemoized(capabilities: Capabilities<RunStorageCapability>): Promise<NarrationCatalog> {
+  return once(capabilities, "catalog", () => Promise.resolve(runEngine().site.catalog()));
 }
 
 /** The voice `id` of `catalog`. An id that is not in it is a bug: the engine checks each id that

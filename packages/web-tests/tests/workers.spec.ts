@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
-import { ENGLISH_WEIGHTS, SITE_WEIGHTS } from "../hosts.ts";
-import { MUSIC_LIBRARY } from "aula-music";
+import { CATALOG, ENGLISH_WEIGHTS, SITE_WEIGHTS } from "../hosts.ts";
 import { press } from "../controls.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { idleNarrators } from "../idle-narrator.ts";
@@ -12,6 +11,7 @@ import { profileContext } from "../profile.ts";
 import { PAGES_SITE } from "../sites.ts";
 
 const ASSETS = join(PAGES_SITE, "assets");
+const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
 
 // The worker of the pool of the Pages build: the entry chunk `assets/<id>/pool-worker.js`. The
 // pool posts a task as soon as the worker says that it is ready, but a page or a test can post
@@ -107,9 +107,7 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
     page.evaluate(async () =>
       (await (await caches.open("aula-assets")).keys()).map((key) => key.url).filter((url) => url.endsWith(".wav")),
     );
-  await expect
-    .poll(async () => (await keptStems()).length, { timeout: 120_000 })
-    .toBe(MUSIC_LIBRARY.tracks["major-125"].instruments.length);
+  await expect.poll(async () => (await keptStems()).length, { timeout: 120_000 }).toBe(STEMS);
   expect(stems.toSorted()).toEqual((await keptStems()).toSorted());
   // The later visit speaks, so that it can play: a video plays only when all the stems of its bed
   // are loaded (ADR 06).
@@ -120,6 +118,6 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
   await press(later.locator("main button.play"));
   await expect(later.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
   expect(asked).toEqual([weights]);
-  expect(stems).toHaveLength(MUSIC_LIBRARY.tracks["major-125"].instruments.length);
+  expect(stems).toHaveLength(STEMS);
   await expect(later.getByRole("alert")).toHaveCount(0);
 });

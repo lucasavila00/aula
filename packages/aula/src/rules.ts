@@ -51,8 +51,8 @@ export interface Stage {
    * so no camera mode moves a point of it out of the frame or onto the docked heading. */
   readonly margin: readonly [number, number];
   readonly safeArea: Rect;
-  /** The band of the notice of the video at the bottom of the frame; undefined with no notice. */
-  readonly noticeBand: Rect | undefined | null;
+  /** The notice band at the bottom of the frame, always reserved with or without a notice. */
+  readonly noticeBand: Rect;
   /** The bottom quarter of the frame, where the captions and the controls of a player show. */
   readonly captionBand: Rect;
   /** Every text, the chrome too, in the order of the stage. A text narrower than 0.05 units is

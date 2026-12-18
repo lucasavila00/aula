@@ -151,8 +151,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   };
   // The kept speed, before the first video.
   useSpeed(setting(page.ui.state, "speed"));
-  // The kept pauses and mix (#1115), before the first video.
-  built.tune(tuning(page.ui.state), player.place());
   /** The errors after the first one, for the bug report; and the function that writes the report
    * of the error screen again. */
   const later: Crash[] = [];
@@ -297,6 +295,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
       page.sitePaths(await bundle.paths());
       page.catalog(await bundle.catalog());
     }
+    // The kept pauses and mix (#1115), from the catalog, before the first video.
+    built.tune(tuning(page.ui.state), player.place());
     page.siteTitle(listing.right.title);
     send({ type: "listed", result: listing, site: listing.right.title });
   }

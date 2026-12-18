@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, AulaChapter, say, videoRun } from "@beff/aula";
-import { chapterNames, getEngineMemoized, planned } from "aula-engine";
+import { chapterNames, planned, runEngine } from "aula-engine";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
@@ -19,8 +19,8 @@ const wrongArgument = (message: string, hint: string) =>
 describe("aula CLI", () => {
   test("export file paths accept good endings and reject bad endings", async () => {
     await using run = await videoRun(await nodeEngine());
-    const engine = await getEngineMemoized(await nodeEngine());
-    const exportPath = (cwd: string, out: string) => planned(engine, () => engine.engine.exportPath(cwd, out));
+    const exportPath = (cwd: string, out: string) =>
+      planned(() => runEngine().engine.exportPath(cwd, out));
     expect(exportPath("/work", "out/video.mp4")).toBe("/work/out/video.mp4");
     expect(exportPath("/work", "/abs/clip.mp4")).toBe("/abs/clip.mp4");
     expect(() => exportPath("/work", "out/video.mov")).toThrow(

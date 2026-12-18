@@ -10,13 +10,7 @@
 // tells the person.
 
 import type { Capabilities } from "@beff/diy";
-import {
-  type AssetsCapability,
-  type Diagnostic,
-  getEngineMemoized,
-  type InstallStep,
-  type RunStorageCapability,
-} from "aula-engine";
+import { type Diagnostic, type InstallStep, runEngine } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { apply, type Outcome, type SpawnCapability } from "./effects.ts";
@@ -24,9 +18,8 @@ import { apply, type Outcome, type SpawnCapability } from "./effects.ts";
 /** The command that installs and updates aula. */
 export const INSTALL_COMMAND = "npx -y @beff/aula-cli@latest install";
 
-/** What `install` uses: the files, the package manager (`spawn`), the engine and the values of the
- * run. */
-type InstallCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability | SpawnCapability>;
+/** What `install` uses: the files and the package manager (`spawn`). */
+type InstallCapabilities = Capabilities<FsCapability | SpawnCapability>;
 
 /** Installs aula at `version` (the version of the running CLI) in `folder`. With `dryRun`, it
  * changes nothing and gives what it would do. */
@@ -36,7 +29,6 @@ export async function install(
   version: string,
   dryRun: boolean,
 ): Promise<Outcome> {
-  const engine = await getEngineMemoized(capabilities);
   const runSteps = async (steps: readonly InstallStep[]): Promise<Outcome> => {
     const lines: string[] = [];
     const failed: Diagnostic[] = [];
@@ -47,7 +39,7 @@ export async function install(
     }
     return { lines, failed };
   };
-  const packages = await runSteps(engine.install.installPackages(folder, version, dryRun));
-  const skills = await runSteps(engine.install.installSkills(folder, dryRun));
+  const packages = await runSteps(runEngine().install.installPackages(folder, version, dryRun));
+  const skills = await runSteps(runEngine().install.installSkills(folder, dryRun));
   return { lines: [...packages.lines, ...skills.lines], failed: [...packages.failed, ...skills.failed] };
 }

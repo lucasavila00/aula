@@ -6,10 +6,12 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), AulaVideo and AulaChapter.
 
-import { engine, runEngine, runTex, seededRandom } from "./run-engine.ts";
+import { engine } from "./run-engine.ts";
 import {
   AulaError,
   fault,
+  runTex,
+  seededRandom,
   parseJson,
   type Asset,
   type AssetUse,
@@ -61,6 +63,7 @@ import {
   DR as ENGINE_DR,
   FRAME_HEIGHT as ENGINE_FRAME_HEIGHT,
   FRAME_WIDTH as ENGINE_FRAME_WIDTH,
+  NOTICE_BAND as ENGINE_NOTICE_BAND,
   PIXEL_WIDTH as ENGINE_PIXEL_WIDTH,
   WHITE as ENGINE_WHITE,
   BLACK as ENGINE_BLACK,
@@ -93,6 +96,7 @@ const constants = {
   DR: ENGINE_DR,
   FRAME_HEIGHT: ENGINE_FRAME_HEIGHT,
   FRAME_WIDTH: ENGINE_FRAME_WIDTH,
+  NOTICE_BAND: ENGINE_NOTICE_BAND,
   PIXEL_WIDTH: ENGINE_PIXEL_WIDTH,
   WHITE: ENGINE_WHITE,
   BLACK: ENGINE_BLACK,
@@ -2975,7 +2979,7 @@ export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const found = placing.asset(file, used, "m.Image");
   if (isDiagnostic(found)) throw new AulaError(found);
   // A file that aula cannot draw is at the line of the call, as the other problems of a file.
-  const drawn = engineCall(runEngine(), () => engine().image(found.path, found.read()));
+  const drawn = engineCall(() => engine().image(found.path, found.read()));
   if (drawn._tag === "Left") throw new AulaError(drawn.left.code === "asset-file" ? found.at(drawn.left) : drawn.left);
   const mob = wrap(drawn.right);
   if (height != null) mob.scaleToFitHeight(height);
@@ -3267,7 +3271,6 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
     p.runs.map((r, j) => ({ ...r, after: j === p.runs.length - 1 && i < parts.length - 1 ? argSeparator : "" })),
   );
   const glyphs = runTex().texGlyphs(
-    runEngine(),
     name,
     runs.map((r) => r.tex),
     runs.map((r) => r.after),
@@ -3980,22 +3983,14 @@ export interface Heading {
 /** The notice of a theme (`theme.picture.notice`): its text, or `false` for no notice. */
 export type Notice = string | { readonly text: string } | false;
 
-/** The height of the notice band, in frame units: the part of the frame at its bottom edge that
- * holds the notice of a video that has one. The content stays above it. */
-const NOTICE_BAND = 0.4;
-
-/** The share of the height of the frame that the notice band takes. */
-export const NOTICE_BAND_SHARE = NOTICE_BAND / FRAME_HEIGHT;
+/** The share of the height of the frame that the notice band takes, always reserved. */
+export const NOTICE_BAND_SHARE = constants.NOTICE_BAND / FRAME_HEIGHT;
 
 /** The text of `notice`, or undefined for no notice. */
 export function noticeText(notice: Notice): string | undefined | null {
   if (notice === false) return undefined;
   return typeof notice === "string" ? notice : notice.text;
 }
-
-/** The height of the notice band of a video with the theme `theme`, in frame units: 0 for a
- * theme with no notice. */
-export const noticeBand = (theme: Theme): number => (noticeText(theme.picture.notice) == null ? 0 : NOTICE_BAND);
 
 /** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
@@ -4265,13 +4260,13 @@ function clipFile(
     }
     return failed(main);
   }
-  const probed = engineCall(runEngine(), () => engine().probeClip(main.path, main.read(), image != null));
+  const probed = engineCall(() => engine().probeClip(main.path, main.read(), image != null));
   if (probed._tag === "Left") return failed(main.at(probed.left));
   let picture: string | undefined | null;
   if (image != null) {
     const found = slot.asset(image, call, "embed image");
     if (isDiagnostic(found)) return failed(found);
-    const shown = engineCall(runEngine(), () => engine().probeClipImage(found.path, found.read()));
+    const shown = engineCall(() => engine().probeClipImage(found.path, found.read()));
     if (shown._tag === "Left") return failed(found.at(shown.left));
     picture = found.path;
   }
@@ -4395,7 +4390,7 @@ function playCard(
       : [
           Text(text, { fontSize: picture.numberSize, color: picture.docked })
             .toEdge(LEFT, { buff: 0.35 })
-            .setY(noticeBand(heading.theme) / 2 - FRAME_HEIGHT / 2),
+            .setY(constants.NOTICE_BAND / 2 - FRAME_HEIGHT / 2),
         ];
   const chrome = (...items: Mobject[]): void => {
     handle.chrome(mobjects([...notice, ...items]));

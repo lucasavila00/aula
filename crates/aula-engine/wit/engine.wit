@@ -152,10 +152,10 @@ interface engine {
   /// The stage at the end of one animation of the order pass (#1392): what a rule reads. `place`
   /// is the chapter line of the call; `moves` the number of moves (`show` and `open`) so far;
   /// `margin` the margin of the camera modes on each side, and `safe-area` the frame less it;
-  /// `notice-band` the band of the notice of the video at the bottom of the frame (none without
-  /// a notice); `caption-band` the bottom quarter of the frame, where captions show. `shared` is
-  /// the first two animations (counted from 1) of the play whose objects share a member.
-  record stage-facts { place: location, moves: u32, frame: rect, margin: point, safe-area: rect, notice-band: option<rect>, caption-band: rect, texts: list<text-fact>, regions: list<region-fact>, arrows: list<arrow-fact>, pictures: list<picture-fact>, shared: option<tuple<u32, u32>> }
+  /// `notice-band` the band at the bottom of the frame, always reserved with or without a notice;
+  /// `caption-band` the bottom quarter of the frame, where captions show. `shared` is the first
+  /// two animations (counted from 1) of the play whose objects share a member.
+  record stage-facts { place: location, moves: u32, frame: rect, margin: point, safe-area: rect, notice-band: rect, caption-band: rect, texts: list<text-fact>, regions: list<region-fact>, arrows: list<arrow-fact>, pictures: list<picture-fact>, shared: option<tuple<u32, u32>> }
   /// A text that a move shows (render pass): its text, its words as the narrator counts them,
   /// and the seconds from the frame where it is fully shown to the frame where it starts to
   /// leave or to change (or the chapter end).
@@ -479,11 +479,6 @@ interface engine {
   set-ink: func(ink: color) -> result<_, diagnostic>;
   /// The ink set now: white outside a run.
   ink: func() -> color;
-  /// Sets the height of the notice band of the video that runs, in scene units: the part of the
-  /// frame at its bottom edge that holds the notice of the video (0: no notice). `to-edge` and
-  /// `to-corner` take its top as the bottom edge, and the layout checks keep the content above
-  /// it (`notice-overlap`). The host sets it with the fonts and puts 0 back after the run.
-  set-notice-band: func(height: f64);
   /// Text shaped by the font resolver, for the text parts of a formula: the outline of each
   /// glyph (an SVG path in ems, y up, the pen from the origin on the baseline), the advance,
   /// the height and the depth in ems, and the characters that the face has no glyph for.
@@ -1207,6 +1202,8 @@ interface engine {
     origin: point, up: point, down: point, left: point, right: point,
     ul: point, ur: point, dl: point, dr: point,
     frame-width: f64, frame-height: f64,
+    /// The height of the notice band at the bottom of the frame, always reserved.
+    notice-band: f64,
     /// The width of a frame in pixels.
     pixel-width: u32,
     white: color, black: color,
@@ -1668,10 +1665,6 @@ interface engine {
   /// `motion/`, a still each half second, 4 by 4; each `cols × rows` tiles make one sheet
   /// `sheet-NN.png`. A folder with no tiles has no sheet.
   preview-plan: func(timeline: drawn-timeline, paragraph: option<u32>) -> list<sheet>;
-  /// The lines of a step of a check, on stdout (`out`) and on stderr (`err`).
-  record check-lines { out: list<string>, err: list<string> }
-  /// The lines at the end of a check, and whether it found no error.
-  record check-end { lines: check-lines, ok: bool }
   /// The findings of the drawing of one chapter of a preview: the chapter (0 is the title card)
   /// and the findings of its drawing.
   record preview-timing { chapter: u32, findings: list<diagnostic> }
@@ -1703,8 +1696,8 @@ interface engine {
   record export-clip { file: string, picture: option<string>, heard: bool }
   /// What `aula export` writes: the work folder, the MP4 file, the names of the chapters, the
   /// captions (`none`: `picture`; `captions-on` is `theme.captions.on`), the caption size and
-  /// colours (`theme.captions`), the notice band (a share of the height), the background of the
-  /// picture (`#RRGGBB`), the notice of the file, the language of the narration and the clips.
+  /// colours (`theme.captions`), the background of the picture (`#RRGGBB`), the notice of the
+  /// file, the language of the narration and the clips.
   record export-options {
     work: string,
     out: string,
@@ -1714,7 +1707,6 @@ interface engine {
     captions-on: bool,
     caption-size: caption-size,
     caption-colors: caption-colors,
-    notice-band: f64,
     background: string,
     notice: option<string>,
     language: narration-language,
@@ -1952,6 +1944,29 @@ interface engine {
   /// The model of a check: each finding on its item, on its chapter or on the video, the notes
   /// of the words, the seconds and the pace of each timed chapter, and the counts.
   video-check: func(chapters: list<checked-chapter>, options: check-options) -> result<checked-video, diagnostic>;
+  /// The lines of a step of a check, on stdout (`out`) and on stderr (`err`).
+  record check-lines { out: list<string>, err: list<string> }
+  /// The lines at the end of a check, and whether it found no error.
+  record check-end { lines: check-lines, ok: bool }
+  /// The result of a check run: its videos, the lines of each step, its counts and its exit sense.
+  resource check-run {
+    /// A check of `videos` (the result of `run-videos`): their ids, in order, and the skip line of
+    /// each draft. With `json`, each result is one JSON object; with `warnings-are-errors`, each
+    /// warning of the series checks becomes an error.
+    constructor(videos: list<run-video>, json: bool, warnings-are-errors: bool);
+    /// The progress line of video `index`. None when the run has one video.
+    started: func(index: u32) -> check-lines;
+    /// `findings` are `check-findings` of `v`, each with its source line.
+    checked: func(index: u32, v: checked-video, findings: list<diagnostic>, seconds: f64) -> check-lines;
+    /// A video whose check stopped with an error. With one video: the diagnostics go up as an error.
+    failed: func(index: u32, findings: list<diagnostic>, seconds: f64) -> result<check-lines, list<diagnostic>>;
+    /// A draft video `index` that the run skips.
+    skipped: func(index: u32, seconds: f64) -> check-lines;
+    /// The findings of the series checks.
+    series: func(name: string, findings: list<diagnostic>) -> check-lines;
+    /// The summary line of a run of more than one video, and whether the check passed.
+    end: func(seconds: f64) -> check-end;
+  }
   /// A part of a bundle (ADR 16): `module` is the module of the tree that it is the lazy entry
   /// of (`() => import()`), none for the entry of the bundle; `loads` the modules of the tree
   /// that load with it.
@@ -1991,14 +2006,6 @@ interface engine {
   timeline-json: func(v: checked-video) -> string;
   /// The last line of a check: `<name>: 2 errors, 1 warnings, 0 open moves`.
   count-line: func(name: string, errors: u32, warnings: u32, open-moves: u32) -> string;
-  /// The line of a check of a series before video `index` (from 1) of `total` starts:
-  /// `checking 2/5 <label>`.
-  check-progress-line: func(index: u32, total: u32, label: string) -> string;
-  /// The line when video `index` of `total` of a series check ends, after `seconds`:
-  /// `checked 2/5 <label>, 3.1 s` (`skipped` for a draft).
-  check-done-line: func(index: u32, total: u32, label: string, skipped: bool, seconds: f64) -> string;
-  /// The last line of a series check: `4 passed, 1 failed, 0 skipped, 12.0 s`.
-  check-summary-line: func(passed: u32, failed: u32, skipped: u32, seconds: f64) -> string;
   /// The phonemes of English text as Kokoro's British voices read it: the project lexicon
   /// `lexicon` (an entry with a problem, `lexicon.problems`, is left out), then aula's pronunciation
   /// lexicon (crates/aula-engine/src/lexicon.rs), then misaki 0.9.4's British G2P
@@ -2217,23 +2224,19 @@ interface tts {
 interface music {
   use types.{diagnostic};
   use engine.{drawn-timeline};
+  use site.{pinned-file, bed-mix};
 
-  /// One stem: one take of one instrument. `samples` is the loop, mono 16-bit, at the rate of
-  /// the bed. `gain-db` is its level in the library, and `duck-db` its duck under speech.
-  /// `enter` is where the instrument enters in the arc of the chapters: the position of the
-  /// video, from 0 to 1, from which it plays (0 plays in every chapter).
-  record music-stem { samples: list<s16>, gain-db: f64, duck-db: f64, enter: f64 }
-  /// The mix of a bed (#1115): the level of every stem in decibels, the duck of every stem under a
-  /// card with no speech near it in decibels, and the times of the duck in seconds: the shortest
-  /// pause in which the duck ends (`hold`), the start before the speech (`duck-lead`), the full
-  /// duck after the speech (`release-delay`) and the end (`duck-release`).
-  record bed-mix { level-db: f64, card-duck-db: f64, hold-seconds: f64, duck-lead-seconds: f64, release-delay-seconds: f64, duck-release-seconds: f64 }
+  /// A bed of the track `track`: its name (`major-125: pulse-2 piano-0 pad-1 bass-1`) and the
+  /// file of the take of each instrument, in the order of the instruments of the track.
+  record bed-pick { name: string, files: list<pinned-file> }
 
   /// The stems of one bed.
   resource music-bed {
-    /// A bed of `stems` at `sample-rate`, with the mix `mix`. An error when there is no stem, when
-    /// a stem is empty, or when the loops have different lengths.
-    load: static func(stems: list<music-stem>, sample-rate: f64, mix: bed-mix) -> result<music-bed, diagnostic>;
+    /// A bed of `stems` (one take of each instrument of the track `track`, in the order of its
+    /// instruments) with the mix `mix`. An error when the track is not in the library, when there
+    /// is not one stem for each instrument, when a stem is empty, or when the loops have different
+    /// lengths.
+    load: static func(track: string, stems: list<list<s16>>, mix: bed-mix) -> result<music-bed, diagnostic>;
     /// The music of one chapter: its length in samples, and 1 second more (the crossfade into
     /// the next chapter) when it is not the last chapter.
     chapter: func(chapter: drawn-timeline, index: u32, count: u32) -> result<list<f32>, diagnostic>;
@@ -2272,14 +2275,15 @@ interface music {
   /// added to the start of the next. It has the sum of the lengths.
   join: func(parts: list<mix-part>) -> list<f32>;
 
-  /// The take of each instrument for `seed` (`takes[i]` takes of instrument i): a fixed hash,
-  /// lowbias32 over the UTF-8 bytes of the seed.
-  pick: func(seed: string, takes: list<u32>) -> list<u32>;
+  /// The bed of the track `track` for `seed`: the take of each instrument, chosen by a fixed
+  /// hash (lowbias32 over the UTF-8 bytes of the seed). An error when the track is not in the
+  /// library.
+  pick-bed: func(track: string, seed: string) -> result<bed-pick, diagnostic>;
 
   /// The samples of the stem file `name` of the music library (crates/aula-media): a mono 16-bit
-  /// PCM WAV file at `sample-rate` with `loop-samples` samples, the loop length of its track
-  /// (none: no track of the library has it). An error names the stem and says why.
-  stem-samples: func(wav: list<u8>, name: string, sample-rate: u32, loop-samples: option<u32>) -> result<list<s16>, diagnostic>;
+  /// PCM WAV file at the rate of the narration with the loop length of its track. An error names
+  /// the stem and says why; a name that no track of the library has is an error.
+  stem-samples: func(wav: list<u8>, name: string) -> result<list<s16>, diagnostic>;
 
   /// A mono 32-bit float WAV file of `samples` at `rate` (crates/aula-media): the audio track of
   /// `aula export`. The samples are written as they are.
@@ -2295,6 +2299,26 @@ interface site {
   /// A file that aula loads from a host, as it is pinned: its host (a base URL that ends with
   /// `/`), its name on the host, its size and its SHA-256.
   record pinned-file { host: string, name: string, bytes: u32, sha256: string }
+  /// The duck of each instrument of a bed under speech and clips, in decibels.
+  record bed-ducks { pulse: f64, piano: f64, pad: f64, bass: f64 }
+  /// The mix of a bed (#1115): the level of every stem in decibels, the duck of each instrument
+  /// under speech and clips in decibels, the duck of every stem under a card with no speech near
+  /// it in decibels, and the times of the duck in seconds: the shortest pause in which the duck
+  /// ends (`hold`), the start before the speech (`duck-lead`), the full duck after the speech
+  /// (`release-delay`) and the end (`duck-release`).
+  record bed-mix {
+    level-db: f64,
+    ducks-db: bed-ducks,
+    card-duck-db: f64,
+    hold-seconds: f64,
+    duck-lead-seconds: f64,
+    release-delay-seconds: f64,
+    duck-release-seconds: f64,
+  }
+  /// One instrument of a track of the stem library: its name and the pinned files of its takes.
+  record music-instrument { name: string, takes: list<pinned-file> }
+  /// One track of the stem library: its id and its instruments, in the order of a bed.
+  record music-track { id: string, instruments: list<music-instrument> }
   /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place on its host
   /// and in the asset cache), `url` its host and its path.
   record hosted-file { path: string, url: string, bytes: u32, sha256: string }
@@ -2325,11 +2349,13 @@ interface site {
   record site-series { id: string, title: string }
   /// The hosted files of a language.
   record language-files { language: narration-language, files: list<pinned-file> }
+  /// The music of a page's video: the track of its bed and the seed that picks its takes.
+  record page-music { track: string, seed: string }
   /// A video of a site with what its pages say and what it loads: its paths (as `site-paths`
   /// takes them), its title, the first paragraph of its text (the description of its pages), the
   /// label of each view (in the order of `site-video.views`, in the language of the video), the
   /// language of its narration, the voice that it uses and the voice that its theme recommends,
-  /// and the stems of its bed.
+  /// and the music of its bed (none: no music).
   record page-video {
     video: site-video,
     title: string,
@@ -2338,7 +2364,7 @@ interface site {
     language: narration-language,
     voice: string,
     narrator: string,
-    stems: list<pinned-file>,
+    music: option<page-music>,
   }
   /// The code of the root's bundle: the path of its entry file and of each of its files.
   record site-code { entry: string, files: list<string> }
@@ -2348,8 +2374,8 @@ interface site {
   /// one video, the series of a library, the code of its root (none: a site of diagnostics), the
   /// imported files of its scenes, the voices of `bundle.voices` of `aula.json` (none: every
   /// voice of the catalog; `aula/aula` is in every site, and its file in the language of the root
-  /// is the page's weight file), the files of the tagger of each language, and whether the page
-  /// loads the hosted files from the site's copies.
+  /// is the page's weight file), and whether the page loads the hosted files from the site's
+  /// copies. The taggers and the stems are in the catalog (`catalog`).
   record site-files-options {
     title: string,
     language: narration-language,
@@ -2360,7 +2386,6 @@ interface site {
     code: option<site-code>,
     media: list<string>,
     bundled: option<list<string>>,
-    taggers: list<language-files>,
     local-assets: bool,
   }
   /// Where a copied file comes from: the built page, or the root (an imported file of a scene).
@@ -2450,16 +2475,21 @@ interface site {
     license: string,
     files: list<pinned-file>,
   }
-  /// The registry of the narration languages and of the voices (crates/aula-site), and the
-  /// numbers that the TypeScript side shares with the engine: the samples a second of each voice
-  /// and of the mix, the frames a second of a chapter, and the most words of one sentence of a
-  /// voice that reads text. The site bundle has it for the page.
+  /// The registry of the narration languages and of the voices (crates/aula-site), the tagger
+  /// files and the music library (the tracks and their files, and the mix), and the numbers that
+  /// the TypeScript side shares with the engine: the samples a second of each voice and of the
+  /// mix, the frames a second of a chapter, and the most words of one sentence of a voice that
+  /// reads text. The site bundle has it for the page.
   record narration-catalog {
     languages: list<language-info>,
     voices: list<voice>,
     sample-rate: u32,
     fps: u32,
     chunk-words: u32,
+    default-voice: string,
+    taggers: list<language-files>,
+    tracks: list<music-track>,
+    mix: bed-mix,
   }
   /// The files of a voice that speaks a language, and its key in the key of a kept clock or
   /// speech: its id and the first 12 hex digits of the SHA-256 of each file.

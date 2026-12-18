@@ -18,14 +18,11 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, getG2pMemoized, narrationScript } from "aula-engine";
+import { estimateNarration, narrationScript } from "aula-engine";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "../src/card.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 /** The heading of #333: 28 characters. */
 const LONG = say`A buffer for each column set`;
@@ -86,7 +83,7 @@ async function frames(played: Card): Promise<Seen[]> {
     if (read.value == null) throw new Error(`chapter ${i} did not read`);
     return read.value;
   });
-  const narration = estimateNarration(engine, narrationScript(engine, project, texts)[3] ?? [], "en");
+  const narration = estimateNarration(narrationScript(project, texts)[3] ?? [], "en");
   const drawn = renderChapter(project, 3, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return seen;

@@ -20,23 +20,13 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import {
-  estimateNarration,
-  getG2pMemoized,
-  narrationScript,
-  phonemize,
-  stackFrames,
-  timeline as engineTimeline,
-} from "aula-engine";
+import { estimateNarration, narrationScript, phonemize, stackFrames, timeline as engineTimeline } from "aula-engine";
 import { theme as defaultTheme } from "../src/theme.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
-
 /** The line of the call to `here`, in this file. */
-const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
+const here = (): number => stackFrames(new Error("here"))[1]?.line ?? 0;
 
 const theme: ThemePart = {
   picture: {
@@ -53,7 +43,7 @@ const theme: ThemePart = {
 
 /** Diagnostics name this file by its base name. */
 const host = {
-  frames: (made: Error) => stackFrames(engine, made),
+  frames: (made: Error) => stackFrames(made),
   name: (file: string) => path.basename(file),
   exists: () => true,
 };
@@ -170,11 +160,8 @@ test("timeline gives each item with its line, its second and the notes of each p
   const text = (await read(chapterItems)).value;
   if (text == null) throw new Error("the chapter did not read");
   const items = engineTimeline(
-    engine,
     estimateNarration(
-      engine,
-      narrationScript(engine, { titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" }, [text])[1] ??
-        [],
+      narrationScript({ titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" }, [text])[1] ?? [],
       "en",
     ),
     text,
@@ -202,7 +189,7 @@ test("timeline gives each item with its line, its second and the notes of each p
     ]
   `);
   // With no narration, every item is there with no second.
-  expect(engineTimeline(engine, undefined, text, []).map((r) => r.seconds)).toEqual(items.map(() => undefined));
+  expect(engineTimeline(undefined, text, []).map((r) => r.seconds)).toEqual(items.map(() => undefined));
 });
 
 /** An item tag of a kit: the written text of its template. */
@@ -271,7 +258,6 @@ test("a say keeps the written text and the spoken text", async () => {
     ["No change.", "No change."],
   ]);
   const cue = narrationScript(
-    engine,
     { titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" },
     text == null ? [] : [text],
   )[1]?.[1];
@@ -291,7 +277,7 @@ test("a reading in words becomes phonemes with the front end of the narrator", a
   const text = (await read(() => [paragraph({}, {}), say`Here ${pronounce("sin", { say: "sine" })} is a function.`]))
     .value;
   const spoken = text?.paragraphs[0]?.says[0]?.spoken;
-  expect(spoken).toBe(`Here [sin](/${phonemize(engine, "sine", {})}/) is a function.`);
+  expect(spoken).toBe(`Here [sin](/${phonemize("sine", {})}/) is a function.`);
   expect(text?.paragraphs[0]?.says[0]?.text).toBe("Here sin is a function.");
 });
 

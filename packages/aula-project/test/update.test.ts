@@ -7,7 +7,8 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { getEngineMemoized } from "aula-engine";
+import { runEngine } from "aula-engine";
+import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 import { type FetchLatest, LATEST_URL, refreshLatest } from "../src/update.ts";
@@ -20,8 +21,7 @@ const DAY = 24 * 60 * 60 * 1000;
 /** The notice of the cache file `file` for the running CLI `installed` (the engine's
  * `update-notice`). */
 async function notice(file: string, installed: string): Promise<string | null | undefined> {
-  const { engine } = await getEngineMemoized(files);
-  return engine.updateNotice("check", file, installed);
+  return runEngine().engine.updateNotice("check", file, installed);
 }
 
 const NOW = 1_800_000_000_000;
@@ -52,15 +52,16 @@ async function writeCache(cache: string, text: string): Promise<void> {
 }
 
 test("a cache file with a higher latest gives the line on each run, with no request when it is new", async () => {
+  await using run = await videoRun(files);
   const { temp, cache } = await folder();
   await using _ = temp;
   await writeCache(cache, JSON.stringify({ checked: NOW - 1000, latest: "0.35.0" }));
   const line =
     "aula 0.33.0 is out of date: 0.35.0 is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.";
   const { fetch, calls } = fakeFetch(answer({ version: "0.36.0" }, 200));
-  for (let run = 0; run < 2; run++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     expect(await notice(cache, "0.33.0")).toBe(line);
-    await refreshLatest(files, fetch, NOW, cache, open);
+    await refreshLatest(fetch, NOW, cache, open);
   }
   expect(calls).toEqual([]);
   // A higher number, not a higher text: 0.10.0 is higher than 0.9.0.
@@ -69,6 +70,7 @@ test("a cache file with a higher latest gives the line on each run, with no requ
 });
 
 test("the same or a lower latest, no file, a file of another shape and a version of another form give no line", async () => {
+  await using run = await videoRun(files);
   const { temp, cache } = await folder();
   await using _ = temp;
   expect(await notice(cache, "0.33.0")).toBeUndefined();
@@ -86,6 +88,7 @@ test("the same or a lower latest, no file, a file of another shape and a version
 });
 
 test("a cache file that is not JSON is an error with its path", async () => {
+  await using run = await videoRun(files);
   const { temp, cache } = await folder();
   await using _ = temp;
   await writeCache(cache, "{");
@@ -93,12 +96,13 @@ test("a cache file that is not JSON is an error with its path", async () => {
 });
 
 test("no file, a file a day old and a file of another shape ask one time, and a good answer writes the file", async () => {
+  await using run = await videoRun(files);
   for (const before of [undefined, { checked: NOW - DAY, latest: "0.33.0" }, { latest: 35 }]) {
     const { temp, cache } = await folder();
     await using _ = temp;
     if (before != null) await writeCache(cache, JSON.stringify(before));
     const { fetch, calls } = fakeFetch(answer({ version: "0.35.0", name: "@beff/aula-cli" }, 200));
-    await refreshLatest(files, fetch, NOW, cache, open);
+    await refreshLatest(fetch, NOW, cache, open);
     expect(calls).toEqual([LATEST_URL]);
     expect(JSON.parse(await fs.readFile(cache, "utf8"))).toEqual({ checked: NOW, latest: "0.35.0" });
     expect(await notice(cache, "0.33.0")).toContain("0.35.0 is the latest");
@@ -106,6 +110,7 @@ test("no file, a file a day old and a file of another shape ask one time, and a 
 });
 
 test("a failed request, a 404, an answer with no version and an answer that is not JSON write nothing", async () => {
+  await using run = await videoRun(files);
   for (const failing of [
     () => Promise.reject(new TypeError("fetch failed")),
     answer({ error: "Not found" }, 404),
@@ -115,13 +120,14 @@ test("a failed request, a 404, an answer with no version and an answer that is n
     const { temp, cache } = await folder();
     await using _ = temp;
     const { fetch, calls } = fakeFetch(failing);
-    await refreshLatest(files, fetch, NOW, cache, open);
+    await refreshLatest(fetch, NOW, cache, open);
     expect(calls).toHaveLength(1);
     expect(existsSync(cache)).toBe(false);
   }
 });
 
 test("the end of the command ends a request that has no answer yet, and nothing is written", async () => {
+  await using run = await videoRun(files);
   const { temp, cache } = await folder();
   await using _ = temp;
   // The fake keeps the request open, as `fetch` does, until its signal ends it.
@@ -131,7 +137,7 @@ test("the end of the command ends a request that has no answer yet, and nothing 
     return new Promise((_answer, fail) => signal.addEventListener("abort", () => fail(signal.reason)));
   });
   const ended = new AbortController();
-  const refreshed = refreshLatest(files, fetch, NOW, cache, ended.signal);
+  const refreshed = refreshLatest(fetch, NOW, cache, ended.signal);
   await started.promise;
   ended.abort();
   await refreshed;

@@ -19,7 +19,7 @@ export {
 } from "./asset.ts";
 export type { Asset, AssetPlace, AssetUse, ImportProblem, ResolvedAsset } from "./asset.ts";
 export { captionAt } from "./caption.ts";
-export { Problems, asErrors, diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
+export { Problems, diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
 export { AulaError, aulaError, fault, inStep, parseJson, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
 export type {
@@ -38,6 +38,8 @@ export type {
   ChapterClip,
   ChapterSource,
   ChapterFindings,
+  CheckEnd,
+  CheckLines,
   CheckedChapter,
   OrderChecked,
   BundleGraph,
@@ -123,6 +125,17 @@ export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
 export {
+  getLexiconMemoized,
+  openRun,
+  runDefaultVoice,
+  runEngine,
+  runLexicon,
+  runRandom,
+  runTex,
+  seededRandom,
+} from "./run-engine.ts";
+export type { LexiconOf } from "./run-engine.ts";
+export {
   getEngineMemoized,
   engineClient,
   getEngineModulesMemoized,
@@ -132,8 +145,7 @@ export {
 } from "./load.ts";
 export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
 export type { Assets, AssetsCapability, EngineFs, EngineFsCapability, FileUrl } from "./files.ts";
-export { hasTagger, TAGGER_FILES, TAGGER_HOSTS } from "./tagger-files.ts";
-export type { TaggerPinnedFiles } from "./tagger-files.ts";
+export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type { Effect, InstallStep, ShownEffect } from "./generated/interfaces/aula-engine-install.js";
 export type {
   CueKey,
@@ -145,8 +157,14 @@ export type {
   TokenBatch,
 } from "./generated/interfaces/aula-engine-tts.js";
 export type {
+  BedDucks,
+  BedMix,
   BundleFile,
   HostedFile,
+  LanguageFiles,
+  MusicInstrument,
+  MusicTrack,
+  PageMusic,
   PagePath,
   PageVideo,
   Paths as SitePaths,
@@ -190,6 +208,7 @@ export {
   KIND,
   LAYER,
   LEFT,
+  NOTICE_BAND,
   OP_WORDS,
   ORIGIN,
   PIXEL_WIDTH,
@@ -205,28 +224,20 @@ export { importTex } from "./tex.ts";
 export type { TexCapability, TexClient, TexSource } from "./tex.ts";
 export {
   chapterNarration,
-  check,
   estimateNarration,
   llmsTxt,
   narrationScript,
-  paragraphAt,
   paragraphFrames,
-  paragraphTexts,
   phonemize,
-  renderDiagnostic,
   scriptMarkdown,
-  soundStart,
   timeline,
   unclearWords,
   unclearWordsFrom,
   videoMarkdown,
   videoPace,
-  videoTimeline,
-  words,
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export {
-  DEFAULT_VOICE,
   VOICE_NOTICE,
   catalogLanguage,
   catalogVoice,

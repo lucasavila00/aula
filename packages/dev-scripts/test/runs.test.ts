@@ -9,10 +9,9 @@ import type { SayTimelineItem } from "@beff/aula";
 import { caseNamed, draw, hostOf } from "../stress-cases.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getG2pMemoized } from "aula-engine";
+import { runEngine } from "aula-engine";
 
-const engine = await getG2pMemoized(await nodeEngine());
-const host = hostOf(engine);
+const host = hostOf();
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
@@ -20,11 +19,10 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }
   if (c == null) throw new Error("no case many-chapters");
   const memory: number[] = [];
   const drawn = draw(
-    engine,
     c.build(20, 0),
     0,
     () => 0,
-    () => memory.push(engine.memoryBytes()),
+    () => memory.push(runEngine().memoryBytes()),
   );
   expect(drawn.error).toBeUndefined();
   expect(memory).toHaveLength(20);

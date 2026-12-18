@@ -14,9 +14,9 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { renderChapter, TRACKS, videoRun } from "@beff/aula";
 import {
-  getG2pMemoized,
   Lazy,
   narrationScript,
+  runEngine,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -25,7 +25,7 @@ import {
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
-import { loadMusicBed, pickBed, MUSIC_MIX, musicStems } from "aula-music";
+import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/node";
 import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
@@ -36,9 +36,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
@@ -53,6 +50,7 @@ test(
   { timeout: 1_800_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
+    const MIX = runEngine().site.catalog().mix;
     await using lazies = Lazy.scope();
     await using runStorage = memoryStorage();
     const project = await loadVideo(
@@ -65,22 +63,22 @@ test(
       path.basename(PROJECT),
     );
     if (project.music === false) throw new Error("the long music fixture has no music");
-    const hosted = host(capabilities, engine, ROOT, []);
-    const script = narrationScript(engine, project, texts(project, hosted));
+    const hosted = host(capabilities, ROOT, []);
+    const script = narrationScript(project, texts(project, hosted));
     const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
     const chapters = [];
     for (const [index, cues] of script.entries()) {
       const speeches: Speech[] = [];
       for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-      const narrated = narratedChapter(engine, cues, speeches);
+      const narrated = narratedChapter(cues, speeches);
       const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
       if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
       chapters.push({ timeline: drawn.value.timeline, speeches });
     }
     for (const track of TRACKS) {
-      const files = pickBed(engine, track, project.music.seed);
-      const bed = loadMusicBed(engine, track, await musicStems(voiceBag(runStorage), files), MUSIC_MIX);
-      const { samples, sampleRate } = exportAudio(engine, bed, chapters);
+      const files = pickBed(track, project.music.seed).files;
+      const bed = loadMusicBed(track, await musicStems(voiceBag(runStorage), files), MIX);
+      const { samples, sampleRate } = exportAudio(bed, chapters);
       const peak = truePeak(samples);
       console.log(
         `true-peak: ${track}: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +

@@ -4,7 +4,7 @@
 // wins, and the font files and the words of the lexicon add up.
 import { expect, test } from "vitest";
 
-import { AulaError, diagnosticOf, fileAsset, getG2pMemoized, runUserCode, stackFrames } from "aula-engine";
+import { AulaError, diagnosticOf, fileAsset, runUserCode, stackFrames } from "aula-engine";
 import {
   AulaChapter,
   AulaLibrary,
@@ -22,9 +22,6 @@ import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { LazyVideo, VideoInputs } from "../src/video.ts";
 import type { Card } from "../src/index.ts";
 import { nodeEngine } from "../src/node.ts";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
   AulaVideo({
@@ -293,12 +290,12 @@ test("a narrator that is not a voice is voice-unknown at the AulaSeries call, wh
     theme: { narration: { narrator: "nope" } },
     videos: [video("v", {})],
   });
-  const line = stackFrames(engine, new Error("the line"))[0]?.line ?? 0;
+  const line = stackFrames(new Error("the line"))[0]?.line ?? 0;
   const run = runUserCode(() => resolveVideos(nope, EN));
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(engine, thrown, "", {
-    frames: (made: Error) => stackFrames(engine, made),
+  const diagnostic = diagnosticOf(thrown, "", {
+    frames: (made: Error) => stackFrames(made),
     name: (file) => file,
     exists: () => true,
   });
@@ -326,8 +323,8 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
       const run = runUserCode(make);
       const thrown = run._tag === "Left" ? run.left : undefined;
       expect(thrown).toBeInstanceOf(AulaError);
-      const diagnostic = diagnosticOf(engine, thrown, "", {
-        frames: (made: Error) => stackFrames(engine, made),
+      const diagnostic = diagnosticOf(thrown, "", {
+        frames: (made: Error) => stackFrames(made),
         name: (file) => file,
         exists: () => true,
       });
@@ -359,8 +356,8 @@ test("an id is required, lowercase letters and digits in words joined by one -, 
   );
   const thrown = title._tag === "Left" ? title.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(engine, thrown, "", {
-    frames: (made: Error) => stackFrames(engine, made),
+  const diagnostic = diagnosticOf(thrown, "", {
+    frames: (made: Error) => stackFrames(made),
     name: (file) => file,
     exists: () => true,
   });

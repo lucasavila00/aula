@@ -1,35 +1,21 @@
 // The chapters of a project: the ones a command needs and their text (readChapter of @beff/aula).
 
 import { type LazyVideo, readChapter, type ResolvedVideo } from "@beff/aula";
-import type { Capabilities } from "@beff/diy";
-import {
-  type AssetsCapability,
-  type ChapterText,
-  getEngineMemoized,
-  type Host,
-  planned,
-  Problems,
-  type RunStorageCapability,
-} from "aula-engine";
-
-/** What the engine needs: aula's files and the values of the run. */
-type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
+import { type ChapterText, type Host, planned, Problems, runEngine } from "aula-engine";
 
 /** The chapters (from 1) that the targets `given` of a command need, before its chapter modules
  * load (`run-targets` of the engine), or null for every chapter. A chapter is named by its number
  * here: the names of the chapters are in their modules. */
-export async function targetChapters(
-  capabilities: EngineCapabilities,
+export function targetChapters(
   video: LazyVideo,
   given: readonly string[],
   preview: boolean,
-): Promise<number[] | null | undefined> {
-  const engine = await getEngineMemoized(capabilities);
+): number[] | null | undefined {
   const names = Array.from({ length: video.chapters.length + 1 }, (_, i) => String(i));
-  const wanted = planned(engine, () =>
+  const wanted = planned(() =>
     preview
-      ? engine.engine.previewTargets(names, [...given]).chapters
-      : engine.engine.runTargets(names, [...given]).chapters,
+      ? runEngine().engine.previewTargets(names, [...given]).chapters
+      : runEngine().engine.runTargets(names, [...given]).chapters,
   );
   return wanted == null ? null : [...wanted];
 }

@@ -8,17 +8,16 @@ import type { Capability } from "@beff/diy";
 
 import { fault } from "./errors.ts";
 import type { Glyph } from "./generated/interfaces/aula-engine-engine.js";
-import type { EngineClient } from "./load.ts";
+import { runEngine } from "./run-engine.ts";
 import type { MathjaxClient } from "./tex-mathjax.ts";
 
 /** Draws formulas with MathJax. Each client has its own MathJax document and caches. */
 export interface TexClient {
   /** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine;
    * `separators[i]` goes after part `i`. Tex reads the parts as text-mode LaTeX, MathTex as math.
-   * The engine of `client` shapes the text parts. A formula that does not parse throws a
+   * The engine of the open run shapes the text parts. A formula that does not parse throws a
    * AulaError that names the part. */
   texGlyphs(
-    client: EngineClient,
     name: "MathTex" | "Tex",
     parts: readonly string[],
     separators: readonly string[],
@@ -37,11 +36,11 @@ export type TexCapability = Capability<"tex", TexSource>;
  * AulaErrors. */
 export function texClientOf(mathjax: MathjaxClient): TexClient {
   return {
-    texGlyphs: (client, name, parts, separators, fontSize) =>
+    texGlyphs: (name, parts, separators, fontSize) =>
       mathjax.texGlyphs(
         {
-          fontsId: () => client.engine.fontsId(),
-          shapeText: (text, face) => client.engine.shapeText(text, face),
+          fontsId: () => runEngine().engine.fontsId(),
+          shapeText: (text, face) => runEngine().engine.shapeText(text, face),
           fault,
         },
         name,

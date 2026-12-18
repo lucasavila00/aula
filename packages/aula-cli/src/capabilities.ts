@@ -32,9 +32,6 @@ export interface Pictures {
   page: Sheet;
   /** Draw the dashed guide of the safe area on each still (the default of `preview`). */
   guides: boolean;
-  /** The height of the notice band of the video, in frame units: 0 for a video with no notice.
-   * The guide and the picture of an `embed` stop above it. */
-  noticeBand: number;
 }
 
 /** One chapter video of `aula export`: its scene file, the MP4 file to write, the frame of the

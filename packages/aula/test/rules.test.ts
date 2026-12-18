@@ -18,13 +18,10 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, getG2pMemoized, narrationScript } from "aula-engine";
+import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import { nodeEngine } from "../src/node.ts";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
 
@@ -98,7 +95,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
   const project = await video([every]);
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(engine, narrationScript(engine, project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
   expect(lines(renderChapter(project, 1, { narration, lint: true }).diagnostics)).toEqual([
     "warning every-hook 13: move timed",
     "warning every-hook 7: timed chapter 1",

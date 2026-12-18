@@ -6,7 +6,7 @@
 // size. It uses no Node API: the player runs it in a Web Worker of its pool too (#939).
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { DEFAULT_VOICE, type NarrationLanguage } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 import type { SpeechTiming, Timing } from "./aula-voice.ts";
 import type { Narrators, Speech, TextCue } from "./narrator.ts";
 
@@ -44,14 +44,17 @@ export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Sp
  * whatever the voice of the cue, in the language of the cue. `no-speech` when it has no spoken sound.
  * The engine keeps the readings of the worker. */
 export function predict(capabilities: CueTaskCapabilities, cue: Cue): Promise<SpeechTiming> {
-  return capabilities.narrator.of(DEFAULT_VOICE, cue.language).predict(cue.words, cue.text);
+  return capabilities.narrator.of(cue.voice, cue.language).predict(cue.words, cue.text);
 }
 
 /** Loads aula-voice of `language` in the worker (the engine, the G2P data and the model) with no
  * cue: the voice start of a command runs it on the worker of the predicted clock of the language,
  * before its first cue. It runs the duration predictor alone, so no sound is made for it. */
-export async function prepare(capabilities: CueTaskCapabilities, language: NarrationLanguage): Promise<void> {
+export async function prepare(
+  capabilities: CueTaskCapabilities,
+  cue: { voice: string; language: NarrationLanguage },
+): Promise<void> {
   await capabilities.narrator
-    .of(DEFAULT_VOICE, language)
+    .of(cue.voice, cue.language)
     .predict(["Ready."], { plain: ["Ready."], sentences: [0], sentencePause: 0 });
 }

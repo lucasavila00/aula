@@ -25,6 +25,7 @@ import os from "node:os";
 import { parentPort, workerData } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
+import { videoRun } from "@beff/aula";
 import {
   type AssetsCapability,
   type EngineModules,
@@ -137,6 +138,9 @@ const memory = (): number => {
   return usage.heapTotal + usage.external;
 };
 
+// The run of this worker lives as long as the worker: it opens once, here, not for each task.
+await using aulaRun = await videoRun(capabilities);
+
 // Each task module loads once, a lazy of this worker.
 const serve = serveTasks(capabilities, post, memory, lazies.keyed(importModule), () => process.exit(0));
 
@@ -144,3 +148,5 @@ const serve = serveTasks(capabilities, post, memory, lazies.keyed(importModule),
 port.on("message", serve);
 
 post({ kind: "ready" });
+// The worker lives until the pool stops it: keep the run open for the life of the thread.
+await new Promise<never>(() => undefined);

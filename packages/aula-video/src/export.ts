@@ -1,7 +1,7 @@
 // `export`: its audio. The check (`checkModel` with each open move an error), the narration, the
 // drawing, the video timeline (`videoTimeline` of aula-engine) and the encoding are the caller's.
 
-import type { DrawnTimeline, EngineClient } from "aula-engine";
+import type { DrawnTimeline } from "aula-engine";
 import { chapterMixer, joinChapters, type LoadedBed } from "aula-music";
 import type { Speech } from "aula-voice";
 
@@ -17,13 +17,12 @@ export interface ExportedChapter {
  * and the chapters joined. The web app mixes each chapter with the same mixer on the same
  * timeline. */
 export function exportAudio(
-  engine: EngineClient,
   bed: LoadedBed | null | undefined,
   chapters: readonly ExportedChapter[],
 ): { chapters: Float32Array<ArrayBuffer>[]; samples: Float32Array<ArrayBuffer>; sampleRate: number } {
   const parts = chapters.map(({ timeline, speeches }, index) => {
     // At the rate of the narration: the export resamples the video's audio once (media.ts).
-    using mixer = chapterMixer(engine, bed, timeline, index, chapters.length, timeline.sampleRate);
+    using mixer = chapterMixer(bed, timeline, index, chapters.length, timeline.sampleRate);
     // The export is at 1×: the player's speed (#1151) is for the page only.
     return {
       samples: mixer.mix(
@@ -34,5 +33,5 @@ export function exportAudio(
     };
   });
   const sampleRate = chapters.find((c) => c.timeline.sampleRate > 0)?.timeline.sampleRate ?? 0;
-  return { chapters: parts.map((p) => p.samples), samples: joinChapters(engine, parts), sampleRate };
+  return { chapters: parts.map((p) => p.samples), samples: joinChapters(parts), sampleRate };
 }

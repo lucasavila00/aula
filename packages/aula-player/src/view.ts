@@ -18,7 +18,7 @@ import { type CaptionBlock, type Either, Lazy, type SitePaths } from "aula-engin
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
-import { DEFAULT_VOICE, NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from "@beff/aula";
+import { NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from "@beff/aula";
 import {
   type BuildState,
   type BuiltChapter,
@@ -45,6 +45,7 @@ import { find, listen, uiDom } from "./ui/render.ts";
 import {
   controlsShown,
   type FocusTarget,
+  defaultVoice,
   level,
   setting,
   start as startState,
@@ -258,9 +259,6 @@ export class Page implements View {
   readonly voiceInUse = createStore<string | null | undefined>(null);
   /** The chapters of the transcript, with their caption blocks. */
   private transcribed: readonly Transcribed[] = [];
-  /** The share of the height of the picture that the notice band of the video takes, at its
-   * bottom edge: 0 for a video with no notice. A clip stops above it. */
-  private noticeBand = 0;
   /** The paragraphs that the side column shows now (#1283): a call with the same ones shows
    * nothing again. */
   private shownParagraphs: readonly string[][] = [];
@@ -677,9 +675,8 @@ export class Page implements View {
   }
 
   /** The notice of the video that the build loaded (`theme.picture.notice`, null for none): the
-   * side column shows it, and the clips of the video stop above its band. */
+   * side column shows it. The clips of the video always stop above the reserved notice band. */
   notice(text: string | null | undefined): void {
-    this.noticeBand = text == null ? 0 : NOTICE_BAND_SHARE;
     if (text !== this.side.state.notice) this.publish({ notice: text });
   }
 
@@ -743,15 +740,15 @@ export class Page implements View {
       for (const picture of pictures) {
         picture.style.cssText = "width:100%;height:100%;object-fit:contain;display:block";
       }
-      if (pictures.length === 0 || this.noticeBand === 0) {
-        if (pictures.length > 0) element.style.background = clip.background;
+      if (pictures.length === 0) {
         element.append(...pictures);
       } else {
         // The box of the picture in the stage (in full screen the stage is wider or higher than
-        // the picture), less the notice band at its bottom edge: the notice shows under the clip.
+        // the picture), less the reserved notice band at its bottom edge: the notice shows under
+        // the clip.
         const picture = "min(100cqh, 100cqw / (var(--aula-ratio)))";
         const box = this.document.createElement("div");
-        box.style.cssText = `position:absolute;left:0;width:100%;top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - this.noticeBand)});background:${clip.background}`;
+        box.style.cssText = `position:absolute;left:0;width:100%;top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND_SHARE)});background:${clip.background}`;
         box.append(...pictures);
         element.style.containerType = "size";
         element.append(box);
@@ -908,6 +905,11 @@ export class Page implements View {
     this.send({ type: "catalog", catalog });
   }
 
+  /** The default voice of the catalog, or null before the page reads it. */
+  defaultVoice(): string | null | undefined {
+    return this.ui.state.catalog?.defaultVoice;
+  }
+
   /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */
   private shareAt(x: number): number | null | undefined {
     const box = this.seekBar.getBoundingClientRect();
@@ -988,7 +990,7 @@ export class Page implements View {
     const slow = error == null ? moment?.slow : null;
     this.writes.hidden(this.voiceSlow, slow == null);
     if (slow != null) {
-      const aula = voiceName(this.ui.state, DEFAULT_VOICE);
+      const aula = voiceName(this.ui.state, defaultVoice(this.ui.state));
       this.writes.text(this.voiceSlow, fill(this.strings.banner.use, { name: aula }));
       this.writes.attribute(
         this.voiceSlow,

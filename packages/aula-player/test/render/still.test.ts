@@ -16,7 +16,6 @@ import {
 import {
   estimateNarration,
   fileAsset,
-  getG2pMemoized,
   type Host,
   narrationScript,
   type SceneInfo,
@@ -33,9 +32,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(tested);
 
 /** The header of the scene `scene`, read by the sampler. */
 async function infoOf(scene: Uint8Array): Promise<SceneInfo> {
@@ -102,7 +98,7 @@ const PHOTO = new Uint8Array(
 
 /** A host whose one file is `photo.png`, as in picture.test.ts of the core. */
 const photoHost: Host = {
-  frames: (made: Error) => stackFrames(engine, made),
+  frames: (made: Error) => stackFrames(made),
   name: (file) => file,
   exists: () => true,
   media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
@@ -138,7 +134,7 @@ async function photoScenes(): Promise<{ good: Uint8Array; bad: Uint8Array<ArrayB
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     host: photoHost,
-    narration: estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
@@ -201,7 +197,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    narration: estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   const scene = drawn.value?.scene;
@@ -250,7 +246,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    narration: estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");
@@ -339,7 +335,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    narration: estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en"),
+    narration: estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en"),
   });
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");

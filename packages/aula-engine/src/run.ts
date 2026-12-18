@@ -11,7 +11,7 @@
 // (`exists`), for the paragraph checks.
 import { AulaError, type Either } from "./errors.ts";
 import { runUserCode } from "./user-code.ts";
-import type { EngineClient } from "./load.ts";
+import { runEngine } from "./run-engine.ts";
 import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location } from "./generated/interfaces/aula-engine-types.js";
 import type { Thrown } from "./generated/interfaces/aula-engine-engine.js";
@@ -68,16 +68,18 @@ export function chapterNames(project: { readonly chapters: readonly { readonly i
 
 /** The frames of an error from the text of its stack (V8, SpiderMonkey or JavaScriptCore), read
  * by the engine (`stack-frames`), with `file:` URLs as paths. */
-export function stackFrames(client: EngineClient, made: Error): StackFrame[] {
-  return client.engine.stackFrames(made.stack ?? "").map((f) => ({ function: f.function, ...place(f.location) }));
+export function stackFrames(made: Error): StackFrame[] {
+  return runEngine()
+    .engine.stackFrames(made.stack ?? "")
+    .map((f) => ({ function: f.function, ...place(f.location) }));
 }
 
 /** A location as the fields of a frame. */
 const place = (at: Location): Omit<StackFrame, "function"> => ({ file: at.file, line: at.line, col: at.col });
 
 /** The host of Node: the frames of the stack text, each file named by its path, and each path taken as a file. */
-export const nodeHost = (client: EngineClient): Host => ({
-  frames: (made) => stackFrames(client, made),
+export const nodeHost = (): Host => ({
+  frames: (made) => stackFrames(made),
   name: (file) => file,
   exists: () => true,
 });
@@ -130,10 +132,10 @@ function engineDiagnostic(thrown: unknown): Diagnostic | undefined | null {
 
 /** Runs an engine call: its value, or the diagnostic of the error of its WIT `result` (which the
  * engine throws as an AulaError). Any other throw goes up. */
-export function engineCall<T>(client: EngineClient, run: () => T): Either<Diagnostic, T> {
+export function engineCall<T>(run: () => T): Either<Diagnostic, T> {
   const ran = runUserCode(run);
   if (ran._tag === "Right") return ran;
-  if (client.isEngineError(ran.left)) return { _tag: "Left", left: ran.left.diagnostic };
+  if (runEngine().isEngineError(ran.left)) return { _tag: "Left", left: ran.left.diagnostic };
   throw ran.left;
 }
 
@@ -150,7 +152,7 @@ function causeChain(value: unknown): unknown[] {
 
 /** One value of a thrown chain as the engine takes it: its frames as `host` reads and names
  * them (the frames of files that `host` does not name are left out). */
-function thrownOf(client: EngineClient, value: unknown, host: Host): Thrown {
+function thrownOf(value: unknown, host: Host): Thrown {
   if (!(value instanceof Error)) {
     return { error: false, name: "", message: typeof value === "string" ? value : String(value), frames: [] };
   }
@@ -163,7 +165,7 @@ function thrownOf(client: EngineClient, value: unknown, host: Host): Thrown {
     .frames(value)
     .filter((f) => host.name(f.file) != null)
     .map((f) => ({ function: f.function, location: named(f) }));
-  const syntax = client.engine.syntaxPlace(value.stack ?? "");
+  const syntax = runEngine().engine.syntaxPlace(value.stack ?? "");
   const own = engineDiagnostic(value);
   // An error of a define call with no place of its own is at the caller of that call. An error
   // that a module loader found is at its place (`AulaError.at`).
@@ -185,10 +187,10 @@ function thrownOf(client: EngineClient, value: unknown, host: Host): Thrown {
  * frame in the chapter file `chapterFile` (as the stack names it) is the location, the workspace
  * frames before it are the stack. When a callback threw inside the engine call, that error is the
  * one reported, with its own stack. */
-export function diagnosticOf(client: EngineClient, value: unknown, chapterFile: string, host: Host): Diagnostic {
+export function diagnosticOf(value: unknown, chapterFile: string, host: Host): Diagnostic {
   const thrown = hasPending() ? takePending() : value;
-  const chain = causeChain(thrown).map((link) => thrownOf(client, link, host));
-  return client.engine.thrownDiagnostic(chain, host.name(chapterFile) ?? chapterFile);
+  const chain = causeChain(thrown).map((link) => thrownOf(link, host));
+  return runEngine().engine.thrownDiagnostic(chain, host.name(chapterFile) ?? chapterFile);
 }
 
 /** The result of a read or a drawing: `ok` is false when there are errors; `value` is there when the chapter

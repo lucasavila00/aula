@@ -16,7 +16,6 @@ import { expect, test } from "vitest";
 
 import { renderChapter, videoRun } from "@beff/aula";
 import {
-  getG2pMemoized,
   narrationScript,
   type ScriptCue,
   type TexCapability,
@@ -52,9 +51,6 @@ const stillClock = {
   pause: () => Promise.resolve(),
   after: () => ({ [Symbol.dispose]: () => undefined }),
 };
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(tested);
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
@@ -221,12 +217,11 @@ test(
       undefined,
       path.basename(FIXTURE),
     );
-    const disk = host(capabilities, engine, ROOT, []);
-    const script = narrationScript(engine, project, texts(project, disk));
+    const disk = host(capabilities, ROOT, []);
+    const script = narrationScript(project, texts(project, disk));
     expect(script.length).toBe(count);
     script.forEach((cues: ScriptCue[], index) => {
       const narration = timeChapter(
-        engine,
         cues,
         cues.map((cue) => clock(cue.words)),
       );

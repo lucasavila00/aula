@@ -8,7 +8,7 @@
 // (`video-check`) and writes its texts.
 
 import type { Capabilities } from "@beff/diy";
-import { DEFAULT_VOICE, renderChapter, type ResolvedVideo } from "@beff/aula";
+import { renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   type Host,
@@ -20,8 +20,8 @@ import {
   type ScriptCue,
   type UnclearWord,
   type Diagnostic,
-  getEngineMemoized,
   planned,
+  runEngine,
   getTaggerMemoized,
   type AssetsCapability,
   type RunStorageCapability,
@@ -71,15 +71,16 @@ function timedChapters(project: ResolvedVideo, only: readonly number[] | null | 
  * only aula-voice's weight file is needed. `check`, `timeline` and `preview` time the cues with
  * it, and the narrator of the theme is not read. Null when no chapter has a clock. */
 async function predictedClock(
-  capabilities: TimelineCapabilities,
+  capabilities: Capabilities<NarratorCapability>,
   project: ResolvedVideo,
   host: Host,
   cues: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<Clocked | null | undefined> {
   if (timedChapters(project, only).length === 0) return null;
-  const narrator = await projectNarrator(capabilities, project, DEFAULT_VOICE, host);
-  return clockPredicted(capabilities, project.language, narrator, cues, only);
+  const { defaultVoice } = runEngine().site.catalog();
+  const narrator = await projectNarrator(capabilities, project, defaultVoice, host);
+  return clockPredicted(project.language, narrator, cues, only);
 }
 
 /** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */
@@ -124,9 +125,8 @@ export async function videoTimeline(
   warningsAreErrors: boolean,
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
-  const engine = await getEngineMemoized(capabilities);
-  const { targets, chapters: wanted } = planned(engine, () =>
-    engine.engine.runTargets(chapterNames(project), [...given]),
+  const { targets, chapters: wanted } = planned(() =>
+    runEngine().engine.runTargets(chapterNames(project), [...given]),
   );
   const only = wanted == null ? null : [...wanted];
   const {
@@ -134,7 +134,6 @@ export async function videoTimeline(
     cues,
     timed: clocked,
   } = await checkTimed(
-    capabilities,
     project,
     host,
     only,
@@ -162,14 +161,14 @@ export async function videoTimeline(
     const text = chapters[chapter]?.text;
     const { line } = target;
     if (line == null || text == null) return [{ chapter }];
-    return [{ chapter, line, cue: planned(engine, () => engine.engine.paragraphCue(text, target.name, line)) }];
+    return [{ chapter, line, cue: planned(() => runEngine().engine.paragraphCue(text, target.name, line)) }];
   });
   const unclear = timed?.unclear;
-  return engine.engine.videoCheck(chapters, {
+  return runEngine().engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
     storyboard: project.storyboard ?? "",
-    voice: DEFAULT_VOICE,
+    voice: runEngine().site.catalog().defaultVoice,
     findings: checked.video,
     titleCard: { ...(checked.chapters.get(0) ?? NO_FINDINGS), unspoken: unspoken.get(0) ?? [] },
     targets: checkTargets,

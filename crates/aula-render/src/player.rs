@@ -270,10 +270,10 @@ impl Player {
 
     /// Renders frame `frame` as a review still: the picture of [`Player::png`], with (when
     /// `guides`) the safe area ([`aula_stage::camera::safe_area`]) drawn over it as a thin
-    /// dashed line, with its bottom edge higher by `notice_band` (the height of the notice band
-    /// of the video, 0 for none), and the top of the caption band as a second amber dashed
-    /// line. Without `guides` it is the frame as the player and the export show it.
-    pub fn still(&mut self, frame: u32, guides: bool, notice_band: f64) -> Pixmap {
+    /// dashed line, with its bottom edge at the top of the notice band, always reserved, and the
+    /// top of the caption band as a second amber dashed line. Without `guides` it is the frame as
+    /// the player and the export show it.
+    pub fn still(&mut self, frame: u32, guides: bool) -> Pixmap {
         let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
         let Player { sampler, pictures, paths, resources, context, pixmap, .. } = self;
         draw(
@@ -286,7 +286,7 @@ impl Player {
             (context, pixmap),
             |c| {
                 if guides {
-                    guide(c, w, h, notice_band);
+                    guide(c, w, h);
                 }
             },
         );
@@ -301,14 +301,16 @@ const GUIDE: [f32; 4] = [0.45, 0.7, 1.0, 0.55];
 const CAPTION_GUIDE: [f32; 4] = [1.0, 0.72, 0.2, 0.85];
 
 /// Draws the edge of the safe area as a dashed line, 1 pixel wide, on a picture of `w`×`h`
-/// pixels of the whole frame. The bottom edge is higher by `notice_band` scene units. It also
-/// draws the top of the caption band ([`aula_mobject::CAPTION_BAND`], y −2) as a second dashed
-/// horizontal line, from the left edge to the right edge of the safe-area guide, in amber.
-fn guide(context: &mut RenderContext, w: f64, h: f64, notice_band: f64) {
+/// pixels of the whole frame. The bottom edge is the top of the notice band
+/// ([`aula_mobject::NOTICE_BAND`]). It also draws the top of the caption band
+/// ([`aula_mobject::CAPTION_BAND`], y −2) as a second dashed horizontal line, from the left edge
+/// to the right edge of the safe-area guide, in amber.
+fn guide(context: &mut RenderContext, w: f64, h: f64) {
     let [hx, hy] = aula_stage::camera::safe_area().half();
     let per_unit = w / aula_mobject::FRAME_WIDTH;
     let (left, right) = (w / 2.0 - hx * per_unit, w / 2.0 + hx * per_unit);
-    let (top, bottom) = (h / 2.0 - hy * per_unit, h / 2.0 + (hy - notice_band) * per_unit);
+    let (top, bottom) =
+        (h / 2.0 - hy * per_unit, h / 2.0 + (hy - aula_mobject::NOTICE_BAND) * per_unit);
     let (dash, gap) = (6.0, 4.0);
     let mut path = BezPath::new();
     let mut segment = |x0: f64, y0: f64, x1: f64, y1: f64| {
@@ -543,8 +545,8 @@ mod tests {
         let png =
             |bytes: Vec<u8>| vello_cpu::Pixmap::from_png(std::io::Cursor::new(bytes)).unwrap();
         let frame = png(player.png(10));
-        let still = player.still(10, true, 0.0);
-        let clean = player.still(10, false, 0.0);
+        let still = player.still(10, true);
+        let clean = player.still(10, false);
         assert_eq!(clean.data_as_u8_slice(), frame.data_as_u8_slice());
         let (w, h) = (frame.width() as usize, frame.height() as usize);
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
@@ -558,12 +560,10 @@ mod tests {
         assert_ne!(at(&still, left, top + 2), at(&frame, left, top + 2));
         assert_eq!(at(&still, w / 2, h / 2), at(&frame, w / 2, h / 2));
         assert_eq!(at(&still, 1, 1), at(&frame, 1, 1));
-        // With a notice band, the bottom edge of the guide is higher by the band.
-        let bottom = |band: f64| (h as f64 / 2.0 + (hy - band) * per_unit).floor() as usize;
-        let banded = player.still(10, true, 0.4);
-        assert_ne!(at(&still, left + 2, bottom(0.0)), at(&frame, left + 2, bottom(0.0)));
-        assert_eq!(at(&banded, left + 2, bottom(0.0)), at(&frame, left + 2, bottom(0.0)));
-        assert_ne!(at(&banded, left + 2, bottom(0.4)), at(&frame, left + 2, bottom(0.4)));
+        // The bottom edge of the guide is the top of the notice band.
+        let bottom =
+            (h as f64 / 2.0 + (hy - aula_mobject::NOTICE_BAND) * per_unit).floor() as usize;
+        assert_ne!(at(&still, left + 2, bottom), at(&frame, left + 2, bottom));
         // The top of the caption band (y −2, #1356): a second dashed line in amber, from the
         // left edge to the right edge of the safe-area guide; `--no-guides` (the clean still)
         // leaves it out too.

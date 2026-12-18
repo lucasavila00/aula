@@ -1,7 +1,7 @@
 // The narrator engine of the aula component (crates/aula-voice-tts, the `tts` export of aula-engine), for
 // the tests and the scripts: a load from bytes, the options of one call with their defaults, and
 // the error message of a failed call.
-import type { EngineClient } from "aula-engine";
+import { type EngineClient, runEngine } from "aula-engine";
 
 type Load = EngineClient["tts"]["TtsModel"]["load"];
 
@@ -14,8 +14,8 @@ export interface Call {
   durations?: readonly number[] | undefined | null;
 }
 
-/** A model of the engine `engine` from its weight file. */
-export const load = (engine: EngineClient, ...args: Parameters<Load>): Model => engine.tts.TtsModel.load(...args);
+/** A model of the engine of the open run from its weight file. */
+export const load = (...args: Parameters<Load>): Model => runEngine().tts.TtsModel.load(...args);
 
 /** The options of the component for `c`: the default voice. The engine has no speed option. */
 export function options(c: Call): Parameters<Model["speak"]>[1] {

@@ -1,8 +1,7 @@
 import {
+  runEngine,
   catalogLanguage,
   catalogVoice,
-  getG2pMemoized,
-  TAGGER_FILES,
   type TexCapability,
   type PinnedFile,
   type RunStorageCapability,
@@ -36,14 +35,13 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests, its catalog and aula-voice's English weight file. */
-const engine = await getG2pMemoized(await nodeEngine());
-const CATALOG = engine.site.catalog();
-const AULA_VOICE_WEIGHTS = catalogLanguage(CATALOG, "en").aulaVoice;
+const catalogNow = () => runEngine().site.catalog();
+const aulaVoiceWeights = () => catalogLanguage(catalogNow(), "en").aulaVoice;
 
 /** The URL path of the copy of `file` on `aula web` (`site-paths` of the engine). */
 function servedAt(file: PinnedFile): string {
   const options = { build: "", series: [], hosted: [file], localAssets: true };
-  return `/${engine.site.sitePaths([], options).hosted[0]?.url ?? ""}`;
+  return `/${runEngine().site.sitePaths([], options).hosted[0]?.url ?? ""}`;
 }
 
 /** The site of a site bundle that has no diagnostics. */
@@ -197,23 +195,23 @@ describe("aula web", () => {
       // Each hosted file of the site (`paths` of its bundle), from the asset cache, at
       // `/aula-assets/<sha256>/<file>`; no other path there.
       const { hosted: files } = rightOf(bundled).paths;
-      const weights = files.find((file) => file.sha256 === AULA_VOICE_WEIGHTS.sha256);
-      expect(weights?.url).toBe(servedAt(AULA_VOICE_WEIGHTS).slice(1));
-      const weightsRes = await fetch(`${url}${servedAt(AULA_VOICE_WEIGHTS)}`);
+      const weights = files.find((file) => file.sha256 === aulaVoiceWeights().sha256);
+      expect(weights?.url).toBe(servedAt(aulaVoiceWeights()).slice(1));
+      const weightsRes = await fetch(`${url}${servedAt(aulaVoiceWeights())}`);
       expect(weightsRes.status).toBe(200);
       expect(await weightsRes.text()).toBe(`voice ${weights?.path ?? ""}`);
-      expect((await fetch(`${url}/aula-assets/${"0".repeat(64)}/${AULA_VOICE_WEIGHTS.name}`)).status).toBe(404);
+      expect((await fetch(`${url}/aula-assets/${"0".repeat(64)}/${aulaVoiceWeights().name}`)).status).toBe(404);
       // An en root: the weight files of the other languages are not in the site.
       for (const language of ["pt-br", "es"] as const) {
-        expect((await fetch(`${url}${servedAt(catalogLanguage(CATALOG, language).aulaVoice)}`)).status).toBe(404);
+        expect((await fetch(`${url}${servedAt(catalogLanguage(catalogNow(), language).aulaVoice)}`)).status).toBe(404);
       }
       // A file of another voice (#934): each voice of the table.
-      const [maeve] = catalogVoice(CATALOG, "phonon/maeve").files;
+      const [maeve] = catalogVoice(catalogNow(), "phonon/maeve").files;
       if (!maeve) throw new Error("no file");
       expect((await fetch(`${url}${servedAt(maeve)}`)).status).toBe(200);
 
       // An en root: no file of a tagger, and the server asks the asset cache for none.
-      const taggerFiles = [...Object.values(TAGGER_FILES["pt-br"]), ...Object.values(TAGGER_FILES.es)];
+      const taggerFiles = catalogNow().taggers.flatMap((row) => row.files);
       for (const file of taggerFiles) expect((await fetch(`${url}${servedAt(file)}`)).status).toBe(404);
       expect(hosted.filter((file) => taggerFiles.some((tagger) => file.endsWith(`/${tagger.name}`)))).toEqual([]);
 
@@ -397,6 +395,7 @@ describe("aula web in fixtures", () => {
   let running: Promise<void> | undefined | null;
   let url = "";
   let written: fs.DisposableTempDir | undefined | null;
+  let suiteRun: AsyncDisposable | null | undefined;
   /** The folder of `aula site` in fixtures. */
   /** The HTTP status of each route, one request at a time (a POST sends a text to speak). */
   const statuses = async (
@@ -418,6 +417,7 @@ describe("aula web in fixtures", () => {
   // It builds the site of fixtures two times (esbuild and the engine), for `aula site` and for the
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
+    suiteRun = await videoRun(await nodeEngine());
     const base = Capabilities.create<
       AssetsCapability | FsCapability | HttpCapability | RunStorageCapability | LogCapability | TexCapability
     >({
@@ -453,6 +453,7 @@ describe("aula web in fixtures", () => {
     stop.abort();
     await running;
     await written?.[Symbol.asyncDispose]();
+    await suiteRun?.[Symbol.asyncDispose]();
   });
 
   test("each file of the site of fixtures has the same bytes on aula web, apart from the hosts of the pages", async () => {
@@ -575,11 +576,11 @@ describe("aula web in fixtures", () => {
     await using run = await videoRun(await nodeEngine());
     // The CLI's npm package carries the build of the app (web/site/): no model file.
     expect(readdirSync(PAGE_ASSETS).filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
-    const response = await fetch(`${url}${servedAt(AULA_VOICE_WEIGHTS)}`);
+    const response = await fetch(`${url}${servedAt(aulaVoiceWeights())}`);
     expect(response.status).toBe(200);
     const body = new Uint8Array(await response.arrayBuffer());
-    expect(body.length).toBe(AULA_VOICE_WEIGHTS.bytes);
-    expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
+    expect(body.length).toBe(aulaVoiceWeights().bytes);
+    expect(createHash("sha256").update(body).digest("hex")).toBe(aulaVoiceWeights().sha256);
     expect(await statuses(["/speak", "/time"], "POST")).toEqual({ "/speak": 404, "/time": 404 });
   });
 
