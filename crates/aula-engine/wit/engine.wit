@@ -90,6 +90,8 @@ interface host {
   call-redraw: func(id: u32) -> bool;
   /// None when it threw or did not return a point.
   call-point: func(id: u32, p: point) -> option<point>;
+  /// A number function `f(x)`: none when it threw or did not return a number.
+  call-number: func(id: u32, x: f64) -> option<f64>;
   /// A rate function `f(t)`: none when it threw or did not return a finite number.
   call-rate: func(id: u32, t: f64) -> option<f64>;
   /// A path function `f(starts, ends, t)` (Manim `path_func`): the points at progress `t`;
@@ -181,6 +183,7 @@ interface engine {
     ease-in-back, ease-out-back, ease-in-out-back,
     ease-in-elastic, ease-out-elastic, ease-in-out-elastic,
     ease-in-bounce, ease-out-bounce, ease-in-out-bounce,
+    smootherstep, smoothererstep, running-start,
   }
   /// A rate function: a built-in one, or JS function `custom` (called through `call-rate`).
   variant rate { named(rate-name), custom(u32) }
@@ -189,6 +192,29 @@ interface engine {
   enum cap-style { auto, round, butt, square }
   /// Manim's `LineJointType`: the corners of a stroke.
   enum joint-type { auto, round, bevel, miter }
+
+  /// The options of `arrange-in-grid` (Manim's keyword arguments): the rows, the columns,
+  /// the gap between cells, the alignments, the sizes and the fill order of the grid.
+  record grid-options {
+    /// The number of rows; none derives it from `row-alignments` or `row-heights`.
+    rows: option<u32>,
+    /// The number of columns; none derives it from `col-alignments` or `col-widths`.
+    cols: option<u32>,
+    /// The gap between cells on each axis: `[horizontal, vertical]`.
+    buff: tuple<f64, f64>,
+    /// The alignment in a cell when no row or column alignment applies.
+    cell-alignment: point,
+    /// One character for each row, top to bottom: `u` up, `c` centre, `d` down.
+    row-alignments: option<string>,
+    /// One character for each column, left to right: `l` left, `c` centre, `r` right.
+    col-alignments: option<string>,
+    /// The height of each row, top to bottom; none fits the row to its submobjects.
+    row-heights: option<list<option<f64>>>,
+    /// The width of each column, left to right; none fits the column to its submobjects.
+    col-widths: option<list<option<f64>>>,
+    /// The fill order: `rd` (the default), `dr`, `ld`, `dl`, `ru`, `ur`, `lu` or `ul`.
+    flow-order: string,
+  }
 
   /// One node of the picture tree, shared: handles of one node point at the same node.
   resource mobject {
@@ -238,6 +264,34 @@ interface engine {
     align-to-point: func(p: point, direction: point) -> result<_, diagnostic>;
     replace: func(other: borrow<mobject>, dim: u32, stretch: bool) -> result<_, diagnostic>;
     arrange: func(direction: point, buff: f64, center: bool, aligned-edge: point) -> result<_, diagnostic>;
+    /// The proportion of the arc length of the node's own path at `point` (Manim
+    /// `proportion-from-point`); a point that is not on the path is an error.
+    proportion-from-point: func(point: point) -> result<f64, diagnostic>;
+    /// Mirrors the points of the family across the line through `about` in direction `axis`
+    /// (Manim `flip`).
+    flip: func(axis: point, about: point) -> result<_, diagnostic>;
+    /// Moves the critical point of the node in `direction` to the frame edge, `buff` inside
+    /// (Manim `align-on-border`).
+    align-on-border: func(direction: point, buff: f64) -> result<_, diagnostic>;
+    /// Moves the node inside the frame where an edge is past it, `buff` from the edge
+    /// (Manim `shift-onto-screen`).
+    shift-onto-screen: func(buff: f64) -> result<_, diagnostic>;
+    /// Places the children in a grid and keeps the center of the group (Manim
+    /// `arrange-in-grid`).
+    arrange-in-grid: func(options: grid-options) -> result<_, diagnostic>;
+    /// Gives both own paths the same number of curves, subpath by subpath (Manim
+    /// `align-points`).
+    align-points: func(other: borrow<mobject>) -> result<_, diagnostic>;
+    /// Adds `n` children: faded copies of the children, spread evenly (Manim
+    /// `add-n-more-submobjects`).
+    add-n-more-submobjects: func(n: u32) -> result<_, diagnostic>;
+    /// `[start, end)` point indices of each subpath of `points` (Manim
+    /// `get-subpath-split-indices-from-points`). `tolerance` is the distance at which two
+    /// points are equal.
+    get-subpath-split-indices-from-points: func(points: list<point>, tolerance: f64) -> result<list<tuple<u32, u32>>, diagnostic>;
+    /// Takes the style of `other`, and with `family`, the styles of its children paired
+    /// evenly (Manim `match-style`).
+    match-style: func(other: borrow<mobject>, family: bool);
     /// The style setters change the family, or the node only (Manim's `family`).
     set-fill: func(color: option<color>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
     set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
@@ -547,6 +601,11 @@ interface engine {
   /// are its values on a grid of `side` × `side` cells over `x` and `y`: the value at column
   /// `i` and row `j` is `values[i * (side + 1) + j]`.
   implicit-curves: func(values: list<f64>, side: u32, x: tuple<f64, f64>, y: tuple<f64, f64>) -> result<list<list<point>>, diagnostic>;
+  /// The control points of the curve where a function is 0 (Manim `ImplicitFunction`), four for
+  /// each cubic: the marching squares of `implicit-curves` on `values` (positive corners are
+  /// outside), with `centers` the function's value at each cell centre to choose the pairs of a
+  /// cell with four crossings, smoothed into curves when `smooth` else straight.
+  implicit-function: func(values: list<f64>, centers: list<f64>, side: u32, x: tuple<f64, f64>, y: tuple<f64, f64>, smooth: bool) -> result<list<point>, diagnostic>;
   /// The inside point of `rings` that is farthest from their edges, to `precision` (Manim
   /// `polylabel`). The first ring is the outline; the others are holes.
   label-point: func(rings: list<list<point>>, precision: f64) -> result<point, diagnostic>;
@@ -571,6 +630,41 @@ interface engine {
   /// `b` (Manim `line_intersection`). None for parallel lines (a cross product of their
   /// directions below 1e-12).
   line-intersection: func(a: tuple<point, point>, b: tuple<point, point>) -> option<point>;
+  /// The binomial coefficient: the number of ways to choose `k` of `n`.
+  choose: func(n: f64, k: f64) -> f64;
+  /// `a + t * (b - a)`: the point at `t` between `a` and `b`.
+  lerp-point: func(a: point, b: point, t: f64) -> point;
+  /// The integer part and fraction of `(1 - alpha) * start + alpha * end`; at the end it is
+  /// `[end - 1, 1]` (Manim `interpolate`).
+  integer-interpolate: func(start: f64, end: f64, alpha: f64) -> tuple<f64, f64>;
+  /// The `alpha` that `interpolate(start, end, alpha)` maps to `value`.
+  inverse-interpolate-number: func(start: f64, end: f64, value: f64) -> f64;
+  /// The `alpha` that `interpolate(start, end, alpha)` maps to `value`, on each axis.
+  inverse-interpolate-point: func(start: point, end: point, value: point) -> point;
+  /// True when the last point is the first point, within Manim's tolerance.
+  is-closed: func(points: list<point>) -> bool;
+  /// The proportions `t` from 0 to 1 where the curve of `control-points` passes through
+  /// `point`, rounded to `round-to` (Manim `proportions_along_bezier_curve_for_point`).
+  proportions-along-bezier-curve-for-point: func(point: point, control-points: list<point>, round-to: f64) -> list<f64>;
+  /// The points at progress `alpha` between `starts` and `ends` on arcs of `arc-angle`
+  /// (counter-clockwise for a positive angle; a straight line below 0.01 radians).
+  path-along-arc: func(starts: list<point>, ends: list<point>, alpha: f64, arc-angle: f64) -> list<point>;
+  /// `p` turned by `angle` around `center`.
+  rotate-vector-about: func(p: point, angle: f64, center: point) -> point;
+  /// For each `i`, the point where the line through `p0s[i]` along `v0s[i]` meets the line
+  /// through `p1s[i]` along `v1s[i]` (Manim `find_intersection`).
+  find-intersection: func(p0s: list<point>, v0s: list<point>, p1s: list<point>, v1s: list<point>, threshold: f64) -> list<point>;
+  /// How many times the closed polygon of `points` goes around the origin, counter-clockwise
+  /// (Manim `get_winding_number`).
+  winding-number: func(points: list<point>) -> f64;
+  /// The trapezoid sum of the points (Manim `shoelace`): positive for a clockwise path.
+  shoelace: func(points: list<point>) -> f64;
+  /// Two points on the perpendicular bisector of the two points of `line`.
+  perpendicular-bisector: func(line: tuple<point, point>) -> tuple<point, point>;
+  /// The `x` from `lower-bound` to `upper-bound` where JS function `f(x)` is `target`, to
+  /// `tolerance`, for a monotonic `f`; none when the target is not between `f` of the bounds
+  /// (Manim `binary_search`).
+  binary-search: func(f: u32, target: f64, lower-bound: f64, upper-bound: f64, tolerance: f64) -> result<option<f64>, diagnostic>;
   /// The channels from 0 to 1 of a colour in one of Manim's hex forms: `#` or `0x` and 3, 4, 6
   /// or 8 hex digits. `alpha` is the alpha of a form with no alpha digits. Any other string is
   /// an error.
@@ -736,8 +830,9 @@ interface engine {
   /// The value of built-in rate function `name` at `t`. Outside 0..1, `there-and-back` and
   /// `there-and-back-with-pause` are 0 (Manim's `zero`), and the others 0 below and 1 above
   /// (Manim's `unit_interval`). `argument` is the inflection of `smooth`, `rush-into`,
-  /// `rush-from` and `there-and-back`, or the pause ratio of `there-and-back-with-pause`; none is
-  /// Manim's default. An argument of another rate is an error.
+  /// `rush-from` and `there-and-back`, the pause ratio of `there-and-back-with-pause`, or the
+  /// pull factor of `running-start`; none is Manim's default. An argument of another rate is an
+  /// error.
   rate-at: func(name: rate-name, t: f64, argument: option<f64>) -> result<f64, diagnostic>;
   /// An animation that JS drives: callbacks `begin`, `step` (the linear progress, every
   /// frame) and `finish` (call-alpha; begin gets 0, finish 1). `m`, when given, is added to

@@ -4,7 +4,7 @@
 //! Alignment (`Path::align`) gives two paths the same number of subpaths and curves,
 //! so that `Path::lerp` can morph one into the other (Manim's `align_points`).
 
-use crate::geometry::{P, Vec2Ext};
+use crate::geometry::{P, Vec2Ext, choose, js_round, lerp_point, rotate_vector_about};
 
 /// One connected run of cubic curves.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -543,6 +543,76 @@ pub fn real_roots(coefficients: &[f64]) -> Vec<f64> {
             .collect();
     }
     roots.into_iter().filter(|r| r[1].abs() < 1e-7).map(|r| r[0]).collect()
+}
+
+/// The proportions `t` from 0 to 1 where the curve of `control_points` passes through
+/// `point`, rounded to `round_to` (Manim `proportions_along_bezier_curve_for_point`).
+pub fn proportions_along_bezier_curve_for_point(
+    point: P,
+    control_points: &[P],
+    round_to: f64,
+) -> Vec<f64> {
+    let Some(n) = control_points.len().checked_sub(1) else {
+        return vec![];
+    };
+    let digits = js_round((1.0 / round_to).log10());
+    let scale = 10f64.powf(digits);
+    let rounded = |x: f64| js_round(x * scale) / scale;
+    let mut per_axis: Vec<Vec<f64>> = vec![];
+    for dim in 0..2 {
+        let coords: Vec<f64> = control_points.iter().map(|p| p[dim]).collect();
+        let mut terms = vec![0.0; n + 1];
+        for (k, term) in terms.iter_mut().enumerate() {
+            let mut sum = 0.0;
+            for (i, &coord) in coords.iter().enumerate().take(k + 1) {
+                let sign = if (k - i) % 2 == 0 { 1.0 } else { -1.0 };
+                sum += choose(k as f64, i as f64) * sign * coord;
+            }
+            *term = choose(n as f64, k as f64) * sum;
+        }
+        terms[0] -= point[dim];
+        if terms.iter().all(|&x| x == 0.0) {
+            continue;
+        }
+        per_axis.push(real_roots(&terms).into_iter().map(rounded).collect());
+    }
+    let Some((first, others)) = per_axis.split_first() else {
+        return vec![];
+    };
+    let mut common: Vec<f64> = vec![];
+    for &r in first {
+        if common.contains(&r) {
+            continue;
+        }
+        if others.iter().all(|a| a.contains(&r)) && (0.0..=1.0).contains(&r) {
+            common.push(r);
+        }
+    }
+    common.sort_by(f64::total_cmp);
+    common
+}
+
+/// The points at progress `alpha` between `starts` and `ends` on arcs of `arc_angle`
+/// (counter-clockwise for a positive angle; a straight line below 0.01 radians).
+pub fn arc_path(starts: &[P], ends: &[P], alpha: f64, arc_angle: f64) -> Vec<P> {
+    let straight = arc_angle.abs() < 0.01;
+    starts
+        .iter()
+        .enumerate()
+        .map(|(i, &p)| {
+            let q = ends.get(i).copied().unwrap_or(p);
+            if straight {
+                return lerp_point(p, q, alpha);
+            }
+            let v = [q[0] - p[0], q[1] - p[1]];
+            let mut center = [p[0] + v[0] / 2.0, p[1] + v[1] / 2.0];
+            if arc_angle != std::f64::consts::PI {
+                let k = 1.0 / (arc_angle / 2.0).tan();
+                center = [center[0] - (v[1] / 2.0) * k, center[1] + (v[0] / 2.0) * k];
+            }
+            rotate_vector_about(p, alpha * arc_angle, center)
+        })
+        .collect()
 }
 
 #[cfg(test)]
