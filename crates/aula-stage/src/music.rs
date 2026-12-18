@@ -66,24 +66,109 @@ pub const RATE: f64 = 24_000.0;
 /// The level of every stem, in decibels, added to the stem's gain. Since #1009 aula-voice speaks
 /// each sentence in its own calls, and its speech is about 0.4 LU louder: the bed is 0.4 dB louder
 /// too, so it stays the same number of LU under the narration.
-#[cfg(any(test, feature = "test-support"))]
 pub const LEVEL: f64 = -12.6;
 /// Seconds of the shortest pause between two spans in which the duck ends.
-#[cfg(any(test, feature = "test-support"))]
 pub const HOLD: f64 = 4.0;
 /// Seconds that the duck starts before the speech: it is full at the speech start.
-#[cfg(any(test, feature = "test-support"))]
 pub const DUCK_LEAD: f64 = 1.0;
 /// Seconds that the duck stays full after the speech, before it starts to end.
-#[cfg(any(test, feature = "test-support"))]
 pub const RELEASE_DELAY: f64 = 0.5;
 /// Seconds that the duck takes to end, after [`RELEASE_DELAY`].
-#[cfg(any(test, feature = "test-support"))]
 pub const DUCK_RELEASE: f64 = 5.0;
 /// The duck of every stem under the speech of a card with no speech near it (the title), in
 /// decibels.
-#[cfg(any(test, feature = "test-support"))]
 pub const CARD_DUCK: f64 = -6.0;
+
+/// The duck of the pulse under speech and clips, in decibels.
+pub const PULSE_DUCK: f64 = -14.0;
+/// The duck of the piano under speech and clips, in decibels.
+pub const PIANO_DUCK: f64 = -12.0;
+/// The duck of the pad under speech and clips, in decibels.
+pub const PAD_DUCK: f64 = -11.0;
+/// The duck of the bass under speech and clips, in decibels.
+pub const BASS_DUCK: f64 = -6.0;
+
+/// The duck of each instrument of a bed under speech and clips, in decibels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ducks {
+    /// The duck of the pulse, in decibels.
+    pub pulse: f64,
+    /// The duck of the piano, in decibels.
+    pub piano: f64,
+    /// The duck of the pad, in decibels.
+    pub pad: f64,
+    /// The duck of the bass, in decibels.
+    pub bass: f64,
+}
+
+impl Ducks {
+    /// The duck of aula: [`PULSE_DUCK`], [`PIANO_DUCK`], [`PAD_DUCK`] and [`BASS_DUCK`].
+    pub const DEFAULT: Ducks =
+        Ducks { pulse: PULSE_DUCK, piano: PIANO_DUCK, pad: PAD_DUCK, bass: BASS_DUCK };
+}
+
+/// One instrument of a track of the library: its name, its level in decibels, its duck under
+/// speech and clips, and the place where it enters the arc of the chapters.
+#[derive(Clone, Copy, Debug)]
+pub struct Instrument {
+    /// The name of the instrument: `pulse`, `piano`, `pad` or `bass`.
+    pub name: &'static str,
+    /// The level of the instrument in the library, in decibels.
+    pub gain_db: f64,
+    /// The duck of the instrument under speech and clips, in decibels.
+    pub duck_db: f64,
+    /// Where the instrument enters in the arc of the chapters: the position of the video, from 0
+    /// to 1, from which it plays (0 plays in every chapter).
+    pub enter: f64,
+}
+
+/// One track of the stem library: its id, the length of its loops in samples, and its
+/// instruments, in the order of a bed.
+#[derive(Clone, Copy, Debug)]
+pub struct Track {
+    /// The id of the track.
+    pub id: &'static str,
+    /// The length of each loop of the track, in samples.
+    pub loop_samples: u32,
+    /// The instruments of the track, in the order of a bed.
+    pub instruments: &'static [Instrument],
+}
+
+/// The instruments of a track, in the order of a bed: pulse, piano, pad, bass.
+macro_rules! instruments {
+    ($pulse:expr, $piano:expr, $pad:expr, $bass:expr) => {
+        &[
+            Instrument { name: "pulse", gain_db: $pulse, duck_db: PULSE_DUCK, enter: 0.25 },
+            Instrument { name: "piano", gain_db: $piano, duck_db: PIANO_DUCK, enter: 0.5 },
+            Instrument { name: "pad", gain_db: $pad, duck_db: PAD_DUCK, enter: 0.0 },
+            Instrument { name: "bass", gain_db: $bass, duck_db: BASS_DUCK, enter: 0.0 },
+        ]
+    };
+}
+
+/// The tracks of the stem library, in the order of the release.
+pub const TRACKS: [Track; 3] = [
+    Track {
+        id: "major-125",
+        loop_samples: 737_280,
+        instruments: instruments!(-13.39, -8.84, -3.99, -12.0),
+    },
+    Track {
+        id: "minor-94",
+        loop_samples: 983_040,
+        instruments: instruments!(-12.89, -9.0, -7.75, -12.0),
+    },
+    Track {
+        id: "major-107",
+        loop_samples: 860_160,
+        instruments: instruments!(-14.0, -9.0, -12.0, -12.0),
+    },
+];
+
+/// The track `id`, if the library has it.
+pub fn track(id: &str) -> Option<&'static Track> {
+    TRACKS.iter().find(|track| track.id == id)
+}
 
 /// The values of the mix of a bed: its level, its card duck and the times of its duck. The duck of
 /// each instrument is [`Stem::duck_db`].
@@ -106,7 +191,6 @@ pub struct Mix {
 impl Mix {
     /// The mix of aula: [`LEVEL`], [`HOLD`], [`DUCK_LEAD`], [`RELEASE_DELAY`], [`DUCK_RELEASE`] and
     /// [`CARD_DUCK`].
-    #[cfg(any(test, feature = "test-support"))]
     pub const DEFAULT: Mix = Mix {
         level: LEVEL,
         hold: HOLD,

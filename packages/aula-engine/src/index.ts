@@ -132,8 +132,7 @@ export {
 } from "./load.ts";
 export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
 export type { Assets, AssetsCapability, EngineFs, EngineFsCapability, FileUrl } from "./files.ts";
-export { hasTagger, TAGGER_FILES, TAGGER_HOSTS } from "./tagger-files.ts";
-export type { TaggerPinnedFiles } from "./tagger-files.ts";
+export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type { Effect, InstallStep, ShownEffect } from "./generated/interfaces/aula-engine-install.js";
 export type {
   CueKey,
@@ -141,11 +140,18 @@ export type {
   KeptClock,
   KeptReference,
   KeptTiming,
+  NoSpeech,
   TokenBatch,
 } from "./generated/interfaces/aula-engine-tts.js";
 export type {
+  BedDucks,
+  BedMix,
   BundleFile,
   HostedFile,
+  LanguageFiles,
+  MusicInstrument,
+  MusicTrack,
+  PageMusic,
   PagePath,
   PageVideo,
   Paths as SitePaths,
@@ -176,9 +182,30 @@ export {
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.ts";
 export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
-export { readScene, SLOT } from "./scene.ts";
+export { readScene } from "./scene.ts";
 export type { SceneData } from "./scene.ts";
 export type { SceneKey, SceneLayer } from "./generated/interfaces/aula-engine-engine.js";
+export {
+  BLACK,
+  DL,
+  DOWN,
+  DR,
+  FRAME_HEIGHT,
+  FRAME_WIDTH,
+  KIND,
+  LAYER,
+  LEFT,
+  OP_WORDS,
+  ORIGIN,
+  PIXEL_WIDTH,
+  RIGHT,
+  SLOT,
+  UL,
+  UP,
+  UR,
+  VIDEO_PAGE_MARK,
+  WHITE,
+} from "./generated/constants.ts";
 export { importTex } from "./tex.ts";
 export type { TexCapability, TexClient, TexSource } from "./tex.ts";
 export {
@@ -204,7 +231,6 @@ export {
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export {
-  DEFAULT_VOICE,
   VOICE_NOTICE,
   catalogLanguage,
   catalogVoice,

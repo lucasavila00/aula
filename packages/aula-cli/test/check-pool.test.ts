@@ -100,8 +100,8 @@ function cueReply(request: TaskRequest): Reply {
   if (request.name === "prepare") return { kind: "result", value: undefined };
   const words: unknown = Reflect.get(Object(request.arg), "words");
   if (!Array.isArray(words)) return { kind: "fail", message: "the task is not a cue" };
-  const timing = { samples: words.join(" ").length * 6, sampleRate: 100, words: null };
-  if (request.name === "predict") return { kind: "result", value: { _tag: "Right", right: timing } };
+  const timing = { samples: words.join(" ").length * 6, sampleRate: 100 };
+  if (request.name === "predict") return { kind: "result", value: { tag: "timing", val: timing } };
   return { kind: "fail", message: `check does not run ${request.name}` };
 }
 

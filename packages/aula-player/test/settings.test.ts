@@ -1,5 +1,4 @@
 import type { NarrationLanguage } from "@beff/aula";
-import { MUSIC_MIX } from "aula-music";
 import { expect, test } from "vitest";
 
 import { CATALOG, pageVoices } from "./fixtures/catalog.ts";
@@ -25,6 +24,7 @@ import {
 
 /** Each narration language. */
 const LANGUAGES = CATALOG.languages.map((row) => row.language);
+const MIX = CATALOG.mix;
 
 /** A store in memory, as `localStorage`. */
 const memory = (entries: Record<string, string>): SettingStore & { entries: Map<string, string> } => {
@@ -116,7 +116,7 @@ test("each setting kept on one site is not seen on another site of the same orig
     captionWords: viewer(true),
     speed: viewer(1.5),
     pauses: viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }),
-    mix: viewer({ ...MUSIC_MIX, levelDb: -20 }),
+    mix: viewer({ ...MIX, levelDb: -20 }),
     mode: viewer("dark"),
   };
   keepChoice(en, "narrator", picked.narrator);
@@ -195,10 +195,10 @@ test("the pauses and the mix parsers take their shapes, and ignore the fields th
     value: viewer({ paragraphPauseSeconds: 0.5, sentencePauseSeconds: 0 }),
     kept: true,
   });
-  const loud = { ...MUSIC_MIX, levelDb: -6, ducksDb: { ...MUSIC_MIX.ducksDb, bass: 0 } };
+  const loud = { ...MIX, levelDb: -6, ducksDb: { ...MIX.ducksDb, bass: 0 } };
   expect(read(SETTINGS.mix, JSON.stringify({ ...loud, reverb: 1 })).value).toEqual(viewer(loud));
-  // The video's value of the mix is aula's mix.
-  expect(SETTINGS.mix.default).toEqual(MUSIC_MIX);
+  // The video's value of the mix is the catalog's mix.
+  expect(videoValues(null, "light", CATALOG).mix).toEqual(MIX);
 });
 
 test("the mode parser takes light and dark; a value that does not parse is Auto, and its key stays", () => {
@@ -217,18 +217,18 @@ test("a pauses or mix value that does not parse here, or with a pause or a time 
     '{"paragraphPauseSeconds":-1,"sentencePauseSeconds":1}',
   ])
     expect({ text, ...read(SETTINGS.pauses, text) }).toEqual({ text, value: VIDEO, kept: true });
-  const { ducksDb: _ducks, ...flat } = MUSIC_MIX;
+  const { ducksDb: _ducks, ...flat } = MIX;
   for (const text of [
     "{bad",
     JSON.stringify(flat),
-    JSON.stringify({ ...MUSIC_MIX, ducksDb: { pulse: -14 } }),
-    JSON.stringify({ ...MUSIC_MIX, holdSeconds: -1 }),
-    JSON.stringify({ ...MUSIC_MIX, levelDb: null }),
+    JSON.stringify({ ...MIX, ducksDb: { pulse: -14 } }),
+    JSON.stringify({ ...MIX, holdSeconds: -1 }),
+    JSON.stringify({ ...MIX, levelDb: null }),
   ])
     expect({ text, ...read(SETTINGS.mix, text) }).toEqual({ text, value: VIDEO, kept: true });
   // A level or a duck under 0 dB is a value of the mix.
-  expect(read(SETTINGS.mix, JSON.stringify({ ...MUSIC_MIX, cardDuckDb: -40 })).value).toEqual(
-    viewer({ ...MUSIC_MIX, cardDuckDb: -40 }),
+  expect(read(SETTINGS.mix, JSON.stringify({ ...MIX, cardDuckDb: -40 })).value).toEqual(
+    viewer({ ...MIX, cardDuckDb: -40 }),
   );
 });
 
@@ -276,8 +276,8 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   // The pauses and the mix keep their value as it is.
   writeSetting(store, SETTINGS.pauses, viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }));
   expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":1,"sentencePauseSeconds":0.5}');
-  writeSetting(store, SETTINGS.mix, viewer({ ...MUSIC_MIX, levelDb: -20 }));
-  expect(readSetting(store, SETTINGS.mix, pageVoices("en"))).toEqual(viewer({ ...MUSIC_MIX, levelDb: -20 }));
+  writeSetting(store, SETTINGS.mix, viewer({ ...MIX, levelDb: -20 }));
+  expect(readSetting(store, SETTINGS.mix, pageVoices("en"))).toEqual(viewer({ ...MIX, levelDb: -20 }));
   writeSetting(store, SETTINGS.pauses, VIDEO);
   writeSetting(store, SETTINGS.mix, VIDEO);
   writeSetting(store, SETTINGS.narrator, VIDEO);
@@ -290,14 +290,14 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
 
 test("the video's value comes from the theme of the video: its narrator, its captions (with their colours) and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
   const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
-  expect(videoValues(null, "light")).toEqual({
+  expect(videoValues(null, "light", CATALOG)).toEqual({
     narrator: "aula/aula",
     captions: { on: true, size: "medium" },
     captionColors: "white-on-dark",
     captionWords: false,
     speed: 1,
     pauses,
-    mix: MUSIC_MIX,
+    mix: MIX,
     mode: "light",
   });
   const slow = { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 };
@@ -309,19 +309,19 @@ test("the video's value comes from the theme of the video: its narrator, its cap
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   } as const;
-  expect(videoValues(theme, "dark")).toEqual({
+  expect(videoValues(theme, "dark", CATALOG)).toEqual({
     narrator: "phonon/maeve",
     captions: { on: false, size: "large" },
     captionColors: "yellow-on-dark",
     captionWords: false,
     speed: 1,
     pauses: slow,
-    mix: MUSIC_MIX,
+    mix: MIX,
     mode: "dark",
   });
   // The value of a setting: the viewer's value, else the video's value.
-  expect(valueOf(VIDEO, videoValues(theme, "dark").captions)).toEqual({ on: false, size: "large" });
-  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark").captions)).toEqual({
+  expect(valueOf(VIDEO, videoValues(theme, "dark", CATALOG).captions)).toEqual({ on: false, size: "large" });
+  expect(valueOf(viewer({ on: true, size: "small" }), videoValues(theme, "dark", CATALOG).captions)).toEqual({
     on: true,
     size: "small",
   });

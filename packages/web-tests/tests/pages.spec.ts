@@ -3,15 +3,16 @@ import { join } from "node:path";
 import type { Browser, Page, Request, Route } from "@playwright/test";
 
 import { ASSET_CACHE } from "../../aula-player/src/asset-cache.ts";
-import { MUSIC_LIBRARY } from "aula-music";
 import { chaptersTab, videosTab, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { isSiteWeights } from "../hosts.ts";
+import { CATALOG, isSiteWeights } from "../hosts.ts";
 import { PAGES_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
 import { indicatorOnStage } from "../on-stage.ts";
 import { press } from "../controls.ts";
+
+const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
 
 // The pages fixture site (`aula site` in fixtures/pages, see sites.ts), served as static files.
 // The page lists the fixture videos of `fixtures/pages/` from the prebuilt site bundle
@@ -24,7 +25,7 @@ declare global {
   interface Window {
     /** The fake narrator of the tests: the time of each of the words of a cue and the number of
      * silent samples, or the error of a failed speech. */
-    fakeNarrator(words: string[]): Promise<{ words: unknown[]; samples: number } | { error: string }>;
+    fakeNarrator(words: string[]): Promise<{ words: number[]; samples: number } | { error: string }>;
     /** The page's audio, as a browser stops it in the background. */
     fakeAudio: FakeAudio;
     /** The time (`window.performance.now()`) of each speech request to the fake narrator, and of each
@@ -176,9 +177,17 @@ test.beforeAll(async ({ browser }) => {
             return;
           }
           const samples = new Float32Array(answer.samples);
-          this.post({ kind: "speech", id, samples, sampleRate: 24_000, words: answer.words, sentences: null }, [
-            samples.buffer,
-          ]);
+          this.post(
+            {
+              kind: "speech",
+              id,
+              samples,
+              sampleRate: 24_000,
+              words: Uint32Array.from(answer.words),
+              sentences: undefined,
+            },
+            [samples.buffer],
+          );
         });
       }
       terminate(): void {
@@ -531,7 +540,7 @@ test("a click on another video starts its sound without waiting for the rest of 
   const stemsHeld = holding();
   const holdStem = async (route: Route): Promise<void> => {
     askedStems.push(route.request().url());
-    if (askedStems.length === MUSIC_LIBRARY.tracks["major-125"].instruments.length) allAsked.release();
+    if (askedStems.length === STEMS) allAsked.release();
     await stemsHeld.released;
     await route.fallback();
   };
@@ -543,8 +552,8 @@ test("a click on another video starts its sound without waiting for the rest of 
     await videos().filter({ hasText: VIDEO.title }).click();
     // Every stem is asked for while no answer has gone out: the gate above releases none.
     await allAsked.released;
-    expect(askedStems).toHaveLength(MUSIC_LIBRARY.tracks["major-125"].instruments.length);
-    expect(new Set(askedStems).size).toBe(MUSIC_LIBRARY.tracks["major-125"].instruments.length);
+    expect(askedStems).toHaveLength(STEMS);
+    expect(new Set(askedStems).size).toBe(STEMS);
     // The player waits for the stems: it is starting, not playing, and the build is running.
     // Held as they are, the stems hold both states, so the snapshot is stable until released.
     const heldState = await page.evaluate(
@@ -584,7 +593,7 @@ test("a click on another video starts its sound without waiting for the rest of 
     expect(allowance.left).toBe(0);
     expect(atSound.sounds).toBeGreaterThan(0);
     expect(atSound.build).toBe("running");
-    const line = `Click on "${VIDEO.title}": ${String(MUSIC_LIBRARY.tracks["major-125"].instruments.length)} stems asked before any was answered (${String(kept.gone)} kept copies evicted first); the sound started with data-build=${atSound.build} while later speeches were held.`;
+    const line = `Click on "${VIDEO.title}": ${String(STEMS)} stems asked before any was answered (${String(kept.gone)} kept copies evicted first); the sound started with data-build=${atSound.build} while later speeches were held.`;
     console.log(line);
     test.info().annotations.push({ type: "click to sound", description: line });
     allowance.release();

@@ -1,5 +1,5 @@
 // The files that the page loads from aula's hosts on a site with no copy (#956): aula-voice's
-// weight files (the hosts of the engine's catalog), the stems (`MUSIC_HOST`) and the Phonon files. The web tests
+// weight files (the hosts of the engine's catalog), the stems and the Phonon files. The web tests
 // never download from the internet (#1530): `aula web` serves those files from the CLI's asset
 // cache, and each site of the tests is built with `aula site --copy-assets` (build-sites.ts), so
 // it serves them from its own `aula-assets/`. Both fill the asset cache with the product's
@@ -9,7 +9,6 @@ import { readFile } from "node:fs/promises";
 
 import { catalogLanguage, getEngineMemoized, type PinnedFile, memoryStorage } from "aula-engine";
 import { packagedFiles } from "aula-engine/node";
-import { MUSIC_HOST } from "aula-music";
 
 const engine = await getEngineMemoized({
   runStorage: memoryStorage(),
@@ -41,5 +40,8 @@ export const SITE_WEIGHTS = siteUrl(ENGLISH_WEIGHTS);
 export const isSiteWeights = (url: string): boolean => new URL(url).pathname.endsWith(`/${SITE_WEIGHTS}`);
 
 /** Whether `url` is on a host of aula, outside the site. */
+const STEM_HOST = CATALOG.tracks[0]?.instruments[0]?.takes[0]?.host ?? "";
+
 export const isHosted = (url: string): boolean =>
-  CATALOG.languages.some((row) => url.startsWith(row.aulaVoice.host)) || url.startsWith(MUSIC_HOST);
+  CATALOG.languages.some((row) => url.startsWith(row.aulaVoice.host)) ||
+  (STEM_HOST !== "" && url.startsWith(STEM_HOST));

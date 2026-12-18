@@ -88,7 +88,7 @@ export type {
   TexSource,
 } from "aula-engine";
 export type { Asset } from "aula-engine";
-export { catalogLanguage, catalogVoice, DEFAULT_VOICE, nonCommercial, VOICE_NOTICE } from "aula-engine";
+export { catalogLanguage, catalogVoice, nonCommercial, VOICE_NOTICE } from "aula-engine";
 export type {
   Gender,
   LanguageInfo,

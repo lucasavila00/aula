@@ -22,14 +22,13 @@ import {
   readScene,
   type SceneKey,
   type SceneData,
-  SLOT,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { KIND, LAYER } from "./scene.ts";
+import { KIND, LAYER, SLOT } from "./scene.ts";
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { fixtureVideo } from "./fixture-video.ts";

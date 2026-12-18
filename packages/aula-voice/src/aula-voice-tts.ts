@@ -7,7 +7,7 @@
 import type { NarrationLanguage } from "@beff/aula";
 import type { Either, EngineClient } from "aula-engine";
 
-import type { NoSpokenKind, Timing } from "./aula-voice.ts";
+import type { SpeechTiming, NoSpokenKind } from "./aula-voice.ts";
 import { cueText, type SentencePace, type Speech } from "./narrator.ts";
 
 /** A loaded aula-voice model. */
@@ -35,9 +35,9 @@ export function speakCue(
     right: {
       samples,
       sampleRate,
-      words: [...(clock.words ?? [])],
-      sentences: [...(clock.sentences ?? [])],
-      sounds: [...(clock.sounds ?? [])],
+      words: clock.words,
+      sentences: clock.sentences,
+      sounds: clock.sounds,
       ...(clock.spoken == null ? {} : { spoken: clock.spoken }),
     },
   };
@@ -45,25 +45,25 @@ export function speakCue(
 
 /** The predicted clock of `words` in `language` at the pace `pace` (the duration predictor alone:
  * no sound), with the G2P of the cue for the notes of `aula check`. A cue with no phonemes or no
- * spoken sound is a `Left`. */
+ * spoken sound is a `no-speech`. */
 export function timeCue(
   model: AulaVoiceModel,
   sampleRate: number,
   language: NarrationLanguage,
   words: readonly string[],
   pace: SentencePace,
-): Either<NoSpokenKind, Timing> {
+): SpeechTiming {
   const timed = model.timeCue(cueText(words, pace), language, []);
-  if (timed.tag === "err") return { _tag: "Left", left: timed.val };
+  if (timed.tag === "err") return { tag: "no-speech", val: timed.val };
   const { clock, phonemes } = timed.val;
   return {
-    _tag: "Right",
-    right: {
+    tag: "timing",
+    val: {
       samples: clock.samples,
       sampleRate,
-      words: [...(clock.words ?? [])],
-      sentences: [...(clock.sentences ?? [])],
-      sounds: [...(clock.sounds ?? [])],
+      words: clock.words,
+      sentences: clock.sentences,
+      sounds: clock.sounds,
       ...(clock.spoken == null ? {} : { spoken: clock.spoken }),
       cue: { phonemes: phonemes.phonemes, alone: phonemes.alone, unknowns: phonemes.unknowns },
     },

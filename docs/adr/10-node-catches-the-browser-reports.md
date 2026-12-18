@@ -10,7 +10,7 @@ A build does not finish with something that fails. Every command that builds out
 
 ## Why
 
-The person who watches a video is not the one who fixes it. The agent that makes the video fixes it, and it runs in Node: it reads the diagnostics of `aula check` at their lines (refer to the pipeline of [Development](../agents/development.md)). So the place to find a defect is Node, before anyone watches. The browser only has to say clearly that the video is broken.
+The person who watches a video is not the one who fixes it. The agent that makes the video fixes it, and it runs in Node: it reads the diagnostics of `aula check` at their lines. So the place to find a defect is Node, before anyone watches. The browser only has to say clearly that the video is broken.
 
 ## Rejected: play the video around a failed chapter
 

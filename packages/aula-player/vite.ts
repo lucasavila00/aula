@@ -17,7 +17,7 @@ import compat from "core-js-compat";
 import type { Plugin, UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
-import { voiceScript } from "./src/narrator/early.ts";
+import { voiceScript } from "./early.ts";
 import { SPLASH_STYLE, splashMarkup, splashScript, splashSlot } from "./src/splash/markup.ts";
 import { getEngineMemoized, faviconHref, PAGE_STYLE } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
@@ -51,7 +51,7 @@ const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-engine/ma
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
  * page's favicon (aula's mark), the page's data element (src/page-data.ts) and the request for the
- * weight file (src/narrator/early.ts), which starts in parallel with the bundle. The page is a
+ * weight file (early.ts), which starts in parallel with the page's finished bundle. The page is a
  * template with no text of a language: its data, its language, its title and each splash string
  * are slots (`{{aula:<name>}}`), which `aula site` and `aula web` fill in each page they write
  * (`site-files` of the engine). */

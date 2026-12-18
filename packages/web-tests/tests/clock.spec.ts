@@ -77,7 +77,7 @@ async function recorded(page: Page): Promise<void> {
         }
       }
       // The sample where each word starts.
-      return { words: tones.map((word) => Math.round(word.start * rate)), samples, rate };
+      return { words: Uint32Array.from(tones, (word) => Math.round(word.start * rate)), samples, rate };
     };
     // The narrator workers are a fake that speaks the tone on the port to the build worker, as a
     // fast narrator: the cues arrive while the chapter plays.
@@ -89,7 +89,7 @@ async function recorded(page: Page): Promise<void> {
           ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
             setTimeout(() => {
               const { words, samples, rate } = speech(given);
-              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: null }, [
+              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: undefined }, [
                 samples.buffer,
               ]);
             }, 300);

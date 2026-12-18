@@ -39,7 +39,7 @@ import {
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
-import { loadMusicBed, pickBed, MUSIC_MIX, musicStems } from "aula-music";
+import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/node";
 import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
@@ -52,6 +52,7 @@ const tested = await nodeEngine();
 
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
+const MIX = engine.site.catalog().mix;
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
@@ -189,8 +190,8 @@ test(
       const bed = loadMusicBed(
         engine,
         track,
-        await musicStems(voiceBag(runStorage), pickBed(engine, track, seed)),
-        MUSIC_MIX,
+        await musicStems(voiceBag(runStorage), pickBed(engine, track, seed).files),
+        MIX,
       );
       const all = levels(bed, 4);
       const pulse = levels(bed, 2);

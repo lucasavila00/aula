@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { MUSIC_LIBRARY } from "aula-music";
-import { isHosted, SITE_WEIGHTS } from "../hosts.ts";
+import { CATALOG, isHosted, SITE_WEIGHTS } from "../hosts.ts";
 import { press, twiceSpeed } from "../controls.ts";
 
 // A site that `aula site --copy-assets` made of a project with music (sites.ts, #958). The test
@@ -40,6 +39,6 @@ test("with the hosts of aula blocked, the page loads the voice and the music fro
   expect(blocked).toEqual([]);
   expect(fromSite).toContain(SITE_WEIGHTS);
   expect(fromSite.filter((file) => file.endsWith(".wav"))).toHaveLength(
-    MUSIC_LIBRARY.tracks["major-125"].instruments.length,
+    CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0,
   );
 });

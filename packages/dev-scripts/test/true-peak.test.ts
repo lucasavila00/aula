@@ -25,7 +25,7 @@ import {
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
-import { loadMusicBed, pickBed, MUSIC_MIX, musicStems } from "aula-music";
+import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/node";
 import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
@@ -39,6 +39,7 @@ const tested = await nodeEngine();
 
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
+const MIX = engine.site.catalog().mix;
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
@@ -71,8 +72,8 @@ test(
       chapters.push({ timeline: drawn.value.timeline, speeches });
     }
     for (const track of TRACKS) {
-      const files = pickBed(engine, track, project.music.seed);
-      const bed = loadMusicBed(engine, track, await musicStems(voiceBag(runStorage), files), MUSIC_MIX);
+      const files = pickBed(engine, track, project.music.seed).files;
+      const bed = loadMusicBed(engine, track, await musicStems(voiceBag(runStorage), files), MIX);
       const { samples, sampleRate } = exportAudio(engine, bed, chapters);
       const peak = truePeak(samples);
       console.log(

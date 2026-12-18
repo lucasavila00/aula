@@ -101,7 +101,7 @@ test("Paragraph: one VGroup of glyphs for each line, aligned", async () => {
 
 test("BulletedList finds an item by its text, and an isolated substring inside it", async () => {
   await using run = await videoRun(await nodeEngine());
-  // aula keeps the item text as the tex string; Manim CE appends a LaTeX line break (known-issues.md).
+  // aula keeps the item text as the tex string; Manim CE appends a LaTeX line break.
   const list = m.BulletedList("Item 1", "Item 2", { substringsToIsolate: ["2"] });
   expect(list.texStrings).toEqual(["Item 1", "Item 2"]);
   expect(list.getPartByTex("Item 2")).toBe(list.submobjects[1]);

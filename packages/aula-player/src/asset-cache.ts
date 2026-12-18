@@ -12,7 +12,7 @@ import type { Either } from "aula-engine";
 import { checkAsset } from "./asset-check.ts";
 
 /** The name of the page's cache of hosted files. The early script of the weight file
- * (narrator/early.ts) opens it too. */
+ * (early.ts, the build's head script) opens it too. */
 export const ASSET_CACHE = "aula-assets";
 
 /** What the page uses to keep and check the files: undefined when the page does not have it. */

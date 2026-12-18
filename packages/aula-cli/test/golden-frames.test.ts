@@ -95,8 +95,7 @@ const FRAMES: Golden[] = listed;
 const clock = (words: readonly string[]): Timing => ({
   samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)),
   sampleRate: 24_000,
-  sentences: null,
-  words: words.map((_, i) => i * 7200),
+  words: Uint32Array.from({ length: words.length }, (_, i) => i * 7200),
 });
 
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */

@@ -123,8 +123,8 @@ const RATE = 24_000;
 const clock = (words: readonly string[]): Timing => ({
   samples: words.length * RATE * 0.25,
   sampleRate: RATE,
-  sentences: null,
-  words: words.map((_, i) => i * RATE * 0.25),
+  sentences: undefined,
+  words: Uint32Array.from({ length: words.length }, (_, i) => i * RATE * 0.25),
 });
 
 /** A narrator on `port` that gives a silent speech on `clock` for each cue. */
@@ -137,8 +137,8 @@ function fakeNarrator(port: MessagePort): void {
       id,
       samples: new Float32Array(timing.samples),
       sampleRate: RATE,
-      sentences: null,
-      words: timing.words ?? [],
+      sentences: undefined,
+      words: timing.words,
     };
     port.postMessage(reply);
   });

@@ -1,5 +1,0 @@
----
-"@beff/aula": patch
----
-
-Each site keeps its own player settings (#1528). Every aula site of one origin (for example `/aula/en/`, `/aula/pt-br/` and `/aula/es/` on one host) shared one key for each setting in `localStorage`, so a voice picked on the English site (Hugh) showed on the Portuguese site, where it does not speak, and the captions, the speed, the pauses, the music mix and the mode of one site showed on every other. Each key now has the path of the site's root before it: `/aula/en/aula.narrator`, `/aula/en/aula.mode`, and so on, for the app and for the splash script that sets the mode before the first paint. The flag in `sessionStorage` that stops a second isolation reload in a tab is kept per site in the same way, so a tab that moves from one site of the origin to another no longer shows the "not cross-origin isolated" error on the second site. The keys with no path are no longer read: a viewer picks the settings again once on each site. A kept voice that does not speak the language of the root is ignored, and a picked voice that does not speak the language of the video is an error instead of a quiet fallback.

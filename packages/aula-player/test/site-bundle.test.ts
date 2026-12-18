@@ -44,7 +44,25 @@ const LISTING: Listing = {
 };
 
 /** The engine's catalog of the bundle: no language and no voice here. */
-const CATALOG: NarrationCatalog = { languages: [], voices: [], sampleRate: 24_000, fps: 60, chunkWords: 22 };
+const CATALOG: NarrationCatalog = {
+  languages: [],
+  voices: [],
+  sampleRate: 24_000,
+  fps: 60,
+  chunkWords: 22,
+  defaultVoice: "",
+  taggers: [],
+  tracks: [],
+  mix: {
+    levelDb: 0,
+    ducksDb: { pulse: 0, piano: 0, pad: 0, bass: 0 },
+    cardDuckDb: 0,
+    holdSeconds: 0,
+    duckLeadSeconds: 0,
+    releaseDelaySeconds: 0,
+    duckReleaseSeconds: 0,
+  },
+};
 
 const SITE: SiteBundle = {
   name: BUNDLE.name,

@@ -8,7 +8,7 @@
 // (`video-check`) and writes its texts.
 
 import type { Capabilities } from "@beff/diy";
-import { DEFAULT_VOICE, renderChapter, type ResolvedVideo } from "@beff/aula";
+import { renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   type Host,
@@ -78,7 +78,8 @@ async function predictedClock(
   only: readonly number[] | null | undefined,
 ): Promise<Clocked | null | undefined> {
   if (timedChapters(project, only).length === 0) return null;
-  const narrator = await projectNarrator(capabilities, project, DEFAULT_VOICE, host);
+  const { defaultVoice } = (await getEngineMemoized(capabilities)).site.catalog();
+  const narrator = await projectNarrator(capabilities, project, defaultVoice, host);
   return clockPredicted(capabilities, project.language, narrator, cues, only);
 }
 
@@ -169,7 +170,7 @@ export async function videoTimeline(
     name: project.id,
     title: project.title,
     storyboard: project.storyboard ?? "",
-    voice: DEFAULT_VOICE,
+    voice: engine.site.catalog().defaultVoice,
     findings: checked.video,
     titleCard: { ...(checked.chapters.get(0) ?? NO_FINDINGS), unspoken: unspoken.get(0) ?? [] },
     targets: checkTargets,

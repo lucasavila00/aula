@@ -29,8 +29,8 @@ beforeAll(async () => {});
 /** The narrator's count of the spoken words of `words` (`Timing.spoken`). */
 async function spoken(words: readonly string[]): Promise<number> {
   const timed = await narrator.tryTime(words, { plain: words, sentences: [0], sentencePause: 0 });
-  if (timed._tag === "Left" || timed.right.spoken == null) throw new Error("no count");
-  return timed.right.spoken;
+  if (timed.tag === "no-speech" || timed.val.spoken == null) throw new Error("no count");
+  return timed.val.spoken;
 }
 
 /** The capabilities of the CLI with the fake narrator. */

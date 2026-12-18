@@ -120,6 +120,11 @@ pub fn voices() -> &'static [Voice] {
     &VOICES
 }
 
+/// The default voice of a run: the first voice of the registry (`aula/aula`).
+pub fn default_voice() -> &'static str {
+    VOICES[0].id
+}
+
 /// The voice `id`, if aula has it.
 pub fn voice(id: &str) -> Option<&'static Voice> {
     VOICES.iter().find(|voice| voice.id == id)

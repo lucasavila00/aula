@@ -53,15 +53,14 @@ function capabilities(out: string[]) {
     log: collectingLog(out, out),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
-      time: (words) =>
-        Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
+      time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100 }),
       tryTime: async (words) => ({
-        _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+        tag: "timing" as const,
+        val: { samples: words.join(" ").length * 6, sampleRate: 100 },
       }),
       predict: async (words) => ({
-        _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+        tag: "timing" as const,
+        val: { samples: words.join(" ").length * 6, sampleRate: 100 },
       }),
     }),
   });

@@ -46,13 +46,10 @@ import {
   wrongArgument,
   type AssetsCapability,
   getEngineMemoized,
-  hasTagger,
   type RunStorageCapability,
-  TAGGER_FILES,
   type TexCapability,
 } from "aula-engine";
 import { type NarrationLanguage, videoRun } from "@beff/aula";
-import { pickBed } from "aula-music";
 import {
   firstParagraph,
   type LoadedWorkspace,
@@ -189,14 +186,6 @@ function splashStrings(language: string): [string, string][] {
   return [...splash, ["isolationError", strings.app.isolationError]];
 }
 
-/** The files of the tagger of each language that has one: the engine picks the files of a site
- * from them, and the files of the voices from its catalog. */
-const HOSTED = {
-  taggers: Object.keys(TAGGER_FILES)
-    .filter(hasTagger)
-    .map((language) => ({ language, files: Object.values(TAGGER_FILES[language]) })),
-};
-
 /** What a site with diagnostics has: the page in the default language, with no video. */
 const NO_VIDEOS = { title: "aula", series: [], media: [], videoRoot: false };
 
@@ -219,7 +208,6 @@ export async function siteFiles(
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
   const engine = await getEngineMemoized(capabilities);
   const common = {
-    ...HOSTED,
     ...(options.base == null ? {} : { base: options.base }),
     localAssets: options.hosts === "site",
   };
@@ -256,7 +244,7 @@ export async function siteFiles(
         language: project.language,
         voice: project.voice,
         narrator: project.narrator,
-        stems: project.music === false ? [] : pickBed(engine, project.music.track, project.music.seed),
+        ...(project.music === false ? {} : { music: { track: project.music.track, seed: project.music.seed } }),
       };
     }),
     {

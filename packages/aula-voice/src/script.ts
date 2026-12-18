@@ -15,26 +15,19 @@ export interface NarratedChapter {
   narration: Narration;
 }
 
-/** `xs` as the engine reads a list of samples. */
-const list = (xs: readonly number[] | null | undefined): Uint32Array | null | undefined =>
-  xs == null ? undefined : Uint32Array.from(xs);
-
 /** The clock of a speech or a timing as the engine reads it (`SpokenCue`). */
 export function spokenCue(clock: {
   samples: number;
-  words: readonly number[] | null | undefined;
-  sentences: readonly number[] | null | undefined;
-  sounds?: readonly number[] | null | undefined;
+  words?: Uint32Array | null | undefined;
+  sentences?: Uint32Array | null | undefined;
+  sounds?: Uint32Array | null | undefined;
   spoken?: number | null | undefined;
 }): SpokenCue {
-  const words = list(clock.words);
-  const sentences = list(clock.sentences);
-  const sounds = list(clock.sounds);
   return {
     samples: clock.samples,
-    ...(words == null ? {} : { words }),
-    ...(sentences == null ? {} : { sentences }),
-    ...(sounds == null ? {} : { sounds }),
+    ...(clock.words == null ? {} : { words: clock.words }),
+    ...(clock.sentences == null ? {} : { sentences: clock.sentences }),
+    ...(clock.sounds == null ? {} : { sounds: clock.sounds }),
     ...(clock.spoken == null ? {} : { spoken: clock.spoken }),
   };
 }
