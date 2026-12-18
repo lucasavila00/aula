@@ -25,7 +25,7 @@ import type { Capabilities, Capability } from "@beff/diy";
 import type { Narrators } from "aula-voice";
 import type { ClockCapability } from "aula-engine/capability";
 import { Lazy, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
-import { createPool, poolSize, type Pool, type WorkerMessage } from "aula-project";
+import { createPool, type Pool, type WorkerMessage } from "aula-project";
 
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";
@@ -47,28 +47,6 @@ let inWorker = false;
 export function markWorker(): void {
   inWorker = true;
 }
-
-/** The size of the pool for `cpus` (`navigator.hardwareConcurrency`) and `deviceMemory`
- * (`navigator.deviceMemory`, in GiB, where the browser gives it): at most 2 workers (#1517), and
- * otherwise one worker for each CPU less the page's thread, not more than half the memory holds,
- * at least 1. */
-export const browserSize = (cpus: number | undefined | null, deviceMemory?: number | null | undefined): number =>
-  Math.min(
-    2,
-    poolSize(
-      Math.max(1, (cpus ?? 2) - 1),
-      deviceMemory == null ? Number.POSITIVE_INFINITY : (deviceMemory * 2 ** 30) / 2,
-      WORKER_MEMORY,
-    ),
-  );
-
-/** The Phonon workers of the page for `cpus`: at most 2 (#1517), otherwise `cpus` less 4, at least 1.
- * The first worker runs the thread build (3 threads, `phonon-runtime.ts`); each other worker runs
- * one thread. */
-export const phononWorkers = (cpus: number): number => Math.min(2, Math.max(1, cpus - 4));
-
-/** The memory of one worker with the engine and aula-voice loaded, in bytes: as in the CLI. */
-const WORKER_MEMORY = 384 * 1024 * 1024;
 
 /** The part of a Web Worker that the pool uses. */
 interface PoolWorker {

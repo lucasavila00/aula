@@ -8,7 +8,7 @@ import path from "node:path";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { PoolFailure, poolSize, taskRef } from "aula-project";
+import { PoolFailure, poolSize, taskRef, WORKER_MEMORY } from "aula-project";
 import { describe, expect, test } from "vitest";
 import type { AssetsCapability, RunStorageCapability } from "aula-engine";
 
@@ -18,7 +18,7 @@ import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
 import { silentLog } from "./fixtures/capabilities.ts";
 import { testPool, testStorage } from "./fixtures/test-pool.ts";
-import { getPoolMemoized, LOW_PRIORITY, nodeTask, physicalCores, WORKER_MEMORY } from "../src/pool-node.ts";
+import { getPoolMemoized, LOW_PRIORITY, nodeTask } from "../src/pool-node.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { stillClock } from "./fixtures/clock.ts";
@@ -33,21 +33,6 @@ const SIGNAL = nodeTask<typeof kinds.signal>(tasks("kinds"), "signal");
 const FAIL = nodeTask<typeof kinds.fail>(tasks("kinds"), "fail");
 const NESTED = nodeTask<typeof kinds.nested>(tasks("kinds"), "nested");
 const PRIORITY = nodeTask<typeof kinds.priority>(tasks("kinds"), "priority");
-
-/** One CPU of /proc/cpuinfo. */
-const cpu = (processor: number, chip: number, core: number): string =>
-  `processor\t: ${String(processor)}\nphysical id\t: ${String(chip)}\ncore id\t\t: ${String(core)}\n`;
-
-test("the cores of /proc/cpuinfo: one for each pair of physical id and core id", async () => {
-  await using run = await videoRun(await nodeEngine());
-  // 2 threads on each of 4 cores of one chip.
-  const one = [0, 1, 2, 3, 0, 1, 2, 3].map((core, i) => cpu(i, 0, core)).join("\n");
-  expect(physicalCores(one)).toBe(4);
-  // Two chips with the same core ids.
-  expect(physicalCores([cpu(0, 0, 0), cpu(1, 1, 0)].join("\n"))).toBe(2);
-  // No core ids (another system).
-  expect(physicalCores("processor\t: 0\nmodel name\t: ARM\n")).toBeUndefined();
-});
 
 describe("tasks on worker processes", () => {
   test("4 tasks on a pool of 4 run at the same time", { timeout: 60_000 }, async () => {
