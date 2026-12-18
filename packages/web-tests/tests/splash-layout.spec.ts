@@ -28,7 +28,7 @@ for (const language of LANGUAGES) {
         `<!doctype html><html><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash">${splashMarkup((key) => uiStrings(language).splash[key], MARK)}</div></body></html>`,
       );
       // The longest detail that the rows show, in every row: the download of the voice's real
-      // weight file, with three digits of each number (as model.ts writes it).
+      // weight file, with three digits of each number (as `megabytes` of aula-site writes it).
       const total = ENGLISH_WEIGHTS.bytes;
       const longest = fill(uiStrings(language).splash.downloadingOf, {
         received: megabytes(total - 0.1 * 1024 * 1024),

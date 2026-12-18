@@ -9,7 +9,7 @@ import { expect, test } from "vitest";
 
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
 
-import { voiceScript } from "../../src/narrator/early.ts";
+import { voiceScript } from "../early.ts";
 
 const SCRIPT = voiceScript("This page is not cross-origin isolated, so the voices cannot run.");
 

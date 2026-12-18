@@ -1,7 +1,7 @@
 // The loading splash of the page (markup.ts is its HTML, which the build writes into
 // `index.html`): the page tells it what loads, and it shows the rows, the line above them and the
-// bar (model.ts). It ends when the first video is drawn, or when the load failed and the page
-// shows why. A page with no splash markup (a document that did not come from the build) has none:
+// bar (`rows`, `status` and `progress` of aula-site). It ends when the first video is drawn, or
+// when the load failed and the page shows why. A page with no splash markup (a document that did not come from the build) has none:
 // every call does nothing.
 
 import type { Capabilities } from "@beff/diy";
