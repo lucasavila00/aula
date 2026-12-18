@@ -23,10 +23,10 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Narrators } from "aula-voice";
-import type { ClockCapability } from "aula-engine/capability";
-import { Lazy, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { Lazy } from "aula-engine";
 import { createPool, type Pool, type WorkerMessage } from "aula-project";
 
+import type { BuildTaskIo } from "../build/build-task.ts";
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";
 import { type Crash, placeText } from "../crash.ts";
@@ -34,11 +34,9 @@ import { type Crash, placeText } from "../crash.ts";
 /** The narrators of the worker of a task: one for each voice, loaded on its first cue. */
 export type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
 
-/** What a task of the player may use: the engine, MathJax, the sampler and the narrator of its
- * worker. It has no pool. */
-export type BrowserTaskCapabilities = Capabilities<
-  AssetsCapability | ClockCapability | RunStorageCapability | NarratorCapability | TexCapability
->;
+/** What a task of the player may use: the engine, MathJax, the sampler, the narrator and the
+ * build's capabilities of its worker. It has no pool. */
+export type BrowserTaskCapabilities = Capabilities<BuildTaskIo | NarratorCapability>;
 
 /** True in a worker of the pool (`markWorker`): `run` throws `task-in-task`. */
 let inWorker = false;
