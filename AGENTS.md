@@ -56,7 +56,7 @@ pnpm test:web         # Playwright
 - Tests live in the package's `test/` folder, mirroring `src/` (`src/render/x.ts` is tested by `test/render/x.test.ts`), never in `src/`. Fixtures and fakes that only tests use live in `test/` too.
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`oxlint.config.ts`).
 - A `ci.yml` job takes 10 minutes or less, setup included. Make a slow test faster; do not raise the limit.
-- No automatic retries. Fix a flaky test.
+- A failed CI job: retry it once, assuming it is a flake, and watch the new run. If the same job fails twice, it is not a flake: find and fix the root cause, and do not retry it again as a workaround.
 - Tests download pinned files into `~/.cache/aula/assets/` (or `AULA_CACHE`). Playwright never downloads from the internet.
 - The golden frames: [packages/web-tests](packages/web-tests/README.md). Benchmarks, the stress bench and Manim parity: [packages/dev-scripts](packages/dev-scripts/README.md).
 
