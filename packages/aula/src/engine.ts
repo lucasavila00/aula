@@ -2738,7 +2738,7 @@ export function ValueTracker(value = 0): ValueTracker {
 
 /** The style options of every shape (Manim's VMobject keyword arguments). `color` sets the
  * fill and stroke colours; `fillColor` and `strokeColor` then replace one of them. */
-export interface StyleOptions {
+export interface ShapeStyleOptions {
   color?: Color | null | undefined;
   fillColor?: Color | null | undefined;
   fillOpacity?: number | null | undefined;
@@ -2748,7 +2748,7 @@ export interface StyleOptions {
 }
 
 /** `m` with the style options applied, in Manim's order. */
-export function styled<T extends Mobject>(m: T, style: StyleOptions): T {
+export function styled<T extends Mobject>(m: T, style: ShapeStyleOptions): T {
   if (style.color != null) raw(m).setColor(style.color, true);
   raw(m).setFill(style.fillColor, style.fillOpacity, true);
   raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity, true);
@@ -2756,7 +2756,7 @@ export function styled<T extends Mobject>(m: T, style: StyleOptions): T {
 }
 
 /** A new shape with the style options applied, in Manim's order. */
-function shape(make: () => RawMobject, style: StyleOptions): Mobject {
+function shape(make: () => RawMobject, style: ShapeStyleOptions): Mobject {
   return styled(wrap(make()), style);
 }
 
@@ -3336,7 +3336,7 @@ export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
 export type Mobjects = Mobject | readonly Mobjects[];
 
 /** The options of `m.VMobject` (Manim's keyword arguments). */
-export interface VMobjectOptions extends StyleOptions {
+export interface VMobjectOptions extends ShapeStyleOptions {
   jointType?: LineJointType | null | undefined;
   capStyle?: CapStyleType | null | undefined;
   closeNewPoints?: boolean | null | undefined;
@@ -3396,8 +3396,8 @@ export function flatPoints(items: readonly Points[]): Point[] {
 
 /** An open polyline through `points`: the shapes of `m` use it. A chapter writes
  * `m.VMobject().setPointsAsCorners(points)` (Manim). */
-export function polyline(...args: (Points | StyleOptions)[]): Mobject {
-  const [items, style] = split<Points, StyleOptions>(args);
+export function polyline(...args: (Points | ShapeStyleOptions)[]): Mobject {
+  const [items, style] = split<Points, ShapeStyleOptions>(args);
   return shape(() => engine().polyline(flatPoints(items)), style ?? {});
 }
 export function CubicBezier(
@@ -3405,7 +3405,7 @@ export function CubicBezier(
   startHandle: Point,
   endHandle: Point,
   endAnchor: Point,
-  opts: StyleOptions = {},
+  opts: ShapeStyleOptions = {},
 ): Mobject {
   return shape(() => engine().cubicBezier(startAnchor, startHandle, endHandle, endAnchor), opts);
 }
