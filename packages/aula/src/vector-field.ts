@@ -71,10 +71,10 @@ export class VectorFieldMobject extends Mobject {
     super(handle);
     const {
       color,
-      colorScheme: colorSchemeValue = norm,
-      minColorSchemeValue: minColorSchemeValueValue = 0,
-      maxColorSchemeValue: maxColorSchemeValueValue = 2,
-      colors: colorsValue = DEFAULT_COLORS,
+      colorScheme: colorSchemeValue,
+      minColorSchemeValue: minColorSchemeValueValue,
+      maxColorSchemeValue: maxColorSchemeValueValue,
+      colors: colorsValue,
     } = opts;
     const colorScheme = colorSchemeValue ?? norm;
     const minColorSchemeValue = minColorSchemeValueValue ?? 0;
@@ -178,8 +178,7 @@ export class VectorFieldMobject extends Mobject {
     colors: readonly ParsableManimColor[],
   ): (values: readonly number[], opacity?: number | null | undefined) => [number, number, number, number][] {
     const list = colors.map((c) => rgbToColor(colorToRgb(c)));
-    return (values, opacity = 1) =>
-      engine().vectorizedRgbaGradient(Float64Array.from(values), start, end, list, opacity ?? 1);
+    return (values, opacity) => engine().vectorizedRgbaGradient(Float64Array.from(values), start, end, list, opacity);
   }
 }
 
@@ -255,14 +254,7 @@ export class ArrowVectorFieldMobject extends VectorFieldMobject {
 
 /** Arrows of `func` on a grid (Manim `ArrowVectorField`): `ArrowVectorField(func, { xRange, yRange })`. */
 export function ArrowVectorField(func: VectorFunction, opts: ArrowVectorFieldOptions = {}): ArrowVectorFieldMobject {
-  const {
-    xRange,
-    yRange,
-    lengthFunc,
-    opacity: opacityValue = 1,
-    vectorConfig: vectorConfigValue = {},
-    ...field
-  } = opts;
+  const { xRange, yRange, lengthFunc, opacity: opacityValue, vectorConfig: vectorConfigValue, ...field } = opts;
   const opacity = opacityValue ?? 1;
   const vectorConfig = vectorConfigValue ?? {};
   const f = new ArrowVectorFieldMobject(engine().vGroup([]), func, field);
@@ -363,12 +355,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
       rateFunc?: RateFunc | null | undefined;
     } = {},
   ): this {
-    const {
-      warmUp: warmUpValue = true,
-      flowSpeed: flowSpeedValue = 1,
-      timeWidth: timeWidthValue = 0.3,
-      rateFunc: rateFuncValue = linear,
-    } = opts;
+    const { warmUp: warmUpValue, flowSpeed: flowSpeedValue, timeWidth: timeWidthValue, rateFunc: rateFuncValue } = opts;
     const warmUp = warmUpValue ?? true;
     const flowSpeed = flowSpeedValue ?? 1;
     const timeWidth = timeWidthValue ?? 0.3;
@@ -454,26 +441,21 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
     opacity: opacityValue,
     ...field
   } = opts;
-  const nRepeats = nRepeatsValue ?? 1;
-  const dt = dtValue ?? 0.05;
-  const virtualTime = virtualTimeValue ?? 3;
-  const maxAnchorsPerLine = maxAnchorsPerLineValue ?? 100;
-  const padding = paddingValue ?? 3;
   const strokeWidth = strokeWidthValue ?? 1;
   const opacity = opacityValue ?? 1;
   const s = new StreamLinesMobject(engine().vGroup([]), func, field);
-  s.virtualTime = virtualTime;
-  const lines = engine().streamLines(
+  const [lines, virtualTime] = engine().streamLines(
     register(func),
     rangeOption(xRange),
     rangeOption(yRange),
     noiseFactor,
-    nRepeats,
-    dt,
-    virtualTime,
-    maxAnchorsPerLine,
-    padding,
+    nRepeatsValue,
+    dtValue,
+    virtualTimeValue,
+    maxAnchorsPerLineValue,
+    paddingValue,
   );
+  s.virtualTime = virtualTime;
   for (const line of lines) {
     const mob = polyline(line.anchors).setPointsSmoothly(line.anchors);
     mob.setStroke(s.posToColor(line.middle), { width: strokeWidth, opacity });

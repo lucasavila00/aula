@@ -7,7 +7,6 @@ import {
   type DecimalNumberMobject,
   type DecimalNumberOptions,
   type ShapeStyleOptions,
-  BLACK,
   DL,
   DOWN,
   DR,
@@ -119,12 +118,12 @@ export class LogBaseScale implements Scale {
   /** A `base^{exponent}` label for each value (Manim `get_custom_labels`). */
   getCustomLabels(
     valRange: readonly number[],
-    unitDecimalPlaces: number | null | undefined = 0,
+    unitDecimalPlaces?: number | null | undefined,
     baseConfig: { fontSize?: number | null | undefined } = {},
   ): Mobject[] {
-    unitDecimalPlaces ??= 0;
+    const places = unitDecimalPlaces ?? 0;
     return valRange.map((v) =>
-      MathTex(`${String(this.base)}^{${this.inverseFunction(v).toFixed(unitDecimalPlaces)}}`, baseConfig),
+      MathTex(`${String(this.base)}^{${this.inverseFunction(v).toFixed(places)}}`, baseConfig),
     );
   }
 }
@@ -345,12 +344,7 @@ export class NumberLineMobject extends LineMobject {
       labelConstructor?: LabelConstructor | null | undefined;
     } = {},
   ): DecimalNumberMobject {
-    const {
-      direction: directionValue = this.#s.labelDirection,
-      buff: buffValue = this.#s.lineToNumberBuff,
-      labelConstructor: _,
-      ...config
-    } = opts;
+    const { direction: directionValue, buff: buffValue, labelConstructor: _, ...config } = opts;
     const direction = directionValue ?? this.#s.labelDirection;
     const buff = buffValue ?? this.#s.lineToNumberBuff;
     const number = DecimalNumber(x, { fontSize: this.#s.fontSize, ...this.#s.numberConfig, ...config });
@@ -385,7 +379,7 @@ export class NumberLineMobject extends LineMobject {
       labelConstructor?: LabelConstructor | null | undefined;
     } = {},
   ): this {
-    const { excluding: excludingValue = this.#s.numbersToExclude, ...rest } = opts;
+    const { excluding: excludingValue, ...rest } = opts;
     const excluding = excludingValue ?? this.#s.numbersToExclude;
     const numbers = this.numbers;
     numbers.remove(...numbers.submobjects);
@@ -406,10 +400,10 @@ export class NumberLineMobject extends LineMobject {
     } = {},
   ): this {
     const {
-      direction: directionValue = this.#s.labelDirection,
-      buff: buffValue = this.#s.lineToNumberBuff,
-      fontSize: fontSizeValue = this.#s.fontSize,
-      labelConstructor: labelConstructorValue = this.#s.labelConstructor,
+      direction: directionValue,
+      buff: buffValue,
+      fontSize: fontSizeValue,
+      labelConstructor: labelConstructorValue,
     } = opts;
     const direction = directionValue ?? this.#s.labelDirection;
     const buff = buffValue ?? this.#s.lineToNumberBuff;
@@ -531,9 +525,9 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
 /** The interval from 0 to 1 (Manim `UnitInterval`): ticks every 0.1, 10 units long. */
 export function UnitInterval(opts: NumberLineOptions = {}): NumberLineMobject {
   const {
-    unitSize: unitSizeValue = 10,
-    numbersWithElongatedTicks: numbersWithElongatedTicksValue = [0, 1],
-    decimalNumberConfig: decimalNumberConfigValue = { numDecimalPlaces: 1 },
+    unitSize: unitSizeValue,
+    numbersWithElongatedTicks: numbersWithElongatedTicksValue,
+    decimalNumberConfig: decimalNumberConfigValue,
     ...rest
   } = opts;
   const unitSize = unitSizeValue ?? 10;
@@ -746,10 +740,10 @@ export abstract class CoordinateSystem extends Mobject {
     } = {},
   ): Mobject {
     const {
-      lineFunc: lineFuncValue = (a, b, style) => DashedLine(a, b, style),
-      lineConfig: lineConfigValue = {},
-      color: colorValue = ink(),
-      strokeWidth: strokeWidthValue = 2,
+      lineFunc: lineFuncValue,
+      lineConfig: lineConfigValue,
+      color: colorValue,
+      strokeWidth: strokeWidthValue,
     } = opts;
     const lineFunc = lineFuncValue ?? ((a, b, style) => DashedLine(a, b, style));
     const lineConfig = lineConfigValue ?? {};
@@ -785,7 +779,7 @@ export abstract class CoordinateSystem extends Mobject {
       colorscaleAxis?: number | null | undefined;
     } = {},
   ): PlotMobject {
-    const { xRange: r, useVectorized: _, colorscale, colorscaleAxis: colorscaleAxisValue = 1, ...style } = opts;
+    const { xRange: r, useVectorized: _, colorscale, colorscaleAxis: colorscaleAxisValue, ...style } = opts;
     const colorscaleAxis = colorscaleAxisValue ?? 1;
     const t: [number, number, number] = [...this.xRange];
     if (r != null) {
@@ -832,9 +826,7 @@ export abstract class CoordinateSystem extends Mobject {
     func: (x: number, y: number) => number,
     opts: ShapeStyleOptions & { minDepth?: number | null | undefined; maxQuads?: number | null | undefined } = {},
   ): Mobject {
-    const { minDepth: minDepthValue = 5, maxQuads: maxQuadsValue = 1500, ...style } = opts;
-    const minDepth = minDepthValue ?? 5;
-    const maxQuads = maxQuadsValue ?? 1500;
+    const { minDepth, maxQuads, ...style } = opts;
     const [x0, x1] = this.xRange;
     const [y0, y1] = this.yRange;
     const [side, points] = engine().implicitGrid(minDepth, maxQuads, [x0, x1], [y0, y1]);
@@ -852,7 +844,7 @@ export abstract class CoordinateSystem extends Mobject {
     fn: (t: number) => readonly [number, number],
     opts: ShapeStyleOptions & { tRange?: Range | null | undefined; useVectorized?: boolean | null | undefined } = {},
   ): Mobject {
-    const { tRange: tRangeValue = [0, 1, 0.01], useVectorized: _, ...style } = opts;
+    const { tRange: tRangeValue, useVectorized: _, ...style } = opts;
     const tRange = tRangeValue ?? [0, 1, 0.01];
     const point = (t: number): Point => {
       const [x, y] = fn(t);
@@ -865,7 +857,7 @@ export abstract class CoordinateSystem extends Mobject {
     rFunc: (theta: number) => number,
     opts: ShapeStyleOptions & { thetaRange?: Range | null | undefined } = {},
   ): Mobject {
-    const { thetaRange: thetaRangeValue = [0, TAU, 0.01], ...style } = opts;
+    const { thetaRange: thetaRangeValue, ...style } = opts;
     const thetaRange = thetaRangeValue ?? [0, TAU, 0.01];
     const range = fullRange(thetaRange);
     if (thetaRange.length < 3) range[2] = 0.01;
@@ -907,11 +899,11 @@ export abstract class CoordinateSystem extends Mobject {
   ): Mobject {
     const {
       xVal,
-      direction: directionValue = RIGHT,
-      buff: buffValue = MED_SMALL_BUFF,
-      color: colorValue = graph.getStrokeColor(),
-      dot: dotValue = false,
-      dotConfig: dotConfigValue = {},
+      direction: directionValue,
+      buff: buffValue,
+      color: colorValue,
+      dot: dotValue,
+      dotConfig: dotConfigValue,
     } = opts;
     const direction = directionValue ?? RIGHT;
     const buff = buffValue ?? MED_SMALL_BUFF;
@@ -954,26 +946,18 @@ export abstract class CoordinateSystem extends Mobject {
     } = {},
   ): Mobject {
     const {
-      dx: dxValue = 0.1,
-      inputSampleType: inputSampleTypeValue = "left",
-      strokeWidth: strokeWidthValue = 1,
-      strokeColor: strokeColorValue = BLACK,
-      fillOpacity: fillOpacityValue = 1,
-      color: colorValue = [BLUE, GREEN],
-      showSignedArea: showSignedAreaValue = true,
+      dx,
+      inputSampleType,
+      strokeWidth,
+      strokeColor,
+      fillOpacity,
+      color,
+      showSignedArea: showSignedAreaValue,
       boundedGraph,
-      blend: blendValue = false,
-      widthScaleFactor: widthScaleFactorValue = 1.001,
+      blend,
+      widthScaleFactor,
     } = opts;
-    const dx = dxValue ?? 0.1;
-    const inputSampleType = inputSampleTypeValue ?? "left";
-    const strokeWidth = strokeWidthValue ?? 1;
-    const strokeColor = strokeColorValue ?? BLACK;
-    const fillOpacity = fillOpacityValue ?? 1;
-    const color = colorValue ?? [BLUE, GREEN];
     const showSignedArea = showSignedAreaValue ?? true;
-    const blend = blendValue ?? false;
-    const widthScaleFactor = widthScaleFactorValue ?? 1.001;
     const range =
       opts.xRange ??
       (boundedGraph == null
@@ -1000,7 +984,7 @@ export abstract class CoordinateSystem extends Mobject {
       graph: graphPoint,
       invert: showSignedArea && this.p2c(graphPoint)[1] < (ys[i] ?? 0),
     }));
-    const palette = typeof color === "string" ? [color] : [...color];
+    const palette = color == null ? undefined : typeof color === "string" ? [color] : [...color];
     return wrap(engine().riemannRectangles(rects, palette, strokeColor, strokeWidth, fillOpacity, blend));
   }
   /** The area between `graph` and the x axis, or `boundedGraph` (Manim `get_area`). A list of
@@ -1014,7 +998,7 @@ export abstract class CoordinateSystem extends Mobject {
       boundedGraph?: PlotMobject | null | undefined;
     } = {},
   ): Mobject {
-    const { xRange, color: colorValue = [BLUE, GREEN], opacity: opacityValue = 0.3, boundedGraph, ...style } = opts;
+    const { xRange, color: colorValue, opacity: opacityValue, boundedGraph, ...style } = opts;
     const color = colorValue ?? [BLUE, GREEN];
     const opacity = opacityValue ?? 0.3;
     let [a, b] = xRange ?? [graph.tMin, graph.tMax];
@@ -1041,21 +1025,22 @@ export abstract class CoordinateSystem extends Mobject {
     return area.setColor(first).setFill(first, { opacity }).setStroke(first, { opacity });
   }
   /** The angle of the tangent of `graph` at `x`, in coordinates (Manim `angle_of_tangent`). */
-  angleOfTangent(x: number, graph: PlotMobject, dx = 1e-8): number {
+  angleOfTangent(x: number, graph: PlotMobject, dx?: number | null | undefined): number {
+    const step = dx ?? 1e-8;
     const [x0, y0] = this.inputToGraphCoords(x, graph);
-    const [x1, y1] = this.inputToGraphCoords(x + dx, graph);
+    const [x1, y1] = this.inputToGraphCoords(x + step, graph);
     return Math.atan2(y1 - y0, x1 - x0);
   }
   /** The slope of the tangent of `graph` at `x` (Manim `slope_of_tangent`). */
   slopeOfTangent(x: number, graph: PlotMobject, opts: { dx?: number | null | undefined } = {}): number {
-    return Math.tan(this.angleOfTangent(x, graph, opts.dx == null ? undefined : opts.dx));
+    return Math.tan(this.angleOfTangent(x, graph, opts.dx));
   }
   /** The graph of the derivative of `graph` (Manim `plot_derivative_graph`). */
   plotDerivativeGraph(
     graph: PlotMobject,
     opts: ShapeStyleOptions & { xRange?: Range | null | undefined } = {},
   ): PlotMobject {
-    const { color: colorValue = GREEN, ...rest } = opts;
+    const { color: colorValue, ...rest } = opts;
     const color = colorValue ?? GREEN;
     return this.plot((x) => this.slopeOfTangent(x, graph), { color, ...rest });
   }
@@ -1070,9 +1055,7 @@ export abstract class CoordinateSystem extends Mobject {
       xRange?: Range | null | undefined;
     } = {},
   ): PlotMobject {
-    const { yIntercept: yInterceptValue = 0, samples: samplesValue = 50, useVectorized: _, ...rest } = opts;
-    const yIntercept = yInterceptValue ?? 0;
-    const samples = samplesValue ?? 50;
+    const { yIntercept, samples, useVectorized: _, ...rest } = opts;
     const f = graph.underlyingFunction;
     const antiderivative = (x: number): number =>
       engine().plotAntiderivative(
@@ -1101,20 +1084,16 @@ export abstract class CoordinateSystem extends Mobject {
   ): Mobject {
     const {
       dx: dxValue,
-      dxLineColor: dxLineColorValue = PURE_YELLOW,
-      dyLineColor: dyLineColorValue = graph.getStrokeColor(),
+      dxLineColor,
+      dyLineColor: dyLineColorValue,
       dxLabel,
       dyLabel,
-      includeSecantLine: includeSecantLineValue = true,
-      secantLineColor: secantLineColorValue = GREEN,
-      secantLineLength: secantLineLengthValue = 10,
+      includeSecantLine,
+      secantLineColor,
+      secantLineLength,
     } = opts;
     const dx = dxValue ?? (this.xRange[1] - this.xRange[0]) / 10;
-    const dxLineColor = dxLineColorValue ?? PURE_YELLOW;
     const dyLineColor = dyLineColorValue ?? graph.getStrokeColor();
-    const includeSecantLine = includeSecantLineValue ?? true;
-    const secantLineColor = secantLineColorValue ?? GREEN;
-    const secantLineLength = secantLineLengthValue ?? 10;
     const p1 = this.inputToGraphPoint(x, graph);
     const p2 = this.inputToGraphPoint(x + dx, graph);
     const dxMob = dxLabel == null ? undefined : createLabelTex(this.getXAxis(), dxLabel);
@@ -1138,7 +1117,7 @@ export abstract class CoordinateSystem extends Mobject {
       numLines?: number | null | undefined;
     } = {},
   ): Mobject {
-    const { xRange: xRangeValue = this.xRange, numLines: numLinesValue = 20, ...rest } = opts;
+    const { xRange: xRangeValue, numLines: numLinesValue, ...rest } = opts;
     const xRange = xRangeValue ?? this.xRange;
     const numLines = numLinesValue ?? 20;
     const xs = engine().evenlySpaced(xRange[0], xRange[1], numLines);
@@ -1161,10 +1140,10 @@ export abstract class CoordinateSystem extends Mobject {
     const {
       label,
       labelColor,
-      triangleSize: triangleSizeValue = MED_SMALL_BUFF,
-      triangleColor: triangleColorValue = ink(),
-      lineFunc: lineFuncValue = (a, b, s) => Line(a, b, s),
-      lineColor: lineColorValue = PURE_YELLOW,
+      triangleSize: triangleSizeValue,
+      triangleColor: triangleColorValue,
+      lineFunc: lineFuncValue,
+      lineColor: lineColorValue,
     } = opts;
     const triangleSize = triangleSizeValue ?? MED_SMALL_BUFF;
     const triangleColor = triangleColorValue ?? ink();
@@ -1284,10 +1263,10 @@ export class AxesMobject extends CoordinateSystem {
     } = {},
   ): VDictMobject {
     const {
-      lineColor: lineColorValue = PURE_YELLOW,
-      addVertexDots: addVertexDotsValue = true,
-      vertexDotRadius: vertexDotRadiusValue = 0.08,
-      vertexDotStyle: vertexDotStyleValue = {},
+      lineColor: lineColorValue,
+      addVertexDots: addVertexDotsValue,
+      vertexDotRadius: vertexDotRadiusValue,
+      vertexDotStyle: vertexDotStyleValue,
       ...style
     } = opts;
     const lineColor = lineColorValue ?? PURE_YELLOW;
@@ -1429,7 +1408,7 @@ function parallelLines(
   along: NumberLineMobject,
   across: NumberLineMobject,
   freq: number,
-  ratio: number,
+  ratio: number | null | undefined,
 ): [Mobject[], Mobject[]] {
   const line = Line(along.getStart(), along.getEnd());
   const unit = mul(across.getUnitVector(), across.getUnitSize());
@@ -1461,14 +1440,13 @@ function withLines(
 /** Manim's `NumberPlane(opts)`: the frame's grid by default, blue background lines every step. */
 export function NumberPlane(opts: NumberPlaneOptions = {}): NumberPlaneMobject {
   const {
-    backgroundLineStyle: backgroundLineStyleValue = {},
+    backgroundLineStyle: backgroundLineStyleValue,
     fadedLineStyle,
-    fadedLineRatio: fadedLineRatioValue = 1,
-    makeSmoothAfterApplyingFunctions: makeSmoothAfterApplyingFunctionsValue = true,
+    fadedLineRatio,
+    makeSmoothAfterApplyingFunctions: makeSmoothAfterApplyingFunctionsValue,
     ...axesOptions
   } = opts;
   const backgroundLineStyle = backgroundLineStyleValue ?? {};
-  const fadedLineRatio = fadedLineRatioValue ?? 1;
   const makeSmoothAfterApplyingFunctions = makeSmoothAfterApplyingFunctionsValue ?? true;
   const o: AxesOptions = {
     xRange: [-FRAME_WIDTH / 2, FRAME_WIDTH / 2, 1],
@@ -1655,7 +1633,7 @@ export class PolarPlaneMobject extends AxesMobject {
     number: number,
     opts: { fontSize?: number | null | undefined; color?: Color | null | undefined } = {},
   ): Mobject {
-    const { fontSize: fontSizeValue = 24, ...rest } = opts;
+    const { fontSize: fontSizeValue, ...rest } = opts;
     const fontSize = fontSizeValue ?? 24;
     const unit = this.#p.azimuthUnits === "TAU radians" ? "\\tau" : "\\pi";
     const [n, d] = fraction(number * (this.#p.azimuthUnits === "TAU radians" ? 1 : 2), 100);
@@ -1740,23 +1718,23 @@ type PolarSettings = Required<
 /** Manim's `PolarPlane(opts)`: circles every `radiusStep` and `azimuthStep` rays. */
 export function PolarPlane(opts: PolarPlaneOptions = {}): PolarPlaneMobject {
   const {
-    radiusMax: radiusMaxValue = FRAME_HEIGHT / 2,
+    radiusMax: radiusMaxValue,
     size,
-    radiusStep: radiusStepValue = 1,
-    azimuthUnits: azimuthUnitsValue = "PI radians",
-    azimuthCompactFraction: azimuthCompactFractionValue = true,
-    azimuthOffset: azimuthOffsetValue = 0,
-    azimuthDirection: azimuthDirectionValue = "CCW",
-    azimuthLabelBuff: azimuthLabelBuffValue = SMALL_BUFF,
-    azimuthLabelFontSize: azimuthLabelFontSizeValue = 24,
-    radiusConfig: radiusConfigValue = {},
-    backgroundLineStyle: backgroundLineStyleValue = {},
+    radiusStep: radiusStepValue,
+    azimuthUnits: azimuthUnitsValue,
+    azimuthCompactFraction: azimuthCompactFractionValue,
+    azimuthOffset: azimuthOffsetValue,
+    azimuthDirection: azimuthDirectionValue,
+    azimuthLabelBuff: azimuthLabelBuffValue,
+    azimuthLabelFontSize: azimuthLabelFontSizeValue,
+    radiusConfig: radiusConfigValue,
+    backgroundLineStyle: backgroundLineStyleValue,
     fadedLineStyle,
-    fadedLineRatio: fadedLineRatioValue = 1,
-    makeSmoothAfterApplyingFunctions: makeSmoothAfterApplyingFunctionsValue = true,
+    fadedLineRatio,
+    makeSmoothAfterApplyingFunctions: makeSmoothAfterApplyingFunctionsValue,
     ...axesOptions
   } = opts;
-  const radiusMax = radiusMaxValue ?? FRAME_HEIGHT / 2;
+  const maxRadius = radiusMaxValue ?? FRAME_HEIGHT / 2;
   const radiusStep = radiusStepValue ?? 1;
   const azimuthUnits = azimuthUnitsValue ?? "PI radians";
   const azimuthCompactFraction = azimuthCompactFractionValue ?? true;
@@ -1766,9 +1744,7 @@ export function PolarPlane(opts: PolarPlaneOptions = {}): PolarPlaneMobject {
   const azimuthLabelFontSize = azimuthLabelFontSizeValue ?? 24;
   const radiusConfig = radiusConfigValue ?? {};
   const backgroundLineStyle = backgroundLineStyleValue ?? {};
-  const fadedLineRatio = fadedLineRatioValue ?? 1;
   const makeSmoothAfterApplyingFunctions = makeSmoothAfterApplyingFunctionsValue ?? true;
-  const maxRadius = radiusMax ?? FRAME_HEIGHT / 2;
   const steps: Record<string, number> = { "PI radians": 20, "TAU radians": 20, degrees: 36, gradians: 40, null: 1 };
   const azimuthStep = opts.azimuthStep ?? steps[azimuthUnits] ?? 1;
   const o: AxesOptions = {
@@ -1846,12 +1822,7 @@ export class BarChartMobject extends AxesMobject {
       labelConstructor?: LabelConstructor | null | undefined;
     } = {},
   ): Mobject {
-    const {
-      color,
-      fontSize: fontSizeValue = 24,
-      buff: buffValue = MED_SMALL_BUFF,
-      labelConstructor: labelConstructorValue = (t: string) => Tex(t),
-    } = opts;
+    const { color, fontSize: fontSizeValue, buff: buffValue, labelConstructor: labelConstructorValue } = opts;
     const fontSize = fontSizeValue ?? 24;
     const buff = buffValue ?? MED_SMALL_BUFF;
     const labelConstructor = labelConstructorValue ?? ((t: string) => Tex(t));
@@ -1917,10 +1888,10 @@ function addBars(chart: BarChartMobject): void {
 export function BarChart(values: readonly number[], opts: BarChartOptions = {}): BarChartMobject {
   const {
     barNames,
-    barColors: barColorsValue = ["#003f5c", "#58508d", "#bc5090", "#ff6361", "#ffa600"],
-    barWidth: barWidthValue = 0.6,
-    barFillOpacity: barFillOpacityValue = 0.7,
-    barStrokeWidth: barStrokeWidthValue = 3,
+    barColors: barColorsValue,
+    barWidth: barWidthValue,
+    barFillOpacity: barFillOpacityValue,
+    barStrokeWidth: barStrokeWidthValue,
     ...axesOptions
   } = opts;
   const barColors = barColorsValue ?? ["#003f5c", "#58508d", "#bc5090", "#ff6361", "#ffa600"];
@@ -1929,9 +1900,9 @@ export function BarChart(values: readonly number[], opts: BarChartOptions = {}):
   const barStrokeWidth = barStrokeWidthValue ?? 3;
   const layout = engine().barChartLayout(
     Float64Array.from(values),
-    axesOptions.yLength == null ? undefined : axesOptions.yLength,
+    axesOptions.yLength,
     axesOptions.yRange == null ? undefined : Float64Array.from(axesOptions.yRange),
-    axesOptions.xLength == null ? undefined : axesOptions.xLength,
+    axesOptions.xLength,
   );
   const o: AxesOptions = {
     ...axesOptions,
@@ -2063,7 +2034,7 @@ export class SampleSpaceMobject extends Mobject {
     direction: Point,
     opts: { buff?: number | null | undefined; minNumQuads?: number | null | undefined } = {},
   ): Mobject {
-    const { buff: buffValue = SMALL_BUFF } = opts;
+    const { buff: buffValue } = opts;
     const buff = buffValue ?? SMALL_BUFF;
     const braces = VGroup();
     const labelMobs = VGroup();
@@ -2130,13 +2101,13 @@ export function SampleSpace(
   } = {},
 ): SampleSpaceMobject {
   const {
-    height: heightValue = 3,
-    width: widthValue = 3,
-    fillColor: fillColorValue = DARK_GREY,
-    fillOpacity: fillOpacityValue = 1,
-    strokeWidth: strokeWidthValue = 0.5,
-    strokeColor: strokeColorValue = LIGHT_GREY,
-    defaultLabelScaleVal: defaultLabelScaleValValue = 1,
+    height: heightValue,
+    width: widthValue,
+    fillColor: fillColorValue,
+    fillOpacity: fillOpacityValue,
+    strokeWidth: strokeWidthValue,
+    strokeColor: strokeColorValue,
+    defaultLabelScaleVal: defaultLabelScaleValValue,
   } = opts;
   const height = heightValue ?? 3;
   const width = widthValue ?? 3;

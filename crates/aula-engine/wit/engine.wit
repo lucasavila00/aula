@@ -607,21 +607,22 @@ interface engine {
   graph-positions: func(vertices: u32, edges: list<tuple<u32, u32>>, layout: graph-layout, options: layout-options) -> result<list<point>, diagnostic>;
   enum graph-layout { circular, kamada-kawai, partite, random, shell, spectral, spiral, spring, tree }
   /// The options of `graph-positions`; each layout reads only its own. `scale` is the largest
-  /// coordinate; `shells` the vertices of each ring and `rotate` the turn between rings (none:
-  /// pi over the number of rings); `resolution` the distance between the turns of the spiral;
-  /// `up` puts the root of the tree at the bottom, `vertex-spacing` is the space between its
-  /// vertices (none: the tree fills `scale`) and `root` its root; `partitions` are the vertex
-  /// sets of `partite`; `iterations` the steps of `spring`.
+  /// coordinate (default 2); `shells` the vertices of each ring (none: one ring of all vertices)
+  /// and `rotate` the turn between rings (none: pi over the number of rings); `resolution` the
+  /// distance between the turns of the spiral (default 0.35); `up` puts the root of the tree at
+  /// the bottom, `vertex-spacing` is the space between its vertices (none: the tree fills
+  /// `scale`) and `root` its root; `partitions` are the vertex sets of `partite`; `iterations`
+  /// the steps of `spring` (default 50).
   record layout-options {
-    scale: f64,
-    shells: list<list<u32>>,
+    scale: option<f64>,
+    shells: option<list<list<u32>>>,
     rotate: option<f64>,
-    resolution: f64,
+    resolution: option<f64>,
     up: bool,
     vertex-spacing: option<point>,
-    partitions: list<list<u32>>,
+    partitions: option<list<list<u32>>>,
     root: option<u32>,
-    iterations: u32,
+    iterations: option<u32>,
   }
   /// The curves where a function is 0 (marching squares, then the segments joined). `values`
   /// are its values on a grid of `side` × `side` cells over `x` and `y`: the value at column
@@ -878,8 +879,9 @@ interface engine {
   /// curve, and `fallback` the value beyond them.
   color-scale-graph: func(graph: borrow<mobject>, colors: list<color>, pivots: option<list<f64>>, axis-range: tuple<f64, f64>, values: list<f64>, fallback: f64) -> result<_, diagnostic>;
   /// The grid of `implicit-curves`: its `side`, and its sample points in the order
-  /// `values[i * (side + 1) + j]` (column `i`, row `j`).
-  implicit-grid: func(min-depth: f64, max-quads: f64, x: tuple<f64, f64>, y: tuple<f64, f64>) -> tuple<u32, list<point>>;
+  /// `values[i * (side + 1) + j]` (column `i`, row `j`). `min-depth` defaults to 5 and
+  /// `max-quads` to 1500.
+  implicit-grid: func(min-depth: option<f64>, max-quads: option<f64>, x: tuple<f64, f64>, y: tuple<f64, f64>) -> tuple<u32, list<point>>;
   /// The point of `graph` at `x` (Manim `CoordinateSystem.input_to_graph_point`), by bisection
   /// of the path's proportion. `alpha-x` is JS function `f(alpha)` with the x coordinate at
   /// proportion `alpha`; `point-x` is JS function `f(point)` with its x coordinate.
@@ -893,30 +895,36 @@ interface engine {
     rights: list<f64>,
   }
   /// The positions of `arange(start, stop, dx)`, of the sample point of each strip (at left,
-  /// right or centre) and of its right edge (scaled by `width-scale-factor`).
-  riemann-sample-positions: func(range: tuple<f64, f64>, dx: f64, sample-type: input-sample-type, width-scale-factor: f64) -> riemann-samples;
+  /// right or centre) and of its right edge (scaled by `width-scale-factor`). `dx` defaults to
+  /// 0.1, `sample-type` to left and `width-scale-factor` to 1.001.
+  riemann-sample-positions: func(range: tuple<f64, f64>, dx: option<f64>, sample-type: option<input-sample-type>, width-scale-factor: option<f64>) -> riemann-samples;
   /// One rectangle of a Riemann sum: the two points of its base and the point of the graph.
   record riemann-rectangle { left: point, right: point, graph: point, invert: bool }
   /// Rectangles under a graph (Manim `CoordinateSystem.get_riemann_rectangles`), as a group.
-  riemann-rectangles: func(rects: list<riemann-rectangle>, colors: list<color>, stroke-color: color, stroke-width: f64, fill-opacity: f64, blend: bool) -> result<mobject, diagnostic>;
+  /// `colors` defaults to BLUE and GREEN, `stroke-color` to black, `stroke-width` and
+  /// `fill-opacity` to 1, and `blend` to false.
+  riemann-rectangles: func(rects: list<riemann-rectangle>, colors: option<list<color>>, stroke-color: option<color>, stroke-width: option<f64>, fill-opacity: option<f64>, blend: option<bool>) -> result<mobject, diagnostic>;
   /// The antiderivative of JS function `f` through `y-intercept` at 0 (Manim
   /// `CoordinateSystem.plot_antiderivative_graph`), with the trapezoid rule on `samples` points.
-  plot-antiderivative: func(x: f64, y-intercept: f64, samples: u32, f: u32) -> result<f64, diagnostic>;
-  /// The options of `secant-slope-group`.
+  /// `y-intercept` defaults to 0 and `samples` to 50.
+  plot-antiderivative: func(x: f64, y-intercept: option<f64>, samples: option<u32>, f: u32) -> result<f64, diagnostic>;
+  /// The options of `secant-slope-group`. `dx-line-color` defaults to PURE_YELLOW,
+  /// `include-secant-line` to true, `secant-line-color` to GREEN and `secant-line-length` to 10.
   record secant-settings {
-    dx-line-color: color,
+    dx-line-color: option<color>,
     dy-line-color: color,
-    include-secant-line: bool,
-    secant-line-color: color,
-    secant-line-length: f64,
+    include-secant-line: option<bool>,
+    secant-line-color: option<color>,
+    secant-line-length: option<f64>,
   }
   /// The lines and labels of a secant (Manim `CoordinateSystem.get_secant_slope_group`).
   secant-slope-group: func(p1: point, p2: point, dx: f64, dx-label: option<borrow<mobject>>, dy-label: option<borrow<mobject>>, settings: secant-settings) -> result<mobject, diagnostic>;
   /// `count` points from `start` to `stop`, evenly spaced (Manim's `np.linspace`).
   evenly-spaced: func(start: f64, stop: f64, count: f64) -> list<f64>;
   /// The shifts of the lines of a plane parallel to an axis, and whether each is a bright line
-  /// (Manim `_get_lines_parallel_to_axis`). `unit` is one unit of the across axis.
-  parallel-line-shifts: func(x-range: tuple<f64, f64>, freq: f64, ratio: f64, unit: point) -> list<tuple<point, bool>>;
+  /// (Manim `_get_lines_parallel_to_axis`). `unit` is one unit of the across axis; `ratio`
+  /// defaults to 1.
+  parallel-line-shifts: func(x-range: tuple<f64, f64>, freq: f64, ratio: option<f64>, unit: point) -> list<tuple<point, bool>>;
   /// The fraction nearest to `x` with a denominator up to `max` (Python's
   /// `limit_denominator`).
   fraction: func(x: f64, max: u32) -> tuple<f64, f64>;
@@ -932,13 +940,13 @@ interface engine {
     stroke-width: option<f64>,
     stroke-opacity: option<f64>,
   }
-  /// The options of `polar-plane`.
+  /// The options of `polar-plane`; `faded-line-ratio` defaults to 1.
   record polar-plane-settings {
     radius-max: f64,
     radius-step: f64,
     azimuth-step: f64,
     azimuth-offset: f64,
-    faded-line-ratio: f64,
+    faded-line-ratio: option<f64>,
     unit-size: f64,
     x-axis-end: point,
     background-line-style: graph-line-style,
@@ -966,28 +974,29 @@ interface engine {
     stroke-opacity: option<f64>,
   }
   /// The options of the grid of a table (Manim's `arrange_in_grid` keyword arguments).
+  /// `cell-alignment` defaults to the origin.
   record table-grid-options {
-    cell-alignment: point,
+    cell-alignment: option<point>,
     row-alignments: option<string>,
     col-alignments: option<string>,
     row-heights: option<list<option<f64>>>,
     col-widths: option<list<option<f64>>>,
-    h-buff: f64,
-    v-buff: f64,
   }
   /// Manim's `Table`: arranges the entries in a grid with lines between the rows and the columns
   /// and returns the table's group, its elements, its entries without labels, its horizontal
-  /// lines and its vertical lines.
-  table: func(mob-table: list<borrow<mobject>>, row-lengths: list<u32>, original-row-lengths: list<u32>, without-labels: list<borrow<mobject>>, h-buff: f64, v-buff: f64, grid: table-grid-options, include-outer-lines: bool, include-inner-lines: bool, line-style: shape-style-options) -> result<tuple<mobject, mobject, mobject, mobject, mobject>, diagnostic>;
+  /// lines and its vertical lines, and its horizontal and vertical buffs. `h-buff` defaults to
+  /// 1.3, `v-buff` to 0.8, `include-outer-lines` to false and `include-inner-lines` to true.
+  table: func(mob-table: list<borrow<mobject>>, row-lengths: list<u32>, original-row-lengths: list<u32>, without-labels: list<borrow<mobject>>, h-buff: option<f64>, v-buff: option<f64>, grid: table-grid-options, include-outer-lines: option<bool>, include-inner-lines: option<bool>, line-style: shape-style-options) -> result<tuple<mobject, mobject, mobject, mobject, mobject, f64, f64>, diagnostic>;
   /// The four corners of the cell at `pos` (`[row, column]`, from 1), with half of the table's
   /// buffs around the entries (Manim `Table.get_cell`).
   table-cell: func(cells: list<borrow<mobject>>, row-lengths: list<u32>, pos: tuple<f64, f64>, h-buff: f64, v-buff: f64) -> result<list<point>, diagnostic>;
   /// Places the entries of a matrix in a grid and returns them as a group, their height and the
-  /// number of rows of the brackets' LaTeX (Manim `Matrix`).
-  matrix-arrange: func(entries: list<borrow<mobject>>, row-lengths: list<u32>, h-buff: f64, v-buff: f64, alignment: point) -> result<tuple<mobject, f64, u32>, diagnostic>;
+  /// number of rows of the brackets' LaTeX (Manim `Matrix`). `h-buff` defaults to 1.3,
+  /// `v-buff` to 0.8 and `alignment` to DR.
+  matrix-arrange: func(entries: list<borrow<mobject>>, row-lengths: list<u32>, h-buff: option<f64>, v-buff: option<f64>, alignment: option<point>) -> result<tuple<mobject, f64, u32>, diagnostic>;
   /// Places the brackets of a matrix around its entries and returns the matrix's group (Manim
-  /// `Matrix`).
-  matrix-brackets: func(elements: borrow<mobject>, left: borrow<mobject>, right: borrow<mobject>, brackets: borrow<mobject>, height: f64, stretch: bool, bracket-v-buff: f64, bracket-h-buff: f64) -> mobject;
+  /// `Matrix`). `stretch` defaults to true and both buffs to MED_SMALL_BUFF (0.25).
+  matrix-brackets: func(elements: borrow<mobject>, left: borrow<mobject>, right: borrow<mobject>, brackets: borrow<mobject>, height: f64, stretch: option<bool>, bracket-v-buff: option<f64>, bracket-h-buff: option<f64>) -> mobject;
   /// Rebuilt by JS function `make` on every frame (and once now).
   always-redraw: func(make: u32) -> result<mobject, diagnostic>;
   /// The Mobject that a `call-redraw` made.
@@ -1124,8 +1133,9 @@ interface engine {
   /// mixed as `interpolateColor` (Manim `VectorField.pos_to_color`).
   vector-field-color: func(value: f64, min: f64, max: f64, colors: list<color>) -> result<color, diagnostic>;
   /// The colours of `values` for `getVectorizedRgbaGradientFunction`: each value scaled from
-  /// `start`..`end` to the gradient of `colors`, as `[r, g, b, opacity]` from 0 to 1.
-  vectorized-rgba-gradient: func(values: list<f64>, start: f64, end: f64, colors: list<color>, opacity: f64) -> result<list<tuple<f64, f64, f64, f64>>, diagnostic>;
+  /// `start`..`end` to the gradient of `colors`, as `[r, g, b, opacity]` from 0 to 1. `opacity`
+  /// defaults to 1.
+  vectorized-rgba-gradient: func(values: list<f64>, start: f64, end: f64, colors: list<color>, opacity: option<f64>) -> result<list<tuple<f64, f64, f64, f64>>, diagnostic>;
   /// The lag ratio of `StreamLines.create`: `lag-ratio`, or `time / 2 / max(1, count)`.
   stream-lines-lag: func(lag-ratio: option<f64>, time: f64, count: f64) -> f64;
   /// The order in which `StreamLines.create` draws `count` lines: the indices shuffled from
@@ -1154,8 +1164,10 @@ interface engine {
   /// that its agent moved.
   record stream-line { anchors: list<point>, middle: point, duration: f64 }
   /// The lines of `StreamLines`: agents start near each grid point of `x-range` × `y-range`
-  /// and move with JS function `field-func` for `virtual-time`, in steps of `dt`.
-  stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: f64, dt: f64, virtual-time: f64, max-anchors-per-line: f64, padding: f64) -> result<list<stream-line>, diagnostic>;
+  /// and move with JS function `field-func` for `virtual-time`, in steps of `dt`. `n-repeats`
+  /// defaults to 1, `dt` to 0.05, `virtual-time` to 3, `max-anchors-per-line` to 100 and
+  /// `padding` to 3. The second value is the resolved virtual time.
+  stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: option<f64>, dt: option<f64>, virtual-time: option<f64>, max-anchors-per-line: option<f64>, padding: option<f64>) -> result<tuple<list<stream-line>, f64>, diagnostic>;
 
   // constants
   record engine-constants {
