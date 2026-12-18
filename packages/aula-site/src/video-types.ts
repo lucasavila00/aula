@@ -146,6 +146,10 @@ export interface BuildState {
    * soon as the project is read. The article of the app shows them (#1283): it
    * waits for this, as the player waits for its timeline. */
   paragraphs: string[][];
+  /** The text of the video as Markdown (`videoMarkdown` of the engine), from the same chapter
+   * texts as `paragraphs`: the article view shows it (`#markdown`). Empty before the project is
+   * read. */
+  markdown: string;
   /** Each drawn chapter, by index; undefined before it is drawn. */
   chapters: (BuiltChapter | undefined | null)[];
   /** Each chapter that is not drawn (or drawn with the voice before a change), by index: `done` of

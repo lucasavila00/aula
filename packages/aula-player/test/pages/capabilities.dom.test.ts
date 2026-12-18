@@ -43,7 +43,7 @@ function loadedPage() {
       LOADED.titles.map((title, at) => ({ title, start: at })),
       LOADED.titles.length,
     );
-    bag.page.paragraphs(LOADED.paragraphs);
+    bag.page.article(LOADED.paragraphs, "");
   });
   return bag;
 }

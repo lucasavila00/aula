@@ -14,7 +14,7 @@ import { createStore, type Store } from "@tanstack/store";
 
 import { flushSync } from "react-dom";
 
-import { type CaptionBlock, type Either, Lazy, type SitePaths } from "aula-engine";
+import { type CaptionBlock, type Either, Lazy } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -812,7 +812,7 @@ export class Page implements View {
     this.moment = null;
     this.paintReady(null);
     this.paintTip();
-    this.publish({ chapters: [], duration: 0, error: null, paragraphs: [] });
+    this.publish({ chapters: [], duration: 0, error: null, paragraphs: [], markdown: "" });
     this.shownParagraphs = [];
   }
 
@@ -852,11 +852,12 @@ export class Page implements View {
     this.publish({ transcript: chapters, current: { chapter: this.current, block: -1, word: -1 } });
   }
 
-  /** The text of each paragraph of each chapter (#1283): the article of the chosen video reads
-   * it from the side state, as the transcript panel reads `transcript`. The same paragraphs
-   * again publish nothing. */
-  paragraphs(paragraphs: readonly string[][]): void {
+  /** The text of each paragraph of each chapter (#1283) and the text of the video as Markdown:
+   * the article of the chosen video reads them from the side state, as the transcript panel reads
+   * `transcript`. The same text again publishes nothing. */
+  article(paragraphs: readonly string[][], markdown: string): void {
     const same =
+      markdown === this.side.state.markdown &&
       paragraphs.length === this.shownParagraphs.length &&
       paragraphs.every(
         (chapter, i) =>
@@ -865,7 +866,7 @@ export class Page implements View {
       );
     if (same) return;
     this.shownParagraphs = paragraphs;
-    this.publish({ paragraphs });
+    this.publish({ paragraphs, markdown });
   }
 
   /** Marks the caption block `at` (the block that the captions show) as the current one, and its
@@ -883,12 +884,6 @@ export class Page implements View {
   /** Shows the title of the site: the name of the series, in the header of the playlist box. */
   siteTitle(title: string): void {
     this.publish({ site: title });
-  }
-
-  /** Keeps the paths of the site (`SiteList.paths`): the side column links to the Markdown file
-   * of a video there. */
-  sitePaths(paths: SitePaths): void {
-    this.publish({ paths });
   }
 
   /** Keeps the engine's catalog (`SiteList.catalog`): the names and the groups of the voices. */

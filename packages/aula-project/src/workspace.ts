@@ -84,7 +84,7 @@ export interface LocalVideo {
   page: Engine.Theme["page"];
   /** The background of the picture of the theme of the video: the colour of the player box. */
   background: Engine.Theme["picture"]["background"];
-  /** The text of the notice of the video (`theme.picture.notice`), for `index.md` and `llms.txt`:
+  /** The text of the notice of the video (`theme.picture.notice`), for the Markdown of the article and `llms.txt`:
    * null or undefined for none. */
   notice: string | null | undefined;
   /** Chapter count, the title card included. */

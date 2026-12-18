@@ -12,7 +12,7 @@
 // has more videos than fit: then a round arrow on its edge moves it. A phone has no arrow: the
 // row moves with the finger.
 
-import { Link, useMatches, useRouter } from "@tanstack/react-router";
+import { Link, useMatches } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
@@ -35,13 +35,6 @@ import type { ViewData } from "./router.tsx";
 /** A plural string of the list with its count: "3 videos". */
 function counted(strings: UiStrings, forms: UiStrings["library"]["videosCount"], count: number): string {
   return fill(plural(forms, count, strings.language), { count });
-}
-
-/** The site root as the router has it (its base path, with a `/` at the end): a URL of a file of
- * the site from it resolves from every route, under every base path. */
-export function useSiteRoot(): string {
-  const basepath = useRouter().basepath;
-  return basepath.endsWith("/") ? basepath : `${basepath}/`;
 }
 
 /** The page of the list at the URL (the landing page or the page of a series) with the list of

@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { type CaptionBlock, captionAt, type Either } from "aula-engine";
-import { library, series as seriesOf, seriesListing, sitePathsOf, video } from "./fixtures/listing.ts";
+import { library, series as seriesOf, seriesListing, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { WaitReason } from "../src/playback.ts";
 import type { Clip, Moment, Transcribed } from "../src/player.ts";
@@ -935,7 +935,6 @@ test("the view switch: under the title, above the tabs, a link for each view of 
       video("intro", "Intro", ["video", "article"]),
       video("rates", "Rates", ["video"]),
     ]);
-    page.sitePaths(sitePathsOf(listing));
     page.videos(listing);
   });
   shown(() => {
@@ -949,14 +948,17 @@ test("the view switch: under the title, above the tabs, a link for each view of 
   ]);
   expect(document.querySelector('nav[aria-label="Views"]')?.previousElementSibling).toBe(query(".video-title"));
   // Each href resolved against the URL of this page (the player of intro): the MD segment
-  // points at the Markdown file of the video, whatever the route of the page.
+  // points at the Markdown of the article (`#markdown`), whatever the route of the page.
   const at = "https://host.example/site/intro/";
   expect(
-    views().map((view) => ({ ...view, href: view.href == null ? null : new URL(view.href, at).pathname })),
+    views().map((view) => {
+      const url = view.href == null ? null : new URL(view.href, at);
+      return { ...view, href: url == null ? null : `${url.pathname}${url.hash}` };
+    }),
   ).toEqual([
     { name: "Video", href: "/site/intro/", current: "page" },
     { name: "Article", href: "/site/intro/article/", current: null },
-    { name: "MD", href: "/site/intro/index.md", current: null },
+    { name: "MD", href: "/site/intro/article/#markdown", current: null },
   ]);
   // A video whose theme turns the article off has no switch, and so no MD segment.
   shown(() => {

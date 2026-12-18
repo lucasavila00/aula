@@ -519,19 +519,15 @@ describe("aula web in fixtures", () => {
     expect(results).toEqual(Object.fromEntries(paths.map((file) => [file, "same"])));
   });
 
-  // The Markdown of a video (#1263) and `llms.txt`: the same bytes as `aula site` writes (the
-  // test above compares each file), served as Markdown and plain text.
-  test("the Markdown of a video and llms.txt are served as Markdown and plain text (#1263)", async () => {
+  // `llms.txt`: the same bytes as `aula site` writes (the test above compares each file), served
+  // as plain text. A video has no Markdown file (#1941): the article view makes its Markdown.
+  test("llms.txt is served as plain text and links the article page; no Markdown file is served", async () => {
     await using run = await videoRun(await nodeEngine());
-    const markdown = await fetch(`${url}/start-here/index.md`);
-    expect(markdown.status).toBe(200);
-    expect(markdown.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
-    expect(await markdown.text()).toBe("# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n");
     const list = await fetch(`${url}/llms.txt`);
     expect(list.status).toBe(200);
     expect(list.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-    expect(await list.text()).toContain("- [Start Here](start-here/index.md)\n");
-    expect((await fetch(`${url}/next-steps/index.md`)).status).toBe(404);
+    expect(await list.text()).toContain("- [Start Here](start-here/article/)\n");
+    expect((await fetch(`${url}/start-here/index.md`)).status).toBe(404);
   });
 
   test("the site list is JSON with the site; each file of the manifest of a bundle is served, and no other file of the folder", async () => {

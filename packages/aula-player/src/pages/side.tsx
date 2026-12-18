@@ -38,7 +38,7 @@ import { clock } from "../timeline.ts";
 import { diagnosticText } from "../build/protocol.ts";
 import { isTabKey, type ListPanel, TABS } from "../ui/state.ts";
 import { useReveal } from "./dom-effects.ts";
-import { AllVideos, useSiteRoot } from "./library.tsx";
+import { AllVideos } from "./library.tsx";
 import type { ViewData } from "./router.tsx";
 
 /** The view of the URL, its video and its data: the route that matches last has them (router.tsx). */
@@ -178,18 +178,10 @@ const SEGMENT =
   "flex min-h-control items-center justify-center border-page-line text-switch font-bold text-page-fg no-underline not-first:border-l focus-visible:-outline-offset-2 hover:not-aria-[current]:bg-page-hover aria-[current=page]:bg-accent aria-[current=page]:text-page-bg";
 
 /** The view switch of `video` (#1260): a link for each of its views, then the MD segment (#1263),
- * a plain link to its Markdown file (when the site's paths have one), which is not a view. None
- * for a video with one view. The link of the open view is the router's active link. */
-function ViewSwitch({ shell, video }: { shell: Pick<Shell, "side" | "strings">; video: Video }) {
-  // The site root, captured when the router was made (router.tsx): the MD href is from it (the
-  // site list's `paths`), as the links of the views are, so it resolves from every route, under
-  // every base path, and against a page's `<base>` or none (the root page has none; after a move
-  // in the app, a page with none has the URL of its route as its base).
-  const root = useSiteRoot();
-  const markdown = useSelector(
-    shell.side,
-    (side) => side.paths?.videos.find((paths) => paths.id === video.id)?.markdown?.href,
-  );
+ * a link to the Markdown of its article (`#markdown` of the article, made in the browser), current
+ * when the article shows it. None for a video with one view. The link of the open view is the
+ * router's active link. */
+function ViewSwitch({ shell, video }: { shell: Pick<Shell, "strings">; video: Video }) {
   if (video.views.length < 2) return null;
   return (
     <nav
@@ -207,11 +199,17 @@ function ViewSwitch({ shell, video }: { shell: Pick<Shell, "side" | "strings">; 
           {viewLabel(name, shell.strings.views[name])}
         </Link>
       ))}
-      {markdown == null ? null : (
-        <a className={`markdown ${SEGMENT} w-12 flex-none`} href={`${root}${markdown}`}>
+      {video.views.includes("article") ? (
+        <Link
+          to={routeOf("article")}
+          params={{ video: video.id }}
+          hash="markdown"
+          activeOptions={SECTION}
+          className={`markdown ${SEGMENT} w-12 flex-none`}
+        >
           MD
-        </a>
-      )}
+        </Link>
+      ) : null}
     </nav>
   );
 }

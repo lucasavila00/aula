@@ -107,6 +107,7 @@ import {
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
+  videoMarkdown,
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import { catalogVoice, type NarrationLanguage, type ResolvedMusic, type Track } from "@beff/aula";
@@ -335,6 +336,8 @@ class Build {
   /** The text of each paragraph of each chapter, by index, the title card first with none
    * (`BuildState.paragraphs`, #1283). */
   paragraphs: string[][] = [];
+  /** The text of the video as Markdown (`BuildState.markdown`): empty before its first load. */
+  markdown = "";
   /** The timeline of each chapter that was drawn, kept across drawing drops: the video timeline
    * reads it in place of the estimate. */
   timelines: (DrawnTimeline | undefined | null)[] = [];
@@ -843,6 +846,7 @@ class Build {
       theme: this.theme,
       warnings: this.warnings.flat(),
       paragraphs: this.paragraphs,
+      markdown: this.markdown,
       chapters: this.drawings.map((drawing) => drawing?.chapter),
       speeches: this.script.map((cues, index) => {
         const drawing = this.drawings[index];
@@ -1101,12 +1105,14 @@ export function videoBuild(
     build.script = script;
     build.estimates = script.map((cues) => estimateNarration(capabilities, cues, project.language));
     build.timed = null;
-    // The paragraphs of the article (#1283), from the same chapter texts as the script, with the
-    // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
-    // same chapters); a Left here has none to show.
+    // The paragraphs of the article (#1283) and its Markdown, from the same chapter texts as the
+    // script. A script that loaded has its texts (the script reads the same chapters); a Left
+    // here has none to show.
     const texts = await textsOf(project);
     build.paragraphs =
       texts._tag === "Right" ? [[], ...texts.right.map((chapter) => engine.engine.paragraphTexts(chapter))] : [];
+    build.markdown =
+      texts._tag === "Right" ? videoMarkdown(capabilities, project.title, texts.right, project.notice) : "";
     if (build.drawings.length !== script.length) {
       build.free();
       build.drawings = Array.from({ length: script.length }, () => undefined);

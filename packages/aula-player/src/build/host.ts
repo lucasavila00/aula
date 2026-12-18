@@ -241,6 +241,7 @@ export function buildHost(
       theme: state.theme,
       speeches: state.speeches,
       paragraphs: state.paragraphs,
+      markdown: state.markdown,
     });
     posting = posting.then(() => {
       post({ kind: "state", watch, state: texts(), count: chapters.length, chapters: changed }, transfer);

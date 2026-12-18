@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Listing, Video } from "aula-site";
-import { seriesListing, sitePathsOf, video } from "../fixtures/listing.ts";
+import { seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.tsx";
 import type { Moment } from "../../src/player.ts";
@@ -22,6 +22,9 @@ const LOADED: LoadedText = {
   paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
 };
 
+/** The text of intro as Markdown, as the build makes it. */
+const MARKDOWN = "# Intro\n\n## 1. A dot appears\n\nA dot appears.\n\nIt moves.\n\n## 2. Two dots\n\nTwo dots.\n";
+
 const VIDEOS: Video[] = [
   video("intro", "Intro", ["video", "article"]),
   video("rates", "Rates", ["video"], { chapters: 1 }),
@@ -39,14 +42,13 @@ async function article(): Promise<TestPage> {
   const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en");
   shown(() => {
     page.page.siteTitle("Course");
-    page.page.sitePaths(sitePathsOf(COURSE));
     page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
       LOADED.titles.map((title, at) => ({ title, start: at })),
       LOADED.titles.length,
     );
-    page.page.paragraphs(LOADED.paragraphs);
+    page.page.article(LOADED.paragraphs, MARKDOWN);
   });
   return page;
 }
@@ -62,7 +64,10 @@ const links = (selector: string): (string | null | undefined)[][] =>
 /** `rows` (from `links`) with each href resolved against `at`, the URL of the page: a link is
  * right when the URL it lands on is, from whatever route the page shows. */
 const resolvedLinks = (rows: (string | null | undefined)[][], at: string): (string | null | undefined)[][] =>
-  rows.map((row) => [row[0], row[1] == null ? null : new URL(row[1], at).pathname, row[2]]);
+  rows.map((row) => {
+    const url = row[1] == null ? null : new URL(row[1], at);
+    return [row[0], url == null ? null : `${url.pathname}${url.hash}`, row[2]];
+  });
 
 /** The first class of each child of the side column, in their order. */
 const sideOrder = (): string[] =>
@@ -170,19 +175,18 @@ test("the side column order (#1393): the link All videos, the playlist box, then
   expect(sideOrder()).toEqual(parts);
 });
 
-test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page (the MD one to its file)", async () => {
+test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page (the MD one to the Markdown of the article)", async () => {
   open = await openPage("", { intro: LOADED }, undefined, [], "en");
   const { router } = open;
   shown(() => {
     open?.page.siteTitle("Course");
-    open?.page.sitePaths(sitePathsOf(ROOT_VIDEO));
     open?.page.videos(ROOT_VIDEO);
     open?.page.pick("intro");
     open?.page.chapters(
       LOADED.titles.map((title, at) => ({ title, start: at })),
       LOADED.titles.length,
     );
-    open?.page.paragraphs(LOADED.paragraphs);
+    open?.page.article(LOADED.paragraphs, MARKDOWN);
   });
   // A click on the Article segment; it resolves when React shows the new place.
   const segment = document.querySelector<HTMLElement>('nav[aria-label="Views"] a[href="/site/intro/article/"]');
@@ -201,7 +205,7 @@ test("opened at the root with no `<base>`, a move to the article in the app keep
   expect(resolvedLinks(links('.title-block nav[aria-label="Views"] a'), at)).toEqual([
     ["Video", "/site/intro/", null],
     ["Article", "/site/intro/article/", "page"],
-    ["MD", "/site/intro/index.md", null],
+    ["MD", "/site/intro/article/#markdown", null],
   ]);
 });
 
