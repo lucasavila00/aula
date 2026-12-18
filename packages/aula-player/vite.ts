@@ -176,6 +176,30 @@ function buildFolder(): Plugin {
   };
 }
 
+/** The packages that the player provides to the code of a video bundle, by the name of their
+ * entry chunk (`assets/<id>/<name>.js`). */
+const PROVIDED_CHUNKS: Readonly<Record<string, string>> = { "@beff/aula": "aula", "@beff/aula-method": "aula-method" };
+
+/** Writes `assets/<id>/provided.json`: for each package that the player provides, the file of its
+ * entry chunk in the build's folder and the names that it exports. `aula site` writes a module of
+ * each video bundle from it, and the build worker puts each module on `globalThis` from it. */
+function providedModules(): Plugin {
+  return {
+    name: "aula-provided-modules",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const chunks = Object.values(bundle).flatMap((file) => (file.type === "chunk" && file.isEntry ? [file] : []));
+      const provided = Object.fromEntries(
+        Object.entries(PROVIDED_CHUNKS).map(([name, chunk]) => {
+          const found = chunks.find((one) => one.name === chunk) ?? this.error(`no entry chunk ${chunk}`);
+          return [name, { file: found.fileName.slice(found.fileName.lastIndexOf("/") + 1), exports: found.exports }];
+        }),
+      );
+      this.emitFile({ type: "asset", fileName: `assets/${FOLDER}/provided.json`, source: JSON.stringify(provided) });
+    },
+  };
+}
+
 /** The notices of the third-party code and data in the wasm and data files that the page copies
  * (#1603), next to `third-party-licenses.md` (the packages that the build inlines), in
  * `third-party-licenses/`: the engine component (Skia PathOps, eSpeak NG and its data, the fonts),
@@ -250,6 +274,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       polyfills(),
       isolationWorker(),
       phononSimdOnly(),
+      providedModules(),
       buildFolder(),
       thirdPartyNotices(),
     ],

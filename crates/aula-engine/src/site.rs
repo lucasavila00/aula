@@ -255,6 +255,7 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
                 })
                 .collect(),
             lazy: code.lazy.into_iter().map(|one| (one.module, one.imports)).collect(),
+            provided: code.provided.into_iter().map(|one| (one.name, one.exports)).collect(),
         }),
         bundled,
         local_assets: options.local_assets,
@@ -280,7 +281,7 @@ fn content(content: aula_site::SiteContent) -> SiteContent {
         aula_site::SiteContent::Hosted(file) => SiteContent::Hosted(hosted(file)),
         aula_site::SiteContent::Bundle(file) => SiteContent::Bundle(match file {
             aula_site::BundleFile::Code(code) => {
-                BundleFile::Code(CodeFile { path: code.path, assets: code.assets })
+                BundleFile::Code(CodeFile { path: code.path, links: code.links })
             }
             aula_site::BundleFile::SourceMap(path) => BundleFile::SourceMap(path),
             aula_site::BundleFile::Markdown(id) => BundleFile::Markdown(id),

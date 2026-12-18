@@ -326,7 +326,9 @@ test(
     expect(manifest.entry).toMatch(/^code\//);
     const entry = await fs.readFile(path.join(out, "start-here", manifest.entry), "utf8");
     expect(entry).not.toContain(PROVIDED_IMPORTS["@beff/aula"]);
-    expect(entry).toMatch(/from "(\.\.\/)+assets\/[^/]+\/aula\.js"/);
+    // It imports @beff/aula from a module of its own bundle, never from a path of the site.
+    expect(entry).toContain('from "./aula-provide-beff-aula.js"');
+    expect(entry).not.toContain("assets/");
     const map = await fs.readFile(path.join(out, "start-here", `${manifest.entry}.map`), "utf8");
     expect(map).toContain('"tree:01-start-here/index.ts"');
     // A chapter is a lazy part: a file of its own, not in the entry file. The bundle of a video
@@ -1396,7 +1398,7 @@ test("each file of the built page, and each kind of media file, has a content ty
         },
       ],
     },
-    code: { entry: "a.js", files: [{ path: "a.js", imports: [], inputs: media }], lazy: [] },
+    code: { entry: "a.js", files: [{ path: "a.js", imports: [], inputs: media }], lazy: [], provided: [] },
     aula: "0.34.0",
     localAssets: false,
   });

@@ -35,14 +35,15 @@ pub struct CopyFile {
     pub file: String,
 }
 
-/// A file of the code of the root's bundle: its path in the bundle, and the folder of the page's
-/// build from its folder in the site, where it imports the packages that the page provides.
+/// A file of the code of the root's bundle: its path in the bundle, and the module of each
+/// package that the player provides, for `link_bundle`: a file of the same video bundle, so the
+/// bundle has the same bytes in every place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CodeFile {
     /// The path of the file in the bundle.
     pub path: String,
-    /// `../` for each folder, then `assets/<build>/`.
-    pub assets: String,
+    /// The name of each provided package, and the path of its module from the file.
+    pub links: Vec<(String, String)>,
 }
 
 /// The manifest of a video bundle (`aula-bundle.json`) before the shell reads the bytes of its
@@ -213,6 +214,8 @@ pub struct SiteCode {
     pub files: Vec<CodeOutput>,
     /// Each module of the root and the modules that it imports with `import()`.
     pub lazy: Vec<(String, Vec<String>)>,
+    /// Each package that the player provides, and the names that it exports.
+    pub provided: Vec<(String, Vec<String>)>,
 }
 
 /// What a site is made with besides its videos and its page.
@@ -271,6 +274,7 @@ const CONTENT_TYPES: &[(&str, &str)] = &[
     ("js", "text/javascript"),
     ("css", "text/css"),
     ("json", "application/json"),
+    ("map", "application/json"),
     ("md", "text/markdown; charset=utf-8"),
     ("txt", "text/plain; charset=utf-8"),
     ("wasm", "application/wasm"),
@@ -650,7 +654,7 @@ pub fn site_files(
             ));
         }
         if let Some(code) = &options.code {
-            files.extend(video_bundle(video, listing, code, &build, options)?);
+            files.extend(video_bundle(video, listing, code, options)?);
         }
     }
     if videos.iter().any(|video| video.video.markdown) {
@@ -713,7 +717,6 @@ fn video_bundle(
     video: &PageVideo,
     listing: &SiteListing,
     code: &SiteCode,
-    build: &str,
     options: &SiteFilesOptions,
 ) -> Result<Vec<SiteFile>, Diagnostic> {
     let id = &video.video.id;
@@ -731,13 +734,26 @@ fn video_bundle(
     media.sort_unstable();
     media.dedup();
     let mut files: Vec<SiteFile> = Vec::new();
+    for (package, exports) in &code.provided {
+        files.push(file(
+            format!("{folder}{CODE}{}", provided_file(package)),
+            SiteContent::Text(provided_module(package, exports)),
+        ));
+    }
     for one in &outputs {
         let path = &one.path;
-        let depth = 2 + path.matches('/').count();
-        let assets = format!("{}assets/{build}/", "../".repeat(depth));
+        let up = match path.matches('/').count() {
+            0 => "./".to_owned(),
+            depth => "../".repeat(depth),
+        };
+        let links = code
+            .provided
+            .iter()
+            .map(|(package, _)| (package.clone(), format!("{up}{}", provided_file(package))))
+            .collect();
         files.push(file(
             format!("{folder}{CODE}{path}"),
-            SiteContent::Bundle(BundleFile::Code(CodeFile { path: path.clone(), assets })),
+            SiteContent::Bundle(BundleFile::Code(CodeFile { path: path.clone(), links })),
         ));
         files.push(file(
             format!("{folder}{CODE}{path}.map"),
@@ -862,6 +878,40 @@ pub fn read_bundle(id: &str, manifest: &str, aula: &str) -> Result<BundleRead, D
 /// The scheme of the name by which the code of a bundle imports a package that the player
 /// provides: `aula-provide:@beff/aula`.
 const PROVIDE: &str = "aula-provide:";
+
+/// The file of a video bundle, in `code/`, that gives the package `package` of the player:
+/// `aula-provide-beff-aula.js` for `@beff/aula`.
+fn provided_file(package: &str) -> String {
+    format!("aula-provide-{}.js", package.replace('@', "").replace('/', "-"))
+}
+
+/// The module that gives the package `package` of the player to the code of a video bundle: it
+/// reads the module that the page put at `globalThis[Symbol.for("aula-provide:<package>")]` and
+/// exports each name of `exports`. A worker resolves no bare name and reads no import map, so
+/// the code imports this file of its own bundle, and the bundle has the same bytes in every place.
+fn provided_module(package: &str, exports: &[String]) -> String {
+    let key = json_string(&format!("{PROVIDE}{package}"));
+    let mut names: Vec<&str> = exports.iter().map(String::as_str).collect();
+    names.sort_unstable();
+    names.dedup();
+    let (default, names): (Vec<&str>, Vec<&str>) =
+        names.into_iter().partition(|name| *name == "default");
+    let mut out = format!(
+        "// The package {package}, from the page that plays this bundle.\n\
+         const provided = globalThis[Symbol.for({key})];\n\
+         if (provided == null) throw new Error({});\n",
+        json_string(&format!(
+            "the page provides no {package}: the player of aula loads this bundle"
+        ))
+    );
+    if !names.is_empty() {
+        out.push_str(&format!("export const {{ {} }} = provided;\n", names.join(", ")));
+    }
+    if !default.is_empty() {
+        out.push_str("export default provided.default;\n");
+    }
+    out
+}
 
 /// `code`, a file of the code of a bundle, with each package that the player provides linked to
 /// its module: `player` gives the name of each package and the URL of its module. A package that
@@ -1437,6 +1487,7 @@ mod tests {
                     output("next/one-4.js", Some("next/one.ts"), &[], &["next/one.ts"]),
                 ],
                 lazy: vec![],
+                provided: vec![("@beff/aula".into(), vec!["m".into(), "say".into()])],
             }),
             bundled: Some(vec!["phonon/maeve".into()]),
             local_assets: true,
@@ -1465,7 +1516,9 @@ mod tests {
                     SiteContent::Copy(copy) => format!("copy {:?} {}", copy.source, copy.file),
                     SiteContent::Hosted(hosted) => format!("hosted {}", hosted.url),
                     SiteContent::Bundle(BundleFile::Code(code)) => {
-                        format!("code {} {}", code.path, code.assets)
+                        let links: Vec<String> =
+                            code.links.iter().map(|(name, to)| format!("{name}={to}")).collect();
+                        format!("code {} {}", code.path, links.join(" "))
                     }
                     SiteContent::Bundle(BundleFile::SourceMap(path)) => {
                         format!("source map {path}")
@@ -1495,6 +1548,20 @@ mod tests {
     }
 
     #[test]
+    fn a_provided_module_exports_each_name_of_the_package_from_the_page() {
+        assert_eq!(
+            provided_module("@beff/aula", &["say".into(), "m".into(), "default".into()]),
+            concat!(
+                "// The package @beff/aula, from the page that plays this bundle.\n",
+                "const provided = globalThis[Symbol.for(\"aula-provide:@beff/aula\")];\n",
+                "if (provided == null) throw new Error(\"the page provides no @beff/aula: the player of aula loads this bundle\");\n",
+                "export const { m, say } = provided;\n",
+                "export default provided.default;\n",
+            )
+        );
+    }
+
+    #[test]
     fn the_files_of_a_site_of_two_videos_with_copies_of_the_hosted_files() {
         let videos = [video("start-here", true), video("next", false)];
         let files = site_files(&videos, PAGE, &page_files(), &options()).unwrap();
@@ -1507,23 +1574,25 @@ mod tests {
                 "site-0a1b2c3d.json | application/json | text\n",
                 "start-here/index.html | text/html; charset=utf-8 | text\n",
                 "start-here/article/index.html | text/html; charset=utf-8 | text\n",
-                "start-here/aula-bundle.json | application/json | manifest code/index-1.js code/index-1.js.map code/chunk-2.js code/chunk-2.js.map code/a/one-3.js code/a/one-3.js.map media/intro/logo.svg index.md\n",
-                "start-here/code/index-1.js | text/javascript | code index-1.js ../../assets/0a1b2c3d/\n",
-                "start-here/code/index-1.js.map | application/octet-stream | source map index-1.js\n",
-                "start-here/code/chunk-2.js | text/javascript | code chunk-2.js ../../assets/0a1b2c3d/\n",
-                "start-here/code/chunk-2.js.map | application/octet-stream | source map chunk-2.js\n",
-                "start-here/code/a/one-3.js | text/javascript | code a/one-3.js ../../../assets/0a1b2c3d/\n",
-                "start-here/code/a/one-3.js.map | application/octet-stream | source map a/one-3.js\n",
+                "start-here/aula-bundle.json | application/json | manifest code/aula-provide-beff-aula.js code/index-1.js code/index-1.js.map code/chunk-2.js code/chunk-2.js.map code/a/one-3.js code/a/one-3.js.map media/intro/logo.svg index.md\n",
+                "start-here/code/aula-provide-beff-aula.js | text/javascript | text\n",
+                "start-here/code/index-1.js | text/javascript | code index-1.js @beff/aula=./aula-provide-beff-aula.js\n",
+                "start-here/code/index-1.js.map | application/json | source map index-1.js\n",
+                "start-here/code/chunk-2.js | text/javascript | code chunk-2.js @beff/aula=./aula-provide-beff-aula.js\n",
+                "start-here/code/chunk-2.js.map | application/json | source map chunk-2.js\n",
+                "start-here/code/a/one-3.js | text/javascript | code a/one-3.js @beff/aula=../aula-provide-beff-aula.js\n",
+                "start-here/code/a/one-3.js.map | application/json | source map a/one-3.js\n",
                 "start-here/media/intro/logo.svg | image/svg+xml | copy Root intro/logo.svg\n",
                 "start-here/index.md | text/markdown; charset=utf-8 | markdown start-here\n",
                 "next/index.html | text/html; charset=utf-8 | text\n",
-                "next/aula-bundle.json | application/json | manifest code/index-1.js code/index-1.js.map code/chunk-2.js code/chunk-2.js.map code/next/one-4.js code/next/one-4.js.map\n",
-                "next/code/index-1.js | text/javascript | code index-1.js ../../assets/0a1b2c3d/\n",
-                "next/code/index-1.js.map | application/octet-stream | source map index-1.js\n",
-                "next/code/chunk-2.js | text/javascript | code chunk-2.js ../../assets/0a1b2c3d/\n",
-                "next/code/chunk-2.js.map | application/octet-stream | source map chunk-2.js\n",
-                "next/code/next/one-4.js | text/javascript | code next/one-4.js ../../../assets/0a1b2c3d/\n",
-                "next/code/next/one-4.js.map | application/octet-stream | source map next/one-4.js\n",
+                "next/aula-bundle.json | application/json | manifest code/aula-provide-beff-aula.js code/index-1.js code/index-1.js.map code/chunk-2.js code/chunk-2.js.map code/next/one-4.js code/next/one-4.js.map\n",
+                "next/code/aula-provide-beff-aula.js | text/javascript | text\n",
+                "next/code/index-1.js | text/javascript | code index-1.js @beff/aula=./aula-provide-beff-aula.js\n",
+                "next/code/index-1.js.map | application/json | source map index-1.js\n",
+                "next/code/chunk-2.js | text/javascript | code chunk-2.js @beff/aula=./aula-provide-beff-aula.js\n",
+                "next/code/chunk-2.js.map | application/json | source map chunk-2.js\n",
+                "next/code/next/one-4.js | text/javascript | code next/one-4.js @beff/aula=../aula-provide-beff-aula.js\n",
+                "next/code/next/one-4.js.map | application/json | source map next/one-4.js\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
                 "aula-assets/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw | application/octet-stream | hosted https://aula.lucasavila.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw\n",
                 "aula-assets/56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted https://aula.lucasavila.com/aula-models/phonon/56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844/6PWnV0Nq4wu7RVBT.safetensors\n",
