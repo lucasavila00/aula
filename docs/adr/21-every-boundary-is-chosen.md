@@ -18,11 +18,17 @@ A reason says what the boundary gives today. "It was written there first" is his
 
 Fewer concepts, each with one owner, give less to read and nothing to disagree. Then a change is easier and safer, an optimisation has one place to go, and aula is faster and more reliable.
 
+### Why Rust and TypeScript
+
+TypeScript is in aula for two reasons only: a video is a script, and the player runs in the browser. So TypeScript keeps the video API (`@beff/aula`, `m`) as a binding of the engine, the web app, userspace (the method, the kits) and the thin Node I/O shell.
+
+All other logic is in Rust: animation keyframes, timing, layout maths. Rust lets us control memory with allocators (the `Arena` of `aula-kernels`, [ADR 01](01-allocation-policy.md)) and load prebuilt data zero-copy (the tables that `build.rs` of `aula-voice-g2p` makes). The hot code is fast and still readable.
+
 ### The rules that apply it
 
 | Rule | An accident looks like |
 | --- | --- |
-| Logic is in Rust. TypeScript keeps the web app, userspace (the method, the kits), `@beff/aula` as the API and binding of the engine, and the Node I/O shell. | A default or a computation of `m` in TypeScript, only because it was written there first. |
+| Logic is in Rust. TypeScript keeps only what [Why Rust and TypeScript](#why-rust-and-typescript) gives it. | A default or a computation of `m` in TypeScript, only because it was written there first. |
 | Each thing has one copy: one implementation, one value, one check. | Two resolvers of one format. One constant with two values. The same check written in two places. |
 | Each thing is in the layer that owns it. | A domain name in the engine. Objects of one video outside its kit. Policy in a shell. |
 | A capability is only I/O, made once at the entry ([ADR 19](19-capabilities-are-io.md)). | A built value, such as the engine or the pool, given as a capability or a parameter. |
