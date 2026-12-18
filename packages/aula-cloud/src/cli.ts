@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The `aula-cloud` command: `aula-cloud init <folder>` writes the project of aula-cloud
+// The `aula-cloud` command: `aula-cloud init <folder> --language <tag>` writes the project of aula-cloud
 // (src/init.ts) with a player of each released version (players.json, which each release
 // updates) and of the version of this package. It takes the files from template/ and dist/ of this
 // package: `../template/` and `../dist/` hold both from src/cli.ts and from dist/cli.js.
@@ -10,9 +10,11 @@ import { fileURLToPath } from "node:url";
 
 import { init, nextSteps } from "./init.ts";
 
-const [command, folder, ...rest] = process.argv.slice(2);
-if (command !== "init" || folder == null || rest.length > 0) {
-  console.error("usage: aula-cloud init <folder>");
+const [command, folder, flag, language, ...rest] = process.argv.slice(2);
+if (command !== "init" || folder == null || flag !== "--language" || language == null || rest.length > 0) {
+  console.error(
+    "usage: aula-cloud init <folder> --language <en|pt-BR|es>\n  --language: the language of the roots that the app builds",
+  );
   process.exit(2);
 }
 
@@ -23,10 +25,11 @@ const version = Reflect.get(Object(await read("../package.json")), "version");
 if (!Array.isArray(released) || typeof version !== "string") throw new Error("aula-cloud has no list of players");
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const versions = await init(
-  { mkdir, writeFile, cp },
+  { readFile, mkdir, writeFile, cp },
   { template: here("../template/"), worker: here("../dist/worker.js"), licenses: here("../dist/licenses/") },
   folder,
   [...released.map(String), version],
+  language,
   randomBytes(32).toString("hex"),
 );
 console.log(`${folder}: an aula-cloud project with the players ${versions.join(", ")}.

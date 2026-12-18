@@ -570,6 +570,7 @@ export default defineConfig({
         "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
         "packages/aula-cloud/src/cli.ts",
+        "packages/aula-cloud/template/copy-hosted.js",
         // The Worker of aula-cloud runs in workerd, which gives each request the globals: every
         // file of it is its entry.
         "packages/aula-cloud-worker/src/*.ts",

@@ -7,12 +7,15 @@
 // (`npm:@beff/aula-player@<version>`) for each released player and for the version of this
 // package. `npm install` fetches them; the scripts `dev` and `deploy` copy each into
 // `public/players/<version>/` (`copy-players.js`), then run `wrangler dev` or `wrangler deploy`.
-// So `npm run dev` runs locally the files that `npm run deploy` ships. aula does not deploy.
+// So `npm run dev` runs locally the files that `npm run deploy` ships. Both first copy the hosted
+// files of the app's language (`--language`, LANGUAGE of wrangler.jsonc) into R2
+// (`copy-hosted.js`): the builds read them there. aula does not deploy.
 
 import { basename, join } from "node:path";
 
 /** The files that `init` reads and writes. */
 export interface InitFs {
+  readFile(path: string, encoding: "utf8"): Promise<string>;
   mkdir(path: string, options: { recursive: true }): Promise<unknown>;
   writeFile(path: string, text: string): Promise<void>;
   cp(from: string, to: string, options: { recursive: true }): Promise<void>;
@@ -36,8 +39,9 @@ const DEV_PORT = 8787;
 /** The files of template/ and their names in the project. npm leaves out a file named
  * .gitignore, so template/ has it as gitignore. */
 const TEMPLATE: readonly (readonly [string, string])[] = [
-  ["wrangler.jsonc", "wrangler.jsonc"],
   ["copy-players.js", "copy-players.js"],
+  ["copy-hosted.js", "copy-hosted.js"],
+  ["container", "container"],
   ["README.md", "README.md"],
   ["gitignore", ".gitignore"],
 ];
@@ -59,8 +63,8 @@ const manifest = (name: string, versions: readonly string[]): string =>
       private: true,
       type: "module",
       scripts: {
-        dev: "node copy-players.js && wrangler dev",
-        deploy: "node copy-players.js && wrangler deploy",
+        dev: "node copy-players.js && node copy-hosted.js --local && wrangler dev",
+        deploy: "node copy-players.js && node copy-hosted.js --remote && wrangler deploy",
       },
       dependencies: Object.fromEntries(
         versions.map((version): [string, string] => [`aula-player-${version}`, `npm:@beff/aula-player@${version}`]),
@@ -80,18 +84,29 @@ export function nextSteps(): string {
   ].join("\n");
 }
 
-/** Writes the project into `folder`, with a player of each of `versions`, and `secret` (random)
- * as the upload secret of `npm run dev`. Gives the versions, sorted, each one time. */
+/** The line of the language in the template's wrangler.jsonc. */
+const LANGUAGE_LINE = '"LANGUAGE": "en",';
+
+/** Writes the project into `folder`, with a player of each of `versions`, the language of its
+ * roots (`language`, in wrangler.jsonc) and `secret` (random) as the upload secret of
+ * `npm run dev`. Gives the versions, sorted, each one time. */
 export async function init(
   fs: InitFs,
   sources: Sources,
   folder: string,
   versions: readonly string[],
+  language: string,
   secret: string,
 ): Promise<string[]> {
   const sorted = [...new Set(versions)].toSorted((a, b) => a.localeCompare(b, "en", { numeric: true }));
   await fs.mkdir(join(folder, "src"), { recursive: true });
   for (const [from, to] of TEMPLATE) await fs.cp(join(sources.template, from), join(folder, to), { recursive: true });
+  const wrangler = await fs.readFile(join(sources.template, "wrangler.jsonc"), "utf8");
+  if (!wrangler.includes(LANGUAGE_LINE)) throw new Error("the template's wrangler.jsonc has no LANGUAGE");
+  await fs.writeFile(
+    join(folder, "wrangler.jsonc"),
+    wrangler.replace(LANGUAGE_LINE, `"LANGUAGE": ${JSON.stringify(language)},`),
+  );
   await fs.cp(sources.worker, join(folder, "src/worker.js"), { recursive: true });
   await fs.cp(sources.licenses, join(folder, "licenses"), { recursive: true });
   await fs.writeFile(join(folder, "package.json"), manifest(basename(folder), sorted));

@@ -2,9 +2,10 @@
 // README of @beff/aula-cloud.
 //
 // The Worker has two origins. The app (APP_URL) serves the MCP server (`/mcp`), the upload URL,
-// the git URLs of the roots (`/git/<root>.git`), the links (`/v/<id>/`) and the players. The
-// media origin (MEDIA_URL) serves each upload at `/s/<id>/`: the files of `aula site` from R2,
-// and the files of the player of its aula version from the static assets. The page that runs the
+// the git URLs of the roots (`/git/<root>.git`), the links of the uploads (`/v/<id>/`) and of the
+// builds of the roots (`/r/<root>/@<commit>/<video>/`, `/r/<root>/<video>/` for main), and the
+// players. The media origin (MEDIA_URL) serves each site at `/s/<id>/`: the files of `aula site`
+// from R2, and the files of the player of its aula version from the static assets. The page that runs the
 // code of a bundle is on the media origin, so that code cannot act as the app.
 
 import { createMcpHandler } from "agents/mcp/server";
@@ -74,7 +75,7 @@ async function builtLink(
   env: Env,
   config: Settings,
   root: string,
-  commit: string | undefined,
+  commit: string | null | undefined,
   path: string,
 ): Promise<Response> {
   const video = path.replace(/\/$/, "");

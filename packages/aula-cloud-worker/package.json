@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "description": "The Cloudflare Worker of aula-cloud, bundled into dist/worker.js: @beff/aula-cloud ships it.",
   "license": "MIT",
   "scripts": {

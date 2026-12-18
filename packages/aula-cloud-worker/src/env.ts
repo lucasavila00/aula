@@ -18,6 +18,7 @@ export interface Env {
   readonly OIDC_ISSUER?: string | null | undefined;
   readonly UPLOAD_SECRET?: string | null | undefined;
   readonly MAX_UPLOAD_BYTES?: string | null | undefined;
+  readonly LANGUAGE?: string | null | undefined;
   /** The players: public/ of the project. */
   readonly ASSETS: Fetcher;
   /** The uploads. */
@@ -35,11 +36,13 @@ export interface Settings {
   readonly issuer: string;
   readonly secret: string;
   readonly maxBytes: number;
+  /** The language of the roots that the app builds: R2 has its hosted files. */
+  readonly language: string;
 }
 
 function setting(
   env: Env,
-  name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "UPLOAD_SECRET" | "MAX_UPLOAD_BYTES",
+  name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "UPLOAD_SECRET" | "MAX_UPLOAD_BYTES" | "LANGUAGE",
 ): string {
   const value = env[name];
   if (value == null || value === "") {
@@ -58,6 +61,7 @@ export function settings(env: Env): Settings {
     issuer: setting(env, "OIDC_ISSUER"),
     secret: setting(env, "UPLOAD_SECRET"),
     maxBytes: Number(setting(env, "MAX_UPLOAD_BYTES")),
+    language: setting(env, "LANGUAGE"),
   };
 }
 

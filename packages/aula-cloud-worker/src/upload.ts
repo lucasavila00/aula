@@ -75,7 +75,7 @@ export async function receive(request: Request, env: Env, config: Settings, toke
   }
   await env.BUNDLES.put(used, "");
   if (Number(request.headers.get("Content-Length") ?? 0) > config.maxBytes) {
-    return text(413, tooLarge(config.maxBytes).message);
+    return text(413, tooLargeRefusal(config.maxBytes).message);
   }
   if (request.body == null) return text(400, "the upload is empty: send the folder that aula site wrote, as a tar");
   const stored = await storeSite(request.body, env, config, claims.id);
@@ -83,7 +83,8 @@ export async function receive(request: Request, env: Env, config: Settings, toke
   return text(201, `${config.app.origin}/v/${claims.id}/`);
 }
 
-const tooLarge = (bytes: number): Refusal => new Refusal(413, `the upload is larger than ${megabytes(bytes)} MB`);
+const tooLargeRefusal = (bytes: number): Refusal =>
+  new Refusal(413, `the upload is larger than ${megabytes(bytes)} MB`);
 
 /** A site in R2: its id, and the folder of each video in it ("" for a site of one video at its root). */
 export interface StoredSite {
@@ -102,7 +103,14 @@ export async function storeSite(
 ): Promise<StoredSite | { readonly refused: Refusal }> {
   const stored: string[] = [];
   try {
-    const upload = await store(body, env.BUNDLES, `sites/${id}/`, config.maxBytes, tooLarge(config.maxBytes), stored);
+    const upload = await store(
+      body,
+      env.BUNDLES,
+      `sites/${id}/`,
+      config.maxBytes,
+      tooLargeRefusal(config.maxBytes),
+      stored,
+    );
     const site = await check(upload, env, config);
     await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site));
     const videos = [...upload.manifests.keys()].map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""));

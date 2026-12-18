@@ -619,11 +619,34 @@ fn page_data(data: &PageData) -> String {
 pub const PLAYER_FORMAT: u32 = 1;
 
 /// The text of `aula-player.json`, the manifest of the player of the version `aula`: the build of
-/// the page writes it next to `index.html`.
+/// the page writes it next to `index.html`. `hosted` gives, by the tag of each language, the URL,
+/// the name and the SHA-256 of each hosted file that a root in it loads
+/// ([`crate::catalog::hosted_files`]): a host that runs the CLI copies them.
 pub fn player_manifest(aula: &str) -> String {
     let mut out = format!("{{\"format\":{PLAYER_FORMAT},\"aula\":");
     push_string(&mut out, aula);
-    out.push('}');
+    out.push_str(",\"hosted\":{");
+    for (index, language) in crate::catalog::languages().iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        push_string(&mut out, language.tag);
+        out.push_str(":[");
+        for (at, file) in crate::catalog::hosted_files(language.language).iter().enumerate() {
+            if at > 0 {
+                out.push(',');
+            }
+            out.push_str("{\"url\":");
+            push_string(&mut out, &crate::hosted_file(file).url);
+            out.push_str(",\"name\":");
+            push_string(&mut out, &file.name);
+            out.push_str(",\"sha256\":");
+            push_string(&mut out, &file.sha256);
+            out.push('}');
+        }
+        out.push(']');
+    }
+    out.push_str("}}");
     out
 }
 
@@ -1989,7 +2012,24 @@ mod tests {
 
     #[test]
     fn a_player_page_fills_every_slot_for_a_player_of_its_format_only() {
-        assert_eq!(player_manifest("0.34.0"), PLAYER);
+        let manifest: serde_json::Value = serde_json::from_str(&player_manifest("0.34.0")).unwrap();
+        assert_eq!(manifest["format"], 1);
+        assert_eq!(manifest["aula"], "0.34.0");
+        let names = |tag: &str| -> Vec<String> {
+            manifest["hosted"][tag]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|file| file["name"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        assert_eq!(names("en"), ["aula-voice.avw"]);
+        assert_eq!(names("pt-BR"), ["aula-voice.avw", "tagger_pt.bin", "labels_pt.txt"]);
+        assert_eq!(names("es"), ["aula-voice.avw", "tagger_es.bin", "labels_es.txt"]);
+        assert_eq!(
+            manifest["hosted"]["en"][0]["url"],
+            "https://aula.lucasavila.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw"
+        );
         let page = PlayerPage {
             title: "Finance".into(),
             video: false,

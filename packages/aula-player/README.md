@@ -10,7 +10,7 @@ Each version of aula publishes its player as `@beff/aula-player`, with the same 
 
 | File | What it is |
 | --- | --- |
-| `aula-player.json` | `{ "format": 1, "aula": "<version>" }`. A host refuses a player whose `format` it does not know. |
+| `aula-player.json` | `{ "format": 1, "aula": "<version>", "hosted": { "<language>": [{ "url", "name", "sha256" }] } }`. A host refuses a player whose `format` it does not know. `hosted` lists, for each language (`en`, `pt-BR`, `es`), the hosted files that `aula check` and `aula site` of a root in it load: a host that runs the CLI, such as aula-cloud, copies them. |
 | `index.html` | The page template, with no video in it: slots `{{aula:<name>}}`. |
 | `assets/`, `isolation.js` | The engine wasm, the player JS, the fonts and the data files. |
 | `third-party-licenses/` | The license texts of the code and the data in the files. |

@@ -7,9 +7,9 @@ You add `<APP_URL>/mcp` as a connector of Claude. Claude signs you in at your OI
 | Tool | Does |
 | --- | --- |
 | `upload` | An upload URL for one site of `aula site`. It works one time, for one hour. |
-| `list` | The roots that the app keeps in git, with their branches. |
+| `list` | The roots that the app keeps in git, and the last commit of each branch: the links of its videos, its errors, or `building`. |
 | `remote` | The git URL of a root, with a write token of one hour. The first call makes the repository. |
-| `publish` | Moves `main` of a root to a pushed commit, as a fast-forward. |
+| `publish` | Moves `main` of a root to a pushed commit whose build passed, and gives the published links. |
 
 ## Links
 
@@ -32,7 +32,8 @@ Each root (the folder with `aula.json`) is one git repository of Cloudflare Arti
 Claude: [aula-cloud.remote {root: "finance"}] → http://x:<token>@videos.acme.com/git/finance.git
 Claude: git clone …; git switch maria/inflation; (edits); npx aula check
 Claude: git commit -am "rate 5%"; git push
-Claude: [aula-cloud.publish {root: "finance", commit: "<git rev-parse HEAD>"}] → main is …
+Claude: [aula-cloud.list] → maria/inflation @c3d4…: https://videos.acme.com/r/finance/@c3d4…/compound-interest/
+Claude: [aula-cloud.publish {root: "finance", commit: "c3d4…"}] → https://videos.acme.com/r/finance/compound-interest/
 ```
 
 The Worker reads the first lines of each push. A push that names `main` is refused as a whole, its other branches too:
@@ -41,7 +42,11 @@ The Worker reads the first lines of each push. A push that names `main` is refus
  ! [remote rejected] HEAD -> main (main is protected: push a branch, then publish)
 ```
 
-`publish` refuses a commit that does not have `main` in its history: pull `main`, rebase the branch on it, push it and publish again. On a new repository, the first `publish` makes `main`.
+### Builds
+
+The app builds each commit that a push brings to a branch, in a Cloudflare Container: `npm ci`, `aula check`, `aula site`. `list` gives the preview link of each video of a commit (`<APP_URL>/r/<root>/@<commit>/<video>/`), or the errors of its build. The Container has no Internet and holds no token: it reaches only npm's registry and aula's hosted files, which the app keeps in R2. It builds only roots in the language of the app (`LANGUAGE`).
+
+`publish` refuses a commit whose build failed. If `main` moved since the branch started, `publish` merges the commit into `main` and builds the merge. A conflict or a failing build refuses, with the files or the errors: pull `main`, merge it into the branch, fix them, push and publish again. On a new repository, the first `publish` makes `main`. The published link of a video, `<APP_URL>/r/<root>/<video>/`, plays the build of `main`.
 
 ## Settings
 
@@ -51,6 +56,7 @@ The Worker reads the first lines of each push. A push that names `main` is refus
 | `MEDIA_URL` | `wrangler.jsonc` | The second origin. Route it to this Worker too: a custom domain, for example `media.acme.com`. |
 | `OIDC_ISSUER` | `wrangler.jsonc` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. |
 | `MAX_UPLOAD_BYTES` | `wrangler.jsonc` | The largest upload. |
+| `LANGUAGE` | `wrangler.jsonc` | The language of the roots that the app builds (`aula-cloud init --language`): `en`, `pt-BR` or `es`. |
 | `UPLOAD_SECRET` | a secret | Signs the upload URLs: `npx wrangler secret put UPLOAD_SECRET`, with a long random value. |
 
 The app serves `/.well-known/oauth-protected-resource`, which names the issuer, so Claude finds where to sign in. There is no login page, no session and no role: a valid token of the issuer for the app can use every tool.
@@ -61,7 +67,7 @@ In the realm of `OIDC_ISSUER`, make a client for Claude. Give it a mapper of the
 
 ## Test it locally
 
-`npm run dev` runs the same files that `npm run deploy` ships, with the settings of `.dev.vars` (Git ignores it): the app at `http://localhost:8787`, the media origin at `http://127.0.0.1:8787` (the same port, another host name), R2 and the git repositories in `.wrangler/`, and the issuer `http://127.0.0.1:8080/realms/aula`. Change `OIDC_ISSUER` there to use another issuer; its client must put `http://localhost:8787` in the audience. The git repositories need Git 2.32 or later.
+`npm run dev` runs the same files that `npm run deploy` ships, with the settings of `.dev.vars` (Git ignores it): the app at `http://localhost:8787`, the media origin at `http://127.0.0.1:8787` (the same port, another host name), R2 and the git repositories in `.wrangler/`, and the issuer `http://127.0.0.1:8080/realms/aula`. Change `OIDC_ISSUER` there to use another issuer; its client must put `http://localhost:8787` in the audience. The git repositories need Git 2.32 or later, and the builds need Docker.
 
 ```bash
 npm install
@@ -86,6 +92,8 @@ npx wrangler r2 bucket create aula-cloud-bundles
 npx wrangler secret put UPLOAD_SECRET
 npm run deploy
 ```
+
+`npm run dev` and `npm run deploy` first copy the hosted files of `LANGUAGE` (the voice weights, and the tagger of `pt-BR` and `es`) from `aula.lucasavila.com` into R2, for each player (`copy-hosted.js`, with `--local` or `--remote`). They check the SHA-256 of each file and skip a file that R2 has. A player that does not list its hosted files (aula 0.35.0) is refused: remove its line from `package.json`.
 
 A Worker takes a request body of at most 100 MB on the Free and Pro plans of Cloudflare: that limits an upload and a push.
 

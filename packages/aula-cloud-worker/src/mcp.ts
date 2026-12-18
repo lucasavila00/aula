@@ -28,15 +28,17 @@ function strings<K extends string>(properties: Record<K, string>) {
 const ROOT = "The root: the name of its repository, as list gives it, or a new name.";
 
 /** The link of each video of a build: of the commit (`@<commit>`), or of main (published). */
-const links = (app: URL, root: string, videos: readonly string[], commit?: string): string[] =>
-  videos.map((video) => `${app.origin}/r/${root}/${commit == null ? "" : `@${commit}/`}${video === "" ? "" : `${video}/`}`);
+const links = (app: URL, root: string, videos: readonly string[], commit: string | null | undefined): string[] =>
+  videos.map(
+    (video) => `${app.origin}/r/${root}/${commit == null ? "" : `@${commit}/`}${video === "" ? "" : `${video}/`}`,
+  );
 
 /** The line of a branch in list: its commit, and its links or the errors of its build. */
 function branchLine(app: URL, root: string, name: string, commit: string, built: Built | null | undefined): string {
   const head = `  ${name} @${commit}`;
   if (built == null) return `${head}: building`;
   if ("errors" in built) return `${head}: the build failed\n${built.errors.replace(/^/gm, "    ")}`;
-  return `${head}: ${links(app, root, built.videos, name === "main" ? undefined : commit).join(" ")}`;
+  return `${head}: ${links(app, root, built.videos, name === "main" ? null : commit).join(" ")}`;
 }
 
 export function mcpServer(env: Env, config: Settings): McpServer {
@@ -110,7 +112,10 @@ export function mcpServer(env: Env, config: Settings): McpServer {
     async ({ root, commit }) => {
       if (!validRoot(root)) return answer(ROOT_RULE, true);
       if (!/^[0-9a-f]{40}$/.test(commit)) {
-        return answer(`publish refused: give the whole commit id (git rev-parse HEAD), not ${JSON.stringify(commit)}`, true);
+        return answer(
+          `publish refused: give the whole commit id (git rev-parse HEAD), not ${JSON.stringify(commit)}`,
+          true,
+        );
       }
       const result = await env.BUILDER.getByName(`publish:${root}`).publish(root, commit);
       if ("refused" in result) return answer(`publish refused: ${result.refused}`, true);
@@ -118,7 +123,7 @@ export function mcpServer(env: Env, config: Settings): McpServer {
       return answer(
         [
           `main of ${root} is ${result.main}${result.merged ? ` (${commit} merged with main)` : ""}`,
-          ...links(config.app, root, videos),
+          ...links(config.app, root, videos, null),
         ].join("\n"),
         false,
       );

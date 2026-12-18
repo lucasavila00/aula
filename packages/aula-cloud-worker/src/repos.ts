@@ -62,7 +62,7 @@ export async function mainOf(artifacts: Artifacts, root: string): Promise<string
 }
 
 /** A branch and its commit. */
-export interface Branch {
+interface Branch {
   readonly name: string;
   readonly commit: string;
 }
@@ -142,7 +142,7 @@ export async function setMain(
   auth: Auth,
   old: string | null | undefined,
   commit: string,
-  pack?: Uint8Array,
+  pack: Uint8Array | null | undefined,
 ): Promise<{ readonly refused: string } | { readonly moved: true }> {
   const command = `${old ?? ZERO} ${commit} ${MAIN}\0report-status\n`;
   const answer = await fetch(`${url}/git-receive-pack`, {

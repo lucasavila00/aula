@@ -15,7 +15,13 @@
 // - its output is user input: the site goes through the checks of an upload, and the merge commit of
 //   publish must have main and the commit as its parents, and the bytes of its id.
 
-import { DurableObject, WorkerEntrypoint, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
+import {
+  DurableObject,
+  WorkerEntrypoint,
+  WorkflowEntrypoint,
+  type WorkflowEvent,
+  type WorkflowStep,
+} from "cloudflare:workers";
 
 import { type Env, settings } from "./env.ts";
 import { concat } from "./pkt.ts";
@@ -84,7 +90,7 @@ async function locked<T>(lock: Lock, task: () => Promise<T>): Promise<T> {
   const { promise, resolve } = Promise.withResolvers<void>();
   lock.tail = promise;
   await previous;
-  using _held = { [Symbol.dispose]: resolve };
+  using held = { [Symbol.dispose]: resolve };
   return await task();
 }
 
@@ -94,7 +100,7 @@ interface Ran {
   readonly output: string;
 }
 
-async function sh(container: Container, script: string, cwd = "/"): Promise<Ran> {
+async function sh(container: Container, script: string, cwd: string): Promise<Ran> {
   const process = await container.exec(["sh", "-c", script], { cwd, env: ENV, stderr: "combined" });
   const { stdout, exitCode } = await process.output();
   return { code: exitCode, output: new TextDecoder().decode(stdout) };
@@ -131,15 +137,24 @@ interface Conflicts {
 }
 
 /** What a job gave: the files in conflict, or the build (and the merge when it merged). */
-type Job = Conflicts | { readonly built: Built; readonly merge: Merge | null };
+type Job = Conflicts | { readonly built: Built; readonly merge: Merge | null | undefined };
 
 /** What publish did: main is the commit now (merged: a merge of it), or why it refused. */
-export type Published = { readonly main: string; readonly merged: boolean; readonly built: Built } | { readonly refused: string };
+export type Published =
+  | { readonly main: string; readonly merged: boolean; readonly built: Built }
+  | { readonly refused: string };
 
 /** A Durable Object for each build (`build:<root>:<commit>`) and for the publish of each root
  * (`publish:<root>`): each runs its jobs one at a time in its Container. */
 export class Builder extends DurableObject<Env> {
   private readonly lock: Lock = { tail: Promise.resolve() };
+  /** The SHA-256 of each hosted file that the Container of the job asked for and R2 does not have. */
+  private missing: string[] = [];
+
+  /** Hosted notes a hosted file that R2 does not have. */
+  missed(sha256: string): void {
+    this.missing.push(sha256);
+  }
 
   /** Builds a commit of a root and writes its build, if it has none. */
   async build(root: string, commit: string): Promise<void> {
@@ -158,20 +173,27 @@ export class Builder extends DurableObject<Env> {
 
   private async publishNow(root: string, commit: string): Promise<Published> {
     const built = await readBuild(this.env.BUNDLES, root, commit);
-    if (built == null) return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
+    if (built == null)
+      return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
     if ("errors" in built) {
-      return { refused: `${commit} failed its build: fix the errors that list gives, push, and publish the new commit` };
+      return {
+        refused: `${commit} failed its build: fix the errors that list gives, push, and publish the new commit`,
+      };
     }
     using repo = await repository(this.env.ARTIFACTS, root);
     if (repo == null) return { refused: `there is no root ${root}: call remote, then push a branch` };
     const { remote: url } = await repo.info();
     const token = await repo.createToken("write", PUBLISH_SECONDS);
-    await using _revoke = { [Symbol.asyncDispose]: async () => void (await repo.revokeToken(token.id)) };
+    await using revoke = {
+      [Symbol.asyncDispose]: async () => {
+        await repo.revokeToken(token.id);
+      },
+    };
     const auth = { username: "x", password: password(token) };
     const main = (await branches(repo, url)).find(({ ref }) => ref === MAIN)?.oid;
     if (main === commit) return { main, merged: false, built };
     if (main == null || (await descends(url, auth, main, commit))) {
-      const moved = await setMain(url, auth, main, commit);
+      const moved = await setMain(url, auth, main, commit, null);
       return "refused" in moved ? moved : { main: commit, merged: false, built };
     }
     const job = await this.job(root, commit, main);
@@ -204,9 +226,10 @@ export class Builder extends DurableObject<Env> {
         `git fetch -q --no-tags http://${SOURCE_HOST}/${root}.git ${commit} ${main ?? ""}`,
         `git checkout -q --detach ${main ?? commit}`,
       ].join("\n"),
+      "/",
     );
     if (fetched.code !== 0) throw new Error(`the Container could not get ${commit} of ${root}:\n${fetched.output}`);
-    let merge: Merge | null = null;
+    let merge: Merge | null | undefined = null;
     if (main != null) {
       const merged = await mergeCommit(container, main, commit);
       if ("conflicts" in merged) return merged;
@@ -214,15 +237,43 @@ export class Builder extends DurableObject<Env> {
     }
     for (const [name, script] of STEPS) {
       const ran = await sh(container, script, SOURCE);
-      if (ran.code !== 0) return { built: { errors: `${name} failed:\n${tail(ran.output)}` }, merge };
+      if (ran.code !== 0) {
+        const language = await this.otherLanguage(container);
+        return { built: { errors: `${language}${name} failed:\n${tail(ran.output)}` }, merge };
+      }
     }
     const tar = await container.exec(["tar", "-C", OUT, "-c", "--exclude=./assets", "."], { stderr: "ignore" });
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of an upload.
     const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId());
+    // A refusal can stop reading the tar early: its Container then goes with the job.
+    if ("refused" in stored) {
+      return { built: { errors: `the site of aula site is refused: ${stored.refused.message}` }, merge };
+    }
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
-    if ("refused" in stored) return { built: { errors: `the site of aula site is refused: ${stored.refused.message}` }, merge };
     return { built: { site: stored.id, videos: stored.videos }, merge };
+  }
+
+  /** Why the build failed when its Container asked for hosted files that R2 does not have: the
+   * root is in another language than the app's. The player of the root's aula version
+   * (aula-player.json) lists the hosted files of each language. "" when nothing was missing. */
+  private async otherLanguage(container: Container): Promise<string> {
+    if (this.missing.length === 0) return "";
+    const { language, app } = settings(this.env);
+    const own = `this app builds roots in ${language} (LANGUAGE of wrangler.jsonc), and R2 has only their hosted files`;
+    const cli = await sh(container, "cat node_modules/@beff/aula-cli/package.json", SOURCE);
+    // The package.json of the CLI that npm installed: its version only.
+    const version: unknown = cli.code === 0 ? Reflect.get(Object(JSON.parse(cli.output)), "version") : null;
+    const player = await this.env.ASSETS.fetch(
+      new Request(`${app.origin}/players/${String(version)}/aula-player.json`),
+    );
+    const hosted: unknown = player.ok ? Reflect.get(Object(await player.json()), "hosted") : null;
+    const root = Object.entries(Object(hosted)).find(
+      ([, files]) =>
+        Array.isArray(files) && files.some((file) => this.missing.includes(Reflect.get(Object(file), "sha256"))),
+    )?.[0];
+    if (root == null || root === language) return `the root needs hosted files that this app does not have: ${own}\n`;
+    return `the root is in ${root}: ${own}\n`;
   }
 
   /** A new Container for a job on root: no Internet, the root's git at http://source/ (with a read
@@ -238,10 +289,14 @@ export class Builder extends DurableObject<Env> {
     const source = this.ctx.exports.Source({ props: { remote, password: password(token) } });
     await container.interceptOutboundHttp(SOURCE_HOST, source);
     await container.interceptOutboundHttps(REGISTRY, this.ctx.exports.Registry);
-    await container.interceptOutboundHttps(HOSTED_HOST, this.ctx.exports.Hosted);
+    this.missing = [];
+    await container.interceptOutboundHttps(
+      HOSTED_HOST,
+      this.ctx.exports.Hosted({ props: { builder: this.ctx.id.toString() } }),
+    );
     const image = container.images["base"];
     if (image == null) throw new Error("the Builder has no image base: wrangler.jsonc must give it one");
-    container.start({ image, enableInternet: false, env: ENV });
+    container.start({ image, enableInternet: false, instance: "standard-2", env: ENV });
     return {
       container,
       [Symbol.asyncDispose]: async () => {
@@ -267,7 +322,10 @@ async function mergeCommit(container: Container, main: string, commit: string): 
     ].join("\n"),
     SOURCE,
   );
-  const lines = ran.output.trim().split("\n").filter((line) => line !== "");
+  const lines = ran.output
+    .trim()
+    .split("\n")
+    .filter((line) => line !== "");
   if (ran.code === 3) return { conflicts: lines };
   const oid = lines[0] ?? "";
   if (ran.code !== 0 || !COMMIT.test(oid)) throw new Error(`git merge failed in the Container:\n${ran.output}`);
@@ -321,7 +379,7 @@ export class Registry extends WorkerEntrypoint<Env> {
 /** aula's hosted files for the Container: a GET of <path>/<sha256>/<name>, from R2
  * (hosted/<sha256>/<name>, which the copy step of deploy fills). Nothing else: a file that is not
  * in R2 is 404, and the Worker never calls aula's host. */
-export class Hosted extends WorkerEntrypoint<Env> {
+export class Hosted extends WorkerEntrypoint<Env, { builder: string }> {
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const match = /\/([0-9a-f]{64})\/([^/]+)$/.exec(url.pathname);
@@ -329,13 +387,16 @@ export class Hosted extends WorkerEntrypoint<Env> {
       return new Response("the Container may only get aula's hosted files\n", { status: 403 });
     }
     const kept = await this.env.BUNDLES.get(`hosted/${match[1] ?? ""}/${match[2] ?? ""}`);
-    if (kept == null) return new Response("this app does not have this hosted file\n", { status: 404 });
+    if (kept == null) {
+      await this.env.BUILDER.get(this.env.BUILDER.idFromString(this.ctx.props.builder)).missed(match[1] ?? "");
+      return new Response("this app does not have this hosted file\n", { status: 404 });
+    }
     return new Response(kept.body);
   }
 }
 
 /** The commit that a push event brings to a branch (not main, not a deletion), or null. */
-function pushed(event: unknown): { root: string; commit: string } | null {
+function pushed(event: unknown): { root: string; commit: string } | null | undefined {
   const source: unknown = Reflect.get(Object(event), "source");
   const payload: unknown = Reflect.get(Object(event), "payload");
   const root: unknown = Reflect.get(Object(source), "repoName");
