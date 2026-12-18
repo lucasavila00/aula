@@ -16,7 +16,6 @@ import {
   type RunStorageCapability,
   type TexCapability,
   type TexClient,
-  texClientOf,
 } from "aula-engine";
 
 /** The capabilities of the entry that opens an aula run. */
@@ -51,13 +50,14 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
   if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
+  const source = capabilities.tex;
   const tex =
-    "sync" in capabilities.tex
-      ? texOnce(capabilities, capabilities.tex.sync)
+    "sync" in source
+      ? texOnce(capabilities, () => source.sync(capabilities))
       : constant(
           await once(capabilities, "tex", async () => {
-            if ("sync" in capabilities.tex) fault("the MathJax of the run is sync", "report it");
-            return texClientOf(capabilities, await capabilities.tex.async());
+            if ("sync" in source) fault("the MathJax of the run is sync", "report it");
+            return source.async(capabilities);
           }),
         );
   run ??= {
@@ -87,12 +87,9 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
 
 /** The sync MathJax client of `load`, loaded at its first call and kept in `runStorage`. */
 const texOnce =
-  (
-    capabilities: Capabilities<RunStorageCapability>,
-    load: () => Parameters<typeof texClientOf>[1],
-  ): (() => TexClient) =>
+  (capabilities: Capabilities<RunStorageCapability>, load: () => TexClient): (() => TexClient) =>
   () =>
-    once(capabilities, "tex", () => texClientOf(capabilities, load()));
+    once(capabilities, "tex", load);
 
 const constant =
   <T>(value: T): (() => T) =>

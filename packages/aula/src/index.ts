@@ -70,6 +70,7 @@ export {
   withProjectFonts,
 } from "./chapter-run.ts";
 export { videoRun } from "./run-engine.ts";
+export type { RunCapabilities } from "./run-engine.ts";
 export type {
   Either,
   Assets,

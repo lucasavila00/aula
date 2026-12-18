@@ -41,9 +41,9 @@ test("a run calls its tex only at a formula, and a sync tex makes MathJax one ti
     ...bag,
     runStorage,
     tex: {
-      sync: () => {
+      sync: (capabilities) => {
         calls += 1;
-        return requireTex();
+        return requireTex(capabilities);
       },
     },
   });
@@ -63,9 +63,9 @@ test("a run awaits an async tex when it opens, and its formulas use that client"
     ...bag,
     runStorage,
     tex: {
-      async: () => {
+      async: (capabilities) => {
         loads += 1;
-        return Promise.resolve(requireTex());
+        return Promise.resolve(requireTex(capabilities));
       },
     },
   });

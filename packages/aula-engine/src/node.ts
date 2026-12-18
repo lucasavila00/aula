@@ -6,8 +6,11 @@
 // - `packagedFiles`: the `packaged` and `wasm` of `assets`, from the files of aula's packages.
 import { createRequire } from "node:module";
 
+import type { Capabilities } from "@beff/diy";
+
 import type { Assets } from "./files.ts";
-import type { MathjaxClient } from "./tex-mathjax.ts";
+import type { RunStorageCapability } from "./run-storage.ts";
+import { type TexClient, texClientOf } from "./tex.ts";
 
 /** The part of the WebAssembly API that the compile uses: the lib of this package (es2024, Node)
  * has no WebAssembly types. */
@@ -23,10 +26,10 @@ export function packagedFiles(readFile: (url: URL) => Promise<Uint8Array>): Pick
 }
 
 /** Loads MathJax with `require`, and makes a new client of it. */
-export function requireTex(): MathjaxClient {
+export function requireTex(capabilities: Capabilities<RunStorageCapability>): TexClient {
   const require = createRequire(import.meta.url);
   const extension = import.meta.url.endsWith(".ts") ? "ts" : "js";
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the module of aula at this path
   const mathjax = require(`./tex-mathjax.${extension}`) as typeof import("./tex-mathjax.ts");
-  return mathjax.texClient();
+  return texClientOf(capabilities, mathjax.texClient());
 }

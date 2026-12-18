@@ -28,7 +28,9 @@ export interface TexClient {
 
 /** The load of MathJax: a new client on each call. `sync`: the first formula of a run calls it,
  * so a run with no formula does not load MathJax. `async`: the run awaits it when it opens. */
-export type TexSource = { readonly sync: () => MathjaxClient } | { readonly async: () => Promise<MathjaxClient> };
+export type TexSource =
+  | { readonly sync: (capabilities: Capabilities<RunStorageCapability>) => TexClient }
+  | { readonly async: (capabilities: Capabilities<RunStorageCapability>) => Promise<TexClient> };
 
 /** The MathJax client of a run (`TexSource`). */
 export type TexCapability = Capability<"tex", TexSource>;
@@ -53,6 +55,6 @@ export function texClientOf(capabilities: Capabilities<RunStorageCapability>, ma
 }
 
 /** Loads MathJax with a dynamic import, and makes a new client of it. */
-export async function importTex(): Promise<MathjaxClient> {
-  return (await import("./tex-mathjax.ts")).texClient();
+export async function importTex(capabilities: Capabilities<RunStorageCapability>): Promise<TexClient> {
+  return texClientOf(capabilities, (await import("./tex-mathjax.ts")).texClient());
 }
