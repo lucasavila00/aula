@@ -1059,24 +1059,6 @@ impl Mob {
         drop(n);
         m
     }
-
-    /// Takes the points and styles of `other`'s family, member by member (both trees
-    /// must have the same shape). Kinds and text attributes stay, as in Manim's
-    /// `Transform`.
-    pub fn become_points_of(&self, other: &Mob) {
-        for (a, b) in self.family().iter().zip(other.family()) {
-            if a == &b {
-                continue;
-            }
-            let (path, style) = {
-                let n = b.node();
-                (n.path.clone(), n.style)
-            };
-            let mut n = a.node_mut();
-            n.path = path;
-            n.style = style;
-        }
-    }
 }
 
 impl Mob {

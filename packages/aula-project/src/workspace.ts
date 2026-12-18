@@ -27,11 +27,9 @@ import {
   narrationScript,
   paragraphTexts,
   type ScriptCue,
-  Problems,
   type TexCapability,
   textEngine,
-  getCatalogMemoized,
-  taggedLanguage,
+  engineCall,
   type AssetsCapability,
   type RunStorageCapability,
   getEngineMemoized,
@@ -42,7 +40,6 @@ import {
   bundleWorkspace,
   ENTRY_HINT,
   noAulaJson,
-  notALanguage,
   type Tree,
   type WorkspaceBundle,
 } from "./bundle.ts";
@@ -57,7 +54,6 @@ import {
   type Video,
 } from "aula-site";
 import { Parsers } from "./parsers.ts";
-import { attempt } from "./pool.ts";
 import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
 /** True for the error of a title, heading or paragraph that is longer than the narrator reads at
@@ -203,6 +199,8 @@ export interface DeclaredModules {
   themeWritten: string;
   entryPath: string;
   themePath: string;
+  /** True when the `theme` field is a package specifier (#1444), not a relative path. */
+  themeIsPackage?: boolean | null | undefined;
   /** The `language` field of `aula.json` (#1429, #1449, #1418). */
   language: Engine.NarrationLanguage;
   /** The `warningsAreErrors` field of `aula.json`, false when it has none. */
@@ -225,19 +223,13 @@ export function declaredModulesOf(exports: unknown): DeclaredModules {
 /** The synthetic entry module of the bundle of a root (#1435). */
 export const ROOT_ENTRY = "aula-entry.ts";
 
-/** True when the `theme` value `written` is a package specifier (#1444): it does not start
- * with `./` or `../`, so it is resolved like an import, never as a path. */
-export function isThemeSpecifier(written: string): boolean {
-  return !written.startsWith("./") && !written.startsWith("../");
-}
-
 /** `tree` with a synthetic entry module (`ROOT_ENTRY`) that re-exports the entry module that
  * `declared` names and also exports its theme module (#1435, #1433), so the bundle carries both
  * and `loadBuiltVideos` applies the theme under the entry's parts. The synthetic entry stands
  * at the root of the tree, so a `theme` package specifier (#1444) imports as written and the
  * bundler resolves it from the root folder, as Node does. */
 export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
-  const theme = isThemeSpecifier(declared.themeWritten) ? declared.themeWritten : `./${declared.themePath}`;
+  const theme = declared.themeIsPackage === true ? declared.themeWritten : `./${declared.themePath}`;
   const { entryWritten, themeWritten, ...rest } = declared;
   const text = [
     `import theme from ${JSON.stringify(theme)};`,
@@ -250,33 +242,28 @@ export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
 }
 
 /** The theme part of a theme module's default export (#1433), validated as a part of a theme.
- * Throws `bad-entry`, naming the `aula.json` that declares it (`source.file`, display path),
- * when the export is not a theme part. `source.module` is where the error points. */
-export async function themePartOf(
+ * A Left is the `bad-entry` diagnostics, naming the `aula.json` that declares it (`source.file`,
+ * display path), when the export is not a theme part. `source.module` is where the error points. */
+export function themePartOf(
   source: { file: string; written: string; module: string },
   exported: unknown,
-): Promise<Engine.ThemePart> {
-  const checked = await attempt(
-    Promise.resolve().then(() => {
-      if (exported == null) throw new Error("the theme must be an object of groups");
-      Engine.checkThemePart(source.file, exported, new Error("aula.json theme"), "theme");
-    }),
-  );
-  if (checked._tag === "Left") {
-    const prefix = `${source.file}: `;
-    const detail = checked.left.message.startsWith(prefix)
-      ? checked.left.message.slice(prefix.length)
-      : checked.left.message;
-    throw new Problems([
-      error(`${source.file} declares theme "${source.written}": ${detail}`, {
-        code: "bad-entry",
-        location: { file: source.module, line: 1, col: 0 },
-      }),
-    ]);
+): Either<Diagnostic[], Engine.ThemePart> {
+  const diagnostic = (detail: string): Diagnostic =>
+    error(`${source.file} declares theme "${source.written}": ${detail}`, {
+      code: "bad-entry",
+      location: { file: source.module, line: 1, col: 0 },
+    });
+  if (exported == null) {
+    return { _tag: "Left", left: [diagnostic("the theme must be an object of groups")] };
   }
+  const prefix = `${source.file}: `;
+  const problems = Engine.themePartProblems(source.file, exported, "theme").map((problem) =>
+    diagnostic(problem.message.startsWith(prefix) ? problem.message.slice(prefix.length) : problem.message),
+  );
+  if (problems.length > 0) return { _tag: "Left", left: problems };
   // `checkThemePart` has validated the export as a theme part above.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated by checkThemePart
-  return exported as Engine.ThemePart;
+  return { _tag: "Right", right: exported as Engine.ThemePart };
 }
 
 /** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
@@ -293,9 +280,10 @@ export async function loadBuiltVideos(
   await getEngineMemoized(capabilities);
   engineLoaded?.();
   const loaded = await entryVideos(capabilities, bundled, host, load, voice);
-  if (loaded._tag === "Right")
-    await Promise.all([...new Set(loaded.right.videos.map((v) => v.language))].map((l) => textEngine(capabilities, l)));
-  return loaded;
+  if (loaded._tag === "Left") return loaded;
+  const videos = loaded.right.videos.map((video) => ({ ...video, theme: { ...video.theme, ruleSet: [] } }));
+  await Promise.all([...new Set(videos.map((v) => v.language))].map((l) => textEngine(capabilities, l)));
+  return { _tag: "Right", right: { ...loaded.right, videos } };
 }
 
 /** The videos of the entry file of an already-built `WorkspaceBundle`: it imports the file through
@@ -328,18 +316,11 @@ export async function entryVideos(
   }
   // The theme part and the language of the root's aula.json (#1433, #1429), as `loadEntry`
   // gives them for a folder load.
-  const part = await attempt(
-    themePartOf(
-      { file: declared.file, written: declared.themeWritten, module: declared.themePath },
-      propertyOf(loaded.right.exports, "__aulaTheme"),
-    ),
+  const part = themePartOf(
+    { file: declared.file, written: declared.themeWritten, module: declared.themePath },
+    propertyOf(loaded.right.exports, "__aulaTheme"),
   );
-  if (part._tag === "Left") {
-    return {
-      _tag: "Left",
-      left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(engine, part.left, at, host)],
-    };
-  }
+  if (part._tag === "Left") return { _tag: "Left", left: part.left };
   const { language, warningsAreErrors } = declared;
   const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice: undefined };
   await using run = await Engine.videoRun(capabilities);
@@ -363,9 +344,8 @@ const relative = (written: string): string => written.replace(/^\.\//, "");
 
 /** Bundles `files` with `bundler` into a `WorkspaceBundle` from the entry module that its
  * `aula.json` names, and loads its projects on the engine (`load` imports the files of the
- * bundle), getting the engine (`getEngineMemoized`) in parallel
- * with bundling. A tree with no `aula.json` is `no-aula-json`. `engineLoaded` is called when the engine is
- * loaded, before the projects run. */
+ * bundle). The engine checks the text of `aula.json` (`aula-json`). A tree with no `aula.json` is
+ * `no-aula-json`. `engineLoaded` is called when the engine is loaded, before the projects run. */
 export async function loadVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
   files: WorkspaceFiles,
@@ -378,30 +358,19 @@ export async function loadVideos(
   const root = await files.name();
   const text = await files.read("aula.json");
   if (text == null) return { _tag: "Left", left: [noAulaJson(root)] };
-  const json = await attempt(Promise.resolve().then(() => JSON.parse(text) as unknown));
-  const parsed =
-    json._tag === "Right" ? Parsers.AulaJson.safeParse(json.right, { disallowExtraProperties: true }) : null;
-  if (parsed?.success !== true) {
-    const reason = parsed == null ? "invalid JSON" : printErrors(parsed.errors);
-    const location = { file: "aula.json", line: 1, col: 0 };
-    return { _tag: "Left", left: [error(`aula.json: ${reason}`, { code: "bad-aula-json", location })] };
-  }
-  const { entry, theme, warningsAreErrors } = parsed.data;
-  const catalog = await getCatalogMemoized(capabilities);
-  const language = taggedLanguage(catalog, parsed.data.language);
-  if (language == null) {
-    const location = { file: "aula.json", line: 1, col: 0 };
-    const reason = notALanguage(catalog, parsed.data.language);
-    return { _tag: "Left", left: [error(`aula.json: ${reason}`, { code: "bad-aula-json", location })] };
-  }
+  const engine = await getEngineMemoized(capabilities);
+  const parsed = engineCall(engine, () => engine.site.aulaJson("aula.json", text));
+  if (parsed._tag === "Left") return { _tag: "Left", left: [parsed.left] };
+  const { entry, theme, themeIsPackage, language, warningsAreErrors } = parsed.right;
   const declared: DeclaredModules = {
     file: "aula.json",
     entryWritten: entry,
     themeWritten: theme,
     entryPath: relative(entry),
-    themePath: isThemeSpecifier(theme) ? theme : relative(theme),
+    themePath: themeIsPackage ? theme : relative(theme),
+    themeIsPackage,
     language,
-    warningsAreErrors: warningsAreErrors ?? false,
+    warningsAreErrors,
   };
   const [bundled] = await Promise.all([
     bundleWorkspace(bundler, declaredEntryTree(files, declared), root, ROOT_ENTRY),

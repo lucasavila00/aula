@@ -194,11 +194,6 @@ pub fn cubic_bezier(start: P, h1: P, h2: P, end: P) -> Mob {
         .named("CubicBezier")
 }
 
-/// Manim's `DashedVMobject` with its defaults: 15 dashes, half of the length drawn.
-pub fn dashed(mobject: &Mob, num_dashes: usize) -> Mob {
-    dashed_pattern(mobject, num_dashes, 0.5, 0.0, true)
-}
-
 /// Manim's `DashedVMobject`: `num_dashes` dashes that cover `ratio` of the path, moved
 /// along it by `offset` periods. With `equal_lengths`, the proportions are of the arc
 /// length, else of the curve count. An open path starts and ends with a dash.
@@ -455,12 +450,6 @@ mod tests {
     }
 
     #[test]
-    fn dashes_cover_half() {
-        let d = dashed(&rectangle(2.0, 2.0), 8);
-        assert_eq!(d.children().len(), 8);
-    }
-
-    #[test]
     fn add_tip_makes_an_arrow() {
         let l = line([0.0, 0.0], [2.0, 0.0]);
         assert!(l.add_tip(0.35, 0.35, false));
@@ -477,7 +466,6 @@ mod tests {
         let s = annular_sector(0.0, 0.24, std::f64::consts::PI, 0.0);
         assert!((s.width() - 0.48).abs() < 1e-9);
     }
-
 }
 
 /// Manim's `regular_vertices`: `n` points on a circle of `radius` from `start_angle`.

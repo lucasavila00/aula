@@ -52,8 +52,9 @@ process.env.NODE_COMPILE_CACHE ??= join(os.tmpdir(), "node-compile-cache");
 module.enableCompileCache(process.env.NODE_COMPILE_CACHE);
 
 const { Capabilities } = await import("@beff/diy");
+const { physicalCores } = await import("aula-project");
 const { assetCache, hostedBytes, hostedFiles, requirePhonon } = await import("aula-voice/node");
-const { LOW_PRIORITY, physicalCores } = await import("./pool-node.ts");
+const { LOW_PRIORITY } = await import("./pool-node.ts");
 
 // aula runs at a low priority (nice 10, #1221), so the desktop and the other programs stay
 // responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
@@ -156,7 +157,7 @@ const capabilities = Capabilities.create<
   // aula's own files: its packages, and the hosted files (the taggers') in the asset cache.
   assets: {
     ...packagedFiles((url) => nodeFs.readFile(url)),
-    hosted: (file): Promise<Uint8Array> => hostedBytes(capabilities, cache, file),
+    hosted: (file) => hostedBytes(capabilities, cache, file),
   },
   http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
   phonon: requirePhonon,

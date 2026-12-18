@@ -75,7 +75,9 @@ const file = async (index: number): Promise<Uint8Array> => {
   const pinned = filesOf(PHONON_TEST_VOICE)[index];
   if (!pinned) throw new Error(`the voice has no file ${String(index)}`);
   await using runStorage = memoryStorage();
-  return voiceBag(runStorage).assets.hosted(pinned);
+  const got = await voiceBag(runStorage).assets.hosted(pinned);
+  if (got._tag === "Left") throw new Error(got.left);
+  return got.right;
 };
 
 test(

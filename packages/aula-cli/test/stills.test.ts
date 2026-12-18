@@ -2,7 +2,7 @@ import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -14,6 +14,7 @@ import {
   m,
   paragraph,
   readChapter,
+  recommendedVoice,
   renderChapter,
   say,
   show,
@@ -22,13 +23,16 @@ import {
 import {
   estimateNarration,
   narrationScript,
-  paragraphFrames,
+  type MediaSource,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
   getG2pMemoized,
 } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
+import { loadProject, loadVideos, workspaceHost } from "aula-project";
+import { writtenBundle } from "aula-project/node";
+import { plainFrames } from "aula-video";
 
 import { render } from "../src/generated/aula-render.js";
 import type { FsCapability } from "aula-voice/node";
@@ -39,6 +43,7 @@ import { threads } from "./fixtures/test-pool.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { renderPictures } from "../src/render.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
+import { nodeBundler, nodeTree } from "../src/bundler.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
@@ -118,20 +123,17 @@ test("the still of a move is just before the next move", async () => {
   `);
 });
 
-// The clock of `aula site`/`aula web` must be the clock of the browser: the CLI loads a
-// workspace with `@beff/aula-method` stubbed (no check runs), and the stub must keep the
-// method's lead, or every move of a method paragraph starts here on its word and in the browser
-// 0.1 s before it — and the still frame computed here (the frame before the next move) lands
-// inside that move in the browser, showing its first frames in the previous paragraph's still
-// (the deposits ruler tick of "Bank Funding and Solvency"). Loaded as the CLI loads it, the
-// second paragraph's first move starts six frames before its cue, and the first still is the
-// frame before it.
+// `aula site` and the page load a workspace with the real `@beff/aula-method` and no rules, so the
+// timeline and still frames computed by the CLI are the page's. The fixture gives a method
+// paragraph: its chapter 1 has the same moves and the same stills when loaded as `aula site` loads
+// it and as the page loads it from the source import map.
 test(
-  "the still frames computed by the CLI exclude the next move: its clock keeps the method lead",
+  "aula site and the page give the same timeline and stills with the real method",
   { timeout: 180_000 },
   async () => {
     await using opened = await videoRun(await nodeEngine());
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
+    const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
     const capabilities = Capabilities.create<
       AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
     >({
@@ -139,27 +141,52 @@ test(
       fs: testFs,
       log: lineLog([], null),
     });
-    const { projects } = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), fixtures, false);
-    const project = projects.find((one) => one.id === "bank-funding-and-solvency");
-    if (project == null) throw new Error("the bank project did not load");
-    const texts = project.texts();
-    if (texts._tag === "Left") throw new Error("the bank texts did not read");
-    const text = texts.right[0];
-    if (text == null) throw new Error("the bank chapter did not read");
-    const script = project.script();
-    if (script._tag === "Left") throw new Error("the bank script did not read");
-    const run = project.render(1, estimateNarration(engine, script.right.script[1] ?? [], "en"));
-    if (run._tag === "Left") throw new Error("the bank chapter did not draw");
-    const { narration, paragraphs } = run.right.timeline;
-    const moves = [...run.right.timeline.moves];
-    const cues = paragraphFrames(engine, narration, text);
-    // Paragraph 1 has three moves; the next move is the fourth, the first of paragraph 2.
-    const nextStart = moves[3];
-    expect(nextStart).toBeDefined();
-    expect(paragraphFrames(engine, narration, text)[1]).toBeDefined();
-    // The lead: the move starts before its cue, by the method's 0.1 s (6 frames at 60 a second).
-    expect((cues[1] ?? 0) - (nextStart ?? 0)).toBe(6);
-    expect(paragraphs[0]?.still).toBe((nextStart ?? 0) - 1);
+    const resolved = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), fixtures, false);
+    if (resolved._tag === "Left") throw new Error(resolved.left.map((d) => d.message).join("\n"));
+    const { projects } = resolved.right;
+    const siteProject = projects.find((one) => one.id === "bank-funding-and-solvency");
+    if (siteProject == null) throw new Error("the bank project did not load");
+
+    const tree = nodeTree(capabilities, fixtures);
+    const files = { ...tree, name: () => Promise.resolve(path.basename(fixtures)) };
+    const source = (file: string): string => pathToFileURL(path.join(ROOT, file)).href;
+    const player = {
+      "@beff/aula": source("packages/aula/src/index.ts"),
+      "@beff/aula-method": source("packages/aula-method/src/index.ts"),
+    };
+    const media = (file: string): MediaSource | undefined => {
+      const at = tree.diskPath(file);
+      if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
+      return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
+    };
+    const host = workspaceHost(await plainFrames(tested), media);
+    await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-page-"));
+    await using bundler = nodeBundler(() => import("esbuild-wasm"));
+    const loaded = await loadVideos(
+      capabilities,
+      files,
+      host,
+      (bundle) => writtenBundle(capabilities, modulesFolder.path, bundle.files, player, (url) => import(url)),
+      bundler,
+      recommendedVoice,
+    );
+    if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
+    const video = loaded.right.videos.find((one) => one.id === "bank-funding-and-solvency");
+    if (video == null) throw new Error("the bank video did not load");
+    const page = await loadProject(engine, video, host);
+    if (page._tag === "Left") throw new Error(page.left.map((d) => d.message).join("\n"));
+
+    const chapterOne = (project: typeof siteProject) => {
+      const script = project.script();
+      if (script._tag === "Left") throw new Error("the bank script did not read");
+      const run = project.render(1, estimateNarration(engine, script.right.script[1] ?? [], "en"));
+      if (run._tag === "Left") throw new Error("the bank chapter did not draw");
+      return {
+        moves: [...run.right.timeline.moves],
+        stills: run.right.timeline.paragraphs.map((paragraph) => paragraph.still),
+      };
+    };
+    expect(chapterOne(page.right)).toEqual(chapterOne(siteProject));
   },
 );
 

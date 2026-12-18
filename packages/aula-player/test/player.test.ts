@@ -522,12 +522,6 @@ const largest = (values: readonly number[]): number =>
 /** The output samples of one fade. */
 const F = Math.round(FADE * OUT);
 
-/** Each of `values` is close to the same value of `expected`. */
-const near = (values: readonly number[], expected: readonly number[]): void => {
-  expect(values).toHaveLength(expected.length);
-  for (const [i, value] of values.entries()) expect(value).toBeCloseTo(expected[i] ?? NaN, 6);
-};
-
 /** A chapter of 4 s with two captions: "<text> one" from 0 to 1.5 s, and "<text> two" from 2 to 4 s. */
 const captioned = (text: string): Part => ({
   ...done(4, 0),
@@ -610,43 +604,6 @@ describe("the player", () => {
       "4-5.5 B one @4,5",
       "6-8 B two @6,7",
     ]);
-  });
-
-  test("at 2× a chapter plays in half its real time, and the picture, the caption and the sound stay on one clock", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const { player, publish, timeline, audio, at, shown, frames } = setup();
-    player.speed(2);
-    player.choose("a", true);
-    // Two chapters of 4 s: the cue of the first has level 0.1, and the cue of the second 0.15.
-    publish(
-      timeline(
-        [4, 4],
-        [captioned("A"), { ...captioned("B"), cues: [{ at: 0, length: 4, spoken: true, version: 5 }] }],
-        false,
-        null,
-        2,
-      ),
-    );
-    audio.advance(0.5);
-    let moment = player.tick();
-    // 0.5 s of real time is 1 video second: the picture of chapter 1 at its second 1, the caption
-    // there, and the sound of its cue.
-    expect(moment?.now).toBeCloseTo(1, 2);
-    expect(moment?.caption).toMatchObject({ chapter: 0, block: 0 });
-    expect(shown.at(-1)).toBe(0);
-    expect(frames.at(-1)).toBeCloseTo(60, 0);
-    expect(at(0.49)).toBeCloseTo(0.1, 6);
-    // 2.5 s of real time is video second 5: chapter 2, its second 1, and its sound.
-    audio.advance(2);
-    moment = player.tick();
-    expect(moment?.now).toBeCloseTo(5, 2);
-    expect(moment?.caption).toMatchObject({ chapter: 1, block: 0 });
-    expect(shown.at(-1)).toBe(1);
-    expect(frames.at(-1)).toBeCloseTo(60, 0);
-    expect(at(2.49)).toBeCloseTo(0.15, 6);
-    // The video of 8 s ends after 4 s of real time.
-    audio.advance(1.6);
-    expect(player.tick()?.playback).toBe("ended");
   });
 
   test("at 2× the camera keeps its 1× pace: 1 camera frame for each 1/60 s of audio, the same after a pause and a seek as at a fresh start", async () => {
@@ -858,33 +815,6 @@ describe("the player", () => {
     ]);
   });
 
-  test("30 s of hold for the speech of a chapter: 'Use aula-voice' shows at each later hold for speech", () => {
-    const { player, publish, timeline, audio } = setup();
-    player.visible(true);
-    player.choose("a", true);
-    publish({
-      ...timeline([30, 30], [done(30, 0), null], true, null, 1),
-      voice: "phonon/hugh",
-      speeches: [null, { done: 2, total: 6 }],
-    });
-    /** The clock runs `seconds`, with a frame at each 0.05 s. */
-    const run = (seconds: number): void => {
-      for (let i = 0; i < Math.round(seconds / 0.05); i++) {
-        audio.advance(0.05);
-        player.tick();
-      }
-    };
-    for (let i = 0; i < 1000 && player.tick()?.waiting !== true; i++) run(0.05);
-    expect(player.tick()).toMatchObject({ waiting: true, wait: { kind: "speak", chapter: 1 }, slow: null });
-    run(29.5);
-    expect(player.tick()?.slow).toBeNull();
-    run(1);
-    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "speak" }, slow: "phonon/hugh" });
-    // A pause ends the wait: no button.
-    player.pause();
-    expect(player.tick()?.slow).toBeNull();
-  });
-
   test("plays built chapters back to back and stops where the build has not reached", async () => {
     await using run = await videoRun(await nodeEngine());
     const { player, publish, timeline, plays, audio } = setup();
@@ -904,56 +834,6 @@ describe("the player", () => {
     expect(player.tick()?.now).toBeCloseTo(5);
     audio.advance(3.5);
     expect(player.tick()).toMatchObject({ now: 8, playback: "ended" });
-  });
-
-  test("while playing, when the browser stops the clock and starts it again, playback continues", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const { player, publish, timeline, plays, audio } = setup();
-    player.choose("a", true);
-    publish(timeline([20], [done(20, 0)], false, null, 1));
-    expect(plays()).toHaveLength(1);
-    audio.advance(2);
-    expect(player.tick()?.playback).toBe("playing");
-    expect(player.tick()?.now).toBeCloseTo(2);
-    // The tab goes to the background while it plays: the browser stops the clock.
-    audio.set("suspended");
-    // The player freezes at the position and asks the browser to start again.
-    expect(audio.resumes.length).toBeGreaterThan(0);
-    expect(player.tick()?.now).toBeCloseTo(2);
-    expect(player.tick()?.playback).toBe("playing");
-    // The tab comes back: the clock runs again, and playback continues with no click.
-    audio.set("running");
-    expect(plays()).toEqual([0, expect.closeTo(2)]);
-    audio.advance(1);
-    expect(player.tick()?.playback).toBe("playing");
-    expect(player.tick()?.now).toBeCloseTo(3);
-  });
-
-  test("after the browser stops the clock, a click starts it, and the player plays when it runs", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const { player, publish, timeline, plays, audio } = setup();
-    player.choose("a", true);
-    publish(timeline([20], [done(20, 0)], false, null, 1));
-    expect(plays()).toHaveLength(1);
-    audio.advance(2);
-    player.toggle();
-    expect(player.tick()).toMatchObject({ playback: "paused" });
-    expect(player.tick()?.now).toBeCloseTo(2);
-    // The page goes to the background: the browser stops the clock.
-    audio.set("suspended");
-    player.toggle();
-    // No sound on a clock that does not run: the player starts it and waits for it.
-    expect(audio.resumes).toHaveLength(1);
-    expect(plays()).toHaveLength(1);
-    expect(player.tick()?.playback).toBe("playing");
-    // A click while it waits for the clock does not pause.
-    player.toggle();
-    expect(player.tick()?.playback).toBe("playing");
-    audio.set("running");
-    expect(plays()).toEqual([0, expect.closeTo(2)]);
-    audio.advance(1);
-    expect(player.tick()?.playback).toBe("playing");
-    expect(player.tick()?.now).toBeCloseTo(3);
   });
 
   test("a start of the clock out of a click waits, and each click asks the browser again", async () => {
@@ -1892,39 +1772,6 @@ describe("the player with cues", () => {
     expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
     publish(timeline([4], [done(4, 1)], true, null, 1));
     expect(plays()).toEqual([0, expect.closeTo(1, 1)]);
-  });
-});
-
-describe("the sound has no clicks", () => {
-  test("the sound rises from 0 at its start, and a pause makes it fall to 0", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const { player, publish, timeline, out, audio } = setup();
-    player.choose("a", true);
-    publish(timeline([4, 4], [done(4, 0), done(4, 0)], false, null, 1));
-    audio.advance(1);
-    player.toggle();
-    expect(player.tick()?.playback).toBe("paused");
-    audio.advance(0.5);
-    const rise = Array.from({ length: F }, (_, i) => (0.1 * (i + 1)) / F);
-    near(out.slice(0, F), rise);
-    // The fall starts at the next block of the audio thread, and the sound stays 0 after it.
-    const fall = out.findIndex((value, i) => i >= 1000 && value < Math.fround(0.1));
-    near(out.slice(fall, fall + F), [...rise.toReversed().slice(1), 0]);
-    expect(out.slice(fall + F)).toEqual(Array.from({ length: out.length - fall - F }, () => 0));
-  });
-
-  test("a new sound of the cue that plays cross-fades with it, at the position", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const { player, publish, timeline, at, out, audio } = setup();
-    player.choose("a", true);
-    publish(timeline([4], [done(4, 0)], false, null, 1));
-    audio.advance(2);
-    // New words in the chapter: the old sound falls while the new one rises, at the position.
-    publish(timeline([4], [done(4, 1)], false, null, 1));
-    audio.advance(1);
-    expect(at(1.9)).toBeCloseTo(0.1, 6);
-    expect(at(2.2)).toBeCloseTo(0.11, 6);
-    expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 });
 

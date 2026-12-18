@@ -5,10 +5,11 @@ use crate::Component;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    BundleFile, BundlePaths, CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile,
-    LanguageFiles, LanguageInfo, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile,
-    Provider, SeriesPaths, SiteContent, SiteFile, SiteFilesOptions, SiteOptions, SiteVideo,
-    VideoPaths, Voice, VoicePins,
+    AulaJsonFields as WitAulaJsonFields, BundleFile, BundlePaths, BundledVoices as WitBundledVoices,
+    CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
+    ModuleKind as WitModuleKind, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, Provider,
+    SeriesPaths, SiteContent, SiteFile, SiteFilesOptions, SiteOptions, SiteVideo, VideoPaths, Voice,
+    VoicePins,
 };
 use aula_site::catalog;
 
@@ -185,6 +186,41 @@ impl Guest for Component {
 
     fn isolation_headers() -> Vec<(String, String)> {
         aula_site::isolation_headers()
+    }
+
+    fn aula_json(shown: String, text: Option<String>) -> Result<WitAulaJsonFields, Diagnostic> {
+        let parsed = aula_site::aula_json::read(&shown, text.as_deref())
+            .map_err(|error| crate::convert::diagnostic(&error))?;
+        Ok(WitAulaJsonFields {
+            entry: parsed.entry,
+            theme: parsed.theme,
+            theme_is_package: parsed.theme_is_package,
+            language: parsed.language.into(),
+            bundle_voices: parsed.bundle_voices.map(|voices| match voices {
+                aula_site::aula_json::BundledVoices::All => WitBundledVoices::All,
+                aula_site::aula_json::BundledVoices::Ids(ids) => WitBundledVoices::Ids(ids),
+            }),
+            warnings_are_errors: parsed.warnings_are_errors,
+        })
+    }
+
+    fn missing_module(
+        shown: String,
+        kind: WitModuleKind,
+        written: String,
+        module: Option<String>,
+    ) -> Diagnostic {
+        let kind = match kind {
+            WitModuleKind::Entry => aula_site::aula_json::ModuleKind::Entry,
+            WitModuleKind::Theme => aula_site::aula_json::ModuleKind::Theme,
+        };
+        let error = aula_site::aula_json::missing_module(&shown, kind, &written, module.as_deref());
+        crate::convert::diagnostic(&error)
+    }
+
+    fn unresolved_theme(shown: String, folder: String, specifier: String) -> Diagnostic {
+        let error = aula_site::aula_json::unresolved_theme(&shown, &folder, &specifier);
+        crate::convert::diagnostic(&error)
     }
 
     fn catalog() -> NarrationCatalog {

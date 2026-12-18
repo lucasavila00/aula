@@ -1,5 +1,6 @@
 import { pageVoices } from "../fixtures/catalog.ts";
 import type { VoiceChoice } from "aula-voice";
+import type { Either } from "aula-engine";
 import { afterEach, expect, test } from "vitest";
 
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";
@@ -47,8 +48,8 @@ const fakeOutside = (settings: SettingStore) => {
     settings,
     prepare: (voice) => {
       calls.push(`prepare ${voice}`);
-      const { promise, resolve } = Promise.withResolvers<void>();
-      downloads.push({ voice, done: () => resolve() });
+      const { promise, resolve } = Promise.withResolvers<Either<string, void>>();
+      downloads.push({ voice, done: () => resolve({ _tag: "Right", right: undefined }) });
       return promise;
     },
     cancelLoad: () => {
@@ -590,4 +591,3 @@ test("the Pauses and Music panels: each field has its number, its lowest value a
   expect(item("reset:pauses").textContent).toBe("Auto: the video's value (3 s · 0.5 s)");
   expect(item("reset:mix").textContent).toBe("Auto: the video's value (Level -12.6 dB)");
 });
-

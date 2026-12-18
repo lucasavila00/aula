@@ -1,36 +1,23 @@
-// The recurring objects of this video (the storyboard header of index.ts): the colours, the scene
-// tree, the teal picture, code panels, the frame grid, the film strip and the pixel grid. Only this
-// project uses them, so they stay here and not in the example kit.
+// The recurring objects of this video (the storyboard header of index.ts): the colours that are only
+// its own, the scene tree, the teal picture, code panels, the frame grid, the film strip and the pixel
+// grid. The labels, the arrows and the shared colours are the kit's (`kit.aula`). Only this project
+// uses these objects, so they stay here and not in the example kit.
 import { m } from "@beff/aula";
 
 import { kit } from "example-kit";
 
+const { FAINT, GREY, INK } = kit.aula;
+
 /** The picture that a chapter draws. */
 export const PIC = kit.ASSET;
-/** The engine component. */
-export const ENGINE = kit.VIOLET;
 /** The renderer component. */
 export const RENDER = kit.LIAB;
-/** Narration audio. */
-export const AUDIO = kit.CASH;
 /** A value that changes over time: progress, a keyframe. */
 export const VALUE = kit.EQUITY;
 /** A finding or an error. */
 export const RED = kit.LOSS;
-/** Structure. */
-export const GREY = kit.DIM;
-export const FAINT = kit.FAINT;
-export const INK = kit.INK;
 /** The background: dark text on a mid-grey plate. */
 export const BG = kit.BG;
-
-/** A label in the house font. */
-export const label = (text: string, color: m.Color = INK, size = 28): m.Mobject =>
-  m.Text(text, { fontSize: size, color });
-
-/** An arrow in a colour. */
-export const arrow = (from: m.Point, to: m.Point, color: m.Color = GREY): m.Mobject =>
-  m.Arrow(from, to, { buff: 0.06 }).setColor(color);
 
 /** A rounded box with a faint fill of its colour. */
 export const frameBox = (width: number, height: number, color: m.Color, fill = 0.14): m.Mobject =>
@@ -60,7 +47,7 @@ export const blankNode = (center: m.Point, width = 1.3): m.Mobject =>
 
 /** A node of the scene tree: a small rounded box with its kind inside. */
 export function treeNode(kind: string, center: m.Point, width = 1.3): m.Mobject {
-  return m.VGroup(blankNode(center, width), label(kind, INK, 28).moveTo(center));
+  return m.VGroup(blankNode(center, width), kit.aula.label(kind, INK, 28).moveTo(center));
 }
 
 /** A grey line of the tree from the bottom of `parent` to the top of `child`. */

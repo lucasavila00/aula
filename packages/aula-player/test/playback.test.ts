@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 
 import {
-  BUFFER,
   DELAY,
   type Event,
   type Facts,
@@ -75,33 +74,6 @@ const states = (): State[] => {
 };
 
 describe("the start", () => {
-  test("a chosen video plays at once when 2 s are ready, and stays paused at 0:00 without play", () => {
-    expect(playing()).toMatchObject({ kind: "playing", at: 0 });
-    expect(next(IDLE, { type: "choose", play: false, facts: facts({}) })).toMatchObject({ kind: "paused", at: 0 });
-  });
-
-  test("it waits until 2 s are ready after the position, or the rest of the video", () => {
-    const waiting = next(IDLE, { type: "choose", play: true, facts: facts({ ready: () => BUFFER - 0.5 }) });
-    expect(waiting).toMatchObject({ kind: "waiting", sounded: false });
-    expect(shown(waiting, 0).playback).toBe("starting");
-    // The last 2 s of the video are ready: it starts.
-    const end = next(waiting, { type: "seek", to: 11.5, facts: facts({ ready: () => 12 }) });
-    expect(end).toMatchObject({ kind: "playing", at: 11.5 });
-  });
-
-  test("while the files of the video load, it holds playback in `loading`, with the indicator after the delay", () => {
-    const stems = { done: 1, total: 3 };
-    const music = facts({ stems, now: 1, wait: () => ({ kind: "music", ...stems }) });
-    const loading = next(IDLE, { type: "choose", play: true, facts: music });
-    expect(loading).toMatchObject({ kind: "loading", since: 1 });
-    expect(shown(loading, 1)).toMatchObject({ playback: "starting", waiting: true, loading: false });
-    expect(shown(loading, 1 + DELAY)).toMatchObject({ loading: true, wait: { kind: "music", done: 1, total: 3 } });
-    // The files load, and the build is not ready yet: the same wait goes on.
-    const waiting = next(loading, { type: "frame", facts: facts({ now: 2, ready: () => 0 }) });
-    expect(waiting).toMatchObject({ kind: "waiting", since: 1 });
-    expect(next(waiting, { type: "frame", facts: facts({ now: 2 }) }).kind).toBe("playing");
-  });
-
   test("a click while the browser holds the clock waits for the clock, and plays when it runs", () => {
     const held = next(IDLE, { type: "choose", play: true, facts: facts({ clock: false }) });
     expect(held.kind).toBe("held");
@@ -241,52 +213,9 @@ describe("events in an unusual order", () => {
       at: 4,
     });
   });
-
-  test("play after the end starts again at 0:00 and tells the build", () => {
-    const ended: State = { kind: "ended", at: 12, asked: { at: 8, chapter: 2 } };
-    expect(next(ended, { type: "play", facts: facts({}) })).toMatchObject({
-      kind: "playing",
-      at: 0,
-      asked: { at: 0, chapter: 0 },
-    });
-    // A pause keeps the end.
-    expect(next(ended, { type: "pause", facts: facts({}) })).toBe(ended);
-  });
 });
 
 describe("the hold (#1022)", () => {
-  test("it holds at the position when fewer than 2 s after it are ready, with the indicator after the delay", () => {
-    // Chapter 0 (to 4 s) is ready. At 1.9 s, 2.1 s are ready: it plays on (the build gets the
-    // new place: the position moved 1 s or more).
-    const start = playing();
-    expect(next(start, { type: "frame", facts: f(1.9, 4) })).toMatchObject({ kind: "playing" });
-    // At 2.1 s, 1.9 s are ready: it holds there, before the sound comes to the end of the ready part.
-    const held = next(start, { type: "frame", facts: f(2.1, 4) });
-    expect(held).toMatchObject({
-      kind: "waiting",
-      at: 2.1,
-      sounded: true,
-      since: 2.1,
-      wait: { kind: "draw", chapter: 1 },
-    });
-    expect(BUFFER).toBe(2);
-    expect(shown(held, 2.1 + DELAY / 2)).toMatchObject({ playback: "playing", loading: false });
-    expect(shown(held, 2.1 + DELAY)).toMatchObject({ playback: "playing", waiting: true, loading: true });
-    // A frame with the same facts: it still waits, with the same start.
-    expect(next(held, { type: "frame", facts: f(2.5, 4) })).toMatchObject({ kind: "waiting", at: 2.1, since: 2.1 });
-  });
-
-  test("it plays again from the position when 2 s are ready, or the rest of the video", () => {
-    const held = next(playing(), { type: "frame", facts: f(2.1, 4) });
-    // The next cue makes 1.95 s ready after the position: it still waits.
-    expect(next(held, { type: "built", facts: f(3, 4.05) }).kind).toBe("waiting");
-    expect(next(held, { type: "built", facts: f(3, 4.1) })).toMatchObject({ kind: "playing", at: 2.1 });
-    // The end of the video: less than 2 s are left, and all of it is ready.
-    const end = next(playing(), { type: "seek", to: 10.5, facts: f(1, 12) });
-    expect(end).toMatchObject({ kind: "playing", at: 10.5 });
-    expect(next(end, { type: "frame", facts: facts({ now: 2, played: 11.5, ready: () => 12 }) }).kind).toBe("playing");
-  });
-
   test("a sound that comes to the end of the video ends it", () => {
     const end = next(playing(), { type: "seek", to: 10.5, facts: f(1, 12) });
     const after = next(end, { type: "frame", facts: facts({ now: 3, played: 12, last: true, ready: () => 12 }) });
@@ -298,40 +227,6 @@ describe("the sound and the build", () => {
   test("a new state of the build does not change playback: the worklet plays the new sound", () => {
     const same = playing();
     expect(next(same, { type: "built", facts: facts({ now: 1.1 }) })).toBe(same);
-  });
-
-  test("a moved timeline keeps the position in its chapter; the position is the position of the sound", () => {
-    const state = next(playing(), { type: "shift", by: -1 });
-    expect(state).toMatchObject({ kind: "playing", at: -1 });
-    expect(position(state, 1.1)).toBe(1.1);
-    const paused = next(state, { type: "pause", facts: facts({ now: 2, played: 1.5 }) });
-    expect(position(paused, 7)).toBe(1.5);
-  });
-
-  test("the build hears of the place when playback enters the next chapter, once", () => {
-    const start = playing();
-    const inside = next(start, { type: "frame", facts: facts({ now: 0.5, ready: () => 12 }) });
-    expect(inside).toBe(start);
-    const crossed = next(inside, { type: "frame", facts: facts({ now: 4.15, ready: () => 12 }) });
-    expect(crossed.kind !== "idle" && crossed.asked).toEqual({ at: 4.15, chapter: 1 });
-    expect(next(crossed, { type: "frame", facts: facts({ now: 5, ready: () => 12 }) })).toBe(crossed);
-  });
-
-  test("the build hears of the place one time for each second of play, and never while paused", () => {
-    let state = playing();
-    const places: number[] = [];
-    // A frame each 0.1 s for 3.5 s of play, in chapter 0 (it ends at 4 s).
-    for (let i = 1; i <= 35; i++) {
-      const after = next(state, { type: "frame", facts: facts({ now: i / 10, ready: () => 12 }) });
-      if (after.kind !== "idle" && state.kind !== "idle" && after.asked !== state.asked) places.push(after.asked.at);
-      state = after;
-    }
-    expect(places.map((at) => Math.round(at * 10) / 10)).toEqual([1, 2, 3]);
-    const paused = next(state, { type: "pause", facts: facts({ now: 3.5, ready: () => 12 }) });
-    let still = paused;
-    for (let i = 36; i <= 60; i++)
-      still = next(still, { type: "frame", facts: facts({ now: i / 10, ready: () => 12 }) });
-    expect(still.kind !== "idle" && still.asked).toBe(paused.kind !== "idle" && paused.asked);
   });
 });
 

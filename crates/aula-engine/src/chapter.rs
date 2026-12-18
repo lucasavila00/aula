@@ -10,8 +10,8 @@ use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, ClipFile, GuestChapter, GuestLexicon, LexiconBorrow, LexiconEntry,
-    MobjectBorrow, Narration, SayPart, StageFacts, TimedMove, TimedParagraph, TimedText,
+    AnimationBorrow, ClipFile, GuestChapter, GuestProjectLexicon, LexiconEntry, MobjectBorrow,
+    Narration, ProjectLexiconBorrow, SayPart, StageFacts, TimedMove, TimedParagraph, TimedText,
 };
 use crate::convert::{diagnostic, engine_kind, place, wit_stage, wit_text};
 use crate::lexicon::{FrontEnd, say_parts};
@@ -36,13 +36,13 @@ pub(crate) struct LexiconRes {
     problems: Vec<(String, String, String)>,
 }
 
-impl GuestLexicon for LexiconRes {
+impl GuestProjectLexicon for LexiconRes {
     fn of(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         entries: Vec<LexiconEntry>,
-    ) -> crate::bindings::exports::aula::engine::engine::Lexicon {
+    ) -> crate::bindings::exports::aula::engine::engine::ProjectLexicon {
         let (project, problems) = crate::lexicon::project(entries, FrontEnd::of(language.into()));
-        crate::bindings::exports::aula::engine::engine::Lexicon::new(LexiconRes {
+        crate::bindings::exports::aula::engine::engine::ProjectLexicon::new(LexiconRes {
             project: Rc::new(project),
             problems,
         })
@@ -63,7 +63,7 @@ impl GuestLexicon for LexiconRes {
 }
 
 /// The words of the lexicon that a pass borrows, or none.
-fn words(lexicon: Option<LexiconBorrow<'_>>) -> Rc<crate::lexicon::Project> {
+fn words(lexicon: Option<ProjectLexiconBorrow<'_>>) -> Rc<crate::lexicon::Project> {
     lexicon.map(|l| l.get::<LexiconRes>().project.clone()).unwrap_or_default()
 }
 
@@ -175,7 +175,7 @@ impl GuestChapter for ChapterRes {
         chapter: u32,
         count: u32,
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-        lexicon: Option<LexiconBorrow<'_>>,
+        lexicon: Option<ProjectLexiconBorrow<'_>>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize)),
@@ -191,7 +191,7 @@ impl GuestChapter for ChapterRes {
         count: u32,
         background: crate::bindings::aula::engine::types::Color,
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-        lexicon: Option<LexiconBorrow<'_>>,
+        lexicon: Option<ProjectLexiconBorrow<'_>>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(Chapter::order_pass(
@@ -215,7 +215,7 @@ impl GuestChapter for ChapterRes {
         prune: bool,
         oracle: bool,
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-        lexicon: Option<LexiconBorrow<'_>>,
+        lexicon: Option<ProjectLexiconBorrow<'_>>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
         let recording =

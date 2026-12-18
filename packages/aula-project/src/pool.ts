@@ -97,6 +97,9 @@ export interface Pool extends AsyncDisposable {
   readonly [POOL]: true;
   /** Runs `task` with `arg` on the next free worker: its result, or its error. */
   run<A, R>(task: TaskRef<A, R>, arg: A, options: RunOptions): Promise<R>;
+  /** Runs `task` with `arg` on the next free worker: its result, or a task that failed as a
+   * `Left`. A failure of the pool itself (`PoolFailure`) rejects. */
+  tryRun<A, R>(task: TaskRef<A, R>, arg: A, options?: RunOptions | null | undefined): Promise<Either<Error, R>>;
   /** Starts workers now, up to `count` (and the size), before the tasks of the command, so that
    * their load overlaps the other work of the command. With `prepare`, each started worker runs
    * it first (a task with no argument that loads the parts of a kind of task); its result and its
@@ -205,6 +208,46 @@ export function poolSize(cores: number, freeMemory: number, workerMemory: number
   return Math.max(1, Math.min(cores, Math.floor(freeMemory / workerMemory)));
 }
 
+/** The memory of one worker at its peak, in bytes, for the size of the pool (`poolSize`) and before
+ * each worker starts (`memoryHolds`): in `aula export` of fixtures/bank-funding-and-solvency, 8
+ * worker threads that narrate and render added about 3.0 GB to the process, about 380 MB each.
+ * The estimate is 512 MB, above that, so that a burst of starts stays in the memory (#1221). */
+export const WORKER_MEMORY = 512 * 1024 * 1024;
+
+/** The cores of the machine in `/proc/cpuinfo` (Linux): the distinct pairs of `physical id` and
+ * `core id`. Undefined when the text has no core ids (another system, or a CPU that does not list
+ * them). */
+export function physicalCores(cpuinfo: string): number | undefined | null {
+  const cores = new Set<string>();
+  let chip = "0";
+  for (const line of cpuinfo.split("\n")) {
+    const [key = "", value = ""] = line.split(":").map((part) => part.trim());
+    if (key === "processor") chip = "0";
+    if (key === "physical id") chip = value;
+    if (key === "core id") cores.add(`${chip}:${value}`);
+  }
+  return cores.size === 0 ? undefined : cores.size;
+}
+
+/** The size of the pool for `cpus` (`navigator.hardwareConcurrency`) and `deviceMemory`
+ * (`navigator.deviceMemory`, in GiB, where the browser gives it): at most 2 workers (#1517), and
+ * otherwise one worker for each CPU less the page's thread, not more than half the memory holds,
+ * at least 1. */
+export const browserSize = (cpus: number | undefined | null, deviceMemory?: number | null | undefined): number =>
+  Math.min(
+    2,
+    poolSize(
+      Math.max(1, (cpus ?? 2) - 1),
+      deviceMemory == null ? Number.POSITIVE_INFINITY : (deviceMemory * 2 ** 30) / 2,
+      WORKER_MEMORY,
+    ),
+  );
+
+/** The Phonon workers of the page for `cpus`: at most 2 (#1517), otherwise `cpus` less 4, at least 1.
+ * The first worker runs the thread build (3 threads, `phonon-runtime.ts`); each other worker runs
+ * one thread. */
+export const phononWorkers = (cpus: number): number => Math.min(2, Math.max(1, cpus - 4));
+
 /** The memory that a pool leaves free for the system and the other programs: 1 GiB (#1221). */
 const MEMORY_RESERVE = 1024 * 1024 * 1024;
 
@@ -251,6 +294,18 @@ function noMemory(freeMemory: number, workerMemory: number): string {
     "Other programs use the memory, often other aula commands of other agents on this machine. " +
     "Run this command again later."
   );
+}
+
+/** The error of a task that puts another task on the pool: a task never waits for another task. */
+function taskInTask(task: { readonly module: string; readonly name: string }): AulaError {
+  return new AulaError({
+    severity: "error",
+    code: "task-in-task",
+    message: `a task put the task ${task.name} of ${task.module} on the worker pool`,
+    hint: "a task never waits for another task: the main process splits the work into tasks and joins their results",
+    stack: [],
+    related: [],
+  });
 }
 
 /** The objects in `value` that a `postMessage` moves in place of a copy: each `ArrayBuffer`
@@ -410,6 +465,8 @@ interface Job {
   readonly request: TaskRequest;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: Error) => void;
+  /** How a task that failed ends: `run` rejects with the error; `tryRun` resolves a `Left`. */
+  readonly fail: (error: Error) => void;
   readonly signal: AbortSignal | undefined | null;
   readonly abort: () => void;
   readonly affinity: string | undefined | null;
@@ -558,7 +615,8 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
       running.delete(effect.lose.job);
       if (job != null) {
         settle(job);
-        job.reject(pool.kind === "failed" ? new PoolFailure(pool.reason) : new Error(effect.lose.message));
+        if (pool.kind === "failed") job.reject(new PoolFailure(pool.reason));
+        else job.fail(new Error(effect.lose.message));
       }
     }
     if (effect.stop === "shutdown") slot.link.send({ kind: "shutdown" });
@@ -603,7 +661,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
           else {
             const error = new Error(message.message);
             if (message.stack != null) error.stack = message.stack;
-            job.reject(error);
+            job.fail(error);
           }
           // The worker of an affinity keeps its state: it is never recycled.
           const limit = s.affinity == null ? recycleAt : Number.POSITIVE_INFINITY;
@@ -615,6 +673,52 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     slot = { state: { kind: "warming" }, link, done, end, affinity, modules: new Set() };
     live.add(slot);
     for (const act of pending.splice(0)) act(slot);
+  };
+
+  /** Puts `task` with `arg` on the queue; `resolve`, `reject` and `failed` settle the caller's
+   * promise. */
+  const enqueue = <A, R>(
+    task: TaskRef<A, R>,
+    arg: A,
+    runOptions: RunOptions | null | undefined,
+    resolve: (value: R) => void,
+    reject: (error: Error) => void,
+    failed: (error: Error) => void,
+  ): void => {
+    const { signal, affinity } = runOptions ?? {};
+    const id = nextJob++;
+    const abort = (): void => {
+      const reason: unknown = signal?.reason;
+      const error = reason instanceof Error ? reason : new Error("the task stopped");
+      const waiting = queue.indexOf(job);
+      if (waiting >= 0) queue.splice(waiting, 1);
+      if (running.get(id) === job) {
+        running.delete(id);
+        const slot = [...live].find((s) => s.state.kind === "running" && s.state.job === id);
+        if (slot != null) dispatch(slot, { type: "retire" });
+      }
+      settle(job);
+      job.fail(error);
+    };
+    // The pool wrote the task in the same run, with the types of `task`.
+    const job: Job = {
+      id,
+      request: { kind: "task", id, module: task.module, name: task.name, arg },
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the worker answers with the result type of `task`
+      resolve: resolve as (value: unknown) => void,
+      reject,
+      fail: failed,
+      signal,
+      abort,
+      affinity,
+    };
+    if (signal?.aborted) {
+      abort();
+      return;
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+    queue.push(job);
+    pump();
   };
 
   /** Stops every worker (`Pool.close`). */
@@ -630,50 +734,22 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   return {
     [POOL]: true,
     run<A, R>(task: TaskRef<A, R>, arg: A, runOptions: RunOptions): Promise<R> {
-      if (inWorker) {
-        throw new AulaError({
-          severity: "error",
-          code: "task-in-task",
-          message: `a task put the task ${task.name} of ${task.module} on the worker pool`,
-          hint: "a task never waits for another task: the main process splits the work into tasks and joins their results",
-          stack: [],
-          related: [],
-        });
-      }
-      const { signal, affinity } = runOptions;
+      if (inWorker) throw taskInTask(task);
       return new Promise<R>((resolve, reject) => {
-        const id = nextJob++;
-        const abort = (): void => {
-          const reason: unknown = signal?.reason;
-          const error = reason instanceof Error ? reason : new Error("the task stopped");
-          const waiting = queue.indexOf(job);
-          if (waiting >= 0) queue.splice(waiting, 1);
-          if (running.get(id) === job) {
-            running.delete(id);
-            const slot = [...live].find((s) => s.state.kind === "running" && s.state.job === id);
-            if (slot != null) dispatch(slot, { type: "retire" });
-          }
-          settle(job);
-          reject(error);
-        };
-        // The pool wrote the task in the same run, with the types of `task`.
-        const job: Job = {
-          id,
-          request: { kind: "task", id, module: task.module, name: task.name, arg },
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the worker answers with the result type of `task`
-          resolve: resolve as (value: unknown) => void,
+        enqueue(task, arg, runOptions, resolve, reject, reject);
+      });
+    },
+    tryRun<A, R>(task: TaskRef<A, R>, arg: A, runOptions?: RunOptions | null | undefined): Promise<Either<Error, R>> {
+      if (inWorker) throw taskInTask(task);
+      return new Promise<Either<Error, R>>((resolve, reject) => {
+        enqueue(
+          task,
+          arg,
+          runOptions,
+          (right) => resolve({ _tag: "Right", right }),
           reject,
-          signal,
-          abort,
-          affinity,
-        };
-        if (signal?.aborted) {
-          abort();
-          return;
-        }
-        signal?.addEventListener("abort", abort, { once: true });
-        queue.push(job);
-        pump();
+          (error) => (error instanceof PoolFailure ? reject(error) : resolve({ _tag: "Left", left: error })),
+        );
       });
     },
     warm(count, prepare) {
@@ -689,6 +765,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
             request: { kind: "task", id, module: prepare.module, name: prepare.name, arg: undefined },
             resolve: () => undefined,
             reject: () => undefined,
+            fail: () => undefined,
             signal: undefined,
             abort: () => undefined,
             affinity: undefined,
@@ -710,16 +787,19 @@ export function importModule(module: string): Promise<Record<string, unknown>> {
 
 /** The worker side of the pool: answers each task with the export `name` of its module (`load`
  * gives it: a lazy of the worker, so it loads once), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool, and
- * `memory` gives the memory of the worker. It gives `false` for a `shutdown` message. A task that
- * throws answers with its message and stack. */
+ * `memory` gives the memory of the worker. The tasks run one at a time, in the order they came. A
+ * `shutdown` message calls `stop` after the tasks before it, and each later message is dropped. A
+ * task that throws answers with its message and stack. */
 export function serveTasks(
   services: unknown,
   send: (message: WorkerMessage) => void,
   memory: () => number,
   load: (module: string) => Promise<Record<string, unknown>>,
-): (message: ParentMessage) => Promise<boolean> {
-  return async (message) => {
-    if (message.kind === "shutdown") return false;
+  stop: () => void,
+): (message: ParentMessage) => void {
+  let open = true;
+  let chain = Promise.resolve();
+  const serve = async (message: TaskRequest): Promise<void> => {
     const { id, module, name, arg } = message;
     try {
       const exported = (await load(module))[name];
@@ -736,7 +816,17 @@ export function serveTasks(
         memory: memory(),
       });
     }
-    return true;
+  };
+  return (message) => {
+    if (!open) return;
+    if (message.kind === "shutdown") {
+      open = false;
+      void chain.then(() => {
+        stop();
+      });
+      return;
+    }
+    chain = chain.then(() => serve(message));
   };
 }
 

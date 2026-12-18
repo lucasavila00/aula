@@ -449,10 +449,6 @@ interface engine {
   /// slide band, its lines broken by the line break of the captions.
   record slide-text { size: f64, lines: list<list<string>> }
   slide-layout: func(paragraphs: list<string>, face: face-style) -> result<slide-text, diagnostic>;
-  /// The SRT file of `blocks` (UTF-8, with no BOM).
-  srt-text: func(blocks: list<caption-block>) -> string;
-  /// The ISO 639-2 code of `language`, for the subtitle track of an MP4: `en` is `eng`.
-  subtitle-language: func(language: narration-language) -> string;
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
   /// `path` is the name of the file in messages, and `bytes` the file (PNG, JPEG, WebP, GIF or
@@ -938,10 +934,10 @@ interface engine {
 
   /// The project lexicon of a video (`theme.narration.lexicon`) in the engine's form, made one
   /// time for a run: each pass of each chapter borrows it.
-  resource lexicon {
+  resource project-lexicon {
     /// The lexicon of `entries` for a narration in `language`. An
     /// entry with a problem (`problems`) is left out.
-    of: static func(language: narration-language, entries: list<lexicon-entry>) -> lexicon;
+    of: static func(language: narration-language, entries: list<lexicon-entry>) -> project-lexicon;
     /// The problems of the entries, at `place` (the `AulaVideo` call): a key that is not one
     /// word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token table, or
     /// a reading with no phonemes for `aula`, in the language of the lexicon.
@@ -955,18 +951,18 @@ interface engine {
     /// of the lexicon as a `pronounce` word, unless the word is a `pronounce` word already. The
     /// title card and a Manim construct have none.
     /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
-    text-pass: static func(chapter: u32, count: u32, language: narration-language, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
+    text-pass: static func(chapter: u32, count: u32, language: narration-language, lexicon: option<borrow<project-lexicon>>) -> result<chapter, diagnostic>;
     /// The order pass of chapter `chapter` of `count` (`aula check`): the moves with no clock
     /// and no frames, and the checks of the picture after each animation. The picture is on
     /// frames of colour `background` (the theme's `picture.background`).
-    order-pass: static func(chapter: u32, count: u32, background: color, language: narration-language, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
+    order-pass: static func(chapter: u32, count: u32, background: color, language: narration-language, lexicon: option<borrow<project-lexicon>>) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` of `count` against the narration of this chapter, on
     /// frames of colour `background`. The narration has a cue for the heading (or the title) and
     /// for each paragraph. Each move runs once. The scene leaves out the linear keys that the
     /// sampler interpolates to within a small error (`prune`); only a test of that rule turns it
     /// off. With `oracle`, the recording takes no description of an animation: it keeps every
     /// look and every key (only the tests that compare the frames against it use it).
-    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, prune: bool, oracle: bool, language: narration-language, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, prune: bool, oracle: bool, language: narration-language, lexicon: option<borrow<project-lexicon>>) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
     /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
     /// leaves of each frame. The scene keeps every key.
@@ -1152,9 +1148,6 @@ interface engine {
   /// to the frame of the next start. The captions break their lines with the grammar of
   /// `language`, the language of the narration. A font error of the captions is an error.
   video-timeline: func(chapters: list<chapter-source>, fps: f64, language: narration-language) -> result<timed-video, diagnostic>;
-  /// The motion stills of the scene frames `from` to `to` of a chapter: one each half second, at
-  /// the first frame of that half second, with its second.
-  motion-frames: func(%from: u32, to: u32) -> list<tuple<u32, f64>>;
   /// The sample of the player's sound (at `sound-rate`, played at `speed`) where a chapter that
   /// starts at sample `start` of a video at `sample-rate` starts.
   sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;
@@ -1491,8 +1484,6 @@ interface engine {
   timeline-json: func(v: checked-video) -> string;
   /// The last line of a check: `<name>: 2 errors, 1 warnings, 0 open moves`.
   count-line: func(name: string, errors: u32, warnings: u32, open-moves: u32) -> string;
-  /// A length for a person: `12.4 s`, or `4 min 12 s` from a minute.
-  duration-text: func(seconds: f64) -> string;
   /// The line of a check of a series before video `index` (from 1) of `total` starts:
   /// `checking 2/5 <label>`.
   check-progress-line: func(index: u32, total: u32, label: string) -> string;
@@ -1861,6 +1852,37 @@ interface site {
   /// The headers of a cross-origin isolated page: `aula web` sends them, and the service worker
   /// of a static site adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;
+
+  /// The voices that `bundle.voices` of `aula.json` bundles (#1560): every voice, or the ids it
+  /// names.
+  variant bundled-voices { all, ids(list<string>) }
+  /// The fields of an `aula.json`, as its text gives them. `language` is the tag of the file as
+  /// a narration language of the catalog; `theme-is-package` is true when `theme` is a package
+  /// specifier (#1444), not a relative path; `bundle-voices` is the field `bundle.voices`, none
+  /// when the file has no `bundle`; `warnings-are-errors` is false when the file has no value.
+  record aula-json-fields {
+    entry: string,
+    theme: string,
+    theme-is-package: bool,
+    language: narration-language,
+    bundle-voices: option<bundled-voices>,
+    warnings-are-errors: bool,
+  }
+  /// The module that an `aula.json` names: its entry module or its theme module.
+  enum module-kind { entry, theme }
+
+  /// The `aula.json` `shown` from its text (`text` is none when the file cannot be read): its
+  /// fields, or the `bad-aula-json` diagnostic of the first problem in this order: the text is
+  /// JSON, it has the five fields with their types, `language` is a tag of the catalog, each id
+  /// of `bundle.voices` is a voice of the catalog.
+  aula-json: func(shown: string, text: option<string>) -> result<aula-json-fields, diagnostic>;
+  /// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
+  /// it does not exist. `module` is the display path of the module, none for a `theme` package
+  /// specifier.
+  missing-module: func(shown: string, kind: module-kind, written: string, module: option<string>) -> diagnostic;
+  /// The `bad-entry` diagnostic of a `theme` package specifier (#1444) that no resolver resolves
+  /// from `folder`; both paths are display paths.
+  unresolved-theme: func(shown: string, folder: string, specifier: string) -> diagnostic;
 
   /// The provider of a voice: the narrator code that runs it, and the first part of its id.
   enum provider { aula, phonon }

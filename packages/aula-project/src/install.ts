@@ -14,8 +14,17 @@ import type { Capabilities } from "@beff/diy";
 import { type Diagnostic, error } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
-import { apply, describe, type Effect, type Outcome, shown, type SpawnCapability, type Step } from "./effects.ts";
-import { attempt } from "./pool.ts";
+import {
+  apply,
+  describe,
+  type Effect,
+  type Outcome,
+  read,
+  shown,
+  type SpawnCapability,
+  type Step,
+  stat,
+} from "./effects.ts";
 
 /** The command that installs and updates aula. */
 export const INSTALL_COMMAND = "npx -y @beff/aula-cli@latest install";
@@ -99,25 +108,25 @@ export async function* plan(
       [{ kind: "write", file: tsconfig, text: `${JSON.stringify(TSCONFIG, null, 2)}\n` }],
       `ask the person to allow writes to ${folder}`,
     );
-  const read = await attempt(capabilities.fs.readdir(path.join(folder, SKILLS), { withFileTypes: true }));
-  if (read._tag === "Left") {
+  const listed = await read(capabilities, path.join(folder, SKILLS), { withFileTypes: true });
+  if (listed._tag === "Left") {
     yield {
       kind: "wait",
       does: `link each skill of ${SKILLS} into ${SKILL_FOLDERS.join(" and ")}`,
       failed: failure(
-        `cannot read the skills in ${SKILLS}: ${read.left.message}`,
+        `cannot read the skills in ${SKILLS}: ${listed.left.message}`,
         `@beff/aula-method is not installed: fix the errors above and run ${INSTALL_COMMAND} again`,
       ),
     };
     return;
   }
-  for (const skill of read.right.filter((entry) => entry.isDirectory()).map((entry) => entry.name)) {
+  for (const skill of listed.right.filter((entry) => entry.isDirectory()).map((entry) => entry.name)) {
     for (const skillFolder of SKILL_FOLDERS) {
       const name = `${skillFolder}/${skill}`;
       const at = path.join(folder, skillFolder, skill);
       const link: Effect = { kind: "link", at, target: path.join(folder, SKILLS, skill) };
       // A file or a folder of the person is never removed: only a link is replaced.
-      const there = await attempt(capabilities.fs.lstat(at));
+      const there = await stat(capabilities, at);
       if (there._tag === "Right" && !there.right.isSymbolicLink()) {
         const kind = there.right.isDirectory() ? "a folder" : "a file";
         yield {

@@ -7,6 +7,7 @@ import {
   isAsset,
   notAsset,
   type Color,
+  type Diagnostic,
   type Lexicon,
   catalogVoice,
   DEFAULT_VOICE,
@@ -15,6 +16,7 @@ import {
   AulaError,
   fault,
   PAGE_TOKENS,
+  runUserCode,
 } from "aula-engine";
 import { card } from "./card.ts";
 import { type Card, type Notice, noticeText, type Weight, weightNumber } from "./engine.ts";
@@ -368,10 +370,10 @@ const narrator: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a voice id`, 'narration: { narrator: "phonon/maeve" }');
 };
 
-/** The narrator of `complete`, the theme of a video, is a voice of the engine's catalog: else
- * `voice-unknown` at `call`. */
-export function checkNarrator(name: string, complete: Theme, call: Error): void {
-  const value = complete.narration.narrator;
+/** `value`, the narrator of the theme of a library, a series or a video, is a voice of the
+ * engine's catalog when the theme gives one: else `voice-unknown` at `call`, the call of `name`. */
+export function checkNarrator(name: string, value: string | null | undefined, call: Error): void {
+  if (value == null) return;
   const { voices } = runEngine().site.catalog();
   if (voices.some((voice) => voice.id === value)) return;
   throw new AulaError(
@@ -547,6 +549,18 @@ export function checkThemePart(name: string, part: unknown, call: Error, field: 
       check(`${name}: ${field}.${group}.${fieldName}`, value, call);
     }
   }
+}
+
+/** The problems of `part` (from JavaScript with no types) as a part of a theme, as diagnostics:
+ * empty when `part` is a valid part (or absent). `name` and `field` name the part in the
+ * messages, as `checkThemePart`. */
+export function themePartProblems(name: string, part: unknown, field: string): Diagnostic[] {
+  const checked = runUserCode(() => {
+    checkThemePart(name, part, new Error(`${name}: ${field}`), field);
+  });
+  if (checked._tag === "Right") return [];
+  if (checked.left instanceof AulaError) return [checked.left.diagnostic];
+  throw checked.left;
 }
 
 /** The face of a font file: family, weight and style. */

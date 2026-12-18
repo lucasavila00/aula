@@ -86,7 +86,11 @@ const getPhononRuntimeMemoized = (
 
 /** The bytes of the file `file` of the voice `name`: the step `file <name> download`. */
 const download = (capabilities: Capabilities<AssetsCapability>, name: string, file: PinnedFile): Promise<Uint8Array> =>
-  step(name, `file ${file.name} download`, () => capabilities.assets.hosted(file));
+  step(name, `file ${file.name} download`, async () => {
+    const got = await capabilities.assets.hosted(file);
+    if (got._tag === "Left") throw new Error(got.left);
+    return got.right;
+  });
 
 /** The model whose files are `files`: the weights, the tokenizer and the config (the first three
  * files of a Phonon voice of the catalog), read

@@ -1,31 +1,28 @@
-// The recurring objects of From Request to Video, as functions, so each chapter draws them the same.
-// The meaning of each is in the `storyboard` of index.ts. Each function returns its mobjects and the
-// handles a move needs. Nothing is added to a scene here: a move adds and animates what it takes.
+// The recurring objects of From Request to Video (`kit.request`), as functions, so each chapter draws
+// them the same. The meaning of each is in the `storyboard` of the video's index.ts. Each function
+// returns its mobjects and the handles a move needs. Nothing is added to a scene here: a move adds and
+// animates what it takes.
 import { m } from "@beff/aula";
 
-import { kit } from "example-kit";
+import {
+  ACTOR,
+  CODE,
+  ENGINE,
+  ERROR,
+  GREY,
+  HOST,
+  INK,
+  TEXT,
+  arrow,
+  box,
+  label,
+  segment,
+  tick,
+  timeLine,
+  timelineColumn,
+} from "./aula.ts";
+import { BG } from "./palette.ts";
 
-const { arrow, label, segment, tick, timeLine, timelineColumn } = kit.aula;
-
-/** Teal is text, amber is code that runs, green is narration audio, blue is the browser, violet is aula,
- * red is a finding, white is an actor, grey is structure. */
-export const colors = {
-  TEXT: kit.ASSET,
-  CODE: kit.EQUITY,
-  AUDIO: kit.CASH,
-  HOST: kit.LIAB,
-  ENGINE: kit.VIOLET,
-  ERROR: kit.LOSS,
-  GREY: kit.DIM,
-  INK: kit.INK,
-  /** White: an actor (the person, the agents). */
-  ACTOR: "#FFFFFF",
-} as const;
-const { TEXT, CODE, HOST, ENGINE, ERROR, GREY, INK, ACTOR } = colors;
-
-/** The chain: the largest layout that fits the safe area (x from -6.83 to 6.83) is 12.4 wide at scale 1.
- * A name may hold a line break, to stay as narrow as its tile. */
-const CHAIN_NAMES = ["Sources", "Script", "Storyboard", "Animation"] as const;
 /** The size of the tile names, at every scale of the chain. */
 const NAME_SIZE = 28;
 
@@ -59,8 +56,8 @@ export function agent(center: m.Point, size = 1.0): { group: m.Mobject; body: m.
     ...[-1, 1].map((side) =>
       m
         .Circle({ radius: size * 0.07 })
-        .setStroke(kit.BG, { width: 0 })
-        .setFill(kit.BG, { opacity: 1 })
+        .setStroke(BG, { width: 0 })
+        .setFill(BG, { opacity: 1 })
         .moveTo([x + side * size * 0.2, y + size * 0.08]),
     ),
   );
@@ -94,7 +91,7 @@ export function sourceStack(center: m.Point, pages = 3, width = 0.9): { group: m
     const page = m
       .RoundedRectangle({ width, height: h, cornerRadius: width * 0.1 })
       .setStroke(GREY, { width: 2.5 })
-      .setFill(kit.BG, { opacity: 1 })
+      .setFill(BG, { opacity: 1 })
       .moveTo([x + o, y + o]);
     const rules = [0.25, 0, -0.25].map((f) =>
       m.Line([x + o - width * 0.3, y + o + h * f], [x + o + width * 0.3, y + o + h * f]).setStroke(GREY, { width: 2 }),
@@ -129,24 +126,25 @@ export interface ChainTile {
   empty: () => m.Animation[];
 }
 
-/** The chain of four tiles, Sources, Script, Storyboard and Animation, left to right, joined by grey arrows.
- * With `named`, each tile has its name under it, at size 28 whatever the scale: the scale must leave room
- * for the names side by side (0.64 or more). Every tile starts as an outline (its content hidden). At
- * `scale` 1 it is 12.4 wide and fits the safe area. `checks[i]` is the check bar after tile i: across the arrow after tile i, and at the
- * right of the Animation tile for the last. A check starts dropped (or lifted, with `lifted`); `lift()` and `drop()` move it. `chain` is
- * the whole group (tiles, names and arrows, not the checks). */
-export function chain(
-  opts: {
-    center?: m.Point;
-    scale?: number;
-    /** How many tiles, from the left, start made (filled). */
-    made?: number;
-    /** How many checks, from the left, start lifted. */
-    lifted?: number;
-    /** Whether each tile has its name under it. */
-    named?: boolean;
-  } = {},
-): {
+/** The chain of four tiles, left to right, joined by grey arrows. The chain is the largest layout that
+ * fits the safe area (x from -6.83 to 6.83) at scale 1: 12.4 wide. A name may hold a line break, to stay
+ * as narrow as its tile. With `named`, each tile has its name under it, at size 28 whatever the scale:
+ * the scale must leave room for the names side by side (0.64 or more). Every tile starts as an outline
+ * (its content hidden). `checks[i]` is the check bar after tile i: across the arrow after tile i, and
+ * at the right of the last tile. A check starts dropped (or lifted, with `lifted`); `lift()` and
+ * `drop()` move it. `group` is the whole group (tiles, names and arrows, not the checks). */
+export function chain(opts: {
+  /** The names of the four tiles, left to right. A name may hold a line break. */
+  names: readonly [string, string, string, string];
+  center?: m.Point;
+  scale?: number;
+  /** How many tiles, from the left, start made (filled). */
+  made?: number;
+  /** How many checks, from the left, start lifted. */
+  lifted?: number;
+  /** Whether each tile has its name under it. */
+  named?: boolean;
+}): {
   group: m.Mobject;
   tiles: ChainTile[];
   arrows: m.Mobject[];
@@ -159,7 +157,7 @@ export function chain(
   const gap = 0.9 * k;
   const tileColors = [GREY, TEXT, TEXT, CODE];
   const x0 = cx - (4 * w + 3 * gap) / 2 + w / 2;
-  const tiles: ChainTile[] = CHAIN_NAMES.map((name, i) => {
+  const tiles: ChainTile[] = opts.names.map((name, i) => {
     const center: m.Point = [x0 + i * (w + gap), cy];
     const color = tileColors[i] ?? GREY;
     const frame = m
@@ -260,8 +258,8 @@ export function finding(center: m.Point, radius = 0.14): m.Mobject {
   const stroke = Math.max(2, radius * 30);
   return m.VGroup(
     m.Circle({ radius }).setStroke(ERROR, { width: 0 }).setFill(ERROR, { opacity: 1 }).moveTo(center),
-    m.Line([x - d, y - d], [x + d, y + d]).setStroke(kit.BG, { width: stroke }),
-    m.Line([x - d, y + d], [x + d, y - d]).setStroke(kit.BG, { width: stroke }),
+    m.Line([x - d, y - d], [x + d, y + d]).setStroke(BG, { width: stroke }),
+    m.Line([x - d, y + d], [x + d, y - d]).setStroke(BG, { width: stroke }),
   );
 }
 
@@ -305,7 +303,7 @@ export function browser(
   const screen = m
     .Rectangle({ width: inner, height: screenH })
     .setStroke(INK, { width: 2 })
-    .setFill(kit.BG, { opacity: 1 })
+    .setFill(BG, { opacity: 1 })
     .moveTo([x, top - 0.4 - screenH / 2]);
   const by = top - 0.4 - screenH - 0.25;
   const x0 = x - inner / 2 + 0.2;
@@ -360,7 +358,7 @@ export function aulaBox(
   width = 2.4,
   height = 1.4,
 ): { group: m.Mobject; frame: m.Mobject; name: m.Mobject } {
-  const b = kit.aula.box("aula", ENGINE, { width, height, fill: 0.16 });
+  const b = box("aula", ENGINE, { width, height, fill: 0.16 });
   b.group.shift(m.sub(center, b.frame.getCenter()));
   return b;
 }

@@ -42,8 +42,8 @@ export interface FilesLike {
   /** The prebuilt bundle of the workspace. */
   bundle(): Promise<BundleResult>;
   /** The bytes of `path` (a clip of an `embed` or a picture of `m.Image`), or null when there is
-   * no such file. */
-  bytes(path: string): Promise<Uint8Array | null | undefined>;
+   * no such file. A read that fails is a Left. */
+  bytes(path: string): Promise<Either<unknown, Uint8Array | null | undefined>>;
   /** What the site lists (its title, its series and their videos), from the site bundle, so the
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
@@ -141,7 +141,7 @@ export type PageAssetsCapability = Capability<
   "assets",
   Omit<Assets, "packaged" | "hosted"> & {
     packaged(url: FileUrl): Promise<Uint8Array<ArrayBuffer>>;
-    hosted(file: PinnedFile): Promise<Uint8Array<ArrayBuffer>>;
+    hosted(file: PinnedFile): Promise<Either<string, Uint8Array<ArrayBuffer>>>;
     cache: AssetStore;
   }
 >;

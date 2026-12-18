@@ -30,14 +30,14 @@ import {
 } from "aula-engine";
 import { attempt } from "aula-project";
 import type { SpawnCapability } from "aula-project/node";
-import { type Speech, oneNarrator, type Narrator, type NarratorCapability } from "aula-voice";
+import { type Speech, type Narrator, type NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { exportVideo } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
@@ -257,7 +257,7 @@ function startOf(audio: Float32Array, reference: Float32Array): number {
 const SUBTITLES = {
   codec_type: "subtitle",
   codec_name: "mov_text",
-  tags: { language: (await getG2pMemoized(await nodeEngine())).engine.subtitleLanguage("en") },
+  tags: { language: "eng" },
   disposition: { default: 1 },
 };
 

@@ -2,7 +2,7 @@
 
 use aula_diagnostic as d;
 
-use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind};
+use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{
     CaptionsMode, ExportChapter, ExportClip, ExportDrawn, ExportEvent, ExportMusic, ExportOptions,
     ExportSteps, Guest, TimedVideo, VideoClip, VideoFormat,
@@ -22,6 +22,11 @@ pub(crate) fn export_format(height: Option<u32>, fps: Option<u32>) -> VideoForma
     VideoFormat { width: height * 16 / 9, height, fps: fps.unwrap_or(60) }
 }
 
+/// The ISO 639-2 code of `language`, for the subtitle track of an MP4: `en` is `eng`.
+fn subtitle_language(language: NarrationLanguage) -> String {
+    aula_site::catalog::NarrationLanguage::from(language).info().subtitle.to_string()
+}
+
 /// The plan of the export (`export-plan`). The chapter videos are joined, the narration is muxed
 /// (AAC-LC at 48 kHz, 256 kb/s, mono, resampled once), and the captions are a `mov_text` track
 /// in the language of the video with the `default` disposition when `track`. The clips go over
@@ -31,7 +36,7 @@ pub(crate) fn export_plan(
     video: TimedVideo,
     options: ExportOptions,
 ) -> Result<ExportSteps, Diagnostic> {
-    let language = crate::Component::subtitle_language(options.language);
+    let language = subtitle_language(options.language);
     let burn = options.captions == CaptionsMode::Picture && options.captions_on;
     let track = options.captions == CaptionsMode::Track
         || (options.captions == CaptionsMode::Picture && !options.captions_on);

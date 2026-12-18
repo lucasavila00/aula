@@ -15,12 +15,11 @@ import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { silentLog, testFs } from "./fixtures/capabilities.ts";
+import { oneNarrator, silentLog, testFs } from "./fixtures/capabilities.ts";
 import { preview } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "../src/temp.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
-import { oneNarrator } from "aula-voice";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -127,9 +126,11 @@ test("a project that does not load removes the folder of its loader", async () =
     },
     log: silentLog,
   });
-  await expect(resolveRootProjects(Capabilities.extend(capabilities, userCode()), root.path, false)).rejects.toThrow(
-    "the project stopped",
-  );
+  const resolved = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), root.path, false);
+  expect(resolved._tag).toBe("Left");
+  expect(
+    resolved._tag === "Left" ? resolved.left.map((diagnostic) => diagnostic.message).join("\n") : "",
+  ).toContain("the project stopped");
   const loader = removed.filter((folder) => path.basename(folder).startsWith("aula-workspace-"));
   expect(loader).toHaveLength(1);
   expect(loader.filter((folder) => existsSync(folder))).toEqual([]);

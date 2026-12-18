@@ -16,7 +16,7 @@ import type { Mode, NarrationLanguage, Theme } from "@beff/aula";
 import { MUSIC_MIX, type MusicMix } from "aula-music";
 import { uiStrings, type Pauses } from "aula-site";
 
-import type { CaptionColors, CaptionSize } from "aula-engine";
+import { parseJson, type CaptionColors, type CaptionSize } from "aula-engine";
 import { type KeptCaptions, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
@@ -396,15 +396,10 @@ export const videoValues = (theme: VideoTheme | null | undefined, scheme: Mode):
 export const valueOf = <T>(choice: Choice<T>, video: T): T => (choice._tag === "video" ? video : choice.value);
 
 /** The value of `text` as JSON, or undefined when it is not JSON (#1024: a kept value that is not
- * valid). `JSON.parse` reports bad JSON only by a throw: this is its one adapter. */
+ * valid). `parseJson` gives bad JSON as a `Left`; any other error goes up. */
 function json(text: string): unknown {
-  try {
-    return JSON.parse(text);
-    // oxlint-disable-next-line aula/no-catch -- bad kept JSON is a value that is not valid (#1024); any other error goes up
-  } catch (error) {
-    if (error instanceof SyntaxError) return undefined;
-    throw error;
-  }
+  const parsed = parseJson(text);
+  return parsed._tag === "Left" ? undefined : parsed.right;
 }
 
 /** The kept choice of `setting` on a page whose voices are `voices`: the video's value when it has

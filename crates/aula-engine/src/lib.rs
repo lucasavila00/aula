@@ -454,7 +454,7 @@ impl Guest for Component {
     type Animation = AnimationRes;
     type Tracker = mobject::TrackerRes;
     type Chapter = chapter::ChapterRes;
-    type Lexicon = chapter::LexiconRes;
+    type ProjectLexicon = chapter::LexiconRes;
 
     // shapes, animations and constants: see mobject.rs; text rules: text.rs
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
@@ -505,12 +505,6 @@ impl Guest for Component {
         scene: Vec<u8>,
     ) -> Result<bindings::exports::aula::engine::engine::SceneParts, Diagnostic> {
         scene::parts(&scene)
-    }
-    fn srt_text(blocks: Vec<bindings::exports::aula::engine::engine::CaptionBlock>) -> String {
-        caption::srt(&blocks.into_iter().map(convert::caption_block).collect::<Vec<_>>())
-    }
-    fn subtitle_language(language: bindings::aula::engine::types::NarrationLanguage) -> String {
-        aula_site::catalog::NarrationLanguage::from(language).info().subtitle.to_string()
     }
     fn video_timeline(
         chapters: Vec<bindings::exports::aula::engine::engine::ChapterSource>,
@@ -581,12 +575,6 @@ impl Guest for Component {
         face: bindings::exports::aula::engine::engine::FaceStyle,
     ) -> Result<bindings::exports::aula::engine::engine::SlideText, Diagnostic> {
         plan::slides::slide_layout(paragraphs, face)
-    }
-    fn motion_frames(from: u32, to: u32) -> Vec<(u32, f64)> {
-        aula_stage::timeline::motion_frames(i64::from(from), i64::from(to))
-            .into_iter()
-            .map(|(f, s)| (f as u32, s))
-            .collect()
     }
     fn sound_start(start: u32, sample_rate: f64, sound_rate: u32, speed: f64) -> u32 {
         aula_stage::timeline::sound_start(
@@ -1585,9 +1573,6 @@ impl Guest for Component {
     }
     fn count_line(name: String, errors: u32, warnings: u32, open_moves: u32) -> String {
         check::count_line(&name, errors, warnings, open_moves)
-    }
-    fn duration_text(seconds: f64) -> String {
-        check::duration_text(seconds)
     }
     fn check_progress_line(index: u32, total: u32, label: String) -> String {
         check::check_progress_line(index, total, &label)

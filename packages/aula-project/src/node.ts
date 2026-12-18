@@ -40,29 +40,30 @@ import {
   wrongArgument,
   type TexCapability,
   textEngine,
+  getEngineMemoized,
   type AssetsCapability,
   once,
   type RunStorageCapability,
 } from "aula-engine";
-import { printErrors } from "@beff/client";
-import { type BundleOutput, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
-import { Parsers } from "./parsers.ts";
+import {
+  type BundleOutput,
+  ENTRY_HINT,
+  type ImportMap,
+  linkBundle,
+  noAulaJson,
+  resolveBare,
+  type Tree,
+} from "./bundle.ts";
 import type { FsCapability } from "aula-voice/node";
 
-import { attempt } from "./pool.ts";
 import { type LoadFile, themePartOf } from "./workspace.ts";
-import {
-  declaredRoot as coreDeclaredRoot,
-  missingModuleError,
-  type DeclaredRoot,
-  type ResolveSpecifier,
-} from "./root.ts";
+import { declaredRoot as coreDeclaredRoot, type DeclaredRoot, type ResolveSpecifier } from "./root.ts";
 
 /** The file operations of the tools (aula-voice defines them, so the core packages and
  * the CLI take the same capability). */
 export type { FsCapability };
 
-export { missingModuleError, type DeclaredRoot, type ResolveSpecifier };
+export type { DeclaredRoot, ResolveSpecifier };
 export { refreshLatest } from "./update.ts";
 export { INSTALL_COMMAND, install } from "./install.ts";
 export { runShown } from "./effects.ts";
@@ -97,68 +98,52 @@ export async function writtenBundle(
   };
 }
 
-/** A bare specifier's package name and subpath: `@a/b/c` is `@a/b` and `./c` (as the bundler reads it). */
-function packageOf(specifier: string): { name: string; subpath: string } {
-  const parts = specifier.split("/");
-  const size = specifier.startsWith("@") ? 2 : 1;
-  const rest = parts.slice(size).join("/");
-  return { name: parts.slice(0, size).join("/"), subpath: rest === "" ? "." : `./${rest}` };
-}
-
 /** The module of a `theme` specifier (#1444) that Node's `require.resolve` refused (an
- * `exports` with only an `import` condition, which an ES module load accepts): in the
- * `node_modules` folders from `folder` up to the filesystem root, as the bundler finds it
- * (`aula-project`'s `resolvePackage`), read through the file capability. */
-function exportsFallback(
+ * `exports` with only an `import` condition, which an ES module load accepts): the bundler's
+ * resolver (`resolveBare`), read through the file capability. */
+async function exportsFallback(
   capabilities: Capabilities<FsCapability>,
   folder: string,
   specifier: string,
-): string | undefined | null {
-  const { name, subpath } = packageOf(specifier);
-  for (let dir = path.resolve(folder); ;) {
-    const pkgFolder = path.join(dir, "node_modules", ...name.split("/"));
-    const manifestFile = path.join(pkgFolder, "package.json");
-    if (capabilities.fs.existsSync(manifestFile)) {
-      // A manifest that is not JSON throws here, as the bundler's reading does: the caller
-      // (`declared`) takes it as a specifier that resolves nothing.
-      const parsed = Parsers.PackageJson.safeParse(
-        JSON.parse(capabilities.fs.readFileSync(manifestFile, "utf8")) as unknown,
-      );
-      if (parsed.success) {
-        const { exports, module, main } = parsed.data;
-        let target: string | null | undefined = null;
-        if (exports != null) {
-          const parsedExports = Parsers.PackageExports.safeParse(exports);
-          if (!parsedExports.success) {
-            throw new Error(`${manifestFile}: exports: ${printErrors(parsedExports.errors)}`);
-          }
-          target = exportTarget(parsedExports.data, subpath);
-        }
-        if (target == null) {
-          if (subpath === ".") {
-            if (module != null) target = module;
-            else if (main != null) target = main;
-          } else target = subpath;
-        }
-        if (target == null) throw new Error(`${manifestFile} gives no target for "${subpath}"`);
-        return path.resolve(pkgFolder, target);
-      }
-    }
-    const parent = path.dirname(dir);
-    if (parent === dir) return undefined;
-    dir = parent;
-  }
+): Promise<string | undefined> {
+  const base = path.parse(path.resolve(folder)).root;
+  const tree: Tree = {
+    read: async (file) =>
+      capabilities.fs.existsSync(base + file) ? capabilities.fs.readFile(base + file, "utf8") : null,
+    list: async () => [],
+  };
+  const from = path.relative(base, path.resolve(folder)).split(path.sep).join("/");
+  const found = await resolveBare(tree, specifier, `${from}/aula.json`);
+  return found == null ? undefined : path.join(base, found);
 }
+
+/** The `code` of an error that Node threw (`catch` binds `unknown`), or undefined when it has
+ * none. */
+const errorCode = (error: unknown): unknown =>
+  typeof error === "object" && error != null ? Reflect.get(error, "code") : undefined;
+
+/** The message of an error, or the text of anything else that was thrown. */
+const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** The resolver of a `theme` specifier (#1444) of the host of Node: Node resolution anchored
  * at the folder of `aula.json` (`createRequire` of that file, its `exports` field included),
- * with the bundler's `exports` reading as the fallback for an import-only `exports`. */
+ * with the bundler's `exports` reading as the fallback for an import-only `exports` (which
+ * `require.resolve` refuses with `ERR_PACKAGE_PATH_NOT_EXPORTED`). */
 function nodeResolveSpecifier(capabilities: Capabilities<FsCapability>): ResolveSpecifier {
   return async (folder, specifier) => {
-    const required = await attempt(
-      Promise.resolve().then(() => createRequire(path.join(folder, "aula.json")).resolve(specifier)),
-    );
-    return required._tag === "Right" ? required.right : exportsFallback(capabilities, folder, specifier);
+    try {
+      return { _tag: "Right", right: createRequire(path.join(folder, "aula.json")).resolve(specifier) };
+    } catch (error) {
+      if (errorCode(error) !== "ERR_PACKAGE_PATH_NOT_EXPORTED") {
+        return { _tag: "Left", left: errorMessage(error) };
+      }
+      try {
+        const fallback = await exportsFallback(capabilities, folder, specifier);
+        return fallback == null ? { _tag: "Left", left: errorMessage(error) } : { _tag: "Right", right: fallback };
+      } catch (fallbackError) {
+        return { _tag: "Left", left: errorMessage(fallbackError) };
+      }
+    }
   };
 }
 
@@ -310,8 +295,16 @@ export async function loadEntry(
   const shown = (at: string): string => path.relative(root, at) || ".";
   const declared = await getDeclaredRootMemoized(capabilities, root, folder, resolveSpecifier);
   if (declared == null) throw new Problems([noAulaJson(shown(folder))]);
+  const engine = await getEngineMemoized(capabilities);
+  const missing = (kind: "entry" | "theme"): Problems => {
+    const named = (at: string): string => path.relative(root, at) || at;
+    const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
+    const module = kind === "entry" ? declared.entry : declared.theme;
+    const shownModule = kind === "theme" && declared.themeSpecifier != null ? undefined : named(module);
+    return new Problems([engine.site.missingModule(named(declared.file), kind, written, shownModule)]);
+  };
   const file = declared.entry;
-  if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");
+  if (!capabilities.fs.existsSync(file)) throw missing("entry");
   await textEngine(capabilities, declared.language);
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") throw loaded.left;
@@ -325,10 +318,10 @@ export async function loadEntry(
       ),
     ]);
   }
-  if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
+  if (!capabilities.fs.existsSync(declared.theme)) throw missing("theme");
   const themeLoaded = await importUserModule(() => load(pathToFileURL(declared.theme).href));
   if (themeLoaded._tag === "Left") throw themeLoaded.left;
-  const part = await themePartOf(
+  const part = themePartOf(
     {
       file: shown(declared.file),
       written: declared.themeWritten,
@@ -336,8 +329,9 @@ export async function loadEntry(
     },
     propertyOf(themeLoaded.right, "default"),
   );
+  if (part._tag === "Left") throw new Problems(part.left);
   const { language, warningsAreErrors } = declared;
-  return { entry: exported, file, rootTheme: part, language, warningsAreErrors };
+  return { entry: exported, file, rootTheme: part.right, language, warningsAreErrors };
 }
 
 /** Imports the entry module of `folder` (`loadEntry`) and resolves one of its videos for the

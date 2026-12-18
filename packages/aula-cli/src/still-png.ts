@@ -1,7 +1,7 @@
 // The PNG of the first frame of a scene, drawn by the renderer component: the thumbnail of a
 // video for `aula preview <out> thumbnail`. No ffmpeg.
 
-import { render } from "./generated/aula-render.js";
+import { render } from "./render-errors.ts";
 
 /** The PNG of the first frame of `scene`, at the size of a still of `aula preview`. */
 export function stillPng(scene: Uint8Array): Uint8Array {

@@ -235,7 +235,9 @@ test(
     const catalog = await getCatalogMemoized(capabilities);
     for (const kase of cases) {
       const weights = catalogLanguage(catalog, kase.language).aulaVoice;
-      const avw = await capabilities.assets.hosted(weights);
+      const hosted = await capabilities.assets.hosted(weights);
+      if (hosted._tag === "Left") throw new Error(hosted.left);
+      const avw = hosted.right;
       expect(hex(avw)).toBe(weights.sha256);
       // The conversion is deterministic: the raw files of the release give the float32 file's bytes.
       const rawModel = await releaseBytes(kase.files.model, kase.release);
@@ -255,11 +257,12 @@ test(
           Promise.resolve(
             new Response(new Uint8Array(avw), { status: 200, headers: { "Content-Length": String(avw.byteLength) } }),
           );
-        concurrent.push(
-          ...(await Promise.all(
-            Array.from({ length: 6 }, () => hostedBytes({ ...capabilities, http: localFetch }, cold, weights)),
-          )),
-        );
+        for (const got of await Promise.all(
+          Array.from({ length: 6 }, () => hostedBytes({ ...capabilities, http: localFetch }, cold, weights)),
+        )) {
+          if (got._tag === "Left") throw new Error(got.left);
+          concurrent.push(got.right);
+        }
       }
       for (const built of concurrent) expect(hex(built)).toBe(weights.sha256);
 

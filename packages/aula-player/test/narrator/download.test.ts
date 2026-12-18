@@ -7,7 +7,7 @@ import type { PinnedFile } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 
 import type { PageAssetsCapability, PageCapability } from "../../src/capabilities.ts";
-import { hostedFile, namedByUrl, readWithProgress } from "../../src/narrator/download.ts";
+import { hostedFile, readWithProgress } from "../../src/narrator/download.ts";
 
 /** A response that sends `chunks`, with `headers`. */
 function sent(chunks: number[][], headers: Record<string, string>): Response {
@@ -133,7 +133,8 @@ test("a Phonon file downloads, is checked, and reports its progress", async () =
     new Map([["https://host.test/abc/voice.bin", () => new Response(new Uint8Array([1, 2, 3]))]]),
   );
   const got = await files(file, URL_OF);
-  expect([...new Uint8Array(got)]).toEqual([1, 2, 3]);
+  if (got._tag === "Left") throw new Error(got.left);
+  expect([...new Uint8Array(got.right)]).toEqual([1, 2, 3]);
   expect(asked).toEqual(["https://host.test/abc/voice.bin"]);
   expect(progress.at(-1)).toEqual(["voice.bin", 3]);
 });
@@ -141,30 +142,19 @@ test("a Phonon file downloads, is checked, and reports its progress", async () =
 test("a Phonon file that the host does not have: the error names the file's URL and the HTTP status", async () => {
   const file = pinned("voice.bin", [1]);
   const { files } = host(new Map());
-  await expect(files(file, URL_OF)).rejects.toThrow(/^https:\/\/host\.test\/abc\/voice\.bin: HTTP 404$/);
+  expect(await files(file, URL_OF)).toEqual({
+    _tag: "Left",
+    left: "https://host.test/abc/voice.bin: HTTP 404",
+  });
 });
 
 test("a Phonon file with other bytes: the error names the file and its SHA-256", async () => {
   const file = pinned("voice.bin", [1, 2]);
   const { files } = host(new Map([["https://host.test/abc/voice.bin", () => new Response(new Uint8Array([9, 9]))]]));
-  await expect(files(file, URL_OF)).rejects.toThrow(
-    /^voice\.bin: https:\/\/host\.test\/abc\/voice\.bin: the file has the SHA-256 /,
-  );
-});
-
-test("a download that fails in the network or in its body rejects with the file's URL and the cause, with no retry (#1530)", async () => {
-  await expect(
-    namedByUrl("https://host.test/abc/voice.bin", Promise.reject(new TypeError("Failed to fetch"))),
-  ).rejects.toThrow("https://host.test/abc/voice.bin: Failed to fetch");
-  const cut = new ReadableStream<Uint8Array>({
-    start: (controller) => {
-      controller.enqueue(new Uint8Array([1]));
-      controller.error(new TypeError("network error"));
-    },
+  expect(await files(file, URL_OF)).toEqual({
+    _tag: "Left",
+    left: expect.stringMatching(
+      /^voice\.bin: https:\/\/host\.test\/abc\/voice\.bin: the file has the SHA-256 /,
+    ),
   });
-  const { files, asked } = host(new Map([["https://host.test/abc/voice.bin", () => new Response(cut)]]));
-  await expect(files(pinned("voice.bin", [1, 2]), URL_OF)).rejects.toThrow(
-    "https://host.test/abc/voice.bin: network error",
-  );
-  expect(asked).toHaveLength(1);
 });

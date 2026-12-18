@@ -25,7 +25,6 @@ import {
   assetModule,
   type AssetsCapability,
   type EngineFsCapability,
-  fault,
   getG2pMemoized,
   isAssetFile,
   type RunStorageCapability,
@@ -41,7 +40,7 @@ const bag = Capabilities.create<AssetsCapability | RunStorageCapability | TexCap
   runStorage,
   assets: {
     ...packagedFiles((url) => readFile(url)),
-    hosted: (file) => fault(`nodeEngine() has no hosted file ${file.name}`, "the aula command reads the hosted files"),
+    hosted: async (file) => ({ _tag: "Left" as const, left: `nodeEngine() has no hosted file ${file.name}` }),
   },
   fs: { readFileSync, writeFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, readdirSync, lstatSync },
   tex: { sync: requireTex },

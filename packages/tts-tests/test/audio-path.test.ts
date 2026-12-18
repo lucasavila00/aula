@@ -56,7 +56,9 @@ test(
     if (!rawModel || !rawConfig) throw new Error("no raw release files");
     const float32 = load(engine, engine.tts.weightFile(rawModel, rawConfig));
     const english = catalogLanguage(await getCatalogMemoized(capabilities), "en").aulaVoice;
-    const model = load(engine, await capabilities.assets.hosted(english));
+    const weights = await capabilities.assets.hosted(english);
+    if (weights._tag === "Left") throw new Error(weights.left);
+    const model = load(engine, weights.right);
     const batches = engine.tts.tokenBatches(TEXT, "en", []);
     expect(batches).toHaveLength(1);
     const ids = [0, ...(batches[0]?.ids ?? []), 0];

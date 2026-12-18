@@ -15,6 +15,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import {
+  type Either,
   getEngineModulesMemoized,
   type NarrationCatalog,
   type PinnedFile,
@@ -31,7 +32,7 @@ import {
   SAMPLER,
 } from "aula-engine/capability";
 import { MUSIC_LIBRARY } from "aula-music";
-import { attempt, type Pool } from "aula-project";
+import { browserSize, phononWorkers, type Pool } from "aula-project";
 // The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
 import phononOneThread from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
 import phononThreads from "phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm?url";
@@ -42,7 +43,7 @@ import { hostedFile, share } from "../narrator/download.ts";
 import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
-import { browserPool, browserSize, phononWorkers } from "./pool-browser.ts";
+import { browserPool } from "./pool-browser.ts";
 import { hostedFileName, hostedSha256, packagedName, type SharedFile, wasmName } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
@@ -108,7 +109,7 @@ async function hostedShare(
   >,
   file: PinnedFile,
   progress: (received: number) => void,
-): Promise<ArrayBuffer | SharedArrayBuffer> {
+): Promise<Either<string, ArrayBuffer | SharedArrayBuffer>> {
   return hostedFile(capabilities, file, await hostedUrl(capabilities, file), progress);
 }
 
@@ -118,7 +119,7 @@ export const voiceFile = (
     ClockCapability | FilesCapability | HttpCapability | PageAssetsCapability | PageCapability | RunStorageCapability
   >,
   file: PinnedFile,
-): Promise<ArrayBuffer | SharedArrayBuffer> =>
+): Promise<Either<string, ArrayBuffer | SharedArrayBuffer>> =>
   hostedShare(capabilities, file, (received) => {
     getVoiceLoadsMemoized(capabilities).progress(file, received);
   });
@@ -160,8 +161,8 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
               instrument.takes.map((file) => [
                 hostedFileName(file),
                 async (): Promise<SharedFile> => {
-                  const got = await attempt(hostedShare(capabilities, file, () => undefined));
-                  return got._tag === "Right" ? got.right : { failed: got.left.message };
+                  const got = await hostedShare(capabilities, file, () => undefined);
+                  return got._tag === "Right" ? got.right : { failed: got.left };
                 },
               ]),
             ),
@@ -173,7 +174,11 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
           Object.values(TAGGER_FILES).flatMap((files) =>
             [files.weights, files.labels].map((file) => [
               hostedFileName(file),
-              () => hostedShare(capabilities, file, () => undefined),
+              async () => {
+                const got = await hostedShare(capabilities, file, () => undefined);
+                if (got._tag === "Left") throw new Error(got.left);
+                return got.right;
+              },
             ]),
           ),
         ),
@@ -186,13 +191,19 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
         return async () => {
           const catalog = await pageCatalog(capabilities);
           const weights = catalog.languages.map((row) => row.aulaVoice).find((file) => file.sha256 === sha256);
-          if (weights != null) return share(capabilities, await capabilities.assets.hosted(weights));
+          if (weights != null) {
+            const got = await capabilities.assets.hosted(weights);
+            if (got._tag === "Left") throw new Error(got.left);
+            return share(capabilities, got.right);
+          }
           const file = catalog.voices
             .filter((voice) => voice.provider !== "aula")
             .flatMap((voice) => voice.files)
             .find((one) => one.sha256 === sha256);
           if (file == null) throw new Error(`the catalog has no hosted file ${sha256}`);
-          return voiceFile(capabilities, file);
+          const got = await voiceFile(capabilities, file);
+          if (got._tag === "Left") throw new Error(got.left);
+          return got.right;
         };
       },
       crashed: (crash) => {

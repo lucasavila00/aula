@@ -157,7 +157,8 @@ test("a say has one move at most", async () => {
 
 test("timeline gives each item with its line, its second and the notes of each paragraph", async () => {
   await using run = await videoRun(await nodeEngine());
-  const line = here() + 2;
+  const line = here() + 3;
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- the test reads the lines of its items here
   const chapterItems = (): TimelineItem[] => [
     paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }, {}),
     say`A square with sides of one unit has an area of one.`,

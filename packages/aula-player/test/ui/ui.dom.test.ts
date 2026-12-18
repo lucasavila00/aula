@@ -1,4 +1,5 @@
 import { createStore } from "@tanstack/store";
+import type { Either } from "aula-engine";
 import { MUSIC_MIX } from "aula-music";
 import type { VoiceChoice } from "aula-voice";
 import { createElement } from "react";
@@ -81,8 +82,13 @@ const fakeEdge = (settings: SettingStore) => {
     settings,
     prepare: (voice, signal) => {
       calls.push(`prepare ${voice}`);
-      const { promise, resolve, reject } = Promise.withResolvers<void>();
-      downloads.push({ voice, signal, done: () => resolve(), fail: (message) => reject(new Error(message)) });
+      const { promise, resolve } = Promise.withResolvers<Either<string, void>>();
+      downloads.push({
+        voice,
+        signal,
+        done: () => resolve({ _tag: "Right", right: undefined }),
+        fail: (message) => resolve({ _tag: "Left", left: message }),
+      });
       return promise;
     },
     cancelLoad: () => {
@@ -266,7 +272,7 @@ const currentVoice = (): string | null | undefined =>
   document.body.querySelector(".voices-list [aria-current=true]")?.getAttribute("aria-label");
 const toast = (): string | null | undefined => document.body.querySelector(".voice-toast")?.textContent;
 const banner = (): HTMLElement => document.body.querySelector<HTMLElement>(".recommend") ?? document.body;
-/** The result of a download that the test ended goes to the UI: through `attempt` and its `then`, a
+/** The result of a download that the test ended goes to the UI: through its `then`, a
  * few microtasks. */
 const settled = async (): Promise<void> => {
   for (let hop = 0; hop < 10; hop += 1) await Promise.resolve();

@@ -1,8 +1,10 @@
 // The head script's request for aula-voice's weight file. `voiceScript` (early.ts) bundles this
 // module into the classic script of the page's head, which calls `startVoiceRequest` with
-// `window`. It imports only leaf modules (the lazies of aula-engine, src/isolation/register.ts),
-// so the script stays small: the build gives it the names it needs of other packages.
+// `window`. It imports only leaf modules (the lazies of aula-engine, its errors, and
+// src/isolation/register.ts), so the script stays small: the build gives it the names it needs of
+// other packages.
 
+import { parseJson } from "aula-engine/errors";
 import { Lazy } from "aula-engine/lazy";
 
 import { ISOLATION_FAIL_MARK, type IsolationPage, registerIsolation } from "../isolation/register.ts";
@@ -51,10 +53,10 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
     // This pre-paint read cannot import the app's Beff parsers and decides only where the early
     // download starts: the app validates the same element with `Parsers.PageData` in `pageData`
     // (src/page-data.ts) before it uses it.
-    const data: Record<string, unknown> = JSON.parse(
-      page.document.getElementById(config.pageDataId)?.textContent ?? "{}",
-    );
-    const weights = data["weights"];
+    const json = parseJson(page.document.getElementById(config.pageDataId)?.textContent ?? "{}");
+    if (json._tag === "Left") throw json.left;
+    const data: unknown = json.right;
+    const weights: unknown = typeof data === "object" && data != null ? Reflect.get(data, "weights") : null;
     const at = typeof weights === "object" && weights != null && "url" in weights ? weights.url : null;
     if (typeof at !== "string" || at === "") throw new Error("the page's data has no aula-voice weights URL");
     const url = new URL(at, page.document.baseURI).href;

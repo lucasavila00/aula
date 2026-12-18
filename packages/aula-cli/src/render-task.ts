@@ -13,27 +13,17 @@ import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
 import type { Clip, Pictures } from "./capabilities.ts";
-import { render } from "./generated/aula-render.js";
 import { ffmpegFed } from "./media.ts";
+import { render } from "./render-errors.ts";
 
 /** What a render task uses of `TaskCapabilities`: the files and child processes (ffmpeg). */
 type RenderCapabilities = Capabilities<FsCapability | SpawnCapability>;
 /** The files. */
 type FileCapabilities = Capabilities<FsCapability>;
 
-/** A renderer error with its payload as the message. */
-function payload(e: unknown): Error {
-  if (e instanceof Error && "payload" in e && typeof e.payload === "string") return new Error(e.payload);
-  return e instanceof Error ? e : new Error(String(e));
-}
-
 /** The player of the scene file `scene`. */
 async function player(capabilities: FileCapabilities, scene: string): Promise<render.Player> {
-  try {
-    return render.Player.load(new Uint8Array(await capabilities.fs.readFile(scene)));
-  } catch (e) {
-    throw payload(e);
-  }
+  return render.Player.load(new Uint8Array(await capabilities.fs.readFile(scene)));
 }
 
 /** Writes the pictures of the page of `job`: each tile as `<out>/<folder>/<name>.png`, and the
@@ -47,24 +37,20 @@ export async function pictures(capabilities: FileCapabilities, job: Pictures): P
   const { page } = job;
   const { folder, cols, rows, file } = page;
   const out = path.join(job.out, folder, file);
-  try {
-    const tiles = await Promise.all(
-      page.tiles.map(async (t) => {
-        const held = drawn.use(scene.still(t.frame, job.guides, job.noticeBand));
-        if (t.embed == null) return { name: t.name, picture: held };
-        const picture =
-          t.embed.picture == null ? undefined : new Uint8Array(await capabilities.fs.readFile(t.embed.picture));
-        return { name: t.name, picture: drawn.use(render.embedStill(held, picture, t.embed.lines, job.noticeBand)) };
-      }),
-    );
-    await capabilities.fs.mkdir(path.dirname(out), { recursive: true });
-    for (const tile of tiles) {
-      await capabilities.fs.writeFile(path.join(job.out, folder, `${tile.name}.png`), tile.picture.png());
-    }
-    await capabilities.fs.writeFile(out, render.sheet(tiles, cols, rows));
-  } catch (e) {
-    throw payload(e);
+  const tiles = await Promise.all(
+    page.tiles.map(async (t) => {
+      const held = drawn.use(scene.still(t.frame, job.guides, job.noticeBand));
+      if (t.embed == null) return { name: t.name, picture: held };
+      const picture =
+        t.embed.picture == null ? undefined : new Uint8Array(await capabilities.fs.readFile(t.embed.picture));
+      return { name: t.name, picture: drawn.use(render.embedStill(held, picture, t.embed.lines, job.noticeBand)) };
+    }),
+  );
+  await capabilities.fs.mkdir(path.dirname(out), { recursive: true });
+  for (const tile of tiles) {
+    await capabilities.fs.writeFile(path.join(job.out, folder, `${tile.name}.png`), tile.picture.png());
   }
+  await capabilities.fs.writeFile(out, render.sheet(tiles, cols, rows));
   return out;
 }
 
@@ -94,14 +80,10 @@ export async function clip(capabilities: RenderCapabilities, job: Clip): Promise
   const { width, height, fps } = job;
   const input = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${String(width)}x${String(height)}`, "-r", String(fps)];
   const output = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", job.out];
-  try {
-    await ffmpegFed(capabilities, [...input, "-i", "-", ...output], async (stdin) => {
-      for (const [k, frame] of job.frames.entries()) {
-        const over = job.captions.find((c) => c.from <= k && k < c.to)?.over;
-        if (!(await write(stdin, scene.rgba(frame, width, height, over)))) return;
-      }
-    });
-  } catch (e) {
-    throw payload(e);
-  }
+  await ffmpegFed(capabilities, [...input, "-i", "-", ...output], async (stdin) => {
+    for (const [k, frame] of job.frames.entries()) {
+      const over = job.captions.find((c) => c.from <= k && k < c.to)?.over;
+      if (!(await write(stdin, scene.rgba(frame, width, height, over)))) return;
+    }
+  });
 }

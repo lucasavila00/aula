@@ -12,16 +12,15 @@
 //!    found again in the token sequence and replace their tokens (`_apply_special_cases`).
 //!
 //! The data (`data/spacy_<code>.json`, written by `tools/export_spacy.py`) has the patterns in
-//! Python's syntax: [`Tokenizer::from_json`] converts what Python's `re` and fancy-regex read
-//! differently (`$`, `\S`, `\w`). A token's norm is the special case's norm, or the
-//! `lexeme_norm` table's, or `BASE_NORMS`', or Python's `str.lower()`.
+//! Python's syntax: `build.rs` converts what Python's `re` and fancy-regex read differently
+//! (`$`, `\S`, `\w`) into the binary table (`spacy_<code>.bin`). A token's norm is the special
+//! case's norm, or the `lexeme_norm` table's, or `BASE_NORMS`', or Python's `str.lower()`.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use fancy_regex::Regex;
-use serde_json::Value;
 
 use crate::pyunicode;
 
@@ -151,18 +150,6 @@ struct BinTables<'a> {
     patterns: BinTable<'a>,
 }
 
-struct OwnedTables {
-    /// Special cases: each token's text and norm.
-    rules: HashMap<String, Vec<(String, Option<String>)>>,
-    /// The special cases that the second pass looks for, as token texts (without special cases),
-    /// by their first token.
-    patterns: HashMap<String, Vec<Vec<String>>>,
-    /// `lexeme_norm`: MurmurHash64A of the text -> norm.
-    norms: HashMap<u64, String>,
-    /// `BASE_NORMS`: text -> norm, read after `norms`.
-    base_norms: HashMap<String, String>,
-}
-
 /// One of the four patterns, compiled on its first use.
 ///
 /// Compiling the patterns at construction is the last large startup cost: the converted
@@ -198,18 +185,13 @@ impl LazyPattern {
     }
 }
 
-enum TokTables {
-    Owned(OwnedTables),
-    Static(BinTables<'static>),
-}
-
 /// spaCy's English tokenizer.
 pub struct Tokenizer {
     prefix: LazyPattern,
     suffix: LazyPattern,
     infix: LazyPattern,
     url: LazyPattern,
-    tables: TokTables,
+    tables: BinTables<'static>,
 }
 
 /// spaCy's string hash: MurmurHash64A of the UTF-8 bytes, seed 1.
@@ -239,207 +221,7 @@ pub fn hash_string(text: &str) -> u64 {
     h
 }
 
-/// A character class of the characters (up to `limit`) for which `keep` is true, as ranges.
-fn class_of(keep: impl Fn(char) -> bool, limit: u32, negate: bool) -> String {
-    let mut out = String::from(if negate { "[^" } else { "[" });
-    let mut start: Option<u32> = None;
-    let flush = |out: &mut String, from: u32, to: u32| {
-        out.push_str(&format!("\\x{{{from:X}}}"));
-        if to > from {
-            out.push_str(&format!("-\\x{{{to:X}}}"));
-        }
-    };
-    for code in 0..=limit {
-        let inside = char::from_u32(code).is_some_and(&keep);
-        match (inside, start) {
-            (true, None) => start = Some(code),
-            (false, Some(from)) => {
-                flush(&mut out, from, code - 1);
-                start = None;
-            }
-            _ => {}
-        }
-    }
-    if let Some(from) = start {
-        flush(&mut out, from, limit);
-    }
-    out.push(']');
-    out
-}
-
-/// Python's `\S` class: everything outside `pyunicode`'s whitespace, up to `0xFFFF`.
-/// Built once: scanning every code point costs milliseconds a construction.
-fn not_space_class() -> &'static str {
-    static NOT_SPACE: OnceLock<String> = OnceLock::new();
-    NOT_SPACE.get_or_init(|| class_of(pyunicode::char_is_space, 0xFFFF, true))
-}
-
-/// Python's `\w` class: `_`, letters, digits and numerics, up to `0x10FFFF`. Built once.
-fn word_class() -> &'static str {
-    static WORD: OnceLock<String> = OnceLock::new();
-    WORD.get_or_init(|| {
-        class_of(
-            |c| {
-                c == '_'
-                    || pyunicode::char_is_alpha(c)
-                    || pyunicode::char_is_digit(c)
-                    || c.is_numeric()
-            },
-            0x10_FFFF,
-            false,
-        )
-    })
-}
-
-/// A Python `re` pattern (flag UNICODE only) in fancy-regex's syntax. Python's `$` (no MULTILINE)
-/// is the end of the text or the place before a final newline; `\S` and `\w` are Python's
-/// `str.isspace` and `str.isalnum` (and `_`), which differ from Rust's on a few characters.
-fn convert(pattern: &str, not_space: &str, word: &str) -> String {
-    let mut out = String::with_capacity(pattern.len() + 64);
-    let mut chars = pattern.chars().peekable();
-    let mut in_class = false;
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' => {
-                let Some(next) = chars.next() else {
-                    out.push('\\');
-                    break;
-                };
-                match next {
-                    'S' if !in_class => out.push_str(not_space),
-                    'w' if in_class => out.push_str(&word[1..word.len() - 1]),
-                    'w' => out.push_str(word),
-                    _ => {
-                        out.push('\\');
-                        out.push(next);
-                    }
-                }
-            }
-            '[' if !in_class => {
-                in_class = true;
-                out.push('[');
-                if chars.peek() == Some(&'^') {
-                    out.push('^');
-                    chars.next();
-                }
-                if chars.peek() == Some(&']') {
-                    out.push_str("\\]");
-                    chars.next();
-                }
-            }
-            ']' if in_class => {
-                in_class = false;
-                out.push(']');
-            }
-            '$' if !in_class => out.push_str("(?:\\z|(?=\\n\\z))"),
-            _ => out.push(c),
-        }
-    }
-    out
-}
-
-fn field<'a>(data: &'a Value, name: &str) -> Result<&'a Value, String> {
-    data.get(name).ok_or_else(|| format!("spaCy data: no `{name}`"))
-}
-
-fn text_field<'a>(data: &'a Value, name: &str) -> Result<&'a str, String> {
-    field(data, name)?.as_str().ok_or_else(|| format!("spaCy data: `{name}` is not text"))
-}
-
 impl Tokenizer {
-    /// The tokenizer of a `data/spacy_<code>.json` (see `tools/export_spacy.py`).
-    pub fn from_json(data: &str) -> Result<Tokenizer, String> {
-        let data: Value = serde_json::from_str(data).map_err(|e| format!("spaCy data: {e}"))?;
-        let not_space = not_space_class();
-        let word = word_class();
-        let compile = |name: &'static str| -> Result<LazyPattern, String> {
-            Ok(LazyPattern::new(
-                name,
-                Cow::Owned(convert(text_field(&data, name)?, not_space, word)),
-            ))
-        };
-        let (prefix, suffix, infix, url) =
-            (compile("prefix")?, compile("suffix")?, compile("infix")?, compile("url")?);
-        let faster_heuristics = field(&data, "faster_heuristics")?
-            .as_bool()
-            .ok_or("spaCy data: `faster_heuristics` is not a bool")?;
-        let mut rules = HashMap::new();
-        for (text, tokens) in
-            field(&data, "rules")?.as_object().ok_or("spaCy data: `rules` is not an object")?
-        {
-            let tokens = tokens.as_array().ok_or("spaCy data: a rule is not a list")?;
-            let mut out = Vec::with_capacity(tokens.len());
-            for token in tokens {
-                let orth = token
-                    .get(0)
-                    .and_then(Value::as_str)
-                    .ok_or("spaCy data: a rule token has no text")?;
-                let norm = token.get(1).and_then(Value::as_str).map(str::to_string);
-                out.push((orth.to_string(), norm));
-            }
-            rules.insert(text.clone(), out);
-        }
-        let mut norms = HashMap::new();
-        for pair in field(&data, "norms")?.as_array().ok_or("spaCy data: `norms` is not a list")? {
-            let key = pair
-                .get(0)
-                .and_then(Value::as_u64)
-                .ok_or("spaCy data: a norm key is not a number")?;
-            let norm =
-                pair.get(1).and_then(Value::as_str).ok_or("spaCy data: a norm is not text")?;
-            norms.insert(key, norm.to_string());
-        }
-        let mut base_norms = HashMap::new();
-        for (text, norm) in field(&data, "base_norms")?
-            .as_object()
-            .ok_or("spaCy data: `base_norms` is not an object")?
-        {
-            base_norms.insert(
-                text.clone(),
-                norm.as_str().ok_or("spaCy data: a base norm is not text")?.to_string(),
-            );
-        }
-        let mut tokenizer = Tokenizer {
-            prefix,
-            suffix,
-            infix,
-            url,
-            tables: TokTables::Owned(OwnedTables {
-                rules,
-                patterns: HashMap::new(),
-                norms,
-                base_norms,
-            }),
-        };
-        // `add_special_case`: the second pass looks for the special cases that the first pass
-        // can split, as the first pass without special cases splits them.
-        let mut patterns: HashMap<String, Vec<Vec<String>>> = HashMap::new();
-        let mut texts: Vec<String> = match &tokenizer.tables {
-            TokTables::Owned(t) => t.rules.keys().cloned().collect(),
-            TokTables::Static(_) => unreachable!(),
-        };
-        texts.sort();
-        for text in &texts {
-            if !faster_heuristics
-                || tokenizer.find_prefix(text) != 0
-                || tokenizer.find_suffix(text) != 0
-                || !tokenizer.find_infix(text).is_empty()
-                || text.contains(' ')
-            {
-                let pattern: Vec<String> = tokenizer
-                    .tokenize_affixes(text, false)
-                    .into_iter()
-                    .map(|piece| piece.text)
-                    .collect();
-                patterns.entry(pattern[0].clone()).or_default().push(pattern);
-            }
-        }
-        if let TokTables::Owned(t) = &mut tokenizer.tables {
-            t.patterns = patterns;
-        }
-        Ok(tokenizer)
-    }
-
     /// The tokenizer from a prebuilt binary table (`build.rs`).
     pub fn from_bin(b: &'static [u8]) -> Result<Tokenizer, String> {
         let mut pos = 0usize;
@@ -464,7 +246,7 @@ impl Tokenizer {
             suffix,
             infix,
             url,
-            tables: TokTables::Static(BinTables { norms, base_norms, rules, patterns }),
+            tables: BinTables { norms, base_norms, rules, patterns },
         })
     }
 
@@ -483,25 +265,13 @@ impl Tokenizer {
     /// The norm of a lexeme: the `lexeme_norm` table, else `BASE_NORMS`, else `str.lower()`.
     fn norm(&self, text: &str) -> String {
         let h = hash_string(text);
-        match &self.tables {
-            TokTables::Owned(t) => {
-                if let Some(norm) = t.norms.get(&h) {
-                    return norm.clone();
-                }
-                match t.base_norms.get(text) {
-                    Some(norm) => norm.clone(),
-                    None => pyunicode::lower(text),
-                }
-            }
-            TokTables::Static(t) => {
-                if let Some(norm) = t.norms.get(h) {
-                    return norm.to_string();
-                }
-                match t.base_norms.find_record(text).and_then(|r| std::str::from_utf8(r).ok()) {
-                    Some(norm) => norm.to_string(),
-                    None => pyunicode::lower(text),
-                }
-            }
+        let t = &self.tables;
+        if let Some(norm) = t.norms.get(h) {
+            return norm.to_string();
+        }
+        match t.base_norms.find_record(text).and_then(|r| std::str::from_utf8(r).ok()) {
+            Some(norm) => norm.to_string(),
+            None => pyunicode::lower(text),
         }
     }
 
@@ -523,45 +293,29 @@ impl Tokenizer {
     }
 
     fn has_rule(&self, text: &str) -> bool {
-        match &self.tables {
-            TokTables::Owned(t) => t.rules.contains_key(text),
-            TokTables::Static(t) => t.rules.find_record(text).is_some(),
-        }
+        self.tables.rules.find_record(text).is_some()
     }
 
     fn push_rule(&self, text: &str, out: &mut Vec<Piece>) -> bool {
-        match &self.tables {
-            TokTables::Owned(t) => {
-                let Some(tokens) = t.rules.get(text) else { return false };
-                out.extend(tokens.iter().map(|(orth, norm)| Piece {
-                    text: orth.clone(),
-                    spacy: false,
-                    norm: norm.clone(),
-                }));
-                true
-            }
-            TokTables::Static(t) => {
-                let Some(rec) = t.rules.find_record(text) else { return false };
-                let ntoks = rec[0] as usize;
-                let mut p = 1;
-                for _ in 0..ntoks {
-                    let olen = rec[p] as usize;
-                    let orth = std::str::from_utf8(&rec[p + 1..p + 1 + olen]).unwrap().to_string();
-                    p += 1 + olen;
-                    let nlen = rec[p] as usize;
-                    p += 1;
-                    let norm = if nlen == 0 {
-                        None
-                    } else {
-                        let s = std::str::from_utf8(&rec[p..p + nlen - 1]).unwrap().to_string();
-                        p += nlen - 1;
-                        Some(s)
-                    };
-                    out.push(Piece { text: orth, spacy: false, norm });
-                }
-                true
-            }
+        let Some(rec) = self.tables.rules.find_record(text) else { return false };
+        let ntoks = rec[0] as usize;
+        let mut p = 1;
+        for _ in 0..ntoks {
+            let olen = rec[p] as usize;
+            let orth = std::str::from_utf8(&rec[p + 1..p + 1 + olen]).unwrap().to_string();
+            p += 1 + olen;
+            let nlen = rec[p] as usize;
+            p += 1;
+            let norm = if nlen == 0 {
+                None
+            } else {
+                let s = std::str::from_utf8(&rec[p..p + nlen - 1]).unwrap().to_string();
+                p += nlen - 1;
+                Some(s)
+            };
+            out.push(Piece { text: orth, spacy: false, norm });
         }
+        true
     }
 
     /// `_tokenize_affixes`: the text split at whitespace, each piece split by `tokenize_span`.
@@ -675,42 +429,26 @@ impl Tokenizer {
         // PhraseMatcher: every (start, end) whose texts equal a pattern.
         let mut matches: Vec<(usize, usize)> = Vec::new();
         for start in 0..pieces.len() {
-            match &self.tables {
-                TokTables::Owned(t) => {
-                    let Some(candidates) = t.patterns.get(&pieces[start].text) else { continue };
-                    for pattern in candidates {
-                        let end = start + pattern.len();
-                        if end <= pieces.len()
-                            && pattern
-                                .iter()
-                                .zip(&pieces[start..end])
-                                .all(|(p, piece)| *p == piece.text)
-                        {
-                            matches.push((start, end));
-                        }
+            let Some(rec) = self.tables.patterns.find_record(&pieces[start].text) else {
+                continue;
+            };
+            let npats = rec[0] as usize;
+            let mut p = 1;
+            for _ in 0..npats {
+                let plen = rec[p] as usize;
+                p += 1;
+                let end = start + plen;
+                let mut matched = end <= pieces.len();
+                for idx in 0..plen {
+                    let tlen = rec[p] as usize;
+                    let tok = &rec[p + 1..p + 1 + tlen];
+                    p += 1 + tlen;
+                    if matched && tok != pieces[start + idx].text.as_bytes() {
+                        matched = false;
                     }
                 }
-                TokTables::Static(t) => {
-                    let Some(rec) = t.patterns.find_record(&pieces[start].text) else { continue };
-                    let npats = rec[0] as usize;
-                    let mut p = 1;
-                    for _ in 0..npats {
-                        let plen = rec[p] as usize;
-                        p += 1;
-                        let end = start + plen;
-                        let mut matched = end <= pieces.len();
-                        for idx in 0..plen {
-                            let tlen = rec[p] as usize;
-                            let tok = &rec[p + 1..p + 1 + tlen];
-                            p += 1 + tlen;
-                            if matched && tok != pieces[start + idx].text.as_bytes() {
-                                matched = false;
-                            }
-                        }
-                        if matched {
-                            matches.push((start, end));
-                        }
-                    }
+                if matched {
+                    matches.push((start, end));
                 }
             }
         }
@@ -771,7 +509,7 @@ mod tests {
     use super::*;
 
     fn tokenizer() -> Tokenizer {
-        Tokenizer::from_json(include_str!("../data/spacy_en.json")).unwrap()
+        Tokenizer::from_bin(include_bytes!(concat!(env!("OUT_DIR"), "/spacy_en.bin"))).unwrap()
     }
 
     #[test]
@@ -1235,7 +973,7 @@ mod tests {
         let tokenizer = tokenizer();
         let (mut texts, mut differ) = (0, 0);
         for line in std::fs::read_to_string(path).unwrap().lines() {
-            let row: Value = serde_json::from_str(line).unwrap();
+            let row: serde_json::Value = serde_json::from_str(line).unwrap();
             let text = row["text"].as_str().unwrap();
             let expected: Vec<Token> = row["tokens"]
                 .as_array()

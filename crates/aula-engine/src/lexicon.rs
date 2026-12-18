@@ -34,8 +34,6 @@ const WORDS: &[(&str, &str)] = &[
     ("argmin", "ˈɑːɡ mˈɪn"),
     // "ber-NOO-lee", not "ber-NOO-ee".
     ("bernoulli", "bəːnˈuːli"),
-    // "bind gen" (wasm-bindgen), not "bin-jen".
-    ("bindgen", "bˈInd ʤˈɛn"),
     // "KOH-shee", not "KAW-chee".
     ("cauchy", "kˈQʃi"),
     // "change log", not "C H A N G E L O G".
@@ -47,18 +45,8 @@ const WORDS: &[(&str, &str)] = &[
     ("cos", "kˈɒz"),
     // "cosec", not "C S C".
     ("csc", "kˈQsɛk"),
-    // "cooda", not "C U D A".
-    ("cuda", "kˈuːdə"),
-    // "DEE-no", not "di-NO".
-    ("deno", "dˈiːnQ"),
-    // "docker file", not "docafile".
-    ("dockerfile", "dˈɒkə fˈIl"),
     // "EE-num", not "i-NUM".
     ("enum", "ˈiːnəm"),
-    // "E S build", not "esbild".
-    ("esbuild", "ˌiːˌɛs bˈɪld"),
-    // "E S lint", not "eez lint".
-    ("eslint", "ˌiːˈɛs lˈɪnt"),
     // "gigaflops", not "G F L O P S".
     ("gflops", "ɡˈɪɡəflɒps"),
     // "GOO-id", not "gid".
@@ -80,66 +68,28 @@ const WORDS: &[(&str, &str)] = &[
     ("json", "ʤˈAsᵊn"),
     // "jason L", not "J S O N L".
     ("jsonl", "ʤˈAsᵊn ˈɛl"),
-    // "jupiter", not "jup-eye-ter".
-    ("jupyter", "ʤˈuːpɪtə"),
-    // "kah-tek", not "kah tee ex".
-    ("katex", "kˈatɛk"),
     // "kilohertz", not "K H Z".
     ("khz", "kˈɪlQhəːts"),
-    // "KO-ko-ro", not "ko-KO-ro".
-    ("kokoro", "kˈQkəɹQ"),
-    // "cube control", not "cubectal".
-    ("kubectl", "kjˈuːb kəntɹˈQl"),
     // "la-GRAHNZH", not "LAG-range".
     ("lagrange", "ləɡɹˈɑːnʒ"),
     // "la-PLAHSS", not "LAP-lace".
     ("laplace", "ləplˈɑːs"),
     // "LIBE-nits", not "LAYB-niz".
     ("leibniz", "lˈIbnɪts"),
-    // "make file", not "makeful".
-    ("makefile", "mˈAk fˈIl"),
-    // "mat lab", not "M A T L A B".
-    ("matlab", "mˈat lˌab"),
-    // "mat plot lib", not "mapletlib".
-    ("matplotlib", "mˈat plˈɒt lˈɪb"),
     // "mute" (Rust), not "moot".
     ("mut", "mjˈuːt"),
-    // "my pie", not "my pee".
-    ("mypy", "mˈI pˈI"),
     // "NER-ta", not "no there".
     ("noether", "nˈɜːtə"),
-    // "onyx", not "O N N X" or "ongks".
-    ("onnx", "ˈɒnɪks"),
-    // "ox format", as rustfmt.
-    ("oxfmt", "ˈɒks fˈɔːmat"),
-    // "pip X", not "pips".
-    ("pipx", "pˈɪp ˈɛks"),
     // "PWAH-son", not "poison".
     ("poisson", "pwˈɑːsɒn"),
     // "print line", not "println".
     ("println", "pɹˈɪnt lˈIn"),
-    // "pie test", not "pitest".
-    ("pytest", "pˈI tˈɛst"),
-    // "cute", not "Q T".
-    ("qt", "kjˈuːt"),
     // "ra-MAH-nu-jan".
     ("ramanujan", "ɹəmˈɑːnʊʤən"),
     // "read me", not "R E A D M E".
     ("readme", "ɹˈiːd mˌiː"),
-    // "REDD-iss", not "ridd-ies".
-    ("redis", "ɹˈɛdɪs"),
     // "RAY-loo", not "R E L U".
     ("relu", "ɹˈAluː"),
-    // "rust C", not "rustk".
-    ("rustc", "ɹˈʌst sˈiː"),
-    // "rust format", not "rustfmt".
-    ("rustfmt", "ɹˈʌst fˈɔːmat"),
-    // "SKAH-la", not "scalar".
-    ("scala", "skˈɑːlə"),
-    // "SER-dee", not "serd".
-    ("serde", "sˈɜːdi"),
-    // "SPAY-see", not "spa sigh".
-    ("spacy", "spˈA sˌiː"),
     // "signum", not "S G N".
     ("sgn", "sˈɪɡnəm"),
     // "SIM-dee", not "S I M D".
@@ -148,8 +98,6 @@ const WORDS: &[(&str, &str)] = &[
     ("sin", "sˈIn"),
     // "shine", not "sin".
     ("sinh", "ʃˈIn"),
-    // "spear" (SPIR-V), not "S P I R".
-    ("spir", "spˈɪə"),
     // "square root", not "S Q R T".
     ("sqrt", "skwˈɛː ɹˈuːt"),
     // "standard error", "standard in", "standard out", not "S T D err".
@@ -164,22 +112,8 @@ const WORDS: &[(&str, &str)] = &[
     ("todo", "tˈuː dˈuː"),
     // "TOM-el", not "T O M L".
     ("toml", "tˈɒmᵊl"),
-    // "T S config", not "tee-skonfig".
-    ("tsconfig", "tˌiːˈɛs kˈɒnfɪɡ"),
-    // "unit test", not "unitist".
-    ("unittest", "jˈuːnɪt tˈɛst"),
     // "U size", not "use-ize".
     ("usize", "jˈuː sˈIz"),
-    // "V env", not "venv".
-    ("venv", "vˈiː ˈɛnv"),
-    // "ver-SELL", not "versatile".
-    ("vercel", "vəːsˈɛl"),
-    // "virtual env".
-    ("virtualenv", "vˈɜːʧʊəl ˈɛnv"),
-    // "veet", not "vite".
-    ("vite", "vˈiːt"),
-    // "VEE-test", not "VYE-test".
-    ("vitest", "vˈiːtɛst"),
     // "wazzy", not "W A S I".
     ("wasi", "wˈɒzi"),
     // "wazzum", not "W A S M".
@@ -191,31 +125,14 @@ const WORDS: &[(&str, &str)] = &[
     ("yml", "jˈamᵊl"),
 ];
 
-/// The words that match only in this case: in another case they are other words (`Mr`, `cap`,
-/// `nan`, `os`).
+/// The words that match only in this case: in another case they are other words (`nan`, `os`).
 const CASED: &[(&str, &str)] = &[
-    // "A S P" (ASP.NET), not "asp".
-    ("ASP", "ˌAˌɛspˈiː"),
-    // "A W S", not "awes".
-    ("AWS", "ˌAdˌʌbᵊljuːˈɛs"),
-    // "burt", not "B E R T".
-    ("BERT", "bˈɜːt"),
-    // "cap" (the CAP theorem), not "C A P".
-    ("CAP", "kˈap"),
-    // "fin-ma", not "F I N M A".
-    ("FINMA", "fˈɪnmə"),
-    // "jacks", not "J A X".
-    ("JAX", "ʤˈaks"),
-    // "M R" (a merge request), not "mister".
-    ("MR", "ˌɛmˈɑː"),
     // "nan", not "N A N".
     ("NaN", "nˈan"),
     // "O S", not "oss".
     ("OS", "ˌQˈɛs"),
     // "quick", not "Q U I C".
     ("QUIC", "kwˈɪk"),
-    // "tek", not "T E X".
-    ("TeX", "tˈɛk"),
 ];
 
 /// The phonemes of a word of the tables.
@@ -279,7 +196,7 @@ fn possessive_at(after: &str) -> &str {
 
 /// One token of the text (no spaces in it). A word of the table gets the inline form only when
 /// it is the first word of the token, after opening marks only, and no other word is joined to
-/// it (a hyphen can join one: `ONNX-based`). Elsewhere (`x(ONNX`, `a/ONNX`, `ONNX'll`) misaki
+/// it (a hyphen can join one: `WASM-based`). Elsewhere (`x(WASM`, `a/WASM`, `WASM'll`) misaki
 /// puts the inline form on the wrong word, so the word stays as misaki reads it.
 fn token(token: &str) -> String {
     let mut out = String::with_capacity(token.len());
@@ -307,9 +224,9 @@ fn token(token: &str) -> String {
     out
 }
 
-/// A token with hyphens (`wasm-bindgen`) whose second or later part is a word of the table:
+/// A token with hyphens (`json-yaml`) whose second or later part is a word of the table:
 /// its parts as words, since the inline form can only be on the first word of a token. Other
-/// tokens go to [`token`] whole (`ONNX-based`, `SHA-256`).
+/// tokens go to [`token`] whole (`WASM-based`, `SHA-256`).
 fn hyphens(t: &str) -> String {
     let parts: Vec<&str> = t.split('-').collect();
     let later = |p: &&str| entry(p.trim_end_matches(|c| CLOSING.contains(c))).is_some();
@@ -1120,7 +1037,7 @@ mod tests {
 
     #[test]
     fn a_cased_entry_matches_only_its_case() {
-        for text in ["Mr Smith", "a cap", "my nan", "the os module", "Ok, so", "BeRT"] {
+        for text in ["Quic Smith", "a quic", "my nan", "the os module", "Ok, so", "nAn"] {
             assert_eq!(apply(text), text);
         }
         assert_eq!(apply("OS"), "[OS](/ˌQˈɛs/)");
@@ -1140,7 +1057,7 @@ mod tests {
             ("60 Hz", "sixty [Hz](/hˈɜːts/)"),
             (".json", "dot [json](/ʤˈAsᵊn/)"),
             ("(.yml)", "(dot [yml](/jˈamᵊl/))"),
-            ("join.onnx", "join dot [onnx](/ˈɒnɪks/)"),
+            ("join.wasm", "join dot [wasm](/wˈɒzəm/)"),
             ("package.json", "package dot [json](/ʤˈAsᵊn/)"),
             ("Open package.json.", "Open package dot [json](/ʤˈAsᵊn/)."),
             ("package.json's keys", "package dot [json's](/ʤˈAsᵊnz/) keys"),
@@ -1152,8 +1069,8 @@ mod tests {
 
     #[test]
     fn a_word_of_the_table_after_a_hyphen_is_a_word() {
-        assert_eq!(apply("wasm-bindgen"), "[wasm](/wˈɒzəm/) [bindgen](/bˈInd ʤˈɛn/)");
-        assert_eq!(apply("SPIR-V"), "[SPIR](/spˈɪə/)-V");
+        assert_eq!(apply("json-yaml"), "[json](/ʤˈAsᵊn/) [yaml](/jˈamᵊl/)");
+        assert_eq!(apply("OS-level"), "[OS](/ˌQˈɛs/)-level");
         assert_eq!(apply("a-yaml."), "a [yaml](/jˈamᵊl/).");
         assert_eq!(apply("well-known"), "well-known");
     }
@@ -1161,16 +1078,16 @@ mod tests {
     #[test]
     fn each_word_of_the_table_becomes_the_inline_form() {
         for (text, expected) in [
-            ("rustc", "[rustc](/ɹˈʌst sˈiː/)"),
+            ("stdout", "[stdout](/stˈandəd ˈWt/)"),
             ("kHz", "[kHz](/kˈɪlQhəːts/)"),
-            ("onnx", "[onnx](/ˈɒnɪks/)"),
-            ("ONNX", "[ONNX](/ˈɒnɪks/)"),
+            ("simd", "[simd](/sˈɪmdiː/)"),
+            ("SIMD", "[SIMD](/sˈɪmdiː/)"),
             ("JSON", "[JSON](/ʤˈAsᵊn/)"),
             ("json", "[json](/ʤˈAsᵊn/)"),
             ("WASM", "[WASM](/wˈɒzəm/)"),
-            ("CUDA", "[CUDA](/kˈuːdə/)"),
-            ("esbuild", "[esbuild](/ˌiːˌɛs bˈɪld/)"),
-            ("Kokoro", "[Kokoro](/kˈQkəɹQ/)"),
+            ("TOML", "[TOML](/tˈɒmᵊl/)"),
+            ("println", "[println](/pɹˈɪnt lˈIn/)"),
+            ("Noether", "[Noether](/nˈɜːtə/)"),
             ("config", "[config](/kˈɒnfɪɡ/)"),
             ("Config.", "[Config](/kˈɒnfɪɡ/)."),
             ("configs", "[configs](/kˈɒnfɪɡz/)"),
@@ -1183,8 +1100,8 @@ mod tests {
     fn only_whole_words_match() {
         assert_eq!(apply("jsonish wasmtime rustcode"), "jsonish wasmtime rustcode");
         assert_eq!(
-            apply("The ONNX file, at 24 kHz."),
-            "The [ONNX](/ˈɒnɪks/) file, at twenty four [kHz](/kˈɪlQhəːts/)."
+            apply("The WASM file, at 24 kHz."),
+            "The [WASM](/wˈɒzəm/) file, at twenty four [kHz](/kˈɪlQhəːts/)."
         );
         assert_eq!(apply("(WASM)"), "([WASM](/wˈɒzəm/))");
     }
@@ -1192,11 +1109,11 @@ mod tests {
     #[test]
     fn a_possessive_is_inside_the_inline_form() {
         for (text, expected) in [
-            ("Kokoro's voice", "[Kokoro's](/kˈQkəɹQz/) voice"),
-            ("ONNX’s file", "[ONNX’s](/ˈɒnɪksɪz/) file"),
+            ("Noether's voice", "[Noether's](/nˈɜːtəz/) voice"),
+            ("Laplace’s file", "[Laplace’s](/ləplˈɑːsɪz/) file"),
             ("the kHz's", "the [kHz's](/kˈɪlQhəːtsɪz/)"),
-            ("Kokoro'sBBC", "Kokoro'sBBC"),
-            ("Kokoro'll", "Kokoro'll"),
+            ("Noether'sBBC", "Noether'sBBC"),
+            ("Noether'll", "Noether'll"),
         ] {
             assert_eq!(apply(text), expected, "{text}");
         }
@@ -1205,14 +1122,14 @@ mod tests {
     #[test]
     fn a_word_joined_to_another_word_stays() {
         for (text, expected) in [
-            ("(ONNX)", "([ONNX](/ˈɒnɪks/))"),
-            ("“ONNX”", "“[ONNX](/ˈɒnɪks/)”"),
-            ("'ONNX'", "'[ONNX](/ˈɒnɪks/)'"),
-            ("ONNX-based", "[ONNX](/ˈɒnɪks/)-based"),
-            ("x(ONNX", "x(ONNX"),
-            ("-ONNX", "-ONNX"),
-            ("a/ONNX", "a/ONNX"),
-            ("ONNX/WASM", "ONNX/WASM"),
+            ("(WASM)", "([WASM](/wˈɒzəm/))"),
+            ("“WASM”", "“[WASM](/wˈɒzəm/)”"),
+            ("'WASM'", "'[WASM](/wˈɒzəm/)'"),
+            ("WASM-based", "[WASM](/wˈɒzəm/)-based"),
+            ("x(WASM", "x(WASM"),
+            ("-WASM", "-WASM"),
+            ("a/WASM", "a/WASM"),
+            ("WASM/WASM", "WASM/WASM"),
         ] {
             assert_eq!(apply(text), expected, "{text}");
         }
@@ -1220,13 +1137,13 @@ mod tests {
 
     #[test]
     fn a_changed_text_has_one_space_between_words() {
-        assert_eq!(apply("a\n\tKokoro  b\n"), "a [Kokoro](/kˈQkəɹQ/) b");
+        assert_eq!(apply("a\n\tNoether  b\n"), "a [Noether](/nˈɜːtə/) b");
         assert_eq!(apply("a\n\tb  c\n"), "a\n\tb  c\n");
     }
 
     #[test]
     fn a_changed_text_has_round_brackets() {
-        assert_eq!(apply("[a] ONNX"), "(a) [ONNX](/ˈɒnɪks/)");
+        assert_eq!(apply("[a] WASM"), "(a) [WASM](/wˈɒzəm/)");
         assert_eq!(apply("[a] b"), "[a] b");
     }
 

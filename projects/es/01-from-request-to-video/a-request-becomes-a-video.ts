@@ -4,8 +4,9 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-import { agent, browser, chain, colors, finding, person, request } from "./objects.ts";
+import { NAMES } from "./names.ts";
 
+const { agent, browser, chain, finding, person, request } = kit.request;
 const { arrow } = kit.aula;
 
 const README = "../../README.md";
@@ -27,11 +28,11 @@ export default AulaChapter({
     const screen = browser([5.7, Y], 2.1);
     /** The left edge of the browser window, where the arrows end. */
     const SCREEN_X = 4.65;
-    const c = chain({ center: [-0.35, Y], scale: 0.66, lifted: 4, named: true });
+    const c = chain({ names: NAMES, center: [-0.35, Y], scale: 0.66, lifted: 4, named: true });
     const [t0, t1, t2, t3] = c.tiles;
     if (t0 == null || t1 == null || t2 == null || t3 == null) throw new Error("four tiles");
-    const toScreen = arrow([-1.5, Y], [SCREEN_X, Y], colors.GREY);
-    const fromCheck = arrow([(c.checks[3]?.bar.getCenter()[0] ?? 0) + 0.12, Y], [SCREEN_X, Y], colors.GREY);
+    const toScreen = arrow([-1.5, Y], [SCREEN_X, Y], kit.aula.GREY);
+    const fromCheck = arrow([(c.checks[3]?.bar.getCenter()[0] ?? 0) + 0.12, Y], [SCREEN_X, Y], kit.aula.GREY);
     const dot = finding([c.checks[1]?.bar.getCenter()[0] ?? 0, Y + 0.385]);
     // The checks start lifted and hidden: each is added and dropped by a move.
     for (const k of c.checks) k.bar.setOpacity(0);
@@ -67,7 +68,9 @@ export default AulaChapter({
       say`Este video sigue el trabajo entre la petición y la pantalla.`,
       show`la flecha gris se encoge hacia el agente, y el agente se mueve a la izquierda, así que el espacio entre él y el navegador se ensancha``70%`(
         (s) => {
-          s.play(m.Transform(toScreen, arrow([-1.5, Y], [-1.3, Y], colors.GREY), { runTime: 2.5, rateFunc: m.linear }));
+          s.play(
+            m.Transform(toScreen, arrow([-1.5, Y], [-1.3, Y], kit.aula.GREY), { runTime: 2.5, rateFunc: m.linear }),
+          );
           s.play(m.FadeOut(toScreen, { runTime: 0.05 }));
           s.play(helper.group.animate.shift([helperX + 2, 0]), { runTime: 0.8 });
         },

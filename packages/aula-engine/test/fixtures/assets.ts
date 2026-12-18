@@ -27,7 +27,7 @@ export function countingAssets(): Assets & { readonly reads: string[] } {
     },
     hosted: (file) => {
       reads.push(file.name);
-      return readFile(new URL(file.name, TAGGERS));
+      return readFile(new URL(file.name, TAGGERS)).then((bytes) => ({ _tag: "Right" as const, right: bytes }));
     },
   };
 }

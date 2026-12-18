@@ -51,6 +51,7 @@ import {
   isError,
   wrongArgument,
   diagnosticsOf,
+  parseJson,
   type TokenBatch,
   videoTimeline as timedVideo,
   type TexCapability,
@@ -411,9 +412,11 @@ export async function checkRoot(
 
   // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
   await using lazies = Lazy.scope();
-  const chapters = lazies.keyed(async (id: string) => {
+  const chapters = lazies.keyed(async (id: string): Promise<Either<Error, ResolvedVideo>> => {
     const video = projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`);
-    return resolveChapters(video, await targetChapters(capabilities, video, only, false));
+    return await attempt(
+      targetChapters(capabilities, video, only, false).then((targets) => resolveChapters(video, targets)),
+    );
   });
   // A check of whole videos reads the lazy parts from the bundle of the root, as `aula site` does
   // (ADR 16): it bundles the root one time. `aula check` also draws each thumbnail, so Node finds a
@@ -421,7 +424,7 @@ export async function checkRoot(
   // chapter that does not load in Node has Node's error only. A video whose chapters do not
   // resolve fails in its own check.
   const unloadedInNode = async (id: string): Promise<ReadonlySet<number>> => {
-    const inNode = await attempt(chapters(id));
+    const inNode = await chapters(id);
     return inNode._tag === "Right" ? inNode.right.unloaded : new Set();
   };
   const parts =
@@ -436,16 +439,31 @@ export async function checkRoot(
           unloadedInNode,
         );
   const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
-    const checking = chapters(video.id).then((project) =>
-      checkLines(capabilities, cwd, folder, project, only, json, parts.get(project.id) ?? [], false).then(
-        (checked): CheckSlot => ({ ...checked, skipped: false }),
-      ),
-    );
+    const chapterLoad = await chapters(video.id);
+    const checked: Either<Error, CheckSlot> =
+      chapterLoad._tag === "Left"
+        ? chapterLoad
+        : await attempt(
+            checkLines(
+              capabilities,
+              cwd,
+              folder,
+              chapterLoad.right,
+              only,
+              json,
+              parts.get(chapterLoad.right.id) ?? [],
+              false,
+            ).then((lines): CheckSlot => ({ ...lines, skipped: false })),
+          );
     // One video: its error goes up as it is.
-    if (!progress) return await checking;
+    if (!progress) {
+      if (checked._tag === "Left") throw checked.left;
+      return checked.right;
+    }
     // A failure of the pool itself goes up (`attempt`).
-    const ran = await attempt(checking);
-    return ran._tag === "Right" ? ran.right : await failedCheck(capabilities, cwd, video.id, json, ran.left);
+    return checked._tag === "Right"
+      ? checked.right
+      : await failedCheck(capabilities, cwd, video.id, json, checked.left);
   };
 
   // Every video starts now, in the order of the series, so its cues go into the queue of the pool
@@ -816,7 +834,9 @@ export async function tokens(
   for await (const line of lines) {
     number += 1;
     if (!line.trim()) continue;
-    const parsed = Parsers.TokensLine.safeParse(JSON.parse(line));
+    const json = parseJson(line);
+    if (json._tag === "Left") throw json.left;
+    const parsed = Parsers.TokensLine.safeParse(json.right);
     if (!parsed.success) throw wrongArgument(`stdin line ${String(number)}: expected {"id"?: string, "text": string}`);
     const { id, text } = parsed.data;
     const batches = (await tokensOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));

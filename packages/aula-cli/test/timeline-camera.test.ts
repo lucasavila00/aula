@@ -5,13 +5,12 @@ import { fileURLToPath } from "node:url";
 
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
-import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
 
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, fakeNarrator, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "../src/commands.ts";
 import project from "./fixtures/camera/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";

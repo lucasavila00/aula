@@ -189,23 +189,6 @@ export type LoadStems = (
   loaded: (done: number) => void,
 ) => Promise<Either<string, Int16Array[]>>;
 
-/** The answer of the narrator to a request that the build no longer needs: the voice of the
- * request is not the voice of the build now (the viewer chose another voice). The build drops it. */
-export class DroppedCue extends Error {
-  constructor(voice: string) {
-    super(`the cue of the voice ${voice} was dropped`);
-    this.name = "DroppedCue";
-  }
-}
-
-/** `request`, with a dropped cue (`DroppedCue`) as undefined: the build no longer needs it. */
-async function unlessDropped<T>(request: Promise<T>) {
-  const result = await attempt(request);
-  if (result._tag === "Right") return result.right;
-  if (result.left instanceof DroppedCue) return undefined;
-  throw result.left;
-}
-
 /** The key of a cue with the voice whose key is `voiceKey` (its id and its pins in the language of
  * the video, `voice-files` of the engine): the voice key, the words and the pause between
  * sentences. A change of the voice makes each cue again, and a new pin never uses an old sound. */
@@ -889,8 +872,8 @@ async function hostedStems(
   const got = await Promise.all(
     files.map(async (file) => {
       const one = await once(capabilities, `music-stem:${file.sha256}/${file.name}`, async () => {
-        const read = await attempt(capabilities.assets.hosted(file));
-        if (read._tag === "Left") return { _tag: "Left" as const, left: read.left.message };
+        const read = await capabilities.assets.hosted(file);
+        if (read._tag === "Left") return { _tag: "Left" as const, left: read.left };
         return {
           _tag: "Right" as const,
           right: stemSamples(await getEngineMemoized(capabilities), read.right, file.name),
@@ -1190,37 +1173,38 @@ export function videoBuild(
     // The clock of a cue is its speech. The build keeps both until the video or the voice changes,
     // also when the cue is no longer in the kept part: a seek back needs them (#1106).
     const asked = capabilities.clock.now();
-    const speaking = unlessDropped(
-      capabilities.voice
-        .speak(
-          {
-            words: cue.words,
-            plain: cue.plain,
-            sentences: cue.sentences,
-            sentencePause: cue.sentencePause,
-            language: build.language(),
-          },
-          voice,
-        )
-        .then((speech) => {
-          // The work for one second of speech of this voice (`Build.dues`).
-          if (voice === build.voice) {
-            build.totals.spent += (capabilities.clock.now() - asked) / 1000;
-            build.totals.spoken += speech.samples.length / speech.sampleRate;
-          }
-          const timing = {
-            samples: speech.samples.length,
-            sampleRate: speech.sampleRate,
-            words: speech.words,
-            sentences: speech.sentences,
-          };
-          build.kept.set(key, { timing, speech });
-          // The player counts the cues of the chapter that have their speech (`speeches`).
-          if (current === build) build.spoken(key);
-        }),
-    ).finally(() => {
-      build.speaking.delete(key);
-    });
+    const speaking = capabilities.voice
+      .speak(
+        {
+          words: cue.words,
+          plain: cue.plain,
+          sentences: cue.sentences,
+          sentencePause: cue.sentencePause,
+          language: build.language(),
+        },
+        voice,
+      )
+      .then((speech) => {
+        // The build no longer needs the cue when the viewer chose another voice (`speech` null).
+        if (speech == null) return;
+        // The work for one second of speech of this voice (`Build.dues`).
+        if (voice === build.voice) {
+          build.totals.spent += (capabilities.clock.now() - asked) / 1000;
+          build.totals.spoken += speech.samples.length / speech.sampleRate;
+        }
+        const timing = {
+          samples: speech.samples.length,
+          sampleRate: speech.sampleRate,
+          words: speech.words,
+          sentences: speech.sentences,
+        };
+        build.kept.set(key, { timing, speech });
+        // The player counts the cues of the chapter that have their speech (`speeches`).
+        if (current === build) build.spoken(key);
+      })
+      .finally(() => {
+        build.speaking.delete(key);
+      });
     // The loop goes on at once: it starts the next request while the limit allows it, and else it
     // waits for a speech or a seek. A seek does not stop a speech: it is kept when it comes.
     build.speaking.set(key, speaking);

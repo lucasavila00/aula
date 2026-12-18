@@ -67,7 +67,7 @@ pub struct CameraMode {
 /// The camera modes. Tune the values here: each command draws and checks with them.
 ///
 /// The speeds are those of a slow documentary push-in (#782, #854). Each mode moves the content,
-/// on average, at most [`MOST_SPEED`] (0.0115 units a second): a pan moves every point, a zoom
+/// on average, at most 0.0115 units a second: a pan moves every point, a zoom
 /// moves the edges most. Each half of a period is one slow move of 16 s or more, so the camera turns back at most once in 16 s, with no speed at the turn. The periods
 /// (32 s or more, 0.03 Hz or less) are far below the 0.2 to 0.4 Hz where an oscillating zoom
 /// makes viewers sick. The amplitudes set the safe area ([`safe_area`]).
@@ -97,14 +97,6 @@ pub const MODES: [CameraMode; 4] = [
     // No motion: the frames of a chapter with no camera.
     CameraMode { name: "off", shape: Shape::Still, zoom: 0.0, shift: [0.0, 0.0], period: 1.0 },
 ];
-
-/// The most mean speed of the content, in frame units a second (#854): the mean, over the points
-/// of the safe area, of the speed at which the camera that a player draws moves them. It is the
-/// speed of `push-in` (0.011 units a second on its exact curve, a little more on the Bézier keys
-/// that a player draws): 1.5 px a second at 1080p, about 1.5 arcmin a second at 3 picture
-/// heights, at the lower threshold of motion. A pan moves every point at its speed; a zoom moves
-/// the edges most and the centre not at all.
-pub const MOST_SPEED: f64 = 0.0115;
 
 /// The ease from one extreme of a raised cosine to the next (from rest to the most, or back), as the cubic Bézier of a key of the scene: the handle out of the first key
 /// (`x1`, `y1`) and the handle into the next (`x2`, `y2`). It has no speed at each key.
@@ -181,11 +173,6 @@ pub struct View {
 }
 
 impl View {
-    /// Where the camera puts point `p`.
-    pub fn apply(&self, p: [f64; 2]) -> [f64; 2] {
-        [(1.0 + self.zoom) * p[0] + self.shift[0], (1.0 + self.zoom) * p[1] + self.shift[1]]
-    }
-
     fn lerp(&self, to: &View, e: f64) -> View {
         let mix = |a: f64, b: f64| a + (b - a) * e;
         View {
@@ -362,8 +349,21 @@ mod tests {
 
     const FPS: f64 = 60.0;
 
+    /// The most mean speed of the content, in frame units a second (#854): the mean, over the
+    /// points of the safe area, of the speed at which the camera that a player draws moves them.
+    /// It is the speed of `push-in` (0.011 units a second on its exact curve, a little more on
+    /// the Bézier keys that a player draws): 1.5 px a second at 1080p, about 1.5 arcmin a second
+    /// at 3 picture heights, at the lower threshold of motion. A pan moves every point at its
+    /// speed; a zoom moves the edges most and the centre not at all.
+    const MOST_SPEED: f64 = 0.0115;
+
     fn mode(name: &str) -> &'static CameraMode {
         CameraMode::named(name).unwrap()
+    }
+
+    /// Where camera view `view` puts point `p`: `(1 + zoom) p + shift`.
+    fn apply(view: &View, p: [f64; 2]) -> [f64; 2] {
+        [(1.0 + view.zoom) * p[0] + view.shift[0], (1.0 + view.zoom) * p[1] + view.shift[1]]
     }
 
     /// The sum of the differences of two views.
@@ -510,7 +510,7 @@ mod tests {
             let sum: f64 = grid
                 .iter()
                 .map(|p| {
-                    let (a, b) = (last.apply(*p), now.apply(*p));
+                    let (a, b) = (apply(&last, *p), apply(&now, *p));
                     (b[0] - a[0]).hypot(b[1] - a[1])
                 })
                 .sum();
@@ -561,7 +561,7 @@ mod tests {
         for m in &MODES {
             for v in every_view(m) {
                 for corner in [[w, h], [-w, h], [w, -h], [-w, -h]] {
-                    let [x, y] = v.apply(corner);
+                    let [x, y] = apply(&v, corner);
                     let tol = 1e-9;
                     assert!(x.abs() <= fw + tol && y.abs() <= fh + tol, "{}: {v:?}", m.name);
                 }
@@ -591,7 +591,7 @@ mod tests {
             assert!(!border.is_empty());
             for v in &views {
                 for p in &border {
-                    let [x, y] = v.apply(*p);
+                    let [x, y] = apply(v, *p);
                     let tol = 1e-9;
                     let inside = x > l + tol && x < r - tol && y > b + tol && y < t - tol;
                     assert!(!inside, "{v:?} moves {p:?} onto the chrome");
@@ -609,7 +609,7 @@ mod tests {
         let views: Vec<View> = MODES.iter().flat_map(every_view).collect();
         let out = |p: [f64; 2]| {
             views.iter().any(|v| {
-                let [x, y] = v.apply(p);
+                let [x, y] = apply(v, p);
                 x.abs() > fw + 1e-9 || y.abs() > fh + 1e-9
             })
         };

@@ -5,7 +5,7 @@
 // the error screen and plays nothing (#1315); there is no fallback voice.
 
 import type { Capabilities } from "@beff/diy";
-import { catalogVoice, once, type RunStorageCapability, type Voice } from "aula-engine";
+import { catalogVoice, type Either, once, type RunStorageCapability, type Voice } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { RunOptions } from "aula-project";
 
@@ -80,21 +80,25 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
 }
 
 /** Downloads and checks the files of the voice `id` (a pick in the cog menu). The load of the voice
- * shows from now: the download, then the start of the voice, until its first answer. It rejects
- * with what failed: the file and the cause. */
+ * shows from now: the download, then the start of the voice, until its first answer. A Left is what
+ * failed: the file and the cause. */
 export async function prepareVoice(
   capabilities: Capabilities<
     ClockCapability | FilesCapability | HttpCapability | PageAssetsCapability | PageCapability | RunStorageCapability
   >,
   id: string,
   signal: AbortSignal,
-): Promise<void> {
-  const stop = new Promise<never>((_, reject) => {
+): Promise<Either<string, void>> {
+  const stop = new Promise<Either<string, void>>((resolve) => {
     signal.addEventListener("abort", () => {
-      reject(new Error("cancelled"));
+      resolve({ _tag: "Left", left: "cancelled" });
     });
   });
   const voice = catalogVoice(await pageCatalog(capabilities), id);
   getVoiceLoadsMemoized(capabilities).pick(voice);
-  await Promise.race([Promise.all(voice.files.map((file) => voiceFile(capabilities, file))), stop]);
+  const files = Promise.all(voice.files.map((file) => voiceFile(capabilities, file))).then((got) => {
+    for (const each of got) if (each._tag === "Left") return each;
+    return { _tag: "Right" as const, right: undefined };
+  });
+  return await Promise.race([files, stop]);
 }

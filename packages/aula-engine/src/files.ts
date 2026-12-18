@@ -5,6 +5,7 @@
 
 import type { Capability } from "@beff/diy";
 
+import type { Either } from "./errors.ts";
 import type { PinnedFile } from "./generated/interfaces/aula-engine-site.js";
 import type { CoreModule } from "./load.ts";
 
@@ -20,7 +21,7 @@ export interface FileUrl {
 export interface Assets {
   packaged(url: FileUrl): Promise<Uint8Array>;
   wasm(url: FileUrl): Promise<CoreModule>;
-  hosted(file: PinnedFile): Promise<Uint8Array>;
+  hosted(file: PinnedFile): Promise<Either<string, Uint8Array>>;
 }
 export type AssetsCapability = Capability<"assets", Assets>;
 

@@ -15,10 +15,9 @@ import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRu
 
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
-import { collectingLog, testFs } from "../fixtures/capabilities.ts";
+import { collectingLog, oneNarrator, testFs } from "../fixtures/capabilities.ts";
 import { clock } from "../fixtures/rules.ts";
 import { check } from "../../src/commands.ts";
-import { oneNarrator } from "aula-voice";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";

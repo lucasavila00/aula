@@ -418,9 +418,11 @@ export async function site(
     );
   }
   const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
-  if (resolved.projects.length === 0) return true;
+  if (resolved._tag === "Left") throw new Problems(resolved.left);
+  const { projects } = resolved.right;
+  if (projects.length === 0) return true;
   // A build does not finish with a chapter that fails: no file is written.
-  const failed = await scriptProblems(capabilities, resolved.projects);
+  const failed = await scriptProblems(capabilities, projects);
   if (failed.length > 0) {
     await printDiagnostics(capabilities, folder, failed, (line) => capabilities.log.err(line.trimEnd()));
     return false;
@@ -428,7 +430,7 @@ export async function site(
   const { files, copied } = await siteFiles(
     capabilities,
     folder,
-    { _tag: "Right", right: resolved },
+    resolved,
     { base, hosts: copyAssets ? "site" : "public", copyAssets },
   );
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
@@ -459,7 +461,7 @@ export async function site(
     bytes += data.length;
   }
   capabilities.log.out(
-    `${out}: ${String(resolved.projects.length)} videos, ${String(copied)} files, ${String(Math.ceil(bytes / 1024))} kB`,
+    `${out}: ${String(projects.length)} videos, ${String(copied)} files, ${String(Math.ceil(bytes / 1024))} kB`,
   );
   return true;
 }

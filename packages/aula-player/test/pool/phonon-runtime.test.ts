@@ -14,7 +14,7 @@ const tested = await nodeEngine();
 /** The bag of a test with the Phonon runtime `phonon`: each hosted file is one byte. */
 const bagWith = (phonon: () => Promise<PhononRuntime>, runStorage: ReturnType<typeof memoryStorage>) => ({
   ...tested,
-  assets: { ...tested.assets, hosted: () => Promise.resolve(new Uint8Array(1)) },
+  assets: { ...tested.assets, hosted: () => Promise.resolve({ _tag: "Right" as const, right: new Uint8Array(1) }) },
   phonon,
   runStorage,
 });
