@@ -559,6 +559,7 @@ fn js_string(s: &str, out: &mut String) {
 /// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.2.13's
 /// config.json, without `aperiodic_noise` (the engine ignores it; the exports after aula-voice
 /// PR #160 do not have it).
+#[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "aperiodic_bias": -3.0,
     "channels": 192, "dropout": 0.1, "duration_labels": "own-sound", "encoder_layers": 4,
@@ -573,12 +574,14 @@ pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "aperiodic_bias": -3.
 /// A weight file of deterministic values, for tests, with [`STUDENT_CONFIG`]. `edit` changes one
 /// declared name or shape before the header is written. The tensor bytes stay those of the unedited
 /// list.
+#[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub fn synthetic_weight_file(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
     synthetic_weight_file_with(STUDENT_CONFIG, edit)
 }
 
 /// [`synthetic_weight_file`] with the `student_config` JSON `settings` in its header.
+#[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub fn synthetic_weight_file_with(
     settings: &str,

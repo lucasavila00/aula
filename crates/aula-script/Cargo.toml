@@ -10,5 +10,8 @@ license.workspace = true
 [dependencies]
 aula-stage.workspace = true
 
+[dev-dependencies]
+aula-stage = { path = "../aula-stage", features = ["test-support"] }
+
 [lints]
 workspace = true

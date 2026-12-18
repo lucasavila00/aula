@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The test helpers of the crate (`STUDENT_CONFIG`, `synthetic_weight_file*`): tests turn this on.
+test-support = []
+
 [dependencies]
 aula-kernels.workspace = true
 # musl's sinf and cosf (the workspace already has libm 0.2.16).

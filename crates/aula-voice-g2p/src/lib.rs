@@ -65,7 +65,7 @@ impl G2p {
     ///
     /// The data is compiled into the program: in the engine (wasm32), the host gives it at
     /// runtime with [`G2p::from_static_parts`], so this constructor is not linked there.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
     pub fn new() -> Result<G2p, String> {
         Self::from_static_parts(
             include_bytes!(concat!(env!("OUT_DIR"), "/gb_gold.bin")),
@@ -93,12 +93,13 @@ impl G2p {
 
     /// The phonemes of `text`, as misaki gives them. The words that the dictionaries cannot read
     /// go to `espeak`.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn phonemize(&self, text: &str, espeak: &mut dyn Espeak) -> Result<String, Error> {
         Ok(self.phonemize_with_unknowns(text, espeak)?.0)
     }
 
     /// The phonemes of many independent texts. The tagger batches its matrix products across
-    /// the documents. Each string equals [`Self::phonemize`] of that text alone.
+    /// the documents. Each string equals `phonemize` of that text alone.
     pub fn phonemize_many(
         &self,
         texts: &[&str],
@@ -109,7 +110,7 @@ impl G2p {
     }
 
     /// The number of tagger tokens of `text` (words and marks, as spaCy splits them). A text of
-    /// more than [`MAX_TOKENS`] is an error from [`Self::phonemize`].
+    /// more than [`MAX_TOKENS`] is an error from `phonemize`.
     pub fn token_count(&self, text: &str) -> Result<usize, Error> {
         self.inner.token_count(text)
     }
@@ -181,7 +182,7 @@ impl PosTagger {
 
     /// The tagger of `language` with the data of this crate (`data/`). The engine (wasm32) gets
     /// the data from the host with [`PosTagger::from_static_parts`].
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
     pub fn of(language: PosLanguage) -> Result<PosTagger, String> {
         let symbols = include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin"));
         match language {

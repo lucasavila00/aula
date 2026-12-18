@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The test helpers of the crate (`G2p::new`, `G2p::phonemize`, `PosTagger::of`): tests turn this on.
+test-support = []
+
 [dependencies]
 aula-kernels.workspace = true
 fancy-regex = "0.16"
