@@ -196,8 +196,6 @@ export function siteOptions(
   copyAssets: boolean;
 } {
   const base = args.values.get("--base");
-  if (typeof base === "string" && !(base.startsWith("/") && base.endsWith("/")))
-    throw wrongArgument(`--base ${base} must start and end with /`, "for example --base /aula/");
   return {
     folder: rootOf(cwd, args),
     out: path.resolve(cwd, argumentAt(args, 0)),

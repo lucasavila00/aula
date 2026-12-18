@@ -165,6 +165,9 @@ name = "aula-site"
 version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
+ "aula-media",
+ "aula-stage",
+ "aula-voice-tts",
  "serde_json",
 ]
 

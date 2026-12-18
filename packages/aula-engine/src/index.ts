@@ -152,12 +152,21 @@ export type {
   Paths as SitePaths,
   PinnedFile,
   SeriesPaths,
+  SiteBundle,
+  SiteBundleSeries,
+  SiteBundleVideo,
   SiteContent,
   SiteFile,
   SiteFilesOptions,
+  SiteListedSeries,
+  SiteListedVideo,
+  SiteListing,
   SiteOptions,
+  SiteRemoval,
+  SiteRoot,
   SiteVideo,
   VideoPaths,
+  ViewName,
 } from "./generated/interfaces/aula-engine-site.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { PAGE_STYLE, PAGE_STYLE_MEDIA, PAGE_TOKENS } from "./page-tokens.ts";

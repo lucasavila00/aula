@@ -10,6 +10,17 @@ use crate::PinnedFile;
 pub use crate::voices::NarrationLanguage;
 use crate::voices::{LANGUAGES, VOICES};
 
+/// The samples a second of each voice and of the mix (`aula-voice-tts`).
+pub const SAMPLE_RATE: u32 = aula_voice_tts::SAMPLE_RATE;
+
+/// The frames a second of a chapter (`aula-stage`).
+pub const FPS: u32 = aula_stage::chapter::FPS as u32;
+
+/// The most words of one sentence, in words of `plain` with each number said as words
+/// (`aula-engine`'s `sentences`): Phonon's runtime cuts a sentence only above 200 tokens, and its
+/// longest words are 9 tokens, so 200 / 9, rounded down. The same for each voice.
+pub const CHUNK_WORDS: usize = 22;
+
 /// The provider of a voice: the narrator code that runs it, and the first part of its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Provider {

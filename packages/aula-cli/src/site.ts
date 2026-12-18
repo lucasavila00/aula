@@ -16,11 +16,11 @@
 // - a hosted file (`aula-assets/<sha256>/<file>`, only with `--copy-assets` and in `aula web`):
 //   the files of the voices of the site, of the tagger of the language and the stems of the music
 //   beds, from the CLI's asset cache;
-// - a file of the bundle: the site bundle (`bundle-<build id>.json`, a `SiteBundleJson` of
-//   aula-site: the workspace, its listing, its media files and every path of the site), a file of
-//   the code of the `WorkspaceBundle` (split at each `import()`, ADR 16, linked to the packages
-//   that the page's build provides) and its source map, the Markdown file of a video and
-//   `llms.txt` (`videoMarkdown` and `llmsTxt` of the engine).
+// - a file of the bundle: the site bundle (`bundle-<build id>.json`: the workspace, its listing,
+//   its media files and every path of the site), a file of the code of the `WorkspaceBundle`
+//   (split at each `import()`, ADR 16, linked to the packages that the page's build provides)
+//   and its source map, the Markdown file of a video (`videoMarkdown` of the engine). The engine
+//   writes the site bundle and `llms.txt` as text.
 // A site with diagnostics (`aula web`) has the page and a site bundle that carries them.
 
 import path from "node:path";
@@ -34,14 +34,13 @@ import {
   fault,
   type Diagnostic,
   type EngineClient,
-  isAssetFile,
-  llmsTxt,
   type PageVideo,
   planned,
   Problems,
   type SiteContent,
   type SiteFile as EngineSiteFile,
   type SiteFilesOptions,
+  type SiteListing,
   videoMarkdown,
   wrongArgument,
   type AssetsCapability,
@@ -61,7 +60,7 @@ import {
   type WorkspaceBundle,
   type LocalVideo,
 } from "aula-project";
-import { type Listing, type SiteBundleJson, uiStrings, viewOf, viewsOf } from "aula-site";
+import { uiStrings, viewOf, viewsOf } from "aula-site";
 
 import type { HostedFilesCapability } from "./capabilities.ts";
 import type { LogCapability } from "aula-engine/capability";
@@ -120,10 +119,6 @@ export interface SiteBuildOptions {
 /** The folder of the built page. */
 const PAGE = new URL("web/site/", PACKAGE);
 const PAGE_FOLDER = fileURLToPath(PAGE);
-
-/** The name of a site bundle at the site root: `bundle-<id>.json`, `<id>` the app build's id
- * (8 hex digits, `buildFolder` of aula-player's vite.ts). */
-const BUNDLE_FILE = /^bundle-[0-9a-f]+\.json$/;
 
 /** The files under `folder`, as paths from it with `/`: not hidden files, not `node_modules`. */
 async function walk(capabilities: Capabilities<FsCapability>, folder: string, from: string): Promise<string[]> {
@@ -197,9 +192,6 @@ const HOSTED = {
     .map((language) => ({ language, files: Object.values(TAGGER_FILES[language]) })),
 };
 
-/** What a site with diagnostics has: the page in the default language, with no video. */
-const NO_VIDEOS = { title: "aula", series: [], media: [], videoRoot: false };
-
 /** A file of a site made of `content`. */
 const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new TextEncoder().encode(content));
 
@@ -218,63 +210,87 @@ export async function siteFiles(
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
   const engine = await getEngineMemoized(capabilities);
-  const common = {
-    ...HOSTED,
-    ...(options.base == null ? {} : { base: options.base }),
+  const base = options.base == null ? undefined : options.base;
+  const hosted = {
+    taggers: HOSTED.taggers,
     localAssets: options.hosts === "site",
+    ...(base == null ? {} : { base }),
   };
-  const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, keyof typeof common>) =>
-    planned(engine, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
+  const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, "taggers" | "localAssets" | "base">) =>
+    planned(engine, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...hosted, ...given }));
   if (resolved._tag === "Left") {
     // A site with diagnostics has no root language: its page is in English.
     const language = "en";
-    const listed = list([], { ...NO_VIDEOS, language, splash: splashStrings(language) });
+    const listed = list([], {
+      language,
+      splash: splashStrings(language),
+      diagnostics: resolved.left,
+    });
     return filesOf(capabilities, listed, page, {
       root: (file) => fault(`a site with diagnostics has no file ${file}`),
-      bundle: (file) => (file.tag === "site-bundle" ? JSON.stringify(resolved) : fault(`no ${file.tag}`)),
+      bundle: (file) => fault(`no ${file.tag}`),
     });
   }
-  const { projects, bundle, inputs, language, title, bundled } = resolved.right;
+  const { projects, bundle, inputs, language } = resolved.right;
   const tree = nodeTree(capabilities, folder);
-  // The imported files of the scenes, by their paths in the bundle: a file of a package out of the
-  // folder is `node_modules/<name>/…`. Each file has one name, so the site writes it one time
-  // (#1072).
-  const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
   // The listing and the description of each page read the first paragraph of each video: they
   // run the code of the chapters.
   await using run = await videoRun(capabilities);
   const listing = siteListing(resolved.right, projects);
-  const listed = list(
-    projects.map((project) => {
-      const views = viewsOf(project.page);
-      const description = firstParagraph(project);
-      return {
-        video: { id: project.id, views: views.map((view) => viewOf(view).path), markdown: project.page.article },
-        title: project.title,
-        ...(description == null ? {} : { description }),
-        labels: views.map((view) => uiStrings(project.language).views[view]),
-        language: project.language,
-        voice: project.voice,
-        narrator: project.narrator,
-        stems: project.music === false ? [] : pickBed(engine, project.music.track, project.music.seed),
-      };
-    }),
-    {
-      title,
-      language,
-      splash: splashStrings(language),
-      videoRoot: listing.root === "video",
-      // The pages of the series of a library only.
-      series: listing.root === "library" ? listing.series.map(({ id, title: name }) => ({ id, title: name })) : [],
-      code: { entry: bundle.entry, files: bundle.files.map((file) => file.path) },
-      media,
-      // With `--copy-assets`, the voices of `bundle.voices`: a voice of a video that the site does
-      // not bundle stops the command before any file is made.
-      ...(options.copyAssets
-        ? { bundled: bundled === "all" ? engine.site.catalog().voices.map((voice) => voice.id) : [...bundled] }
-        : {}),
-    },
-  );
+  const projectById = new Map(projects.map((project) => [project.id, project]));
+  const listedListing: SiteListing = {
+    root: listing.root,
+    title: listing.title,
+    description: listing.description,
+    descriptionPresent: typeof listing.description !== "undefined",
+    series: listing.series.map((series) => ({
+      id: series.id,
+      title: series.title,
+      description: series.description,
+      descriptionPresent: typeof series.description !== "undefined",
+      videos: series.videos.map((video) => {
+        const project = projectById.get(video.id) ?? fault(`no video ${video.id} in the site`);
+        return {
+          id: video.id,
+          title: video.title,
+          description: video.description,
+          chapters: video.chapters,
+          views: video.views,
+          notice: project.notice,
+          markdown: project.page.article,
+        };
+      }),
+    })),
+  };
+  const videos: PageVideo[] = projects.map((project) => {
+    const views = viewsOf(project.page);
+    const description = firstParagraph(project);
+    return {
+      video: { id: project.id, views: views.map((view) => viewOf(view).path), markdown: project.page.article },
+      title: project.title,
+      ...(description == null ? {} : { description }),
+      labels: views.map((view) => uiStrings(project.language).views[view]),
+      language: project.language,
+      voice: project.voice,
+      narrator: project.narrator,
+      stems: project.music === false ? [] : pickBed(engine, project.music.track, project.music.seed),
+    };
+  });
+  const bundled = options.copyAssets
+    ? resolved.right.bundled === "all"
+      ? ({ tag: "all" } as const)
+      : { tag: "ids" as const, val: Array.from(resolved.right.bundled) }
+    : undefined;
+  const listed = list(videos, {
+    language,
+    splash: splashStrings(language),
+    code: { entry: bundle.entry, files: bundle.files.map((file) => file.path) },
+    name: bundle.name,
+    inputs: [...inputs],
+    ...(bundle.includeDrafts == null ? {} : { includeDrafts: bundle.includeDrafts }),
+    listing: listedListing,
+    ...(bundled == null ? {} : { bundled }),
+  });
   const code = new Map(bundle.files.map((file) => [file.path, file]));
   const codeOf = (file: string) => code.get(file) ?? fault(`no file ${file} in the bundle`);
   const project = new Map(projects.map((one) => [one.id, one]));
@@ -283,22 +299,6 @@ export async function siteFiles(
     // the package.
     root: (file) => tree.diskPath(file),
     bundle: async (file) => {
-      if (file.tag === "site-bundle") {
-        const json: SiteBundleJson = {
-          _tag: "Right",
-          right: {
-            name: bundle.name,
-            ...(bundle.includeDrafts == null ? {} : { includeDrafts: bundle.includeDrafts }),
-            ...listing,
-            code: file.val.code ?? fault("the site bundle has no code"),
-            media,
-            paths: file.val.paths,
-            catalog: engine.site.catalog(),
-            files: file.val.files,
-          },
-        };
-        return JSON.stringify(json);
-      }
       // Each file of the bundle, linked to the provided packages of the page's build.
       if (file.tag === "code") {
         const { assets } = file.val;
@@ -313,28 +313,9 @@ export async function siteFiles(
         await using opened = await videoRun(capabilities);
         return markdownOf(engine, one);
       }
-      return llmsTxt(engine, title, llmsSections(listing, projects));
+      return fault("no file of the bundle");
     },
   });
-}
-
-/** The sections of `llms.txt`: the videos with a Markdown file, under the title of each series in
- * a library, else in one list. */
-function llmsSections(listing: Listing, projects: readonly LocalVideo[]) {
-  const withMarkdown = projects.filter((project) => project.page.article);
-  const series = listing.series
-    .map((one) => ({
-      heading: one.title,
-      videos: withMarkdown
-        .filter((project) => one.videos.some((video) => video.id === project.id))
-        .map((project) => ({
-          id: project.id,
-          title: project.title,
-          ...(project.notice == null ? {} : { notice: project.notice }),
-        })),
-    }))
-    .filter((one) => one.videos.length > 0);
-  return listing.root === "library" ? series : [{ videos: series.flatMap((one) => one.videos) }];
 }
 
 /** The bytes of each file of `listed`: a page is its text, a copy is read from the page (`page`)
@@ -369,22 +350,6 @@ function filesOf(
   return { files, copied };
 }
 
-/** The files that the earlier runs wrote in `out`, as paths from it: each site bundle there
- * (`bundle-<id>.json`) lists the files of its run (`earlier-files` of the engine). */
-async function earlierFiles(
-  capabilities: Capabilities<FsCapability>,
-  engine: EngineClient,
-  out: string,
-): Promise<string[]> {
-  const entries = await capabilities.fs.readdir(out, { withFileTypes: true });
-  const files = new Set<string>();
-  for (const entry of entries.filter((one) => one.isFile() && BUNDLE_FILE.test(one.name))) {
-    const bundle = await capabilities.fs.readFile(path.join(out, entry.name), "utf8");
-    for (const file of planned(engine, () => engine.site.earlierFiles(bundle))) files.add(file);
-  }
-  return [...files];
-}
-
 /** `inner` from `outer` (`.` for the folder itself), or null when `inner` is not in `outer`:
  * a file named `..x` is in it. The one inside-folder check of `aula site` and `aula web`. */
 export function within(outer: string, inner: string): string | null | undefined {
@@ -411,12 +376,8 @@ export async function site(
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
   }
-  if (inside(folder, out) || inside(out, folder)) {
-    throw wrongArgument(
-      "the output folder and the root folder hold each other",
-      "give an output folder that is outside the root folder",
-    );
-  }
+  const engine = await getEngineMemoized(capabilities);
+  planned(engine, () => engine.site.siteOut(folder, out));
   const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { projects } = resolved.right;
@@ -438,15 +399,10 @@ export async function site(
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The files of the earlier run, then each parent of theirs that is empty, deepest first.
-  const earlier = await earlierFiles(capabilities, await getEngineMemoized(capabilities), out);
+  const removal = planned(engine, () => engine.site.earlierFiles(out));
   const inOut = (file: string): string => path.join(out, ...file.split("/"));
-  const parents = new Set<string>();
-  for (const file of earlier) {
-    await capabilities.fs.rm(inOut(file), { force: true });
-    for (let parent = path.posix.dirname(file); parent !== "."; parent = path.posix.dirname(parent))
-      parents.add(parent);
-  }
-  for (const parent of [...parents].toSorted((a, b) => b.split("/").length - a.split("/").length)) {
+  for (const file of removal.files) await capabilities.fs.rm(inOut(file), { force: true });
+  for (const parent of removal.folders) {
     const at = inOut(parent);
     if (capabilities.fs.existsSync(at) && (await capabilities.fs.readdir(at)).length === 0) {
       await capabilities.fs.rm(at, { recursive: true });
@@ -459,8 +415,6 @@ export async function site(
     await capabilities.fs.writeFile(to, data);
     bytes += data.length;
   }
-  capabilities.log.out(
-    `${out}: ${String(projects.length)} videos, ${String(copied)} files, ${String(Math.ceil(bytes / 1024))} kB`,
-  );
+  capabilities.log.out(engine.site.siteLine(out, projects.length, copied, BigInt(bytes)));
   return true;
 }
