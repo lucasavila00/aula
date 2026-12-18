@@ -18,7 +18,7 @@ import { type CaptionBlock, type Either, Lazy, type SitePaths } from "aula-engin
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
-import { DEFAULT_VOICE, NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from "@beff/aula";
+import { NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from "@beff/aula";
 import {
   type BuildState,
   type BuiltChapter,
@@ -45,6 +45,7 @@ import { find, listen, uiDom } from "./ui/render.ts";
 import {
   controlsShown,
   type FocusTarget,
+  defaultVoice,
   level,
   setting,
   start as startState,
@@ -908,6 +909,11 @@ export class Page implements View {
     this.send({ type: "catalog", catalog });
   }
 
+  /** The default voice of the catalog, or null before the page reads it. */
+  defaultVoice(): string | null | undefined {
+    return this.ui.state.catalog?.defaultVoice;
+  }
+
   /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */
   private shareAt(x: number): number | null | undefined {
     const box = this.seekBar.getBoundingClientRect();
@@ -988,7 +994,7 @@ export class Page implements View {
     const slow = error == null ? moment?.slow : null;
     this.writes.hidden(this.voiceSlow, slow == null);
     if (slow != null) {
-      const aula = voiceName(this.ui.state, DEFAULT_VOICE);
+      const aula = voiceName(this.ui.state, defaultVoice(this.ui.state));
       this.writes.text(this.voiceSlow, fill(this.strings.banner.use, { name: aula }));
       this.writes.attribute(
         this.voiceSlow,

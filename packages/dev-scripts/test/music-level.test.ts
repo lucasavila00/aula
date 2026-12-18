@@ -30,6 +30,7 @@ import {
   type DrawnTimeline,
   Lazy,
   narrationScript,
+  runEngine,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -38,7 +39,7 @@ import {
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
-import { loadMusicBed, pickBed, MUSIC_MIX, musicStems } from "aula-music";
+import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/node";
 import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
@@ -85,6 +86,7 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
+    const MIX = runEngine().site.catalog().mix;
     await using lazies = Lazy.scope();
     await using runStorage = memoryStorage();
     const project = await loadVideo(
@@ -189,7 +191,7 @@ test(
 
     console.log(`music-level: narration ${voice.toFixed(1)} LUFS`);
     for (const track of TRACKS) {
-      const bed = loadMusicBed(track, await musicStems(voiceBag(runStorage), pickBed(track, seed)), MUSIC_MIX);
+      const bed = loadMusicBed(track, await musicStems(voiceBag(runStorage), pickBed(track, seed).files), MIX);
       const all = levels(bed, 4);
       const pulse = levels(bed, 2);
       const low = levels(bed, 1);

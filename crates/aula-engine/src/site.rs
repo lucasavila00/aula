@@ -5,11 +5,11 @@ use crate::Component;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    AulaJsonFields as WitAulaJsonFields, BundleFile, BundlePaths,
+    AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleFile, BundlePaths,
     BundledVoices as WitBundledVoices, CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile,
-    LanguageFiles, LanguageInfo, ModuleKind as WitModuleKind, NarrationCatalog, PagePath,
-    PageVideo, Paths, PinnedFile, Provider, SeriesPaths, SiteContent, SiteFile, SiteFilesOptions,
-    SiteOptions, SiteVideo, VideoPaths, Voice, VoicePins,
+    LanguageFiles, LanguageInfo, ModuleKind as WitModuleKind, MusicInstrument, MusicTrack,
+    NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, Provider, SeriesPaths, SiteContent,
+    SiteFile, SiteFilesOptions, SiteOptions, SiteVideo, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -78,15 +78,40 @@ fn paths(paths: aula_site::SitePaths) -> Paths {
     }
 }
 
-fn language_files(files: LanguageFiles) -> aula_site::LanguageFiles {
-    aula_site::LanguageFiles {
-        language: files.language.into(),
-        files: files.files.into_iter().map(pinned).collect(),
-    }
+/// The stems of the bed of the track `track` for `seed`: the take of each instrument, in the
+/// order of the instruments of the track.
+fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<aula_site::PinnedFile>, Diagnostic> {
+    let track = aula_site::stems::track(track_id).ok_or_else(|| {
+        crate::convert::err_code(
+            format!("the music library has no track {track_id}"),
+            None,
+            "music-error",
+        )
+    })?;
+    let takes: Vec<u32> = track.instruments.iter().map(|i| i.takes.len() as u32).collect();
+    let picks = aula_stage::music::pick(seed, &takes);
+    track
+        .instruments
+        .iter()
+        .zip(picks)
+        .map(|(instrument, pick)| {
+            instrument.takes.get(pick as usize).map(|file| file.file()).ok_or_else(|| {
+                crate::convert::err_code(
+                    format!("the music library has no take of {} in {track_id}", instrument.name),
+                    None,
+                    "music-error",
+                )
+            })
+        })
+        .collect()
 }
 
-fn page_video(one: PageVideo) -> aula_site::PageVideo {
-    aula_site::PageVideo {
+fn page_video(one: PageVideo) -> Result<aula_site::PageVideo, Diagnostic> {
+    let stems = match one.music {
+        None => Vec::new(),
+        Some(music) => picked_stems(&music.track, &music.seed)?,
+    };
+    Ok(aula_site::PageVideo {
         video: video(one.video),
         title: one.title,
         description: one.description,
@@ -94,7 +119,27 @@ fn page_video(one: PageVideo) -> aula_site::PageVideo {
         language: one.language.into(),
         voice: one.voice,
         narrator: one.narrator,
-        stems: one.stems.into_iter().map(pinned).collect(),
+        stems,
+    })
+}
+
+/// The mix of aula, as the catalog gives it.
+fn bed_mix() -> BedMix {
+    let mix = aula_stage::music::Mix::DEFAULT;
+    let ducks = aula_stage::music::Ducks::DEFAULT;
+    BedMix {
+        level_db: mix.level,
+        ducks_db: BedDucks {
+            pulse: ducks.pulse,
+            piano: ducks.piano,
+            pad: ducks.pad,
+            bass: ducks.bass,
+        },
+        card_duck_db: mix.card_duck,
+        hold_seconds: mix.hold,
+        duck_lead_seconds: mix.duck_lead,
+        release_delay_seconds: mix.release_delay,
+        duck_release_seconds: mix.duck_release,
     }
 }
 
@@ -113,7 +158,6 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
         code: options.code.map(|code| aula_site::SiteCode { entry: code.entry, files: code.files }),
         media: options.media,
         bundled: options.bundled,
-        taggers: options.taggers.into_iter().map(language_files).collect(),
         local_assets: options.local_assets,
     }
 }
@@ -163,7 +207,8 @@ impl Guest for Component {
         page_files: Vec<String>,
         options: SiteFilesOptions,
     ) -> Result<Vec<SiteFile>, Diagnostic> {
-        let videos: Vec<aula_site::PageVideo> = videos.into_iter().map(page_video).collect();
+        let videos: Vec<aula_site::PageVideo> =
+            videos.into_iter().map(page_video).collect::<Result<_, _>>()?;
         let files = aula_site::site_files(&videos, &page, &page_files, &files_options(options))
             .map_err(|error| crate::convert::diagnostic(&error))?;
         Ok(files
@@ -238,6 +283,33 @@ impl Guest for Component {
             sample_rate: aula_voice_tts::SAMPLE_RATE,
             fps: aula_stage::chapter::FPS as u32,
             chunk_words: crate::sentences::CHUNK_WORDS as u32,
+            default_voice: catalog::default_voice().to_string(),
+            taggers: aula_site::taggers::taggers()
+                .into_iter()
+                .map(|(language, tagger)| LanguageFiles {
+                    language: language.into(),
+                    files: tagger.files().into_iter().map(wit_pinned).collect(),
+                })
+                .collect(),
+            tracks: aula_site::stems::tracks()
+                .iter()
+                .map(|track| MusicTrack {
+                    id: track.id.to_string(),
+                    instruments: track
+                        .instruments
+                        .iter()
+                        .map(|instrument| MusicInstrument {
+                            name: instrument.name.to_string(),
+                            takes: instrument
+                                .takes
+                                .iter()
+                                .map(|file| wit_pinned(file.file()))
+                                .collect(),
+                        })
+                        .collect(),
+                })
+                .collect(),
+            mix: bed_mix(),
         }
     }
 

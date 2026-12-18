@@ -17,7 +17,6 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 
 import {
-  DEFAULT_VOICE,
   isAulaVideo,
   type LazyVideo,
   resolveChapters,
@@ -55,10 +54,11 @@ import {
   planned,
   type AssetsCapability,
   type RunStorageCapability,
+  getCatalogMemoized,
   getTaggerMemoized,
   runEngine,
 } from "aula-engine";
-import { bedName, loadMusicBed, musicStems, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
+import { loadMusicBed, musicStems, pickBed, seriesChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   checkTimed,
@@ -531,12 +531,13 @@ export async function preview(
   const only = plan.chapters == null ? null : [...plan.chapters];
   const files = rootHost(capabilities, root, folder);
   // The cues go to the narrator during the order pass.
+  const { defaultVoice } = await getCatalogMemoized(capabilities);
   const { checked, timed: n } = await checkTimed(
     project,
     files,
     only,
     () => capabilities.clock.pause(),
-    async (cues) => clock(await projectNarrator(capabilities, project, DEFAULT_VOICE, files), cues, only),
+    async (cues) => clock(await projectNarrator(capabilities, project, defaultVoice, files), cues, only),
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
     [],
   );
@@ -774,7 +775,7 @@ export async function exportVideo(
 /** The audio of a video (`exportAudio`): each chapter's narration with its waits and the music
  * bed of `project`, mixed by the engine, and the chapters joined. */
 async function videoAudio(
-  capabilities: Capabilities<AssetsCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability>,
   project: ResolvedVideo,
   narrated: readonly NarratedChapter[],
   drawn: readonly DrawnTimeline[],
@@ -786,9 +787,10 @@ async function videoAudio(
   });
   if (project.music === false) return exportAudio(null, chapters);
   const { track } = project.music;
-  const files = pickBed(track, project.music.seed);
-  const bed = loadMusicBed(track, await musicStems(capabilities, files), MUSIC_MIX);
-  const music = { bed: bedName(track, files), seed: project.music.seed };
+  const picked = pickBed(track, project.music.seed);
+  const { mix } = await getCatalogMemoized(capabilities);
+  const bed = loadMusicBed(track, await musicStems(capabilities, picked.files), mix);
+  const music = { bed: picked.name, seed: project.music.seed };
   capabilities.log.out(runEngine().engine.exportLine({ tag: "music", val: music }));
   return exportAudio(bed, chapters);
 }

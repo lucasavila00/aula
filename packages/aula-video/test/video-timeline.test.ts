@@ -4,7 +4,7 @@
 
 import { expect, test } from "vitest";
 
-import { DEFAULT_VOICE, videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula";
 import {
   error,
   runEngine,
@@ -107,7 +107,7 @@ const check = (chapters: CheckedChapter[], findings: Diagnostic[], more: Partial
     name: "v",
     title: "How speech is made",
     storyboard: "bars for phonemes",
-    voice: DEFAULT_VOICE,
+    voice: runEngine().site.catalog().defaultVoice,
     findings,
     titleCard: { read: [], rules: [], timing: [], unspoken: [] },
     targets: chapters.map((_, chapter) => ({ chapter })),

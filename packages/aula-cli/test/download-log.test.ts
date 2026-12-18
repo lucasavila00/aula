@@ -9,7 +9,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { runEngine } from "aula-engine";
-import { MUSIC_HOST, type StemFile } from "aula-music";
+import type { StemFile } from "aula-music";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -19,18 +19,25 @@ import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
-const STEM: StemFile = {
-  host: MUSIC_HOST,
-  name: "pulse-0.wav",
-  bytes: BYTES.length,
-  sha256: createHash("sha256").update(BYTES).digest("hex"),
-};
+const NAME = "pulse-0.wav";
 
-const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${STEM.sha256}/pulse-0.wav`;
+/** The host of the stems in the catalog, and the pinned stem `NAME`. */
+function stemOfRun(): { stem: StemFile; url: string } {
+  const host = runEngine().site.catalog().tracks[0]?.instruments[0]?.takes[0]?.host;
+  if (host == null) throw new Error("the catalog has no stems");
+  const stem: StemFile = {
+    host,
+    name: NAME,
+    bytes: BYTES.length,
+    sha256: createHash("sha256").update(BYTES).digest("hex"),
+  };
+  return { stem, url: `${host}${stem.sha256}/${NAME}` };
+}
 
 test("an HTTP 404 logs the start line, asks once, and fails with the file and its URL", async () => {
   await using run = await videoRun(await nodeEngine());
-  const [file] = runEngine().site.hostedFiles([STEM]);
+  const { stem, url } = stemOfRun();
+  const [file] = runEngine().site.hostedFiles([stem]);
   if (file == null) throw new Error("no hosted file");
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];
@@ -44,7 +51,7 @@ test("an HTTP 404 logs the start line, asks once, and fails with the file and it
     log: collectingLog([], errLines),
   });
   await expect(hostedFiles(capabilities, cacheFolder.path, [file])).rejects.toThrow(
-    `cannot download pulse-0.wav from ${URL_OF_FILE}: HTTP 404`,
+    `cannot download pulse-0.wav from ${url}: HTTP 404`,
   );
   expect(calls).toBe(1);
   expect(errLines).toEqual(["Downloading pulse-0.wav"]);
@@ -52,7 +59,8 @@ test("an HTTP 404 logs the start line, asks once, and fails with the file and it
 
 test("a download that succeeds logs only the start line", async () => {
   await using run = await videoRun(await nodeEngine());
-  const [file] = runEngine().site.hostedFiles([STEM]);
+  const { stem } = stemOfRun();
+  const [file] = runEngine().site.hostedFiles([stem]);
   if (file == null) throw new Error("no hosted file");
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];

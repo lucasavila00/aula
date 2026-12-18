@@ -2,7 +2,6 @@ import {
   runEngine,
   catalogLanguage,
   catalogVoice,
-  TAGGER_FILES,
   type TexCapability,
   type PinnedFile,
   type RunStorageCapability,
@@ -212,7 +211,7 @@ describe("aula web", () => {
       expect((await fetch(`${url}${servedAt(maeve)}`)).status).toBe(200);
 
       // An en root: no file of a tagger, and the server asks the asset cache for none.
-      const taggerFiles = [...Object.values(TAGGER_FILES["pt-br"]), ...Object.values(TAGGER_FILES.es)];
+      const taggerFiles = catalogNow().taggers.flatMap((row) => row.files);
       for (const file of taggerFiles) expect((await fetch(`${url}${servedAt(file)}`)).status).toBe(404);
       expect(hosted.filter((file) => taggerFiles.some((tagger) => file.endsWith(`/${tagger.name}`)))).toEqual([]);
 

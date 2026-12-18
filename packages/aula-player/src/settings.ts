@@ -12,8 +12,8 @@
 // of the page: a voice of the site that speaks the language of the root) is ignored: the setting is the video's value, and the key stays, so a newer player
 // still finds its value. An error of the storage goes up: nothing here catches it.
 
-import type { Mode, NarrationLanguage, Theme } from "@beff/aula";
-import { MUSIC_MIX, type MusicMix } from "aula-music";
+import type { Mode, NarrationCatalog, NarrationLanguage, Theme } from "@beff/aula";
+import type { MusicMix } from "aula-music";
 import { uiStrings, type Pauses } from "aula-site";
 
 import { parseJson, type CaptionColors, type CaptionSize } from "aula-engine";
@@ -47,12 +47,9 @@ export const VIDEO: Choice<never> = { _tag: "video" };
 /** The viewer's value `value` of a setting. */
 export const viewer = <T>(value: T): Choice<T> => ({ _tag: "viewer", value });
 
-/** A setting: its key, its value where the video gives none, and the kept shape of its choice. */
+/** A setting: its key and the kept shape of its choice. */
 export interface Setting<T> {
   key: string;
-  /** The video's value when the theme of the video has no field for the setting, and before the
-   * build loads the video. */
-  default: T;
   /** The kept shape of the viewer's value `value`. */
   keep(value: T): unknown;
   /** The choice of a kept value on a page whose voices are `voices` (`PageData.voices`): the
@@ -152,7 +149,7 @@ const times =
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
  *   under 0 is not valid here.
- * - `aula.mix`: `MusicMix` of `aula-voice`, as `MUSIC_MIX`: `{ "levelDb": -12.6,
+ * - `aula.mix`: `MusicMix` of `aula-voice`, as the catalog's mix: `{ "levelDb": -12.6,
  *   "ducksDb": { "pulse": -14, "piano": -12, "pad": -11, "bass": -6 }, "cardDuckDb": -6,
  *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
  *   (#1115). A time under 0 is not valid here.
@@ -160,7 +157,6 @@ const times =
 export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   narrator: {
     key: "aula.narrator",
-    default: "aula/aula",
     keep: (narrator) => ({ _tag: "picked", narrator }),
     parse: (value, voices) => {
       const parsed = Parsers.NarratorSetting.safeParse(value);
@@ -173,13 +169,11 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   },
   captions: {
     key: "aula.captions",
-    default: { on: true, size: "medium" },
     keep: (captions) => captions,
     parse: plain(Parsers.KeptCaptions),
   },
   captionColors: {
     key: "aula.captions.colors",
-    default: "white-on-dark",
     keep: (colors) => ({ colors }),
     parse: (value) => {
       const parsed = Parsers.KeptCaptionColors.safeParse(value);
@@ -188,7 +182,6 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   },
   captionWords: {
     key: "aula.captionWords",
-    default: false,
     keep: (on) => ({ on }),
     parse: (value) => {
       const parsed = Parsers.KeptCaptionWords.safeParse(value);
@@ -197,7 +190,6 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   },
   speed: {
     key: "aula.speed",
-    default: 1,
     keep: (speed) => ({ speed }),
     parse: (value) => {
       const parsed = Parsers.KeptSpeed.safeParse(value);
@@ -208,19 +200,16 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   },
   pauses: {
     key: "aula.pauses",
-    default: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     keep: (pauses) => pauses,
     parse: times(Parsers.KeptPauses),
   },
   mix: {
     key: "aula.mix",
-    default: MUSIC_MIX,
     keep: (mix) => mix,
     parse: times(Parsers.KeptMix),
   },
   mode: {
     key: MODE_KEY,
-    default: "light",
     keep: (mode) => ({ mode }),
     parse: (value) => {
       const parsed = Parsers.KeptMode.safeParse(value);
@@ -228,6 +217,16 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     },
   },
 };
+
+/** The default of each setting that does not come from the catalog. */
+export const SETTINGS_DEFAULTS = {
+  captions: { on: true, size: "medium" },
+  captionColors: "white-on-dark",
+  captionWords: false,
+  speed: 1,
+  pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
+  mode: "light",
+} satisfies Pick<SettingValues, "captions" | "captionColors" | "captionWords" | "speed" | "pauses" | "mode">;
 
 /** An option of a setting in the menu: the id of its item, the value that it picks, and its text. */
 export interface MenuOption<T> {
@@ -378,17 +377,33 @@ export const MENU_OPTIONS = {
   mode: readonly [MenuGroup<Mode>];
 };
 
-/** The video's value of each setting: the field of `theme`, else the default of the setting (the
- * speed and the mix, and each setting before the build loads the video). The mode's is `scheme`,
- * the browser's mode (Auto). */
-export const videoValues = (theme: VideoTheme | null | undefined, scheme: Mode): SettingValues => ({
-  narrator: theme?.narrator ?? SETTINGS.narrator.default,
-  captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS.captions.default,
-  captionColors: theme?.captions.colors ?? SETTINGS.captionColors.default,
-  captionWords: SETTINGS.captionWords.default,
-  speed: SETTINGS.speed.default,
-  pauses: theme?.pauses ?? SETTINGS.pauses.default,
-  mix: SETTINGS.mix.default,
+/** The place of the mix before the page reads the catalog: no setting reads it, and the catalog's
+ * event gives the video its mix. */
+const NO_MIX: MusicMix = {
+  levelDb: 0,
+  ducksDb: { pulse: 0, piano: 0, pad: 0, bass: 0 },
+  cardDuckDb: 0,
+  holdSeconds: 0,
+  duckLeadSeconds: 0,
+  releaseDelaySeconds: 0,
+  duckReleaseSeconds: 0,
+};
+
+/** The video's value of each setting: the field of `theme`, the catalog's default (`narrator` and
+ * `mix`) or the default of the setting (the captures, and each setting before the build loads the
+ * video). The mode's is `scheme`, the browser's mode (Auto). */
+export const videoValues = (
+  theme: VideoTheme | null | undefined,
+  scheme: Mode,
+  catalog: NarrationCatalog | null | undefined,
+): SettingValues => ({
+  narrator: theme?.narrator ?? catalog?.defaultVoice ?? "",
+  captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS_DEFAULTS.captions,
+  captionColors: theme?.captions.colors ?? SETTINGS_DEFAULTS.captionColors,
+  captionWords: SETTINGS_DEFAULTS.captionWords,
+  speed: SETTINGS_DEFAULTS.speed,
+  pauses: theme?.pauses ?? SETTINGS_DEFAULTS.pauses,
+  mix: catalog?.mix ?? NO_MIX,
   mode: scheme,
 });
 

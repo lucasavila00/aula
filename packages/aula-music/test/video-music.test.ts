@@ -1,7 +1,7 @@
 import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula";
 import { type Host } from "aula-engine";
-import { bedName, pickBed } from "../src/music.ts";
+import { pickBed } from "../src/music.ts";
 import { beforeAll, expect, test } from "vitest";
 
 import { seriesChecks } from "../src/video-music.ts";
@@ -59,7 +59,7 @@ test("the series hook of each rule runs one time with the facts of every video",
       {
         id: "a",
         place: { file: "index.ts", line: 1, col: 1 },
-        music: { seed: "video-22", bed: bedName("major-125", pickBed("major-125", "video-22")) },
+        music: { seed: "video-22", bed: pickBed("major-125", "video-22").name },
       },
       { id: "b", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
       { id: "c", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },

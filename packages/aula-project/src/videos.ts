@@ -108,13 +108,12 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
-import { catalogVoice, DEFAULT_VOICE, type NarrationLanguage, type ResolvedMusic, type Track } from "@beff/aula";
+import { catalogVoice, type NarrationLanguage, type ResolvedMusic, type Track } from "@beff/aula";
 import {
   type ChapterMixer,
   chapterMixer,
   loadMusicBed,
   type LoadedBed,
-  MUSIC_MIX,
   type MusicMix,
   pickBed,
   type StemFile,
@@ -310,7 +309,7 @@ class Build {
   /** The loaded project of this build: null before the first load. */
   project: LocalVideo | null | undefined = null;
   /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
-  voice: string = DEFAULT_VOICE;
+  voice: string = "";
   /** The key of the voice in the language of the video (`voice-files` of the engine), set at each
    * load: the key of each kept cue has it. */
   voiceKey = "";
@@ -328,7 +327,7 @@ class Build {
    * before the first load. */
   tuned: string | null | undefined = null;
   /** The mix of the music of the last load. */
-  mix: MusicMix = MUSIC_MIX;
+  mix: MusicMix | null | undefined = null;
   titles: string[] = [];
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */
@@ -955,8 +954,8 @@ export function videoBuild(
   let soundRate: number | null | undefined = null;
   /** The speed of the player. */
   let speed = 1;
-  /** The player's pauses and mix. */
-  let tuning: Tuning = { pauses: null, mix: MUSIC_MIX };
+  /** The player's pauses and mix: null before the player gives them, then the catalog's mix. */
+  let tuning: { pauses: Tuning["pauses"]; mix: MusicMix | null | undefined } = { pauses: null, mix: null };
   /** True while the player plays. */
   let playing = false;
   /** True after `stop`: no build runs again. */
@@ -1061,7 +1060,8 @@ export function videoBuild(
     build.project = project;
     build.theme = playerTheme(project);
     const { voice } = project;
-    const tuned = JSON.stringify(tuning);
+    const mix = tuning.mix ?? runEngine().site.catalog().mix;
+    const tuned = JSON.stringify({ pauses: tuning.pauses, mix });
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player
     // waits for the new one. The old drawings keep their picture until the chapters are drawn
     // again.
@@ -1070,7 +1070,7 @@ export function videoBuild(
     build.voice = voice;
     build.voiceKey = runEngine().site.voiceFiles(voice, project.language).key;
     build.tuned = tuned;
-    build.mix = tuning.mix;
+    build.mix = mix;
     build.workers = Math.max(1, capabilities.voice.workers(catalogVoice(runEngine().site.catalog(), voice).provider));
     build.titles = project.titles;
     build.script = script;
@@ -1185,14 +1185,15 @@ export function videoBuild(
   const score = (build: Build, track: Track, seed: string): void => {
     const { bed } = build;
     const key = bedKey(track, seed);
+    const mix = build.mix ?? runEngine().site.catalog().mix;
     if (bed?.key === key) {
       // Another mix: the same stems make the bed again.
-      if (JSON.stringify(bed.mix) !== JSON.stringify(build.mix)) {
+      if (JSON.stringify(bed.mix) !== JSON.stringify(mix)) {
         build.bed = {
           key,
           stems: bed.stems,
-          mix: build.mix,
-          bed: loadMusicBed(track, bed.stems, build.mix),
+          mix,
+          bed: loadMusicBed(track, bed.stems, mix),
         };
         void build.scored();
       }
@@ -1200,7 +1201,7 @@ export function videoBuild(
     }
     if (build.loading === key || build.musicError) return;
     build.loading = key;
-    const files = pickBed(track, seed);
+    const files = pickBed(track, seed).files;
     build.stems = { done: 0, total: files.length };
     void loadStems(files, (done) => {
       build.stems = { done, total: files.length };
@@ -1216,8 +1217,8 @@ export function videoBuild(
       build.bed = {
         key,
         stems: stems.right,
-        mix: build.mix,
-        bed: loadMusicBed(track, stems.right, build.mix),
+        mix,
+        bed: loadMusicBed(track, stems.right, mix),
       };
       // The build of a video that the page left (a click on another video) mixes nothing more:
       // its drawings go, and its mixes would delay the build of the new video.
@@ -1283,7 +1284,7 @@ export function videoBuild(
       current?.respeed(value);
     },
     tune: (value, place) => {
-      tuning = value;
+      tuning = { pauses: value.pauses, mix: value.mix };
       const build = current;
       if (stopped || !build) return;
       build.place = place;

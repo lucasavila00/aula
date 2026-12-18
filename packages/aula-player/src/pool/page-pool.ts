@@ -21,7 +21,6 @@ import {
   type PinnedFile,
   once,
   type RunStorageCapability,
-  TAGGER_FILES,
 } from "aula-engine";
 import {
   type ClockCapability,
@@ -31,7 +30,6 @@ import {
   PACKAGED_FILES,
   SAMPLER,
 } from "aula-engine/capability";
-import { MUSIC_LIBRARY } from "aula-music";
 import { browserSize, phononWorkers, type Pool } from "aula-project";
 // The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
 import phononOneThread from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
@@ -44,7 +42,7 @@ import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
 import { browserPool } from "./pool-browser.ts";
-import { hostedFileName, hostedSha256, packagedName, type SharedFile, wasmName } from "./voice-files.ts";
+import { hostedSha256, packagedName, type SharedFile, wasmName } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
 export type PagePoolCapabilities = Capabilities<
@@ -153,38 +151,11 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
         // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
         [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => capabilities.http(url)),
         [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => capabilities.http(url)),
-        // The stems of the music library: the build asks for those of a bed. A stem that does not
-        // download is shared as its message, and the build shows it as an error of the music.
-        ...Object.fromEntries(
-          Object.values(MUSIC_LIBRARY.tracks).flatMap((track) =>
-            track.instruments.flatMap((instrument) =>
-              instrument.takes.map((file) => [
-                hostedFileName(file),
-                async (): Promise<SharedFile> => {
-                  const got = await hostedShare(capabilities, file, () => undefined);
-                  return got._tag === "Right" ? got.right : { failed: got.left };
-                },
-              ]),
-            ),
-          ),
-        ),
-        // The weights and the labels of each tagger: a worker asks for them when its engine first
-        // needs the tags of its language.
-        ...Object.fromEntries(
-          Object.values(TAGGER_FILES).flatMap((files) =>
-            [files.weights, files.labels].map((file) => [
-              hostedFileName(file),
-              async () => {
-                const got = await hostedShare(capabilities, file, () => undefined);
-                if (got._tag === "Left") throw new Error(got.left);
-                return got.right;
-              },
-            ]),
-          ),
-        ),
       },
-      // aula-voice's weight file of each language, and the files of each voice that is not
-      // aula-voice (with the progress of the load of its voice): their pins are in the catalog.
+      // The hosted files whose pins are in the catalog: aula-voice's weight file of each language,
+      // the files of each voice that is not aula-voice (with the progress of the load of its
+      // voice), the tagger files and the stems of the music library. A stem that does not download
+      // is shared as its message, and the build shows it as an error of the music.
       unlisted: (name) => {
         const sha256 = hostedSha256(name);
         if (sha256 == null) return undefined;
@@ -200,10 +171,23 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
             .filter((voice) => voice.provider !== "aula")
             .flatMap((voice) => voice.files)
             .find((one) => one.sha256 === sha256);
-          if (file == null) throw new Error(`the catalog has no hosted file ${sha256}`);
-          const got = await voiceFile(capabilities, file);
-          if (got._tag === "Left") throw new Error(got.left);
-          return got.right;
+          if (file != null) {
+            const got = await voiceFile(capabilities, file);
+            if (got._tag === "Left") throw new Error(got.left);
+            return got.right;
+          }
+          const tagger = catalog.taggers.flatMap((row) => row.files).find((one) => one.sha256 === sha256);
+          if (tagger != null) {
+            const got = await hostedShare(capabilities, tagger, () => undefined);
+            if (got._tag === "Left") throw new Error(got.left);
+            return got.right;
+          }
+          const stem = catalog.tracks
+            .flatMap((track) => track.instruments.flatMap((instrument) => instrument.takes))
+            .find((one) => one.sha256 === sha256);
+          if (stem == null) throw new Error(`the catalog has no hosted file ${sha256}`);
+          const got = await hostedShare(capabilities, stem, () => undefined);
+          return (got._tag === "Right" ? got.right : { failed: got.left }) satisfies SharedFile;
         };
       },
       crashed: (crash) => {

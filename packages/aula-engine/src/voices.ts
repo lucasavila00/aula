@@ -12,10 +12,6 @@ import type { LanguageInfo, NarrationCatalog, Voice } from "./generated/interfac
 import { runEngine } from "./run-engine.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
-/** The narrator of `m.theme`: the voice of a run that gives none, when no part of the theme
- * gives a narrator. */
-export const DEFAULT_VOICE = "aula/aula";
-
 /** The catalog of the engine of the run: read one time. */
 export function getCatalogMemoized(capabilities: Capabilities<RunStorageCapability>): Promise<NarrationCatalog> {
   return once(capabilities, "catalog", () => Promise.resolve(runEngine().site.catalog()));

@@ -12,7 +12,6 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
 
 import type { BuildState, Place, VoiceCapability } from "aula-site";
@@ -28,6 +27,19 @@ import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
+async function catalogOfTest() {
+  await using run = await videoRun(await nodeEngine());
+  return runEngine().site.catalog();
+}
+
+const catalog = await catalogOfTest();
+
+/** The row of `track` in the catalog. */
+function trackOf(track: string) {
+  const found = catalog.tracks.find((one) => one.id === track);
+  if (found == null) throw new Error(`the catalog has no track ${track}`);
+  return found;
+}
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
@@ -813,7 +825,7 @@ describe("the app's build", () => {
   test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {
     await using run = await videoRun(await nodeEngine());
     const stems = Promise.withResolvers<Either<string, Int16Array[]>>();
-    const rate = MUSIC_LIBRARY.sampleRate;
+    const rate = catalog.sampleRate;
     const progress: { report?: ((done: number) => void) | null | undefined } = {};
     const { built, watch, state, events, history } = setup({
       music: {
@@ -827,7 +839,7 @@ describe("the app's build", () => {
     });
     watch("demo");
     await Promise.all([built.idle(), settle()]);
-    const total = MUSIC_LIBRARY.tracks["major-125"].instruments.length;
+    const total = trackOf("major-125").instruments.length;
     const before = state("demo");
     expect(before.building).toBe(false);
     expect(before.stems).toEqual({ done: 0, total });
@@ -841,7 +853,7 @@ describe("the app's build", () => {
     // mixes of the other chapters.
     const loop = Int16Array.from({ length: 1000 }, (_, i) => ((i * 37) % 2000) - 1000);
     history.length = 0;
-    stems.resolve({ _tag: "Right", right: MUSIC_LIBRARY.tracks["major-125"].instruments.map(() => loop) });
+    stems.resolve({ _tag: "Right", right: trackOf("major-125").instruments.map(() => loop) });
     await settle();
     await built.idle();
     await settle();
@@ -870,9 +882,9 @@ describe("the app's build", () => {
     const { built, watch, state, events, drained } = setup({
       music: {
         seed: "my-video",
-        stems: Promise.resolve({ _tag: "Right", right: MUSIC_LIBRARY.tracks["major-125"].instruments.map(() => loop) }),
+        stems: Promise.resolve({ _tag: "Right", right: trackOf("major-125").instruments.map(() => loop) }),
       },
-      rate: MUSIC_LIBRARY.sampleRate,
+      rate: catalog.sampleRate,
     });
     watch("demo");
     await drained();
@@ -883,7 +895,7 @@ describe("the app's build", () => {
     const states: BuildState[] = [];
     built.build.watch("demo", { changed: (changed) => states.push(changed) });
     await drained();
-    const total = MUSIC_LIBRARY.tracks["major-125"].instruments.length;
+    const total = trackOf("major-125").instruments.length;
     const loading = states.filter((changed) => changed.stems != null);
     expect(loading.length).toBeGreaterThan(0);
     expect(loading.map((changed) => changed.stems?.total)).toEqual(loading.map(() => total));

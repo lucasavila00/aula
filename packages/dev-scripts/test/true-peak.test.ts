@@ -16,6 +16,7 @@ import { renderChapter, TRACKS, videoRun } from "@beff/aula";
 import {
   Lazy,
   narrationScript,
+  runEngine,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -24,7 +25,7 @@ import {
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
-import { loadMusicBed, pickBed, MUSIC_MIX, musicStems } from "aula-music";
+import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/node";
 import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
@@ -49,6 +50,7 @@ test(
   { timeout: 1_800_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
+    const MIX = runEngine().site.catalog().mix;
     await using lazies = Lazy.scope();
     await using runStorage = memoryStorage();
     const project = await loadVideo(
@@ -74,8 +76,8 @@ test(
       chapters.push({ timeline: drawn.value.timeline, speeches });
     }
     for (const track of TRACKS) {
-      const files = pickBed(track, project.music.seed);
-      const bed = loadMusicBed(track, await musicStems(voiceBag(runStorage), files), MUSIC_MIX);
+      const files = pickBed(track, project.music.seed).files;
+      const bed = loadMusicBed(track, await musicStems(voiceBag(runStorage), files), MIX);
       const { samples, sampleRate } = exportAudio(bed, chapters);
       const peak = truePeak(samples);
       console.log(
