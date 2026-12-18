@@ -1,5 +1,9 @@
 //! Plain geometry: 2-D points and their arithmetic.
 
+use std::f64::consts::{PI, TAU};
+
+use crate::mobject::Mob;
+
 /// A point or vector in frame units.
 pub type P = [f64; 2];
 
@@ -344,6 +348,114 @@ pub fn binary_search(
         }
     }
     Some(mh)
+}
+
+/// The centre, radius, start angle and signed angle of an arc, from its points (Manim
+/// `ArcBrace`'s circle through the points at 0, 1/3 and 2/3 of the arc).
+#[derive(Clone, Copy, Debug)]
+pub struct ArcGeometry {
+    /// Centre of the circle.
+    pub center: P,
+    /// Radius of the circle.
+    pub radius: f64,
+    /// Angle of the first point about the centre.
+    pub start_angle: f64,
+    /// Signed angle that the arc turns by.
+    pub angle: f64,
+}
+
+/// The circle through the points of `arc` at proportions 0, 1/3 and 2/3, as `ArcBrace` finds it.
+pub fn arc_geometry(arc: &Mob) -> ArcGeometry {
+    let sq = |q: P| q[0] * q[0] + q[1] * q[1];
+    let [a, b, c] = [0.0, 1.0 / 3.0, 2.0 / 3.0].map(|t| arc.point_from_proportion(t));
+    let d = 2.0 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
+    let center: P = [
+        (sq(a) * (b[1] - c[1]) + sq(b) * (c[1] - a[1]) + sq(c) * (a[1] - b[1])) / d,
+        (sq(a) * (c[0] - b[0]) + sq(b) * (a[0] - c[0]) + sq(c) * (b[0] - a[0])) / d,
+    ];
+    let at = |q: P| (q[1] - center[1]).atan2(q[0] - center[0]);
+    let mut angle = 0.0;
+    let mut prev = at(a);
+    for i in 1..=64 {
+        let next = at(arc.point_from_proportion(i as f64 / 64.0));
+        let mut step = next - prev;
+        while step > PI {
+            step -= TAU;
+        }
+        while step < -PI {
+            step += TAU;
+        }
+        angle += step;
+        prev = next;
+    }
+    ArcGeometry { center, radius: kahan_norm(a.sub(center)), start_angle: at(a), angle }
+}
+
+/// The point of `m` at `angle` around its circle (Manim `Circle.point_at_angle`): the point
+/// at that proportion of the arc length, wrapped to 0..1.
+pub fn point_at_angle(m: &Mob, angle: f64) -> P {
+    let p = angle / TAU;
+    m.point_from_proportion(p - p.floor())
+}
+
+/// The turn of `v` by `angle` (Manim's `rotate_vector`).
+fn rotate(v: P, angle: f64) -> P {
+    let c = angle.cos();
+    let s = angle.sin();
+    [c * v[0] - s * v[1], s * v[0] + c * v[1]]
+}
+
+/// The vertices of a regular `n`-gon and its start angle (Manim's `regular_vertices`).
+fn regular_vertices(n: usize, radius: f64, start: Option<f64>) -> (Vec<P>, f64) {
+    let start = start.unwrap_or(if n.is_multiple_of(2) { 0.0 } else { TAU / 4.0 });
+    let first = rotate([radius, 0.0], start);
+    let vertices = (0..n).map(|k| rotate(first, k as f64 * TAU / n as f64)).collect();
+    (vertices, start)
+}
+
+/// The greatest common divisor of two positive integers.
+fn gcd(a: usize, b: usize) -> usize {
+    if b == 0 { a } else { gcd(b, a % b) }
+}
+
+/// The vertex groups of the regular star polygon {num_vertices/density} (Manim
+/// `RegularPolygram`).
+pub fn regular_groups(
+    num_vertices: usize,
+    density: usize,
+    radius: f64,
+    start_angle: Option<f64>,
+) -> Vec<Vec<P>> {
+    let gons = gcd(num_vertices, density);
+    if gons == 0 {
+        return vec![];
+    }
+    let n = num_vertices / gons;
+    if n == 0 {
+        return vec![];
+    }
+    let d = density / gons;
+    let make_group = |start: Option<f64>| -> (Vec<P>, f64) {
+        let (vs, s) = regular_vertices(n, radius, start);
+        let mut out = Vec::new();
+        let mut i = 0usize;
+        loop {
+            out.push(vs.get(i).copied().unwrap_or([0.0, 0.0]));
+            i = (i + d) % n;
+            if i == 0 {
+                break;
+            }
+        }
+        (out, s)
+    };
+    let (first, s0) = make_group(start_angle);
+    let mut groups = vec![first];
+    for i in 1..gons {
+        let start = s0 + ((i as f64 / gons as f64) * TAU) / n as f64;
+        let (group, _) = make_group(Some(start));
+        groups.push(group);
+    }
+    groups
 }
 
 #[cfg(test)]
