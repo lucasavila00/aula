@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
 import type { LazyVideo, NarrationLanguage } from "@beff/aula";
-import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
+import type { AssetsCapability, Either, PinnedFile, RunStorageCapability, TexCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Narrators, PhononCapability, NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
@@ -134,7 +134,8 @@ net.setDefaultAutoSelectFamily(false);
 const getPooledNarratorsMemoized = (): Narrators =>
   once(capabilities, "pooledNarrators", () => pooledNarrators(capabilities, cache, join(cache, "cues")));
 
-const capabilities = Capabilities.create<
+/** The capabilities of the CLI: the effects of its commands and of its worker pool. */
+type CliCapability =
   | AssetsCapability
   | ClockCapability
   | EnvCapability
@@ -149,20 +150,31 @@ const capabilities = Capabilities.create<
   | SpawnCapability
   | TexCapability
   | ThreadCapability
-  | WatchCapability
->({
+  | WatchCapability;
+
+/** The hosted files of the asset cache, with `capabilities`. */
+function hosted(file: PinnedFile): Promise<Either<string, Uint8Array>> {
+  return hostedBytes(capabilities, cache, file);
+}
+
+/** Imports a module of the user's root, with the module hooks of `capabilities`. */
+function loadUser(url: string): Promise<unknown> {
+  return importUserModule(capabilities, url);
+}
+
+const capabilities = Capabilities.create<CliCapability>({
   runStorage,
   log: output.log,
   fs: nodeFs,
   // aula's own files: its packages, and the hosted files (the taggers') in the asset cache.
   assets: {
     ...packagedFiles((url) => nodeFs.readFile(url)),
-    hosted: (file) => hostedBytes(capabilities, cache, file),
+    hosted,
   },
   http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
   phonon: requirePhonon,
   tex: { sync: requireTex },
-  loadUserModule: (url): Promise<unknown> => importUserModule(capabilities, url),
+  loadUserModule: loadUser,
   clock: {
     now: () => performance.now(),
     wall: () => Date.now(),

@@ -22,7 +22,7 @@ export class AulaError extends Error {
     diagnostic: Diagnostic,
     call?: Error | null | undefined,
     at?: { readonly file: string; readonly line: number; readonly col: number } | null | undefined,
-    cause?: unknown | null | undefined,
+    cause?: Error | null | undefined,
   ) {
     super(diagnostic.message, cause == null ? undefined : { cause });
     this.name = "AulaError";
@@ -38,7 +38,7 @@ export class AulaError extends Error {
 export function aulaError(
   message: string,
   hint?: string | null | undefined,
-  cause?: unknown | null | undefined,
+  cause?: Error | null | undefined,
 ): AulaError {
   return new AulaError(
     {
@@ -56,7 +56,7 @@ export function aulaError(
 }
 
 /** Throws a AulaError with `message` and an optional hint: the fix. */
-export function fault(message: string, hint?: string | null | undefined, cause?: unknown | null | undefined): never {
+export function fault(message: string, hint?: string | null | undefined, cause?: Error | null | undefined): never {
   throw aulaError(message, hint, cause);
 }
 

@@ -10,12 +10,7 @@
 // tells the person.
 
 import type { Capabilities } from "@beff/diy";
-import {
-  type AssetsCapability,
-  type Diagnostic,
-  getEngineMemoized,
-  type RunStorageCapability,
-} from "aula-engine";
+import { type AssetsCapability, type Diagnostic, getEngineMemoized, type RunStorageCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { apply, type Outcome, shown, type SpawnCapability } from "./effects.ts";

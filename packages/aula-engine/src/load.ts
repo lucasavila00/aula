@@ -64,12 +64,19 @@ export interface EngineClient {
   memoryBytes(): number;
 }
 
-/** The capabilities that load the engine: its files, and, at Node entries, the synchronous file
- * operations of `capabilities.fs` for its `files` import (#1755). A bag with no `fs` (a browser,
- * a test that reads no file) gets the browser's `files` import, whose calls return errors. */
-type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability> & {
+/** The capabilities that load the engine: its files, and, when its bag has them, the synchronous
+ * file operations of `capabilities.fs` for its `files` import (#1755). A bag with no `fs` (a
+ * browser, a test that reads no file) gets the browser's `files` import, whose calls return errors. */
+type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
+
+/** Whether a capability bag has a file system: `fs` (a `FsCapability` or `EngineFsCapability`,
+ * #1755) is not in every bag (a browser or a test that reads no file has none). */
+// diy-ignore-next-line -- checks the optional fs capability outside the declared union
+function hasEngineFs(capabilities: EngineCapabilities): capabilities is EngineCapabilities & {
   readonly fs?: EngineFs | null | undefined;
-};
+} {
+  return "fs" in capabilities;
+}
 
 /** The compiled core modules of the engine, by the `href` of each file (`getEngineModulesMemoized`). A
  * `WebAssembly.Module` can be posted to a thread: a worker gets them from its parent, and does not
@@ -99,9 +106,10 @@ function jspiShim(): Disposable | undefined | null {
  * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
 export async function engineClient(
   modules: EngineModules,
-  files: EngineFileHost | EngineFs = browserFiles,
+  files?: EngineFileHost | EngineFs | null | undefined,
 ): Promise<EngineClient> {
-  const fileHost: EngineFileHost = typeof files === "object" && "read" in files ? files : nodeFiles(files);
+  const source = files ?? browserFiles;
+  const fileHost: EngineFileHost = typeof source === "object" && "read" in source ? source : nodeFiles(source);
   const memories = new Set<CoreMemory>();
   const coreModule = (name: string): CoreModule => {
     const module = modules[CORE[name]?.href ?? name];
@@ -166,8 +174,9 @@ export function getEngineModulesMemoized(capabilities: EngineCapabilities): Prom
 /** The engine of the run: made one time, on the first call. */
 export function getEngineMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "engine", async () => {
-    const fs = capabilities.fs;
-    return engineClient(await getEngineModulesMemoized(capabilities), fs == null ? browserFiles : nodeFiles(fs));
+    const modules = await getEngineModulesMemoized(capabilities);
+    const fs = hasEngineFs(capabilities) ? capabilities.fs : undefined;
+    return engineClient(modules, fs == null ? browserFiles : nodeFiles(fs));
   });
 }
 

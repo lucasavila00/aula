@@ -51,7 +51,7 @@ const readOnly = Capabilities.create<AssetsCapability | FsCapability | RunStorag
 
 /** The engine's plan of `aula install`, with the skills after the packages. */
 async function plan(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   folder: string,
   version: string,
 ): Promise<InstallStep[]> {
@@ -61,7 +61,7 @@ async function plan(
 
 /** The package manager of the first run step of `folder`. */
 async function packageManager(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   folder: string,
 ): Promise<string> {
   const engine = await getEngineMemoized(capabilities);

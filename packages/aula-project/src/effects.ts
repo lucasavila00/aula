@@ -43,8 +43,7 @@ export interface Outcome {
 
 /** The printer: what `apply` would do with `step`, and the error of a step that cannot be done. */
 export function shown(step: InstallStep): Outcome {
-  if (step.tag === "apply")
-    return { lines: step.val.effects.map((effect) => `would ${effect.text}`), failed: [] };
+  if (step.tag === "apply") return { lines: step.val.effects.map((effect) => `would ${effect.text}`), failed: [] };
   if (step.tag === "refuse") return { lines: [], failed: [step.val] };
   return { lines: [`would ${step.val.does}, after the steps above`], failed: [] };
 }

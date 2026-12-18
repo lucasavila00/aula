@@ -4,7 +4,7 @@
 // request to the npm registry stays here, because the network is a capability of the entry.
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, type EngineFs, getEngineMemoized, type RunStorageCapability } from "aula-engine";
+import { type AssetsCapability, getEngineMemoized, type RunStorageCapability } from "aula-engine";
 
 import { Parsers } from "./parsers.ts";
 
@@ -14,10 +14,9 @@ export const LATEST_URL = "https://registry.npmjs.org/@beff/aula-cli/latest";
 /** The part of `fetch` that the request uses: `signal` ends it. */
 export type FetchLatest = (url: string, init: { signal: AbortSignal }) => Promise<Response>;
 
-/** What the update check uses: the cache file (`fs`), the engine (`assets`, `runStorage`). */
-type UpdateCapabilities = Capabilities<AssetsCapability | RunStorageCapability> & {
-  readonly fs?: EngineFs | null | undefined;
-};
+/** What the update check uses: the engine (`assets`, `runStorage`), whose file import reads and
+ * writes the cache file with the `fs` of the bag when it has one. */
+type UpdateCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
 /** The latest version of the CLI on npm, or nothing: the registry is another server, so a request
  * that fails or is ended by `signal`, a status that is not 200 and an answer of another shape

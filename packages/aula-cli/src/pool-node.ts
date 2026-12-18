@@ -81,10 +81,14 @@ export function getPoolMemoized(capabilities: PoolCapabilities): Pool {
   });
 }
 
+/** What starting a thread uses: aula's files (the engine of each worker), the values of the run,
+ * the log and the threads. */
+type ThreadCapabilities = Capabilities<AssetsCapability | LogCapability | RunStorageCapability | ThreadCapability>;
+
 /** The thread of the pool with the compiled core modules of `capabilities`: `null` and a
  * `spawn-error` for the pool when the engine cannot load. */
 async function startThread(
-  capabilities: PoolCapabilities,
+  capabilities: ThreadCapabilities,
   listener: WorkerListener,
 ): Promise<Worker | null | undefined> {
   let engine: EngineModules;
