@@ -62,13 +62,13 @@ impl FrontEnd {
     }
 
     /// The characters a second of this front end's aula-voice estimate, when it has a measure of
-    /// its own: Portuguese (`PT_CHARS_PER_SECOND`) and Spanish (`ES_CHARS_PER_SECOND`), each
-    /// measured on the paragraphs of its fixture. None keeps the estimate's own rate
-    /// (`narration::estimate`): British.
+    /// its own: Portuguese (`narration::PT_CHARS_PER_SECOND`) and Spanish
+    /// (`narration::ES_CHARS_PER_SECOND`), each measured on the paragraphs of its fixture. None
+    /// keeps the estimate's own rate (`narration::estimate`): British.
     pub(crate) fn chars_per_second(self) -> Option<f64> {
         match self {
-            FrontEnd::Portuguese => Some(PT_CHARS_PER_SECOND),
-            FrontEnd::Spanish => Some(ES_CHARS_PER_SECOND),
+            FrontEnd::Portuguese => Some(narration::PT_CHARS_PER_SECOND),
+            FrontEnd::Spanish => Some(narration::ES_CHARS_PER_SECOND),
             _ => None,
         }
     }
@@ -552,18 +552,6 @@ pub(crate) fn paragraph_frames(n: Narration, t: ChapterText) -> Vec<u32> {
         .collect()
 }
 
-/// Characters a second of the pt-BR aula-voice on the paragraphs of `fixtures/language-pt-br/`
-/// (#1429): 637 characters over 40.58 s of sound (46.68 s measured, less 4 s of pauses between
-/// sentences and 2.1 s of margins), measured with the pinned narrator's clock on those
-/// paragraphs, with no pause between sentences and no margins (the same measure as the English
-/// rate, `packages/dev-scripts/test/estimate-rate.test.ts`).
-const PT_CHARS_PER_SECOND: f64 = 15.7;
-
-/// Characters a second of the Spanish aula-voice on the paragraphs of `fixtures/language-es/`
-/// (#1418): 670 characters over 42.89 s of sound (48.99 s measured, less 4 s of pauses between
-/// sentences and 2.1 s of margins), measured the same way as `PT_CHARS_PER_SECOND`.
-const ES_CHARS_PER_SECOND: f64 = 15.6;
-
 pub(crate) fn estimate_narration(cues: Vec<ScriptCue>, front_end: FrontEnd) -> Narration {
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
     let estimated = match front_end.chars_per_second() {
@@ -1045,7 +1033,7 @@ mod tests {
 
     #[test]
     fn each_front_end_answers_its_own_rows() {
-        use super::{ES_CHARS_PER_SECOND, PT_CHARS_PER_SECOND};
+        use aula_script::narration::{ES_CHARS_PER_SECOND, PT_CHARS_PER_SECOND};
         // Each narration language has its front end, and English is British.
         assert!(matches!(
             FrontEnd::of(aula_site::catalog::NarrationLanguage::PtBr),

@@ -20,7 +20,7 @@ The files of `reference/` give the full format: [Chapters](reference/chapters.md
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`. Do not use the core `paragraph()` of `@beff/aula`: it has no notes of the method.
 - **The rules of the method**: `method()` of `@beff/aula-method`, the theme of the method, given by the root's `theme.ts` (`export default method()`, named by its `aula.json`): it gives the style values of the method and its `ruleSet`. With no rules in the theme (a root theme of `export default {}`) it reports none of the [check] rules of RULES.md. The agent does not change `method({ rules: { ... } })` to pass a step: only the person, or the project skill, changes the configuration of the rules. A root can also give `"warningsAreErrors": true` in its `aula.json`: `aula check` then reports each warning as an error, so the exit "the count line has no warnings" is enforced locally and in CI. The agent does not change that field to pass a step either.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an agent adds functions. When a later fix uses an earlier finding, find the item by its quoted text, not by its old line.
-- **Clock**: the word times. `check`, `timeline` and `preview` time the moves on the narrator's clock, with no audio. `aula web` and `aula export` narrate. The narrator (aula-voice) gives the same times on both.
+- **Clock**: the word times. `check`, `timeline` and `preview` time the moves on the predicted clock, with no audio. `aula web` and `aula export` narrate. Refer to [Arguments](reference/cli.md#arguments).
 
 ## The assets
 
