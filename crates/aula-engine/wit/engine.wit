@@ -36,10 +36,11 @@ interface types {
   /// in misaki's inline form `[word](/phonemes/)`.
   /// `plain` is the text that a voice that reads text speaks for each word of `spoken` (#934):
   /// the words of its `say`, else the written word. `readers` is, for each word of
-  /// `spoken`, the providers that have a reading for it (`pronounce` or the project lexicon).
-  record say { place: location, text: string, spoken: string, plain: list<string>, readers: list<providers> }
-  /// The providers of voices (#1071): `aula` reads phonemes, `phonon` reads text.
-  flags providers { aula, phonon }
+  /// `spoken`, the readers that have a reading for it (`pronounce` or the project lexicon).
+  record say { place: location, text: string, spoken: string, plain: list<string>, readers: list<readers> }
+  /// The readers of a word (#1071): `phonemes` for a voice that reads phonemes, `text` for a
+  /// voice that reads text.
+  flags readers { phonemes, text }
   /// A narration language (the registry of crates/aula-site): `en` (British and American
   /// English), `pt-br` (Brazilian Portuguese) and `es` (Spanish). Every call that reads a `say`
   /// or a cue takes it.
@@ -72,8 +73,8 @@ interface types {
     heading-spoken: string,
     /// The text that a voice that reads text speaks for each word of `heading-spoken`.
     heading-plain: list<string>,
-    /// The providers that have a reading for each word of `heading-spoken`.
-    heading-readers: list<providers>,
+    /// The readers that have a reading for each word of `heading-spoken`.
+    heading-readers: list<readers>,
     metaphor: string,
     paragraphs: list<paragraph-text>,
   }
@@ -124,7 +125,7 @@ interface files {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, providers, narration-language};
+  use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, readers, narration-language};
 
   /// A box (a rectangle) in scene units: its lower-left and upper-right corners.
   record rect { low: point, high: point }
@@ -1367,9 +1368,10 @@ interface engine {
   /// The timeline of a video: the rate of its samples, its end and its chapters.
   record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter> }
 
-  /// The reading of one word (#1132). `say`: the words that every provider of voices says.
-  /// `phonemes`: the phonemes of Kokoro's token table that the voices of `aula` say (Phonon
-  /// reads only text). A provider says its phonemes, else the `say`, else the word as written.
+  /// The reading of one word (#1132). `say`: the words that every voice says.
+  /// `phonemes`: the phonemes of Kokoro's token table for a voice that reads phonemes; a voice
+  /// that reads text says only the `say`. A voice says its phonemes, else the `say`, else the
+  /// word as written.
   record word-reading { say: option<string>, phonemes: option<string> }
   /// One part of a `say` text: plain text (no reading), or one written word and its reading
   /// (`pronounce`).
@@ -1572,12 +1574,12 @@ interface engine {
   /// from the last sound of each sentence to the first sound of the next.
   ///
   /// A voice that reads text (not phonemes, #934) speaks `plain`: for word i, the words of its
-  /// `phonon` reading, else the written word, after the rules of aula's lexicon (a unit, a
+  /// `say` reading, else the written word, after the rules of aula's lexicon (a unit, a
   /// symbol, a file name). `sentences` is the first word of each sentence of the cue: such a
-  /// voice speaks each sentence in its own call. `readers` is, for word i, the providers that
-  /// have a reading for it (`pronounce` or the project lexicon): `aula check` names a word with
-  /// no reading for the provider of the voice of the run.
-  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, readers: list<providers>, sentences: list<u32>, sentence-pause: f64 }
+  /// voice speaks each sentence in its own call. `readers` is, for word i, the readers that
+  /// have a reading for it (`pronounce` or the project lexicon): `aula check` names each
+  /// reader that has no reading for a word.
+  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, readers: list<readers>, sentences: list<u32>, sentence-pause: f64 }
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project
@@ -1791,11 +1793,11 @@ interface engine {
 
   /// One note of a check: a word of the narration whose reading is not clear. `ambiguous`: the
   /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: no
-  /// dictionary has it, so eSpeak NG guesses it. `provider`: it has a reading for one provider of
-  /// voices, but none for the other (`reading` names it). `missing-data`: the language has no
-  /// data for the word notes, so `word` is the language and `reading` names what is missing.
-  enum note-kind { ambiguous, unknown, provider, missing-data }
-  /// `reading` is the reading now (words, phonemes, the provider with no reading, or the missing
+  /// dictionary has it, so eSpeak NG guesses it. `reader`: it has a reading for one reader, but
+  /// none for the other (`reading` names the reader). `missing-data`: the language has no data
+  /// for the word notes, so `word` is the language and `reading` names what is missing.
+  enum note-kind { ambiguous, unknown, reader, missing-data }
+  /// `reading` is the reading now (words, phonemes, the reader with no reading, or the missing
   /// data); `uses` the number of times the narration has the word (for `missing-data`, its cues);
   /// `place` the first use (`file:line`), none for the title.
   record word-note { word: string, kind: note-kind, reading: string, uses: u32, place: option<string> }
@@ -2507,14 +2509,14 @@ interface site {
   /// The registry of the narration languages and of the voices (crates/aula-site), the tagger
   /// files and the music library (the tracks and their files, and the mix), and the numbers that
   /// the TypeScript side shares with the engine: the samples a second of each voice and of the
-  /// mix, the frames a second of a chapter, and the most words of one sentence of a voice that
-  /// reads text. The site bundle has it for the page.
+  /// mix, the frames a second of a chapter, and the most words of one sentence. The site
+  /// bundle has it for the page.
   record narration-catalog {
     languages: list<language-info>,
     voices: list<voice>,
     sample-rate: u32,
     fps: u32,
-    chunk-words: u32,
+    sentence-words: u32,
     default-voice: string,
     taggers: list<language-files>,
     tracks: list<music-track>,

@@ -231,7 +231,7 @@ test("pronounce takes one written word and its reading: a say, phonemes or both"
     [{ say: "sine", phonemes: "sˈIn" }, "its phonemes are not an object of providers, { aula: string }"],
     [{ words: "sine" }, '"words" is not a key of a reading (say or phonemes)'],
     [{ say: 4 }, "its say is not a string"],
-    [{ phonemes: { phonon: "sˈIn" } }, "phonon reads text, not phonemes: its voices say the say of the reading"],
+    [{ phonemes: { phonon: "sˈIn" } }, '"phonon" is not a provider of voices that reads phonemes (aula)'],
     [{}, "it has no say and no phonemes"],
     ["sine", "it is not an object"],
     [null, "it is not an object"],

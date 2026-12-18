@@ -398,7 +398,7 @@ impl Guest for Component {
             voices: catalog::voices().iter().map(voice).collect(),
             sample_rate: catalog::SAMPLE_RATE,
             fps: catalog::FPS,
-            chunk_words: catalog::CHUNK_WORDS as u32,
+            sentence_words: catalog::SENTENCE_WORDS as u32,
             default_voice: catalog::default_voice().to_string(),
             taggers: aula_site::taggers::taggers()
                 .into_iter()

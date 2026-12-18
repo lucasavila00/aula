@@ -1,7 +1,7 @@
 //! The words that a narrator says for the written words of a cue (#1541): one step, for each
 //! language, that writes numbers, amounts, units, dates, times, powers, symbols and file names as
 //! words. Every narrator speaks its output: aula-voice phonemizes it (misaki or eSpeak NG), and a
-//! voice that reads text (Phonon) gets it as its text. No digit gets past it, so misaki and eSpeak
+//! voice that reads text gets it as its text. No digit gets past it, so misaki and eSpeak
 //! NG read no number, and two voices say the same words for the same cue.
 //!
 //! [`spoken`] takes the written words of a cue and gives, for each one, the words that are said

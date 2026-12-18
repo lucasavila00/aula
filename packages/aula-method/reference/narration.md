@@ -18,7 +18,7 @@ A voice id is `<provider>/<voice>`.
 - A voice of another language than the root is the error `voice-language`.
 - A Phonon 40M voice adds the notice `VOICE_NOTICE` (non-commercial) to every frame and to the MP4 metadata. No theme part and no `--notice` removes it.
 - Phonon reads text, not phonemes. It gets the `say` of each reading, else the written word.
-- A sentence for a Phonon voice has at most 22 spoken words. A longer one is the error `sentence-too-long`.
+- A sentence has at most 22 spoken words for every voice. A longer one is the error `sentence-too-long`.
 - Phonon gives no word times. aula-voice speaks the same cue, and a time warp maps its word starts to the Phonon sound.
 
 ## Languages
@@ -136,7 +136,7 @@ Compare the `phonemes` with the reading that you want. Change the lexicon or `pr
 
 - **Unknown:** eSpeak NG guesses it (`Kolmogorov`, `Lottie`).
 - **Ambiguous:** aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
-- **No reading for phonon:** a reading has `phonemes` but no `say`.
+- **No `say`:** a reading has `phonemes` but no `say`.
 - **Missing data:** pt-BR and es have no dictionary, so they give one note for the language.
 
 To remove a note, give the word its reading in the video lexicon or with `pronounce`.

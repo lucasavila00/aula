@@ -4,8 +4,8 @@
 import type { LexiconEntry, WordReading } from "./generated/interfaces/aula-engine-engine.js";
 
 /** The phonemes of a word for each provider of voices that reads phonemes: today only `aula`,
- * with the symbols of Kokoro's token table (misaki's symbols, as `aula tokens` shows them). The
- * voices of Phonon read only text: they say the `say`. */
+ * with the symbols of Kokoro's token table (misaki's symbols, as `aula tokens` shows them). A
+ * voice that reads text says only the `say`. */
 export interface ProviderPhonemes {
   readonly aula: string;
 }
@@ -25,9 +25,6 @@ export type Lexicon = Readonly<Record<string, Reading>>;
 
 /** The providers of voices that read phonemes: the keys of `phonemes`. */
 const PHONEME_READERS: readonly string[] = ["aula"];
-
-/** The providers of voices that read only text: they say the `say`. */
-const TEXT_READERS: readonly string[] = ["phonon"];
 
 /** The form of a reading, for the hints. */
 export const READING_FORM = '{ say: "words" }, { phonemes: { aula: "fˈQnimz" } } or both';
@@ -52,9 +49,6 @@ export function readingProblem(reading: unknown): string | undefined | null {
   if ("phonemes" in reading) {
     if (!isObject(phonemes)) return "its phonemes are not an object of providers, { aula: string }";
     for (const [provider, value] of Object.entries(phonemes)) {
-      if (TEXT_READERS.includes(provider)) {
-        return `${provider} reads text, not phonemes: its voices say the say of the reading`;
-      }
       if (!PHONEME_READERS.includes(provider)) {
         return `${JSON.stringify(provider)} is not a provider of voices that reads phonemes (aula)`;
       }

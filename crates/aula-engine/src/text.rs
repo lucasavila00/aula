@@ -256,7 +256,7 @@ fn tokens_over_limit(spoken: &str, front_end: FrontEnd) -> Option<usize> {
 }
 
 /// The error of each sentence of a narration text that is longer than
-/// [`crate::sentences::CHUNK_WORDS`] (#934): a voice that reads text speaks one sentence in each
+/// [`crate::sentences::SENTENCE_WORDS`] (#934): a voice that reads text speaks one sentence in each
 /// call, and aula never cuts inside a sentence. `written` is the text as written and `plain` the
 /// text of each of its words for such a voice; `place` is where the sentence is (its say).
 fn sentence_limits<'a>(
@@ -266,7 +266,7 @@ fn sentence_limits<'a>(
     front_end: FrontEnd,
 ) -> Vec<aula_diagnostic::Diagnostic> {
     let words = aula_stage::words(written);
-    let limit = crate::sentences::CHUNK_WORDS;
+    let limit = crate::sentences::SENTENCE_WORDS;
     let long = front_end.too_long(&words, plain);
     long.into_iter()
         .map(|crate::sentences::LongSentence { start, count, multi }| {
@@ -418,7 +418,7 @@ pub(crate) fn narration_script(
     let t = texts(t);
     // The text for a voice that reads text, in the order of the cues: the title, then the
     // heading and the paragraphs of each chapter.
-    // The providers with a reading for each word, in the same order.
+    // The readers with a reading for each word, in the same order.
     let mut plain = vec![vec![(title.plain.clone(), title.readers.clone())]];
     for c in &t {
         let mut cues = vec![(c.heading_plain.clone(), c.heading_readers.clone())];
@@ -454,7 +454,7 @@ pub(crate) fn narration_script(
                     place: line.place,
                     pause: line.pause,
                     plain,
-                    readers: readers.iter().map(crate::convert::providers).collect(),
+                    readers: readers.iter().map(crate::convert::readers_wit).collect(),
                     sentences: line.sentences.iter().map(|&i| i as u32).collect(),
                     sentence_pause: line.sentence_pause,
                 })

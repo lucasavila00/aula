@@ -1,10 +1,10 @@
-//! The length of a sentence for a voice that reads text (#934, ADR 03): it speaks one sentence for
-//! each call (`aula_script::sentences`). aula never cuts inside a sentence: a sentence of more
-//! than [`CHUNK_WORDS`] words is the error `sentence-too-long`, so `aula check` finds it with no
+//! The length of a sentence for every voice (#934, ADR 03): it speaks one sentence for each call
+//! (`aula_script::sentences`). aula never cuts inside a sentence: a sentence of more than
+//! [`SENTENCE_WORDS`] words is the error `sentence-too-long`, so `aula check` finds it with no
 //! voice.
 
 /// The most words of one sentence (owned by `aula-site`'s catalog, which the site bundle carries).
-pub(crate) const CHUNK_WORDS: usize = aula_site::catalog::CHUNK_WORDS;
+pub(crate) const SENTENCE_WORDS: usize = aula_site::catalog::SENTENCE_WORDS;
 
 /// The number of words of `plain` (the text of one word for a text voice): a number is its
 /// words ("250,000" is "two hundred and fifty thousand", 5).
@@ -49,7 +49,7 @@ fn word_count_espeak(
         .sum()
 }
 
-/// A sentence that is longer than [`CHUNK_WORDS`]: its first word, its number of spoken words,
+/// A sentence that is longer than [`SENTENCE_WORDS`]: its first word, its number of spoken words,
 /// and the index and the count of each of its written words that counts as more than one word.
 #[derive(Debug, PartialEq)]
 pub(crate) struct LongSentence {
@@ -58,7 +58,7 @@ pub(crate) struct LongSentence {
     pub(crate) multi: Vec<(usize, usize)>,
 }
 
-/// Each sentence of `words` that is longer than [`CHUNK_WORDS`], with `count` the number of
+/// Each sentence of `words` that is longer than [`SENTENCE_WORDS`], with `count` the number of
 /// spoken words of the written word at an index.
 fn long_sentences(
     words: &[&str],
@@ -71,7 +71,7 @@ fn long_sentences(
         let end = starts.get(k + 1).copied().unwrap_or(words.len()).min(plain_len);
         let counts: Vec<(usize, usize)> = (start.min(end)..end).map(|i| (i, count(i))).collect();
         let total: usize = counts.iter().map(|&(_, c)| c).sum();
-        if total > CHUNK_WORDS {
+        if total > SENTENCE_WORDS {
             let multi = counts.into_iter().filter(|&(_, c)| c > 1).collect();
             out.push(LongSentence { start, count: total, multi });
         }
@@ -79,7 +79,7 @@ fn long_sentences(
     out
 }
 
-/// Each sentence that is longer than [`CHUNK_WORDS`] ([`LongSentence`]). `words` are the written
+/// Each sentence that is longer than [`SENTENCE_WORDS`] ([`LongSentence`]). `words` are the written
 /// words of the cue and `plain` the text of each for a text voice.
 pub(crate) fn too_long(words: &[&str], plain: &[String]) -> Vec<LongSentence> {
     long_sentences(words, plain.len(), |i| word_count(&plain[i]))
