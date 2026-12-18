@@ -42,7 +42,7 @@ import { method } from "@beff/aula-method";
 
 export default method({
   rules: {
-    "fast-chapter": ["warn", { maxWordsAMinute: 165 }],
+    "slow-move": ["warn", { factor: 4 }],
     "layout-overlap": "error",
     "music-same-bed": "off",
   },

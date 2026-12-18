@@ -25,13 +25,13 @@ A voice id is `<provider>/<voice>`.
 
 The required `language` of the root's `aula.json` sets the language of every video: `"en"`, `"pt-BR"` or `"es"`. It picks the aula-voice weight file, the G2P and the text of the web app.
 
-| Language | G2P | Pace limit (`fast-chapter`) | `long-paragraph` | Estimate (chars/s) |
-| --- | --- | --- | --- | --- |
-| en | misaki (British) | 185 words/min | 45 words | 19.5 |
-| pt-BR | eSpeak NG `pt-br` | 165 | 40 | 15.7 |
-| es | eSpeak NG `es-419` | 165 | 40 | 15.6 |
+| Language | G2P | Estimate (chars/s) |
+| --- | --- | --- |
+| en | misaki (British) | 19.5 |
+| pt-BR | eSpeak NG `pt-br` | 15.7 |
+| es | eSpeak NG `es-419` | 15.6 |
 
-The root's `theme.ts` sets the limits in `method({ rules })`. A number counts as its spoken words.
+A number counts as its spoken words.
 
 pt-BR has a part-of-speech tagger: spaCy's [`pt_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/pt_core_news_sm-3.8.0), CC BY-SA 4.0. The engine loads it when it first needs pt-BR tags, in Node and in the browser workers. The asset host serves its weights with their license files. No package has them. A failed download stops the work.
 

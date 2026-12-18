@@ -2,8 +2,8 @@ import { AulaVideo, m, say } from "@beff/aula";
 import { theme } from "example-kit";
 
 // Um vídeo de exemplo em português brasileiro (#1429): a raiz própria deste exemplo declara
-// `"language": "pt-BR"` no seu `aula.json`, e narra com a voz aula-voice de pt-BR. O tema da
-// raiz (`theme.ts`) dá os limites do método para o português; o tema do vídeo é o do kit, com
+// `"language": "pt-BR"` no seu `aula.json`, e narra com a voz aula-voice de pt-BR. A língua da
+// raiz dá os limites do método para o português; o tema do vídeo é o do kit, com
 // a leitura de uma palavra técnica em inglês no léxico do projeto.
 export default AulaVideo({
   id: "language-pt-br",

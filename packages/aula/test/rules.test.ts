@@ -14,20 +14,21 @@ import {
   say,
   seriesFindings,
   show,
+  type NarrationLanguage,
   type Rule,
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
-import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import { nodeEngine } from "../src/node.ts";
 
 const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
 
 /** A video of one chapter: one paragraph, one say and one move that fades a label in, with the
- * rules `ruleSet`. */
-async function video(ruleSet: readonly Rule[]): Promise<ResolvedVideo> {
+ * rules `ruleSet`, in the root language `language`. */
+async function video(ruleSet: readonly Rule[], lang?: NarrationLanguage | null | undefined): Promise<ResolvedVideo> {
   const chapter = AulaChapter({
     id: "rules",
     heading: say`Rules`,
@@ -50,6 +51,7 @@ async function video(ruleSet: readonly Rule[]): Promise<ResolvedVideo> {
       theme: { ruleSet },
       chapters: [lazy(chapter)],
     }),
+    { ...EN, language: lang ?? "en" },
   );
 }
 
@@ -163,5 +165,24 @@ test("the series hook gets the videos of the folder", async () => {
     { id: "a", place, music: undefined },
     { id: "b", place, music: { seed: "b", bed: "x" } },
   ];
-  expect(seriesFindings([counted], videos).map((d) => d.message)).toEqual(["a b"]);
+  expect(seriesFindings([counted], videos, "en").map((d) => d.message)).toEqual(["a b"]);
+});
+
+test("the options of a rule come from its language defaults, then its defaults", async () => {
+  await using run = await videoRun(await nodeEngine());
+  const language: Rule<{ words: number }> = {
+    id: "language-options",
+    options: { words: 45 },
+    languages: { "pt-br": { words: 40 }, es: { words: 40 } },
+    create: ({ words }) => ({
+      chapter: (_, report) => report({ message: String(words) }),
+    }),
+  };
+  const messageIn = async (lang: NarrationLanguage) =>
+    checkChapter(await video([language], lang), 1, {})
+      .diagnostics.filter((d) => d.code === "language-options")
+      .map((d) => d.message);
+  expect(await messageIn("en")).toEqual(["45"]);
+  expect(await messageIn("pt-br")).toEqual(["40"]);
+  expect(await messageIn("es")).toEqual(["40"]);
 });
