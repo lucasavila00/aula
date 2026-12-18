@@ -125,15 +125,10 @@ export class BulletedListMobject extends MathTexMobject {
 /** Manim's `BulletedList(...items, { buff, dotScaleFactor, dotBuff })`. */
 export function BulletedList(...args: (string | BulletedListOptions)[]): BulletedListMobject {
   const [items, o = {}] = split<string, BulletedListOptions>(args);
-  const {
-    buff: buffValue = MED_LARGE_BUFF,
-    dotScaleFactor: dotScaleFactorValue = 2,
-    dotBuff: dotBuffValue = SMALL_BUFF,
-    ...tex
-  } = o ?? {};
-  const buff = buffValue ?? MED_LARGE_BUFF;
-  const dotScaleFactor = dotScaleFactorValue ?? 2;
-  const dotBuff = dotBuffValue ?? SMALL_BUFF;
+  const { buff: givenBuff, dotScaleFactor: givenDotScaleFactor, dotBuff: givenDotBuff, ...tex } = o ?? {};
+  const buff = givenBuff ?? MED_LARGE_BUFF;
+  const dotScaleFactor = givenDotScaleFactor ?? 2;
+  const dotBuff = givenDotBuff ?? SMALL_BUFF;
   const list = Tex(...items, tex);
   for (const part of list.submobjects) {
     const first = part.submobjects[0] ?? part;
@@ -158,14 +153,14 @@ export interface TitleOptions extends TexOptions {
 export function Title(...args: (string | TitleOptions)[]): TitleMobject {
   const [parts, o = {}] = split<string, TitleOptions>(args);
   const {
-    includeUnderline: includeUnderlineValue = true,
-    matchUnderlineWidthToText: matchUnderlineWidthToTextValue = false,
-    underlineBuff: underlineBuffValue = MED_SMALL_BUFF,
+    includeUnderline: givenIncludeUnderline,
+    matchUnderlineWidthToText: givenMatchUnderlineWidthToText,
+    underlineBuff: givenUnderlineBuff,
     ...tex
   } = o ?? {};
-  const includeUnderline = includeUnderlineValue ?? true;
-  const matchUnderlineWidthToText = matchUnderlineWidthToTextValue ?? false;
-  const underlineBuff = underlineBuffValue ?? MED_SMALL_BUFF;
+  const includeUnderline = givenIncludeUnderline ?? true;
+  const matchUnderlineWidthToText = givenMatchUnderlineWidthToText ?? false;
+  const underlineBuff = givenUnderlineBuff ?? MED_SMALL_BUFF;
   const title = Tex(...parts, tex).toEdge(UP);
   if (includeUnderline) {
     const underline = Line(LEFT, RIGHT).nextTo(title, DOWN, { buff: underlineBuff });
@@ -211,14 +206,14 @@ export interface SingleStringMathTexOptions {
 /** One LaTeX string in math mode as one part (Manim `SingleStringMathTex`). */
 export function SingleStringMathTex(texString: string, opts: SingleStringMathTexOptions = {}): MathTexMobject {
   const {
-    strokeWidth: strokeWidthValue = 0,
+    strokeWidth: givenStrokeWidth,
     height,
-    organizeLeftToRight: organizeLeftToRightValue = false,
+    organizeLeftToRight: givenOrganizeLeftToRight,
     fontSize,
     color,
   } = opts;
-  const strokeWidth = strokeWidthValue ?? 0;
-  const organizeLeftToRight = organizeLeftToRightValue ?? false;
+  const strokeWidth = givenStrokeWidth ?? 0;
+  const organizeLeftToRight = givenOrganizeLeftToRight ?? false;
   const f = MathTex(`{{${texString}}}`, {
     ...(fontSize == null ? {} : { fontSize }),
     ...(color == null ? {} : { color }),
