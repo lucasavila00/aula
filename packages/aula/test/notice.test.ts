@@ -79,7 +79,11 @@ const codes = (project: ResolvedVideo, index: number): (string | null | undefine
  * its theme sees it. */
 function stages<T>(project: ResolvedVideo, index: number, read: (stage: Stage) => T): T[] {
   const seen: T[] = [];
-  const probe: Rule = { options: {}, create: () => ({ play: (stage) => seen.push(read(stage)) }) };
+  const probe: Rule = {
+    summary: "A stage is read.",
+    options: {},
+    create: () => ({ play: (stage) => seen.push(read(stage)) }),
+  };
   checkChapter({ ...project, theme: { ...project.theme, rules: { probe } } }, index, {});
   return seen;
 }

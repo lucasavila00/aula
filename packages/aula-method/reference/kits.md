@@ -59,6 +59,39 @@ export default m.mergeTheme(method, {
 });
 ```
 
+The rules of the method, their default severity, their options and their values for each language where they differ from the default:
+
+<!-- rules:start -->
+| Rule | Default severity | Options | en / pt-BR / es-419 | What it finds |
+| --- | --- | --- | --- | --- |
+| `shared-object-play` | `warn` | — | — | Two animations of one play change the same object. |
+| `layout-brief` | `warn` | `seenOpacity = 0.2` | — | A text leaves in the move that shows it. |
+| `layout-tiny` | `warn` | `minFontSize = 28`, `seenOpacity = 0.2` | — | A text is smaller than the minimum font size. |
+| `layout-glyph` | `error` | `seenOpacity = 0.2` | — | A character that no font of the video has. |
+| `layout-frame` | `warn` | `seenOpacity = 0.2` | — | Content is outside the safe area, or chrome is outside the frame. |
+| `notice-overlap` | `warn` | `seenOpacity = 0.2` | — | Content is in the reserved notice band or nearer to it than the camera margin. |
+| `caption-overlap` | `warn` | `seenOpacity = 0.2` | — | A text is in the bottom quarter of the frame, under the captions and the controls of a player. |
+| `picture-too-large` | `warn` | `maxSide = 8192` | — | A picture shows more pixels for a side in the 720p export than the limit. |
+| `layout-arrow` | `warn` | `margin = 0.02`, `seenOpacity = 0.2` | — | An arrow shaft crosses a text. |
+| `layout-overlap` | `warn` | `gap = 0.06`, `seenOpacity = 0.2` | — | Two texts are nearer than the gap. |
+| `layout-shape` | `warn` | `seenOpacity = 0.2` | — | A text crosses the edge of a shape. |
+| `layout-contrast` | `warn` | `minContrast = 4.5`, `seenOpacity = 0.2` | — | A text has a contrast below the minimum on its backdrop. |
+| `embed-no-sentence` | `warn` | — | — | An embed is under a say that does not end a sentence. |
+| `paragraph-no-move` | `warn` | — | — | A paragraph has no move and no embed. |
+| `held-picture-says` | `warn` | `maxBareSays = 1` | — | More than the maximum spoken lines in a row have no new picture. |
+| `method-no-mechanism` | `warn` | — | — | A paragraph of the method has an empty mechanism. |
+| `method-missing-source` | `warn` | — | — | A source of a paragraph of the method is a path that is not a file. |
+| `no-metaphor` | `warn` | — | — | A chapter names no recurring picture. |
+| `sparse-pictures` | `warn` | `maxSaysPerPicture = 2` | — | A chapter has more spoken lines per picture change than the maximum. |
+| `slow-move` | `warn` | `factor = 3` | — | A move that runs its factor times its length in Manim or more. |
+| `narration-waits` | `warn` | `seconds = 1` | — | The narration waits the given seconds or more for a move. |
+| `long-paragraph` | `warn` | `maxWords = 45` | `pt-BR`: `maxWords = 40`; `es-419`: `maxWords = 40` | A paragraph that the narrator counted speaks more than the maximum words with no pause. |
+| `held-picture-speech` | `warn` | `seconds = 14` | — | One picture holds over two or more spoken lines for more than the given seconds of speech. |
+| `fast-chapter` | `warn` | `maxWordsAMinute = 185` | `pt-BR`: `maxWordsAMinute = 165`; `es-419`: `maxWordsAMinute = 165` | A chapter speaks more words a minute than the maximum over its length on the narrator's clock. |
+| `music-same-seed` | `warn` | — | — | Two videos of the series have the same music seed. |
+| `music-same-bed` | `warn` | — | — | Two videos of the series with different seeds get the same music bed. |
+<!-- rules:end -->
+
 ### Check the sources
 
 A chapter of the method writes ``paragraph`mechanism`({ sources })`` in place of `paragraph()`. A source with no space and no `://`, and with a `/` or a `.`, is a path from the root. `aula check` warns when the path is not a file (`method-missing-source`). The web app does not check paths.

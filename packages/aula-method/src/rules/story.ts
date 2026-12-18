@@ -9,6 +9,7 @@ const hasPicture = (p: ParagraphFacts, say: number): boolean =>
 
 /** `no-metaphor`: the chapter names no recurring picture. */
 export const noMetaphor: Rule<NoOptions> = {
+  summary: "A chapter names no recurring picture.",
   options: {},
   create: () => ({
     chapter(chapter, report) {
@@ -20,6 +21,7 @@ export const noMetaphor: Rule<NoOptions> = {
 
 /** `paragraph-no-move`: a paragraph with no move and no embed shows nothing new. */
 export const paragraphNoMove: Rule<NoOptions> = {
+  summary: "A paragraph has no move and no embed.",
   options: {},
   create: () => ({
     paragraph(p, _, report) {
@@ -31,6 +33,7 @@ export const paragraphNoMove: Rule<NoOptions> = {
 
 /** `held-picture-says`: more than `maxBareSays` spoken lines in a row with no new picture. */
 export const heldPictureSays: Rule<{ maxBareSays: number }> = {
+  summary: "More than the maximum spoken lines in a row have no new picture.",
   options: { maxBareSays: 1 },
   create: ({ maxBareSays }) => ({
     paragraph(p, _, report) {
@@ -55,6 +58,7 @@ export const heldPictureSays: Rule<{ maxBareSays: number }> = {
 /** `sparse-pictures`: a chapter with more than `maxSaysPerPicture` spoken lines for each picture
  * change. */
 export const sparsePictures: Rule<{ maxSaysPerPicture: number }> = {
+  summary: "A chapter has more spoken lines per picture change than the maximum.",
   options: { maxSaysPerPicture: 2 },
   create: ({ maxSaysPerPicture }) => ({
     chapter(chapter, report) {
@@ -74,6 +78,7 @@ export const sparsePictures: Rule<{ maxSaysPerPicture: number }> = {
 /** `embed-no-sentence`: an embed under a say that does not end a sentence: the narration stops
  * in the middle of it. */
 export const embedNoSentence: Rule<NoOptions> = {
+  summary: "An embed is under a say that does not end a sentence.",
   options: {},
   create: () => ({
     paragraph(p, _, report) {

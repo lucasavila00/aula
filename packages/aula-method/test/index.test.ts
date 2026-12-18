@@ -115,6 +115,7 @@ test("a paragraph with a mechanism passes", async () => {
 test("a kit adds its own rule beside the rules of the method", async () => {
   await using run = await videoRun(await nodeEngine());
   const nameTheUnit: Rule = {
+    summary: "A move note names the unit.",
     options: {},
     create: () => ({
       paragraph(p, _, report) {

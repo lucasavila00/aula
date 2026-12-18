@@ -193,6 +193,7 @@ test("the field of aula.json applies to every video of a library (#1652)", async
 
 // A rule of the theme that warns once per chapter, in the order pass.
 const rule: Rule = {
+  summary: "A chapter reports one warning.",
   options: {},
   create: () => ({
     chapter: (_chapter, report) => report({ message: "one warning from a rule" }),

@@ -46,6 +46,7 @@ const HINTS: Readonly<Record<string, string>> = {
 /** `layout-brief`: a text that leaves in the move that shows it is never on screen at the end
  * of a move, so the viewer cannot read it. */
 export const layoutBrief: Rule<{ seenOpacity: number }> = {
+  summary: "A text leaves in the move that shows it.",
   options: { seenOpacity: 0.2 },
   create({ seenOpacity }) {
     const report = once();
@@ -70,6 +71,7 @@ export const layoutBrief: Rule<{ seenOpacity: number }> = {
 
 /** `layout-tiny`: a text smaller than `minFontSize` is not readable in the export. */
 export const layoutTiny: Rule<{ minFontSize: number; seenOpacity: number }> = {
+  summary: "A text is smaller than the minimum font size.",
   options: { minFontSize: 28, seenOpacity: 0.2 },
   create({ minFontSize, seenOpacity }) {
     const report = once();
@@ -87,6 +89,7 @@ export const layoutTiny: Rule<{ minFontSize: number; seenOpacity: number }> = {
 
 /** `layout-glyph` (an error): a character that no font of the video has is drawn as a box. */
 export const layoutGlyph: Rule<{ seenOpacity: number }> = {
+  summary: "A character that no font of the video has.",
   severity: "error",
   options: { seenOpacity: 0.2 },
   create({ seenOpacity }) {
@@ -147,8 +150,9 @@ function placements(stage: Stage, seenOpacity: number): Placement[] {
 }
 
 /** A rule that reports the placements of `where`. */
-function placementRule(where: Placement["where"]): Rule<{ seenOpacity: number }> {
+function placementRule(where: Placement["where"], summary: string): Rule<{ seenOpacity: number }> {
   return {
+    summary,
     options: { seenOpacity: 0.2 },
     create({ seenOpacity }) {
       const report = once();
@@ -164,19 +168,29 @@ function placementRule(where: Placement["where"]): Rule<{ seenOpacity: number }>
 
 /** `layout-frame`: content out of the safe area (the frame less the margin of the camera modes,
  * and clear of the docked heading by the margin), or chrome out of the frame. */
-export const layoutFrame: Rule<{ seenOpacity: number }> = placementRule("frame");
+export const layoutFrame: Rule<{ seenOpacity: number }> = placementRule(
+  "frame",
+  "Content is outside the safe area, or chrome is outside the frame.",
+);
 
 /** `notice-overlap`: content in the reserved notice band of the video, or nearer to it than the margin of
  * the camera modes. */
-export const noticeOverlap: Rule<{ seenOpacity: number }> = placementRule("notice");
+export const noticeOverlap: Rule<{ seenOpacity: number }> = placementRule(
+  "notice",
+  "Content is in the reserved notice band or nearer to it than the camera margin.",
+);
 
 /** `caption-overlap`: a text in the bottom quarter of the frame, under the captions and the
  * controls of a player. */
-export const captionOverlap: Rule<{ seenOpacity: number }> = placementRule("caption");
+export const captionOverlap: Rule<{ seenOpacity: number }> = placementRule(
+  "caption",
+  "A text is in the bottom quarter of the frame, under the captions and the controls of a player.",
+);
 
 /** `picture-too-large`: a picture that shows more than `maxSide` pixels for a side in the 720p
  * export (with the most zoom of the camera mode): aula draws it at the limit. */
 export const pictureTooLarge: Rule<{ maxSide: number }> = {
+  summary: "A picture shows more pixels for a side in the 720p export than the limit.",
   options: { maxSide: 8192 },
   create({ maxSide }) {
     const report = once();
@@ -198,6 +212,7 @@ export const pictureTooLarge: Rule<{ maxSide: number }> = {
 
 /** `layout-arrow`: an arrow whose shaft crosses a text. */
 export const layoutArrow: Rule<{ margin: number; seenOpacity: number }> = {
+  summary: "An arrow shaft crosses a text.",
   options: { margin: 0.02, seenOpacity: 0.2 },
   create({ margin, seenOpacity }) {
     const report = once();
@@ -227,6 +242,7 @@ export const layoutArrow: Rule<{ margin: number; seenOpacity: number }> = {
 
 /** `layout-overlap`: two texts nearer than `gap` (a line of a paragraph at a time). */
 export const layoutOverlap: Rule<{ gap: number; seenOpacity: number }> = {
+  summary: "Two texts are nearer than the gap.",
   options: { gap: 0.06, seenOpacity: 0.2 },
   create({ gap, seenOpacity }) {
     const report = once();
@@ -244,6 +260,7 @@ export const layoutOverlap: Rule<{ gap: number; seenOpacity: number }> = {
 
 /** `layout-shape`: a text that crosses the edge of a shape (a text inside a box is fine). */
 export const layoutShape: Rule<{ seenOpacity: number }> = {
+  summary: "A text crosses the edge of a shape.",
   options: { seenOpacity: 0.2 },
   create({ seenOpacity }) {
     const report = once();
@@ -266,6 +283,7 @@ export const layoutShape: Rule<{ seenOpacity: number }> = {
 
 /** `layout-contrast`: a line of a text with a contrast below `minContrast` on its backdrop. */
 export const layoutContrast: Rule<{ minContrast: number; seenOpacity: number }> = {
+  summary: "A text has a contrast below the minimum on its backdrop.",
   options: { minContrast: 4.5, seenOpacity: 0.2 },
   create({ minContrast, seenOpacity }) {
     const report = once();
@@ -288,6 +306,7 @@ export const layoutContrast: Rule<{ minContrast: number; seenOpacity: number }> 
 /** `shared-object-play`: two animations of one play that change the same object: the later one
  * wins for it. */
 export const sharedObjectPlay: Rule<NoOptions> = {
+  summary: "Two animations of one play change the same object.",
   options: {},
   create: () => ({
     play(stage, report) {

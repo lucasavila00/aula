@@ -27,6 +27,7 @@ const places = (group: readonly VideoFacts[]) => ({
 
 /** `music-same-seed`: two videos of the series with the same music seed. */
 export const musicSameSeed: Rule<NoOptions> = {
+  summary: "Two videos of the series have the same music seed.",
   options: {},
   create: () => ({
     series(videos, report) {
@@ -45,6 +46,7 @@ export const musicSameSeed: Rule<NoOptions> = {
 
 /** `music-same-bed`: two videos of the series whose seeds pick the same music bed. */
 export const musicSameBed: Rule<NoOptions> = {
+  summary: "Two videos of the series with different seeds get the same music bed.",
   options: {},
   create: () => ({
     series(videos, report) {

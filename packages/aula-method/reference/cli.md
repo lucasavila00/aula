@@ -128,7 +128,7 @@ error[before-first-paragraph]: video errors, chapter 1: say: called before the f
 
 ### Finding codes
 
-A code that is not in this list comes from a kit or a rule of the theme.
+A code that is not in this list is a rule of the theme. The rules of the method are in [Editorial rules](./kits.md#editorial-rules).
 
 | Group | Codes |
 | --- | --- |
@@ -140,12 +140,5 @@ A code that is not in this list comes from a kit or a rule of the theme.
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-symbols`, `pronounce-empty`, `pronounce-error`, `lexicon-symbols`, `lexicon-no-phonemes`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `misaki-read-error` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-missing`, `track-unknown`, `voice-download`, `accent-contrast`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
-| Method: picture | `layout-frame`, `notice-overlap`, `caption-overlap`, `layout-overlap`, `layout-shape`, `layout-arrow`, `layout-tiny`, `layout-contrast`, `layout-glyph` (error), `layout-brief`, `picture-too-large`, `shared-object-play` |
-| Method: storyboard | `no-metaphor`, `paragraph-no-move`, `sparse-pictures`, `held-picture-says`, `embed-no-sentence` |
-| Method: clock | `narration-waits`, `slow-move`, `long-paragraph`, `fast-chapter`, `held-picture-speech` |
-| Method: root | `music-same-seed`, `music-same-bed` |
-| Method: paragraph notes | `method-no-mechanism`, `method-missing-source` |
-
-The method codes are warnings unless marked. They come only from the rules of the theme (`method` in the root theme).
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `unreachable`, `js-callback-threw`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

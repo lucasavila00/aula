@@ -17,6 +17,7 @@ const OTHER_SIDE = ["deposit", "slab", "liabilit", "equity", "cushion", "funding
 /** `bank-accounting-cash`: when cash leaves, a note of the same paragraph shows the equal change
  * of a liability or of equity. */
 export const accounting: Rule<NoOptions> = {
+  summary: "A paragraph says that cash leaves and no liability or equity changes.",
   options: {},
   create: () => ({
     paragraph(p, _, report) {
