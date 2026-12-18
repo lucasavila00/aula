@@ -511,7 +511,7 @@ function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[],
   const notice: ThemePart = inputs.notice == null ? {} : { picture: { notice: inputs.notice } };
   const written = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme, notice);
   checkAccent("AulaVideo", written, video.call);
-  checkNarrator("AulaVideo", written, video.call);
+  checkNarrator("AulaVideo", written.narration.narrator, video.call);
   const recommended = written.narration.narrator;
   const voice = inputs.voice(recommended, inputs.language);
   const theme = withVoiceNotice({ ...written, narration: { ...written.narration, narrator: voice } });
@@ -566,6 +566,7 @@ export function resolveVideos(root: AulaVideo | AulaSeries | AulaLibrary, inputs
   }
   const library = isAulaLibrary(root) ? root : null;
   const all = isAulaLibrary(root) ? root.series : [root];
+  if (library != null) checkNarrator("AulaLibrary", library.theme?.narration?.narrator, library.call);
   const above = library?.theme == null ? [] : [library.theme];
   const videos: LazyVideo[] = [];
   const seen = new Map<string, AulaVideo | AulaSeries>();
@@ -576,6 +577,7 @@ export function resolveVideos(root: AulaVideo | AulaSeries | AulaLibrary, inputs
   };
   const series = all.map((group): ResolvedSeries => {
     if (library != null) see(group);
+    checkNarrator("AulaSeries", group.theme?.narration?.narrator, group.call);
     const parts = group.theme == null ? above : [...above, group.theme];
     for (const video of group.videos) {
       see(video);

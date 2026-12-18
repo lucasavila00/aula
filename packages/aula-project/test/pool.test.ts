@@ -3,9 +3,12 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  browserSize,
   createPool,
   effects,
   next,
+  phononWorkers,
+  physicalCores,
   type Pool,
   PoolFailure,
   poolSize,
@@ -405,6 +408,10 @@ const at = (waiting: number, live: number, starting: number, size: number, room:
 const GB = 2 ** 30;
 const MB = 2 ** 20;
 
+/** One CPU of /proc/cpuinfo. */
+const cpu = (processor: number, chip: number, core: number): string =>
+  `processor\t: ${String(processor)}\nphysical id\t: ${String(chip)}\ncore id\t\t: ${String(core)}\n`;
+
 /** A fake timer of the wait for memory: `tick` runs the callbacks that are due, as 5 s pass. */
 function fakeTimer(): {
   after: (seconds: number, then: () => void) => Disposable;
@@ -432,6 +439,45 @@ describe("the size and the growth of a pool", () => {
     expect(poolSize(8, 2 * GB, GB / 2)).toBe(4);
     expect(poolSize(8, GB / 4, GB / 2)).toBe(1);
     expect(poolSize(1, 31 * GB, GB / 2)).toBe(1);
+  });
+
+  test("the cores of /proc/cpuinfo: one for each pair of physical id and core id", () => {
+    // 2 threads on each of 4 cores of one chip.
+    const one = [0, 1, 2, 3, 0, 1, 2, 3].map((core, i) => cpu(i, 0, core)).join("\n");
+    expect(physicalCores(one)).toBe(4);
+    // Two chips with the same core ids.
+    expect(physicalCores([cpu(0, 0, 0), cpu(1, 1, 0)].join("\n"))).toBe(2);
+    // No core ids (another system).
+    expect(physicalCores("processor\t: 0\nmodel name\t: ARM\n")).toBeUndefined();
+  });
+
+  test("the size is at most 2 workers (#1517), and otherwise one for each CPU less the page's thread, in half the memory, at least 1", () => {
+    expect(browserSize(32)).toBe(2);
+    expect(browserSize(16)).toBe(2);
+    expect(browserSize(8)).toBe(2);
+    expect(browserSize(8, 8)).toBe(2);
+    expect(browserSize(8, 2)).toBe(2);
+    expect(browserSize(4)).toBe(2);
+    expect(browserSize(3)).toBe(2);
+    expect(browserSize(2)).toBe(1);
+    expect(browserSize(1)).toBe(1);
+    expect(browserSize(undefined)).toBe(1);
+    expect(browserSize(null)).toBe(1);
+    expect(browserSize(4, 0.25)).toBe(1);
+    expect(browserSize(8, 1)).toBe(1);
+  });
+
+  test("the Phonon workers are at most 2 (#1517), otherwise cpus less 4, at least 1", () => {
+    expect(phononWorkers(1)).toBe(1);
+    expect(phononWorkers(2)).toBe(1);
+    expect(phononWorkers(3)).toBe(1);
+    expect(phononWorkers(4)).toBe(1);
+    expect(phononWorkers(5)).toBe(1);
+    expect(phononWorkers(6)).toBe(2);
+    expect(phononWorkers(7)).toBe(2);
+    expect(phononWorkers(8)).toBe(2);
+    expect(phononWorkers(16)).toBe(2);
+    expect(phononWorkers(32)).toBe(2);
   });
 
   test("a worker for each task that waits, up to the size (#1171)", () => {

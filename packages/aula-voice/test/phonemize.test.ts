@@ -66,21 +66,20 @@ test("long text splits into balanced batches at sentences", async () => {
 // browser's narrator worker both read with this same engine, so these readings are the readings
 // of both.
 const LEXICON: Record<string, string> = {
-  rustc: "ɹˈʌst sˈiː",
+  stdout: "stˈandəd ˈWt",
   kHz: "kˈɪlQhəːts",
-  onnx: "ˈɒnɪks",
-  ONNX: "ˈɒnɪks",
+  simd: "sˈɪmdiː",
+  SIMD: "sˈɪmdiː",
   JSON: "ʤˈAsᵊn",
   json: "ʤˈAsᵊn",
   WASM: "wˈɒzəm",
-  CUDA: "kˈuːdə",
-  esbuild: "ˌiːˌɛs bˈɪld",
-  Kokoro: "kˈQkəɹQ",
+  TOML: "tˈɒmᵊl",
+  println: "pɹˈɪnt lˈIn",
+  Noether: "nˈɜːtə",
   YAML: "jˈamᵊl",
   IDEs: "ˌIdˌiːˈiːz",
-  stdout: "stˈandəd ˈWt",
   NaN: "nˈan",
-  Vite: "vˈiːt",
+  Config: "kˈɒnfɪɡ",
   sinh: "ʃˈIn",
 };
 
@@ -93,7 +92,7 @@ test("each word of the lexicon gives its phonemes, and each phoneme is in Kokoro
 });
 
 test("a file name is said with dot between its parts, and a full stop does not change", async () => {
-  const cases = ["join.onnx", "size.lock", "index.ts", "package.json", "Node.js", "It ends here.", "e.g. this"];
+  const cases = ["join.wasm", "size.lock", "index.ts", "package.json", "Node.js", "It ends here.", "e.g. this"];
   const readings: Record<string, string> = {};
   for (const text of cases) readings[text] = await phonemize(text);
   expect(readings).toMatchInlineSnapshot(`
@@ -102,7 +101,7 @@ test("a file name is said with dot between its parts, and a full stop does not c
       "Node.js": "nˈQd dˈɒt ʤˌAˈɛs",
       "e.g. this": "ˌiːʤˈiː ðˈɪs",
       "index.ts": "ˈɪndɛks dˈɒt tˌiːˈɛs",
-      "join.onnx": "ʤˈYn dˈɒt ˈɒnɪks",
+      "join.wasm": "ʤˈYn dˈɒt wˈɒzəm",
       "package.json": "pˈakɪʤ dˈɒt ʤˈAsᵊn",
       "size.lock": "sˈIz dˈɒt lˈɒk",
     }
@@ -110,37 +109,37 @@ test("a file name is said with dot between its parts, and a full stop does not c
 });
 
 // misaki puts its inline form on the wrong word in some places, and then it says the word twice.
-// The lexicon keeps a word joined to another word (`x(Kokoro`, `a/Kokoro`) as misaki reads it.
+// The lexicon keeps a word joined to another word (`x(Noether`, `a/Noether`) as misaki reads it.
 test("a word of the lexicon is read once in context: marks, a possessive, a new line", async () => {
   const cases = [
-    "Kokoro's voice",
+    "Noether's voice",
     "The JSON's keys.",
     "(WASM)",
-    "“ONNX”",
-    "'CUDA'",
-    "the ONNX-based file",
+    "“WASM”",
+    "'TOML'",
+    "the WASM-based file",
     "Open package.json's keys.",
-    "One line\nKokoro on the next",
-    "A [Kokoro] note",
-    "x(Kokoro",
-    "a/Kokoro",
+    "One line\nNoether on the next",
+    "A [Noether] note",
+    "x(Noether",
+    "a/Noether",
   ];
   const readings: Record<string, string> = {};
   for (const text of cases) readings[text] = await phonemize(text);
   expect(readings).toMatchInlineSnapshot(`
     {
-      "'CUDA'": "“kˈuːdə”",
+      "'TOML'": "“tˈɒmᵊl”",
       "(WASM)": "(wˈɒzəm)",
-      "A [Kokoro] note": "ɐ (kˈQkəɹQ) nˈQt",
-      "Kokoro's voice": "kˈQkəɹQz vˈYs",
+      "A [Noether] note": "ɐ (nˈɜːtə) nˈQt",
+      "Noether's voice": "nˈɜːtəz vˈYs",
       "One line
-    Kokoro on the next": "wˈʌn lˈIn kˈQkəɹQ ˌɒn ðə nˈɛkst",
+    Noether on the next": "wˈʌn lˈIn nˈɜːtə ˌɒn ðə nˈɛkst",
       "Open package.json's keys.": "ˈQpᵊn pˈakɪʤ dˈɒt ʤˈAsᵊnz kˈiːz.",
       "The JSON's keys.": "ðə ʤˈAsᵊnz kˈiːz.",
-      "a/Kokoro": "ə slˈaʃ kəkˈɔːɹQ",
-      "the ONNX-based file": "ði ˈɒnɪksbˈAst fˈIl",
-      "x(Kokoro": "ˈɛks(kəkˈɔːɹQ",
-      "“ONNX”": "“ˈɒnɪks”",
+      "a/Noether": "ə slˈaʃ nˈQðə",
+      "the WASM-based file": "ði wˈɒzəmbˈAst fˈIl",
+      "x(Noether": "ˈɛks(nˈQðə",
+      "“WASM”": "“wˈɒzəm”",
     }
   `);
 });

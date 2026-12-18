@@ -845,4 +845,3 @@ test("the colours of the page follow the theme of the video: the accent of its m
   const next = reduce(loading, { type: "video", name: "next", theme: base }).state;
   expect(pageColors(next)).toEqual({ accent: "#8AB4F8", stage: "#0F1318" });
 });
-

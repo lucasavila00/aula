@@ -30,7 +30,7 @@ import {
   type LocalVideo,
   workspaceHost,
 } from "aula-project";
-import { type DeclaredRoot, getDeclaredRootMemoized, missingModuleError, writtenBundle } from "aula-project/node";
+import { type DeclaredRoot, getDeclaredRootMemoized, writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
@@ -186,16 +186,25 @@ async function withRoot<T>(
 ): Promise<T> {
   const declared = await getDeclaredRootMemoized(capabilities, root, root);
   if (declared == null) throw new Problems([noAulaJson(root)]);
-  if (!capabilities.fs.existsSync(declared.entry)) throw missingModuleError(root, declared, "entry");
-  if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
-  const tree = nodeTree(capabilities, root);
+  const engine = await getEngineMemoized(capabilities);
   const rel = (at: string): string => path.relative(root, at).split(path.sep).join("/");
+  const named = (at: string): string => path.relative(root, at) || at;
+  const missing = (kind: "entry" | "theme"): Problems => {
+    const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
+    const module = kind === "entry" ? declared.entry : declared.theme;
+    const shownModule = kind === "theme" && declared.themeSpecifier != null ? undefined : named(module);
+    return new Problems([engine.site.missingModule(named(declared.file), kind, written, shownModule)]);
+  };
+  if (!capabilities.fs.existsSync(declared.entry)) throw missing("entry");
+  if (!capabilities.fs.existsSync(declared.theme)) throw missing("theme");
+  const tree = nodeTree(capabilities, root);
   const modules = {
     file: "aula.json",
     entryWritten: declared.entryWritten,
     themeWritten: declared.themeWritten,
     entryPath: rel(declared.entry),
     themePath: declared.themeSpecifier ?? rel(declared.theme),
+    themeIsPackage: declared.themeSpecifier != null,
     language: declared.language,
     warningsAreErrors: declared.warningsAreErrors,
   };

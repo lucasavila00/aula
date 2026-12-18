@@ -451,7 +451,7 @@ impl Guest for Component {
     type Animation = AnimationRes;
     type Tracker = mobject::TrackerRes;
     type Chapter = chapter::ChapterRes;
-    type Lexicon = chapter::LexiconRes;
+    type ProjectLexicon = chapter::LexiconRes;
 
     // shapes, animations and constants: see mobject.rs; text rules: text.rs
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {

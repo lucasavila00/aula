@@ -18,7 +18,7 @@
 // changed; reload" for it, and no other error path runs.
 
 import { printErrors } from "@beff/client";
-import { Lazy, parseJson } from "aula-engine";
+import { Lazy, parseJson, settled } from "aula-engine";
 import type { PinnedFile } from "aula-engine";
 import type { SiteBundleJson } from "aula-site";
 
@@ -75,6 +75,8 @@ export function siteFiles(
     };
   };
   let now = downloads();
+  const read = async (path: string): Promise<Uint8Array | null | undefined> =>
+    (await now.site()).media.has(path) ? now.media(path) : null;
   return {
     bundle: async () => {
       const { json } = await now.site();
@@ -94,7 +96,7 @@ export function siteFiles(
       return { _tag: "Right", right: { ...workspace, entry: code } };
     },
     // `now` again after the wait: a change may have closed the downloads of before.
-    bytes: async (path) => ((await now.site()).media.has(path) ? now.media(path) : null),
+    bytes: (path) => settled(read(path)),
     listing: async () => {
       const { json } = await now.site();
       if (json._tag === "Left") return json;

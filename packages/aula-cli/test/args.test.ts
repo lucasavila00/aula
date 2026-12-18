@@ -23,6 +23,9 @@ import {
 const ROOT = new URL("../../../", import.meta.url);
 
 /** The names of the commands, in the order of the table. */
+/** Sorts text (and an absent name) by its characters. */
+const byText = (a: string | undefined | null, b: string | undefined | null): number =>
+  String(a).localeCompare(String(b));
 const NAMES = Object.keys(COMMANDS).filter((name): name is CommandName => Object.hasOwn(COMMANDS, name));
 
 /** Expects that the command line `argv` fails with `message`. */
@@ -181,7 +184,7 @@ describe("aula", () => {
       .split("\n")
       .filter((line) => line.startsWith("| [`"))
       .map((line) => /^\| \[`aula (\S+)/.exec(line)?.[1]);
-    expect(names.toSorted()).toEqual(NAMES.toSorted());
+    expect(names.toSorted(byText)).toEqual(NAMES.toSorted(byText));
   });
 
   test("the entry point: bare aula, --version and check --help", { timeout: 60_000 }, async () => {

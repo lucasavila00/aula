@@ -590,4 +590,3 @@ test("the Pauses and Music panels: each field has its number, its lowest value a
   expect(item("reset:pauses").textContent).toBe("Auto: the video's value (3 s · 0.5 s)");
   expect(item("reset:mix").textContent).toBe("Auto: the video's value (Level -12.6 dB)");
 });
-

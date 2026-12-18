@@ -477,7 +477,6 @@ mod tests {
         let s = annular_sector(0.0, 0.24, std::f64::consts::PI, 0.0);
         assert!((s.width() - 0.48).abs() < 1e-9);
     }
-
 }
 
 /// Manim's `regular_vertices`: `n` points on a circle of `radius` from `start_angle`.

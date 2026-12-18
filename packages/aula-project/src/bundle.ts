@@ -26,7 +26,6 @@ import {
   type Diagnostic,
   error,
   fault,
-  type NarrationCatalog,
   parseJson,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
@@ -452,7 +451,7 @@ async function packageModule(tree: Tree, folder: string, subpath: string): Promi
  * from the importer's folder up to the root, as Node finds it. A package that is a link to a
  * folder in the root has the real path of that folder (`Tree.real`); any other package keeps
  * `node_modules/<name>/<path>`. */
-async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null | undefined> {
+export async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null | undefined> {
   const { name, subpath } = packageOf(specifier);
   for (let dir = dirname(importer); ; dir = dirname(dir)) {
     const linked = dir === "" ? `node_modules/${name}` : `${dir}/node_modules/${name}`;
@@ -521,10 +520,6 @@ export async function resolvePackage(
 }
 
 /** The error of a folder with no `aula.json`. */
-/** The reason of an `aula.json` whose `language` is `given`, not a tag of `catalog`. */
-export const notALanguage = (catalog: NarrationCatalog, given: string): string =>
-  `(language) expected one of ${catalog.languages.map((row) => JSON.stringify(row.tag)).join(", ")}, received: ${JSON.stringify(given)}`;
-
 export const noAulaJson = (folder: string): Diagnostic =>
   error(`no aula.json in ${folder}`, {
     code: "no-aula-json",

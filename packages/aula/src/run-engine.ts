@@ -84,7 +84,7 @@ export async function videoRun(
 export function getLexiconMemoized(capabilities: Capabilities<RunStorageCapability>, video: LexiconOf): ProjectLexicon {
   const entries = lexiconEntries(video.theme.narration.lexicon);
   return once(capabilities, `lexicon:${video.language}:${JSON.stringify(entries)}`, () =>
-    engine().Lexicon.of(video.language, entries),
+    engine().ProjectLexicon.of(video.language, entries),
   );
 }
 
