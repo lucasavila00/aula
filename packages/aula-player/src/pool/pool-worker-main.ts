@@ -17,14 +17,13 @@
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
-import { type Diagnostic, type Either, importTex, memoryStorage } from "aula-engine";
-import type { LoadFile, WorkspaceFiles } from "aula-project";
+import { fault, importTex, memoryStorage, parseJson } from "aula-engine";
+import { PROVIDED_IMPORTS, type LoadFile, type WorkspaceFiles } from "aula-project";
 import type { VoiceLike } from "aula-site";
 import { voiceNarrator, type PhononCapability } from "aula-voice";
 
 import type { BuildStart, BuildTaskIo } from "../build/build-task.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "../build/protocol.ts";
-import type { BuiltWorkspace } from "../capabilities.ts";
 import { portNarrator } from "../narrator/port.ts";
 import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
@@ -104,15 +103,15 @@ let trees = 0;
 const files = (): WorkspaceFiles => {
   const tree = trees++;
   return {
-    bundle: async (): Promise<Either<Diagnostic[], BuiltWorkspace> | null | undefined> => {
-      const answer = await ask(tree, { kind: "bundle" });
-      if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
+    videos: async () => {
+      const answer = await ask(tree, { kind: "videos" });
+      if (answer.kind !== "videos") throw new Error(`the page answered ${answer.kind} to a question of the site list`);
       return answer.result;
     },
-    bytes: async (path) => {
-      const answer = await ask(tree, { kind: "bytes", path });
-      if (answer.kind !== "bytes")
-        throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
+    file: async (video, path) => {
+      const answer = await ask(tree, { kind: "file", video, path });
+      if (answer.kind !== "file")
+        throw new Error(`the page answered ${answer.kind} to a read of ${path} of the video ${video}`);
       return answer.bytes;
     },
   };
@@ -121,12 +120,29 @@ const files = (): WorkspaceFiles => {
 /** The ports of the build, or the slot when the build has not opened yet. */
 const whenOpened = async (): Promise<BuildStart> => openBuild ?? (await buildPorts.promise);
 
-// The files of the bundle, by their paths from the site root (`code/…`, ADR 16): the site root
-// is two folders above the build's folder, `assets/<id>/`. Each file imports the provided
-// packages of this build by a relative URL (`aula site` links them), so it shares this
-// worker's engine.
+/** Puts the module of each package that the player provides (`provided.json` of the build's
+ * folder, vite.ts) at `globalThis[Symbol.for("aula-provide:<package>")]`, one time: the module of
+ * the package in each video bundle reads it there. */
+async function putProvided(folder: string): Promise<void> {
+  const json = parseJson(await (await fetch(new URL("provided.json", folder))).text());
+  if (json._tag === "Left") throw json.left;
+  const modules: Readonly<Record<string, { file: string }>> = Object(json.right);
+  for (const [name, key] of Object.entries(PROVIDED_IMPORTS)) {
+    const file = modules[name]?.file ?? fault(`the player's provided.json has no ${name}`);
+    Reflect.set(globalThis, Symbol.for(key), await import(/* @vite-ignore */ new URL(file, folder).href));
+  }
+}
+let provided: Promise<void> | null | undefined = null;
+const provide = (folder: string): Promise<void> => (provided ??= putProvided(folder));
+
+// The files of the bundle of a video, by their URLs from the site root (`<video>/code/…`, ADR
+// 16): the site root is two folders above the build's folder, `assets/<id>/`, and the site list
+// can give a bundle at any path or origin. The code of a bundle imports each provided package
+// from a module of its own bundle, which reads the module that `provide` put on `globalThis`
+// (a worker reads no import map), so it shares this worker's engine.
 const modules: LoadFile = async (path) => {
   const build = await whenOpened();
+  await provide(build.folder);
   const root = new URL("../../", build.folder);
   const url = new URL(path, root).href;
   return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
@@ -216,8 +232,9 @@ Object.defineProperty(self, "aulaPaintTimes", { get: () => runStorage.get(PAINT_
 /** Serves the tasks of this worker. `early` are the messages that came before this module
  * loaded (pool-worker.ts kept them): they go first to the listener of the messages. It opens the
  * run of the worker one time, for the life of the worker: the job of the page's shared values
- * answers the engine's asks while the run opens, and a task waits for the run before it loads its
- * module. `ready` runs once the listeners are attached and the run is open. */
+ * answers the engine's asks while the run opens, and a task of a known module waits for the run
+ * before it loads its module (an unknown module fails at once). `ready` runs once the listeners
+ * are attached and the run is open. */
 export async function start(early: readonly MessageEvent[], ready: () => void): Promise<void> {
   /** Resolves when the run of the worker is open: a task loads its module after it. */
   const opened = Promise.withResolvers<void>();
@@ -239,8 +256,8 @@ export async function start(early: readonly MessageEvent[], ready: () => void): 
     },
     {
       load: async (module) => {
-        await opened.promise;
         if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
+        await opened.promise;
         if (module === "cue-threads") threads = true;
         return { ...(await MODULES[module]()) };
       },

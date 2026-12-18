@@ -63,14 +63,14 @@ export const narratorWorkers = (capabilities: Capabilities<ThreadCapability>): N
   phonon: phononWorkers(capabilities.thread.cores ?? 2),
 });
 
-/** The absolute URL of the hosted file `file`, from the hosted files of the site bundle. */
+/** The absolute URL of the hosted file `file`, from the hosted files of the site list. */
 async function hostedUrl(capabilities: Capabilities<FilesCapability>, file: PinnedFile): Promise<string> {
   const now = capabilities.files.files();
   if (now == null) throw new Error(`the page has no site files: no URL of the hosted file ${file.name}`);
   return now.hostedUrl(file);
 }
 
-/** The engine's catalog, from the site bundle: the languages, the voices and their files. */
+/** The engine's catalog, from the site list: the languages, the voices and their files. */
 export async function pageCatalog(capabilities: Capabilities<FilesCapability>): Promise<NarrationCatalog> {
   const now = capabilities.files.files();
   if (now == null) throw new Error("the page has no site files: no catalog of the voices");
@@ -99,7 +99,7 @@ export function getVoiceLoadsMemoized(
   });
 }
 
-/** A file of a Phonon voice or of a tagger, at its URL in the site bundle, from Cache Storage or a
+/** A file of a Phonon voice or of a tagger, at its URL in the site list, from Cache Storage or a
  * checked download: `progress` gets the bytes that arrived. */
 async function hostedShare(
   capabilities: Capabilities<

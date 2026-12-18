@@ -4,7 +4,7 @@
 // on the engine and narrates with aula-voice.
 //
 // The differences with `aula site` (ADR 04):
-// - The site bundle (`bundle-<build id>.json`) carries the diagnostics of the code when it has
+// - The site list (`site-<build id>.json`) carries the diagnostics of the code when it has
 //   some (`aula site` stops on them).
 // - The page loads the hosted files from the site's copies (`hosts: "site"` of `siteFiles`), and
 //   the server serves them from the CLI's asset cache, so the page works with no network: the

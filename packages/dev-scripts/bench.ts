@@ -20,8 +20,6 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { Capabilities } from "@beff/diy";
-
 import {
   getEngine,
   definedAt,
@@ -34,7 +32,7 @@ import {
 } from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { writtenBundle } from "aula-project/node";
-import { type FsCapability, assetCache, hostedBytes, requirePhonon } from "aula-voice/node";
+import { assetCache, hostedBytes, requirePhonon } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { packagedFiles, requireTex } from "aula-engine/node";
 import { withRoot } from "../aula-cli/src/workspace-load.ts";
@@ -212,14 +210,7 @@ async function sceneBuild(
     effects,
     files,
     workspaceHost(await plainFrames(effects)),
-    (bundle) =>
-      writtenBundle(
-        Capabilities.create<FsCapability>({ fs: effects.fs }),
-        modules,
-        bundle.files,
-        player,
-        (url) => import(url),
-      ),
+    (bundle) => writtenBundle(effects, modules, bundle.files, player, (url) => import(url)),
     esbuild,
   );
   if (loaded._tag === "Left") throw failure(loaded.left);

@@ -1,6 +1,11 @@
-// A prebuilt workspace (`aula site`, `aula web`) as the page's build worker reads it: the files of
-// the page (the bundle and the files that the engine reads), the modules of the bundle and the
-// stages of a load are I/O of the bag. The listed projects of a load are a function of the bag.
+// A prebuilt site (`aula site`, `aula web`) as the page's build worker reads it: the files of the
+// page (the site list, and the bundle of each video: its manifest, its code and the files that the
+// engine reads), the modules of the bundles and the stages of a load are I/O of the bag. The
+// listed projects of a load are a function of the bag.
+//
+// Each video plays from its bundle (`<video>/`): the engine reads its manifest (`read-bundle`),
+// which names the entry file and every file of the bundle, and refuses a bundle of another format
+// or another version of aula. The build imports the entry file of the bundle and takes its video.
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { LazyVideo } from "@beff/aula";
@@ -8,26 +13,66 @@ import {
   type AssetsCapability,
   type Diagnostic,
   type Either,
+  engineCall,
   fault,
   getEngineMemoized,
   Lazy,
   type MediaSource,
-  planned,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
 import type { Pauses } from "aula-site";
 import { plainFrames } from "aula-video";
 
-import type { WorkspaceBundle } from "./bundle.ts";
 import type { ListedWorkspace } from "./videos.ts";
 import { type LoadFile, type LocalVideo, loadBuiltVideos, loadProject, workspaceHost } from "./workspace.ts";
 
-/** One snapshot of the files of the page: its prebuilt bundle (null when the page has no files),
- * and the bytes of a file (a clip of an `embed`, a picture of `m.Image`, a font file). */
+/** A video of the site list: its id, and the URL of the folder of its bundle from the site root
+ * (`<id>/`). */
+export interface ListedBundle {
+  id: string;
+  bundle: string;
+}
+
+/** The site list as the build reads it: the version of aula of the player, and the videos of the
+ * site, in order. */
+export interface SiteBundles {
+  aula: string;
+  videos: readonly ListedBundle[];
+}
+
+/** One snapshot of the files of the page: its site list (null when the page has no files; a Left
+ * has the diagnostics of the code), and the bytes of a file of the bundle of a video, by its path
+ * from the folder of the bundle (`aula-bundle.json`, `media/a.png`). */
 export interface WorkspaceFiles {
-  bundle(): Promise<Either<Diagnostic[], Pick<WorkspaceBundle, "entry" | "includeDrafts">> | null | undefined>;
-  bytes(path: string): Promise<Uint8Array | null | undefined>;
+  videos(): Promise<Either<Diagnostic[], SiteBundles> | null | undefined>;
+  file(video: string, path: string): Promise<Uint8Array>;
+}
+
+/** The bundle of the video `id` of `site`, as the engine reads its manifest: the path of its entry
+ * file from the site root, and the bytes of a file that a scene imports (a clip of an `embed`, a
+ * picture of `m.Image`, a font file), null when the bundle has no such file. A Left is the error
+ * of a manifest that this player does not read. */
+export async function openBundle(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  files: WorkspaceFiles,
+  site: SiteBundles,
+  id: string,
+): Promise<Either<Diagnostic[], { entry: string; bytes: (path: string) => Promise<Uint8Array | null | undefined> }>> {
+  const listed = site.videos.find((one) => one.id === id);
+  if (listed == null) return { _tag: "Left", left: [] };
+  const engine = await getEngineMemoized(capabilities);
+  const manifest = new TextDecoder().decode(await files.file(id, "aula-bundle.json"));
+  const read = engineCall(capabilities, () => engine.site.readBundle(id, manifest, site.aula));
+  if (read._tag === "Left") return { _tag: "Left", left: [read.left] };
+  const inBundle = new Set(read.right.files);
+  return {
+    _tag: "Right",
+    right: {
+      entry: `${listed.bundle}${read.right.entry}`,
+      bytes: async (path) => (inBundle.has(`media/${path}`) ? files.file(id, `media/${path}`) : null),
+    },
+  };
 }
 
 /** The files of the page: each load of the projects and each thumbnail reads one snapshot. */
@@ -43,7 +88,7 @@ export type StageCapability = Capability<"stage", (stage: "engine" | "project") 
  * `m.Image`, the font files): it reads their headers at once, so the build reads the files first.
  * `read` runs `run`, reads the files that it asked for, and runs it again only while a file is
  * missing. A path that was read is not asked for again. */
-export function fileReader(files: Pick<WorkspaceFiles, "bytes">): {
+export function fileReader(files: { bytes: (path: string) => Promise<Uint8Array | null | undefined> }): {
   media: (path: string) => MediaSource | undefined | null;
   read: <T>(run: () => T) => Promise<T>;
 } {
@@ -77,53 +122,46 @@ export async function wordsReady(
   if ("async" in capabilities.tex) await capabilities.tex.async();
 }
 
-/** The listed projects of a snapshot of the page's files. A video loads its chapters when it is
- * built, one time (a keyed lazy of `lazies`, ADR 17), and it reads its clips then. */
+/** The listed projects of a snapshot of the page's files: the videos of the site list. A video
+ * loads from its bundle when it is built, one time (a keyed lazy of `lazies`, ADR 17): the build
+ * imports the entry file of the bundle, takes the video, loads its chapters and reads its clips
+ * then. */
 export async function listedWorkspace(
   capabilities: Capabilities<
     AssetsCapability | ModulesCapability | RunStorageCapability | StageCapability | TexCapability | WorkspaceCapability
   >,
   lazies: ReturnType<typeof Lazy.scope>,
 ): Promise<Either<Diagnostic[], ListedWorkspace>> {
-  const engine = await getEngineMemoized(capabilities);
   const files = capabilities.workspace.open();
-  const { media, read } = fileReader(files);
-  // The run is open and the engine loaded: its texts are ready for any Left of the bundle.
-  const prebuilt = await files.bundle();
+  // The run is open and the engine loaded: its texts are ready for any Left of the site list.
+  const site = await files.videos();
   capabilities.stage("engine");
   // No files: no videos.
-  if (prebuilt == null) {
+  if (site == null) {
     capabilities.stage("project");
     return { _tag: "Right", right: { ids: [], project: () => null } };
   }
-  if (prebuilt._tag === "Left") {
+  if (site._tag === "Left") {
     capabilities.stage("project");
-    return prebuilt;
+    return site;
   }
-  const includeDrafts = prebuilt.right.includeDrafts === true;
-  const host = workspaceHost(await plainFrames(capabilities), media);
-  const loaded = await loadBuiltVideos(capabilities, prebuilt.right, host, capabilities.modules);
-  capabilities.stage("project");
-  if (loaded._tag === "Left") return loaded;
-  const listed = planned(capabilities, () =>
-    engine.engine.runVideos(
-      {
-        command: "site",
-        entry: prebuilt.right.entry,
-        series: loaded.right.root !== "video",
-        includeDrafts,
-        one: false,
-      },
-      loaded.right.videos.map((video) => ({ id: video.id, draft: video.draft ?? false })),
-    ),
-  )
-    .filter((video) => video.skip == null)
-    .map(({ id }) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
   // The script comes first, so the first request to the narrator goes at once: `readScript` runs
   // it, reads the clips that the `embed` items asked for, and runs it again only while a clip is
   // missing. A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
   // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
-  const withReads = async (video: LazyVideo): Promise<Either<Diagnostic[], LocalVideo>> => {
+  const opened = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
+    const bundle = await openBundle(capabilities, files, site.right, id);
+    if (bundle._tag === "Left") {
+      capabilities.stage("project");
+      return bundle;
+    }
+    const { media, read } = fileReader(bundle.right);
+    const host = workspaceHost(await plainFrames(capabilities), media);
+    const loaded = await loadBuiltVideos(capabilities, bundle.right, host, capabilities.modules);
+    capabilities.stage("project");
+    if (loaded._tag === "Left") return loaded;
+    const video: LazyVideo =
+      loaded.right.videos.find((one) => one.id === id) ?? fault(`the bundle of the video ${id} does not have it`);
     const loadedProject = await loadProject(capabilities, video, host);
     if (loadedProject._tag === "Left") return loadedProject;
     const one = loadedProject.right;
@@ -144,11 +182,9 @@ export async function listedWorkspace(
         },
       },
     };
-  };
-  const opened = lazies.keyed((id: string) =>
-    withReads(listed.find((one) => one.id === id) ?? fault(`no listed video ${id}`)),
-  );
+  });
+  const ids = site.right.videos.map((one) => one.id);
   const project = (id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined =>
-    listed.some((one) => one.id === id) ? opened(id) : null;
-  return { _tag: "Right", right: { ids: listed.map((one) => one.id), project } };
+    ids.includes(id) ? opened(id) : null;
+  return { _tag: "Right", right: { ids, project } };
 }

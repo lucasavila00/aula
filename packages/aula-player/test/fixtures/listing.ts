@@ -44,7 +44,7 @@ export const library = (title: string, all: Series[], description?: string | nul
 /** The paths of the site of `listing`, as the engine's `site-paths` makes them for these plain
  * ids: the page of each view of each video, and the Markdown file of each video with an article. */
 export const sitePathsOf = (listing: Listing): SitePaths => ({
-  bundle: "bundle-test.json",
+  list: "site-test.json",
   series: [],
   videos: listing.series.flatMap((one) =>
     one.videos.map((shown) => ({
@@ -54,6 +54,7 @@ export const sitePathsOf = (listing: Listing): SitePaths => ({
         const root = view === "video" ? "../" : "../../";
         return { href: `${shown.id}/${folder}`, file: `${shown.id}/${folder}index.html`, root };
       }),
+      bundle: `${shown.id}/`,
       ...(shown.views.includes("article")
         ? { markdown: { href: `${shown.id}/index.md`, file: `${shown.id}/index.md`, root: "../" } }
         : {}),

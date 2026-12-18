@@ -26,7 +26,8 @@ import { PAGE_DATA_ID } from "aula-site";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-/** The version of `@beff/aula` from its package.json, for the web app footer. */
+/** The version of `@beff/aula` from its package.json, for the web app footer and the check of a
+ * video bundle. */
 function aulaPackageVersion(): string {
   const raw: unknown = JSON.parse(readFileSync(here("../aula/package.json"), "utf8"));
   if (typeof raw !== "object" || raw == null) throw new Error("packages/aula/package.json is not an object");
@@ -175,6 +176,30 @@ function buildFolder(): Plugin {
   };
 }
 
+/** The packages that the player provides to the code of a video bundle, by the name of their
+ * entry chunk (`assets/<id>/<name>.js`). */
+const PROVIDED_CHUNKS: Readonly<Record<string, string>> = { "@beff/aula": "aula", "@beff/aula-method": "aula-method" };
+
+/** Writes `assets/<id>/provided.json`: for each package that the player provides, the file of its
+ * entry chunk in the build's folder and the names that it exports. `aula site` writes a module of
+ * each video bundle from it, and the build worker puts each module on `globalThis` from it. */
+function providedModules(): Plugin {
+  return {
+    name: "aula-provided-modules",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const chunks = Object.values(bundle).flatMap((file) => (file.type === "chunk" && file.isEntry ? [file] : []));
+      const provided = Object.fromEntries(
+        Object.entries(PROVIDED_CHUNKS).map(([name, chunk]) => {
+          const found = chunks.find((one) => one.name === chunk) ?? this.error(`no entry chunk ${chunk}`);
+          return [name, { file: found.fileName.slice(found.fileName.lastIndexOf("/") + 1), exports: found.exports }];
+        }),
+      );
+      this.emitFile({ type: "asset", fileName: `assets/${FOLDER}/provided.json`, source: JSON.stringify(provided) });
+    },
+  };
+}
+
 /** The notices of the third-party code and data in the wasm and data files that the page copies
  * (#1603), next to `third-party-licenses.md` (the packages that the build inlines), in
  * `third-party-licenses/`: the engine component (Skia PathOps, eSpeak NG and its data, the fonts),
@@ -239,6 +264,8 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
+      // The version of aula that the page plays: it plays a video bundle of this version only.
+      "import.meta.env.AULA_VERSION": JSON.stringify(aulaPackageVersion()),
       AULA_ISOLATION_HEADERS: JSON.stringify(isolationHeaders),
     },
     plugins: [
@@ -248,6 +275,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       polyfills(),
       isolationWorker(),
       phononSimdOnly(),
+      providedModules(),
       buildFolder(),
       thirdPartyNotices(),
     ],

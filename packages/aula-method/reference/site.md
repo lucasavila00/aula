@@ -89,11 +89,32 @@ A series that wants one look for its site gives `page` in the root theme.
 - A path that is not a file gets the host's 404. There is no fallback page.
 - `--base <path>` sets the `<base>` of the page. URLs are relative, so no base is needed on most hosts.
 
+### The files of a site
+
+| Path | What it has |
+| --- | --- |
+| `assets/<build>/` | The player: the same files for each root. |
+| `site-<build>.json` | The site list: the series, their videos and the bundle folder of each video. |
+| `<video>/` | The bundle of the video, and its pages. |
+
+The bundle of a video has these files:
+
+| Path | What it has |
+| --- | --- |
+| `<video>/aula-bundle.json` | The manifest: `format`, the `aula` version, the `id`, `title`, `description`, `language`, `narrator`, `music`, `views` and `chapters` of the video, the `entry` file of its code, and each file of the bundle with its `sha256` and its `bytes`. |
+| `<video>/code/` | The code of the video, its source maps, and a module for each package that the player gives it. |
+| `<video>/media/` | The files that the code of the video imports: pictures, clips and fonts. |
+| `<video>/index.md` | The Markdown of the video, when it has the article view. |
+
+- A bundle folder has the same bytes at every URL. Its code names no path of the site: the player gives it its packages. The site list gives the URL of each bundle folder, so a bundle can be at any path or on another host. A bundle on another host needs the CORS and `Cross-Origin-Resource-Policy: cross-origin` headers.
+- The player reads only a manifest of its format and its aula version. Another format or another version is an error: make the site again with the same aula.
+- `aula web` serves the same bytes for each file of a bundle.
+
 ### Cache headers
 
 | Files | `Cache-Control` |
 | --- | --- |
-| `index.html`, `bundle-<id>.json`, `media/`, `<video>/index.md`, `llms.txt`, `isolation.js` | `no-cache` |
+| `index.html`, `site-<build>.json`, `<video>/aula-bundle.json`, `<video>/code/`, `<video>/media/`, `<video>/index.md`, `llms.txt`, `isolation.js` | `no-cache` |
 | `assets/` | a long `max-age`, with `immutable` |
 
 ### Phonon voices on a static host

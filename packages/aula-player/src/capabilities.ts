@@ -3,8 +3,8 @@
 // of the page (the worker pool, the build, the stills, the slides) is a function of the bag, and
 // tests replace only the I/O with plain fakes.
 //
-// `files` is the workspace source that the entry injects: the site bundle (`bundle-<build
-// id>.json`) and `media/` of the site root, as `aula site` writes them and `aula web` serves them
+// `files` is the site that the entry injects: the site list (`site-<build id>.json`) and the
+// bundle of each video (`<video>/`), as `aula site` writes them and `aula web` serves them
 // (src/site-bundle.ts). The browser never bundles code.
 
 import type { Capabilities, Capability } from "@beff/diy";
@@ -20,7 +20,7 @@ import type {
   SitePaths,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import type { WorkspaceBundle } from "aula-project";
+import type { SiteBundles } from "aula-project";
 import type { Speech as NarrationSpeech } from "aula-voice";
 import type { Listing } from "aula-site";
 import type { AssetStore } from "./asset-cache.ts";
@@ -29,32 +29,27 @@ import type { PageVoice } from "./narrator/serve.ts";
 import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
-/** A prebuilt workspace as the page has it: its name, the path of its entry file from the site
- * root (the build worker imports it, and the files that it imports), and whether its drafts
- * stay in the list. */
-export type BuiltWorkspace = Pick<WorkspaceBundle, "name" | "entry" | "includeDrafts">;
-
-/** The result of fetching a prebuilt workspace bundle: diagnostics on build error, or the bundle. */
-export type BundleResult = Either<Diagnostic[], BuiltWorkspace>;
-
-/** The workspace source for the app: a prebuilt `WorkspaceBundle` (`aula site` and `aula web`). */
+/** The site for the app (`aula site` and `aula web`): its list, and a prebuilt bundle for each
+ * video. */
 export interface FilesLike {
-  /** The prebuilt bundle of the workspace. */
-  bundle(): Promise<BundleResult>;
-  /** The bytes of `path` (a clip of an `embed` or a picture of `m.Image`), or null when there is
-   * no such file. A read that fails is a Left. */
-  bytes(path: string): Promise<Either<unknown, Uint8Array | null | undefined>>;
-  /** What the site lists (its title, its series and their videos), from the site bundle, so the
+  /** The videos of the site list, each with the folder of its bundle, and the version of aula of
+   * this page: the build worker reads the manifest of a bundle and plays a bundle of this version
+   * only. A Left has the diagnostics of the code. */
+  videos(): Promise<Either<Diagnostic[], SiteBundles>>;
+  /** The bytes of `path` of the bundle of the video `video` (a path from the folder of the bundle:
+   * `aula-bundle.json`, `code/…`, `media/a.mp4`). A read that fails (no such file) is a Left. */
+  file(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
+  /** What the site lists (its title, its series and their videos), from the site list, so the
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
   listing(): Promise<Either<Diagnostic[], Listing>>;
-  /** The paths of the site (`SiteBundle.paths` of aula-site): the page builds none. It rejects
+  /** The paths of the site (`SiteList.paths` of aula-site): the page builds none. It rejects
    * when the bundle has diagnostics. */
   paths(): Promise<SitePaths>;
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
    * paths. A file that the site does not list rejects with an error that names it. */
   hostedUrl(file: Pick<PinnedFile, "name" | "sha256">): Promise<string>;
-  /** The engine's catalog (`SiteBundle.catalog` of aula-site): the voices and the narration
+  /** The engine's catalog (`SiteList.catalog` of aula-site): the voices and the narration
    * languages, for the page, which has no engine on its main thread. It rejects when the bundle
    * has diagnostics. */
   catalog(): Promise<NarrationCatalog>;
@@ -158,7 +153,7 @@ interface PageLike {
   /** Loads the page again. */
   reload: () => void;
   /** Calls `crash` with each error that went up to the page (its `error` and `unhandledrejection`
-   * events): its message and its place. Calls `stale` for a stale site bundle (#1314), which the
+   * events): its message and its place. Calls `stale` for a stale site list (#1314), which the
    * page shows with the reload screen, not the error screen. */
   onError: (crash: (crash: Crash) => void, stale: () => void) => void;
   /** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded. */

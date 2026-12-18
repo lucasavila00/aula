@@ -9,7 +9,7 @@ import "virtual:polyfills";
 import "./app.css";
 
 export { createApp, type Platform } from "./services.ts";
-export type { BundleResult, FilesLike, FilesModule } from "./capabilities.ts";
+export type { FilesLike, FilesModule } from "./capabilities.ts";
 export { type Router, siteRoot } from "./route.ts";
 export { appRouter, siteRouter } from "./pages/router.tsx";
 export { createBrowserHistory } from "@tanstack/react-router";

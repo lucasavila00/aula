@@ -1,11 +1,9 @@
-import { once } from "node:events";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { createServer, type ServerResponse } from "node:http";
-import { extname, join, normalize } from "node:path";
+import { type ServerResponse } from "node:http";
 
 import { expect, type Page, test } from "@playwright/test";
 
 import { ENGLISH_WEIGHTS, SITE_WEIGHTS } from "../hosts.ts";
+import { siteServer } from "../site-server.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // The page's download of aula-voice's weight file (#1530): one try, with no retry and no fallback.
@@ -14,54 +12,15 @@ import { FIXTURES_SITE } from "../sites.ts";
 // with another SHA-256, or a connection that closes in the middle of the body. Each stops the app
 // with the error screen, which names the URL of the file, and the page keeps no copy.
 
-/** The content types of the files of the site. */
-const TYPES: Readonly<Record<string, string>> = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".json": "application/json",
-  ".wasm": "application/wasm",
-  ".svg": "image/svg+xml",
-};
-
 /** A server of the site of the fixtures on a free port, whose answer for the weight file is
  * `weights`. Its disposal closes it. */
 async function brokenSite(weights: (response: ServerResponse) => void) {
-  const server = createServer((request, response) => {
-    const path = decodeURIComponent(new URL(request.url ?? "/", "http://site").pathname);
-    if (path === `/${SITE_WEIGHTS}`) {
-      weights(response);
-      return;
-    }
-    const file = normalize(join(FIXTURES_SITE, path.endsWith("/") ? `${path}index.html` : path));
-    if (!existsSync(file) || !statSync(file).isFile()) {
-      response.writeHead(404);
-      response.end();
-      return;
-    }
-    response.writeHead(200, {
-      "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
-      "Cache-Control": "no-cache",
-      "Cross-Origin-Opener-Policy": "same-origin",
-      "Cross-Origin-Embedder-Policy": "require-corp",
-      "Cross-Origin-Resource-Policy": "same-origin",
-    });
-    response.end(readFileSync(file));
+  const site = await siteServer(FIXTURES_SITE, (path, response) => {
+    if (path !== `/${SITE_WEIGHTS}`) return false;
+    weights(response);
+    return true;
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (address == null || typeof address === "string") throw new Error("the server of the site has no port");
-  const url = `http://127.0.0.1:${String(address.port)}/`;
-  return {
-    url,
-    weights: `${url}${SITE_WEIGHTS}`,
-    [Symbol.asyncDispose]: async () => {
-      server.closeAllConnections();
-      server.close();
-      await once(server, "close");
-    },
-  };
+  return Object.assign(site, { weights: `${site.url}${SITE_WEIGHTS}` });
 }
 
 /** The headers of the weight file. */

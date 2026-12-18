@@ -6,7 +6,6 @@ import { error, getSamplerMemoized } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import type { LoadFile } from "aula-project";
 
-import type { BuiltWorkspace } from "../../src/capabilities.ts";
 import { type BuildWorkerCapabilities, type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
 import { type NarratorWorkers, portNarrator } from "../../src/narrator/port.ts";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
@@ -47,8 +46,14 @@ const ROOT_EXPORTS = {
   __aulaTheme: {},
 };
 
-/** A prebuilt workspace: its entry file, which the fake modules give. */
-const BUNDLE: BuiltWorkspace = { name: "site", entry: "code/site-abc.js" };
+/** The manifest of the bundle of the video `demo`: its entry file, which the fake modules give. */
+const MANIFEST = JSON.stringify({
+  format: 1,
+  aula: "0.34.0",
+  id: "demo",
+  entry: "code/site-abc.js",
+  files: [{ path: "code/site-abc.js", sha256: "", bytes: 0 }],
+});
 
 /** What the build of a test asked of the page: the kind of each question about its files, and each
  * stage of a load. */
@@ -64,7 +69,7 @@ const nothingAsked = (): Asked => ({ questions: [], stages: [] });
 const ONE_WORKER: NarratorWorkers = { aulaVoice: 1, phonon: 1 };
 
 /** The bag of the build of a test: the engine of the tests, a clock that stands still, the files
- * of the page (the bundle `BUNDLE`, and no other file), the modules `modules`, the narrator at
+ * of the page (the bundle of the video `demo`, `MANIFEST`, and no other file), the modules `modules`, the narrator at
  * the other end of `narrator` with `workers`, and no music. */
 function buildBag(
   modules: LoadFile,
@@ -77,13 +82,18 @@ function buildBag(
     clock: stillClock,
     workspace: {
       open: () => ({
-        bundle: () => {
-          asked.questions.push("bundle");
-          return Promise.resolve({ _tag: "Right", right: BUNDLE });
+        videos: () => {
+          asked.questions.push("videos");
+          return Promise.resolve({
+            _tag: "Right",
+            right: { aula: "0.34.0", videos: [{ id: "demo", bundle: "demo/" }] },
+          });
         },
-        bytes: () => {
-          asked.questions.push("bytes");
-          return Promise.resolve(null);
+        file: (_video, path) => {
+          asked.questions.push(path);
+          return path === "aula-bundle.json"
+            ? Promise.resolve(new TextEncoder().encode(MANIFEST))
+            : Promise.reject(new Error(`no ${path}`));
         },
       }),
     },
@@ -96,7 +106,7 @@ function buildBag(
 }
 
 describe("buildHost", () => {
-  test("the diagnostics of a site bundle that is a Left get their texts, and the build reads no file", async () => {
+  test("the diagnostics of a site list that is a Left get their texts, and the build reads no file", async () => {
     await using run = await videoRun(await nodeEngine());
     const posted: string[] = [];
     const asked = nothingAsked();

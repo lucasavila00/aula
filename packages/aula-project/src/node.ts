@@ -13,11 +13,12 @@ import {
   type AssetsCapability,
   type Host,
   type Diagnostic,
+  getEngineMemoized,
   once,
   type RunStorageCapability,
   stackFrames,
 } from "aula-engine";
-import { type BundleOutput, type ImportMap, linkBundle } from "./bundle.ts";
+import type { BundleOutput, ImportMap } from "./bundle.ts";
 import type { LoadFile } from "./workspace.ts";
 import type { FsCapability } from "aula-voice/node";
 
@@ -42,17 +43,18 @@ export type LoadModule = (url: string) => Promise<unknown>;
  * that it names, and the frames of a bundle stay plain, as in the app. `written` gets the path and
  * the source map of each file. */
 export async function writtenBundle(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   folder: string,
   files: readonly BundleOutput[],
   player: ImportMap,
   load: LoadModule,
   written?: ((at: string, map: string) => void) | null | undefined,
 ): Promise<LoadFile> {
+  const engine = await getEngineMemoized(capabilities);
   const at = (file: string): string => path.join(folder, ...file.split("/"));
   for (const file of files) {
     await capabilities.fs.mkdir(path.dirname(at(file.path)), { recursive: true });
-    const code = linkBundle(file.code, player).replace(/^\/\/# sourceMappingURL=.*$/m, "");
+    const code = engine.site.linkBundle(file.code, Object.entries(player)).replace(/^\/\/# sourceMappingURL=.*$/m, "");
     await capabilities.fs.writeFile(at(file.path), code);
     written?.(at(file.path), file.map);
   }

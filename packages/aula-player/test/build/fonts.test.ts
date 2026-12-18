@@ -103,14 +103,26 @@ const tree = declaredEntryTree(files, {
   warningsAreErrors: false,
 });
 
-/** The page's files: the prebuilt bundle of the example (as `aula web` serves it), and the bytes
- * of a file from the disk. `asked` gets the path of each file read. */
-const pageFiles = (bundle: WorkspaceBundle, asked: string[]): WorkspaceFiles => ({
-  bundle: () => Promise.resolve({ _tag: "Right", right: bundle }),
-  bytes: async (file) => {
-    asked.push(file);
-    const full = diskPath(file);
-    return isFile(full) ? new Uint8Array(await fs.readFile(full)) : null;
+/** The page's files: the site list with the one video of the example, its bundle at the site
+ * root (its manifest names the entry file of the prebuilt bundle and each input as a media file,
+ * as `aula web` serves it), and the bytes of a media file from the disk. `asked` gets the path of
+ * each media file read. */
+const pageFiles = (bundle: WorkspaceBundle, inputs: readonly string[], asked: string[]): WorkspaceFiles => ({
+  videos: () => Promise.resolve({ _tag: "Right", right: { aula: "0.34.0", videos: [{ id: NAME, bundle: "" }] } }),
+  file: async (_video, file) => {
+    if (file === "aula-bundle.json") {
+      const listed = [bundle.entry, ...inputs.map((input) => `media/${input}`)];
+      const manifest = {
+        format: 1,
+        aula: "0.34.0",
+        entry: bundle.entry,
+        files: listed.map((one) => ({ path: one, sha256: "", bytes: 0 })),
+      };
+      return new TextEncoder().encode(JSON.stringify(manifest));
+    }
+    const at = file.slice("media/".length);
+    asked.push(at);
+    return new Uint8Array(await fs.readFile(diskPath(at)));
   },
 });
 
@@ -172,7 +184,7 @@ test(
       Capabilities.create<BuildWorkerIo>({
         ...tested,
         clock: stillClock,
-        workspace: { open: () => pageFiles(bundle, asked) },
+        workspace: { open: () => pageFiles(bundle, bundled.right.inputs, asked) },
         stage: () => undefined,
         // The files of the bundle, written with the provided packages, as `aula site` writes them.
         modules: await writtenBundle(

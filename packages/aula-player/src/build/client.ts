@@ -36,7 +36,7 @@ export interface BuildPort {
 /** The build in the worker. */
 export interface BuildClient {
   build: BuildLike;
-  /** `diagnostics` with their texts (`shown`): the diagnostics of a site bundle that is a Left. */
+  /** `diagnostics` with their texts (`shown`): the diagnostics of a site list that is a Left. */
   shown(diagnostics: Diagnostic[]): Promise<ShownDiagnostic[]>;
   /** Files changed, with the player at `place` of its timeline: the build makes its chapters
    * again, from that chapter on. */
@@ -104,11 +104,11 @@ export function buildClient(
 
   const answer = async (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
     const now = snapshot(tree);
-    if (question.kind === "bundle") return { kind: "bundle", result: now ? await now.bundle() : null };
-    if (now == null) return { kind: "bytes", bytes: null };
-    const read = await now.bytes(question.path);
+    if (question.kind === "videos") return { kind: "videos", result: now ? await now.videos() : null };
+    if (now == null) throw new Error(`the page has no files: no ${question.path} of the video ${question.video}`);
+    const read = await now.file(question.video, question.path);
     if (read._tag === "Left") throw read.left;
-    return { kind: "bytes", bytes: read.right };
+    return { kind: "file", bytes: read.right };
   };
 
   /** Takes a state of the build, then gives it to the watcher. A state of a watch before the
@@ -146,7 +146,7 @@ export function buildClient(
         take(message);
         return;
       case "files":
-        // A stale site bundle (#1314) rejects here and goes up as an unhandled rejection, to the
+        // A stale site list (#1314) rejects here and goes up as an unhandled rejection, to the
         // page's one handler (services.ts), which stops the app with the reload screen: this
         // question then gets no answer, as the work has stopped.
         void answer(message.tree, message.question).then((reply) => {

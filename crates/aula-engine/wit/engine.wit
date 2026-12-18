@@ -2250,7 +2250,7 @@ interface music {
 
 /// The files of a site of `aula site` and `aula web` (crates/aula-site): every file and every path
 /// of a site, and the HTML of each page, are made here. The CLI reads the built page, writes or
-/// serves the files, and writes the paths into the site bundle; the page reads them and never
+/// serves the files, and writes the paths into the site list; the page reads them and never
 /// calls this interface.
 interface site {
   use types.{diagnostic, narration-language};
@@ -2291,13 +2291,14 @@ interface site {
   /// `encodeURIComponent` does), its path from the site root (`file`, the ids as written), and
   /// the site root from the folder of the file (`root`: `../` for each folder).
   record page-path { href: string, file: string, root: string }
-  /// The page of each view of a video, in the order of `site-video.views`, and its Markdown file.
-  record video-paths { id: string, views: list<page-path>, markdown: option<page-path> }
+  /// The page of each view of a video, in the order of `site-video.views`, the URL of the folder
+  /// of its bundle from the site root (`<id>/`, the id percent-encoded), and its Markdown file.
+  record video-paths { id: string, views: list<page-path>, bundle: string, markdown: option<page-path> }
   /// The page of a series.
   record series-paths { id: string, page: page-path }
-  /// The paths of a site: the name of its site bundle (`bundle-<build>.json`), the page of each
+  /// The paths of a site: the name of its site list (`site-<build>.json`), the page of each
   /// series and the paths of each video, and each hosted file that the page can load.
-  record paths { bundle: string, series: list<series-paths>, videos: list<video-paths>, hosted: list<hosted-file> }
+  record paths { %list: string, series: list<series-paths>, videos: list<video-paths>, hosted: list<hosted-file> }
 
   /// The paths of the site of `videos`.
   site-paths: func(videos: list<site-video>, options: site-options) -> paths;
@@ -2339,33 +2340,30 @@ interface site {
     description-present: option<bool>,
     series: list<site-listed-series>,
   }
-  /// A video in the site bundle: its id, its title, its description, its chapter count and its
+  /// A video in the site list: its id, its title, its description, its chapter count and its
   /// views.
-  record site-bundle-video {
+  record site-list-video {
     id: string,
     title: string,
     description: option<string>,
     chapters: u32,
     views: list<view-name>,
   }
-  /// A series in the site bundle.
-  record site-bundle-series {
+  /// A series in the site list.
+  record site-list-series {
     id: string,
     title: string,
     description: option<string>,
-    videos: list<site-bundle-video>,
+    videos: list<site-list-video>,
   }
-  /// The site bundle (`bundle-<build>.json`): the workspace, its listing, its code, its media
-  /// files, the paths of its site, the catalog and every path of the site, the site bundle too.
-  record site-bundle {
-    name: string,
-    include-drafts: option<bool>,
+  /// The site list (`site-<build>.json`): what the site lists, the paths of its site (the folder
+  /// of the bundle of each video among them), the catalog and every path of the site, the site
+  /// list too.
+  record site-list {
     root: site-root,
     title: string,
     description: option<string>,
-    series: list<site-bundle-series>,
-    code: string,
-    media: list<string>,
+    series: list<site-list-series>,
     paths: paths,
     catalog: narration-catalog,
     files: list<string>,
@@ -2377,8 +2375,9 @@ interface site {
   /// A video of a site with what its pages say and what it loads: its paths (as `site-paths`
   /// takes them), its title, the first paragraph of its text (the description of its pages), the
   /// label of each view (in the order of `site-video.views`, in the language of its video), the
-  /// language of its narration, the voice that its theme recommends, and the music of its bed
-  /// (none: no music).
+  /// language of its narration, the voice that its theme recommends, the music of its bed
+  /// (none: no music), the module of its `AulaVideo` call and the module of each of its chapters
+  /// (paths from the root).
   record page-video {
     video: site-video,
     title: string,
@@ -2387,9 +2386,22 @@ interface site {
     language: narration-language,
     narrator: string,
     music: option<page-music>,
+    file: string,
+    chapters: list<string>,
   }
-  /// The code of the root's bundle: the path of its entry file and of each of its files.
-  record site-code { entry: string, files: list<string> }
+  /// A file of the code of the root's bundle: its path in the bundle, the module of the root whose
+  /// `import()` it is the entry of (none: the entry file or a chunk of shared code), the files of
+  /// the bundle that it imports with an `import` statement, and the modules of the root in it.
+  record code-output { path: string, module: option<string>, imports: list<string>, inputs: list<string> }
+  /// A module of the root and the modules that it imports with `import()`.
+  record lazy-imports { module: string, imports: list<string> }
+  /// A package that the player provides, and the names that it exports.
+  record provided-package { name: string, exports: list<string> }
+  /// The code of the root's bundle: its entry file, each of its files, the `import()` of each
+  /// module, and the packages that the player provides. The bundle of a video has the entry file,
+  /// the lazy parts of the video, the files that they import, and a module of its own for each
+  /// provided package.
+  record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports>, provided: list<provided-package> }
   /// What a site is made with besides its videos and its page: its title, the language of its
   /// root and the splash strings in that language (by their keys in the UI strings, and
   /// `isolationError`), its base path (none: each page has its own), whether its root plays its
@@ -2398,9 +2410,9 @@ interface site {
   /// voice of the catalog; `aula/aula` is in every site, and its file in the language of the root
   /// is the page's weight file), and whether the page loads the hosted files from the site's
   /// copies. The taggers and the stems are in the catalog (`catalog`). `listing` is what the
-  /// site lists: its series, videos and notices. `inputs` are the inputs of the root's bundle,
-  /// from which the site takes its media files (asset files only, one time, sorted).
-  /// `diagnostics` are the diagnostics of a site that has them: the site bundle carries them.
+  /// site lists: its series, videos and notices. `aula` is the version of aula that makes the
+  /// site: each video bundle names it. `diagnostics` are the diagnostics of a site that has
+  /// them: the site list carries them.
   record site-files-options {
     title: option<string>,
     language: narration-language,
@@ -2409,25 +2421,26 @@ interface site {
     video-root: option<bool>,
     series: option<list<site-series>>,
     code: option<site-code>,
-    media: option<list<string>>,
     bundled: option<bundled-voices>,
     local-assets: bool,
-    name: option<string>,
-    include-drafts: option<bool>,
     listing: option<site-listing>,
-    inputs: option<list<string>>,
+    aula: string,
     diagnostics: option<list<diagnostic>>,
   }
   /// Where a copied file comes from: the built page, or the root (an imported file of a scene).
   enum file-root { page, root }
   /// A copy of a file of the page or of the root, at `file` there.
   record copy-file { source: file-root, file: string }
-  /// A file of the code: its path in the bundle, and the folder of the page's build from its
-  /// folder (`../…/assets/<build>/`), where it imports the packages that the page provides.
-  record code-file { path: string, assets: string }
+  /// A file of the code: its path in the bundle, and the name of each package that the player
+  /// provides with the path of its module in the same bundle, for `link-bundle`.
+  record code-file { path: string, links: list<tuple<string, string>> }
+  /// The manifest of a video bundle (`aula-bundle.json`) before the shell reads its files: the
+  /// JSON of its fields up to `files`, and the path of each file from the folder of the bundle.
+  record manifest-file { head: string, files: list<string> }
   /// A file that the shell makes from the root's bundle: a file of the code, the source map of
-  /// the file of the code at a path, or the Markdown file of a video (by its id).
-  variant bundle-file { code(code-file), source-map(string), markdown(string) }
+  /// the file of the code at a path, the Markdown file of a video (by its id), or the manifest of
+  /// a video bundle (`bundle-manifest` makes its text from the bytes of its files).
+  variant bundle-file { code(code-file), source-map(string), markdown(string), manifest(manifest-file) }
   /// Where the bytes of a file of a site come from: a page or a made text, a copy, a copy of a
   /// hosted file (read from its host through the asset cache), or a file that the shell makes.
   variant site-content { text(string), copy(copy-file), hosted(hosted-file), bundle(bundle-file) }
@@ -2436,11 +2449,29 @@ interface site {
   record site-file { path: string, content-type: string, content: site-content }
 
   /// The files of the site of `videos` with the built page `page` (its `index.html`, a template
-  /// with slots `{{aula:<name>}}`), whose files are `page-files`. The site bundle and
+  /// with slots `{{aula:<name>}}`), whose files are `page-files`. The site list and
   /// `llms.txt` are text of this call. An error when the page is not the template of this
   /// version, when a splash string is missing, when `--base` does not start and end with `/`, or
   /// when a video needs a voice that the site does not bundle.
   site-files: func(videos: list<page-video>, page: string, page-files: list<string>, options: site-files-options) -> result<list<site-file>, diagnostic>;
+  /// A file of a video bundle: its path from the folder of the bundle, and its bytes.
+  record bundle-bytes { path: string, bytes: list<u8> }
+  /// The text of `aula-bundle.json`: `head` (of `manifest-file`) and each of `files` with its
+  /// path, its SHA-256 and its size.
+  bundle-manifest: func(head: string, files: list<bundle-bytes>) -> string;
+  /// What the player reads of the manifest of a video bundle: the path of its entry file and of
+  /// each of its files, from the folder of the bundle.
+  record bundle-read { entry: string, files: list<string> }
+  /// The manifest `manifest` (the text of an `aula-bundle.json`) of the bundle of the video `id`,
+  /// as a player of the version `aula` reads it. An error (`bundle-version`) when it is not a
+  /// manifest, when its `format` is not one that this engine reads, or when another version of
+  /// aula made it.
+  read-bundle: func(id: string, manifest: string, aula: string) -> result<bundle-read, diagnostic>;
+  /// `code`, a file of the code of a bundle, with each package that the player provides linked
+  /// to its module: `player` gives the name of each package (`@beff/aula`) and the URL of its
+  /// module. The bundler writes the import of such a package as `aula-provide:<name>`. The lines
+  /// stay where they are, for the source map.
+  link-bundle: func(code: string, player: list<tuple<string, string>>) -> string;
   /// The files that an earlier `aula site` wrote in the folder `out` and their parent folders,
   /// deepest first. The folders to remove are those that hold removed files; a folder is removed
   /// only when it is empty. The folder is read through the `files` import. An error when a site

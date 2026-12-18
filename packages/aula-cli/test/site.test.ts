@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -11,7 +12,7 @@ import { afterAll, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
 import { pickBed } from "aula-music";
-import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
+import { type SiteList, type SiteListJson, type Video, uiStrings, PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import {
@@ -66,8 +67,7 @@ type SiteCapabilities =
   | LogCapability;
 
 /** The sorted keys of the bundle `right`, with `description` whether the root gives one or not. */
-const withDescription = (right: SiteBundle): string[] =>
-  [...new Set([...Object.keys(right), "description"])].toSorted();
+const withDescription = (right: SiteList): string[] => [...new Set([...Object.keys(right), "description"])].toSorted();
 
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
  * bytes are their own path (the asset cache is not used). */
@@ -80,8 +80,8 @@ function capabilities(lines: string[], errLines?: string[] | null | undefined): 
   });
 }
 
-/** The videos of a site bundle, in the order of its series. */
-const videosOf = (bundle: SiteBundle): Video[] => bundle.series.flatMap((series) => series.videos);
+/** The videos of a site list, in the order of its series. */
+const videosOf = (bundle: SiteList): Video[] => bundle.series.flatMap((series) => series.videos);
 
 /** The href of the alternate link of the page `page` in `folder`: the Markdown of its video. */
 async function alternateOf(folder: string, page: string): Promise<string> {
@@ -109,8 +109,8 @@ function copyOf(file: PinnedFile): string {
 /** `file` on its host (`hosted-files` of the engine). */
 const placeOf = (file: PinnedFile) => getEngine(tested).site.hostedFiles([file])[0];
 
-/** The bundle name in the data of a page: `bundle-<id>.json`. */
-const BUNDLE = expect.stringMatching(/^bundle-[0-9a-f]+\.json$/);
+/** The site list name in the data of a page: `site-<id>.json`. */
+const LIST = expect.stringMatching(/^site-[0-9a-f]+\.json$/);
 
 /** The files of `out` whose name ends with `.avw`. */
 async function weightFiles(out: string): Promise<string[]> {
@@ -140,31 +140,54 @@ async function write(root: string, files: Record<string, string>): Promise<void>
   }
 }
 
-/** The name of the site bundle of the site in `out`: `bundle-<id>.json`, the one such file at its
+/** The name of the site list of the site in `out`: `site-<id>.json`, the one such file at its
  * root (#1314). */
-async function bundleFile(out: string): Promise<string> {
-  const names = (await fs.readdir(out)).filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name));
+async function listFile(out: string): Promise<string> {
+  const names = (await fs.readdir(out)).filter((name) => /^site-[0-9a-f]+\.json$/.test(name));
   const [name] = names;
   if (name == null || names.length !== 1) {
-    throw new Error(`the site in ${out} has no single bundle-<id>.json: ${names.join(", ")}`);
+    throw new Error(`the site in ${out} has no single site-<id>.json: ${names.join(", ")}`);
   }
   return name;
 }
 
 /** The build id the entry script of the page `html` names: the folder of `assets/<id>/index.js`
- * (#504), from which the entry script names the site bundle (`bundle-<id>.json`, #1314). */
+ * (#504), from which the entry script names the site list (`site-<id>.json`, #1314). */
 function entryId(html: string): string {
   const src = /<script type="module"[^>]*src="[^"]*assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
   if (src == null) throw new Error("the page has no entry chunk under assets/<id>/");
   return src;
 }
 
-/** The workspace of the site in `out`: the `Right` of its site bundle, which a site always has. */
-async function bundleJson(out: string): Promise<SiteBundle> {
-  const file = await bundleFile(out);
-  const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out, file), "utf8"));
-  if (json._tag === "Left") throw new Error("the site's bundle has diagnostics");
+/** The site in `out`: the `Right` of its site list, which a site always has. */
+async function listJson(out: string): Promise<SiteList> {
+  const file = await listFile(out);
+  const json: SiteListJson = JSON.parse(await fs.readFile(path.join(out, file), "utf8"));
+  if (json._tag === "Left") throw new Error("the site list has diagnostics");
   return json.right;
+}
+
+/** The manifest of a video bundle (`aula-bundle.json`), as the engine writes it. */
+interface Manifest {
+  format: number;
+  aula: string;
+  id: string;
+  entry: string;
+  files: { path: string; sha256: string; bytes: number }[];
+}
+
+/** The manifest of the bundle of the video `id` of the site in `out`. */
+async function manifestOf(out: string, id: string): Promise<Manifest> {
+  return JSON.parse(await fs.readFile(path.join(out, id, "aula-bundle.json"), "utf8"));
+}
+
+/** The media files of the site in `out`: the files in `media/` of the bundle of each video, each
+ * one time, sorted. */
+async function mediaOf(out: string): Promise<string[]> {
+  const { paths } = await listJson(out);
+  const files = await Promise.all(paths.videos.map(async (video) => (await manifestOf(out, video.id)).files));
+  const media = files.flat().flatMap((file) => (file.path.startsWith("media/") ? [file.path.slice(6)] : []));
+  return [...new Set(media)].toSorted();
 }
 
 /** A project module that imports `lib` and puts `twice(1)` in its title, as the written word of a pronounce. */
@@ -239,14 +262,13 @@ function builtSeries(): Promise<{ out: string; lines: string[]; ok: boolean }> {
 // It builds the site of fixtures/series (esbuild and the engine): more than the default 5
 // seconds on a CI runner.
 test(
-  "the site of fixtures/series: prebuilt site bundle, no tree/ or tree.json, drafts omitted",
+  "the site of fixtures/series: a site list and a bundle for each video, no tree/ or tree.json, drafts omitted",
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
     const { out, lines, ok } = await builtSeries();
     expect(ok).toBe(true);
-    const { name, code, root, title, description, series, media } = await bundleJson(out);
-    expect(name).toBe("series");
+    const { root, title, description, series, paths } = await listJson(out);
     // A root series is a site of one series, with no series page.
     expect({ root, title, description }).toEqual({
       root: "series",
@@ -278,23 +300,54 @@ test(
       },
     ]);
     expect(existsSync(path.join(out, "series"))).toBe(false);
+    // The bundle of each video is in its folder, which the list names.
+    expect(paths.videos.map((video) => [video.id, video.bundle])).toEqual([
+      ["start-here", "start-here/"],
+      ["next-steps", "next-steps/"],
+    ]);
+    const manifest = await manifestOf(out, "start-here");
+    expect(manifest).toMatchObject({ format: 1, id: "start-here", title: "Start Here", chapters: 1 });
+    expect(manifest.aula).toMatch(/^\d+\.\d+\.\d+/);
+    // The manifest names each other file of the folder, with its size and its SHA-256.
+    const inFolder = (await fs.readdir(path.join(out, "start-here"), { recursive: true }))
+      .map((file) => file.split(path.sep).join("/"))
+      .filter((file) => statSync(path.join(out, "start-here", file)).isFile());
+    const pages = ["index.html", "article/index.html", "slides/index.html", "aula-bundle.json"];
+    expect(manifest.files.map((file) => file.path).toSorted()).toEqual(
+      inFolder.filter((file) => !pages.includes(file)).toSorted(),
+    );
+    for (const file of manifest.files) {
+      const bytes = await fs.readFile(path.join(out, "start-here", file.path));
+      expect(file.bytes).toBe(bytes.length);
+      expect(file.sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+    }
     // The code is files in code/: each imports the provided packages of this build, and the entry
     // file maps to the files of the tree.
-    expect(code).toMatch(/^code\//);
-    const entry = await fs.readFile(path.join(out, code), "utf8");
+    expect(manifest.entry).toMatch(/^code\//);
+    const entry = await fs.readFile(path.join(out, "start-here", manifest.entry), "utf8");
     expect(entry).not.toContain(PROVIDED_IMPORTS["@beff/aula"]);
-    expect(entry).toMatch(/from "(\.\.\/)+assets\/[^/]+\/aula\.js"/);
-    const map = await fs.readFile(path.join(out, `${code}.map`), "utf8");
+    // It imports @beff/aula from a module of its own bundle, never from a path of the site.
+    expect(entry).toContain('from "./aula-provide-beff-aula.js"');
+    expect(entry).not.toContain("assets/");
+    const map = await fs.readFile(path.join(out, "start-here", `${manifest.entry}.map`), "utf8");
     expect(map).toContain('"tree:01-start-here/index.ts"');
-    // A chapter is a lazy part: a file of its own, not in the entry file.
+    // A chapter is a lazy part: a file of its own, not in the entry file. The bundle of a video
+    // has its own chapters only.
     expect(map).not.toContain('"tree:01-start-here/a-dot-appears.ts"');
-    expect(media).toEqual([]);
+    const nextCode = (await manifestOf(out, "next-steps")).files.map((file) => file.path);
+    const startCode = manifest.files.map((file) => file.path);
+    expect(startCode.filter((file) => !nextCode.includes(file)).length).toBeGreaterThan(0);
+    expect(nextCode.filter((file) => !startCode.includes(file)).length).toBeGreaterThan(0);
+    expect(await mediaOf(out)).toEqual([]);
+    // No file of a bundle at the site root.
+    expect(existsSync(path.join(out, "code"))).toBe(false);
+    expect(existsSync(path.join(out, "media"))).toBe(false);
     // The page loads the weight file from its host: the site has no copy.
     expect(await weightFiles(out)).toEqual([]);
     const html = await fs.readFile(path.join(out, "index.html"), "utf8");
     expect(html).toContain("<title>Series</title>");
     expect(pageDataOf(html)).toEqual({
-      bundle: await bundleFile(out),
+      list: await listFile(out),
       weights: weightsAt(placeOf(aulaVoiceWeights())?.url),
       language: "en",
       voices: englishVoices(),
@@ -302,9 +355,9 @@ test(
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
-    // The site bundle at the build's name: `bundle-<id>.json`, `<id>` the folder of the entry
-    // chunk the page names.
-    expect(await bundleFile(out)).toBe(`bundle-${entryId(html)}.json`);
+    // The site list at the build's name: `site-<id>.json`, `<id>` the folder of the entry chunk
+    // the page names.
+    expect(await listFile(out)).toBe(`site-${entryId(html)}.json`);
     expect(lines).toContain(WIP_SKIPPED);
     expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 videos, \d+ files, \d+ kB$/));
   },
@@ -445,7 +498,7 @@ test(
     expect(pictures).toEqual([]);
     const slidesHtml = await fs.readFile(path.join(out, "solo", "slides", "index.html"), "utf8");
     expect(slidesHtml).toContain("<title>Solo · Slides</title>");
-    expect(videosOf(await bundleJson(out))).toEqual([
+    expect(videosOf(await listJson(out))).toEqual([
       {
         id: "solo",
         title: "Solo",
@@ -487,7 +540,7 @@ test(
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
-    expect(videosOf(await bundleJson(out))).toEqual([
+    expect(videosOf(await listJson(out))).toEqual([
       { id: "solo", title: "Solo", description: "A square appears.", chapters: 1, views: ["video", "article"] },
     ]);
   },
@@ -497,7 +550,7 @@ test(
 // not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts
 // checks the same site on `aula web`.
 test(
-  "the site of fixtures: the list page, a page for each video, the site bundle, only the listed media files, and no other file",
+  "the site of fixtures: the list page, a page for each video, the site list, only the listed media files, and no other file",
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
@@ -517,10 +570,12 @@ test(
     expect(start).toContain('<base href="../" />');
     // No article.json, also of a video whose chapters make formulas (#1283).
     expect(existsSync(path.join(out, "equity-formula/article.json"))).toBe(false);
-    const bundle = await bundleJson(out);
-    const { name, root, title, code, series, media } = bundle;
-    expect({ name, root, title }).toEqual({ name: "fixtures", root: "library", title: "Aula fixtures" });
-    expect((await fs.readFile(path.join(out, code), "utf8")).length).toBeGreaterThan(0);
+    const bundle = await listJson(out);
+    const { root, title, series } = bundle;
+    expect({ root, title }).toEqual({ root: "library", title: "Aula fixtures" });
+    const startBundle = await manifestOf(out, "start-here");
+    expect((await fs.readFile(path.join(out, "start-here", startBundle.entry), "utf8")).length).toBeGreaterThan(0);
+    const media = await mediaOf(out);
     expect(series.find((one) => one.id === "series")?.videos).toContainEqual({
       id: "start-here",
       title: "Start Here",
@@ -538,18 +593,24 @@ test(
     // A draft is not in the site.
     expect(videos.map((video) => video.id)).not.toContain("wip");
     expect(existsSync(path.join(out, "wip"))).toBe(false);
-    // The clip of an embed item, and a file of a package's kit (#922).
+    // The clip of an embed item, in the bundle of its video only, and a file of a package's kit
+    // (#922).
     expect(media).toContain("embed-clip/clips/demo.mp4");
+    expect((await manifestOf(out, "embed-clip")).files.map((file) => file.path)).toContain(
+      "media/embed-clip/clips/demo.mp4",
+    );
+    expect(startBundle.files.map((file) => file.path)).not.toContain("media/embed-clip/clips/demo.mp4");
     // The kit is linked from fixtures/node_modules to kit-logo/logo-kit: its files have their real
     // paths, one time each, in a sorted list (#1072).
     expect(media).toContain("kit-logo/logo-kit/brand/logo.svg");
     expect(media.filter((file) => file.startsWith("node_modules/logo-kit/"))).toEqual([]);
     expect(media).toEqual([...new Set(media)].toSorted());
-    // media/ has the listed files and no other file: no source, no file of .git.
-    const written = (await fs.readdir(path.join(out, "media"), { recursive: true }))
-      .filter((file) => statSync(path.join(out, "media", file)).isFile())
-      .map((file) => file.split(path.sep).join("/"));
-    expect(written.toSorted()).toEqual(media.toSorted());
+    // Each media/ has the listed files and no other file: no source, no file of .git.
+    const written = (await fs.readdir(out, { recursive: true }))
+      .map((file) => file.split(path.sep).join("/"))
+      .filter((file) => /^[^/]+\/media\//.test(file) && statSync(path.join(out, file)).isFile())
+      .map((file) => file.slice(file.indexOf("/media/") + "/media/".length));
+    expect([...new Set(written)].toSorted()).toEqual(media);
     // No file at a name that is not a video, a missing asset or a missing file.
     const missing = ["nothing/index.html", "nothing", "x.png", "assets/00000000/index.js", "isolation.jsx", "a/b/c"];
     expect(missing.filter((file) => existsSync(path.join(out, file)))).toEqual([]);
@@ -618,8 +679,9 @@ test("a library: the order of the code, a series page for each series, nested pa
     "videos/99-unlisted/index.ts": emptyProject("unlisted", "Unlisted", false),
   });
   await site(capabilities([]), { folder: path.join(root, "videos"), out, base: "/aula/" });
-  const bundle = await bundleJson(out);
-  const { root: kind, title, series: listed, media } = bundle;
+  const bundle = await listJson(out);
+  const { root: kind, title, series: listed } = bundle;
+  const media = await mediaOf(out);
   expect({ kind, title }).toEqual({ kind: "library", title: "My videos" });
   expect(listed.map((one) => [one.id, one.title, one.videos.map((video) => video.title)])).toEqual([
     ["opening", "Opening", ["Last 2"]],
@@ -642,10 +704,10 @@ test("a library: the order of the code, a series page for each series, nested pa
   const videoPages = ["intro/index.html", "intro/article/index.html", "intro/slides/index.html"];
   for (const page of videoPages) expect(playsVideo(await fs.readFile(path.join(out, page), "utf8"))).toBe(true);
   expect(existsSync(path.join(out, "unlisted"))).toBe(false);
-  expect(await fs.readFile(path.join(out, "media/02-basics/01-first/pictures/fig.png"), "utf8")).toBe("png-data");
+  expect(await fs.readFile(path.join(out, "first/media/02-basics/01-first/pictures/fig.png"), "utf8")).toBe("png-data");
   // Only the files that the code imports.
   expect(media).toEqual(["02-basics/01-first/pictures/fig.png"]);
-  expect(existsSync(path.join(out, "media/02-basics/01-first/notes.md"))).toBe(false);
+  expect(existsSync(path.join(out, "first/media/02-basics/01-first/notes.md"))).toBe(false);
   const html = await fs.readFile(path.join(out, "index.html"), "utf8");
   expect(html).toContain('<base href="/aula/" />');
   expect(html).toContain("<title>My videos</title>");
@@ -732,7 +794,7 @@ test("draft: true videos stay out of the site list", async () => {
   });
   await site(capabilities(lines), { folder: root, out, base: null });
   expect(lines).toContain(WIP_SKIPPED);
-  expect(videosOf(await bundleJson(out))).toEqual([
+  expect(videosOf(await listJson(out))).toEqual([
     { id: "done", title: "Done", description: null, chapters: 0, views: ["video", "article", "slides"] },
   ]);
   expect(existsSync(path.join(out, "wip"))).toBe(false);
@@ -827,11 +889,11 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   await write(root, { ...ROOT_FILES, "index.ts": emptyProject("wip", "WIP", true) });
   expect(await site(capabilities(lines), { folder: root, out, base: null })).toBe(true);
   expect(lines).toEqual([WIP_SKIPPED]);
-  expect((await fs.readdir(out)).filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name))).toEqual([]);
+  expect((await fs.readdir(out)).filter((name) => /^site-[0-9a-f]+\.json$/.test(name))).toEqual([]);
   const kept: string[] = [];
   expect(await site(capabilities(kept), { folder: root, out, base: null, includeDrafts: true })).toBe(true);
   expect(kept.some((line) => line.includes("skipping"))).toBe(false);
-  expect(videosOf(await bundleJson(out))).toEqual([
+  expect(videosOf(await listJson(out))).toEqual([
     { id: "wip", title: "WIP", description: null, chapters: 0, views: ["video", "article", "slides"] },
   ]);
 });
@@ -850,16 +912,16 @@ test("a second run replaces the files of the first", async () => {
     "b/pictures/old.png": "old",
   });
   await site(capabilities([]), { folder: root, out, base: null });
-  expect((await bundleJson(out)).media).toEqual(["b/pictures/old.png"]);
+  expect(await mediaOf(out)).toEqual(["b/pictures/old.png"]);
   await fs.rm(path.join(root, "b"), { recursive: true });
   await write(root, { ...ROOT_FILES, "index.ts": seriesModule("s", "T", ["a"], "") });
   await site(capabilities([]), { folder: root, out, base: null });
-  const parsed = await bundleJson(out);
+  const parsed = await listJson(out);
   expect(videosOf(parsed)).toEqual([
     { id: "a", title: "A", description: null, chapters: 0, views: ["video", "article", "slides"] },
   ]);
-  expect(parsed.media).toEqual([]);
-  expect(existsSync(path.join(out, "media/b/pictures/old.png"))).toBe(false);
+  expect(await mediaOf(out)).toEqual([]);
+  expect(existsSync(path.join(out, "a/media/b/pictures/old.png"))).toBe(false);
   expect(existsSync(path.join(out, "a/index.html"))).toBe(true);
   expect(existsSync(path.join(out, "b"))).toBe(false);
 });
@@ -895,19 +957,19 @@ test("a second run into the same folder leaves only the files that it wrote, and
   });
   await site(capabilities([]), { folder: root, out, base: null });
   const first = await filesIn(out);
-  expect(first.files).toEqual((await bundleJson(out)).files.toSorted());
+  expect(first.files).toEqual((await listJson(out)).files.toSorted());
   expect(first.files).toContain("b/index.html");
-  expect(first.files).toContain("media/b/pictures/old.png");
+  expect(first.files).toContain("b/media/b/pictures/old.png");
   await fs.rm(path.join(root, "b"), { recursive: true });
   await write(root, { ...ROOT_FILES, "index.ts": seriesModule("s", "T", ["a"], "") });
   await site(capabilities([]), { folder: root, out, base: null });
   const second = await filesIn(out);
-  expect(second.files).toEqual((await bundleJson(out)).files.toSorted());
+  expect(second.files).toEqual((await listJson(out)).files.toSorted());
   expect(second.empty).toEqual([]);
   expect(first.files.filter((file) => !second.files.includes(file))).toContain("b/index.html");
 });
 
-test("the site bundle is named from the entry chunk, the same on each run", async () => {
+test("the site list is named from the entry chunk, the same on each run", async () => {
   await using run = await videoRun(await nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
@@ -916,13 +978,13 @@ test("the site bundle is named from the entry chunk, the same on each run", asyn
   await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
   await site(capabilities([]), { folder: root, out, base: null });
   const html = await fs.readFile(path.join(out, "index.html"), "utf8");
-  expect(await bundleFile(out)).toBe(`bundle-${entryId(html)}.json`);
+  expect(await listFile(out)).toBe(`site-${entryId(html)}.json`);
   await using againFolder = await temp();
   await site(capabilities([]), { folder: root, out: againFolder.path, base: null });
-  expect(await bundleFile(againFolder.path)).toBe(await bundleFile(out));
+  expect(await listFile(againFolder.path)).toBe(await listFile(out));
 });
 
-test("a site bundle in the output folder that lists no files is an error, before the old site goes", async () => {
+test("a site list in the output folder that lists no files is an error, before the old site goes", async () => {
   await using run = await videoRun(await nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
@@ -930,7 +992,7 @@ test("a site bundle in the output folder that lists no files is an error, before
   const out = outFolder.path;
   await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
   await write(out, {
-    "bundle-deadbeef.json": JSON.stringify({ _tag: "Right", right: { videos: [{ id: "old-one" }] } }),
+    "site-deadbeef.json": JSON.stringify({ _tag: "Right", right: { videos: [{ id: "old-one" }] } }),
     "old-one/index.html": "old page",
   });
   await expect(site(capabilities([]), { folder: root, out, base: null })).rejects.toThrow(/does not list its files/);
@@ -975,7 +1037,7 @@ test(
       expect(existsSync(path.join(out, copyOf(stem)))).toBe(false);
     for (const page of ["index.html", "a/index.html"]) {
       expect(pageDataOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
-        bundle: BUNDLE,
+        list: LIST,
         weights: weightsAt(copyOf(aulaVoiceWeights())),
         language: "en",
         voices: ["aula/aula"],
@@ -987,7 +1049,7 @@ test(
     await site(capabilities([]), { folder: root, out, base: null });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
-      bundle: BUNDLE,
+      list: LIST,
       weights: weightsAt(placeOf(aulaVoiceWeights())?.url),
       language: "en",
       voices: englishVoices(),
@@ -1115,7 +1177,7 @@ test("a site with music beds has no stems: the page loads them from their host",
 
 const PROJECT_FONTS = fileURLToPath(new URL("../../../fixtures/video-fonts", import.meta.url));
 
-test("the site of fixtures/video-fonts has its four font files in media/", async () => {
+test("the site of fixtures/video-fonts has its four font files in the media/ of its bundle", async () => {
   await using run = await videoRun(await nodeEngine());
   // A root of the one video: its files and the packages of fixtures/, linked.
   await using rootFolder = await temp();
@@ -1134,12 +1196,14 @@ test("the site of fixtures/video-fonts has its four font files in media/", async
     "fonts/NotoSerif-Italic.ttf",
     "fonts/NotoSerif-Regular.ttf",
   ];
-  expect((await bundleJson(out)).media).toEqual(fonts);
+  expect(await mediaOf(out)).toEqual(fonts);
+  const [video] = (await listJson(out)).paths.videos;
+  const media = path.join(out, video?.id ?? "", "media");
   for (const file of fonts) {
-    expect(await fs.readFile(path.join(out, "media", file))).toEqual(await fs.readFile(path.join(PROJECT_FONTS, file)));
+    expect(await fs.readFile(path.join(media, file))).toEqual(await fs.readFile(path.join(PROJECT_FONTS, file)));
   }
   // The license text is not a font file: it stays out.
-  expect(existsSync(path.join(out, "media/fonts/OFL.txt"))).toBe(false);
+  expect(existsSync(path.join(media, "fonts/OFL.txt"))).toBe(false);
 });
 
 /** Each file of the site in `out`, by its path, with its bytes. */
@@ -1165,16 +1229,16 @@ test(
     const folder = fileURLToPath(new URL("../../../fixtures/kit-logo", import.meta.url));
     expect(await site(capabilities([]), { folder, out, base: null })).toBe(true);
     // The files that the code imports: not the logo of talk/brand/, which no module imports.
-    const { media } = await bundleJson(out);
+    const media = await mediaOf(out);
     expect(media).toEqual([
       "logo-kit/brand/logo.svg",
       "logo-kit/fonts/NotoSansMono-Regular.ttf",
       "own-logo/brand/logo.svg",
     ]);
-    const written = [...(await siteBytes(out)).keys()].filter((file) => file.startsWith("media/"));
-    expect(written).toEqual(media.map((file) => `media/${file}`));
-    for (const file of media) {
-      expect(await fs.readFile(path.join(out, "media", file))).toEqual(await fs.readFile(path.join(folder, file)));
+    const written = [...(await siteBytes(out))].filter(([file]) => /^[^/]+\/media\//.test(file));
+    expect([...new Set(written.map(([file]) => file.slice(file.indexOf("/media/") + 7)))].toSorted()).toEqual(media);
+    for (const [file, bytes] of written) {
+      expect(bytes).toEqual(await fs.readFile(path.join(folder, file.slice(file.indexOf("/media/") + 7))));
     }
 
     // `aula check` in the folder: the host names each file that the videos read.
@@ -1222,7 +1286,7 @@ const kitVideo = (id: string): string =>
   `import { AulaVideo, m, say } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "${id}", music: false, title: say\`Video\`, storyboard: String(logo !== undefined), chapters: [] });\n`;
 
 // A `file:` kit in the root, which 2 videos of a series use: node_modules/kit is a link to ./kit.
-test("a linked kit that 2 videos use: each file of the kit has one path in media/ and in the site bundle", async () => {
+test("a linked kit that 2 videos use: each file of the kit has one path in the media/ of each bundle", async () => {
   await using run = await videoRun(await nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
@@ -1241,18 +1305,17 @@ test("a linked kit that 2 videos use: each file of the kit has one path in media
   await fs.mkdir(path.join(root, "node_modules"));
   await fs.symlink("../kit", path.join(root, "node_modules", "kit"));
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
-  const bundle = await bundleJson(out);
-  const { media } = bundle;
+  const bundle = await listJson(out);
   expect(videosOf(bundle).map((each) => each.id)).toEqual(["one", "two"]);
-  expect(media).toEqual(["kit/brand/logo.svg"]);
-  const written = [...(await siteBytes(out)).keys()].filter((file) => file.startsWith("media/"));
-  expect(written).toEqual(["media/kit/brand/logo.svg"]);
+  expect(await mediaOf(out)).toEqual(["kit/brand/logo.svg"]);
+  const written = [...(await siteBytes(out)).keys()].filter((file) => file.includes("/media/"));
+  expect(written).toEqual(["one/media/kit/brand/logo.svg", "two/media/kit/brand/logo.svg"]);
 });
 
 // A video is a series of one (#1072): a root that exports a video and a root that is a series of
-// that one video go through the same code path, so their sites have the same site bundle shape,
+// that one video go through the same code path, so their sites have the same site list shape,
 // the same videos and the same media.
-test("a root that exports a video and a root that is a series of that video give the same site bundle shape and media", async () => {
+test("a root that exports a video and a root that is a series of that video give the same site list shape and media", async () => {
   await using run = await videoRun(await nodeEngine());
   const video = `import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
@@ -1269,15 +1332,22 @@ test("a root that exports a video and a root that is a series of that video give
   for (const root of [videoRoot.path, seriesRoot.path]) {
     await using outFolder = await temp();
     expect(await site(capabilities([]), { folder: root, out: outFolder.path, base: null })).toBe(true);
-    const json: SiteBundleJson = JSON.parse(
-      await fs.readFile(path.join(outFolder.path, await bundleFile(outFolder.path)), "utf8"),
+    const json: SiteListJson = JSON.parse(
+      await fs.readFile(path.join(outFolder.path, await listFile(outFolder.path)), "utf8"),
     );
-    // The files of the code have the hashes of their code, which differs.
+    // The files of the code have the hashes of their code, which differs, and so does the
+    // manifest that names them.
     const files = (await fs.readdir(outFolder.path, { recursive: true }))
-      .filter((file) => !/^(assets|code)\//.test(file) && statSync(path.join(outFolder.path, file)).isFile())
       .map((file) => file.split(path.sep).join("/"))
+      .filter((file) => !/^(assets\/|[^/]+\/code\/|[^/]+\/aula-bundle\.json$)/.test(file))
+      .filter((file) => statSync(path.join(outFolder.path, file)).isFile())
       .toSorted();
-    sites.push({ json, files, index: await fs.readFile(path.join(outFolder.path, "index.html"), "utf8") });
+    sites.push({
+      json,
+      files,
+      media: await mediaOf(outFolder.path),
+      index: await fs.readFile(path.join(outFolder.path, "index.html"), "utf8"),
+    });
   }
   const [one, ofOne] = sites;
   if (one?.json._tag !== "Right" || ofOne?.json._tag !== "Right") throw new Error("a site has diagnostics");
@@ -1289,8 +1359,8 @@ test("a root that exports a video and a root that is a series of that video give
   ]);
   expect([one.json.right.root, ofOne.json.right.root]).toEqual(["video", "series"]);
   expect(ofOne.json.right.title).toBe(one.json.right.title);
-  expect(ofOne.json.right.media).toEqual(one.json.right.media);
-  expect(one.json.right.media).toEqual(["pictures/a.svg"]);
+  expect(ofOne.media).toEqual(one.media);
+  expect(one.media).toEqual(["pictures/a.svg"]);
   expect(ofOne.files).toEqual(one.files);
   // The root of a video root plays the video; the root of a series is the page of the series.
   expect(playsVideo(one.index)).toBe(true);
@@ -1304,15 +1374,36 @@ test("each file of the built page, and each kind of media file, has a content ty
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(page, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"));
   expect(files.length).toBeGreaterThan(0);
-  const listed = getEngine(tested).site.siteFiles([], await fs.readFile(path.join(page, "index.html"), "utf8"), files, {
-    title: "aula",
+  // One video, whose code imports a file of each kind.
+  const video = {
+    video: { id: "a", views: [""], markdown: false },
+    title: "A",
+    labels: ["Video"],
+    language: "en" as const,
+    narrator: "aula/aula",
+    file: "a.ts",
+    chapters: [],
+  };
+  const media = [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"];
+  const index = await fs.readFile(path.join(page, "index.html"), "utf8");
+  const listed = getEngine(tested).site.siteFiles([video], index, files, {
     language: "en",
     splash: [...Object.entries(uiStrings("en").splash), ["isolationError", uiStrings("en").app.isolationError]].flatMap(
       ([key, text]) => (typeof key === "string" && typeof text === "string" ? [[key, text] as [string, string]] : []),
     ),
-    videoRoot: false,
-    series: [],
-    media: [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"],
+    listing: {
+      root: "video",
+      title: "A",
+      series: [
+        {
+          id: "a",
+          title: "A",
+          videos: [{ id: "a", title: "A", chapters: 0, views: ["video"], markdown: false }],
+        },
+      ],
+    },
+    code: { entry: "a.js", files: [{ path: "a.js", imports: [], inputs: media }], lazy: [], provided: [] },
+    aula: "0.34.0",
     localAssets: false,
   });
   // A weight file of the page (`.bin`) is plain bytes; every other file has its type.
@@ -1323,8 +1414,8 @@ test("each file of the built page, and each kind of media file, has a content ty
   expect(untyped).toEqual([]);
   const typeOf = (file: string) => listed.find((one) => one.path === file)?.contentType;
   expect(typeOf("index.html")).toBe("text/html; charset=utf-8");
-  expect(typeOf("media/a.mp4")).toBe("video/mp4");
-  expect(typeOf("media/a.JPG")).toBe("image/jpeg");
+  expect(typeOf("a/media/a.mp4")).toBe("video/mp4");
+  expect(typeOf("a/media/a.JPG")).toBe("image/jpeg");
 });
 
 test("inside: a file named ..x is inside its folder, and .. is outside", async () => {

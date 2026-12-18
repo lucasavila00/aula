@@ -79,7 +79,7 @@ const weightsAt = (url: string) => ({
 });
 
 const BASE = {
-  bundle: "bundle-ab.json",
+  list: "site-ab.json",
   weights: weightsAt("https://en.example/voice/ensha/aula-voice.avw"),
   language: "en",
   voices: ["aula/aula"],
@@ -91,7 +91,7 @@ test("a relative weights URL resolves against the page's base", async () => {
 });
 
 test("a page with no weights URL rejects the request and fetches nothing", async () => {
-  const { aulaVoice, fetched } = run(SCRIPT, { bundle: "bundle-ab.json", language: "en" }, [], null);
+  const { aulaVoice, fetched } = run(SCRIPT, { list: "site-ab.json", language: "en" }, [], null);
   await expect(aulaVoice()).rejects.toThrow("the page's data has no aula-voice weights URL");
   expect(fetched).toEqual([]);
 });

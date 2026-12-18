@@ -17,6 +17,7 @@ import type { BuildOptions, BuildResult, Metafile, Plugin } from "esbuild-wasm";
 import {
   assetModule,
   type BundleGraph,
+  type SiteCode,
   type ImportProblem,
   isAssetFile,
   isModuleFile,
@@ -71,36 +72,29 @@ export interface Bundle {
   inputs: string[];
 }
 
+/** The module of a package that the player provides, in `provided.json` of the player's build
+ * (`assets/<build>/`): its file there, and the names that it exports. */
+interface PlayerModule {
+  file: string;
+  exports: string[];
+}
+
 /** Bare specifiers and the URLs of their modules. */
 export type ImportMap = Readonly<Record<string, string>>;
 
 /** The packages that the player provides: external in every bundle. */
 const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
 
-/** Canonical external specifiers written into a `WorkspaceBundle` for the player-provided packages.
- * `linkBundle` rewrites them to the host's concrete module URLs at load time. */
+/** The names by which a `WorkspaceBundle` imports the packages that the player provides. Each host
+ * links them to its own module URLs when it writes the files (`link-bundle` of the engine). */
 export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `aula-provide:${name}`]));
-
-/** Rewrites the canonical placeholder specifiers in a prebuilt bundle to `player`'s concrete
- * module URLs (e.g. `assets/<id>/aula.js` in the browser, or `@beff/aula` in Node). Neither string
- * contains newlines, so line numbers in the source map stay aligned. */
-export function linkBundle(code: string, player: ImportMap): string {
-  let out = code;
-  for (const [pkg, placeholder] of Object.entries(PROVIDED_IMPORTS)) {
-    const target = player[pkg];
-    if (target != null) out = out.replaceAll(JSON.stringify(placeholder), JSON.stringify(target));
-  }
-  return out;
-}
 
 /** The canonical prebuilt bundle of a workspace, consumed identically by `aula web`, `aula site`
  * and Node: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
- * its own URLs (`linkBundle`) when it writes them. */
+ * its own URLs (`link-bundle` of the engine) when it writes them. */
 export interface WorkspaceBundle extends Omit<Bundle, "inputs"> {
   /** The workspace folder or zip name. */
   name: string;
-  /** When true, `draft: true` projects stay in the list (`--include-drafts`). */
-  includeDrafts?: boolean | null | undefined;
 }
 
 /** The output of `bundleWorkspace`: the canonical `WorkspaceBundle` and the workspace-relative
@@ -368,6 +362,46 @@ export function lazyOutputs(metafile: Metafile, entry: string): Map<string, stri
       return from == null || !path.endsWith(".js") || path === outputKey(entry) ? [] : [[from, own(`/${path}`)]];
     }),
   );
+}
+
+/** The code of the bundle with the entry file `entry`, for the engine (`site-files`): each output
+ * file with the module whose `import()` it is the entry of, the files that it imports with an
+ * `import` statement and the modules of the tree in it; and the modules that each module of the
+ * tree imports with `import()`; and each package that the player provides with the names that
+ * it exports (`provided`, by package: `provided.json` of the player's build). The engine finds the
+ * files of the bundle of each video, and writes a module of its own for each provided package. */
+export function siteCode(
+  metafile: Metafile,
+  entry: string,
+  provided: Readonly<Record<string, PlayerModule>>,
+): SiteCode {
+  const lazy = lazyOutputs(metafile, entry);
+  const moduleOf = new Map([...lazy].map(([module, output]) => [output, module]));
+  const files = Object.entries(metafile.outputs).flatMap(([key, output]) => {
+    if (!key.endsWith(".js")) return [];
+    const path = own(`/${key}`);
+    const module = moduleOf.get(path);
+    return [
+      {
+        path,
+        ...(module == null ? {} : { module }),
+        imports: output.imports
+          .filter((one) => one.kind === "import-statement" && one.external !== true)
+          .map((one) => own(`/${one.path}`)),
+        inputs: Object.keys(output.inputs).flatMap((input) => treePath(input) ?? []),
+      },
+    ];
+  });
+  const lazyImports = Object.entries(metafile.inputs).flatMap(([input, { imports }]) => {
+    const module = treePath(input);
+    const dynamic = imports.filter((one) => one.kind === "dynamic-import").flatMap((one) => treePath(one.path) ?? []);
+    return module == null || dynamic.length === 0 ? [] : [{ module, imports: dynamic }];
+  });
+  const packages = Object.keys(PROVIDED_IMPORTS).map((name) => ({
+    name,
+    exports: (provided[name] ?? fault(`the player provides no ${name}`)).exports,
+  }));
+  return { entry, files, lazy: lazyImports, provided: packages };
 }
 
 /** What the bundle with the entry file `entry` loads, for the engine (`static-chapters`): its

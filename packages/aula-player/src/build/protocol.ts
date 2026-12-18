@@ -2,7 +2,7 @@
 // gets. The build bundles
 // the projects, runs the engine, asks the narrator for the clock and the speech of each cue, and
 // keeps them. The page has
-// the files of the workspace (the prebuilt bundle and its media), the DOM, the render worker and
+// the files of the site (the site list and the bundle of each video), the DOM, the render worker and
 // Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
 import type { Capabilities } from "@beff/diy";
@@ -10,7 +10,7 @@ import { type Either, type Diagnostic, getEngine, type RunStorageCapability } fr
 import type { BuildState, BuiltChapter, Place, Tuning } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 
-import type { BuiltWorkspace } from "../capabilities.ts";
+import type { SiteBundles } from "aula-project";
 
 /** A diagnostic with its text, as `renderDiagnostic` of `aula-engine` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
@@ -33,18 +33,18 @@ export function diagnosticText(diagnostic: ShownDiagnostic): string {
   return diagnostic.text;
 }
 
-/** A question of the build worker about the workspace: its prebuilt bundle, or the bytes of a
- * file. */
-export type FilesQuestion = { kind: "bundle" } | { kind: "bytes"; path: string };
+/** A question of the build worker about the site: its list, or the bytes of a file of the bundle
+ * of a video (a path from the folder of the bundle). */
+export type FilesQuestion = { kind: "videos" } | { kind: "file"; video: string; path: string };
 
-/** The answer to a `FilesQuestion`, by its kind. The bundle is null when the page has no files. */
+/** The answer to a `FilesQuestion`, by its kind. The list is null when the page has no files. */
 export type FilesAnswer =
-  | { kind: "bundle"; result: Either<Diagnostic[], BuiltWorkspace> | null | undefined }
-  | { kind: "bytes"; bytes: Uint8Array | null | undefined };
+  | { kind: "videos"; result: Either<Diagnostic[], SiteBundles> | null | undefined }
+  | { kind: "file"; bytes: Uint8Array };
 
 /** Page to build worker. */
 export type ToBuild =
-  /** The texts of the diagnostics of a site bundle that is a Left (`shown`): the engine writes
+  /** The texts of the diagnostics of a site list that is a Left (`shown`): the engine writes
    * them, and it runs in the worker only. */
   | { kind: "show"; id: number; diagnostics: Diagnostic[] }
   /** Watch video `name`: the states of its build come back with `watch`, the number of this

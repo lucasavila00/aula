@@ -43,7 +43,7 @@ import { plainFrames } from "../aula-video/src/frames.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { packagedFiles, requireTex } from "aula-engine/node";
 import { voiceNarrator, narratedChapter } from "aula-voice";
-import { assetCache, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
+import { assetCache, hostedBytes, requirePhonon } from "aula-voice/node";
 import { writtenBundle } from "aula-project/node";
 import { videoRun } from "@beff/aula";
 
@@ -150,14 +150,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
     effects,
     files,
     host,
-    (bundle) =>
-      writtenBundle(
-        Capabilities.create<FsCapability>({ fs: effects.fs }),
-        modules,
-        bundle.files,
-        player,
-        (url) => import(url),
-      ),
+    (bundle) => writtenBundle(effects, modules, bundle.files, player, (url) => import(url)),
     esbuild,
   );
   await esbuild.stop();

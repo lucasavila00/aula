@@ -10,7 +10,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
-import { type Diagnostic, memoryStorage, type RunStorageCapability } from "aula-engine";
+import { type AssetsCapability, type Diagnostic, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 
@@ -24,7 +24,10 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine as a capability. */
 const engineCapabilities = await nodeEngine();
 
-const DISK = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const DISK = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...engineCapabilities,
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 /** The findings of the lazy parts of the video `demo` of a root with `files`, as `aula site` finds
  * them: the files of its bundle are written and imported, in a temporary folder. */

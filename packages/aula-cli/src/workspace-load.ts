@@ -181,7 +181,7 @@ const missingPackageMessage = (specifier: string): string =>
 
 /** Builds and writes the bundle of the root `folder` for the scratch folder of a prepared root. */
 async function prepareRoot(
-  capabilities: Capabilities<FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   folder: string,
   tree: NodeTree,
   modules: DeclaredModules,
@@ -229,7 +229,7 @@ async function prepareRoot(
 /** The bundle of the root of `folder`: one time in the run for its declared modules, with its
  * files written to a scratch folder and mapped back through their source maps. */
 async function getPreparedRoot(
-  capabilities: Capabilities<FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   folder: string,
   tree: NodeTree,
   treeRoot: string,
@@ -320,7 +320,7 @@ export async function withRoot<T>(
     return { _tag: "Left", left: shown(left) };
   }
   const prepared = preparedRoot.result.right;
-  const bundle = includeDrafts ? { ...prepared.bundle, includeDrafts: true } : prepared.bundle;
+  const bundle = prepared.bundle;
   const exists = (file: string): boolean => capabilities.fs.existsSync(path.resolve(folder, file));
   const media = (file: string): MediaSource | null | undefined => {
     const first = file.startsWith("node_modules/") ? tree.diskPath(file) : path.resolve(root, file);
