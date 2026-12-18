@@ -436,7 +436,6 @@ function ends(mob: Tipable): number[] {
 function noPoints(read: () => unknown): number {
   try {
     read();
-    // oxlint-disable-next-line aula/no-catch -- the case is the error itself: Manim raises it too
   } catch {
     return 1;
   }

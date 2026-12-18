@@ -791,7 +791,6 @@ export class Page implements View {
         // several frames' handlers; nothing shows for an `AbortError`, and the next playing frame
         // asks again. Each other rejection — an undecodable clip, a refused play — is shown once
         // naming the clip, and `failed` stops the asking.
-        // oxlint-disable-next-line aula/no-catch -- an AbortError is our own interrupted play, asked again next frame; each other rejection is shown once
         void media.play().then(undefined, (error: unknown) => {
           if (errorName(error) === "AbortError") return;
           if (this.clip === state) this.failClip(state, errorText(error));

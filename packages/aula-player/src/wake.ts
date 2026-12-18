@@ -18,6 +18,8 @@
 //   make a request on each animation frame.
 // - When the page closes, the browser releases the lock.
 
+import { settled } from "aula-engine";
+
 /** The browser globals that the wake lock uses. `wakeLock` is undefined in a browser with no
  * Screen Wake Lock API. */
 export interface WakeHost {
@@ -25,10 +27,9 @@ export interface WakeHost {
   document: Pick<Document, "visibilityState" | "addEventListener">;
 }
 
-/** Releases `sentinel`. */
+/** Releases `sentinel`. A lock that does not release is no error for the viewer (#931). */
 const release = (sentinel: WakeLockSentinel): void => {
-  // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a lock that does not release is no error for the viewer (#931)
-  sentinel.release().catch(() => undefined);
+  void settled(sentinel.release());
 };
 
 /** The screen wake lock of `host`'s page (`holdWake` of the page's capabilities). True: keep the
@@ -47,7 +48,6 @@ export function screenWake({ navigator, document }: WakeHost): (on: boolean) => 
     const api = navigator.wakeLock;
     if (!wanted || lock != null || asking || api == null || document.visibilityState !== "visible") return;
     asking = true;
-    // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a refused lock is no error for the viewer: playback continues (#931)
     api.request("screen").then(
       (sentinel) => {
         asking = false;

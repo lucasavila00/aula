@@ -807,7 +807,7 @@ export function serveTasks(
       const value: unknown = await exported(services, arg);
       send({ kind: "result", id, value, memory: memory() });
     } catch (error: unknown) {
-      const e = error instanceof Error ? error : new Error(String(error));
+      const e = error instanceof Error ? error : new Error(String(error), { cause: error });
       send({
         kind: "fail",
         id,

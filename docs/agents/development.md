@@ -169,12 +169,15 @@ Tests (`packages/web-tests`, Playwright in Chromium, Firefox and WebKit):
 An error is one of two kinds:
 
 - **A failure that goes up to the top.** Throw it where it happens, with its fix (`fault(message, fix)` of `aula-engine`), or let the library error go. Nothing catches or wraps it on the way. Exception: `inStep(name, run)` adds `<name> failed:` and keeps the `cause`. Use `settled` for work that starts before the caller knows if it needs the result.
-- **A failure that a caller handles.** Return an `Either` (of `aula-engine`), or `null` when it needs no message. The caller branches.
+- **A failure that a caller handles.** Return an `Either` (of `aula-engine`), or `null` when it needs no message. The caller branches. `tryRun(task, arg)` on the worker pool gives the result of a task as an `Either<Error, R>`; a failure of the pool itself still goes up.
 
 Each process has one top-level handler: the CLI entry, the render child, the `aula web` request handler and the web app (`packages/aula-player/src/crash.ts`). The app's handler stops the app and shows the error screen.
 
 - `packages/aula-engine/src/user-code.ts` runs chapter, kit and theme code and turns a throw into a diagnostic.
-- `aula/no-catch` (`packages/dev-scripts/lint-plugin.ts`) rejects `catch`, `.catch(`, `.then(ok, fail)` and `Promise.allSettled`. Its `files` option in `oxlint.config.ts` lists the files that may catch.
+- `parseJson(text)` (`packages/aula-engine/src/errors.ts`) is the one adapter of `JSON.parse`: `no-restricted-properties` rejects `JSON.parse` elsewhere in `packages/*/src`.
+- `aula/no-catch` (`packages/dev-scripts/lint-plugin.ts`) rejects `catch`, `.catch(`, `.then(ok, fail)` and `Promise.allSettled`. Its `files` option in `oxlint.config.ts` lists the files that may catch; an entry `<file>#<function>` allows a catch only in that function. The rule reports an `oxlint-disable` of `aula/no-catch` or `aula/no-swallow`.
+- `aula/no-own-error-check` keeps `instanceof` checks of `Problems`, `StaleBundleError` and `PoolFailure` in its `files` option, the top-level handler files.
+- `aula/keep-cause` rejects a `new Error(…)` in a catch clause or a rejection handler without `{ cause }`.
 - `no-empty`, `typescript/no-floating-promises`, `typescript/no-misused-promises` and `aula/no-swallow` fail on a swallowed error.
 
 ## Checks

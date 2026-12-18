@@ -4,7 +4,7 @@
 // src/isolation/register.ts), so the script stays small: the build gives it the names it needs of
 // other packages.
 
-import { parseJson } from "aula-engine/errors";
+import { parseJson, settled } from "aula-engine/errors";
 import { Lazy } from "aula-engine/lazy";
 
 import { ISOLATION_FAIL_MARK, type IsolationPage, registerIsolation } from "../isolation/register.ts";
@@ -71,8 +71,8 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
     await isolated.promise;
     return request();
   });
-  // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- marks the request handled before the app reads it: the app awaits the same promise and shows the failure
-  if (page.document.documentElement.hasAttribute(config.videoMark)) page.aulaVoice().catch(() => undefined);
+  // Marks the request handled before the app reads it: the app awaits the same promise and shows the failure.
+  if (page.document.documentElement.hasAttribute(config.videoMark)) void settled(page.aulaVoice());
   registerIsolation(page, isolated.resolve, () => {
     page.document.documentElement.setAttribute(ISOLATION_FAIL_MARK, "");
     throw new Error(config.isolationError);
