@@ -4,7 +4,7 @@
 // the types do not import the private package. Copies the engine wasm and G2P data.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { rolldown } from "rolldown";
@@ -57,13 +57,16 @@ cpSync(join(ENGINE, "dist"), join(DIST, "engine"), {
   recursive: true,
   filter: (from) => statSync(from).isDirectory() || from.endsWith(".d.ts"),
 });
-for (const file of readdirSync(DIST)) {
+for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
   if (!file.endsWith(".d.ts")) continue;
-  const body = readFileSync(join(DIST, file), "utf8");
+  const at = join(DIST, file);
+  const body = readFileSync(at, "utf8");
+  const engine = relative(dirname(at), join(DIST, "engine/index.js")).split(sep).join("/");
+  const specifier = engine.startsWith(".") ? engine : `./${engine}`;
   writeFileSync(
-    join(DIST, file),
+    at,
     body
-      .replaceAll('from "aula-engine"', 'from "./engine/index.js"')
+      .replaceAll('from "aula-engine"', `from "${specifier}"`)
       // tsc names the reference of src/index.ts from dist/: the copy is next to it.
       .replace('/// <reference path="../src/files.d.ts"', '/// <reference path="./files.d.ts"'),
   );
@@ -90,7 +93,7 @@ cpSync(join(PACKAGE, "src/files.d.ts"), join(DIST, "files.d.ts"));
 // The files that the engine loads next to the bundle (its wasm, the G2P data). The JS glue of the
 // engine is inlined in the bundle, so it does not ship on its own.
 const LOADED = /\.(wasm|bin)$/;
-mkdirSync(join(DIST, "generated"));
+mkdirSync(join(DIST, "generated"), { recursive: true });
 for (const name of readdirSync(join(ENGINE, "src/generated"))) {
   if (LOADED.test(name)) cpSync(join(ENGINE, "src/generated", name), join(DIST, "generated", name));
 }
@@ -156,9 +159,11 @@ const published = {
 };
 writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");
 
-for (const file of readdirSync(DIST)) {
+for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
+  const at = join(DIST, file);
+  if (!statSync(at).isFile()) continue;
   if (!file.endsWith(".js") && !file.endsWith(".d.ts") && file !== "package.publish.json") continue;
-  const body = readFileSync(join(DIST, file), "utf8");
+  const body = readFileSync(at, "utf8");
   if (body.includes('"aula-engine"')) throw new Error(`${file} still imports aula-engine`);
 }
 

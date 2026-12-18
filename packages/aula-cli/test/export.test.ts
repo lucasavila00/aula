@@ -441,10 +441,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<
-        AssetsCapability | RunStorageCapability | NarratorCapability | ThreadCapability | TexCapability
-      >({
-        ...tested,
+      Capabilities.create<NarratorCapability | RunStorageCapability | ThreadCapability>({
         narrator: oneNarrator(narratorOf(tones).narrator),
         ...threads(),
       }),
@@ -776,10 +773,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<
-        AssetsCapability | RunStorageCapability | NarratorCapability | ThreadCapability | TexCapability
-      >({
-        ...tested,
+      Capabilities.create<NarratorCapability | RunStorageCapability | ThreadCapability>({
         narrator: oneNarrator(narrator),
         ...threads(),
       }),
@@ -832,10 +826,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<
-        AssetsCapability | RunStorageCapability | NarratorCapability | ThreadCapability | TexCapability
-      >({
-        ...tested,
+      Capabilities.create<NarratorCapability | RunStorageCapability | ThreadCapability>({
         narrator: oneNarrator(narrator),
         ...threads(),
       }),
@@ -891,10 +882,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<
-        AssetsCapability | RunStorageCapability | NarratorCapability | ThreadCapability | TexCapability
-      >({
-        ...tested,
+      Capabilities.create<NarratorCapability | RunStorageCapability | ThreadCapability>({
         narrator: oneNarrator(narrator),
         ...threads(),
       }),
