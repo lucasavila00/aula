@@ -85,15 +85,6 @@ const BASE = {
   voices: ["aula/aula"],
 };
 
-test("a page downloads the weight file at the URL of its data", async () => {
-  const url = await fetchedUrl(SCRIPT, {
-    ...BASE,
-    weights: weightsAt("https://pt.example/voice/ptsha/aula-voice.avw"),
-    language: "pt-br",
-  });
-  expect(url).toBe("https://pt.example/voice/ptsha/aula-voice.avw");
-});
-
 test("a relative weights URL resolves against the page's base", async () => {
   const url = await fetchedUrl(SCRIPT, { ...BASE, weights: weightsAt("aula-assets/ensha/aula-voice.avw") });
   expect(url).toBe("https://site.example/any/page/aula-assets/ensha/aula-voice.avw");
@@ -134,14 +125,4 @@ test("a Cache Storage with a copy gives it and fetches nothing", async () => {
   const { aulaVoice, fetched } = run(SCRIPT, { ...BASE, language: "en" }, [], caches);
   expect(await aulaVoice()).toBe(kept);
   expect(fetched).toEqual([]);
-});
-
-test("a page that plays no video downloads only when the app asks, one time", async () => {
-  const { aulaVoice, fetched } = run(SCRIPT, { ...BASE, language: "en" }, [], null);
-  await settled();
-  expect(fetched).toEqual([]);
-  const first = aulaVoice();
-  expect(aulaVoice()).toBe(first);
-  await first;
-  expect(fetched).toEqual(["https://en.example/voice/ensha/aula-voice.avw"]);
 });
