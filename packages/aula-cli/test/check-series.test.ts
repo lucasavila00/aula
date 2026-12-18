@@ -39,6 +39,7 @@ const SERIES = path.join(ROOT, "fixtures/series");
 const DRAFT = path.join(ROOT, "packages/aula-cli/test/fixtures/draft");
 const FAILING = path.join(ROOT, "packages/aula-cli/test/fixtures/check-series");
 const STATIC_CHAPTER = path.join(ROOT, "packages/aula-cli/test/fixtures/static-chapter");
+const VOICE_LANGUAGE = path.join(ROOT, "packages/aula-cli/test/fixtures/voice-language");
 // A series whose `beta` throws when any of its parts loads, and whose `alpha` has a chapter 2
 // that throws when it loads.
 const ISOLATED = path.join(ROOT, "packages/aula-cli/test/fixtures/isolated");
@@ -561,6 +562,30 @@ test("a chapter that an import statement brings in is chapter-static-import, at 
         hint: expect.stringContaining('() => import("./chapter.ts")'),
       }),
     ]),
+  });
+});
+
+test("a recommended narrator that does not speak the language of the video is voice-language at the AulaVideo call", async () => {
+  await using run = await videoRun(await nodeEngine());
+  const { ok, out } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, VOICE_LANGUAGE, [], true, false, undefined),
+    () => 0,
+    4,
+  );
+  expect(ok).toBe(false);
+  const parsed: unknown = JSON.parse(out.join("\n"));
+  expect(parsed).toMatchObject({
+    name: "voice-language",
+    errors: 1,
+    findings: [
+      {
+        severity: "error",
+        code: "voice-language",
+        message: 'AulaVideo: theme.narration.narrator: "phonon/debora" cannot speak a en video',
+        hint: expect.stringContaining("phonon/maeve"),
+        location: { file: "packages/aula-cli/test/fixtures/voice-language/index.ts" },
+      },
+    ],
   });
 });
 

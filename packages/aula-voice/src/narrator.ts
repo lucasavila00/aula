@@ -69,8 +69,8 @@ export interface Narrator {
   speak(words: readonly string[], text: TextCue): Promise<Speech>;
   /** The word times and the length of `words`: the clock of `speak`, read from its speech. */
   time(words: readonly string[], text: TextCue): Promise<Timing>;
-  /** Like `time`, as a kept timing: `no-speech` when the cue has no phonemes or no spoken sound.
-   * `aula check` branches on this so it can report `cue-no-spoken` without a catch. */
+  /** Like `time`, as a value: `no-speech` when the cue has no phonemes or no spoken sound.
+   * It times with the voice of the cue; the checks use `predict`. */
   tryTime(words: readonly string[], text: TextCue): Promise<SpeechTiming>;
   /** Like `tryTime`, on the predicted clock (#1362): the word times and the length of `words` from
    * aula-voice's duration predictor alone, with no sound and with no other voice (a Phonon

@@ -335,8 +335,8 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     const root = rootOf(cwd, args);
     const includeDrafts = args.flags.has("--include-drafts");
     const videoArg = args.values.get("--video");
-    const voice = (recommended: string, spokenLanguage: NarrationLanguage): string =>
-      planned(() => runEngine().site.runVoice(undefined, recommended, spokenLanguage)).id;
+    const { recommendedVoice } = await import("@beff/aula");
+    const voice = recommendedVoice;
     const found = await withRoot(
       capabilities,
       cwd,
@@ -361,10 +361,11 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   // The commands of one video: the video of the root, or `--video <id>` of its series.
   const root = rootOf(cwd, args);
   const given = voiceOption(args.values);
-  // The engine checks the voice of the run: `voice-unknown`, and `voice-language` for a voice that
-  // cannot speak the language of the video.
+  // Only a `--voice` that the user gives is checked here: `voice-unknown`, and `voice-language`
+  // for a voice that cannot speak the language of the video. The recommended narrator is data of
+  // the video: `aula check` checks it against the catalog and the language.
   const voice = (recommended: string, language: NarrationLanguage): string =>
-    planned(() => runEngine().site.runVoice(given == null ? undefined : given, recommended, language)).id;
+    given == null ? recommended : planned(() => runEngine().site.runVoice(given, recommended, language)).id;
   const notice = noticeOption(args.values);
   const includeDrafts = args.flags.has("--include-drafts");
   const videoArg = args.values.get("--video");
