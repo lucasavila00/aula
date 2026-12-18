@@ -194,7 +194,12 @@ pub(crate) fn preview_targets(
     given: Vec<String>,
 ) -> Result<PreviewTargetPlan, Diagnostic> {
     let (targets, chapters, thumbnail) = plan_targets(&names, &given, true)?;
-    Ok(PreviewTargetPlan { jobs: targets.len() as u32, chapters, thumbnail })
+    Ok(PreviewTargetPlan {
+        jobs: targets.len() as u32,
+        chapters,
+        thumbnail,
+        thumbnail_only: targets.is_empty() && thumbnail,
+    })
 }
 
 /// The jobs of `aula preview` (`preview-jobs`): each target with the cue of its paragraph.
@@ -320,11 +325,20 @@ mod run_targets_tests {
     #[test]
     fn preview_has_thumbnail_and_no_chapter_jobs() {
         let only = preview_targets(names(), given(&["thumbnail"])).unwrap();
-        assert_eq!((only.jobs, only.chapters, only.thumbnail), (0, Some(vec![]), true));
+        assert_eq!(
+            (only.jobs, only.chapters, only.thumbnail, only.thumbnail_only),
+            (0, Some(vec![]), true, true)
+        );
         let all = preview_targets(names(), given(&[])).unwrap();
-        assert_eq!((all.jobs, all.chapters, all.thumbnail), (3, None, true));
+        assert_eq!(
+            (all.jobs, all.chapters, all.thumbnail, all.thumbnail_only),
+            (3, None, true, false)
+        );
         let with = preview_targets(names(), given(&["thumbnail", "0"])).unwrap();
-        assert_eq!((with.jobs, with.chapters, with.thumbnail), (1, Some(vec![0]), true));
+        assert_eq!(
+            (with.jobs, with.chapters, with.thumbnail, with.thumbnail_only),
+            (1, Some(vec![0]), true, false)
+        );
     }
 
     #[test]

@@ -31,11 +31,14 @@ pub mod stems;
 pub mod taggers;
 mod voices;
 
+pub mod changes;
+pub use changes::{ChangeVideo, change_lines};
 pub use files::{
     BundleFile, BundleRead, CodeFile, CodeOutput, CopyFile, FileRoot, ManifestFile, PageData,
-    PageVideo, PlayerPage, SiteCode, SiteContent, SiteFile, SiteFilesOptions, SiteListedSeries,
-    SiteListedVideo, SiteListing, SiteRoot, VIDEO_PAGE_MARK, bundle_manifest, content_type,
-    earlier_files, link_bundle, player_manifest, player_page, read_bundle, site_files,
+    PlayerPage, SiteCode, SiteContent, SiteFile, SiteFiles, SiteFilesOptions, SiteRoot, SiteSource,
+    SiteSourceSeries, SiteSourceVideo, SiteViewLabels, VIDEO_PAGE_MARK, bundle_manifest,
+    content_type, earlier_files, link_bundle, player_manifest, player_page, read_bundle,
+    site_files,
 };
 pub use out::{SiteRemoval, list_name};
 
@@ -79,6 +82,78 @@ pub fn hosted_file(file: &PinnedFile) -> HostedFile {
         path,
         bytes: file.bytes,
         sha256: file.sha256.clone(),
+    }
+}
+
+/// The message and hint of a failed download of `url`: `cannot download <file> from <url>:
+/// <reason>`, where `<file>` is the last part of the URL path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadFailure {
+    /// The message.
+    pub message: String,
+    /// What to do about it.
+    pub hint: String,
+}
+
+/// The text and hint of a failed download of `url` with the reason `reason`.
+pub fn download_failure(url: &str, reason: &str) -> DownloadFailure {
+    let file = url.rsplit('/').next().unwrap_or(url);
+    DownloadFailure {
+        message: format!("cannot download {file} from {url}: {reason}"),
+        hint: "run the command again; if it fails again, report it".to_owned(),
+    }
+}
+
+/// The host that `aula web` listens on when `--host` is not given.
+pub const DEFAULT_HOST: &str = "127.0.0.1";
+
+/// The URL host to open in a browser for the listen host `host`: `0.0.0.0` and `::` map to
+/// loopback so the printed address is clickable.
+pub fn open_host(host: &str) -> String {
+    if host == "0.0.0.0" {
+        return "127.0.0.1".to_owned();
+    }
+    if host == "::" || host == "[::]" {
+        return "[::1]".to_owned();
+    }
+    if host.contains(':') && !host.starts_with('[') { format!("[{host}]") } else { host.to_owned() }
+}
+
+/// The candidates of a file of a site for the URL path `path` (a pathname that starts with `/`),
+/// in the order to try them: a path that ends with `/` (or is `/`) is its `index.html`; another
+/// path is the path itself and then its `index.html`, as a static host serves a bare folder path.
+/// None when a percent-escape is malformed or not UTF-8.
+pub fn url_files(path: &str) -> Option<Vec<String>> {
+    let rest = path.strip_prefix('/')?;
+    let bytes = rest.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        if bytes[at] == b'%' {
+            let high = hex_digit(*bytes.get(at + 1)?)?;
+            let low = hex_digit(*bytes.get(at + 2)?)?;
+            decoded.push(high * 16 + low);
+            at += 3;
+        } else {
+            decoded.push(bytes[at]);
+            at += 1;
+        }
+    }
+    let file = String::from_utf8(decoded).ok()?;
+    if file.is_empty() || file.ends_with('/') {
+        Some(vec![format!("{file}index.html")])
+    } else {
+        Some(vec![file.clone(), format!("{file}/index.html")])
+    }
+}
+
+/// The value of the hex digit `byte`, or none when it is not a hex digit.
+fn hex_digit(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
     }
 }
 

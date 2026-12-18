@@ -35,15 +35,7 @@ import {
 import { withProjectFonts } from "@beff/aula";
 import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
 
-import {
-  slideTextScene,
-  viewsOf,
-  type Listing,
-  type Pauses,
-  type PlayerTheme,
-  type Series,
-  type Video,
-} from "aula-site";
+import { slideTextScene, type Pauses, type PlayerTheme } from "aula-site";
 import { Parsers } from "./parsers.ts";
 import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
@@ -391,29 +383,6 @@ export function firstParagraph(project: Pick<LocalVideo, "script">): string | nu
   if (script._tag === "Left") return null;
   for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
   return null;
-}
-
-/** The entry of `project` in the list of videos: its id, its title, the text of its first
- * paragraph, its count of chapters and its views. */
-export const listedVideo = (project: LocalVideo): Video => ({
-  id: project.id,
-  title: project.title,
-  description: firstParagraph(project),
-  chapters: project.chapters - 1,
-  views: viewsOf(project.page),
-});
-
-/** What the site of `workspace` lists (`Listing`), with the videos `projects` (the listed ones:
- * the drafts are out unless `--include-drafts`). A series with no listed video is not in it. */
-export function siteListing(
-  workspace: Pick<LoadedWorkspace, "root" | "title" | "description" | "series">,
-  projects: readonly LocalVideo[],
-): Listing {
-  const series = workspace.series.flatMap((one): Series[] => {
-    const videos = projects.filter((project) => project.series === one.id).map(listedVideo);
-    return videos.length === 0 ? [] : [{ id: one.id, title: one.title, description: one.description, videos }];
-  });
-  return { root: workspace.root, title: workspace.title, description: workspace.description, series };
 }
 
 /** The fields of the theme of `project` that the player reads (`BuildState.theme`, #1158): the

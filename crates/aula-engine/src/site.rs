@@ -7,13 +7,12 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleBytes, BundleFile, BundleRead,
-    BundledVoices as WitBundledVoices, CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile,
-    LanguageFiles, LanguageInfo, ManifestFile, ModuleKind as WitModuleKind, MusicInstrument,
-    MusicTrack, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, PlayerPageData,
-    PlayerPageOptions, Provider, SeriesPaths, SiteContent, SiteFile, SiteFilesOptions,
-    SiteListedVideo as WitSiteListedVideo, SiteListing as WitSiteListing, SiteOptions,
-    SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSeries as WitSiteSeries, SiteVideo,
-    VideoPaths, ViewName, Voice, VoicePins,
+    BundledVoices as WitBundledVoices, ChangeVideo, CodeFile, CopyFile, DownloadFailure, FileRoot,
+    Gender, Guest, HostedFile, LanguageFiles, LanguageInfo, ManifestFile,
+    ModuleKind as WitModuleKind, MusicInstrument, MusicTrack, NarrationCatalog, PagePath, Paths,
+    PinnedFile, PlayerPageData, PlayerPageOptions, Provider, SeriesPaths, SiteContent, SiteFile,
+    SiteFilesOptions, SiteFilesResult, SiteOptions, SiteRemoval as WitSiteRemoval,
+    SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -83,53 +82,6 @@ fn paths(paths: aula_site::SitePaths) -> Paths {
     }
 }
 
-/// The stems of the bed of the track `track` for `seed`: the take of each instrument, in the
-/// order of the instruments of the track.
-fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<aula_site::PinnedFile>, Diagnostic> {
-    let track = aula_site::stems::track(track_id).ok_or_else(|| {
-        crate::convert::err_code(
-            format!("the music library has no track {track_id}"),
-            None,
-            "music-error",
-        )
-    })?;
-    let takes: Vec<u32> = track.instruments.iter().map(|i| i.takes.len() as u32).collect();
-    let picks = aula_stage::music::pick(seed, &takes);
-    track
-        .instruments
-        .iter()
-        .zip(picks)
-        .map(|(instrument, pick)| {
-            instrument.takes.get(pick as usize).map(|file| file.file()).ok_or_else(|| {
-                crate::convert::err_code(
-                    format!("the music library has no take of {} in {track_id}", instrument.name),
-                    None,
-                    "music-error",
-                )
-            })
-        })
-        .collect()
-}
-
-fn page_video(one: PageVideo) -> Result<aula_site::PageVideo, Diagnostic> {
-    let stems = match &one.music {
-        None => Vec::new(),
-        Some(music) => picked_stems(&music.track, &music.seed)?,
-    };
-    Ok(aula_site::PageVideo {
-        video: video(one.video),
-        title: one.title,
-        description: one.description,
-        labels: one.labels,
-        language: one.language.into(),
-        narrator: one.narrator,
-        music: one.music.map(|music| (music.track, music.seed)),
-        stems,
-        file: one.file,
-        chapters: one.chapters,
-    })
-}
-
 /// The mix of aula, as the catalog gives it.
 fn bed_mix() -> BedMix {
     let mix = aula_stage::music::Mix::DEFAULT;
@@ -150,94 +102,13 @@ fn bed_mix() -> BedMix {
     }
 }
 
-fn view_name(view: ViewName) -> String {
-    match view {
-        ViewName::Video => "video",
-        ViewName::Article => "article",
-        ViewName::Slides => "slides",
-    }
-    .to_owned()
-}
-
-fn site_root(root: WitSiteRoot) -> aula_site::SiteRoot {
-    match root {
-        WitSiteRoot::Library => aula_site::SiteRoot::Library,
-        WitSiteRoot::Series => aula_site::SiteRoot::Series,
-        WitSiteRoot::Video => aula_site::SiteRoot::Video,
-    }
-}
-
-fn listed_video(video: WitSiteListedVideo) -> aula_site::SiteListedVideo {
-    aula_site::SiteListedVideo {
-        id: video.id,
-        title: video.title,
-        description: video.description,
-        chapters: video.chapters,
-        views: video.views.into_iter().map(view_name).collect(),
-        notice: video.notice,
-    }
-}
-
-fn listing(listing: WitSiteListing) -> aula_site::SiteListing {
-    aula_site::SiteListing {
-        root: site_root(listing.root),
-        title: listing.title,
-        description: listing.description,
-        description_present: listing.description_present.unwrap_or(true),
-        series: listing
-            .series
-            .into_iter()
-            .map(|series| aula_site::SiteListedSeries {
-                id: series.id,
-                title: series.title,
-                description: series.description,
-                description_present: series.description_present.unwrap_or(true),
-                videos: series.videos.into_iter().map(listed_video).collect(),
-            })
-            .collect(),
-    }
-}
-
-fn legacy_listing(options: &SiteFilesOptions) -> aula_site::SiteListing {
-    let series: Vec<WitSiteSeries> = options.series.clone().unwrap_or_default();
-    let root = if options.video_root == Some(true) {
-        aula_site::SiteRoot::Video
-    } else if series.is_empty() {
-        aula_site::SiteRoot::Series
-    } else {
-        aula_site::SiteRoot::Library
-    };
-    aula_site::SiteListing {
-        root,
-        title: options.title.clone().unwrap_or_else(|| "aula".to_owned()),
-        description: None,
-        description_present: false,
-        series: series
-            .into_iter()
-            .map(|series| aula_site::SiteListedSeries {
-                id: series.id,
-                title: series.title,
-                description: None,
-                description_present: false,
-                videos: Vec::new(),
-            })
-            .collect(),
-    }
-}
-
 fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
-    let listing = match &options.listing {
-        Some(listing) => self::listing(listing.clone()),
-        None => legacy_listing(&options),
-    };
     let bundled = match options.bundled {
         None | Some(WitBundledVoices::All) => None,
         Some(WitBundledVoices::Ids(ids)) => Some(ids),
     };
     aula_site::SiteFilesOptions {
-        listing,
         aula: options.aula,
-        language: options.language.into(),
         splash: options.splash,
         base: options.base,
         code: options.code.map(|code| aula_site::SiteCode {
@@ -263,6 +134,56 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
             .into_iter()
             .map(crate::convert::from_wit)
             .collect(),
+    }
+}
+
+fn site_root(root: WitSiteRoot) -> aula_site::SiteRoot {
+    match root {
+        WitSiteRoot::Library => aula_site::SiteRoot::Library,
+        WitSiteRoot::Series => aula_site::SiteRoot::Series,
+        WitSiteRoot::Video => aula_site::SiteRoot::Video,
+    }
+}
+
+fn source(source: SiteSource) -> aula_site::SiteSource {
+    aula_site::SiteSource {
+        root: site_root(source.root),
+        title: source.title,
+        description: source.description,
+        description_present: source.description_present,
+        language: source.language.into(),
+        series: source
+            .series
+            .into_iter()
+            .map(|series| aula_site::SiteSourceSeries {
+                id: series.id,
+                title: series.title,
+                description: series.description,
+                description_present: series.description_present,
+            })
+            .collect(),
+    }
+}
+
+fn source_video(video: SiteSourceVideo) -> aula_site::SiteSourceVideo {
+    aula_site::SiteSourceVideo {
+        id: video.id,
+        title: video.title,
+        series: video.series,
+        description: video.description,
+        chapters: video.chapters,
+        article: video.article,
+        slides: video.slides,
+        notice: video.notice,
+        language: video.language.into(),
+        narrator: video.narrator,
+        music: video.music.map(|music| (music.track, music.seed)),
+        file: video.file,
+        labels: aula_site::SiteViewLabels {
+            video: video.labels.video,
+            article: video.labels.article,
+            slides: video.labels.slides,
+        },
     }
 }
 
@@ -302,25 +223,37 @@ impl Guest for Component {
     }
 
     fn site_files(
-        videos: Vec<PageVideo>,
+        videos: Vec<SiteSourceVideo>,
+        source: Option<SiteSource>,
         page: String,
         player: String,
         page_files: Vec<String>,
         options: SiteFilesOptions,
-    ) -> Result<Vec<SiteFile>, Diagnostic> {
-        let videos: Vec<aula_site::PageVideo> =
-            videos.into_iter().map(page_video).collect::<Result<_, _>>()?;
-        let files =
-            aula_site::site_files(&videos, &page, &player, &page_files, &files_options(options))
-                .map_err(|error| crate::convert::diagnostic(&error))?;
-        Ok(files
-            .into_iter()
-            .map(|file| SiteFile {
-                path: file.path,
-                content_type: file.content_type,
-                content: content(file.content),
-            })
-            .collect())
+    ) -> Result<SiteFilesResult, Diagnostic> {
+        let videos: Vec<aula_site::SiteSourceVideo> =
+            videos.into_iter().map(source_video).collect();
+        let source = source.map(self::source);
+        let built = aula_site::site_files(
+            &videos,
+            source.as_ref(),
+            &page,
+            &player,
+            &page_files,
+            &files_options(options),
+        )
+        .map_err(|error| crate::convert::diagnostic(&error))?;
+        Ok(SiteFilesResult {
+            files: built
+                .files
+                .into_iter()
+                .map(|file| SiteFile {
+                    path: file.path,
+                    content_type: file.content_type,
+                    content: content(file.content),
+                })
+                .collect(),
+            copied: built.copied,
+        })
     }
 
     fn player_page(
@@ -401,6 +334,42 @@ impl Guest for Component {
 
     fn site_line(out: String, videos: u32, copied: u32, bytes: u64) -> String {
         aula_site::out::site_line(&out, videos, copied, bytes)
+    }
+
+    fn download_error(url: String, reason: String) -> DownloadFailure {
+        let failure = aula_site::download_failure(&url, &reason);
+        DownloadFailure { message: failure.message, hint: failure.hint }
+    }
+
+    fn default_host() -> String {
+        aula_site::DEFAULT_HOST.to_owned()
+    }
+
+    fn open_host(host: String) -> String {
+        aula_site::open_host(&host)
+    }
+
+    fn url_files(path: String) -> Option<Vec<String>> {
+        aula_site::url_files(&path)
+    }
+
+    fn change_lines(
+        root: String,
+        before: Vec<ChangeVideo>,
+        after: Vec<ChangeVideo>,
+        paths: Vec<String>,
+    ) -> Vec<String> {
+        let listed = |videos: Vec<ChangeVideo>| -> Vec<aula_site::ChangeVideo> {
+            videos
+                .into_iter()
+                .map(|video| aula_site::ChangeVideo {
+                    id: video.id,
+                    title: video.title,
+                    folder: video.folder,
+                })
+                .collect()
+        };
+        aula_site::change_lines(&root, &listed(before), &listed(after), &paths)
     }
 
     fn isolation_headers() -> Vec<(String, String)> {

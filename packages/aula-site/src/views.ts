@@ -49,12 +49,6 @@ export function viewOf(name: ViewName): (typeof VIEWS)[number] {
   return view;
 }
 
-/** The views of a video with the page group `page` of its theme: the player, and each other view
- * that the theme leaves on. `aula site` writes the app page at the path of each, and the switch
- * links to each. */
-export const viewsOf = (page: Theme["page"]): ViewName[] =>
-  VIEWS.filter((view) => view.flag == null || page[view.flag]).map((view) => view.name);
-
 /** The attribute of the root element of a page that plays a video: the player, the article and
  * the slides of a video, and the root of a site whose root is a video. `aula site` writes it, and
  * the script in the head of the page starts the download of the voice only on such a page. */

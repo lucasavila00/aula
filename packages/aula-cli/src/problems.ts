@@ -43,10 +43,7 @@ export async function runJson(
     if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
     const engine = await getEngineMemoized(capabilities);
     const diagnostics = diagnosticsOf(capabilities, error, host(capabilities, cwd));
-    using checks = new engine.engine.CheckRun([], true, false);
-    const lines = checks.series(name, diagnostics);
-    for (const line of lines.err) capabilities.log.err(line);
-    for (const line of lines.out) capabilities.log.out(line);
+    capabilities.log.out(engine.engine.checkErrorJson(name, diagnostics));
     return 1;
   }
 }

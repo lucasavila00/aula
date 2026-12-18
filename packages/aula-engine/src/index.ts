@@ -137,7 +137,13 @@ export {
 export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
 export type { Assets, AssetsCapability, EngineFs, EngineFsCapability, FileUrl } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
-export type { Effect, InstallStep, ShownEffect } from "./generated/interfaces/aula-engine-install.js";
+export type {
+  ApplyFailure,
+  Effect,
+  InstallStep,
+  ShownEffect,
+  StepResult,
+} from "./generated/interfaces/aula-engine-install.js";
 export type {
   CueKey,
   CuePhonemes,
@@ -156,9 +162,10 @@ export type {
   ManifestFile,
   MusicInstrument,
   MusicTrack,
+  ChangeVideo,
+  DownloadFailure,
   PageMusic,
   PagePath,
-  PageVideo,
   Paths as SitePaths,
   PinnedFile,
   SeriesPaths,
@@ -169,13 +176,15 @@ export type {
   SiteContent,
   SiteFile,
   SiteFilesOptions,
-  SiteListedSeries,
-  SiteListedVideo,
-  SiteListing,
+  SiteFilesResult,
   SiteOptions,
   SiteRemoval,
   SiteRoot,
+  SiteSource,
+  SiteSourceSeries,
+  SiteSourceVideo,
   SiteVideo,
+  SiteViewLabels,
   VideoPaths,
   ViewName,
 } from "./generated/interfaces/aula-engine-site.js";

@@ -18,7 +18,7 @@ export interface Video {
   description?: string | null | undefined;
   /** The count of its chapters, the title card not included. */
   chapters: number;
-  /** Its views (`viewsOf`): the player, and each other view (`VIEWS`) that its theme leaves on. */
+  /** Its views: the player, and each other view (`VIEWS`) that its theme leaves on. */
   views: ViewName[];
 }
 

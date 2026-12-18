@@ -60,18 +60,22 @@ const packages = (folder: string, manager: string, verb: string, exact: string):
   [
     [verb, exact, "@beff/aula@0.40.0", "@beff/aula-cli@0.40.0", "@beff/aula-method@0.40.0"],
     [verb, "-D", "typescript", "@types/node"],
-  ].map((args) => ({
-    tag: "apply" as const,
-    val: {
-      effects: [
-        {
-          effect: { tag: "run" as const, val: { command: manager, args, cwd: folder } },
-          text: `run ${[manager, ...args].join(" ")}`,
-        },
-      ],
-      hint: "fix it and run npx -y @beff/aula-cli@latest install again",
-    },
-  }));
+  ].map((args) => {
+    const text = `run ${[manager, ...args].join(" ")}`;
+    return {
+      tag: "apply" as const,
+      val: {
+        effects: [
+          {
+            effect: { tag: "run" as const, val: { command: manager, args, cwd: folder } },
+            text,
+          },
+        ],
+        hint: "fix it and run npx -y @beff/aula-cli@latest install again",
+        lines: [`done: ${text}`],
+      },
+    };
+  });
 
 /** The effect that links `skill` into `skillFolder`, with its text. */
 const linkEffect = (folder: string, skillFolder: string, skill: string): ShownEffect => ({
@@ -94,6 +98,7 @@ const linkStep = (skill: string, skillFolder: string, effects: ShownEffect[]): I
   val: {
     effects,
     hint: `read the skill at ${SKILLS}/${skill}/SKILL.md, or ask the person to allow writes to ${skillFolder} and run npx -y @beff/aula-cli@latest install again`,
+    lines: effects.map((effect) => `done: ${effect.text}`),
   },
 });
 
@@ -119,6 +124,7 @@ test("an empty folder: two runs, a tsconfig.json and a wait for the skills", asy
           },
         ],
         hint: `ask the person to allow writes to ${folder.path}`,
+        lines: ["done: write tsconfig.json"],
       },
     },
     {

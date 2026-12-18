@@ -1590,9 +1590,10 @@ interface engine {
   /// it draws the thumbnail.
   record preview-run { jobs: list<preview-job>, chapters: option<list<u32>>, thumbnail: bool }
   /// The targets `given` (`<chapter>`, `<chapter>:<line>`, and `thumbnail`) of `aula preview`:
-  /// the chapters that they need (none: every chapter), whether it draws the thumbnail, and the
-  /// number of jobs, before the text of each chapter is read.
-  record preview-target-plan { jobs: u32, chapters: option<list<u32>>, thumbnail: bool }
+  /// the chapters that they need (none: every chapter), whether it draws the thumbnail, whether
+  /// there are no chapter jobs (the thumbnail alone), and the number of jobs, before the text of
+  /// each chapter is read.
+  record preview-target-plan { jobs: u32, chapters: option<list<u32>>, thumbnail: bool, thumbnail-only: bool }
   /// The targets of `aula preview` for a video whose chapters are named `names` (the title card
   /// first). A chapter that is not a number of the video is an error.
   preview-targets: func(names: list<string>, given: list<string>) -> result<preview-target-plan, diagnostic>;
@@ -1620,17 +1621,19 @@ interface engine {
   record preview-timing { chapter: u32, findings: list<diagnostic> }
   /// One checked chapter of a preview: its index and its checked chapter.
   record preview-chapter { index: u32, chapter: checked-chapter }
-  /// What a preview checked before its end: its name, whether a chapter stopped it, the findings
-  /// of the video and of the title card, and its checked chapters.
+  /// What a preview checked before its end: its name, the findings of the video, and its checked
+  /// chapters in any order (the title card is index 0).
   record preview-check {
     name: string,
-    stopped: bool,
     video: list<diagnostic>,
-    title-card: chapter-findings,
     chapters: list<preview-chapter>,
   }
+  /// The path of the thumbnail picture of `aula preview` in the output folder `out`:
+  /// `<out>/thumbnail.png`.
+  preview-thumbnail-file: func(out: string) -> string;
   /// The lines at the end of a preview, and whether it found no error: the errors and the count
-  /// line when a chapter stopped it, or the paths of the pictures and the count line.
+  /// line when a finding is an error (a chapter stopped it), or the paths of the pictures and
+  /// the count line. The chapters are put in their index order, with the title card separate.
   preview-end: func(checked: preview-check, timing: list<preview-timing>, written: list<string>) -> check-end;
   /// The picture and rate of `aula export`: its width and height in pixels, and its frames a
   /// second.
@@ -1666,8 +1669,9 @@ interface engine {
   /// the draw commands over them.
   record export-caption { %from: u32, to: u32, over: overlay }
   /// One chapter video of `aula export` from the scene that the host drew: its MP4 file, the
-  /// scene frame of each video frame, and the caption overlays to draw over it.
-  record export-chapter { video: string, frames: list<u32>, captions: list<export-caption> }
+  /// scene frame of each video frame, the caption overlays to draw over it, and the arguments of
+  /// ffmpeg that encode the frames (raw RGBA frames on its stdin) to that MP4 file.
+  record export-chapter { video: string, frames: list<u32>, captions: list<export-caption>, ffmpeg: list<string> }
   /// The steps of `aula export` after the chapters are drawn: render each chapter video, write
   /// the narration to `audio`, write `concat` (the list of the chapter videos) and `captions`
   /// (the SRT text) with their text, run ffmpeg with `ffmpeg`, check the sync (`export-sync`),
@@ -1680,6 +1684,10 @@ interface engine {
     ffmpeg: list<string>,
     srt: option<string>,
   }
+  /// The scene files of the chapters `chapters` in the work folder `work`, in that order: each
+  /// is `<work>/<chapter>.scene`, where the host writes the scene of a chapter before it draws
+  /// its video.
+  export-scenes: func(work: string, chapters: list<string>) -> list<string>;
   /// The absolute path of the MP4 file `out` written in the working folder `cwd`: an error
   /// (`wrong-argument`) when it does not end with `.mp4`.
   export-path: func(cwd: string, out: string) -> result<string, diagnostic>;
@@ -1688,15 +1696,23 @@ interface engine {
   /// The line of the sync check of `aula export`: the video `out` is `video` seconds long and the
   /// narration `narration` seconds; more than one frame at `fps` apart is an error.
   export-sync: func(out: string, video: f64, narration: f64, fps: u32) -> result<string, diagnostic>;
+  /// The result of the check of the video `name` before `aula export`: when `ok` is false the
+  /// export stops (ADR 10) and the stopped line is in `lines`; else it goes on with no line.
+  export-check: func(name: string, ok: bool) -> check-end;
+  /// Whether `aula export` stops after drawing its chapters: true when any chapter failed.
+  export-drawn-stop: func(drawn: list<export-drawn>) -> bool;
   /// A chapter of `aula export` that was drawn (`ok`) or failed: the `done`th of `total`.
   record export-drawn { done: u32, total: u32, name: string, ok: bool }
   /// The music bed of `aula export`: its name (the track and the take of each instrument) and
   /// its seed.
   record export-music { bed: string, seed: string }
+  /// One cue of `aula export` being narrated: cue `spoken` (from 1) of `count`, with its text.
+  record export-narrating { spoken: u32, count: u32, text: string }
   /// A step of `aula export` that it prints.
   variant export-event {
     /// The check of video `name` found errors: the export stops.
     stopped(string),
+    narrating(export-narrating),
     drawn(export-drawn),
     /// The narration is this many seconds long.
     narrated(f64),
@@ -1902,8 +1918,13 @@ interface engine {
   resource check-run {
     /// A check of `videos` (the result of `run-videos`): their ids, in order, and the skip line of
     /// each draft. With `json`, each result is one JSON object; with `warnings-are-errors`, each
-    /// warning of the series checks becomes an error.
-    constructor(videos: list<run-video>, json: bool, warnings-are-errors: bool);
+    /// warning of the series checks becomes an error. With `site`, these are the checks of `aula
+    /// site`: they draw no thumbnail.
+    constructor(videos: list<run-video>, json: bool, warnings-are-errors: bool, site: bool);
+    /// True when the run draws the thumbnail of each video: false for `aula site`.
+    thumbnails: func() -> bool;
+    /// True when the run found no error so far.
+    ok: func() -> bool;
     /// The progress line of video `index`. None when the run has one video.
     started: func(index: u32) -> check-lines;
     /// `findings` are `check-findings` of `v`, each with its source line.
@@ -1949,6 +1970,9 @@ interface engine {
   check-text: func(v: checked-video) -> string;
   /// `aula check --json`: the counts, the findings and the notes.
   check-json: func(v: checked-video) -> string;
+  /// `aula check --json` for an error that stops the command: one JSON object with the finding
+  /// `findings` of the video `name`, as a check with no chapters prints it.
+  check-error-json: func(name: string, findings: list<diagnostic>) -> string;
   /// `aula timeline`: the storyboard, each chapter with its items and the findings and notes
   /// under them, the pace, the notes and the count line.
   timeline-text: func(v: checked-video) -> string;
@@ -2028,13 +2052,27 @@ interface install {
   /// An effect and the text that describes it from the folder of the install:
   /// `link .claude/skills/x to node_modules/…/x`.
   record shown-effect { effect: effect, text: string }
-  /// Effects to apply in order. `hint` is for the error when one of them fails.
-  record apply { effects: list<shown-effect>, hint: string }
+  /// Effects to apply in order. `hint` is for the error when one of them fails. `lines` are the
+  /// lines of the step of a real run that succeeded: `done: <text>` for each effect.
+  record apply { effects: list<shown-effect>, hint: string, lines: list<string> }
   /// A step that the plan cannot do before the steps above it are applied.
   record wait { does: string, failed: diagnostic }
   /// One step of the plan: the effects to apply, a refused link, a step after the packages, or
   /// the lines of a dry run.
   variant install-step { apply(apply), refuse(diagnostic), wait(wait), lines(list<string>) }
+  /// The effect that failed in a step of a real install: its index in the effects and the reason.
+  record apply-failure { effect: u32, reason: string }
+  /// The result of a step of a real install: the lines to print and the errors of the step.
+  record step-result { lines: list<string>, failed: list<diagnostic> }
+  /// The result of the step `step` of a real install: its lines, and the error of the effect
+  /// `failure.effect` when the effect failed with `failure.reason` and no later effect ran.
+  step-outcome: func(step: install-step, failure: option<apply-failure>) -> step-result;
+  /// The reason of a `run` effect whose command is not on the PATH: `<command> is not on the PATH`.
+  run-missing: func(command: string) -> string;
+  /// The reason of a `run` effect that could not start: `cannot run <command>: <message>`.
+  run-error: func(command: string, message: string) -> string;
+  /// The reason of a `run` effect that stopped with exit code `code`: `it stopped with exit code`.
+  run-exit: func(code: u32) -> string;
 
   /// The steps that install the three aula packages at `version` in `folder`, and write
   /// `tsconfig.json` when there is none. It reads the lockfiles from `folder` up and
@@ -2296,39 +2334,51 @@ interface site {
   site-paths: func(videos: list<site-video>, options: site-options) -> paths;
   /// Each of `files` at its place on its host (`<host><sha256>/<name>`).
   hosted-files: func(files: list<pinned-file>) -> list<hosted-file>;
-  /// A series of a library, which has a page: its id and its title.
-  record site-series { id: string, title: string }
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
   /// What a site's entry module exports: a library, a series or one video.
   enum site-root { library, series, video }
-  /// A video in the listing of a site: its id, its title, its description, its chapter count
-  /// (the title card is not counted), its views and its notice (when it has one).
-  record site-listed-video {
+  /// A series of the root of a site, for `site-files`.
+  record site-source-series {
     id: string,
     title: string,
     description: option<string>,
-    chapters: u32,
-    views: list<view-name>,
-    notice: option<string>,
+    /// True when the JSON has a `description` key (a null, not an absent field).
+    description-present: bool,
   }
-  /// A series in the listing of a site: its id, its title, its description and its videos.
-  record site-listed-series {
-    id: string,
-    title: string,
-    description: option<string>,
-    /// True when the JSON has a `description` key (a null, not an absent field); none: true.
-    description-present: option<bool>,
-    videos: list<site-listed-video>,
-  }
-  /// What a site lists: its root kind, its title and description, and its series.
-  record site-listing {
+  /// What the root of a site is, for `site-files`.
+  record site-source {
     root: site-root,
     title: string,
     description: option<string>,
-    /// True when the JSON has a `description` key (a null, not an absent field); none: true.
-    description-present: option<bool>,
-    series: list<site-listed-series>,
+    /// True when the JSON has a `description` key (a null, not an absent field).
+    description-present: bool,
+    language: narration-language,
+    series: list<site-source-series>,
+  }
+  /// The music of a page's video: the track of its bed and the seed that picks its takes.
+  record page-music { track: string, seed: string }
+  /// The labels of the views of a video, in its language.
+  record site-view-labels { video: string, article: string, slides: string }
+  /// A video of a root, as the shell reads it, for `site-files`: its id, title, series, first
+  /// paragraph, chapters and what its theme asks the site to show and load.
+  record site-source-video {
+    id: string,
+    title: string,
+    series: string,
+    description: option<string>,
+    /// The module of each of its chapters, from the root.
+    chapters: list<string>,
+    /// True when its theme shows its article page.
+    article: bool,
+    /// True when its theme shows its slides page.
+    slides: bool,
+    notice: option<string>,
+    language: narration-language,
+    narrator: string,
+    music: option<page-music>,
+    file: string,
+    labels: site-view-labels,
   }
   /// A video in the site list: its id, its title, its description, its chapter count and its
   /// views.
@@ -2360,25 +2410,6 @@ interface site {
   }
   /// The hosted files of a language.
   record language-files { language: narration-language, files: list<pinned-file> }
-  /// The music of a page's video: the track of its bed and the seed that picks its takes.
-  record page-music { track: string, seed: string }
-  /// A video of a site with what its pages say and what it loads: its paths (as `site-paths`
-  /// takes them), its title, the first paragraph of its text (the description of its pages), the
-  /// label of each view (in the order of `site-video.views`, in the language of its video), the
-  /// language of its narration, the voice that its theme recommends, the music of its bed
-  /// (none: no music), the module of its `AulaVideo` call and the module of each of its chapters
-  /// (paths from the root).
-  record page-video {
-    video: site-video,
-    title: string,
-    description: option<string>,
-    labels: list<string>,
-    language: narration-language,
-    narrator: string,
-    music: option<page-music>,
-    file: string,
-    chapters: list<string>,
-  }
   /// A file of the code of the root's bundle: its path in the bundle, the module of the root whose
   /// `import()` it is the entry of (none: the entry file or a chunk of shared code), the files of
   /// the bundle that it imports with an `import` statement, and the modules of the root in it.
@@ -2392,28 +2423,21 @@ interface site {
   /// the lazy parts of the video, the files that they import, and a module of its own for each
   /// provided package.
   record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports>, provided: list<provided-package> }
-  /// What a site is made with besides its videos and its page: its title, the language of its
-  /// root and the splash strings in that language (by their keys in the UI strings, and
-  /// `isolationError`), its base path (none: each page has its own), whether its root plays its
-  /// one video, the series of a library, the code of its root (none: a site of diagnostics), the
-  /// imported files of its scenes, the voices of `bundle.voices` of `aula.json` (none: every
-  /// voice of the catalog; `aula/aula` is in every site, and its file in the language of the root
-  /// is the page's weight file), and whether the page loads the hosted files from the site's
-  /// copies. The taggers and the stems are in the catalog (`catalog`). `listing` is what the
-  /// site lists: its series, videos and notices. `aula` is the version of aula that makes the
-  /// site: each video bundle names it. `diagnostics` are the diagnostics of a site that has
-  /// them: the site list carries them.
+  /// What a site is made with besides its videos and its page: the splash strings in the
+  /// language of its root (by their keys in the UI strings, and `isolationError`), its base path
+  /// (none: each page has its own), the code of its root (none: a site of diagnostics), the
+  /// voices of `bundle.voices` of `aula.json` (none: every voice of the catalog; `aula/aula` is
+  /// in every site, and its file in the language of the root is the page's weight file), and
+  /// whether the page loads the hosted files from the site's copies. The taggers and the stems
+  /// are in the catalog (`catalog`). `aula` is the version of aula that makes the site: each
+  /// video bundle names it. `diagnostics` are the diagnostics of a site that has them: the site
+  /// list carries them.
   record site-files-options {
-    title: option<string>,
-    language: narration-language,
     splash: list<tuple<string, string>>,
     base: option<string>,
-    video-root: option<bool>,
-    series: option<list<site-series>>,
     code: option<site-code>,
     bundled: option<bundled-voices>,
     local-assets: bool,
-    listing: option<site-listing>,
     aula: string,
     diagnostics: option<list<diagnostic>>,
   }
@@ -2437,13 +2461,16 @@ interface site {
   /// content.
   record site-file { path: string, content-type: string, content: site-content }
 
-  /// The files of the site of `videos` with the built page `page` (its `index.html`, a template
-  /// with slots `{{aula:<name>}}`) and its `aula-player.json` `player`, whose files are
-  /// `page-files`. Each page is a `player-page`. The site list and `llms.txt` are text of this
-  /// call. An error when the player is not of a format that aula reads, when the page is not the
-  /// template of this version, when a splash string is missing, when `--base` does not start and end with `/`, or
-  /// when a video needs a voice that the site does not bundle.
-  site-files: func(videos: list<page-video>, page: string, player: string, page-files: list<string>, options: site-files-options) -> result<list<site-file>, diagnostic>;
+  /// The files of the site of the raw `videos` of its root and `source` (none for a site of
+  /// diagnostics), with the built page `page` (its `index.html`, a template with slots
+  /// `{{aula:<name>}}`) and its `aula-player.json` `player`, whose files are `page-files`. Each
+  /// page is a `player-page`. The site list and `llms.txt` are text of this call. With no videos
+  /// and no diagnostics, the site has no files. An error when the player is not of a format that
+  /// aula reads, when the page is not the template of this version, when a splash string is
+  /// missing, when `--base` does not start and end with `/`, or when a video needs a voice that
+  /// the site does not bundle.
+  record site-files-result { files: list<site-file>, copied: u32 }
+  site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, player: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (aula-voice's file in the
   /// language of the page), its language, and the voices that it offers.
@@ -2503,6 +2530,29 @@ interface site {
   site-out: func(root: string, out: string) -> result<_, diagnostic>;
   /// The line that prints after `aula site` wrote the site: `<out>: N videos, N files, N kB`.
   site-line: func(out: string, videos: u32, copied: u32, bytes: u64) -> string;
+  /// The message and hint of a failed download of `url`: `cannot download <file> from <url>:
+  /// <reason>`, where `<file>` is the last part of the URL path.
+  record download-failure { message: string, hint: string }
+  /// The message and hint of a failed download of `url` with the reason `reason`.
+  download-error: func(url: string, reason: string) -> download-failure;
+  /// The host that `aula web` listens on when `--host` is not given: `127.0.0.1`.
+  default-host: func() -> string;
+  /// The URL host to open in a browser for the listen host `host`: `0.0.0.0` and `::` map to
+  /// loopback so the printed address is clickable.
+  open-host: func(host: string) -> string;
+  /// The candidates of a file of a site for the URL path `path` (a pathname that starts with
+  /// `/`), in the order to try them: a path that ends with `/` (or is `/`) is its `index.html`;
+  /// another path is the path itself and then its `index.html`, as a static host serves a bare
+  /// folder path. None when a percent-escape is malformed or not UTF-8.
+  url-files: func(path: string) -> option<list<string>>;
+  /// One video in the list that `aula web` compares from one change to the next: its id, title
+  /// and the folder of the file of its `AulaVideo` call, on disk.
+  record change-video { id: string, title: string, folder: string }
+  /// The lines that `aula web` prints after a change, one for each fact: videos added and
+  /// removed, a change of order or titles, the changed files of each video
+  /// (`<id> changed: ...`) and each changed file in no video folder
+  /// (`changed, no video uses it: ...`).
+  change-lines: func(root: string, before: list<change-video>, after: list<change-video>, paths: list<string>) -> list<string>;
   /// The headers of a cross-origin isolated page: `aula web` sends them, and the service worker
   /// of a static site adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;
@@ -2578,14 +2628,16 @@ interface site {
     tracks: list<music-track>,
     mix: bed-mix,
   }
-  /// The files of a voice that speaks a language, and its key in the key of a kept clock or
-  /// speech: its id and the first 12 hex digits of the SHA-256 of each file.
+  /// The files of a voice that speaks a language (with the files of the default voice in that
+  /// language, each file one time), and its key in the key of a kept clock or speech: its id and
+  /// the first 12 hex digits of the SHA-256 of each file.
   record voice-pins { files: list<pinned-file>, key: string }
 
   /// The catalog.
   catalog: func() -> narration-catalog;
-  /// The files of a voice that speaks a language, and its key for a kept speech. `voice-unknown`
-  /// when `voice` is not a voice, `voice-language` when it does not speak `language`.
+  /// The files of the voice `voice` that speaks a language and of the default voice in that
+  /// language, each file one time, and its key for a kept speech. `voice-unknown` when `voice`
+  /// is not a voice, `voice-language` when it does not speak `language`.
   voice-files: func(voice: string, language: narration-language) -> result<voice-pins, diagnostic>;
   /// The voice of a run: `--voice` (`given`), or the voice of the theme (`recommended`).
   /// `voice-unknown` or `voice-language` on a wrong value.
