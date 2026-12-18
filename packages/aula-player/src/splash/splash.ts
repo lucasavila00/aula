@@ -6,6 +6,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { once, type RunStorageCapability } from "aula-engine";
+import { type UiStrings, uiStrings } from "../ui-catalog/index.ts";
 import {
   type EnginePhase,
   progress,
@@ -18,9 +19,7 @@ import {
   withVideos,
   withVoice,
   type VoicePhase,
-  type UiStrings,
-  uiStrings,
-} from "aula-site";
+} from "./model.ts";
 
 import type { DocumentCapability } from "../capabilities.ts";
 import { pageLanguage } from "../page-data.ts";

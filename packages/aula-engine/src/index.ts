@@ -184,7 +184,6 @@ export type {
   SiteSourceSeries,
   SiteSourceVideo,
   SiteVideo,
-  SiteViewLabels,
   VideoPaths,
   ViewName,
 } from "./generated/interfaces/aula-engine-site.js";

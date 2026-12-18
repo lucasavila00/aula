@@ -6,11 +6,11 @@
 // catalog's own suite (aula-video, ui-catalog/catalog.test.ts).
 
 import MARK from "aula-engine/mark.svg?raw";
-import { fill, uiStrings } from "aula-site";
+import { fill, uiStrings } from "../src/ui-catalog/index.ts";
 import { expect, test } from "vitest";
 
 import { MENU_OPTIONS, MENU_ROWS } from "../src/settings.ts";
-import { splashMarkup, splashScript, splashSlot } from "../src/splash/markup.ts";
+import { splashMarkup, splashScript, byLanguage } from "../src/splash/markup.ts";
 
 test("the English strings are the labels and notes of MENU_ROWS and MENU_OPTIONS", () => {
   const english = uiStrings("en");
@@ -65,12 +65,15 @@ test("an es root gets the Spanish player, settings and splash text (#1418)", () 
   expect(strings.splash.appDidNotLoad).toBe("La aplicación no cargó. Recarga la página.");
 });
 
-test("the splash that the build writes has a slot for each string and no text of a language", () => {
-  const markup = splashMarkup(splashSlot, MARK);
-  expect(markup).toContain('role="status">{{aula:splash.loadingAula}}</p>');
-  expect(markup).toContain('<span class="splash-label">{{aula:splash.appRow}}</span>');
-  expect(markup).not.toContain("Loading");
-  expect(splashScript(splashSlot("appDidNotLoad"))).toContain('"{{aula:splash.appDidNotLoad}}"');
+test("the splash that the build writes has each string in each language, and no slot (#1943)", () => {
+  const markup = splashMarkup(MARK);
+  expect(markup).toContain(
+    'role="status"><span lang="en">Loading aula…</span><span lang="pt-BR">Carregando o aula…</span><span lang="es">Cargando aula…</span></p>',
+  );
+  expect(markup).not.toContain("{{aula:");
+  const script = splashScript(byLanguage((strings) => strings.splash.appDidNotLoad));
+  for (const language of ["en", "pt-BR", "es"])
+    expect(script).toContain(JSON.stringify(uiStrings(language).splash.appDidNotLoad));
 });
 
 test("the English strings are the strings every page showed", () => {

@@ -11,11 +11,11 @@ Each version of aula publishes its player as `@beff/aula-player`, with the same 
 | File | What it is |
 | --- | --- |
 | `aula-player.json` | `{ "format": 1, "aula": "<version>", "hosted": { "<language>": [{ "url", "name", "sha256" }] } }`. A host refuses a player whose `format` it does not know. `hosted` lists, for each language (`en`, `pt-BR`, `es`), the hosted files that `aula check` and `aula site` of a root in it load: a host that runs the CLI, such as aula-cloud, copies them. |
-| `index.html` | The page template, with no video in it: slots `{{aula:<name>}}`. |
+| `index.html` | The page template, with no video in it: the slots `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`. It has the text of each language and shows the text of its `lang`. |
 | `assets/`, `isolation.js` | The engine wasm, the player JS, the fonts and the data files. |
 | `third-party-licenses/` | The license texts of the code and the data in the files. |
 
-A host copies the files, fills `index.html` with `player-page` of the engine (the list of the videos, the base, the splash strings), and serves a bundle of the same version of aula. `@beff/aula-cloud` is such a host. `scripts/package.ts` makes the package in `dist/` (`publishConfig.directory`).
+A host copies the files, fills `index.html` with `player-page` of the engine (the language, the title of the video, the list of the videos and the base), and serves a bundle of the same version of aula. `@beff/aula-cloud` is such a host. `scripts/package.ts` makes the package in `dist/` (`publishConfig.directory`).
 
 ## How it works
 
@@ -28,7 +28,7 @@ A host copies the files, fills `index.html` with `player-page` of the engine (th
 | The narrator | Each cue is a task on the page's worker pool (`src/services.ts`), with at most 2 narrator workers. `voiceScript` of `early.ts` starts the weight download at the first byte of the HTML. |
 | Cross-origin isolation | `src/isolation/`. `aula web` sends the headers (`packages/aula-cli/src/web/server.ts`). On a static host, `isolation.js` adds them and the page reloads once (`sessionStorage` flag `aula-isolation-reload`). |
 | The model files | `src/asset-cache.ts` and `src/asset-check.ts` keep each file in Cache Storage by its URL and check its SHA-256. A new file gets a new URL. |
-| The text of the app | One catalog per language (`aula-video`, `src/ui-catalog/`). To add a language, add a catalog beside `en.ts` and an entry in `ui-catalog/index.ts`. |
+| The text of the app | One catalog per language (`src/ui-catalog/`), with the splash text. No host gives a string. To add a language, add a catalog beside `en.ts` and an entry in `ui-catalog/index.ts`. |
 
 - The build runs in a pool worker (affinity `build`), and the frames in another (affinity `render`). The page keeps the DOM, the frame clock and the sound.
 - Playback starts when 2 s after the position are ready, and holds when fewer are ready (ADR 06). The build drops the drawings and audio outside 30 s before to 180 s after the position.

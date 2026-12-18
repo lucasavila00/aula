@@ -2,7 +2,7 @@
 // (`splashMarkup`), painted by the code that paints it in the page (`paintSplash`, `endSplash`),
 // with no load, no timer and no network.
 import MARK from "aula-engine/mark.svg?raw";
-import { uiStrings } from "aula-site";
+import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
 import { splashMarkup } from "../../../aula-player/src/splash/markup.ts";
 import { endSplash, paintSplash } from "../../../aula-player/src/splash/splash.ts";
@@ -20,7 +20,7 @@ export function SplashFrame({ language, state }: SplashFrameProps) {
   const paint = (element: HTMLDivElement | null | undefined): void => {
     if (!element) return;
     const strings = uiStrings(language);
-    element.innerHTML = splashMarkup((key) => strings.splash[key], MARK);
+    element.innerHTML = splashMarkup(MARK);
     element.removeAttribute("data-state");
     element.removeAttribute("data-failed");
     element.removeAttribute("data-live");
@@ -37,5 +37,5 @@ export function SplashFrame({ language, state }: SplashFrameProps) {
     paintSplash(element, SPLASH_STATES[state], strings);
     if (state === "done") endSplash(element);
   };
-  return <div id="splash" ref={paint} />;
+  return <div id="splash" lang={language} ref={paint} />;
 }

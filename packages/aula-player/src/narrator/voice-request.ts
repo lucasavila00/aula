@@ -12,18 +12,20 @@ import { ISOLATION_FAIL_MARK, type IsolationPage, registerIsolation } from "../i
 /** What the build gives the head script: the names of the page's data element (`PAGE_DATA_ID` of
  * aula-site), of the page's Cache Storage (`ASSET_CACHE`) and of the mark of a page that plays a
  * video (`VIDEO_PAGE_MARK` of aula-site), and the message of a page that is not cross-origin
- * isolated (`app.isolationError` of the UI strings, in the language of the page). */
+ * isolated in each language (`app.isolationError` of the UI strings, by tag): the script throws
+ * the one of the page's `lang`. */
 export interface VoiceRequestConfig {
   pageDataId: string;
   cache: string;
   videoMark: string;
-  isolationError: string;
+  isolationError: Record<string, string>;
 }
 
 /** What the head script reads of the page: the page passes `window`. */
 export interface VoicePage extends IsolationPage {
   readonly document: IsolationPage["document"] & {
     readonly documentElement: IsolationPage["document"]["documentElement"] & {
+      readonly lang: string;
       hasAttribute(name: string): boolean;
     };
     getElementById(id: string): { readonly textContent: string | null | undefined } | null | undefined;
@@ -75,6 +77,7 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
   if (page.document.documentElement.hasAttribute(config.videoMark)) void settled(page.aulaVoice());
   registerIsolation(page, isolated.resolve, () => {
     page.document.documentElement.setAttribute(ISOLATION_FAIL_MARK, "");
-    throw new Error(config.isolationError);
+    const messages = config.isolationError;
+    throw new Error(messages[page.document.documentElement.lang] ?? messages["en"]);
   });
 }

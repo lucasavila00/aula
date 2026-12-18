@@ -7,7 +7,7 @@
 // over the picture.
 
 import type { Writes } from "../writes.ts";
-import { fill, type UiStrings } from "aula-site";
+import { fill, type UiStrings } from "../ui-catalog/index.ts";
 import {
   banner,
   controlsShown,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { uiStrings } from "aula-site";
+import { uiStrings } from "../src/ui-catalog/index.ts";
 import { placeLabel, placeState, seekText, waitText } from "../src/view.ts";
 
 const PORTUGUESE = uiStrings("pt-BR");

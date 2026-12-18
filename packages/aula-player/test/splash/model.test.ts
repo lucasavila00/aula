@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 
+import { uiStrings } from "../../src/ui-catalog/index.ts";
 import {
   megabytes,
-  uiStrings,
   progress,
   rows,
   START,
@@ -11,7 +11,7 @@ import {
   withVideos,
   withVoice,
   type SplashState,
-} from "aula-site";
+} from "../../src/splash/model.ts";
 
 const PORTUGUESE = uiStrings("pt-BR");
 const ENGLISH = uiStrings("en");

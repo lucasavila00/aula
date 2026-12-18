@@ -18,7 +18,7 @@ import type { Plugin, UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./early.ts";
-import { SPLASH_STYLE, splashMarkup, splashScript, splashSlot } from "./src/splash/markup.ts";
+import { byLanguage, SPLASH_STYLE, splashMarkup, splashScript } from "./src/splash/markup.ts";
 import { faviconHref, getEngine, PAGE_STYLE } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
@@ -54,9 +54,9 @@ const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-engine/ma
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
  * page's favicon (aula's mark), the page's data element (src/page-data.ts) and the request for the
  * weight file (early.ts), which starts in parallel with the page's finished bundle. The page is a
- * template with no text of a language: its data, its language, its title and each splash string
- * are slots (`{{aula:<name>}}`), which `aula site` and `aula web` fill in each page they write
- * (`site-files` of the engine). */
+ * template with three slots (`{{aula:<name>}}`): its language, its title and its data, which a
+ * host fills in each page it writes (`player-page` of the engine). It carries the text of each
+ * language, and shows the text of its `lang` (#1943). */
 function splash(): Plugin {
   return {
     name: "aula-splash",
@@ -69,16 +69,20 @@ function splash(): Plugin {
       },
       {
         tag: "script",
-        children: voiceScript(splashSlot("isolationError")),
+        children: voiceScript(byLanguage((strings) => strings.app.isolationError)),
         injectTo: "head-prepend",
       },
-      { tag: "script", children: splashScript(splashSlot("appDidNotLoad")), injectTo: "head-prepend" },
+      {
+        tag: "script",
+        children: splashScript(byLanguage((strings) => strings.splash.appDidNotLoad)),
+        injectTo: "head-prepend",
+      },
       // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
       // SPLASH_STYLE (and, later, app.css, which does not declare them again) uses them.
       { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
-      { tag: "div", attrs: { id: "splash" }, children: splashMarkup(splashSlot, MARK), injectTo: "body-prepend" },
+      { tag: "div", attrs: { id: "splash" }, children: splashMarkup(MARK), injectTo: "body-prepend" },
     ],
   };
 }

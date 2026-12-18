@@ -4,8 +4,8 @@
 // by construction.
 //
 // The engine makes the list (`site-files` of its `site` interface, crates/aula-site): every path
-// of the site, its media type, the HTML of each page (its title, its head, its language and its
-// splash, in the language of the root) and which hosted files the site has. This file reads the
+// of the site, its media type, the HTML of each page (its title, its head and its language) and
+// which hosted files the site has. This file reads the
 // built page and what the root gives, calls the engine once, and reads the bytes of each file of
 // the list:
 // - a page: its HTML, from the engine (`player-page`: the built page with its slots filled, for
@@ -51,7 +51,6 @@ import {
 } from "aula-engine";
 import type { NarrationLanguage } from "@beff/aula";
 import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, type LocalVideo } from "aula-project";
-import { uiStrings } from "aula-site";
 import { printErrors } from "@beff/client";
 
 import type { HostedFilesCapability } from "./capabilities.ts";
@@ -172,16 +171,6 @@ async function providedModules(
   return parsed.data;
 }
 
-/** The splash strings of the page in `language`: the splash of its UI strings, and the message of
- * a page that is not cross-origin isolated. */
-function splashStrings(language: string): [string, string][] {
-  const strings = uiStrings(language);
-  const splash: [string, string][] = Object.entries(strings.splash).flatMap(([key, text]) =>
-    typeof text === "string" ? [[key, text]] : [],
-  );
-  return [...splash, ["isolationError", strings.app.isolationError]];
-}
-
 /** A file of a site made of `content`. */
 const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new TextEncoder().encode(content));
 
@@ -213,12 +202,7 @@ export async function siteFiles(
       engine.site.siteFiles(videos, source, index, player, [...page.keys()], { ...common, ...given }),
     );
   if (resolved._tag === "Left") {
-    // A site with diagnostics has no root language: its page is in English.
-    const language = "en";
-    const listed = list([], undefined, {
-      splash: splashStrings(language),
-      diagnostics: resolved.left,
-    });
+    const listed = list([], undefined, { diagnostics: resolved.left });
     return filesOf(
       capabilities,
       listed.files,
@@ -247,7 +231,6 @@ export async function siteFiles(
   };
   const videos: SiteSourceVideo[] = projects.map((project) => {
     const description = firstParagraph(project);
-    const labels = uiStrings(project.language).views;
     return {
       id: project.id,
       title: project.title,
@@ -261,7 +244,6 @@ export async function siteFiles(
       narrator: project.narrator,
       ...(project.music === false ? {} : { music: { track: project.music.track, seed: project.music.seed } }),
       file: project.file,
-      labels: { video: labels.video, article: labels.article, slides: labels.slides },
     };
   });
   const bundled = options.copyAssets
@@ -270,7 +252,6 @@ export async function siteFiles(
       : { tag: "ids" as const, val: Array.from(resolved.right.bundled) }
     : undefined;
   const listed = list(videos, source, {
-    splash: splashStrings(language),
     code: siteCode(bundle.metafile, bundle.entry, await providedModules(capabilities, page)),
     ...(bundled == null ? {} : { bundled }),
   });
