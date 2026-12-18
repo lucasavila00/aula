@@ -14,7 +14,7 @@ use crate::bindings::exports::aula::engine::engine::{
     TextSlant,
 };
 use crate::point;
-use crate::{AnimationRes, Callback, color, hex, num, pt, pts, run, threw};
+use crate::{AnimationRes, Callback, color, color_or, hex, num, num_or, pt, pts, run, threw};
 
 /// An owned `mobject` handle.
 pub(crate) type Handle = Mobject;
@@ -277,20 +277,23 @@ pub(crate) fn always_redraw(make: u32) -> Mob {
 
 /// Arrow options with checked values.
 pub(crate) fn arrow_options(l: &str, o: ArrowOptions) -> Result<ArrowOpts, Diagnostic> {
+    let d = ArrowOpts::default();
     Ok(ArrowOpts {
-        color: color(l, "color", &o.color)?,
-        stroke_width: num(l, "strokeWidth", o.stroke_width)?,
-        buff: num(l, "buff", o.buff)?,
-        tip_length: num(l, "tipLength", o.tip_length)?,
-        max_tip_length_to_length_ratio: num(
+        color: color_or(l, "color", o.color, d.color)?,
+        stroke_width: num_or(l, "strokeWidth", o.stroke_width, d.stroke_width)?,
+        buff: num_or(l, "buff", o.buff, d.buff)?,
+        tip_length: num_or(l, "tipLength", o.tip_length, d.tip_length)?,
+        max_tip_length_to_length_ratio: num_or(
             l,
             "maxTipLengthToLengthRatio",
             o.max_tip_length_to_length_ratio,
+            d.max_tip_length_to_length_ratio,
         )?,
-        max_stroke_width_to_length_ratio: num(
+        max_stroke_width_to_length_ratio: num_or(
             l,
             "maxStrokeWidthToLengthRatio",
             o.max_stroke_width_to_length_ratio,
+            d.max_stroke_width_to_length_ratio,
         )?,
     })
 }
