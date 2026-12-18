@@ -92,6 +92,7 @@ export function siteFiles(
         series: _series,
         media: _media,
         paths: _paths,
+        files: _files,
         code,
         ...workspace
       } = json.right;
