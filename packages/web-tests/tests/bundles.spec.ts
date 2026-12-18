@@ -37,16 +37,19 @@ async function plays(page: Page): Promise<void> {
   await expect(page.getByRole("alert")).toBeHidden();
 }
 
-test("a copy of the bundle folder of a video at another path plays, with no file of the old folder", async ({
+/** The folder of the copy of the bundle, at another depth than the folder of the video. */
+const MOVED = "/elsewhere/deep/two-columns/";
+
+test("a copy of the bundle folder of a video at another depth plays, with the same bytes and no file of the old folder", async ({
   page,
 }) => {
   await using copy = await mkdtempDisposable(join(tmpdir(), "aula-bundle-"));
   await cp(join(FIXTURES_SITE, VIDEO), copy.path, { recursive: true });
   const list = await siteList();
-  // The site list names the copy, at `moved/`, as the bundle folder of the video.
+  // The site list names the copy as the bundle folder of the video. No file of the copy changes.
   const right = Reflect.get(Object(list.json), "right");
   const videos: { id: string; bundle: string }[] = Reflect.get(Object(Reflect.get(Object(right), "paths")), "videos");
-  for (const video of videos) if (video.id === VIDEO) video.bundle = "moved/";
+  for (const video of videos) if (video.id === VIDEO) video.bundle = MOVED.slice(1);
   const asked: string[] = [];
   await using site = await siteServer(FIXTURES_SITE, (path, response) => {
     asked.push(path);
@@ -54,8 +57,8 @@ test("a copy of the bundle folder of a video at another path plays, with no file
       sendJson(response, list.json);
       return true;
     }
-    if (path.startsWith("/moved/")) {
-      sendFile(response, join(copy.path, path.slice("/moved/".length)));
+    if (path.startsWith(MOVED)) {
+      sendFile(response, join(copy.path, path.slice(MOVED.length)));
       return true;
     }
     if (path.startsWith(`/${VIDEO}/`) && !path.endsWith(".html") && !path.endsWith("/")) {
@@ -67,7 +70,7 @@ test("a copy of the bundle folder of a video at another path plays, with no file
   });
   await page.goto(`${site.url}${VIDEO}/`);
   await plays(page);
-  expect(asked).toContain("/moved/aula-bundle.json");
+  expect(asked).toContain(`${MOVED}aula-bundle.json`);
   expect(asked.filter((path) => path.startsWith(`/${VIDEO}/`) && !path.endsWith("/"))).toEqual([]);
 });
 
