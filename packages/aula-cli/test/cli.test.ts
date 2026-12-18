@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, AulaChapter, say, videoRun } from "@beff/aula";
 import { chapterNames } from "aula-engine";
-import { header } from "aula-video";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
@@ -38,7 +37,7 @@ describe("aula CLI", () => {
     );
   });
 
-  test("a project: its id, its chapter names and its storyboard header", async () => {
+  test("a project: its id and its chapter names", async () => {
     await using run = await videoRun(await nodeEngine());
     const chapter = AulaChapter({
       id: "who-absorbs-the-loss",
@@ -58,7 +57,6 @@ describe("aula CLI", () => {
       }),
     );
     expect(chapterNames(project)).toEqual(["title", "who-absorbs-the-loss"]);
-    expect(header(project)).toBe("# Démo: Two Columns\n");
   });
 
   test(

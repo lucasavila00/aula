@@ -1,4 +1,4 @@
-// The chapters of a project: their header and their text (readChapter of @beff/aula).
+// The chapters of a project: the ones a command needs and their text (readChapter of @beff/aula).
 
 import { type LazyVideo, readChapter, type ResolvedVideo } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
@@ -14,12 +14,6 @@ import {
 
 /** What the engine needs: aula's files and the values of the run. */
 type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
-
-/** The storyboard header: `# <title>`, then the project's storyboard. */
-export function header(project: ResolvedVideo): string {
-  const body = (project.storyboard ?? "").trim();
-  return body === "" ? `# ${project.title}\n` : `# ${project.title}\n\n${body}\n`;
-}
 
 /** The chapters (from 1) that the targets `given` of a command need, before its chapter modules
  * load (`run-targets` of the engine), or null for every chapter. A chapter is named by its number

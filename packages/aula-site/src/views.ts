@@ -61,10 +61,6 @@ export const viewsOf = (page: Theme["page"]): ViewName[] =>
  * the script in the head of the page starts the download of the voice only on such a page. */
 export const VIDEO_PAGE_MARK = "data-aula-video";
 
-/** `text` with `&`, `<`, `>` and `"` escaped, for HTML. */
-export const escapeHtml = (text: string): string =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-
 /** The title of the page of the view `view` of a video on the site with the title `site`, which
  * the app sets as it moves: the player has the title of its video (the site's title for the
  * list, `video` null), and another view the title of the video and its label `label` (resolved by

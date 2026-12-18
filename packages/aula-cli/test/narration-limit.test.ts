@@ -12,11 +12,10 @@ import { expect, test } from "vitest";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "../src/commands.ts";
 import long from "./fixtures/long-paragraph/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
-import { oneNarrator } from "aula-voice";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 

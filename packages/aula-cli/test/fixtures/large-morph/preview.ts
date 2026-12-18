@@ -27,10 +27,9 @@ import { nodeEngine } from "@beff/aula/node";
 import type { EnvCapability, ThreadCapability } from "../../../src/capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
 import { stillClock } from "../clock.ts";
-import { collectingLog } from "../capabilities.ts";
+import { collectingLog, oneNarrator } from "../capabilities.ts";
 import { preview } from "../../../src/commands.ts";
 import project from "./index.ts";
-import { oneNarrator } from "aula-voice";
 import { resolveChapters, resolveVideo, videoRun } from "@beff/aula";
 import { EN } from "../../test-inputs.ts";
 
