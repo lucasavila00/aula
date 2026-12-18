@@ -12,7 +12,16 @@ import { type Worker, type WorkerOptions, workerData } from "node:worker_threads
 import type { Capabilities } from "@beff/diy";
 import { type AssetsCapability, getEngineModulesMemoized, once, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
-import { attempt, createPool, type Pool, poolSize, type TaskRef, taskRef, type WorkerMessage } from "aula-project";
+import {
+  attempt,
+  createPool,
+  type Pool,
+  poolSize,
+  type TaskRef,
+  taskRef,
+  WORKER_MEMORY,
+  type WorkerMessage,
+} from "aula-project";
 
 import type { EnvCapability, TaskCapabilities, ThreadCapability } from "./capabilities.ts";
 
@@ -27,29 +36,8 @@ const POOL_WORKER_MARK = "aulaPoolWorker";
  * aula-voice holds about 300 MB. */
 const MEMORY_CAP = 1024 * 1024 * 1024;
 
-/** The memory of one worker at its peak, in bytes, for the size of the pool (`poolSize`) and before
- * each worker starts (`memoryHolds`): in `aula export` of fixtures/bank-funding-and-solvency, 8
- * worker threads that narrate and render added about 3.0 GB to the process, about 380 MB each.
- * The estimate is 512 MB, above that, so that a burst of starts stays in the memory (#1221). */
-export const WORKER_MEMORY = 512 * 1024 * 1024;
-
 /** The priority of aula's threads (#1221): nice 10, below the desktop and the other programs. */
 export const LOW_PRIORITY = 10;
-
-/** The cores of the machine in `/proc/cpuinfo` (Linux): the distinct pairs of `physical id` and
- * `core id`. Undefined when the text has no core ids (another system, or a CPU that does not list
- * them). */
-export function physicalCores(cpuinfo: string): number | undefined | null {
-  const cores = new Set<string>();
-  let chip = "0";
-  for (const line of cpuinfo.split("\n")) {
-    const [key = "", value = ""] = line.split(":").map((part) => part.trim());
-    if (key === "processor") chip = "0";
-    if (key === "physical id") chip = value;
-    if (key === "core id") cores.add(`${chip}:${value}`);
-  }
-  return cores.size === 0 ? undefined : cores.size;
-}
 
 /** The last lines of the output of a worker that did not start, in its error. */
 const STDERR_LINES = 20;

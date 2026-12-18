@@ -299,7 +299,7 @@ export function readChapter(
 }
 
 /** How aula checks a chapter. */
-export interface CheckOptions extends ReadOptions {
+export interface ChapterCheckOptions extends ReadOptions {
   /** The text of the chapter from its read (`readChapter`), when the caller read it: the check
    * does not read the chapter again. */
   text?: ChapterText | undefined | null;
@@ -312,7 +312,7 @@ export interface CheckOptions extends ReadOptions {
 export function checkChapter(
   project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
-  options: CheckOptions,
+  options: ChapterCheckOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
   const host = options.host ?? nodeHost(runEngine());
   const { theme } = project;

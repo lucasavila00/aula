@@ -87,7 +87,8 @@ The spoken step writes numbers, units, amounts, dates, times, powers, symbols an
 
 aula's lexicon (`crates/aula-engine/src/lexicon.rs`) fixes words that misaki reads badly. Its readings use misaki's symbols, and each symbol must be in Kokoro's token table.
 
-- A word that is read badly in every video: add it to the lexicon, with a comment.
+- A word that is not a name and that is read badly in every subject: add it to aula's lexicon, with a comment.
+- A name (a tool, a product, an organization) or a word of one subject: the lexicon of the kit.
 - A class of words that is read badly (a unit, a form of number): add a rule to the spoken step.
 - A word with one reading in one video: the [video lexicon](#the-video-lexicon).
 - A word whose reading changes with the context: [`pronounce`](#a-reading-that-depends-on-the-context).

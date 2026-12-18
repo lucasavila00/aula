@@ -5,7 +5,7 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { error, Problems } from "aula-engine";
+import { error, parseJson, Problems } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { Parsers } from "./parsers.ts";
@@ -34,7 +34,9 @@ async function installedVersion(
 ): Promise<string | undefined | null> {
   const file = path.join(folder, name.slice("@beff/".length), "package.json");
   if (!capabilities.fs.existsSync(file)) return undefined;
-  const parsed = Parsers.PackageJson.safeParse(JSON.parse(await capabilities.fs.readFile(file, "utf8")) as unknown);
+  const json = parseJson(await capabilities.fs.readFile(file, "utf8"));
+  if (json._tag === "Left") throw json.left;
+  const parsed = Parsers.PackageJson.safeParse(json.right);
   return parsed.success ? parsed.data.version : undefined;
 }
 

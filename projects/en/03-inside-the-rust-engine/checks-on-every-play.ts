@@ -2,7 +2,11 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { AUDIO, FAINT, GREY, INK, RED, VALUE, label } from "./parts.ts";
+import { kit } from "example-kit";
+
+import { RED, VALUE } from "./parts.ts";
+
+const { AUDIO, FAINT, GREY, INK, label } = kit.aula;
 
 const AUDIT = "../../packages/aula-method/src/rules/layout.ts";
 const CHAPTER = "../../crates/aula-stage/src/chapter.rs";

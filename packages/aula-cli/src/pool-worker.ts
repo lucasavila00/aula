@@ -27,7 +27,7 @@ import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine
 import { requireTex } from "aula-engine/node";
 import { type PhononCapability, voiceNarrator, type NarratorCapability } from "aula-voice";
 import { assetCache, checkVoiceFiles, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
-import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
+import { importModule, serveTasks, transferables, type WorkerMessage } from "aula-project";
 import type { SpawnCapability } from "aula-project/node";
 
 import { LOW_PRIORITY } from "./pool-node.ts";
@@ -115,18 +115,9 @@ const memory = (): number => {
 };
 
 // Each task module loads once, a lazy of this worker.
-const serve = serveTasks(capabilities, post, memory, lazies.keyed(importModule));
+const serve = serveTasks(capabilities, post, memory, lazies.keyed(importModule), () => process.exit(0));
 
-// One task at a time, in the order they came.
-let chain = Promise.resolve(true);
-port.on("message", (message: ParentMessage) => {
-  chain = chain.then(async (open) => {
-    if (!open) return false;
-    const more = await serve(message);
-    // The pool stops this idle worker: its answers are all posted.
-    if (!more) process.exit(0);
-    return more;
-  });
-});
+// The pool stops this idle worker: serveTasks calls process.exit(0) after the tasks before it.
+port.on("message", serve);
 
 post({ kind: "ready" });

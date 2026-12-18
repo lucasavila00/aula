@@ -51,6 +51,7 @@ import {
   isError,
   wrongArgument,
   diagnosticsOf,
+  parseJson,
   type TokenBatch,
   videoTimeline as timedVideo,
   type TexCapability,
@@ -816,7 +817,9 @@ export async function tokens(
   for await (const line of lines) {
     number += 1;
     if (!line.trim()) continue;
-    const parsed = Parsers.TokensLine.safeParse(JSON.parse(line));
+    const json = parseJson(line);
+    if (json._tag === "Left") throw json.left;
+    const parsed = Parsers.TokensLine.safeParse(json.right);
     if (!parsed.success) throw wrongArgument(`stdin line ${String(number)}: expected {"id"?: string, "text": string}`);
     const { id, text } = parsed.data;
     const batches = (await tokensOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));

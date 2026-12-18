@@ -1,5 +1,9 @@
 import { AulaThumbnail, m } from "@beff/aula";
-import { INK, PIC, arrow, edge, picture, pixelGrid, treeNode } from "./parts.ts";
+import { kit } from "example-kit";
+
+import { PIC, edge, picture, pixelGrid, treeNode } from "./parts.ts";
+
+const { INK, arrow } = kit.aula;
 
 /** The main picture: the scene tree and the teal box it draws, then the pixels of the frame. */
 function mainPicture(): m.Mobject {

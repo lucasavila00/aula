@@ -138,7 +138,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   page.onSettled = () => {
     splash.end();
   };
-  page.reads(async (path) => await current()?.bytes(path));
+  page.reads(async (path) => {
+    const files = current();
+    return files == null ? { _tag: "Right", right: null } : await files.bytes(path);
+  });
   const player = createPlayer(capabilities, page, strings);
   /** The player and the build play at `speed` (#1151): the player waits at its place until the
    * build's sound is at it. */
@@ -288,9 +291,12 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
       send({ type: "listed", result: { _tag: "Left", left: await built.shown(listing.left) }, site: null });
       return;
     }
-    // The paths come with the list, from the same site bundle: the side column shows a video only
-    // after the list.
-    if (bundle != null) page.sitePaths(await bundle.paths());
+    // The paths and the catalog of the voices come with the list, from the same site bundle: the
+    // side column shows a video only after the list, and the settings name the voices from it.
+    if (bundle != null) {
+      page.sitePaths(await bundle.paths());
+      page.catalog(await bundle.catalog());
+    }
     page.siteTitle(listing.right.title);
     send({ type: "listed", result: listing, site: listing.right.title });
   }

@@ -3,7 +3,8 @@
 // published manifest (package.publish.json, which `prepack` puts in place) has only the bundle,
 // the files that it reads at run time and the dependencies of the bundle. esbuild bundles the
 // entry points (the CLI, the worker process of the pool and its task modules) with the private
-// workspace packages inlined, plus the public `@beff/aula` entry that user chapters remap to.
+// workspace packages inlined, plus the public `@beff/aula` and `@beff/aula-method` entries that user
+// chapters and themes remap to.
 // Then it copies the files that the CLI reads at run time. dist/ mirrors this package (dist/src/
 // has the code), so `PACKAGE` (src/package.ts) holds in both. Last, it removes the copies in
 // dist/web/ of the other files of dist/ (scripts/share.ts), so the package ships each file one
@@ -36,6 +37,7 @@ const { metafile } = await esbuild.build({
     "src/render-task.ts",
     { in: join(PACKAGE, "../aula-voice/src/cue-task.ts"), out: "cue-task" },
     { in: join(AULA, "index.ts"), out: "aula" },
+    { in: join(PACKAGE, "../aula-method/src/index.ts"), out: "aula-method" },
     // MathJax, at a fixed name next to the chunks: the first formula loads it with `require`
     // (`requireTex` of aula-engine).
     { in: join(PACKAGE, "../aula-engine/src/tex-mathjax.ts"), out: "tex-mathjax" },

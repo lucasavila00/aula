@@ -35,6 +35,14 @@ function errors(rules: Readonly<Record<string, Setting>> | undefined, from: stri
   );
 }
 
+/** JSON is parsed only by `parseJson` (`aula-engine/src/errors.ts`): a text from another program
+ * is data in an `Either`. Tests, tooling and build scripts parse their own JSON in Node. */
+const NO_JSON_PARSE = {
+  object: "JSON",
+  property: "parse",
+  message: "Parse JSON with parseJson (aula-engine): it returns Either<SyntaxError, unknown>.",
+};
+
 /** No React effects (#1554): they run late, run twice and depend on the order of renders. The work
  * goes in an event handler, or in the shell after the state changes. The DOM work that React
  * cannot do with props (a native dialog, the scroll of a box) is two hooks in one file,
@@ -127,7 +135,12 @@ const VIDEO_CODE = {
   files: ["examples/**", "fixtures/**", "projects/**"],
   rules: {
     "typescript/no-explicit-any": "off",
-    "no-restricted-properties": ["error", ...NO_REACT_EFFECT_PROPERTIES, ...NO_REACT_CONTEXT_PROPERTIES],
+    "no-restricted-properties": [
+      "error",
+      ...NO_REACT_EFFECT_PROPERTIES,
+      ...NO_REACT_CONTEXT_PROPERTIES,
+      NO_JSON_PARSE,
+    ],
     "no-restricted-globals": "off",
     "no-empty": "off",
     "no-underscore-dangle": "off",
@@ -175,6 +188,7 @@ export default defineConfig({
       ...NO_MOCK_PROPERTIES,
       ...NO_REACT_EFFECT_PROPERTIES,
       ...NO_REACT_CONTEXT_PROPERTIES,
+      NO_JSON_PARSE,
     ],
     "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT] }],
     "no-global-assign": "error",
@@ -255,7 +269,9 @@ export default defineConfig({
           "packages/aula-engine/src/user-code.ts",
           "packages/aula-engine/src/errors.ts",
           "packages/aula-engine/src/engine-errors.ts",
+          "packages/aula-player/src/splash/markup.ts",
           "packages/aula-voice/src/node.ts",
+          "packages/aula-project/src/node.ts",
           "packages/aula-project/src/pool.ts",
           "packages/aula-project/src/update.ts",
           "packages/aula-project/src/effects.ts",
@@ -537,6 +553,29 @@ export default defineConfig({
         ],
       },
     },
+    // Tests, tooling and build scripts parse their own JSON in Node; only aula's source uses
+    // `parseJson`. `parseJson` itself and the splash's standalone browser script are the
+    // exceptions: the script cannot import the engine.
+    {
+      files: [
+        "packages/*/test/**/*.ts",
+        "packages/*/test/**/*.tsx",
+        "packages/*/scripts/**/*.ts",
+        "packages/dev-scripts/**/*.ts",
+        "packages/web-tests/**/*.ts",
+        "packages/aula-player/vite.ts",
+        "packages/aula-engine/src/errors.ts",
+        "packages/aula-player/src/splash/markup.ts",
+      ],
+      rules: {
+        "no-restricted-properties": [
+          "error",
+          ...NO_MOCK_PROPERTIES,
+          ...NO_REACT_EFFECT_PROPERTIES,
+          ...NO_REACT_CONTEXT_PROPERTIES,
+        ],
+      },
+    },
     // The page code that the React Compiler compiles (vite.ts): no manual memoization.
     {
       files: ["packages/aula-player/src/pages/**/*.ts", "packages/aula-player/src/pages/**/*.tsx"],
@@ -554,6 +593,7 @@ export default defineConfig({
           ...NO_REACT_EFFECT_PROPERTIES,
           ...NO_REACT_CONTEXT_PROPERTIES,
           ...NO_MANUAL_MEMO_PROPERTIES,
+          NO_JSON_PARSE,
         ],
       },
     },

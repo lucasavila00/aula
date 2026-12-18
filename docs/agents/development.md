@@ -141,7 +141,7 @@ Fonts:
 
 The app is `packages/aula-player` ([Web app](./web.md)). Vite builds it into `packages/aula-cli/web/site/` (`pnpm --filter aula-player build`; `pnpm install` does it too). `siteFiles` of `packages/aula-cli/src/site.ts` makes the files of a site from the list of `site-files` of the engine (`crates/aula-site`).
 
-- Node prebuilds the `WorkspaceBundle` with esbuild. The browser never bundles code: the build worker links the bundle to the app's `aula.js` and `aula-method.js` chunks.
+- Node prebuilds the `WorkspaceBundle` with esbuild. The CLI and the page each give `@beff/aula` and `@beff/aula-method` to a `WorkspaceBundle`, from their own build; the browser never bundles code, and the build worker links the bundle to the app's `aula.js` and `aula-method.js` chunks.
 - The build runs in a pool worker (affinity `build`), and the frames in another (affinity `render`). The page keeps the DOM, the frame clock and the sound.
 - The sound is the clock. One audio worklet (`src/worklet.ts`) makes all the sound.
 - The CLI runs chapters with the user's Node, and the page uses esbuild. aula does not define the TypeScript syntax of a chapter. Do not report the difference as a defect.

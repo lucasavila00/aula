@@ -78,9 +78,9 @@ test("a theme specifier resolves through the injected resolver, from the folder 
   );
   const repo = temp.path;
   const calls: [string, string][] = [];
-  const declared = await declaredRoot(capabilities, repo, repo, (folder, specifier) => {
+  const declared = await declaredRoot(capabilities, repo, repo, async (folder, specifier) => {
     calls.push([folder, specifier]);
-    return path.join(folder, "node_modules/my-kit/theme.ts");
+    return { _tag: "Right" as const, right: path.join(folder, "node_modules/my-kit/theme.ts") };
   });
   expect(calls).toEqual([[repo, "my-kit/theme"]]);
   expect(declared).toEqual({
@@ -107,7 +107,7 @@ test("relative theme values are never treated as specifiers (#1444)", async () =
   );
   const repo = temp.path;
   const calls: string[] = [];
-  const resolver = (_folder: string, specifier: string): string => {
+  const resolver = async (_folder: string, specifier: string) => {
     calls.push(specifier);
     throw new Error("a relative theme must not be resolved as a specifier");
   };
@@ -132,15 +132,15 @@ test("an unresolvable theme specifier is bad-entry, naming the specifier (#1444)
       message: `aula.json declares theme "my-kit/theme", but it cannot be resolved from .`,
     }),
   ];
-  const unresolved = await attempt(declaredRoot(capabilities, repo, repo, () => undefined));
+  const unresolved = await attempt(
+    declaredRoot(capabilities, repo, repo, async () => ({ _tag: "Left" as const, left: "no such package" })),
+  );
   if (unresolved._tag === "Right") throw new Error("declaredRoot did not throw");
   if (!(unresolved.left instanceof Problems)) throw unresolved.left;
   expect(unresolved.left.diagnostics).toEqual(expected);
-  // A resolver that throws resolves nothing, with the same error.
+  // A resolver that gives a Left resolves nothing, with the same error.
   const throwing = await attempt(
-    declaredRoot(capabilities, repo, repo, () => {
-      throw new Error("no such package");
-    }),
+    declaredRoot(capabilities, repo, repo, async () => ({ _tag: "Left" as const, left: "no such package" })),
   );
   if (throwing._tag === "Right") throw new Error("declaredRoot did not throw");
   if (!(throwing.left instanceof Problems)) throw throwing.left;
@@ -297,7 +297,10 @@ const aVideo = (id: string) =>
   });
 
 /** The fake resolver of the specifier tests (#1444): `my-kit/theme` from its folder. */
-const kitThemeFile = (folder: string): string => path.join(folder, "node_modules/my-kit/theme.ts");
+const kitThemeFile = async (folder: string) => ({
+  _tag: "Right" as const,
+  right: path.join(folder, "node_modules/my-kit/theme.ts"),
+});
 
 test("a missing entry file is bad-entry, naming aula.json", async () => {
   await using run = await videoRun(await nodeEngine());

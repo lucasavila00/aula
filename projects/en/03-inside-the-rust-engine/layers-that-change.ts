@@ -2,7 +2,11 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { FAINT, GREY, INK, PIC, VALUE, label } from "./parts.ts";
+import { kit } from "example-kit";
+
+import { PIC, VALUE } from "./parts.ts";
+
+const { FAINT, GREY, INK, label } = kit.aula;
 
 const RECORDER = "../../crates/aula-scene/src/record.rs";
 const SCENE_LIB = "../../crates/aula-scene/src/lib.rs";

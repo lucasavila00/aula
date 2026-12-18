@@ -20,12 +20,12 @@ export {
 export type { Asset, AssetPlace, AssetUse, ImportProblem, ResolvedAsset } from "./asset.ts";
 export { captionAt } from "./caption.ts";
 export { Problems, asErrors, diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
-export { AulaError, aulaError, fault, inStep, settled } from "./errors.ts";
+export { AulaError, aulaError, fault, inStep, parseJson, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
 export type {
   Animation,
   Chapter,
-  Lexicon as ProjectLexicon,
+  ProjectLexicon,
   Mobject,
   Tracker,
   ArrowFact,

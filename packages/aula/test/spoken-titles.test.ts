@@ -338,7 +338,8 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
 
   const headingLine = here() + 1;
   const heading = say`...`;
-  const paragraphLine = here() + 1;
+  const paragraphLine = here() + 2;
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- the test reads the line of its paragraph here
   const badTimeline = () => [paragraph({}, {}), say`...`, show`hold``25%`];
   const badChapter = AulaChapter({
     id: "dots",
