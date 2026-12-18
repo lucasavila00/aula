@@ -39,29 +39,21 @@ import {
   type Diagnostic,
   getEngine,
   getEngineMemoized,
-  type PageVideo,
   planned,
   Problems,
   type ManifestFile,
   type SiteContent,
   type SiteFile as EngineSiteFile,
   type SiteFilesOptions,
-  type SiteListing,
+  type SiteSource,
+  type SiteSourceVideo,
   videoMarkdown,
   wrongArgument,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import type { NarrationLanguage } from "@beff/aula";
-import {
-  firstParagraph,
-  type LoadedWorkspace,
-  siteCode,
-  siteListing,
-  type WorkspaceBundle,
-  type LocalVideo,
-} from "aula-project";
-import { viewOf, viewsOf } from "aula-site";
+import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, type LocalVideo } from "aula-project";
 import { printErrors } from "@beff/client";
 
 import type { HostedFilesCapability } from "./capabilities.ts";
@@ -213,61 +205,57 @@ export async function siteFiles(
     localAssets: options.hosts === "site",
     aula: await cliVersion(capabilities, PACKAGE),
   };
-  const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, keyof typeof common>) =>
+  const list = (
+    videos: SiteSourceVideo[],
+    source: SiteSource | null | undefined,
+    given: Omit<SiteFilesOptions, keyof typeof common>,
+  ) =>
     planned(capabilities, () =>
-      engine.site.siteFiles(videos, index, player, [...page.keys()], { ...common, ...given }),
+      engine.site.siteFiles(videos, source, index, player, [...page.keys()], { ...common, ...given }),
     );
   if (resolved._tag === "Left") {
-    // A site with diagnostics has no root language: its page is in English.
-    const language = "en";
-    const listed = list([], { language, diagnostics: resolved.left });
-    return filesOf(capabilities, listed, page, {
-      root: (file) => fault(`a site with diagnostics has no file ${file}`),
-      bundle: (file) => fault(`no ${file.tag}`),
-    });
+    const listed = list([], undefined, { diagnostics: resolved.left });
+    return filesOf(
+      capabilities,
+      listed.files,
+      page,
+      {
+        root: (file) => fault(`a site with diagnostics has no file ${file}`),
+        bundle: (file) => fault(`no ${file.tag}`),
+      },
+      listed.copied,
+    );
   }
   const { projects, bundle, language } = resolved.right;
   const tree = nodeTree(capabilities, folder);
-  // The listing and the description of each page read the first paragraph of each video: they
-  // run the code of the chapters.
-  const listing = siteListing(resolved.right, projects);
-  const projectById = new Map(projects.map((project) => [project.id, project]));
-  const listedListing: SiteListing = {
-    root: listing.root,
-    title: listing.title,
-    description: listing.description,
-    descriptionPresent: typeof listing.description !== "undefined",
-    series: listing.series.map((series) => ({
+  const source: SiteSource = {
+    root: resolved.right.root,
+    title: resolved.right.title,
+    description: resolved.right.description,
+    descriptionPresent: typeof resolved.right.description !== "undefined",
+    language,
+    series: resolved.right.series.map((series) => ({
       id: series.id,
       title: series.title,
       description: series.description,
       descriptionPresent: typeof series.description !== "undefined",
-      videos: series.videos.map((video) => {
-        const project = projectById.get(video.id) ?? fault(`no video ${video.id} in the site`);
-        return {
-          id: video.id,
-          title: video.title,
-          description: video.description,
-          chapters: video.chapters,
-          views: video.views,
-          notice: project.notice,
-          markdown: project.page.article,
-        };
-      }),
     })),
   };
-  const videos: PageVideo[] = projects.map((project) => {
-    const views = viewsOf(project.page);
+  const videos: SiteSourceVideo[] = projects.map((project) => {
     const description = firstParagraph(project);
     return {
-      video: { id: project.id, views: views.map((view) => viewOf(view).path), markdown: project.page.article },
+      id: project.id,
       title: project.title,
+      series: project.series,
       ...(description == null ? {} : { description }),
+      chapters: project.chapterPlaces.map((place) => place.file),
+      article: project.page.article,
+      slides: project.page.slides,
+      ...(project.notice == null ? {} : { notice: project.notice }),
       language: project.language,
       narrator: project.narrator,
       ...(project.music === false ? {} : { music: { track: project.music.track, seed: project.music.seed } }),
       file: project.file,
-      chapters: project.chapterPlaces.map((place) => place.file),
     };
   });
   const bundled = options.copyAssets
@@ -275,30 +263,34 @@ export async function siteFiles(
       ? ({ tag: "all" } as const)
       : { tag: "ids" as const, val: Array.from(resolved.right.bundled) }
     : undefined;
-  const listed = list(videos, {
-    language,
+  const listed = list(videos, source, {
     code: siteCode(bundle.metafile, bundle.entry, await providedModules(capabilities, page)),
-    listing: listedListing,
     ...(bundled == null ? {} : { bundled }),
   });
   const code = new Map(bundle.files.map((file) => [file.path, file]));
   const codeOf = (file: string) => code.get(file) ?? fault(`no file ${file} in the bundle`);
   const project = new Map(projects.map((one) => [one.id, one]));
-  return filesOf(capabilities, listed, page, {
-    // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
-    // the package.
-    root: (file) => tree.diskPath(file),
-    bundle: async (file) => {
-      // Each file of the bundle, linked to the module of each provided package in its bundle.
-      if (file.tag === "code") return engine.site.linkBundle(codeOf(file.val.path).code, file.val.links);
-      if (file.tag === "source-map") return codeOf(file.val).map;
-      if (file.tag === "markdown") {
-        const one = project.get(file.val) ?? fault(`no video ${file.val}`);
-        return markdownOf(capabilities, one);
-      }
-      return fault("no file of the bundle");
+  return filesOf(
+    capabilities,
+    listed.files,
+    page,
+    {
+      // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
+      // the package.
+      root: (file) => tree.diskPath(file),
+      bundle: async (file) => {
+        // Each file of the bundle, linked to the module of each provided package in its bundle.
+        if (file.tag === "code") return engine.site.linkBundle(codeOf(file.val.path).code, file.val.links);
+        if (file.tag === "source-map") return codeOf(file.val).map;
+        if (file.tag === "markdown") {
+          const one = project.get(file.val) ?? fault(`no video ${file.val}`);
+          return markdownOf(capabilities, one);
+        }
+        return fault("no file of the bundle");
+      },
     },
-  });
+    listed.copied,
+  );
 }
 
 /** The bytes of each file of `listed`: a page is its text, a copy is read from the page (`page`)
@@ -314,6 +306,7 @@ function filesOf(
     root: (file: string) => string;
     bundle: (file: Exclude<BundleFile, { tag: "manifest" }>) => string | Promise<string>;
   },
+  copied: number,
 ): Site {
   const manifest =
     (at: string, { head, files: inBundle }: ManifestFile) =>
@@ -348,22 +341,8 @@ function filesOf(
   const files: Map<string, SiteFileBytes> = new Map(
     listed.map((file) => [file.path, { contentType: file.contentType, read: read(file.path, file.content) }]),
   );
-  const copied = listed.filter(
-    (file) => file.content.tag === "hosted" || (file.content.tag === "copy" && file.content.val.source === "root"),
-  ).length;
   return { files, copied };
 }
-
-/** `inner` from `outer` (`.` for the folder itself), or null when `inner` is not in `outer`:
- * a file named `..x` is in it. The one inside-folder check of `aula site` and `aula web`. */
-export function within(outer: string, inner: string): string | null | undefined {
-  const relative = path.relative(outer, inner);
-  if (relative === "") return ".";
-  return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? null : relative;
-}
-
-/** True when `inner` is `outer` or a file or folder inside it (a file named `..x` is inside). */
-export const inside = (outer: string, inner: string): boolean => within(outer, inner) != null;
 
 /** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. When a chapter
  * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
@@ -385,7 +364,6 @@ export async function site(
   const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { projects } = resolved.right;
-  if (projects.length === 0) return true;
   // A build does not finish with a chapter that fails: no file is written.
   const failed = scriptProblems(projects);
   if (failed.length > 0) {
@@ -400,6 +378,8 @@ export async function site(
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
   const written = await Promise.all([...files].map(async ([file, { read }]) => ({ file, bytes: await read() })));
+  // A site with no videos has no files: it is a success and changes nothing.
+  if (written.length === 0) return true;
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The files of the earlier run, then each parent of theirs that is empty, deepest first.

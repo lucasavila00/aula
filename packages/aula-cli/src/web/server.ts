@@ -34,6 +34,8 @@ import type { Capabilities } from "@beff/diy";
 import {
   diagnosticsOf,
   type Either,
+  type ChangeVideo,
+  getEngine,
   getEngineMemoized,
   settled,
   type AssetsCapability,
@@ -46,7 +48,7 @@ import type { WatchCapability, HostedFilesCapability } from "../capabilities.ts"
 import type { FsCapability } from "aula-voice/node";
 import { printDiagnostics } from "../problems.ts";
 import { exists, host as rootFiles } from "../video.ts";
-import { type Resolved, type Site, siteFiles, within } from "../site.ts";
+import { type Resolved, type Site, siteFiles } from "../site.ts";
 
 import { invalidateRoot, resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
@@ -139,67 +141,10 @@ async function watchWorkspaceFolders(
   }
 }
 
-/** A video of the list of the page, as `aula web` compares it from one change to the next. */
-interface Listed {
-  id: string;
-  title: string;
-  /** The folder of the file of its `AulaVideo` call, on disk. */
-  folder: string;
-}
-
-const listedOf = (root: string, projects: readonly LocalVideo[]): Listed[] =>
+/** The videos of the list of the page, with the folder of the file of each `AulaVideo` call, on
+ * disk, as the engine's `change-lines` compares them from one change to the next. */
+const listedOf = (root: string, projects: readonly LocalVideo[]): ChangeVideo[] =>
   projects.map((project) => ({ id: project.id, title: project.title, folder: dirname(join(root, project.file)) }));
-
-/** What `aula web` saw in one change, one line for each fact: the list of videos `before` and
- * `after` it, and the `paths` that changed. A path belongs to the video with the deepest folder
- * that holds it; a video that was added or removed has no line for its files. */
-function changeLines(
-  root: string,
-  before: readonly Listed[],
-  after: readonly Listed[],
-  paths: readonly string[],
-): string[] {
-  const lines: string[] = [];
-  const added = after.filter((video) => !before.some((old) => old.id === video.id));
-  const removed = before.filter((old) => !after.some((video) => video.id === old.id));
-  for (const video of added) lines.push(`video added: ${video.id}`);
-  for (const video of removed) lines.push(`video removed: ${video.id}`);
-  const kept = after.filter((video) => !added.includes(video));
-  const keptBefore = before.filter((old) => !removed.includes(old));
-  if (kept.some((video, i) => keptBefore[i]?.id !== video.id)) lines.push("the list of videos changed: order");
-  if (kept.some((video) => keptBefore.find((old) => old.id === video.id)?.title !== video.title)) {
-    lines.push("the list of videos changed: titles");
-  }
-  const files = new Map<Listed, string[]>();
-  const unused: string[] = [];
-  for (const path of paths) {
-    let owner: { video: Listed; file: string } | undefined | null;
-    for (const video of [...after, ...removed]) {
-      const file = within(video.folder, path);
-      if (file != null && (owner == null || video.folder.length > owner.video.folder.length)) {
-        owner = { video, file };
-      }
-    }
-    if (owner == null) unused.push(within(root, path) ?? path);
-    else if (!added.includes(owner.video) && !removed.includes(owner.video)) {
-      files.set(owner.video, [...(files.get(owner.video) ?? []), owner.file]);
-    }
-  }
-  for (const video of after) {
-    const changed = files.get(video);
-    if (changed != null) lines.push(`${video.id} changed: ${changed.join(", ")}`);
-  }
-  for (const file of unused) lines.push(`changed, no video uses it: ${file}`);
-  return lines;
-}
-
-/** URL to open in a browser for a listen host: `0.0.0.0` / `::` map to loopback so the printed
- * address is clickable. */
-export function openHost(host: string): string {
-  if (host === "0.0.0.0") return "127.0.0.1";
-  if (host === "::" || host === "[::]") return "[::1]";
-  return host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
-}
 
 /** Serves the site of the folder on `<host>:<port>` (host defaults to `127.0.0.1`; port 0 picks a
  * free port) until `stop` aborts (the CLI aborts it on SIGINT or SIGTERM). */
@@ -213,7 +158,8 @@ export async function serve(
     stop: AbortSignal;
   },
 ): Promise<void> {
-  const host = options.host ?? "127.0.0.1";
+  const engine = await getEngineMemoized(capabilities);
+  const host = options.host ?? engine.site.defaultHost();
   const includeDrafts = options.includeDrafts === true;
   const tree = nodeTree(capabilities, options.root);
   /** The projects of the folder, or the diagnostics of its code; it watches the folders of the
@@ -237,7 +183,7 @@ export async function serve(
     return { _tag: "Right", right: resolved.right };
   };
   /** The list of videos of the last build that had no diagnostics. */
-  let listed: Listed[] = [];
+  let listed: ChangeVideo[] = [];
   /** The files of the site (`siteFiles`), as `aula site` makes them, with the hosted files in
    * the site. Its media files are inputs of the bundle: `resolve` watches them. After a change of
    * `paths` (null at the start), it prints what changed. */
@@ -246,7 +192,7 @@ export async function serve(
     const resolved = await resolve();
     const before = listed;
     if (resolved._tag === "Right") listed = listedOf(options.root, resolved.right.projects);
-    for (const line of paths == null ? [] : changeLines(options.root, before, listed, paths)) {
+    for (const line of paths == null ? [] : engine.site.changeLines(options.root, before, listed, [...paths])) {
       capabilities.log.out(`aula web: ${line}`);
     }
     return siteFiles(capabilities, options.root, resolved, { base: null, hosts: "site", copyAssets: false });
@@ -275,7 +221,6 @@ export async function serve(
   // The headers of cross-origin isolation (#933): the page of `aula web` is isolated on its first
   // load, so a narrator can use WebAssembly threads. A static host cannot send them: there, the
   // page's service worker adds them (packages/aula-player/src/isolation/).
-  const engine = await getEngineMemoized(capabilities);
   const isolation: Headers = Object.fromEntries(engine.site.isolationHeaders());
   // The files of the site now: made when the server starts, and again after each change.
   const watching = changes(capabilities, isolation, (paths) => {
@@ -287,7 +232,7 @@ export async function serve(
     return made._tag === "Right" ? { _tag: "Right", right: made.right.files } : made;
   };
   const server = createServer((request, response) => {
-    answer(isolation, watching, files, request, response).catch(async (error: unknown) => {
+    answer(capabilities, isolation, watching, files, request, response).catch(async (error: unknown) => {
       const text = await errorText(error);
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${text}`);
       if (!response.headersSent) send(isolation, request, response, `${text}\n`, "text/plain", 500);
@@ -298,7 +243,7 @@ export async function serve(
   await once(server, "listening");
   const address = server.address();
   const port = typeof address === "object" && address != null ? address.port : options.port;
-  const open = `http://${openHost(host)}:${String(port)}/`;
+  const open = `http://${engine.site.openHost(host)}:${String(port)}/`;
   const bindNote = host === "0.0.0.0" || host === "::" || host === "[::]" ? ` (listening on ${host})` : "";
   capabilities.log.out(`aula web: open ${open} in a browser${bindNote} (Ctrl-C stops it)`);
   // Stopping closes the server, the watcher and the requests held open; serve then resolves.
@@ -336,19 +281,8 @@ const notFound = (isolation: Headers, request: IncomingMessage, response: Server
   send(isolation, request, response, "Not found\n", "text/plain", 404);
 };
 
-/** The file of the site at the URL path `path` (`/a/` is `a/index.html`), or null when the path is
- * not a path of a site. */
-export function sitePath(path: string): string | null | undefined {
-  const parts = path.slice(1).split("/");
-  try {
-    const file = parts.map((part) => decodeURIComponent(part)).join("/");
-    return file === "" || file.endsWith("/") ? `${file}index.html` : file;
-  } catch {
-    return null;
-  }
-}
-
 async function answer(
+  capabilities: Capabilities<RunStorageCapability>,
   isolation: Headers,
   watching: Changes,
   files: () => Promise<Either<string, Site["files"]>>,
@@ -370,16 +304,14 @@ async function answer(
     return;
   }
   const site = made.right;
-  const file = sitePath(path);
-  if (file != null) {
-    const direct = site.get(file);
-    // A bare folder path (`/start-here`) is its `index.html`, as a static host serves it.
-    const nestedFile = `${file}/index.html`;
-    const nested = direct == null ? site.get(nestedFile) : undefined;
-    const served = direct ?? nested;
-    if (served != null) {
-      send(isolation, request, response, await served.read(), served.contentType, 200);
-      return;
+  const candidates = getEngine(capabilities).site.urlFiles(path);
+  if (candidates != null) {
+    for (const file of candidates) {
+      const served = site.get(file);
+      if (served != null) {
+        send(isolation, request, response, await served.read(), served.contentType, 200);
+        return;
+      }
     }
   }
   notFound(isolation, request, response);

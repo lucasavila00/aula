@@ -7,53 +7,57 @@ import type { spawn } from "node:child_process";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { aulaError, type Diagnostic, type Effect, type Either, error, type InstallStep } from "aula-engine";
+import {
+  type ApplyFailure,
+  type Effect,
+  type Either,
+  getEngine,
+  type InstallStep,
+  type RunStorageCapability,
+  type StepResult,
+} from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 /** Child processes: `node:child_process` `spawn`. */
 export type SpawnCapability = Capability<"spawn", typeof spawn>;
 
-/** The code of an error of an effect of `aula install`. */
-const CODE = "install-failed";
-
 /** Runs `command` with `args` in the folder `cwd`, with its output on the output of this process:
  * its exit code (1 after a signal). It rejects when the command cannot start. */
 export function runShown(
-  capabilities: Capabilities<SpawnCapability>,
+  capabilities: Capabilities<SpawnCapability | RunStorageCapability>,
   command: string,
   args: readonly string[],
   cwd: string,
 ): Promise<number> {
   const child = capabilities.spawn(command, args, { cwd, stdio: ["ignore", "inherit", "inherit"] });
+  const { install } = getEngine(capabilities);
   return new Promise((resolve, reject) => {
     child.on("error", (e) => {
-      if ("code" in e && e.code === "ENOENT") reject(aulaError(`${command} is not on the PATH`, `install ${command}`));
-      else reject(new Error(`cannot run ${command}: ${e.message}`));
+      if ("code" in e && e.code === "ENOENT") reject(new Error(install.runMissing(command)));
+      else reject(new Error(install.runError(command, e.message)));
     });
     child.on("close", (code) => resolve(code ?? 1));
   });
 }
 
 /** The lines to print, and an error for each step that failed. */
-export interface Outcome {
-  readonly lines: readonly string[];
-  readonly failed: readonly Diagnostic[];
-}
+export type Outcome = StepResult;
 
 /** `cause` as an Error. */
 const asError = (cause: unknown): Error => (cause instanceof Error ? cause : new Error(String(cause)));
 
-/** Does `effect`: a Left with the reason when it fails. */
+/** Does `effect`: the reason when it fails, or null when it succeeds. */
 async function perform(
-  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  capabilities: Capabilities<FsCapability | SpawnCapability | RunStorageCapability>,
   effect: Effect,
-): Promise<Either<Error, void>> {
+): Promise<string | null | undefined> {
+  const { install } = getEngine(capabilities);
   try {
     switch (effect.tag) {
       case "run": {
         const { command, args, cwd } = effect.val;
         const code = await runShown(capabilities, command, args, cwd);
-        if (code !== 0) throw new Error(`it stopped with exit code ${code}`);
+        if (code !== 0) return install.runExit(code);
         break;
       }
       case "write": {
@@ -72,9 +76,9 @@ async function perform(
         break;
       }
     }
-    return { _tag: "Right", right: undefined };
+    return null;
   } catch (cause: unknown) {
-    return { _tag: "Left", left: asError(cause) };
+    return asError(cause).message;
   }
 }
 
@@ -95,20 +99,18 @@ export async function read(
  * of the step do not run. A step that was refused or waits is its error: in a real run the steps
  * above were applied. */
 export async function apply(
-  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  capabilities: Capabilities<FsCapability | SpawnCapability | RunStorageCapability>,
   step: InstallStep,
 ): Promise<Outcome> {
-  if (step.tag === "lines") return { lines: step.val, failed: [] };
-  if (step.tag === "refuse") return { lines: [], failed: [step.val] };
-  if (step.tag === "wait") return { lines: [], failed: [step.val.failed] };
-  const lines: string[] = [];
-  for (const effect of step.val.effects) {
-    const done = await perform(capabilities, effect.effect);
-    if (done._tag === "Left") {
-      const message = `cannot ${effect.text}: ${done.left.message}`;
-      return { lines, failed: [error(message, { code: CODE, hint: step.val.hint })] };
+  const { install } = getEngine(capabilities);
+  if (step.tag !== "apply") return install.stepOutcome(step, undefined);
+  let failure: ApplyFailure | null | undefined;
+  for (const [effect, shown] of step.val.effects.entries()) {
+    const reason = await perform(capabilities, shown.effect);
+    if (reason != null) {
+      failure = { effect, reason };
+      break;
     }
-    lines.push(`done: ${effect.text}`);
   }
-  return { lines, failed: [] };
+  return install.stepOutcome(step, failure);
 }

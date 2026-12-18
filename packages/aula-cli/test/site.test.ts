@@ -33,7 +33,7 @@ import type { LogCapability } from "aula-engine/capability";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
-import { inside, site, within } from "../src/site.ts";
+import { site } from "../src/site.ts";
 import { withRoot } from "../src/workspace-load.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -1377,33 +1377,31 @@ test("each file of the built page, and each kind of media file, has a content ty
   expect(files.length).toBeGreaterThan(0);
   // One video, whose code imports a file of each kind.
   const video = {
-    video: { id: "a", views: [""], markdown: false },
+    id: "a",
     title: "A",
+    series: "a",
+    article: false,
+    slides: false,
     language: "en" as const,
     narrator: "aula/aula",
     file: "a.ts",
     chapters: [],
   };
+  const source = {
+    root: "video" as const,
+    title: "A",
+    language: "en" as const,
+    descriptionPresent: false,
+    series: [{ id: "a", title: "A", descriptionPresent: false }],
+  };
   const media = [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"];
   const index = await fs.readFile(path.join(page, "index.html"), "utf8");
   const player = await fs.readFile(path.join(page, "aula-player.json"), "utf8");
-  const listed = getEngine(tested).site.siteFiles([video], index, player, files, {
-    language: "en",
-    listing: {
-      root: "video",
-      title: "A",
-      series: [
-        {
-          id: "a",
-          title: "A",
-          videos: [{ id: "a", title: "A", chapters: 0, views: ["video"], markdown: false }],
-        },
-      ],
-    },
+  const listed = getEngine(tested).site.siteFiles([video], source, index, player, files, {
     code: { entry: "a.js", files: [{ path: "a.js", imports: [], inputs: media }], lazy: [], provided: [] },
     aula: "0.34.0",
     localAssets: false,
-  });
+  }).files;
   // A weight file of the page (`.bin`) is plain bytes; every other file has its type.
   const untyped = listed
     .filter((file) => file.contentType === "application/octet-stream")
@@ -1414,24 +1412,6 @@ test("each file of the built page, and each kind of media file, has a content ty
   expect(typeOf("index.html")).toBe("text/html; charset=utf-8");
   expect(typeOf("a/media/a.mp4")).toBe("video/mp4");
   expect(typeOf("a/media/a.JPG")).toBe("image/jpeg");
-});
-
-test("inside: a file named ..x is inside its folder, and .. is outside", async () => {
-  await using run = await videoRun(await nodeEngine());
-  expect(inside("/root", "/root")).toBe(true);
-  expect(inside("/root", "/root/..x")).toBe(true);
-  expect(inside("/root", "/root/sub/..x")).toBe(true);
-  expect(inside("/root", "/root/sub/file.png")).toBe(true);
-  expect(inside("/root", "/root/../secret")).toBe(false);
-  expect(inside("/root/sub", "/root")).toBe(false);
-  expect(inside("/root", "/other")).toBe(false);
-  expect(inside("/root", "/rootx/file")).toBe(false);
-  // `within` (the server's form) gives the path from the folder, "." for the folder itself.
-  expect(within("/root", "/root")).toBe(".");
-  expect(within("/root", "/root/..x")).toBe("..x");
-  expect(within("/root", "/root/sub/file.png")).toBe(path.join("sub", "file.png"));
-  expect(within("/root", "/root/../secret")).toBeNull();
-  expect(within("/root/sub", "/root")).toBeNull();
 });
 
 /** The text of the `<title>` of the page `html`. */

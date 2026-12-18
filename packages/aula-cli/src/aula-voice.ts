@@ -10,6 +10,7 @@ import {
   type Either,
   fault,
   getCatalogMemoized,
+  getEngineMemoized,
   once,
   type RunStorageCapability,
 } from "aula-engine";
@@ -73,8 +74,9 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string,
   const files = async (voice: string, language: NarrationLanguage): Promise<void> => {
     const result = await checkVoiceFiles(capabilities, cache, voice, language);
     if (result._tag === "Left") {
-      const { url, reason } = result.left;
-      fault(`cannot download ${url}: ${reason}`, "run the command again; if it fails again, report it");
+      const { site } = await getEngineMemoized(capabilities);
+      const { hint, message } = site.downloadError(result.left.url, result.left.reason);
+      fault(message, hint);
     }
   };
   const run = async <R>(

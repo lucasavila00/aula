@@ -116,7 +116,7 @@ impl SiteRoot {
 
 /// A video in the listing of a site.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SiteListedVideo {
+struct SiteListedVideo {
     /// The id of the video.
     pub id: String,
     /// Its title.
@@ -135,7 +135,7 @@ pub struct SiteListedVideo {
 
 /// A series in the listing of a site.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SiteListedSeries {
+struct SiteListedSeries {
     /// The id of the series.
     pub id: String,
     /// Its title.
@@ -150,7 +150,7 @@ pub struct SiteListedSeries {
 
 /// What a site lists.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SiteListing {
+struct SiteListing {
     /// What the root exports.
     pub root: SiteRoot,
     /// The title of the root.
@@ -165,7 +165,7 @@ pub struct SiteListing {
 
 /// A video of a site, with what its pages say and what it loads.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PageVideo {
+struct PageVideo {
     /// Its paths, as `site_paths` takes them.
     pub video: SiteVideo,
     /// Its title.
@@ -184,6 +184,66 @@ pub struct PageVideo {
     pub file: String,
     /// The module of each of its chapters, from the root.
     pub chapters: Vec<String>,
+}
+
+/// A video of a root, as the shell reads it, for `site_files`: its id, title, series, first
+/// paragraph, chapters and what its theme asks the site to show and load.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteSourceVideo {
+    /// The id of the video.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+    /// The id of its series.
+    pub series: String,
+    /// The first paragraph of its text; none when it has none or its text does not read.
+    pub description: Option<String>,
+    /// The module of each of its chapters, from the root.
+    pub chapters: Vec<String>,
+    /// True when its theme shows its article page.
+    pub article: bool,
+    /// True when its theme shows its slides page.
+    pub slides: bool,
+    /// The notice of its theme, when it has one.
+    pub notice: Option<String>,
+    /// The language of its narration.
+    pub language: NarrationLanguage,
+    /// The voice that its theme recommends.
+    pub narrator: String,
+    /// The track and the seed of its music, when it has music.
+    pub music: Option<(String, String)>,
+    /// The module of its `AulaVideo` call, from the root.
+    pub file: String,
+}
+
+/// A series of the root of a site, for `site_files`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteSourceSeries {
+    /// Its id.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+    /// Its description, when it has one.
+    pub description: Option<String>,
+    /// True when the JSON has a `description` key (a null, not an absent field).
+    pub description_present: bool,
+}
+
+/// What the root of a site is, for `site_files`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteSource {
+    /// What the root exports.
+    pub root: SiteRoot,
+    /// The title of the root.
+    pub title: String,
+    /// The description of the root, when it has one.
+    pub description: Option<String>,
+    /// True when the JSON has a `description` key (a null, not an absent field).
+    pub description_present: bool,
+    /// The language of the root's `aula.json`.
+    pub language: NarrationLanguage,
+    /// The series of the root, in order.
+    pub series: Vec<SiteSourceSeries>,
 }
 
 /// A file of the code of the root's bundle.
@@ -217,12 +277,8 @@ pub struct SiteCode {
 /// What a site is made with besides its videos and its page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteFilesOptions {
-    /// What the site lists: its root, its series, its videos and their notices.
-    pub listing: SiteListing,
     /// The version of aula that makes the site: each video bundle names it.
     pub aula: String,
-    /// The language of the root.
-    pub language: NarrationLanguage,
     /// The base path of the site; none: each page has its own.
     pub base: Option<String>,
     /// The code of the root (none: a site of diagnostics).
@@ -233,6 +289,15 @@ pub struct SiteFilesOptions {
     pub local_assets: bool,
     /// The diagnostics of a site that has them: the site list carries them.
     pub diagnostics: Vec<Diagnostic>,
+}
+
+/// The files of a site, and how many of them are copies: its media files and its hosted files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteFiles {
+    /// Every file of the site, in order.
+    pub files: Vec<SiteFile>,
+    /// The number of files that are copies of a file of the root or of a host.
+    pub copied: u32,
 }
 
 /// The folder of the code in a video bundle.
@@ -441,6 +506,7 @@ fn site_voices(options: &SiteFilesOptions) -> Vec<&'static Voice> {
 fn hosted_files(
     videos: &[PageVideo],
     options: &SiteFilesOptions,
+    language: NarrationLanguage,
 ) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
     let in_site = site_voices(options);
     for video in videos {
@@ -454,7 +520,7 @@ fn hosted_files(
         .code("wrong-argument")
         .hint(format!("add \"{}\" to bundle.voices of aula.json", video.narrator)));
     }
-    let weights = options.language.info().aula_voice.file();
+    let weights = language.info().aula_voice.file();
     let mut files = vec![weights.clone()];
     for video in videos {
         for voice in &in_site {
@@ -576,21 +642,128 @@ fn file(path: impl Into<String>, content: SiteContent) -> SiteFile {
     SiteFile { content_type: content_type(&path).to_owned(), path, content }
 }
 
-/// The files of the site of `videos`, with the built page `page` (its `index.html`) whose files
+/// A view of a video that its theme shows, with its name in the listing and the path of its page
+/// below the folder of the video.
+struct SiteView {
+    name: &'static str,
+    path: &'static str,
+}
+
+/// The views that the theme of `video` shows, in the order of `VIEWS`: the player, the article
+/// and the slides.
+fn views_of(video: &SiteSourceVideo) -> Vec<SiteView> {
+    let mut views = vec![SiteView { name: "video", path: "" }];
+    if video.article {
+        views.push(SiteView { name: "article", path: "article/" });
+    }
+    if video.slides {
+        views.push(SiteView { name: "slides", path: "slides/" });
+    }
+    views
+}
+
+/// The stems of the bed of the track `track` for `seed`: the take of each instrument, in the
+/// order of the instruments of the track.
+fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<PinnedFile>, Diagnostic> {
+    let error = |message: String| Diagnostic::error(message).code("music-error");
+    let track = crate::stems::track(track_id)
+        .ok_or_else(|| error(format!("the music library has no track {track_id}")))?;
+    let takes: Vec<u32> = track.instruments.iter().map(|i| i.takes.len() as u32).collect();
+    let picks = aula_stage::music::pick(seed, &takes);
+    track
+        .instruments
+        .iter()
+        .zip(picks)
+        .map(|(instrument, pick)| {
+            instrument.takes.get(pick as usize).map(|file| file.file()).ok_or_else(|| {
+                error(format!("the music library has no take of {} in {track_id}", instrument.name))
+            })
+        })
+        .collect()
+}
+
+/// The site listing of `projects` under `source`: the series of the root that have a listed
+/// video, each with its videos in order.
+fn site_listing(source: &SiteSource, projects: &[SiteSourceVideo]) -> SiteListing {
+    let series = source
+        .series
+        .iter()
+        .filter_map(|series| {
+            let videos: Vec<SiteListedVideo> = projects
+                .iter()
+                .filter(|project| project.series == series.id)
+                .map(|project| SiteListedVideo {
+                    id: project.id.clone(),
+                    title: project.title.clone(),
+                    description: project.description.clone(),
+                    chapters: project.chapters.len() as u32,
+                    views: views_of(project).iter().map(|view| view.name.to_owned()).collect(),
+                    notice: project.notice.clone(),
+                    markdown: project.article,
+                })
+                .collect();
+            if videos.is_empty() {
+                return None;
+            }
+            Some(SiteListedSeries {
+                id: series.id.clone(),
+                title: series.title.clone(),
+                description: series.description.clone(),
+                description_present: series.description_present,
+                videos,
+            })
+        })
+        .collect();
+    SiteListing {
+        root: source.root,
+        title: source.title.clone(),
+        description: source.description.clone(),
+        description_present: source.description_present,
+        series,
+    }
+}
+
+/// The video of a site made from the raw `project` of its root.
+fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
+    let views = views_of(project);
+    let stems = match &project.music {
+        None => Vec::new(),
+        Some((track, seed)) => picked_stems(track, seed)?,
+    };
+    Ok(PageVideo {
+        video: SiteVideo {
+            id: project.id.clone(),
+            views: views.iter().map(|view| view.path.to_owned()).collect(),
+            markdown: project.article,
+        },
+        title: project.title.clone(),
+        description: project.description.clone(),
+        language: project.language,
+        narrator: project.narrator.clone(),
+        music: project.music.clone(),
+        stems,
+        file: project.file.clone(),
+        chapters: project.chapters.clone(),
+    })
+}
+
+/// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
 /// are `page_files` (paths from its folder): each file of the page, the root page, the site list,
 /// the page of each series and of each view of each video, the bundle of each video (its
 /// manifest, its code, its media files and its Markdown file), `llms.txt` and, with
-/// `local_assets`, the copies of the hosted files. `player` is the page's `aula-player.json`. An
-/// error when the player is not of `PLAYER_FORMAT`, when the page is not a template of this
-/// version, when `--base` does not start and end with `/`, or
-/// when a video needs a voice that the site does not bundle.
+/// `local_assets`, the copies of the hosted files. `source` is what the root gives the site:
+/// none for a site of diagnostics. `player` is the page's `aula-player.json`. An error when the
+/// player is not of `PLAYER_FORMAT`, when the page is not a template of this version, when
+/// `--base` does not start and end with `/`, or when a video needs a voice that the site does
+/// not bundle. With no videos and no diagnostics, the site has no files.
 pub fn site_files(
-    videos: &[PageVideo],
+    projects: &[SiteSourceVideo],
+    source: Option<&SiteSource>,
     page: &str,
     player: &str,
     page_files: &[String],
     options: &SiteFilesOptions,
-) -> Result<Vec<SiteFile>, Diagnostic> {
+) -> Result<SiteFiles, Diagnostic> {
     if let Some(base) = &options.base
         && !(base.starts_with('/') && base.ends_with('/'))
     {
@@ -600,16 +773,30 @@ pub fn site_files(
     }
     let build = build_id(page_files)?;
     let diagnostics = !options.diagnostics.is_empty();
-    let empty = SiteListing {
+    if !diagnostics && projects.is_empty() && source.is_some() {
+        return Ok(SiteFiles { files: Vec::new(), copied: 0 });
+    }
+    let empty = SiteSource {
         root: SiteRoot::Series,
         title: "aula".to_owned(),
         description: None,
         description_present: false,
+        language: NarrationLanguage::En,
         series: Vec::new(),
     };
-    let listing = if diagnostics { &empty } else { &options.listing };
-    let videos: &[PageVideo] = if diagnostics { &[] } else { videos };
-    let (hosted, weights) = hosted_files(videos, options)?;
+    let source = match source {
+        Some(source) if !diagnostics => source,
+        _ => &empty,
+    };
+    let language = source.language;
+    let listing = site_listing(source, if diagnostics { &[] } else { projects });
+    let page_videos: Vec<PageVideo> = if diagnostics {
+        Vec::new()
+    } else {
+        projects.iter().map(page_video).collect::<Result<_, _>>()?
+    };
+    let videos = &page_videos;
+    let (hosted, weights) = hosted_files(videos, options, language)?;
     let site_videos: Vec<SiteVideo> = videos.iter().map(|video| video.video.clone()).collect();
     let page_series: &[SiteListedSeries] =
         if listing.root == SiteRoot::Library { &listing.series } else { &[] };
@@ -631,14 +818,14 @@ pub fn site_files(
     // The voices of the dialog of the voices: the voices of the site that speak its language.
     let voices = site_voices(options)
         .into_iter()
-        .filter(|voice| voice.speaks(options.language))
+        .filter(|voice| voice.speaks(language))
         .map(|voice| voice.id.to_owned())
         .collect();
     let data = PageData {
         list: paths.list.clone(),
         weights_url: url.to_owned(),
         weights,
-        language: options.language,
+        language,
         voices,
     };
     let base = options.base.as_deref();
@@ -692,11 +879,11 @@ pub fn site_files(
             ));
         }
         if let Some(code) = &options.code {
-            files.extend(video_bundle(video, listing, code, options)?);
+            files.extend(video_bundle(video, &listing, code, options)?);
         }
     }
     if videos.iter().any(|video| video.video.markdown) {
-        let text = markdown::llms_txt(&listing.title, &llms_sections(listing));
+        let text = markdown::llms_txt(&listing.title, &llms_sections(&listing));
         files.push(file("llms.txt", SiteContent::Text(text)));
     }
     if options.local_assets {
@@ -705,11 +892,18 @@ pub fn site_files(
         }
     }
     let every: Vec<String> = files.iter().map(|one| one.path.clone()).collect();
-    let json = site_list_json(listing, &paths, &every, options);
+    let json = site_list_json(&listing, &paths, &every, options);
     if let SiteContent::Text(text) = &mut files[list_at].content {
         *text = json;
     }
-    Ok(files)
+    let copied = files
+        .iter()
+        .filter(|file| {
+            matches!(&file.content, SiteContent::Hosted(_))
+                || matches!(&file.content, SiteContent::Copy(copy) if copy.source == FileRoot::Root)
+        })
+        .count() as u32;
+    Ok(SiteFiles { files, copied })
 }
 
 /// The files of the code of the root's bundle that `video` loads: the entry file, the entry file
@@ -1437,34 +1631,36 @@ mod tests {
         }
     }
 
-    fn video(id: &str, article: bool) -> PageVideo {
-        let views = if article { vec!["".into(), "article/".into()] } else { vec!["".into()] };
-        PageVideo {
-            video: SiteVideo { id: id.into(), views, markdown: article },
+    fn video(id: &str, article: bool) -> SiteSourceVideo {
+        SiteSourceVideo {
+            id: id.into(),
             title: format!("The {id}"),
+            series: "course".into(),
             description: article.then(|| "A dot & a \"line\".".into()),
+            chapters: vec![format!("{id}/one.ts")],
+            article,
+            slides: false,
+            notice: None,
             language: NarrationLanguage::En,
             narrator: "aula/aula".into(),
             music: article.then(|| ("major-125".into(), "seed".into())),
-            stems: if article { vec![pinned("bed/bass.wav", "cc")] } else { vec![] },
             file: format!("{id}/index.ts"),
-            chapters: vec![format!("{id}/one.ts")],
         }
     }
 
-    fn listed_video(id: &str, article: bool) -> SiteListedVideo {
-        SiteListedVideo {
-            id: id.into(),
-            title: format!("The {id}"),
-            description: article.then(|| "A dot & a \"line\".".into()),
-            chapters: 1,
-            views: if article {
-                vec!["video".into(), "article".into()]
-            } else {
-                vec!["video".into()]
-            },
-            notice: None,
-            markdown: article,
+    fn source() -> SiteSource {
+        SiteSource {
+            root: SiteRoot::Series,
+            title: "Course".into(),
+            description: None,
+            description_present: false,
+            language: NarrationLanguage::En,
+            series: vec![SiteSourceSeries {
+                id: "course".into(),
+                title: "Course".into(),
+                description: None,
+                description_present: false,
+            }],
         }
     }
 
@@ -1480,21 +1676,7 @@ mod tests {
 
     fn options() -> SiteFilesOptions {
         SiteFilesOptions {
-            listing: SiteListing {
-                root: SiteRoot::Series,
-                title: "Course".into(),
-                description: None,
-                description_present: false,
-                series: vec![SiteListedSeries {
-                    id: "course".into(),
-                    title: "Course".into(),
-                    description: None,
-                    description_present: false,
-                    videos: vec![listed_video("start-here", true), listed_video("next", false)],
-                }],
-            },
             aula: "0.34.0".into(),
-            language: NarrationLanguage::En,
             base: None,
             // The entry imports a chunk; each video has one chapter, and the chapter of
             // start-here imports a picture.
@@ -1589,7 +1771,9 @@ mod tests {
     #[test]
     fn the_files_of_a_site_of_two_videos_with_copies_of_the_hosted_files() {
         let videos = [video("start-here", true), video("next", false)];
-        let files = site_files(&videos, PAGE, PLAYER, &page_files(), &options()).unwrap();
+        let files = site_files(&videos, Some(&source()), PAGE, PLAYER, &page_files(), &options())
+            .unwrap()
+            .files;
         assert_eq!(
             listing(&files),
             concat!(
@@ -1619,12 +1803,15 @@ mod tests {
                 "next/code/next/one-4.js | text/javascript | code next/one-4.js @beff/aula=../aula-provide-beff-aula.js\n",
                 "next/code/next/one-4.js.map | application/json | source map next/one-4.js\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
+                "aula-assets/0d4477013dfba137f512d82888a66e4841f7306cecf8f2c02d6a5118335d1caf/major-125-pulse-0.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/0d4477013dfba137f512d82888a66e4841f7306cecf8f2c02d6a5118335d1caf/major-125-pulse-0.wav\n",
                 "aula-assets/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw | application/octet-stream | hosted https://aula.lucasavila.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw\n",
                 "aula-assets/56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted https://aula.lucasavila.com/aula-models/phonon/56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844/6PWnV0Nq4wu7RVBT.safetensors\n",
+                "aula-assets/5cc65cda2c3ff6ee4f3494b2489c0fd66cf0482ce0fd8625811c0c34314d6b51/major-125-pad-0.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/5cc65cda2c3ff6ee4f3494b2489c0fd66cf0482ce0fd8625811c0c34314d6b51/major-125-pad-0.wav\n",
                 "aula-assets/691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936/tokenizer.json | application/json | hosted https://aula.lucasavila.com/aula-models/phonon/691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936/tokenizer.json\n",
+                "aula-assets/99468b7c0f98c26ab8b9a3705f6e4b86ab0a0f4f2b63a97d10c8424b505892c1/major-125-piano-1.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/99468b7c0f98c26ab8b9a3705f6e4b86ab0a0f4f2b63a97d10c8424b505892c1/major-125-piano-1.wav\n",
                 "aula-assets/a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae/model.q8.gguf | application/octet-stream | hosted https://aula.lucasavila.com/aula-models/phonon/a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae/model.q8.gguf\n",
                 "aula-assets/b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85/config.json | application/json | hosted https://aula.lucasavila.com/aula-models/phonon/b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85/config.json\n",
-                "aula-assets/cc/bed/bass.wav | audio/wav | hosted https://host.example/cc/bed/bass.wav\n",
+                "aula-assets/bdf535452b431f29c1ba53785bf731840c13faf4b7d197036a400e5c45f970b7/major-125-bass-3.wav | audio/wav | hosted https://aula.lucasavila.com/aula-ost/stems/bdf535452b431f29c1ba53785bf731840c13faf4b7d197036a400e5c45f970b7/major-125-bass-3.wav\n",
             )
         );
         assert_eq!(
@@ -1649,7 +1836,9 @@ mod tests {
     #[test]
     fn a_manifest_names_its_format_its_version_and_each_file_with_its_sha256() {
         let videos = [video("start-here", true)];
-        let files = site_files(&videos, PAGE, PLAYER, &page_files(), &options()).unwrap();
+        let files = site_files(&videos, Some(&source()), PAGE, PLAYER, &page_files(), &options())
+            .unwrap()
+            .files;
         let Some(SiteContent::Bundle(BundleFile::Manifest(manifest))) = files
             .iter()
             .find(|file| file.path == "start-here/aula-bundle.json")
@@ -1702,12 +1891,16 @@ mod tests {
 
     #[test]
     fn a_slot_other_than_the_language_the_title_and_the_data_is_an_error() {
+        let videos = [video("a", false)];
         let unknown = PAGE.replace("</body>", "{{aula:splash.loadingAula}}</body>");
-        let error = site_files(&[], &unknown, PLAYER, &page_files(), &options()).unwrap_err();
+        let error =
+            site_files(&videos, Some(&source()), &unknown, PLAYER, &page_files(), &options())
+                .unwrap_err();
         assert_eq!(error.code.as_deref(), Some("site-page"));
         assert!(error.message.contains("`{{aula:splash.loadingAula}}`"), "{}", error.message);
         let error =
-            site_files(&[], PAGE, PLAYER, &["index.html".into()], &self::options()).unwrap_err();
+            site_files(&videos, Some(&source()), PAGE, PLAYER, &["index.html".into()], &options())
+                .unwrap_err();
         assert_eq!(error.message, "the site page has no entry chunk");
     }
 

@@ -31,17 +31,18 @@ export interface Pictures {
 }
 
 /** One chapter video of `aula export`: its scene file, the MP4 file to write, the frame of the
- * scene for each of its video frames (`VideoChapter.frames`), the size and rate to draw it at,
- * and the captions to draw over its frames: each over the video frames `from..to` of the chapter
- * (`CaptionBlock`), as the engine's draw commands (`captionPicture`). */
+ * scene for each of its video frames (`VideoChapter.frames`), the size to draw it at, the
+ * captions to draw over its frames: each over the video frames `from..to` of the chapter
+ * (`CaptionBlock`), as the engine's draw commands (`captionPicture`), and the arguments of
+ * ffmpeg that encode the frames to the MP4 file (`ExportChapter.ffmpeg`). */
 export interface Clip {
   scene: string;
   out: string;
   frames: Uint32Array;
   width: number;
   height: number;
-  fps: number;
   captions: readonly { from: number; to: number; over: Overlay }[];
+  ffmpeg: readonly string[];
 }
 
 /** The bytes of hosted files of aula's hosts (`hosted` of the paths of a site), from the asset

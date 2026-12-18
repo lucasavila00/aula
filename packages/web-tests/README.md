@@ -10,6 +10,8 @@ CI runs Chromium and Firefox in 2 shards each and WebKit in 3, each split by the
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the ring on the chapter that loads and the play button.
 
+`tests/cloud.spec.ts` (Chromium only) runs a project of `aula-cloud init` with `npm run dev` and a real Keycloak in Docker: it needs Docker. [`@beff/aula-cloud`](../aula-cloud/README.md) says what it checks and how to run its Keycloak alone.
+
 `tests/golden.spec.ts` shows the golden frames in the player and compares the canvas with its baseline of each browser and with the export's frame.
 
 ## Golden frames

@@ -4,7 +4,8 @@ use aula_stage::timeline::motion_frames;
 
 use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, Severity};
 use crate::bindings::exports::aula::engine::engine::{
-    CheckEnd, CheckLines, DrawnTimeline, PreviewCheck, PreviewTiming, Sheet, Still, Tile, TileEmbed,
+    ChapterFindings, CheckEnd, CheckLines, DrawnTimeline, PreviewCheck, PreviewTiming, Sheet,
+    Still, Tile, TileEmbed,
 };
 
 /// The sheets of a chapter or of one of its paragraphs (`preview-plan`).
@@ -62,8 +63,13 @@ fn tile_embed(still: &Still) -> Option<TileEmbed> {
     })
 }
 
+/// The path of the thumbnail picture of `aula preview` in `out` (`preview-thumbnail-file`).
+pub(crate) fn preview_thumbnail_file(out: &str) -> String {
+    format!("{}/thumbnail.png", out.trim_end_matches('/'))
+}
+
 /// The lines at the end of `aula preview` (`preview-end`): the errors and the count line when a
-/// chapter stopped it, or the paths of the pictures and the count line.
+/// finding is an error (a chapter stopped it), or the paths of the pictures and the count line.
 pub(crate) fn preview_end(
     checked: PreviewCheck,
     timing: Vec<PreviewTiming>,
@@ -76,11 +82,24 @@ pub(crate) fn preview_end(
             .map(|each| each.findings.clone())
             .unwrap_or_default()
     };
-    let mut title_card = checked.title_card;
+    let mut checked_chapters = checked.chapters;
+    checked_chapters.sort_by_key(|each| each.index);
+    let title_card = checked_chapters
+        .iter()
+        .position(|each| each.index == 0)
+        .map(|at| checked_chapters.remove(at).chapter.findings)
+        .unwrap_or(ChapterFindings {
+            read: vec![],
+            rules: vec![],
+            order: None,
+            timing: vec![],
+            unspoken: vec![],
+        });
+    let mut title_card = title_card;
     title_card.timing = timing_for(0);
-    let chapters = checked
-        .chapters
+    let chapters = checked_chapters
         .into_iter()
+        .filter(|each| each.index > 0)
         .map(|each| {
             let mut chapter = each.chapter;
             chapter.findings.timing = timing_for(each.index);
@@ -88,9 +107,10 @@ pub(crate) fn preview_end(
         })
         .collect();
     let found = crate::check::order_check(checked.video, title_card, chapters);
+    let stopped = found.errors > 0;
     let count =
         crate::check::count_line(&checked.name, found.errors, found.warnings, found.open_moves);
-    let mut out = if checked.stopped {
+    let mut out = if stopped {
         found
             .findings
             .iter()
@@ -101,7 +121,7 @@ pub(crate) fn preview_end(
         written
     };
     out.push(count);
-    CheckEnd { lines: CheckLines { out, err: vec![] }, ok: !checked.stopped }
+    CheckEnd { lines: CheckLines { out, err: vec![] }, ok: !stopped }
 }
 
 #[cfg(test)]
@@ -171,6 +191,72 @@ mod tests {
             stills,
             paragraphs,
         }
+    }
+
+    #[test]
+    fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
+        use crate::bindings::exports::aula::engine::engine::{CheckedChapter, PreviewChapter};
+        let error = |message: &str| Diagnostic {
+            severity: Severity::Error,
+            code: None,
+            message: message.into(),
+            location: None,
+            source: None,
+            stack: vec![],
+            hint: None,
+            related: vec![],
+        };
+        let chapter = |name: &str, findings: ChapterFindings| PreviewChapter {
+            index: if name == "title" { 0 } else { u32::from(name.as_bytes()[0] - b'a' + 1) },
+            chapter: CheckedChapter {
+                name: name.into(),
+                text: None,
+                camera: "off".into(),
+                findings,
+                timeline: None,
+                pace: None,
+            },
+        };
+        let none = || ChapterFindings {
+            read: vec![],
+            rules: vec![],
+            order: None,
+            timing: vec![],
+            unspoken: vec![],
+        };
+        let with_error =
+            |message: &str| ChapterFindings { order: Some(vec![error(message)]), ..none() };
+        let checked = PreviewCheck {
+            name: "v".into(),
+            video: vec![],
+            chapters: vec![
+                chapter("b", with_error("second")),
+                chapter("title", with_error("card")),
+                chapter("a", with_error("first")),
+            ],
+        };
+        let end = preview_end(checked, vec![], vec!["picture.png".into()]);
+        assert!(!end.ok);
+        assert_eq!(end.lines.out.len(), 4);
+        assert!(end.lines.out[0].contains("card"));
+        assert!(end.lines.out[1].contains("first"));
+        assert!(end.lines.out[2].contains("second"));
+        assert!(end.lines.out[3].ends_with("3 errors, 0 warnings, 0 open moves"));
+
+        let clean = PreviewCheck {
+            name: "v".into(),
+            video: vec![],
+            chapters: vec![chapter("title", none()), chapter("a", none())],
+        };
+        let end = preview_end(clean, vec![], vec!["picture.png".into()]);
+        assert!(end.ok);
+        assert_eq!(end.lines.out, ["picture.png", "v: 0 errors, 0 warnings, 0 open moves"]);
+    }
+
+    #[test]
+    fn the_thumbnail_file_is_in_the_output_folder() {
+        assert_eq!(preview_thumbnail_file("/out"), "/out/thumbnail.png");
+        assert_eq!(preview_thumbnail_file("/out/"), "/out/thumbnail.png");
     }
 
     #[test]

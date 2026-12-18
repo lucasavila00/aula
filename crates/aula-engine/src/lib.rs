@@ -654,6 +654,9 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::PreviewTargetPlan, Diagnostic> {
         plan::videos::preview_targets(names, given)
     }
+    fn preview_thumbnail_file(out: String) -> String {
+        plan::preview::preview_thumbnail_file(&out)
+    }
     fn preview_jobs(
         names: Vec<String>,
         given: Vec<String>,
@@ -687,6 +690,9 @@ impl Guest for Component {
     ) -> bindings::exports::aula::engine::engine::VideoFormat {
         plan::export::export_format(height, fps)
     }
+    fn export_scenes(work: String, chapters: Vec<String>) -> Vec<String> {
+        plan::export::export_scenes(work, chapters)
+    }
     fn export_path(cwd: String, out: String) -> Result<String, Diagnostic> {
         plan::export::export_path(&cwd, &out)
     }
@@ -698,6 +704,12 @@ impl Guest for Component {
     }
     fn export_line(event: bindings::exports::aula::engine::engine::ExportEvent) -> String {
         plan::export::export_line(event)
+    }
+    fn export_check(name: String, ok: bool) -> bindings::exports::aula::engine::engine::CheckEnd {
+        plan::export::export_check(name, ok)
+    }
+    fn export_drawn_stop(drawn: Vec<bindings::exports::aula::engine::engine::ExportDrawn>) -> bool {
+        plan::export::export_drawn_stop(drawn)
     }
     fn export_sync(
         out: String,
@@ -2918,6 +2930,9 @@ impl Guest for Component {
     }
     fn check_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::check_json(&v)
+    }
+    fn check_error_json(name: String, findings: Vec<Diagnostic>) -> String {
+        check::check_error_json(name, findings)
     }
     fn timeline_text(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::timeline_text(&v)

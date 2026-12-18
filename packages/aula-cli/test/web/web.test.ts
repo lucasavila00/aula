@@ -27,7 +27,7 @@ import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
 import { site } from "../../src/site.ts";
-import { openHost, serve, sitePath } from "../../src/web/server.ts";
+import { serve } from "../../src/web/server.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -92,22 +92,27 @@ async function writeRoot(root: string, entry: string): Promise<void> {
 }
 
 describe("aula web", () => {
-  test("a URL path is the path of a file of the site: a folder is its index.html", async () => {
+  test("a URL path is the candidates of a file of the site: a folder is its index.html", async () => {
     await using run = await videoRun(await nodeEngine());
-    expect(sitePath("/")).toBe("index.html");
-    expect(sitePath("/demo/")).toBe("demo/index.html");
-    expect(sitePath("/demo/media/a%20b/c.png")).toBe("demo/media/a b/c.png");
-    expect(sitePath("/demo/media/%E0%A4%A")).toBeNull();
+    const { site: engineSite } = getEngine(tested);
+    expect(engineSite.urlFiles("/")).toEqual(["index.html"]);
+    expect(engineSite.urlFiles("/demo/")).toEqual(["demo/index.html"]);
+    expect(engineSite.urlFiles("/demo/media/a%20b/c.png")).toEqual([
+      "demo/media/a b/c.png",
+      "demo/media/a b/c.png/index.html",
+    ]);
+    expect(engineSite.urlFiles("/demo/media/%E0%A4%A")).toBeUndefined();
   });
 
   test("openHost maps all-interfaces binds to a loopback URL host", async () => {
     await using run = await videoRun(await nodeEngine());
-    expect(openHost("127.0.0.1")).toBe("127.0.0.1");
-    expect(openHost("0.0.0.0")).toBe("127.0.0.1");
-    expect(openHost("::")).toBe("[::1]");
-    expect(openHost("[::]")).toBe("[::1]");
-    expect(openHost("::1")).toBe("[::1]");
-    expect(openHost("192.168.1.5")).toBe("192.168.1.5");
+    const { site: engineSite } = getEngine(tested);
+    expect(engineSite.openHost("127.0.0.1")).toBe("127.0.0.1");
+    expect(engineSite.openHost("0.0.0.0")).toBe("127.0.0.1");
+    expect(engineSite.openHost("::")).toBe("[::1]");
+    expect(engineSite.openHost("[::]")).toBe("[::1]");
+    expect(engineSite.openHost("::1")).toBe("[::1]");
+    expect(engineSite.openHost("192.168.1.5")).toBe("192.168.1.5");
   });
 
   test("serves the files of the site: the pages, the site list and the bundle of each video, and 404 for each other path", async () => {
