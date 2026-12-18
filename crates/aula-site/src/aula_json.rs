@@ -21,7 +21,7 @@ pub enum BundledVoices {
 /// package specifier (#1444), the language of the catalog, `bundle.voices` (none when the file
 /// has no `bundle`) and `warningsAreErrors` (false when the file has no value).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AulaJson {
+pub struct AulaJsonFields {
     /// The `entry` field as written.
     pub entry: String,
     /// The `theme` field as written.
@@ -487,7 +487,7 @@ fn not_a_language(given: &str) -> String {
 /// fields, or the `bad-aula-json` diagnostic of the first problem, in the documented order: the
 /// file can be read, the text is JSON, the five fields have their types, `language` is a tag of
 /// the catalog, and each id of `bundle.voices` is a voice of the catalog.
-pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJson, Diagnostic> {
+pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJsonFields, Diagnostic> {
     let Some(text) = text else {
         return Err(bad_aula_json(shown, "cannot be read"));
     };
@@ -538,7 +538,7 @@ pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJson, Diagnostic> {
             return Err(bad_aula_json(shown, &format!("{at}; {known}")));
         }
     }
-    Ok(AulaJson {
+    Ok(AulaJsonFields {
         entry: entry.to_string(),
         theme: theme.to_string(),
         theme_is_package: !theme.starts_with("./") && !theme.starts_with("../"),

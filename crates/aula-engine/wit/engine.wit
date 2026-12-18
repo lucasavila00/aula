@@ -1794,7 +1794,7 @@ interface site {
   /// a narration language of the catalog; `theme-is-package` is true when `theme` is a package
   /// specifier (#1444), not a relative path; `bundle-voices` is the field `bundle.voices`, none
   /// when the file has no `bundle`; `warnings-are-errors` is false when the file has no value.
-  record aula-json {
+  record aula-json-fields {
     entry: string,
     theme: string,
     theme-is-package: bool,
@@ -1809,7 +1809,7 @@ interface site {
   /// fields, or the `bad-aula-json` diagnostic of the first problem in this order: the text is
   /// JSON, it has the five fields with their types, `language` is a tag of the catalog, each id
   /// of `bundle.voices` is a voice of the catalog.
-  aula-json: func(shown: string, text: option<string>) -> result<aula-json, diagnostic>;
+  aula-json: func(shown: string, text: option<string>) -> result<aula-json-fields, diagnostic>;
   /// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
   /// it does not exist. `module` is the display path of the module, none for a `theme` package
   /// specifier.
