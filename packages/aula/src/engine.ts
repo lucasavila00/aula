@@ -930,7 +930,7 @@ export class Mobject {
   applyMatrix(matrix: readonly (readonly number[])[], opts: AboutOptions = {}): this {
     const [a = 1, b = 0] = matrix[0] ?? [];
     const [c = 0, d = 1] = matrix[1] ?? [];
-    return this.applyFunction(([x, y]) => [a * x + b * y, c * x + d * y], opts);
+    return this.applyFunction((p) => engine().applyMatrixPoint(p, [a, b, c, d], ORIGIN), opts);
   }
   /** Maps the points as complex numbers `m.Complex`, `[re, im]` (Manim `apply_complex_function`). */
   applyComplexFunction(func: (z: Complex) => Complex, opts: AboutOptions = {}): this {
@@ -2440,9 +2440,8 @@ export class Animation {
   /** The progress of member `index` of `numSubmobjects`, with `lagRatio` and the rate function
    * (Manim `get_sub_alpha`). */
   getSubAlpha(alpha: number, index: number, numSubmobjects: number): number {
-    const full = (numSubmobjects - 1) * this.lagRatio + 1;
-    const t = Math.min(1, Math.max(0, alpha * full - index * this.lagRatio));
-    return this.reverseRateFunction ? this.rateFunc(1 - t) : this.rateFunc(t);
+    const t = engine().subAlpha(alpha, index, numSubmobjects, this.lagRatio, this.reverseRateFunction);
+    return this.rateFunc(t);
   }
   setRunTime(runTime: number): this {
     this[ANIMATION].setRunTime(runTime);

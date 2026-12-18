@@ -1773,6 +1773,9 @@ export function FunctionGraph(
   return styled(m, { color, ...style });
 }
 
+const IMPLICIT_X_RANGE: readonly [number, number] = [-FRAME_WIDTH / 2, FRAME_WIDTH / 2];
+const IMPLICIT_Y_RANGE: readonly [number, number] = [-FRAME_HEIGHT / 2, FRAME_HEIGHT / 2];
+
 /** The curves where `func(x, y) = 0` (Manim `ImplicitFunction`), found on a grid of
  * `2 ** minDepth` cells for each side (at most `maxQuads` cells). The engine marches squares on
  * the values of `func` (and of its cell centres) and returns the control points. */
@@ -1787,31 +1790,23 @@ export function ImplicitFunction(
   } = {},
 ): Mobject {
   const {
-    xRange: xRangeValue = [-FRAME_WIDTH / 2, FRAME_WIDTH / 2],
-    yRange: yRangeValue = [-FRAME_HEIGHT / 2, FRAME_HEIGHT / 2],
+    xRange: xRangeValue = IMPLICIT_X_RANGE,
+    yRange: yRangeValue = IMPLICIT_Y_RANGE,
     minDepth: minDepthValue = 5,
     maxQuads: maxQuadsValue = 1500,
     useSmoothing: useSmoothingValue = true,
     ...style
   } = opts;
-  const xRange = xRangeValue ?? [-FRAME_WIDTH / 2, FRAME_WIDTH / 2];
-  const yRange = yRangeValue ?? [-FRAME_HEIGHT / 2, FRAME_HEIGHT / 2];
+  const xRange = xRangeValue ?? IMPLICIT_X_RANGE;
+  const yRange = yRangeValue ?? IMPLICIT_Y_RANGE;
   const minDepth = minDepthValue ?? 5;
   const maxQuads = maxQuadsValue ?? 1500;
   const useSmoothing = useSmoothingValue ?? true;
-  const n = Math.max(2, Math.min(2 ** minDepth, Math.floor(Math.sqrt(maxQuads))));
   const [x0, x1] = xRange;
   const [y0, y1] = yRange;
-  const px = (i: number): number => x0 + ((x1 - x0) * i) / n;
-  const py = (j: number): number => y0 + ((y1 - y0) * j) / n;
-  const values = new Float64Array((n + 1) * (n + 1));
-  for (let i = 0; i <= n; i++) {
-    for (let j = 0; j <= n; j++) values[i * (n + 1) + j] = func(px(i), py(j));
-  }
-  const centers = new Float64Array(n * n);
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) centers[i * n + j] = func(px(i + 0.5), py(j + 0.5));
-  }
+  const [n, points, centersPoints] = engine().implicitFunctionGrid(minDepth, maxQuads, [x0, x1], [y0, y1]);
+  const values = Float64Array.from(points, ([x, y]) => func(x, y));
+  const centers = Float64Array.from(centersPoints, ([x, y]) => func(x, y));
   const ps = engine().implicitFunction(values, centers, n, [x0, x1], [y0, y1], useSmoothing);
   return styled(wrap(pathNode(ps)), style);
 }

@@ -1819,15 +1819,7 @@ export class ChangeSpeedAnimation extends Animation {
   #t = 0;
   /** The run time of `anim` at speed 1, as a fraction (Manim `get_scaled_total_time`). */
   getScaledTotalTime(): number {
-    let total = 0;
-    let prev = 0;
-    let speed = this.speedinfo[0]?.[1] ?? 1;
-    for (const [node, final] of this.speedinfo.slice(1)) {
-      total += (node - prev) * (2 / (speed + final));
-      prev = node;
-      speed = final;
-    }
-    return total;
+    return engine().changeSpeedTotalTime(this.speedinfo);
   }
   /** Prepares `anim` (Manim `setup`): returns it. */
   setup(anim: Animation): Animation {
@@ -1859,23 +1851,7 @@ export class ChangeSpeedAnimation extends Animation {
   }
   /** The progress of `anim` at progress `t` of this animation. */
   #warp(alpha: number): number {
-    const t = this.rateFunc(alpha);
-    const total = this.getScaledTotalTime();
-    let time = 0;
-    let prev = 0;
-    let speed = this.speedinfo[0]?.[1] ?? 1;
-    for (const [node, final] of this.speedinfo.slice(1)) {
-      const dur = node - prev;
-      const span = (2 / (speed + final)) * dur;
-      if (t * total <= time + span + 1e-12) {
-        const x = (total * t - time) / dur;
-        return (((final ** 2 - speed ** 2) * x ** 2) / 4) * dur + speed * x * dur + prev;
-      }
-      time += span;
-      prev = node;
-      speed = final;
-    }
-    return 1;
+    return engine().changeSpeedWarp(this.speedinfo, this.rateFunc(alpha));
   }
 }
 
