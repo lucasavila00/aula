@@ -8,8 +8,8 @@ use aula_voice_tts::{Engine, Options};
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
-    CueKey, CuePhonemes, CueSpeech, CueText, CueTiming, Encoding, Guest, GuestTtsModel,
-    KeptTiming, NoSpeech, SpeakOptions, TokenBatch, TtsModel, TtsOutput,
+    CueKey, CuePhonemes, CueSpeech, CueText, CueTiming, Encoding, Guest, GuestTtsModel, KeptTiming,
+    NoSpeech, SpeakOptions, TokenBatch, TtsModel, TtsOutput,
 };
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
