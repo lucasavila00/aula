@@ -1,10 +1,8 @@
-// The theme of the method (#1402, #1433): `method(config?)` gives the style values of the
-// method and its rules, as the theme part a root's `theme.ts` exports as its default. The
-// values are the values of `m.theme` today, written here on purpose: the core theme is a fixed
-// contract, and the method changes its own copy when it changes its style. The three content
-// fields of the theme (`picture.fonts`, `picture.notice`, `narration.lexicon`) are not here: a
-// video gives them as its content. A root writes `export default method()` one time, in its
-// `theme.ts`, for all its videos.
+// `method(config?)` gives the theme of the method: the theme part that a root's `theme.ts`
+// exports as its default. It gives the style values of the method (its own copy, not the fixed
+// `m.theme`) and its `ruleSet`. The content fields of the theme (`picture.fonts`,
+// `picture.notice`, `narration.lexicon`) are not here: a video gives them as its content. A root
+// writes `export default method()` one time, in its `theme.ts`, for all its videos.
 import { m, type Rule, type ThemePart } from "@beff/aula";
 
 import { rules } from "./rules/index.ts";
@@ -113,7 +111,7 @@ const SEVERITIES: readonly string[] = ["off", "warn", "error"];
  * the options to lay over the defaults. Throws for a severity that is not one of the three, an
  * option that the rule does not have, or an option value of the wrong type. The rules declare
  * their options with a type and a default value, and no range: a check of an option value is
- * the type of its default (a finite number for each option of the method today), and no more. */
+ * the type of its default (a finite number for each option of the method), and no more. */
 function setting(
   rule: Rule,
   value: unknown,
@@ -189,7 +187,7 @@ function languageDefaults(rule: Rule, given: Readonly<Record<string, unknown>>):
 
 /** `method(config?)`: the base theme of the method. It gives each field of `m.theme` that has a
  * value (all but `picture.fonts`, `picture.notice` and `narration.lexicon`, which are content),
- * with the same values as the core today, and `ruleSet`: the rules of the method, configured
+ * with the same values as the core, and `ruleSet`: the rules of the method, configured
  * by `config.rules` (ESLint-shaped). It throws at the call for an unknown rule id (the message
  * gives the nearest id), a severity that is not `"off"`, `"warn"` or `"error"`, or an option
  * that a rule does not have or that is of the wrong type. */
