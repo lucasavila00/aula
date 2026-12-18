@@ -439,8 +439,9 @@ test(
   async () => {
     await using run = await videoRun(await nodeEngine());
     const { out } = await builtSeries();
+    // The only Markdown files are the licenses of the player page.
     const files = await fs.readdir(out, { recursive: true });
-    expect(files.filter((file) => file.endsWith(".md"))).toEqual([]);
+    expect(files.filter((file) => file.endsWith(".md") && !file.startsWith("third-party-licenses"))).toEqual([]);
     expect(await fs.readFile(path.join(out, "llms.txt"), "utf8")).toBe(
       "# Series\n\n- [Start Here](start-here/article/)\n",
     );
@@ -1125,7 +1126,8 @@ test("the title and the base path go into the page, escaped", { timeout: 60_000 
   expect(index).toContain("<title>A &amp; &quot;B&quot; &lt;c&gt;</title>\n");
   const player = await fs.readFile(path.join(out, "intro", "index.html"), "utf8");
   expect(player).toContain('<html data-aula-video lang="en">');
-  expect(player).toContain('<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n  </head>');
+  expect(player).toContain('<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n');
+  expect(player).not.toContain('rel="alternate"');
 });
 
 test("a site with music beds has no stems: the page loads them from their host", async () => {
