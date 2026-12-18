@@ -2,7 +2,11 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { AUDIO, GREY, INK, PIC, VALUE, edge, frameGrid, picture, pixelGrid, treeNode, wordTick } from "./parts.ts";
+import { kit } from "example-kit";
+
+import { PIC, VALUE, edge, frameGrid, picture, pixelGrid, treeNode, wordTick } from "./parts.ts";
+
+const { AUDIO, GREY, INK } = kit.aula;
 
 /** The pixels of the teal box in the pixel grid. */
 const inside = (c: number, r: number): boolean => c >= 3 && c <= 10 && r >= 2 && r <= 6;

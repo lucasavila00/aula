@@ -2,9 +2,12 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { agent, browser, chain, chapterTimeLine, colors, person, request } from "./objects.ts";
+import { kit } from "example-kit";
 
-const { GREY, TEXT } = colors;
+import { NAMES } from "./names.ts";
+
+const { agent, browser, chain, chapterTimeLine, person, request } = kit.request;
+const { GREY, TEXT } = kit.aula;
 
 const WATCH = "../../packages/aula-homepage/docs/watch.html";
 const SHARE = "../../packages/aula-homepage/docs/share.html";
@@ -33,7 +36,7 @@ export default AulaChapter({
     "a cadeia de quatro blocos no alto e a janela do navegador abaixo dela: um pedido de mudança volta pela cadeia até o bloco que ele rejeita, e os blocos seguintes se preenchem de novo.",
   camera: "breathe",
   timeline: () => {
-    const top = chain({ center: [0, TOP_Y], scale: 0.65, made: 4, lifted: 4 });
+    const top = chain({ names: NAMES, center: [0, TOP_Y], scale: 0.65, made: 4, lifted: 4 });
     const [, , storyboard, animation] = top.tiles;
     const [, , check2, check3] = top.checks;
     if (storyboard == null || animation == null || check2 == null || check3 == null) throw new Error("four tiles");
@@ -46,9 +49,9 @@ export default AulaChapter({
     /** The play bar from fraction `a` to fraction `b`, in a color. */
     const part = (a: number, b: number, color: m.Color): m.Mobject =>
       m.Line([wx0 + a * (wx1 - wx0), wy], [wx0 + b * (wx1 - wx0), wy]).setStroke(color, { width: 4 });
-    const watched = part(0, 0.4, colors.INK);
-    const through = part(0.4, 0.85, colors.INK);
-    const rest = part(0.85, 1, colors.INK);
+    const watched = part(0, 0.4, kit.aula.INK);
+    const through = part(0.4, 0.85, kit.aula.INK);
+    const rest = part(0.85, 1, kit.aula.INK);
     /** The section of the bar that the page builds again: thick, grey while old, teal when new. */
     const thick = (color: m.Color): m.Mobject => part(0.5, 0.8, color).setStroke(color, { width: 14 });
     const oldSection = thick(GREY);
@@ -60,7 +63,7 @@ export default AulaChapter({
       .setFill(GREY, { opacity: 0.3 })
       .moveTo([END_X, TOP_Y]);
     // The recap: the chain on the left half, the time line on the right half.
-    const left = chain({ center: [-2.75, 0.9], scale: 0.65 });
+    const left = chain({ names: NAMES, center: [-2.75, 0.9], scale: 0.65 });
     const clock = chapterTimeLine(2.4, 6.4, 0.9, {
       spoken: [
         [2.5, 4.2],

@@ -4,10 +4,11 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-import { agent, browser, chain, colors, sourceStack } from "./objects.ts";
+import { NAMES } from "./names.ts";
 
+const { agent, browser, chain, sourceStack } = kit.request;
 const { timelineColumn } = kit.aula;
-const { TEXT, GREY, INK, AUDIO } = colors;
+const { TEXT, GREY, INK, AUDIO } = kit.aula;
 
 const CHAPTERS = "../../docs/agents/chapters.md";
 const METHOD = "../../packages/aula-method/METHOD.md";
@@ -22,7 +23,7 @@ export default AulaChapter({
   camera: "drift",
   timeline: () => {
     // The small chain at the top: the text assets are made, the animation is not.
-    const top = chain({ center: [0, 1.9], scale: 0.64, made: 3, lifted: 2 });
+    const top = chain({ names: NAMES, center: [0, 1.9], scale: 0.64, made: 3, lifted: 2 });
     const scriptTile = top.tiles[1];
     if (scriptTile == null) throw new Error("the chain has a Script tile");
 

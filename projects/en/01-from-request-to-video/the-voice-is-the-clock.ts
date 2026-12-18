@@ -4,8 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-import { browser, chapterTimeLine, finding } from "./objects.ts";
-
+const { browser, chapterTimeLine, finding } = kit.request;
 const { timelineColumn, segment } = kit.aula;
 
 /** The time line: its height and its ends. */
