@@ -79,7 +79,7 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, getCatalogMemoized, getEngineMemoized, Lazy, memoryStorage, once, planned } =
+const { diagnosticsOf, getCatalogMemoized, getEngineMemoized, Lazy, memoryStorage, once, planned, settled } =
   await import("aula-engine");
 const { packagedFiles, requireTex } = await import("aula-engine/node");
 const { importUserModule } = await import("./load-user.ts");
@@ -242,10 +242,9 @@ async function start(command: CommandName, args: Args): Promise<number> {
 async function startVoice(folder: string): Promise<void> {
   const { DEFAULT_VOICE } = await import("@beff/aula");
   const { getDeclaredRootMemoized } = await import("aula-project/node");
-  const { attempt } = await import("aula-project");
-  const declared = await attempt(getDeclaredRootMemoized(capabilities, cwd, folder));
+  const declared = await settled(getDeclaredRootMemoized(capabilities, cwd, folder));
   if (declared._tag === "Left" || declared.right == null) return;
-  await attempt(capabilities.narrator.files(DEFAULT_VOICE, declared.right.language));
+  await settled(capabilities.narrator.files(DEFAULT_VOICE, declared.right.language));
 }
 
 /** Installs aula at `version` in `folder` (`aula install`): it prints each step that was done (or

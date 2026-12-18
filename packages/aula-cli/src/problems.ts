@@ -11,7 +11,7 @@ import {
   getEngineMemoized,
   type Diagnostic,
 } from "aula-engine";
-import { attempt } from "aula-project";
+import { PoolFailure } from "aula-project";
 import { withSource } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
@@ -63,10 +63,13 @@ export async function runJson(
   name: string,
   run: () => Promise<number>,
 ): Promise<number> {
-  const ran = await attempt(run());
-  if (ran._tag === "Right") return ran.right;
-  const engine = await getEngineMemoized(capabilities);
-  const diagnostics = diagnosticsOf(engine, ran.left, host(capabilities, engine, cwd));
-  capabilities.log.out(await findingsJson(capabilities, name, diagnostics));
-  return 1;
+  try {
+    return await run();
+  } catch (error: unknown) {
+    if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
+    const engine = await getEngineMemoized(capabilities);
+    const diagnostics = diagnosticsOf(engine, error, host(capabilities, engine, cwd));
+    capabilities.log.out(await findingsJson(capabilities, name, diagnostics));
+    return 1;
+  }
 }

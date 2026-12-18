@@ -10,16 +10,22 @@
 import { type Worker, type WorkerOptions, workerData } from "node:worker_threads";
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, getEngineModulesMemoized, once, type RunStorageCapability } from "aula-engine";
+import {
+  type AssetsCapability,
+  type EngineModules,
+  getEngineModulesMemoized,
+  once,
+  type RunStorageCapability,
+} from "aula-engine";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import {
-  attempt,
   createPool,
   type Pool,
   poolSize,
   type TaskRef,
   taskRef,
   WORKER_MEMORY,
+  type WorkerListener,
   type WorkerMessage,
 } from "aula-project";
 
@@ -75,6 +81,57 @@ export function getPoolMemoized(capabilities: PoolCapabilities): Pool {
   });
 }
 
+/** The thread of the pool with the compiled core modules of `capabilities`: `null` and a
+ * `spawn-error` for the pool when the engine cannot load. */
+async function startThread(
+  capabilities: PoolCapabilities,
+  listener: WorkerListener,
+): Promise<Worker | null | undefined> {
+  let engine: EngineModules;
+  try {
+    engine = await getEngineModulesMemoized(capabilities);
+  } catch (error: unknown) {
+    if (!(error instanceof Error)) throw error;
+    listener.end({ type: "spawn-error", message: error.message });
+    return null;
+  }
+  const options: WorkerOptions = {
+    workerData: { [POOL_WORKER_MARK]: true, engine },
+    stdout: true,
+    stderr: true,
+  };
+  const worker: Worker = capabilities.thread(POOL_WORKER, options);
+  const output: string[] = [];
+  const lines = (chunk: Buffer | string): void => {
+    for (const line of String(chunk).split("\n")) {
+      if (line === "") continue;
+      capabilities.log.err(line);
+      output.push(line);
+      if (output.length > STDERR_LINES) output.shift();
+    }
+  };
+  worker.stdout.on("data", lines);
+  worker.stderr.on("data", lines);
+  // The worker is aula's own (`pool-worker.ts`, this run): its messages are read as
+  // their type, as the browser transport reads them (`pool/messages.ts` of aula-player).
+  worker.on("message", (message: WorkerMessage) => {
+    switch (message.kind) {
+      case "ready":
+      case "result":
+      case "fail":
+        listener.message(message);
+        return;
+      default:
+        listener.bad(JSON.stringify(message));
+    }
+  });
+  worker.on("messageerror", (error: Error) => listener.bad(error.message));
+  // An error that the thread did not catch: it ends with exit code 1, after this.
+  worker.on("error", (error: Error) => lines(error.stack ?? error.message));
+  worker.on("exit", (code) => listener.end({ type: "exit", code, signal: null, stderr: [...output] }));
+  return worker;
+}
+
 /** The pool of this process: at most `size` worker threads (`poolSize` in the CLI), each one only
  * when the free memory holds it now (`memoryHolds` of the pool). In a worker thread, its `run` throws
  * `task-in-task`. The first worker that starts writes one line to `log.err` with `size` and `cores`
@@ -86,48 +143,7 @@ function nodePool(capabilities: PoolCapabilities, size: number, cores: number): 
       start(listener) {
         // The thread starts with the compiled core modules of the engine, made one time. With no
         // engine there is no thread: the pool gets the error.
-        const started = attempt(getEngineModulesMemoized(capabilities)).then((modules): Worker | null | undefined => {
-          if (modules._tag === "Left") {
-            listener.end({ type: "spawn-error", message: modules.left.message });
-            return null;
-          }
-          const engine = modules.right;
-          const options: WorkerOptions = {
-            workerData: { [POOL_WORKER_MARK]: true, engine },
-            stdout: true,
-            stderr: true,
-          };
-          const worker: Worker = capabilities.thread(POOL_WORKER, options);
-          const output: string[] = [];
-          const lines = (chunk: Buffer | string): void => {
-            for (const line of String(chunk).split("\n")) {
-              if (line === "") continue;
-              capabilities.log.err(line);
-              output.push(line);
-              if (output.length > STDERR_LINES) output.shift();
-            }
-          };
-          worker.stdout.on("data", lines);
-          worker.stderr.on("data", lines);
-          // The worker is aula's own (`pool-worker.ts`, this run): its messages are read as
-          // their type, as the browser transport reads them (`pool/messages.ts` of aula-player).
-          worker.on("message", (message: WorkerMessage) => {
-            switch (message.kind) {
-              case "ready":
-              case "result":
-              case "fail":
-                listener.message(message);
-                return;
-              default:
-                listener.bad(JSON.stringify(message));
-            }
-          });
-          worker.on("messageerror", (error: Error) => listener.bad(error.message));
-          // An error that the thread did not catch: it ends with exit code 1, after this.
-          worker.on("error", (error: Error) => lines(error.stack ?? error.message));
-          worker.on("exit", (code) => listener.end({ type: "exit", code, signal: null, stderr: [...output] }));
-          return worker;
-        });
+        const started = startThread(capabilities, listener);
         return {
           send: (message) =>
             void started.then((worker) => {

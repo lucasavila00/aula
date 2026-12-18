@@ -10,8 +10,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { Problems, type AssetsCapability, type RunStorageCapability } from "aula-engine";
-import { attempt } from "aula-project";
+import { Problems, settled, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { declaredRoot } from "aula-project/node";
 
 import { parseArgs } from "../src/args.ts";
@@ -37,7 +36,7 @@ const capabilities = Capabilities.extend(
 
 /** The diagnostics that reading the `aula.json` of `folder` throws. */
 async function refused(folder: string) {
-  const result = await attempt(declaredRoot(capabilities, folder, folder));
+  const result = await settled(declaredRoot(capabilities, folder, folder));
   if (result._tag === "Right") throw new Error("declaredRoot did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
   return result.left.diagnostics;

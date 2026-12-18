@@ -8,9 +8,8 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { Problems } from "aula-engine";
+import { Problems, settled } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
-import { attempt } from "../src/pool.ts";
 import { oneVersion } from "../src/versions.ts";
 
 const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
@@ -28,7 +27,7 @@ async function installed(versions: Readonly<Record<string, string>>) {
 
 /** The diagnostics that `oneVersion` throws, or nothing. */
 async function mismatch(root: string, cli: string) {
-  const ran = await attempt(oneVersion(files, root, cli));
+  const ran = await settled(oneVersion(files, root, cli));
   if (ran._tag === "Right") return undefined;
   if (ran.left instanceof Problems) return ran.left.diagnostics;
   throw ran.left;
