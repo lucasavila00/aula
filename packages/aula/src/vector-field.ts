@@ -21,7 +21,7 @@ import {
 } from "./engine.ts";
 import type { Color, Point, Mobject as RawMobject } from "aula-engine";
 import { AnimationGroup, Create, Succession, UpdateFromAlphaFunc } from "./animations.ts";
-import { BLUE_E, GREEN, RED } from "./colors-palette.ts";
+import { BLUE_E, GREEN, RED } from "./generated/colors-palette.ts";
 import { type ParsableManimColor, colorToRgb, colorToRgba, interpolateColor, rgbToColor } from "./colors.ts";
 
 import { type ArrowSettings, Vector } from "./geometry.ts";

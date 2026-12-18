@@ -31,11 +31,12 @@ runs:
     - if: inputs.rust == 'true' || steps.components.outputs.cache-hit != 'true'
       uses: ./.github/actions/rust
     # The same as `pnpm install`, but the engine build runs only without cached components. The
-    # prepare script of aula-engine is the engine build, so the last line skips it. Then the
-    # components must be in their folders: a wrong path fails the job.
+    # prepare script of aula-engine is the engine build, so the last line skips it. The prepare
+    # script of @beff/aula writes src/generated/colors-palette.ts. Then the components must be in
+    # their folders: a wrong path fails the job.
     - shell: bash
       run: |
         pnpm install --frozen-lockfile --ignore-scripts
         if [ "${{ steps.components.outputs.cache-hit }}" != "true" ]; then pnpm build:engine; fi
-        pnpm -r --filter '!@beff/aula' --filter '!aula-engine' run prepare
+        pnpm -r --filter '!aula-engine' run prepare
         node packages/aula-engine/scripts/components-cache.ts --check
