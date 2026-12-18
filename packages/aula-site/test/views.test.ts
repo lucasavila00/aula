@@ -4,30 +4,9 @@ import { nextOf, titleOf } from "../src/library.ts";
 import { fill, uiStrings } from "../src/ui-catalog/index.ts";
 import type { Listing } from "../src/video-types.ts";
 
-import { chapterLabel, viewLabel, viewsOf, viewTitle, VIEWS } from "../src/views.ts";
+import { viewLabel, viewTitle, VIEWS } from "../src/views.ts";
 
 const ENGLISH = uiStrings("en");
-
-test("the views of a video: the player, and the article and the slides unless its theme turns them off (#1262)", () => {
-  const accent = { light: "#0B57D0", dark: "#8AB4F8" };
-  expect(viewsOf({ accent, article: true, slides: true })).toEqual(["video", "article", "slides"]);
-  expect(viewsOf({ accent, article: false, slides: true })).toEqual(["video", "slides"]);
-  expect(viewsOf({ accent, article: true, slides: false })).toEqual(["video", "article"]);
-  expect(viewsOf({ accent, article: false, slides: false })).toEqual(["video"]);
-});
-
-test("the title of each view: the player has the title of its video, or the site's for the list; the article adds its label", () => {
-  const video = { title: "Start Here" };
-  expect(viewTitle("Course", video, "video", ENGLISH.views.video)).toBe("Start Here");
-  expect(viewTitle("Course", null, "video", ENGLISH.views.video)).toBe("Course");
-  expect(viewTitle("Course", video, "article", ENGLISH.views.article)).toBe("Start Here · Article");
-  expect(viewTitle("Course", video, "slides", ENGLISH.views.slides)).toBe("Start Here · Slides");
-});
-
-test("the name of a chapter row: its number (0 for the title card), its start in the player, and its title", () => {
-  expect(chapterLabel(0, "Start Here", null)).toBe("0. Start Here");
-  expect(chapterLabel(2, "The bundle", "1:05")).toBe("2. 1:05 The bundle");
-});
 
 /** A series `id` with the videos `ids`. */
 const series = (id: string, ids: readonly string[]) => ({

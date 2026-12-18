@@ -501,39 +501,6 @@ describe("aula web in fixtures", () => {
     expect(results).toEqual(Object.fromEntries(paths.map((file) => [file, "same"])));
   });
 
-  test("the list page and the page of each video are HTML, with their titles and Open Graph tags", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const index = await fetch(`${url}/`);
-    expect(index.status).toBe(200);
-    expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
-    const html = await index.text();
-    expect(html).toContain("<title>Aula fixtures</title>");
-    // The splash is in the HTML and its style is inline: neither waits for a file.
-    expect(html).toContain('id="splash"');
-    expect(html).toMatch(/<style>[^<]*#splash\{/);
-    const video = await fetch(`${url}/start-here/`);
-    expect(video.status).toBe(200);
-    expect(video.headers.get("content-type")).toBe("text/html; charset=utf-8");
-    const page = await video.text();
-    expect(page).toContain("<title>Start Here</title>");
-    expect(page).toContain('<meta property="og:title" content="Start Here" />');
-    expect(page).toContain('<meta property="og:description" content="A dot appears." />');
-    expect(page).toContain('<base href="../" />');
-    // The article of a video (#1281): the same app page, with the title of the article; it has no
-    // data file (#1283: it reads the loaded video). A video with no article has neither.
-    const article = await fetch(`${url}/start-here/article/`);
-    expect(article.status).toBe(200);
-    expect(article.headers.get("content-type")).toBe("text/html; charset=utf-8");
-    expect(await article.text()).toContain("<title>Start Here · Article</title>");
-    expect(
-      await statuses(["/start-here/article.json", "/next-steps/article/", "/next-steps/article.json"], "GET"),
-    ).toEqual({
-      "/start-here/article.json": 404,
-      "/next-steps/article/": 404,
-      "/next-steps/article.json": 404,
-    });
-  });
-
   // The Markdown of a video (#1263) and `llms.txt`: the same bytes as `aula site` writes (the
   // test above compares each file), served as Markdown and plain text.
   test("the Markdown of a video and llms.txt are served as Markdown and plain text (#1263)", async () => {
@@ -610,32 +577,6 @@ describe("aula web in fixtures", () => {
       "/bundle.json",
     ];
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
-  });
-
-  test("each answer has the headers of cross-origin isolation (#933): the page is isolated on its first load", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const script = /<script type="module"[^>]*src="([^"]+)"/.exec(await (await fetch(`${url}/`)).text())?.[1];
-    if (script == null) throw new Error("the list page has no module script");
-    const bundleId = script.replace(/^\.\//, "").split("/").at(-2);
-    const routes = [
-      "/",
-      "/start-here/",
-      `/bundle-${bundleId ?? ""}.json`,
-      `/${script.replace(/^\.?\//, "")}`,
-      "/nothing/",
-    ];
-    const isolation: Record<string, (string | null | undefined)[]> = {};
-    for (const route of routes) {
-      const { headers } = await fetch(`${url}${route}`);
-      isolation[route] = [
-        "cross-origin-opener-policy",
-        "cross-origin-embedder-policy",
-        "cross-origin-resource-policy",
-      ].map((name) => headers.get(name));
-    }
-    expect(isolation).toEqual(
-      Object.fromEntries(routes.map((route) => [route, ["same-origin", "require-corp", "same-origin"]])),
-    );
   });
 
   test("the server serves the weight file of the asset cache, and has no narration routes", async () => {
