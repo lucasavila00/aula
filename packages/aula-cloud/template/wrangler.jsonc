@@ -1,0 +1,23 @@
+{
+  // The Worker of aula-cloud (npx @beff/aula-cloud init). Test it with `npm run dev`, then
+  // deploy it with `npm run deploy`. README.md says how to set each value.
+  "name": "aula-cloud",
+  // The Worker, built and bundled by aula-cloud.
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "r2_buckets": [{ "binding": "BUNDLES", "bucket_name": "aula-cloud-bundles" }],
+  // The source of the roots: one git repository for each.
+  "artifacts": [{ "binding": "ARTIFACTS", "namespace": "default" }],
+  "vars": {
+    // The URL of the app: the MCP server is at /mcp, and the audience of each token is this URL.
+    "APP_URL": "https://videos.example.com",
+    // The second origin, which serves the videos: their code cannot act as the app.
+    "MEDIA_URL": "https://media.example.com",
+    // The OIDC issuer of the tokens (a realm of Keycloak).
+    "OIDC_ISSUER": "https://keycloak.example.com/realms/videos",
+    // The largest upload: 500 MB.
+    "MAX_UPLOAD_BYTES": "500000000"
+  }
+}

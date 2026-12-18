@@ -1,0 +1,53 @@
+// `pnpm build`: bundles the Worker (src/index.ts and its dependencies) into one file,
+// dist/worker.js, that `wrangler dev` and `wrangler deploy` run as it is. The license file of each
+// package that the bundle inlines goes into dist/licenses/. A package with no license file gets a
+// note of its license field; a package with neither stops the build.
+// `@beff/aula-cloud` ships both (its scripts/build.ts copies them).
+import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import * as esbuild from "esbuild-wasm";
+
+const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
+const DIST = join(PACKAGE, "dist");
+
+rmSync(DIST, { recursive: true, force: true });
+const { metafile } = await esbuild.build({
+  absWorkingDir: PACKAGE,
+  entryPoints: ["src/index.ts"],
+  outfile: join(DIST, "worker.js"),
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2024",
+  // The conditions of workerd, as Wrangler bundles a Worker.
+  conditions: ["workerd", "worker", "browser"],
+  // The modules of workerd: nodejs_compat (wrangler.jsonc of the project) gives node:*.
+  external: ["node:*", "cloudflare:*"],
+  logLevel: "warning",
+  metafile: true,
+});
+await esbuild.stop();
+
+// The packages that the bundle inlines, from its inputs.
+const inlined = new Map<string, string>();
+for (const input of Object.keys(metafile.inputs)) {
+  const match = /^(.*\/node_modules\/)((?:@[^/]+\/)?[^/]+)\//.exec(input);
+  if (match?.[1] != null && match[2] != null) inlined.set(match[2], join(PACKAGE, match[1], match[2]));
+}
+for (const [name, folder] of inlined) {
+  const file = readdirSync(folder).find((one) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(one));
+  const out = join(DIST, "licenses", `${name.replace(/^@/, "").replace("/", "-")}-LICENSE.txt`);
+  if (file != null) {
+    cpSync(join(folder, file), out);
+    continue;
+  }
+  const manifest: unknown = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+  const license: unknown = Reflect.get(Object(manifest), "license");
+  if (typeof license !== "string") throw new Error(`the Worker inlines ${name}, which has no license file or field`);
+  writeFileSync(
+    out,
+    `${name} ${String(Reflect.get(Object(manifest), "version"))}: ${license} (the package has no license file)\n`,
+  );
+}

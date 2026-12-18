@@ -124,7 +124,8 @@ cloud=$(mktemp -d)
   if node -e 'process.exit(require("./package/package.json").dependencies ? 0 : 1)'; then exit 1; fi
   node package/dist/cli.js init videos-app
   [ "$(node -p 'require("./videos-app/package.json").dependencies["aula-player-" + process.argv[1]]' "$version")" = "npm:@beff/aula-player@$version" ]
-  for file in wrangler.jsonc src/index.js src/tar.js copy-players.js .dev.vars .gitignore README.md; do test -f "videos-app/$file"; done
+  for file in wrangler.jsonc src/worker.js copy-players.js .dev.vars .gitignore README.md; do test -f "videos-app/$file"; done
+  test -d videos-app/licenses
 )
 rm -rf "$cloud"
 

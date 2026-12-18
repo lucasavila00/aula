@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // The `aula-cloud` command: `aula-cloud init <folder>` writes the project of aula-cloud
 // (src/init.ts) with a player of each released version (players.json, which each release
-// updates) and of the version of this package.
+// updates) and of the version of this package. It takes the files from template/ and dist/ of this
+// package: `../template/` and `../dist/` hold both from src/cli.ts and from dist/cli.js.
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 import { init, nextSteps } from "./init.ts";
 
@@ -19,8 +21,10 @@ const read = async (file: string): Promise<unknown> =>
 const released = await read("../players.json");
 const version = Reflect.get(Object(await read("../package.json")), "version");
 if (!Array.isArray(released) || typeof version !== "string") throw new Error("aula-cloud has no list of players");
+const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const versions = await init(
-  { mkdir, writeFile },
+  { mkdir, writeFile, cp },
+  { template: here("../template/"), worker: here("../dist/worker.js"), licenses: here("../dist/licenses/") },
   folder,
   [...released.map(String), version],
   randomBytes(32).toString("hex"),

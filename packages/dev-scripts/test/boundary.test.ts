@@ -32,6 +32,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-cli": "shell",
   "packages/aula-player": "shell",
   "packages/aula-cloud": "shell",
+  "packages/aula-cloud-worker": "shell",
   "packages/aula-homepage": "shell",
   "packages/aula": "core",
   "packages/aula-engine": "core",

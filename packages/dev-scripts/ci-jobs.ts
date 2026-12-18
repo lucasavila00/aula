@@ -18,6 +18,9 @@ const USES_BY_PATH: readonly Omit<Edge, "where">[] = [
   { from: "packages/aula-cli", to: "packages/aula-player" },
   // The sites of the web tests are the fixtures.
   { from: "packages/web-tests", to: "fixtures" },
+  // aula-cloud ships the build of its Worker, and cloud.spec.ts packs aula-cloud.
+  { from: "packages/aula-cloud", to: "packages/aula-cloud-worker" },
+  { from: "packages/web-tests", to: "packages/aula-cloud" },
 ];
 
 /** The roots that `aula check` of the job `lint` checks. */

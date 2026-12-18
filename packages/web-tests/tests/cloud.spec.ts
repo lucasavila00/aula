@@ -1,5 +1,5 @@
-import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
-import { createHmac } from "node:crypto";
+import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { cp, mkdtempDisposable, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -18,8 +18,9 @@ import { FIXTURES_SITE } from "../sites.ts";
 // (no player of this version is on npm), `npm install`, and `npm run dev` (Wrangler, on this
 // machine). The tokens come from a real Keycloak (Docker, the realms of ../keycloak/). Through the
 // MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with one video
-// each), checks each refusal, and Playwright plays a link. Only in Chromium: the other browsers
-// play the same player in player-package.spec.ts.
+// each), checks each refusal, and Playwright plays a link. Then real `git` clones and pushes
+// through the git URLs of the tools `remote` and `publish` (Artifacts of `wrangler dev`). Only in
+// Chromium: the other browsers play the same player in player-package.spec.ts.
 //
 // The ports are fixed: the realms put the app's URL in the audience of their tokens.
 
@@ -122,6 +123,55 @@ const mcp = (bearer: string | null | undefined, method: string, params: object) 
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
 
+/** The answer of the tool `name`: its text, and whether it refused. */
+async function tool(bearer: string, name: string, args: object): Promise<{ text: string; refused: boolean }> {
+  const answer = await mcp(bearer, "tools/call", { name, arguments: args });
+  expect(answer.status).toBe(200);
+  const body = await answer.text();
+  // A JSON answer, or a stream of server-sent events with one message.
+  const json =
+    body
+      .split("\n")
+      .find((line) => line.startsWith("data: "))
+      ?.slice("data: ".length) ?? body;
+  const result: unknown = Reflect.get(Object(JSON.parse(json)), "result");
+  const content: unknown = Reflect.get(Object(result), "content");
+  const text = Array.isArray(content) ? String(Reflect.get(Object(content[0]), "text")) : "";
+  return { text, refused: Reflect.get(Object(result), "isError") === true };
+}
+
+/** The git URL that the tool `remote` gives for `root`. */
+async function remoteUrl(bearer: string, root: string): Promise<string> {
+  const { text, refused } = await tool(bearer, "remote", { root });
+  expect(refused, text).toBe(false);
+  const url = /http:\/\/x:[^@\s]+@localhost:\d+\/git\/[^\s]+\.git/.exec(text)?.[0];
+  if (url == null) throw new Error(`the tool remote gave no git URL: ${text}`);
+  return url;
+}
+
+/** `git` in `cwd`, with no config of this machine: its exit code and its output. */
+function git(cwd: string, ...args: string[]): { status: number | null | undefined; output: string } {
+  const env = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_AUTHOR_NAME: "Alice",
+    GIT_AUTHOR_EMAIL: "alice@example.com",
+    GIT_COMMITTER_NAME: "Alice",
+    GIT_COMMITTER_EMAIL: "alice@example.com",
+  };
+  const done = spawnSync("git", args, { cwd, env, encoding: "utf8", timeout: 60_000 });
+  return { status: done.status, output: done.stdout + done.stderr };
+}
+
+/** `git` that must succeed: its standard output, trimmed. */
+function gitOk(cwd: string, ...args: string[]): string {
+  const { status, output } = git(cwd, ...args);
+  expect(status, `git ${args.join(" ")}\n${output}`).toBe(0);
+  return output.trim();
+}
+
 /** The upload URL that the tool `upload` gives. */
 async function uploadUrl(bearer: string): Promise<string> {
   const answer = await mcp(bearer, "tools/call", { name: "upload", arguments: {} });
@@ -143,7 +193,7 @@ async function upload(url: string, body: BodyInit): Promise<{ status: number; te
 const tar = (folder: string): Uint8Array<ArrayBuffer> =>
   new Uint8Array(execFileSync("tar", ["-C", folder, "-c", "."], { maxBuffer: 256 * 1024 * 1024 }));
 
-test("aula-cloud: an upload through the MCP tool gives a link that plays, with Keycloak's tokens", async ({
+test("aula-cloud: an upload gives a link that plays, and git keeps a root, with Keycloak's tokens", async ({
   page,
   browserName,
 }) => {
@@ -225,6 +275,18 @@ test("aula-cloud: an upload through the MCP tool gives a link that plays, with K
       const answer = await fetch(`${APP}${path}`);
       expect(answer.status).toBe(200);
       expect(await answer.json()).toMatchObject({ resource: APP, authorization_servers: [ISSUER] });
+    }
+  });
+
+  await test.step("the MCP server refuses each tool with no token", async () => {
+    const calls: [string, object][] = [
+      ["upload", {}],
+      ["list", {}],
+      ["remote", { root: "finance" }],
+      ["publish", { root: "finance", commit: "0".repeat(40) }],
+    ];
+    for (const [name, args] of calls) {
+      expect((await mcp(null, "tools/call", { name, arguments: args })).status, name).toBe(401);
     }
   });
 
@@ -351,5 +413,81 @@ test("aula-cloud: an upload through the MCP tool gives a link that plays, with K
     expect(bundle.length).toBeGreaterThan(0);
     for (const url of bundle) expect(url.startsWith(`${MEDIA}/s/${id}/two-columns/`), url).toBe(true);
     expect(asked.filter((url) => url.startsWith(APP))).toEqual([links[0]]);
+  });
+
+  // The source in git: the root "finance", cloned and pushed with real git through the Worker.
+  const work = join(temp.path, "finance");
+  const main = () => git(work, "ls-remote", "origin", "refs/heads/main").output.split("\t")[0] ?? "";
+  const commits: Record<string, string> = {};
+
+  await test.step("remote makes a root; a branch push goes through, also one over 1 MiB", async () => {
+    expect((await tool(bearer, "list", {})).text).toContain("no root yet");
+    expect((await tool(bearer, "remote", { root: "../finance" })).refused).toBe(true);
+    const url = await remoteUrl(bearer, "finance");
+    gitOk(temp.path, "clone", url, work);
+    gitOk(work, "switch", "-c", "maria/inflation");
+    await writeFile(join(work, "aula.json"), '{ "entry": "./index.ts" }\n');
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", "start");
+    gitOk(work, "push", "origin", "maria/inflation");
+    commits["start"] = gitOk(work, "rev-parse", "HEAD");
+    // Over 1 MiB, git sends a probe request first (its body is only a flush, 0000).
+    await writeFile(join(work, "voice.bin"), randomBytes(3 * 1024 * 1024));
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", "rate 5%");
+    gitOk(work, "push", "origin", "maria/inflation");
+    commits["rate"] = gitOk(work, "rev-parse", "HEAD");
+    expect((await tool(bearer, "list", {})).text).toBe("finance: maria/inflation");
+  });
+
+  await test.step("a second remote clones the branch back", async () => {
+    const back = join(temp.path, "finance-back");
+    gitOk(temp.path, "clone", "--branch", "maria/inflation", await remoteUrl(bearer, "finance"), back);
+    expect(gitOk(back, "rev-parse", "HEAD")).toBe(commits["rate"]);
+    expect(await readFile(join(back, "voice.bin"))).toEqual(await readFile(join(work, "voice.bin")));
+  });
+
+  await test.step("publish makes main on a root with no main", async () => {
+    expect((await tool(bearer, "publish", { root: "finance", commit: "c3d4" })).refused).toBe(true);
+    expect((await tool(bearer, "publish", { root: "nosuchroot", commit: commits["start"] ?? "" })).refused).toBe(true);
+    expect(main()).toBe("");
+    const published = await tool(bearer, "publish", { root: "finance", commit: commits["start"] ?? "" });
+    expect(published).toEqual({ text: `main of finance is ${commits["start"] ?? ""}`, refused: false });
+    expect(main()).toBe(commits["start"]);
+  });
+
+  await test.step("a push that names main is refused as a whole", async () => {
+    const protectedMain = "(main is protected: push a branch, then publish)";
+    const toMain = git(work, "push", "origin", "HEAD:main");
+    expect(toMain.status).not.toBe(0);
+    expect(toMain.output).toContain(`! [remote rejected] HEAD -> main ${protectedMain}`);
+    const deleteMain = git(work, "push", "origin", ":main");
+    expect(deleteMain.status).not.toBe(0);
+    expect(deleteMain.output).toContain(`! [remote rejected] main ${protectedMain}`);
+    gitOk(work, "switch", "-c", "bob/rates");
+    await writeFile(join(work, "rates.txt"), "5%\n");
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", "rates");
+    const both = git(work, "push", "origin", "bob/rates", "HEAD:main");
+    expect(both.status).not.toBe(0);
+    expect(both.output).toContain(`! [remote rejected] HEAD -> main ${protectedMain}`);
+    expect(both.output).toContain("! [remote rejected] bob/rates -> bob/rates (the push names main");
+    expect(gitOk(work, "ls-remote", "origin", "refs/heads/bob/rates")).toBe("");
+    expect(main()).toBe(commits["start"]);
+  });
+
+  await test.step("publish fast-forwards main, and refuses a commit that does not have main", async () => {
+    expect((await tool(bearer, "publish", { root: "finance", commit: commits["rate"] ?? "" })).refused).toBe(false);
+    expect(main()).toBe(commits["rate"]);
+    // A branch from the first commit: main moved since it started.
+    gitOk(work, "switch", "-c", "old/draft", commits["start"] ?? "");
+    await writeFile(join(work, "draft.txt"), "3%\n");
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", "draft");
+    gitOk(work, "push", "origin", "old/draft");
+    const stale = await tool(bearer, "publish", { root: "finance", commit: gitOk(work, "rev-parse", "HEAD") });
+    expect(stale.refused).toBe(true);
+    expect(stale.text).toContain("main moved since this branch started");
+    expect(main()).toBe(commits["rate"]);
   });
 });

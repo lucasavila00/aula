@@ -1,11 +1,16 @@
-// `pnpm build`, after `tsc` compiles src/ into dist/: writes the manifest of the published package
-// (package.publish.json, which `prepack` puts in place of package.json): the bin of dist/, no
-// dependency and no script.
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+// `pnpm build`, after the build of the Worker (packages/aula-cloud-worker) and after `tsc` compiles
+// src/ into dist/: copies the Worker and its licenses into dist/, and writes the manifest of the
+// published package (package.publish.json, which `prepack` puts in place of package.json): the
+// bin of dist/, no dependency and no script.
+import { chmodSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
+const WORKER = join(PACKAGE, "../aula-cloud-worker/dist");
+
+cpSync(join(WORKER, "worker.js"), join(PACKAGE, "dist/worker.js"));
+cpSync(join(WORKER, "licenses"), join(PACKAGE, "dist/licenses"), { recursive: true });
 
 const json: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
 if (typeof json !== "object" || json == null) throw new Error("package.json is not an object");

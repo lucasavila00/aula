@@ -2,7 +2,7 @@
   "name": "@beff/aula-cloud",
   "version": "0.35.0",
   "type": "module",
-  "description": "A Cloudflare Worker that plays the video bundles of aula: `aula-cloud init` writes a Wrangler project with every released player of aula.",
+  "description": "A Cloudflare Worker that plays the video bundles of aula and keeps the source of each root in git: `aula-cloud init` writes a Wrangler project with every released player of aula.",
   "license": "MIT",
   "keywords": [
     "manim",
@@ -22,6 +22,7 @@
   },
   "files": [
     "dist",
+    "template",
     "players.json",
     "README.md",
     "CHANGELOG.md"
@@ -33,7 +34,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/build.ts",
+    "build": "pnpm --filter aula-cloud-worker build && rm -rf dist && tsc -p tsconfig.build.json && node scripts/build.ts",
     "prepack": "node ../dev-scripts/prepack.ts",
     "postpack": "node ../dev-scripts/postpack.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"

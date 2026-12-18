@@ -1,6 +1,6 @@
 # @beff/aula-cloud
 
-A Cloudflare Worker that gives a link for each video that Claude makes with aula. Claude builds the site with `aula site`, calls the MCP tool `upload`, and sends the folder to the upload URL. The app keeps it in R2 and plays it on the player of its own version of aula, so an old video keeps playing after an update.
+A Cloudflare Worker that gives a link for each video that Claude makes with aula, and keeps the source of each root in git. Claude builds the site with `aula site`, calls the MCP tool `upload`, and sends the folder to the upload URL. The app keeps it in R2 and plays it on the player of its own version of aula, so an old video keeps playing after an update.
 
 ```bash
 npx @beff/aula-cloud@<version> init videos-app
@@ -10,20 +10,34 @@ npm run dev      # test it locally
 npm run deploy   # then deploy it to Cloudflare
 ```
 
-`init` writes a Wrangler project: `package.json`, `wrangler.jsonc`, the Worker (`src/index.js`, `src/tar.js`), `copy-players.js`, `.dev.vars`, `.gitignore` and a README. The README of the project says how to set the issuer (`OIDC_ISSUER`), the app's URL (the audience of the tokens) and the media origin, and how to test with `npm run dev`.
+`init` writes a Wrangler project. It copies the files of `template/` (`wrangler.jsonc`, `copy-players.js`, `.gitignore` and a README) and the built Worker (`src/worker.js`, with `licenses/`), and writes `package.json` and `.dev.vars`. The README of the project says how to set the issuer (`OIDC_ISSUER`), the app's URL (the audience of the tokens) and the media origin, and how to test with `npm run dev`.
 
 ## What the Worker does
 
 | Path | Origin | Does |
 | --- | --- | --- |
-| `/mcp` | app | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). One tool, `upload`: an upload URL that works one time, for one hour. It needs a token of the issuer for the app (401 without). |
+| `/mcp` | app | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Its tools: `upload`, `list`, `remote` and `publish`. Each call needs a token of the issuer for the app (401 without). |
 | `/.well-known/oauth-protected-resource` | app | Names the issuer, for the connector of Claude. |
+| `/git/<root>.git` | app | The git URL of a root: git's smart HTTP to its repository in Artifacts, with the token of `remote`. It refuses each push that names `main`. |
 | `/upload/<token>` | app | Takes a tar of the folder of `aula site`, stores it in R2 and answers with the link. It runs no code of the upload. It refuses an upload with no valid `aula-bundle.json`, of an aula version with no player (`no player for aula 0.30.0`), or over `MAX_UPLOAD_BYTES` (500 MB). |
 | `/v/<id>/` | app | The link. It sends the viewer to the media origin. It needs no token. |
 | `/s/<id>/` | media | The files of the upload, and the files of the player of its aula version (`assets/`, `isolation.js`). The page that runs the code of a video is here, not on the app's origin. |
 | `/players/<version>/` | app | Each player, from `public/players/`. |
 
 The upload is the whole folder of `aula site`, not only the bundle folder of the video. The Worker cannot run the engine, so it cannot fill a player's page or make a site list. `aula site` already made both with the engine (`player-page`): the page of the video (`<video>/index.html`) and the site list (`site-<build>.json`). The media origin serves them as they are, at the same paths, with the player files of the same build. The link opens the page of the video when the upload has one bundle, else the root of the site.
+
+## The source in git
+
+Each root (the folder with `aula.json`) is one git repository of Cloudflare Artifacts. Branches hold the work; `main` is the saved version, and only `publish` moves it.
+
+| Tool | Does |
+| --- | --- |
+| `list()` | The roots and their branches. |
+| `remote(root)` | The git URL of the root, `<APP_URL>/git/<root>.git`, with a write token of one hour. The first call makes the repository. |
+| `publish(root, commit)` | Moves `main` to the commit, as a fast-forward. On a repository with no `main`, it makes `main`. |
+
+- **The guard.** A push starts with one pkt-line for each branch that it changes (`<old> <new> refs/heads/<branch>`). The Worker reads only these lines. If one names `main`, it refuses the whole push with a report of receive-pack, so git shows `! [remote rejected] HEAD -> main (main is protected: push a branch, then publish)`. Else it streams the push to Artifacts as it is, with the user's token. A push over 1 MiB starts with a probe request (its body is only `0000`): it goes through.
+- **publish.** isomorphic-git fetches only the commit and its history into memory (a Worker has 128 MB) and checks that `main` is in it. Then one push of receive-pack moves `main` from its old value to the commit, with no object: the repository has the commit. If `main` moved since the branch started, `publish` refuses: Claude pulls `main`, rebases and publishes again.
 
 `package.json` of the project lists the players: `"aula-player-<version>": "npm:@beff/aula-player@<version>"` for each. `npm run dev` and `npm run deploy` copy each installed player into `public/players/<version>/`.
 
@@ -40,10 +54,10 @@ The version is the one in the player's `aula-player.json`. A site of `aula site`
 ## Work on it
 
 - `players.json` lists the released player versions. `pnpm version-packages` of a release adds the new version (`scripts/players.ts`). `init` adds the version of this package too.
-- `src/init.ts` writes the project; `src/worker.ts` is the text of the Worker; `src/cli.ts` is the command.
-- `packages/web-tests/tests/cloud.spec.ts` is the test of all of it. It packs both packages, runs `init`, points the player line at the packed player, runs `npm run dev` with a real Keycloak in Docker (the realms of `packages/web-tests/keycloak/`), and goes through each path: the discovery, the tokens (none, wrong audience, wrong issuer, expired), the upload URL (used, changed, expired), each refusal, two links, and a link that plays in Chromium.
+- `src/init.ts` writes the project; `template/` has its files; `src/cli.ts` is the command. The Worker is the package [`aula-cloud-worker`](../aula-cloud-worker/README.md): `pnpm build` builds it and copies `dist/worker.js` and `dist/licenses/` into `dist/`.
+- `packages/web-tests/tests/cloud.spec.ts` is the test of all of it. It packs both packages, runs `init`, points the player line at the packed player, runs `npm run dev` with a real Keycloak in Docker (the realms of `packages/web-tests/keycloak/`), and goes through each path: the discovery, the tokens (none, wrong audience, wrong issuer, expired), the upload URL (used, changed, expired), each refusal, two links, and a link that plays in Chromium. Then real `git` clones and pushes through `remote`: a branch over 1 MiB, a clone back, each push that names `main`, and `publish` (the first `main`, a fast-forward, and a refusal).
 
-The test starts Keycloak itself. It needs Docker, the built player (`pnpm --filter @beff/aula-player build`) and the site of the fixtures (`pnpm --filter web-tests sites`):
+The test starts Keycloak itself. It needs Docker, Git 2.32 or later, the built player (`pnpm --filter @beff/aula-player build`) and the site of the fixtures (`pnpm --filter web-tests sites`):
 
 ```bash
 pnpm --filter web-tests exec playwright test tests/cloud.spec.ts --project site-chromium
