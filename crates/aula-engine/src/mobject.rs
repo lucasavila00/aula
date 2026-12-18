@@ -595,16 +595,16 @@ impl GuestMobject for MobjectRes {
     fn arrange(
         &self,
         d: (f64, f64),
-        buff: f64,
-        center: bool,
-        edge: (f64, f64),
+        buff: Option<f64>,
+        center: Option<bool>,
+        edge: Option<(f64, f64)>,
     ) -> Result<(), Diagnostic> {
         let l = label!("arrange");
         self.m().arrange(
             pt(l, "direction", d)?,
-            num(l, "buff", buff)?,
-            center,
-            pt(l, "alignedEdge", edge)?,
+            num_or(l, "buff", buff, 0.25)?,
+            center.unwrap_or(true),
+            pt(l, "alignedEdge", edge.unwrap_or((0.0, 0.0)))?,
         );
         Ok(())
     }
@@ -714,12 +714,12 @@ impl GuestMobject for MobjectRes {
         &self,
         c: Option<String>,
         opacity: Option<f64>,
-        family: bool,
+        family: Option<bool>,
     ) -> Result<(), Diagnostic> {
         let l = label!("setFill");
         let c = c.map(|c| color(l, "color", &c)).transpose()?;
         let opacity = opacity.map(|o| num(l, "opacity", o)).transpose()?;
-        self.m().restyle(family, |s| {
+        self.m().restyle(family.unwrap_or(true), |s| {
             if let Some(c) = c {
                 s.fill = c;
             }
@@ -734,13 +734,13 @@ impl GuestMobject for MobjectRes {
         c: Option<String>,
         width: Option<f64>,
         opacity: Option<f64>,
-        family: bool,
+        family: Option<bool>,
     ) -> Result<(), Diagnostic> {
         let l = label!("setStroke");
         let c = c.map(|c| color(l, "color", &c)).transpose()?;
         let width = width.map(|w| num(l, "width", w)).transpose()?;
         let opacity = opacity.map(|o| num(l, "opacity", o)).transpose()?;
-        self.m().restyle(family, |s| {
+        self.m().restyle(family.unwrap_or(true), |s| {
             if let Some(c) = c {
                 s.stroke = c;
             }

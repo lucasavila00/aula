@@ -1452,12 +1452,12 @@ impl Guest for Component {
         line1: mobject::Borrow<'_>,
         line2: mobject::Borrow<'_>,
         radius: f64,
-        corner: (f64, f64),
+        corner: Option<(f64, f64)>,
         num_components: u32,
     ) -> Result<bindings::exports::aula::engine::engine::ArcShape, Diagnostic> {
         let l = "TangentialArc";
         let radius = num("Arc", "radius", radius)?;
-        let corner = pt(l, "corner", corner)?;
+        let corner = pt(l, "corner", corner.unwrap_or((1.0, 1.0)))?;
         let a = mobject::of(&line1);
         let b = mobject::of(&line2);
         if !a.has_points() {
@@ -1475,10 +1475,11 @@ impl Guest for Component {
     fn surround(
         m: mobject::Borrow<'_>,
         other: mobject::Borrow<'_>,
-        dim: u32,
-        stretch: bool,
-        buffer_factor: f64,
+        dim: Option<u32>,
+        stretch: Option<bool>,
+        buffer_factor: Option<f64>,
     ) -> Result<(), Diagnostic> {
+        let dim = dim.unwrap_or(0);
         if dim > 1 {
             return Err(crate::convert::err_code(
                 format!("Mobject.replace: dimToMatch must be 0 (x) or 1 (y); got the number {dim}"),
@@ -1486,10 +1487,16 @@ impl Guest for Component {
                 "mobject-bad-dim",
             ));
         }
-        let buffer_factor = num("Mobject.scale", "scaleFactor", buffer_factor)?;
+        let buffer_factor = num("Mobject.scale", "scaleFactor", buffer_factor.unwrap_or(1.2))?;
         let m = mobject::of(&m);
         let other = mobject::of(&other);
-        aula_mobject::shapes::circle_surround(&m, &other, dim as usize, stretch, buffer_factor);
+        aula_mobject::shapes::circle_surround(
+            &m,
+            &other,
+            dim as usize,
+            stretch.unwrap_or(false),
+            buffer_factor,
+        );
         Ok(())
     }
     fn point_at_angle(m: mobject::Borrow<'_>, angle: f64) -> Result<(f64, f64), Diagnostic> {
@@ -1525,8 +1532,9 @@ impl Guest for Component {
         if !b.has_points() {
             return Err(no_points("Mobject.getStart", &b));
         }
-        let quadrant = pt(l, "quadrant", options.quadrant)?;
-        let dot_color = if options.dot {
+        let quadrant = pt(l, "quadrant", options.quadrant.unwrap_or((1.0, 1.0)))?;
+        let dot = options.dot.unwrap_or(false);
+        let dot_color = if dot {
             options
                 .dot_color
                 .map(|c| color("Mobject.setColor", "color", &c))
@@ -1541,28 +1549,29 @@ impl Guest for Component {
             &b,
             options.radius,
             quadrant,
-            options.other_angle,
-            options.dot,
+            options.other_angle.unwrap_or(false),
+            dot,
             options.dot_radius,
-            num(l, "dotDistance", options.dot_distance)?,
+            num(l, "dotDistance", options.dot_distance.unwrap_or(0.55))?,
             dot_color,
-            options.elbow,
+            options.elbow.unwrap_or(false),
             &style,
         );
         Ok(bindings::exports::aula::engine::engine::AngleShape { mobject: mobject::wrap(m), value })
     }
     fn round_corners(
         m: mobject::Borrow<'_>,
-        radii: Vec<f64>,
-        evenly_distribute_anchors: bool,
-        components_per_rounded_corner: u32,
+        radii: Option<Vec<f64>>,
+        evenly_distribute_anchors: Option<bool>,
+        components_per_rounded_corner: Option<u32>,
     ) -> Result<(), Diagnostic> {
         let m = mobject::of(&m);
+        let radii = radii.unwrap_or_else(|| vec![0.5]);
         let ps = aula_mobject::shapes::round_corners(
             &m,
             &radii,
-            evenly_distribute_anchors,
-            components_per_rounded_corner as usize,
+            evenly_distribute_anchors.unwrap_or(false),
+            components_per_rounded_corner.unwrap_or(2) as usize,
         );
         if m.set_points(&ps).is_none() {
             return Err(crate::convert::err_code(
@@ -1581,16 +1590,16 @@ impl Guest for Component {
     }
     fn regular_groups(
         num_vertices: u32,
-        density: u32,
-        radius: f64,
+        density: Option<u32>,
+        radius: Option<f64>,
         start_angle: Option<f64>,
     ) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
         let l = "RegularPolygram";
-        let radius = num(l, "radius", radius)?;
+        let radius = num_or(l, "radius", radius, 1.0)?;
         let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
         let groups = aula_mobject::geometry::regular_groups(
             num_vertices as usize,
-            density as usize,
+            density.unwrap_or(2) as usize,
             radius,
             start,
         );

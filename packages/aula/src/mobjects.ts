@@ -166,11 +166,11 @@ export interface VectorizedPointOptions extends ShapeStyleOptions {
 /** An invisible point (Manim `VectorizedPoint`): black, no fill, no stroke. */
 export function VectorizedPoint(location: Point = ORIGIN, opts: VectorizedPointOptions = {}): VectorizedPointMobject {
   const {
-    artificialWidth: artificialWidthValue = 0.01,
-    artificialHeight: artificialHeightValue = 0.01,
-    color: colorValue = BLACK,
-    fillOpacity: fillOpacityValue = 0,
-    strokeWidth: strokeWidthValue = 0,
+    artificialWidth: artificialWidthValue,
+    artificialHeight: artificialHeightValue,
+    color: colorValue,
+    fillOpacity: fillOpacityValue,
+    strokeWidth: strokeWidthValue,
     ...style
   } = opts;
   const artificialWidth = artificialWidthValue ?? 0.01;
@@ -244,7 +244,7 @@ export class ScreenRectangleMobject extends Mobject {
 export function ScreenRectangle(
   opts: ShapeStyleOptions & { aspectRatio?: number | null | undefined; height?: number | null | undefined } = {},
 ): ScreenRectangleMobject {
-  const { aspectRatio: aspectRatioValue = 16 / 9, height: heightValue = 4, ...style } = opts;
+  const { aspectRatio: aspectRatioValue, height: heightValue, ...style } = opts;
   const aspectRatio = aspectRatioValue ?? 16 / 9;
   const height = heightValue ?? 4;
   return new ScreenRectangleMobject(raw(Rectangle({ width: aspectRatio * height, height, ...style })));
@@ -349,7 +349,7 @@ export function Variable(
     numDecimalPlaces?: number | null | undefined;
   } = {},
 ): VariableMobject {
-  const { varType: varTypeValue = DecimalNumber, numDecimalPlaces: numDecimalPlacesValue = 2 } = opts;
+  const { varType: varTypeValue, numDecimalPlaces: numDecimalPlacesValue } = opts;
   const varType = varTypeValue ?? DecimalNumber;
   const numDecimalPlaces = numDecimalPlacesValue ?? 2;
   const labelMob = typeof label === "string" ? MathTex(label) : label;
@@ -382,9 +382,9 @@ export function indexLabels(
   } = {},
 ): Mobject {
   const {
-    labelHeight: labelHeightValue = 0.15,
-    backgroundStrokeWidth: backgroundStrokeWidthValue = 5,
-    backgroundStrokeColor: backgroundStrokeColorValue = BLACK,
+    labelHeight: labelHeightValue,
+    backgroundStrokeWidth: backgroundStrokeWidthValue,
+    backgroundStrokeColor: backgroundStrokeColorValue,
     ...rest
   } = opts;
   const labelHeight = labelHeightValue ?? 0.15;
