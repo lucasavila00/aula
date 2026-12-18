@@ -24,6 +24,9 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
 
+/** The line of the call to `here`, in this file. */
+const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
+
 const theme: m.ThemePart = {
   ruleSet: rules,
   picture: {
@@ -79,16 +82,16 @@ const chapter = (first: TimelineItem, line: TimelineItem, note: OpenMove) =>
 
 test("a paragraph with no mechanism is a warning", async () => {
   await using run = await videoRun(await nodeEngine());
+  const paragraphLine = here() + 1;
+  const first = paragraph``({ sources: [] });
   const broken = chapter(
-    paragraph``({ sources: [] }),
+    first,
     say`A square with sides of one unit has an area of one.`,
     show`a caption under a dashed square``25%`,
   );
-  expect(await diagnostics(broken, () => true)).toMatchInlineSnapshot(`
-    [
-      "warning line 83: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-    ]
-  `);
+  expect(await diagnostics(broken, () => true)).toEqual([
+    `warning line ${String(paragraphLine)}: the paragraph has no mechanism: name the one mechanism that the viewer must understand`,
+  ]);
 });
 
 test("a paragraph with a mechanism passes", async () => {
@@ -114,6 +117,8 @@ test("a kit adds its own rule beside the rules of the method", async () => {
     }),
   };
   const kitTheme: m.ThemePart = { ...theme, ruleSet: [...rules, nameTheUnit] };
+  const moveLine = here() + 1;
+  const move = show`the square grows``25%`;
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -121,19 +126,14 @@ test("a kit adds its own rule beside the rules of the method", async () => {
       music: false,
       title: say`A project`,
       theme: kitTheme,
-      chapters: [
-        lazy(chapter(paragraph`the area grows.`({ sources: [] }), say`The square grows.`, show`the square grows``25%`)),
-      ],
+      chapters: [lazy(chapter(paragraph`the area grows.`({ sources: [] }), say`The square grows.`, move))],
     }),
   );
   const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists: () => true };
   const checked = checkChapter(project, 1, { host }).diagnostics;
-  expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`))
-    .toMatchInlineSnapshot(`
-      [
-        "warning kit-name-unit line 125: name the unit",
-      ]
-    `);
+  expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`)).toEqual([
+    `warning kit-name-unit line ${String(moveLine)}: name the unit`,
+  ]);
 });
 
 /** A one-paragraph chapter whose one move runs `move`. */
@@ -166,18 +166,18 @@ test("a text on screen may have more than three words", async () => {
 test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", async () => {
   await using run = await videoRun(await nodeEngine());
   const files = new Set(["notes/square.md"]);
+  const paragraphLine = here() + 1;
+  const first = paragraph`the area grows four times.`({
+    sources: ["notes/squares.md", "notes/square.md", "an interview", "https://example.com/squares"],
+  });
   const sourced = chapter(
-    paragraph`the area grows four times.`({
-      sources: ["notes/squares.md", "notes/square.md", "an interview", "https://example.com/squares"],
-    }),
+    first,
     say`So the square with sides of two holds four unit squares.`,
     show`the four unit squares hold``25%`,
   );
-  expect(await diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
-    [
-      "warning line 170: "notes/squares.md": this path is not a file: correct the path or add the file",
-    ]
-  `);
+  expect(await diagnostics(sourced, (path) => files.has(path))).toEqual([
+    `warning line ${String(paragraphLine)}: "notes/squares.md": this path is not a file: correct the path or add the file`,
+  ]);
 });
 
 /** The frame where each move of a one-paragraph chapter starts, drawn on a fixed clock:
@@ -259,17 +259,17 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   // A template with an invalid escape: the JS engine gives its cooked part as undefined
   // (Vitest's transform would cook the escape away, so the test builds the strings by hand).
   const badEscape = Object.assign([undefined], { raw: ["the area \\d grows."] });
-  const escape = await firstDiagnostic(() => [
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the strings of a template with an invalid escape, as the engine gives them
-    paragraph(badEscape as unknown as TemplateStringsArray)({ sources: [] }),
-    say`So.`,
-  ]);
+  const escapeLine = here() + 2;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the strings of a template with an invalid escape, as the engine gives them
+  const badParagraph = paragraph(badEscape as unknown as TemplateStringsArray)({ sources: [] });
+  const escape = await firstDiagnostic(() => [badParagraph, say`So.`]);
   expect(escape?.message).toBe("video a-project, chapter 1: paragraph: the text has an invalid escape");
   expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
-  expect(escape?.location?.line).toBe(264);
+  expect(escape?.location?.line).toBe(escapeLine);
+  const brokenLine = here() + 1;
   const broken = await firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
   expect(broken?.message).toBe("video a-project, chapter 1: paragraph: write the text on one line");
-  expect(broken?.location?.line).toBe(270);
+  expect(broken?.location?.line).toBe(brokenLine);
 });
 
 test("method with no config is method with null or undefined passed: the config parameter is optional (?)", async () => {
