@@ -18,7 +18,6 @@ A voice id is `<provider>/<voice>`.
 - A voice of another language than the root is the error `voice-language`. `aula check` finds it for the recommended narrator; `aula export --voice` finds it for the voice of the run.
 - A Phonon 40M voice is non-commercial: its notice (`voice.notice` of the catalog) shows on every frame, in the pages and in the MP4 metadata. The notice comes before the notice of the video (`theme.picture.notice`); `false` removes only the notice of the video. There is no option that removes the voice notice.
 - Phonon reads text, not phonemes. It gets the `say` of each reading, else the written word.
-- Phonon gives no word times. aula-voice speaks the same cue, and a time warp maps its word starts to the Phonon sound.
 
 ## Languages
 
@@ -32,13 +31,9 @@ The required `language` of the root's `aula.json` sets the language of every vid
 
 A number counts as its spoken words.
 
-pt-BR has a part-of-speech tagger: spaCy's [`pt_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/pt_core_news_sm-3.8.0), CC BY-SA 4.0. The engine loads it when it first needs pt-BR tags, in Node and in the browser workers. The asset host serves its weights with their license files. No package has them. A failed download stops the work.
+pt-BR has a part-of-speech tagger: spaCy's [`pt_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/pt_core_news_sm-3.8.0), CC BY-SA 4.0.
 
-Spanish has one too, loaded the same way: spaCy's [`es_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/es_core_news_sm-3.8.0), GPL-3.0.
-
-### The Portuguese and Spanish rules
-
-The spoken step writes numbers, amounts, units, dates, symbols and file names as words. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares".
+Spanish has one too: spaCy's [`es_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/es_core_news_sm-3.8.0), GPL-3.0.
 
 ## Pauses
 
@@ -71,13 +66,11 @@ A word is a run with no space.
 
 ## Pronunciation
 
-The spoken step writes numbers, units, amounts, dates, times, powers, symbols and file names as words, before every voice. So no digit gets to a G2P or a voice. Captions show the written text.
+aula writes numbers, units, amounts, dates, times, powers, symbols and file names as words, before every voice. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". Captions show the written text.
 
-aula's lexicon fixes words that misaki reads badly. Its readings use misaki's symbols, and each symbol must be in Kokoro's token table.
+aula's lexicon fixes words that misaki reads badly. Its readings use misaki's symbols.
 
-- A word that is not a name and that is read badly in every subject: add it to aula's lexicon, with a comment.
 - A name (a tool, a product, an organization) or a word of one subject: the lexicon of the kit.
-- A class of words that is read badly (a unit, a form of number): add a rule to the spoken step.
 - A word with one reading in one video: the [video lexicon](#the-video-lexicon).
 - A word whose reading changes with the context: [`pronounce`](#a-reading-that-depends-on-the-context).
 
@@ -117,6 +110,8 @@ theme: m.mergeTheme(theme, {
 - It applies to every `say`, the title and the headings.
 - The match is the whole word, with the same case. A lowercase key also matches the word with a capital first letter.
 - Plain data only: no patterns. A key is one word.
+- A plural is its own key.
+- Put in a kit lexicon only words that have one reading in each video of the kit.
 
 ### Test a reading
 

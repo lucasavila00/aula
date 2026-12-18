@@ -1,6 +1,5 @@
 // The geometry of the layout rules, on the boxes of the facts of the stage. Each test computes
-// the centre and the size of a box from its corners, as the engine did when it held the rules,
-// so a box on an edge gives the same answer.
+// the centre and the size of a box from its corners; a box on an edge gives the same answer.
 
 import type { Rect } from "@beff/aula";
 
