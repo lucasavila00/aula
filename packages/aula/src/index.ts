@@ -23,7 +23,6 @@ export {
   embed,
   isAulaChapter,
   NOTICE_BAND_SHARE,
-  noticeBand,
   noticeText,
   paragraph,
   pronounce,

@@ -108,8 +108,8 @@ test(
       { host: disk, narration: title },
     );
     const end = (infos[0]?.frames ?? 0) - 1;
-    using withLogo = render.Player.load(scenes[0] ?? new Uint8Array()).still(end, true, 0);
-    using without = render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end, true, 0);
+    using withLogo = render.Player.load(scenes[0] ?? new Uint8Array()).still(end, true);
+    using without = render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end, true);
     expect(withLogo.png()).not.toEqual(without.png());
 
     // `aula web`: the bundle of the series folder, made on the disk.

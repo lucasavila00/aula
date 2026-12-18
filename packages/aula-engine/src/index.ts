@@ -190,6 +190,7 @@ export {
   KIND,
   LAYER,
   LEFT,
+  NOTICE_BAND,
   OP_WORDS,
   ORIGIN,
   PIXEL_WIDTH,

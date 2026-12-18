@@ -591,9 +591,6 @@ impl Guest for Component {
     fn ink() -> String {
         hex(aula_mobject::color::ink())
     }
-    fn set_notice_band(height: f64) {
-        aula_mobject::set_notice_band(height);
-    }
     fn caption_picture(
         lines: Vec<String>,
         size: bindings::exports::aula::engine::engine::CaptionSize,
