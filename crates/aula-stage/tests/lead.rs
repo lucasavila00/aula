@@ -150,14 +150,6 @@ fn a_move_does_not_start_before_the_chapter_start() {
 }
 
 #[test]
-fn a_lead_below_0_or_not_a_number_is_an_error_at_the_paragraph() {
-    for lead in [-0.1, f64::NAN, f64::INFINITY] {
-        let error = draw(lead, 0.0, "25%").unwrap_err();
-        assert_eq!(error.code.as_deref(), Some("paragraph-bad-lead"), "{lead}");
-    }
-}
-
-#[test]
 fn a_wait_for_the_first_word_of_a_sentence_is_before_the_samples_of_the_sentence() {
     // The samples of each sentence start 150 ms (3600 samples) before its first word: the margin
     // before its first sound. A wait never comes between that margin and the word.

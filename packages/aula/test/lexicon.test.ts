@@ -29,6 +29,9 @@ import { getLexiconMemoized } from "../src/run-engine.ts";
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
 
+/** The line of the call to `here`, in this file. */
+const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
+
 const theme: ThemePart = {
   picture: {
     background: "#000000",
@@ -158,29 +161,27 @@ const at = (d: { location?: { file: string; line: number } | undefined | null })
 
 test("aula check: a key that is not one word, an empty say and a phoneme not in the token table are errors at AulaVideo", async () => {
   await using run = await videoRun(await nodeEngine());
-  // The AulaVideo call is on the next line.
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "words",
-      music: false,
-      title: say`Words`,
-      chapters: [],
-      theme: {
-        narration: {
-          lexicon: {
-            "two words": { say: "two" },
-            "(aula)": { phonemes: { aula: "ˈWlə" } },
-            GB: { say: " " },
-            Mobject: { say: "M object", phonemes: { aula: "ɛm/" } },
-            aula: { phonemes: { aula: "ˈWlə" } },
-            Felix: { say: "", phonemes: { aula: "fˈilɪks" } },
-          },
+  const line = here() + 1;
+  const defined = AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id: "words",
+    music: false,
+    title: say`Words`,
+    chapters: [],
+    theme: {
+      narration: {
+        lexicon: {
+          "two words": { say: "two" },
+          "(aula)": { phonemes: { aula: "ˈWlə" } },
+          GB: { say: " " },
+          Mobject: { say: "M object", phonemes: { aula: "ɛm/" } },
+          aula: { phonemes: { aula: "ˈWlə" } },
+          Felix: { say: "", phonemes: { aula: "fˈilɪks" } },
         },
       },
-    }),
-  );
-  const line = 162;
+    },
+  });
+  const project = await resolvedVideo(defined);
   // Readings from JavaScript with no types.
   for (const [word, reading] of [
     ["bad", { words: "x" }],

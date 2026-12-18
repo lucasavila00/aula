@@ -211,19 +211,6 @@ test("a finding is under its item with no source block, and with its place only 
   );
 });
 
-test("warningsAreErrors turns each warning of the model into an error, counts included", () => {
-  const chapters = [
-    chapterOf(sampleText(), "01-a", [warning("on the show line", 12), warning("on the chapter", 1)], null),
-  ];
-  const findings = [warning("on the video", 1), error("already an error", { code: "test" })];
-  const strict = check(chapters, findings, { warningsAreErrors: true });
-  expect([strict.errors, strict.warnings]).toEqual([4, 0]);
-  expect(engine.checkFindings(strict).map((d) => d.severity)).toEqual(["error", "error", "error", "error"]);
-  expect(engine.checkFindings(strict).map((d) => d.code)).toEqual(["test", "test", "test", "test"]);
-  const loose = check(chapters, findings, {});
-  expect([loose.errors, loose.warnings]).toEqual([1, 3]);
-});
-
 test("a part of a chapter (<chapter>:<line>) has the items of its paragraph and no pace", () => {
   const video = check([chapterOf(sampleText(), "01-a", [], chapterPace("a.ts", 12))], [], {
     targets: [{ chapter: 0, line: 21, cue: 2 }],

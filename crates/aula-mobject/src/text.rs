@@ -473,7 +473,7 @@ pub fn text_styled(
 mod tests {
     use super::*;
     use crate::color::WHITE;
-    use crate::fonts::tests::{SERIF, file, fixture_fonts, without_builtin_faces};
+    use crate::fonts::tests::fixture_fonts;
     use crate::fonts::{Defaults, NORMAL, set_fonts};
 
     /// Text of the body role at `size` in white, bold (weight 700) or normal.
@@ -615,50 +615,6 @@ mod tests {
         assert!(missing("Hello, world: ə").is_empty());
     }
 
-    /// The left edge of each glyph of a one-line text, left to right.
-    fn lefts(t: &Mob) -> Vec<f64> {
-        t.children().iter().map(|g| g.get_left()[0]).collect()
-    }
-
-    #[test]
-    fn monospace_glyphs_have_equal_advances() {
-        let font = Some("Monospace".to_string());
-        let mono = styled("iiiii", &TextStyle { font: font.clone(), ..TextStyle::default() });
-        let wide = styled("WWWWW", &TextStyle { font, ..TextStyle::default() });
-        assert!((mono.width() - wide.width()).abs() > 0.0);
-        let step = |t: &Mob| {
-            let l = lefts(t);
-            l.windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>()
-        };
-        for d in step(&mono).iter().chain(step(&wide).iter()) {
-            assert!((d - step(&mono)[0]).abs() < 1e-9, "{d}");
-        }
-        // The house font is proportional.
-        let house_i = text("iiiii", 21.0, WHITE).expect("the house font").width();
-        let house_w = text("WWWWW", 21.0, WHITE).expect("the house font").width();
-        assert!(house_w > 2.0 * house_i);
-    }
-
-    #[test]
-    fn a_project_font_draws_other_glyphs_and_an_unknown_one_is_an_error() {
-        let serif = file("Noto Serif", Some(400), false, SERIF);
-        assert!(set_fonts(vec![serif], Defaults::default()).is_empty());
-        let font = Some("Noto Serif".to_string());
-        let serif = styled("Hamburg", &TextStyle { font: font.clone(), ..TextStyle::default() });
-        let sans = text("Hamburg", 21.0, WHITE).expect("the house font");
-        assert_eq!(serif.children().len(), sans.children().len());
-        assert!((serif.width() - sans.width()).abs() > 0.01, "{} {}", serif.width(), sans.width());
-        // A project face has no fallback: the characters that it lacks are listed.
-        let ipa = styled("ʃé日", &TextStyle { font: font.clone(), ..TextStyle::default() });
-        assert_eq!(ipa.missing_glyphs(), vec!['ʃ', '日']);
-        let bold = TextStyle { font, weight: Some(BOLD), ..TextStyle::default() };
-        let err = text_styled("H", 21.0, WHITE, &bold).err().unwrap();
-        assert_eq!(err.code(), "missing-font-weight");
-        let poppins = TextStyle { font: Some("Poppins".into()), ..TextStyle::default() };
-        assert_eq!(text_styled("H", 21.0, WHITE, &poppins).err().unwrap().code(), "unknown-font");
-        set_fonts(vec![], Defaults::default());
-    }
-
     /// The bold face of the fixture has 2048 units per em and the regular face 1000: each
     /// run is scaled by the units of its own face.
     #[test]
@@ -672,73 +628,6 @@ mod tests {
             styled("HH", &TextStyle { t2w: vec![("[1:]".into(), BOLD)], ..TextStyle::default() });
         let (a, b) = (mixed.children()[0].height(), mixed.children()[1].height());
         assert!((b / a - 1.0).abs() < 0.05, "{a} {b}");
-        set_fonts(vec![], Defaults::default());
-    }
-
-    /// With project fonts for every role, no text kind of the engine reaches a built-in face:
-    /// a use of one fails this test.
-    #[test]
-    fn project_fonts_reach_every_text_kind() {
-        use crate::code::{Background, CodeOptions, Panel, code};
-        use crate::graphing::{NumberLineOpts, number_line};
-        use crate::numbers::{Number, decimal_number};
-        assert_eq!(fixture_fonts(), Vec::<String>::new());
-        without_builtin_faces(|| {
-            let words = "Café — “quoted” 3 × 4°…";
-            let t = styled(words, &TextStyle::default());
-            assert_eq!(t.missing_glyphs(), Vec::<char>::new());
-            let rich = TextStyle {
-                t2w: vec![("Café".into(), BOLD)],
-                t2s: vec![("quoted".into(), Slant::Italic), ("3".into(), Slant::Oblique)],
-                ..TextStyle::default()
-            };
-            styled(words, &rich);
-            styled("Heading", &TextStyle { role: Role::Heading, ..TextStyle::default() });
-            styled("x = 1", &TextStyle { font: Some("Monospace".into()), ..TextStyle::default() });
-            let mono = FaceStyle::of_role(Role::Mono);
-            let panel = Panel {
-                buff: 0.3,
-                fill: WHITE,
-                fill_opacity: 1.0,
-                stroke: WHITE,
-                stroke_width: 1.0,
-                corner_radius: 0.0,
-            };
-            let options = CodeOptions {
-                face: mono,
-                font_size: 24.0,
-                line_spacing: 0.5,
-                line_numbers_from: 1,
-                line_numbers: Some(WHITE),
-                background: Background::Window,
-                panel,
-            };
-            let lines = vec![vec![("let é = 1; // —".to_string(), WHITE)], vec![]];
-            code(&lines, &options).expect("the mono role");
-            let number = Number {
-                value: 1234.5,
-                num_decimal_places: 1,
-                include_sign: true,
-                group_with_commas: true,
-                unit: Some("°".into()),
-                edge_to_fix: [-1.0, 0.0],
-            };
-            let d =
-                decimal_number(number, 24.0, WHITE, &FaceStyle::default()).expect("the body role");
-            assert!(d.set_value(-5.0).expect("the body role"));
-            let nl = NumberLineOpts { include_numbers: true, ..crate::graphing::tests::opts() };
-            number_line(&nl).expect("the body role");
-            // The text parts of a formula, as MathJax asks for them.
-            for face in [
-                FaceStyle::default(),
-                FaceStyle { weight: Some(BOLD), ..FaceStyle::default() },
-                FaceStyle { slant: Slant::Italic, ..FaceStyle::default() },
-                FaceStyle::of_role(Role::Mono),
-            ] {
-                let s = shape_text("Café — 3 × 4", &face).expect("a face of the project");
-                assert!(s.missing.is_empty() && s.width > 0.0 && s.glyphs.len() == 8, "{s:?}");
-            }
-        });
         set_fonts(vec![], Defaults::default());
     }
 

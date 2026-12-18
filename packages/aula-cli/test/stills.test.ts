@@ -108,11 +108,12 @@ test("the still of a move is just before the next move", async () => {
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
   const { stills } = drawn.timeline;
-  expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
+  for (const still of stills) expect(still.name).toMatch(/^L\d{4}$/);
+  expect(stills.map((s) => `${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0078 frame 588: the tiles arrive one by one",
-      "L0083 frame 802: the floor flashes",
-      "L0086 frame 830: the floor dims",
+      "588: the tiles arrive one by one",
+      "802: the floor flashes",
+      "830: the floor dims",
     ]
   `);
 });

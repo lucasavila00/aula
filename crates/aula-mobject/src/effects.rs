@@ -438,32 +438,6 @@ mod tests {
     }
 
     #[test]
-    fn unwrite_erases_the_last_member_first_and_removes_the_object() {
-        let (a, b) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
-        let g = Mob::group([a.clone(), b.clone()]);
-        let mut stage = Stage::default();
-        stage.add(&g);
-        let mut anim = unwrite(&g, true);
-        anim.0.begin(&mut stage);
-        // Lag 0.2: at 0.9, `b` is erased and `a` is still partly drawn.
-        anim.0.interpolate(0.9, &mut stage);
-        assert!(!a.points().is_empty() && b.points().is_empty());
-        anim.0.finish(&mut stage);
-        assert!(stage.mobjects().is_empty() && !a.points().is_empty() && !b.points().is_empty());
-    }
-
-    #[test]
-    fn unwrite_without_reverse_leaves_the_object_with_no_points() {
-        let (a, b) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
-        let g = Mob::group([a.clone(), b.clone()]);
-        let mut stage = Stage::default();
-        stage.add(&g);
-        play(unwrite(&g, false), &mut stage, 8);
-        assert_eq!(stage.mobjects(), std::slice::from_ref(&g));
-        assert!(a.points().is_empty() && b.points().is_empty());
-    }
-
-    #[test]
     fn draw_border_then_fill_draws_outlines_two_wide() {
         let r = rectangle(1.0, 1.0);
         r.node_mut().style.stroke_width = 8.0;

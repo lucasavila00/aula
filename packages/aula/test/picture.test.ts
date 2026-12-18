@@ -25,6 +25,9 @@ import { nodeEngine } from "../src/node.ts";
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
 
+/** The line of the call to `here`, in this file. */
+const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
+
 const FIXTURE = new URL("../../../fixtures/image-scene/pictures/", import.meta.url);
 const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURE)));
 
@@ -69,7 +72,8 @@ const host: Host = {
 };
 
 /** What `aula check` says of a one-chapter project whose move makes the picture `given`, as
- * `severity line: message`. */
+ * `severity line: message`. The `m.Image` call is at `IMAGE_LINE`. */
+const IMAGE_LINE = here() + 6;
 async function check(given: string): Promise<string[]> {
   const timeline = (): TimelineItem[] => [
     paragraph({}, {}),
@@ -152,29 +156,25 @@ describe("aula check", () => {
 
   test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", async () => {
     await using run = await videoRun(await nodeEngine());
+    const error = (message: string) =>
+      new RegExp(`^error ${String(IMAGE_LINE)}: video pictures, chapter 1: Image: ${message}`);
     const [broken] = await check("broken.svg");
-    expect(broken).toMatch(/^error 78: video pictures, chapter 1: Image: "broken\.svg" does not parse as SVG: /);
+    expect(broken).toMatch(error('"broken\\.svg" does not parse as SVG: '));
     const [empty] = await check("empty.svg");
-    expect(empty).toMatch(/^error 78: video pictures, chapter 1: Image: "empty\.svg" draws nothing: /);
+    expect(empty).toMatch(error('"empty\\.svg" draws nothing: '));
   });
 
   test("a missing file, a file that is not a picture and a file that is too large are errors at the call", async () => {
     await using run = await videoRun(await nodeEngine());
-    expect(await check("pictures/missing.png")).toMatchInlineSnapshot(`
-      [
-        "error 78: video pictures, chapter 1: m.Image: no file "pictures/missing.png"",
-      ]
-    `);
-    expect(await check("notes.txt")).toMatchInlineSnapshot(`
-      [
-        "error 78: video pictures, chapter 1: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG",
-      ]
-    `);
-    expect(await check("huge.png")).toMatchInlineSnapshot(`
-      [
-        "error 78: video pictures, chapter 1: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
-      ]
-    `);
+    expect(await check("pictures/missing.png")).toEqual([
+      `error ${String(IMAGE_LINE)}: video pictures, chapter 1: m.Image: no file "pictures/missing.png"`,
+    ]);
+    expect(await check("notes.txt")).toEqual([
+      `error ${String(IMAGE_LINE)}: video pictures, chapter 1: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG`,
+    ]);
+    expect(await check("huge.png")).toEqual([
+      `error ${String(IMAGE_LINE)}: video pictures, chapter 1: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB`,
+    ]);
   });
 
   test("the facts of a picture give the pixels of each side in the export, with the most zoom of the camera", async () => {

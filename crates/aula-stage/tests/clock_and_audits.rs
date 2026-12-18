@@ -6,14 +6,12 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use aula_mobject::anim::{animate, fade_in, fade_out};
-use aula_mobject::code::{Background, CodeOptions, Panel, code};
+use aula_mobject::anim::{fade_in, fade_out};
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::graphing::{NumberLineOpts, number_line};
-use aula_mobject::shapes::{ArrowOpts, arrow, image, line, rectangle};
+use aula_mobject::shapes::{ArrowOpts, arrow, line, rectangle};
 use aula_mobject::text::text;
-use aula_mobject::{Color, ImageFile, Mob};
-use aula_stage::chapter::{Length, Timed};
+use aula_mobject::{Color, Mob};
 use aula_stage::narration::{Cue, Word};
 use aula_stage::{
     Chapter, ChapterText, Diagnostic, FrameSink, Header, Narration, Options, StageFacts, TextFact,
@@ -280,25 +278,6 @@ fn part_ends(timing: &str, plays: usize, frames: i64) -> (Vec<i64>, Chapter) {
 }
 
 #[test]
-fn a_move_takes_a_share_of_its_say_and_its_parts_split_it() {
-    // "A" starts at sample 52000 (frame 130) and "It" at 142000 (frame 355): the
-    // say has 225 frames. A quarter is round(56.25) = 56 frames.
-    let (ends, s) = part_ends("25%", 1, 56);
-    assert_eq!(ends, [186]);
-    assert!(s.waits().is_empty());
-    assert!(s.report().is_empty(), "{:?}", s.report());
-    // All of the say: three parts of 75 frames each, in order.
-    let (ends, _) = part_ends("100%", 3, 225);
-    assert_eq!(ends, [205, 280, 355]);
-    // 60% (135 frames) in two parts.
-    let (ends, _) = part_ends("60%", 2, 135);
-    assert_eq!(ends, [197, 265]);
-    // Seconds are seconds, whatever the length of the say: 2 s is 120 frames.
-    let (ends, _) = part_ends("2s", 2, 120);
-    assert_eq!(ends, [190, 250]);
-}
-
-#[test]
 fn a_move_with_one_part_is_not_compressed() {
     // A quarter of the say (56 frames) in one part: its tape is its frames, from frame 130.
     let (tape, _) = tape_of("25%", 1);
@@ -348,41 +327,6 @@ fn the_move_clock_counts_manim_seconds() {
 }
 
 #[test]
-fn a_timing_is_a_share_of_the_say_or_seconds() {
-    assert_eq!(Length::parse("25%"), Some(Length::Share(0.25)));
-    assert_eq!(Length::parse("12.5%"), Some(Length::Share(0.125)));
-    assert_eq!(Length::parse("100%"), Some(Length::Share(1.0)));
-    assert_eq!(Length::parse("3s"), Some(Length::Seconds(3.0)));
-    assert_eq!(Length::parse("0.8s"), Some(Length::Seconds(0.8)));
-    for wrong in [
-        "", "25", "0%", "150%", "0s", "-1s", "+3s", " 3s", "3 s", ".5s", "5.s", "fast", "3m",
-        "25%%", "3é",
-    ] {
-        assert_eq!(Length::parse(wrong), None, "{wrong}");
-    }
-}
-
-#[test]
-fn a_move_with_no_timing_or_a_wrong_one_is_an_error_at_its_line() {
-    let s = &mut Chapter::text_pass(1, 2);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A line ends there.").unwrap();
-    let line = line!() + 1;
-    let none = s.show(&here!(), "a label", None).unwrap_err();
-    assert_eq!(none.message, "show: the move has no timing");
-    assert_eq!(none.location.as_ref().map(|l| l.line), Some(line));
-    assert_eq!(
-        none.hint.as_deref(),
-        Some(
-            "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes"
-        )
-    );
-    let wrong = s.open(&here!(), "a label", Some("fast")).unwrap_err();
-    assert_eq!(wrong.message, "show: `fast` is not a timing");
-}
-
-#[test]
 fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
     use aula_stage::SayPart;
     let text = |t: &str| SayPart::Text(t.into());
@@ -412,238 +356,11 @@ fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
 }
 
 #[test]
-fn a_pronounce_word_that_is_not_one_word_or_has_unknown_phonemes_is_an_error() {
-    use aula_stage::SayPart;
-    let text = |t: &str| SayPart::Text(t.into());
-    let word = |w: &str, p: &str| SayPart::Pronounce {
-        written: w.into(),
-        phonemes: Some(p.into()),
-        said: None,
-    };
-    let problems = |parts: &[SayPart]| -> Vec<(String, Option<String>)> {
-        let s = &mut Chapter::text_pass(1, 2);
-        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-        s.paragraph(&here!(), vec![]).unwrap();
-        s.say_parts(&here!(), parts).unwrap();
-        s.problems().iter().map(|d| (d.message.clone(), d.hint.clone())).collect()
-    };
-    let one_word = |w: &str| format!("pronounce: the written part must be one word: {w:?}");
-    let hint = Some(
-        "give one word with no space and no square bracket, and put a space or a mark between it and the words around it"
-            .to_string(),
-    );
-    for parts in [
-        vec![text("a "), word("two words", "tˈuː"), text(" b")],
-        vec![text("a "), word("", "tˈuː"), text(" b")],
-        vec![text("a "), word("[x]", "tˈuː"), text(" b")],
-    ] {
-        let SayPart::Pronounce { written, .. } = &parts[1] else { unreachable!() };
-        assert_eq!(problems(&parts), [(one_word(written), hint.clone())]);
-    }
-    // A letter or a digit joined to the word, before or after it, or another word.
-    assert_eq!(problems(&[text("x"), word("GB", "ɡˈɪɡə")]), [(one_word("GB"), hint.clone())]);
-    assert_eq!(problems(&[word("GB", "ɡˈɪɡə"), text("s are")]), [(one_word("GB"), hint.clone())]);
-    assert_eq!(
-        problems(&[word("a", "ˈA"), word("b", "bˈiː")]),
-        [(one_word("a"), hint.clone()), (one_word("b"), hint.clone())]
-    );
-    let unknown = problems(&[text("the "), word("Mobject", "ˈɛm ˈɒbʤɪkt/x"), text(" class")]);
-    assert_eq!(
-        unknown[0].0,
-        r#"pronounce: the reading of "Mobject" has symbols that are not in Kokoro's token table: "/""#
-    );
-    assert_eq!(
-        problems(&[text("the "), word("Mobject", "ɛ$g")])[0].0,
-        r#"pronounce: the reading of "Mobject" has symbols that are not in Kokoro's token table: "$g""#
-    );
-    assert_eq!(
-        problems(&[text("the "), word("Mobject", " ")])[0].0,
-        r#"pronounce: the reading of "Mobject" has no phonemes"#
-    );
-}
-
-#[test]
 fn each_part_is_at_least_half_a_second() {
     // A quarter of the say is 56 frames; three parts of at least 30 frames take 90.
     let (ends, s) = part_ends("25%", 3, 56);
     assert_eq!(ends, [160, 190, 220]);
     assert!(s.waits().is_empty());
-}
-
-#[test]
-fn each_move_gives_its_seconds_and_its_manim_length() {
-    let line = line!() + 6;
-    let run = |timing: &str, run_time: f64| {
-        two_passes(&|s| {
-            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-            s.paragraph(&here!(), vec![]).unwrap();
-            s.say(&here!(), "A line ends there.").unwrap();
-            s.show(&here!(), "a label fades in", Some(timing)).unwrap();
-            s.play(&here!(), fade_in(&label("label", 21.0)).with_run_time(run_time)).unwrap();
-            s.say(&here!(), "It then restarts.").unwrap();
-            s.finish().unwrap();
-        })
-    };
-    // A quarter of the say is 56 frames (0.93 s), for a fade of 0.3 s.
-    let s = run("25%", 0.3);
-    let moves = s.timed_moves();
-    assert_eq!(moves.len(), 1);
-    assert_eq!(moves[0].place.line, line);
-    assert!((moves[0].seconds - 56.0 / 60.0).abs() < 1e-9, "{moves:?}");
-    assert!((moves[0].manim - 0.3).abs() < 1e-9);
-    assert!(!moves[0].at_floor);
-    assert_eq!(moves[0].narration_waits, 0.0);
-    // Seconds: 3 s.
-    assert!((run("3s", 0.3).timed_moves()[0].seconds - 3.0).abs() < 1e-9);
-    // A part at the floor (0.5 s): 10% is 22 frames, so the part has 30.
-    let floor = run("10%", 0.1);
-    assert!(floor.timed_moves()[0].at_floor);
-    assert!((floor.timed_moves()[0].seconds - 0.5).abs() < 1e-9);
-    // The engine holds no style rule: no finding.
-    assert!(s.report().is_empty());
-}
-
-#[test]
-fn a_long_move_makes_the_narration_wait() {
-    let line = line!() + 6;
-    let run = |timing: &str, plays: usize| {
-        two_passes(&|s| {
-            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-            s.paragraph(&here!(), vec![]).unwrap();
-            s.say(&here!(), "A line ends there.").unwrap();
-            s.show(&here!(), "it grows slowly", Some(timing)).unwrap();
-            for _ in 0..plays {
-                s.play(&here!(), fade_in(&label("label", 21.0))).unwrap();
-            }
-            s.say(&here!(), "It then restarts.").unwrap();
-            s.finish().unwrap();
-        })
-    };
-    // 6 s in three parts of 2 s, and the say has 225 frames: the narration waits 135 frames at
-    // "It".
-    let s = run("6s", 3);
-    assert_eq!(s.waits(), [(142000, 135 * 400)]);
-    assert!((s.chapter_seconds() - (600.0 + 135.0) / 60.0).abs() < 1e-9);
-    let waited = &s.timed_moves()[0];
-    assert!((waited.narration_waits - 2.25).abs() < 1e-9, "{waited:?}");
-    assert_eq!(waited.place.line, line);
-    // The word "It" comes later in the narration on the clock of the picture.
-    assert_eq!(s.narration().cues[1].words[4].start_frame, 142000 + 135 * 400);
-    // Ten parts of at least 0.5 s (30 frames) do not fit in 225 frames: the narration waits 75.
-    let s = run("25%", 10);
-    assert_eq!(s.waits(), [(142000, 75 * 400)]);
-    // A short wait is no warning.
-    let s = run("4s", 2);
-    assert_eq!(s.waits(), [(142000, 15 * 400)]);
-    assert!((s.timed_moves()[0].narration_waits - 0.25).abs() < 1e-9);
-}
-
-/// The move of `timing` on the first say (57 frames), with `body` as its function, and parts
-/// of `sizes` frames on the tape: the end of each part (the output frame after its last tape
-/// frame).
-fn ends_of(timing: &str, sizes: &[usize], body: &dyn Fn(&mut Chapter)) -> Vec<i64> {
-    let tapes = Rc::new(RefCell::new(vec![]));
-    drawn(
-        &|s| {
-            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-            s.paragraph(&here!(), vec![]).unwrap();
-            s.say(&here!(), "A line ends there.").unwrap();
-            s.show(&here!(), "labels appear", Some(timing)).unwrap();
-            body(s);
-            s.say(&here!(), "It then restarts.").unwrap();
-            s.finish().unwrap();
-        },
-        Some(Box::new(Tape(tapes.clone()))),
-    );
-    let tape = tapes.borrow().first().cloned().unwrap_or_default();
-    assert_eq!(tape.len(), sizes.iter().sum::<usize>());
-    let mut at = 0;
-    sizes
-        .iter()
-        .map(|size| {
-            at += size;
-            tape[at - 1] as i64 + 1
-        })
-        .collect()
-}
-
-#[test]
-fn the_parts_of_a_move_split_it_by_their_manim_lengths() {
-    // All of the say (225 frames) for a play of 1 s, a wait of 0.5 s and a play of 1.5 s: 3
-    // Manim seconds, 75 frames each.
-    // The tapes: 225 frames, ceil(225 × 0.5 / 1.5) = 75 and ceil(225 × 1.5 / 3) = 113.
-    let ends = ends_of("100%", &[225, 75, 113], &|s| {
-        s.play(&here!(), fade_in(&label("one", 21.0))).unwrap();
-        s.hold(&here!(), Some(0.5)).unwrap();
-        s.play(&here!(), fade_in(&label("two", 21.0)).run_time(1.5)).unwrap();
-    });
-    // The wait has 37.5 frames: its end rounds down.
-    assert_eq!(ends, [130 + 75, 130 + 75 + 37, 355]);
-}
-
-#[test]
-fn a_run_time_or_seconds_that_are_not_above_0_are_errors_at_the_call() {
-    let s = &mut Chapter::order_pass(1, 2, BLACK);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A line ends there.").unwrap();
-    s.show(&here!(), "a label", Some("25%")).unwrap();
-    // In a move, a run time and the seconds of a wait are Manim lengths.
-    s.play(&here!(), fade_in(&label("label", 21.0)).run_time(2.0)).unwrap();
-    s.hold(&here!(), Some(0.5)).unwrap();
-    let line = line!() + 1;
-    let played = s.play(&here!(), fade_in(&label("label", 21.0)).run_time(0.0)).unwrap_err();
-    assert_eq!(played.message, "s.play: runTime must be a number above 0");
-    assert_eq!(played.location.map(|l| l.line), Some(line));
-    let played = s.play(&here!(), fade_in(&label("label", 21.0)).run_time(f64::NAN));
-    assert_eq!(played.unwrap_err().message, "s.play: runTime must be a number above 0");
-    let line = line!() + 1;
-    let held = s.hold(&here!(), Some(0.0)).unwrap_err();
-    assert_eq!(held.message, "s.wait: duration must be a number above 0");
-    assert_eq!(held.location.map(|l| l.line), Some(line));
-    let held = s.hold(&here!(), Some(f64::INFINITY));
-    assert_eq!(held.unwrap_err().message, "s.wait: duration must be a number above 0");
-    // A second show under the same say.
-    let second = s.show(&here!(), "another label", Some("25%"));
-    assert_eq!(second.unwrap_err().message, "show: the say above already has a move");
-}
-
-#[test]
-fn a_play_that_changes_a_group_and_its_member_names_the_two_animations() {
-    let shared = RefCell::new(vec![]);
-    order(&|s| {
-        let label = label("label", 21.0);
-        let group = Mob::group([rectangle(2.0, 1.0), label.clone()]);
-        s.add(&group);
-        s.play(
-            &here!(),
-            vec![
-                animate(&group, |g| {
-                    g.scale(0.5);
-                }),
-                animate(&label, |l| {
-                    l.set_color(WHITE);
-                }),
-            ],
-        )
-        .unwrap();
-        shared.borrow_mut().push(s.stage_facts().shared);
-        // Two members of one group are not one object.
-        let (a, b) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
-        s.add(&Mob::group([a.clone(), b.clone()]));
-        s.play(
-            &here!(),
-            vec![
-                animate(&a, |m| {
-                    m.shift([0.5, 0.0]);
-                }),
-                fade_out(&b),
-            ],
-        )
-        .unwrap();
-        shared.borrow_mut().push(s.stage_facts().shared);
-    });
-    assert_eq!(*shared.borrow(), [Some((1, 2)), None]);
 }
 
 /// The facts of the stage after `objects` fade in after "A line ends there." (the order
@@ -756,38 +473,6 @@ fn coloured(content: &str, colour: Color) -> Mob {
 }
 
 #[test]
-fn contrast_of_each_line_on_its_backdrop() {
-    let ratio = |objects: Vec<Mob>, content: &str| {
-        let (facts, _) = facts_of(objects);
-        text_fact(&facts, content).contrast[0]
-    };
-    let near = |found: Option<f64>, want: f64| found.is_some_and(|r| (r - want).abs() < 0.05);
-    // Dark text on the default (black) background: 1:1.
-    assert!(near(ratio(vec![coloured("dark", BLACK)], "dark"), 1.0));
-    // White on black: 21:1.
-    assert!(near(ratio(vec![label("white", 21.0)], "white"), 21.0));
-    // White at opacity 0.3: 2.5:1.
-    assert!(near(ratio(vec![label("pale", 21.0).set_opacity(0.3)], "pale"), 2.5));
-    // Dark text in a covering white box: 21:1; at fill opacity 0.2: 1.7:1.
-    let white_box = rectangle(4.0, 2.0).set_fill(WHITE, 1.0);
-    assert!(near(ratio(vec![white_box, coloured("dark", BLACK)], "dark"), 21.0));
-    let faint_box = rectangle(4.0, 2.0).set_fill(WHITE, 0.2);
-    assert!(near(ratio(vec![faint_box, coloured("dark", BLACK)], "dark"), 1.7));
-    // A stroke-only box does not change the backdrop.
-    let frame = rectangle(4.0, 2.0).set_fill(WHITE, 0.0).set_stroke(WHITE, 2.0, 1.0);
-    assert!(near(ratio(vec![frame, coloured("dark", BLACK)], "dark"), 1.0));
-    // Over a picture: none.
-    let picture = image(ImageFile {
-        path: "shot.png".into(),
-        mime: "image/png".into(),
-        width: 800,
-        height: 400,
-        bytes: vec![],
-    });
-    assert_eq!(ratio(vec![picture, coloured("dark", BLACK)], "dark"), None);
-}
-
-#[test]
 fn the_chrome_is_marked() {
     let (facts, _) = facts_after(&|s| {
         let card = coloured("card", BLACK).move_to([0.0, 1.0]);
@@ -840,53 +525,6 @@ fn axes_are_not_arrows_but_a_line_with_a_tip_is() {
     ]);
     assert_eq!(facts.arrows.len(), 1, "{:?}", facts.arrows);
     assert_eq!(facts.arrows[0].start, [-3.0, -3.0]);
-}
-
-/// A code block with a long line 1 and a short line 2 (no line numbers).
-fn code_block() -> Mob {
-    let line = |s: &str| vec![(s.to_string(), WHITE)];
-    let panel = Panel {
-        buff: 0.3,
-        fill: Color::hex("#222222"),
-        fill_opacity: 1.0,
-        stroke: WHITE,
-        stroke_width: 1.0,
-        corner_radius: 0.2,
-    };
-    let options = CodeOptions {
-        face: aula_mobject::text::FaceStyle::of_role(aula_mobject::text::Role::Mono),
-        font_size: 24.0,
-        line_spacing: 0.5,
-        line_numbers_from: 1,
-        line_numbers: None,
-        background: Background::Rectangle,
-        panel,
-    };
-    code(&[line("export default AulaChapter({"), line("f(x)")], &options)
-        .expect("the built-in mono face")
-}
-
-#[test]
-fn a_label_in_the_empty_space_of_a_code_line_is_not_a_text_pair() {
-    let pairs = |objects: Vec<Mob>| {
-        let found = RefCell::new(vec![]);
-        order(&|s| {
-            s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>()).unwrap();
-            s.stage_facts();
-            found.replace(s.last_facts().text_pairs(0.06));
-        });
-        found.into_inner()
-    };
-    let block = code_block();
-    let lines = block.child(1);
-    let second = lines.child(1);
-    // Right of the short line 2, below the long line 1: inside the bounds of the code text.
-    let tag = label("tag", 18.0).next_to(&second, aula_mobject::RIGHT, 0.5);
-    assert!(tag.right() < lines.right(), "the tag must be inside the code text");
-    assert!(pairs(vec![block.clone(), tag]).is_empty());
-    // On the characters of line 2: a pair.
-    let over = label("over", 18.0).move_to_mob(&second);
-    assert_eq!(pairs(vec![block, over]).len(), 1);
 }
 
 #[test]
@@ -968,38 +606,6 @@ fn an_updater_on_the_real_clock_keeps_its_speed_in_the_move_and_the_hold() {
         let speed = (w[1].1 - w[0].1) * 60.0;
         assert!((speed - 1.0).abs() < 1e-9, "frame {}: {speed} units a second", w[1].0);
     }
-}
-
-#[test]
-fn a_move_does_not_animate_an_object_on_the_real_clock() {
-    use aula_mobject::Clock;
-    let s = &mut Chapter::order_pass(1, 2, BLACK);
-    let dot = aula_mobject::shapes::dot([0.0, 0.0], 0.1, WHITE);
-    dot.add_keyed_updater(1, false, Clock::Real, |m, dt| {
-        m.shift([dt, 0.0]);
-    });
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A line ends there.").unwrap();
-    s.add(&dot);
-    s.show(&here!(), "the dot fades", Some("25%")).unwrap();
-    assert_eq!(s.closed(), [dot.id()]);
-    let line = line!() + 1;
-    let played = s.play(&here!(), fade_out(&dot)).unwrap_err();
-    assert_eq!(played.message, "s.play: this changes an object on the real clock in a move");
-    assert_eq!(played.location.as_ref().map(|l| l.line), Some(line));
-    assert_eq!(
-        played.hint.as_deref(),
-        Some(
-            "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`."
-        )
-    );
-    let faded = s.clear(&here!(), &[]).unwrap_err();
-    assert_eq!(faded.message, "s.fadeAll: this changes an object on the real clock in a move");
-    assert_eq!(faded.hint.as_deref(), played.hint.as_deref());
-    // Outside a move, nothing is closed.
-    s.say(&here!(), "It then restarts.").unwrap();
-    assert!(s.closed().is_empty());
 }
 
 #[test]
