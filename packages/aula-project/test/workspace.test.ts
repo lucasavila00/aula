@@ -17,7 +17,6 @@ import {
   resolveVideo,
   say,
   show,
-  recommendedVoice,
   AulaThumbnail,
   resolveChapters,
   videoRun,
@@ -84,7 +83,6 @@ describe("loadVideos", () => {
       workspaceHost(() => []),
       () => Promise.resolve(unreached),
       { build: unanswered },
-      recommendedVoice,
       () => {
         loaded.resolve();
       },
@@ -131,8 +129,6 @@ describe("loadBuiltVideos", () => {
           ),
         });
       },
-      recommendedVoice,
-      undefined,
       undefined,
       () => {
         engineCalled = true;
@@ -171,7 +167,6 @@ describe("loadBuiltVideos", () => {
             }),
           ),
         }),
-      recommendedVoice,
     );
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
@@ -247,9 +242,6 @@ describe("declaredModulesOf", () => {
               __aulaJson: { ...record, themePath: 3 },
             },
           }),
-        recommendedVoice,
-        undefined,
-        undefined,
       ),
     ).rejects.toThrow("the bundle's __aulaJson does not have its format: (themePath) expected string, received: 3");
   });
@@ -292,7 +284,7 @@ describe("localProject", () => {
             (chapter) => () => Promise.resolve({ default: chapter }),
           ),
         }),
-        { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
+        { rootTheme: {}, language: "en", warningsAreErrors: false },
       ),
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));
@@ -326,7 +318,7 @@ describe("loadProject", () => {
         // @ts-expect-error The default export of a chapter module is a chapter.
         chapters: [() => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) })],
       }),
-      { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
+      { rootTheme: {}, language: "en", warningsAreErrors: false },
     );
     const loaded = await loadProject(
       video,

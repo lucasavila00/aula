@@ -15,6 +15,7 @@ import {
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
+  type PinnedFile,
 } from "aula-engine";
 import type { SpawnCapability } from "aula-project/node";
 import { type Speech, type Narrator, type NarratorCapability } from "aula-voice";
@@ -24,7 +25,7 @@ import { expect, test } from "vitest";
 import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, fakeNarrator, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { exportVideo } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
@@ -32,7 +33,7 @@ import { ffmpeg, ffmpegFed } from "../src/media.ts";
 import { fixtureVideo } from "./root-video.ts";
 import { run } from "../src/process.ts";
 import { threads } from "./fixtures/test-pool.ts";
-import { exportFormat, noticeOption, run as runCommand } from "../src/run.ts";
+import { exportFormat, run as runCommand } from "../src/run.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -785,12 +786,14 @@ test.skipIf(!media && process.env["CI"] == null)(
 );
 
 test.skipIf(!media && process.env["CI"] == null)(
-  "export --notice: the file has the notice in its comment and copyright tags, and a clip stops above the notice band",
+  "export with a non-commercial voice: the voice notice is in the frames, the log, the comment and copyright tags; with aula/aula it is gone, also with picture.notice: false",
   { timeout: 240_000 },
   async () => {
     await using opened = await videoRun(await nodeEngine());
-    await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-notice-test-"));
+    await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-voice-notice-test-"));
     const temp = tempFolder.path;
+    const out: string[] = [];
+    const taggerData = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
     const base = Capabilities.create<
       | AssetsCapability
       | ClockCapability
@@ -802,38 +805,69 @@ test.skipIf(!media && process.env["CI"] == null)(
       | TexCapability
     >({
       ...tested,
+      assets: {
+        ...tested.assets,
+        hosted: (file: PinnedFile) =>
+          fs.readFile(new URL(file.name, taggerData)).then((bytes) => ({ _tag: "Right" as const, right: bytes })),
+      },
       clock: stillClock,
       env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
-      log: collectingLog([], []),
+      log: collectingLog(out, out),
       spawn,
     });
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<NarratorCapability | RunStorageCapability | ThreadCapability>({
-        narrator: oneNarrator(narrator),
+        narrator: oneNarrator(fakeNarrator(600)),
         ...threads(),
       }),
     );
-    // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
-    // resolve (#1461), the notice of this file.
-    const notice = "Internal — do not distribute";
-    const loaded = await fixtureVideo(capabilities, ROOT, EMBED_ITEMS, undefined, notice);
-    const file = path.join(temp, "notice.mp4");
-    // A track: no caption in the picture covers the rows that the test reads.
-    expect(await exportVideo(capabilities, ROOT, ROOT, loaded.video, file, VIDEO, "track", loaded.host)).toBe(true);
-    const probe = await run(
-      capabilities,
-      "ffprobe",
-      ["-v", "error", "-of", "json", "-show_entries", "format_tags=comment,copyright", file],
-      {},
-    );
-    expect(JSON.parse(probe.stdout)).toMatchObject({ format: { tags: { comment: notice, copyright: notice } } });
-    // The pictures of the clips show, as with no notice, but not in the band: the bottom 36 rows
-    // of the 720 (0.4 of the 8 units of the frame) stay the picture of the chapter.
-    expect((await greenSeconds(capabilities, file, 360)).length).toBeGreaterThanOrEqual(8);
-    expect((await greenSeconds(capabilities, file, 660)).length).toBeGreaterThanOrEqual(8);
-    expect(await greenSeconds(capabilities, file, 700)).toEqual([]);
+    const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures/language-es"));
+    // The video has no notice of its own: the voice notice still shows.
+    expect(loaded.video.theme.picture.notice).toBe(false);
+    const notice = runEngine().site.runNotice("phonon/noa", undefined);
+    if (notice == null) throw new Error("phonon/noa has no notice");
+    expect(notice).toContain("Phonon 40M");
+    const noticed = path.join(temp, "noticed.mp4");
+    expect(
+      await exportVideo(capabilities, ROOT, ROOT, loaded.video, noticed, VIDEO, "track", loaded.host, "phonon/noa"),
+    ).toBe(true);
+    expect(out).toContain(notice);
+    const beforePlain = out.length;
+    const plain = path.join(temp, "plain.mp4");
+    expect(
+      await exportVideo(capabilities, ROOT, ROOT, loaded.video, plain, VIDEO, "track", loaded.host, "aula/aula"),
+    ).toBe(true);
+    expect(out.slice(beforePlain)).not.toContain(notice);
+    const tagsOf = async (file: string): Promise<string> =>
+      (
+        await run(
+          capabilities,
+          "ffprobe",
+          ["-v", "error", "-of", "json", "-show_entries", "format_tags=comment,copyright", file],
+          {},
+        )
+      ).stdout;
+    expect(JSON.parse(await tagsOf(noticed))).toMatchObject({
+      format: { tags: { comment: notice, copyright: notice } },
+    });
+    expect(JSON.parse(await tagsOf(plain))).not.toHaveProperty("format.tags.comment");
+    expect(JSON.parse(await tagsOf(plain))).not.toHaveProperty("format.tags.copyright");
+    // The title card at 0 s: the notice text is in the bottom band with the non-commercial voice,
+    // and the band is the empty background with aula/aula.
+    const [withNotice, without] = await Promise.all([
+      greyFrame(capabilities, noticed, 0),
+      greyFrame(capabilities, plain, 0),
+    ]);
+    expect(changed(withNotice, without, 0, 684)).toBe(0);
+    expect(changed(withNotice, without, 684, 720)).toBeGreaterThan(50);
+    const background = without[684 * 1280];
+    let other = 0;
+    for (let i = 684 * 1280; i < 720 * 1280; i++) {
+      if (Math.abs((without[i] ?? 0) - (background ?? 0)) > 20) other += 1;
+    }
+    expect(other).toBe(0);
   },
 );
 
@@ -1039,9 +1073,6 @@ test("a video path that does not end in .mp4 is an error before the narration", 
   await expect(
     runCommand(capabilities, cwd, cwd, "export", project, ["export.mov"], new Set(), new Map()),
   ).rejects.toThrow("the video path must end with .mp4");
-  // An empty --notice is an error too: no option removes the notice of a video. The CLI reads it
-  // before it resolves the video (#1461).
-  expect(() => noticeOption(new Map([["--notice", " "]]))).toThrow("--notice needs one line of text that is not empty");
   expect(spoken).toBe(0);
   expect(await fs.readdir(cwd)).toEqual([]);
 });

@@ -119,7 +119,7 @@ import {
   type StemFile,
   stemSamples,
 } from "aula-music";
-import { type Speech, timeChapter, type Timing, type VoiceChoice } from "aula-voice";
+import { effectiveVoice, type Speech, timeChapter, type Timing, type VoiceChoice } from "aula-voice";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 
@@ -159,10 +159,9 @@ export interface ListedWorkspace {
   project(id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined;
 }
 
-/** The workspace's projects, loaded from the files now on each call, each video resolved for the
- * voice that speaks it with the player's setting `voices`; a Left has the diagnostics of the
- * workspace's code. */
-export type LoadProjects = (voices: VoiceChoice) => Promise<Either<Diagnostic[], ListedWorkspace>>;
+/** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
+ * the workspace's code. */
+export type LoadProjects = () => Promise<Either<Diagnostic[], ListedWorkspace>>;
 
 export type BuildCapabilities = Capabilities<
   AssetsCapability | RunStorageCapability | ClockCapability | VoiceCapability
@@ -629,7 +628,7 @@ class Build {
   draw(project: LocalVideo, index: number): Either<Diagnostic[], void> {
     const keys = (this.script[index] ?? []).map((cue) => keyOf(cue, this.voiceKey));
     const narration = this.narration(index);
-    const drawn = project.render(index, narration);
+    const drawn = project.render(index, narration, this.voice);
     if (drawn._tag === "Left") return drawn;
     const { scene, timeline, background, warnings } = drawn.right;
     this.drawn[index] = true;
@@ -884,12 +883,12 @@ export function localVideos(
   return videoBuild(
     capabilities,
     voices,
-    async (choice) => {
+    async () => {
       const lazies = Lazy.scope();
       const before = scope;
       scope = lazies;
       await before?.[Symbol.asyncDispose]();
-      return listedWorkspace(capabilities, choice, lazies);
+      return listedWorkspace(capabilities, lazies);
     },
     (files, loaded) => hostedStems(capabilities, files, loaded),
   );
@@ -920,8 +919,8 @@ export function videoBuild(
    * them. */
   projects(): Promise<Either<Diagnostic[], ListedWorkspace>>;
   /** The player's setting of the voice is now `value`, with the player at `place` of its
-   * timeline: the build loads the projects again, so each video is resolved for the voice that
-   * speaks it. */
+   * timeline: the build speaks and draws the chapters with the voice that it chooses for the
+   * project, without resolving the entry again. */
   voices(value: VoiceChoice, place: Place): void;
   /** The rate of the player's sound, in samples per second: the player gives it at its first play,
    * when it makes its audio context. A page makes no audio context before a click: the build
@@ -965,7 +964,7 @@ export function videoBuild(
   /** The projects of the last load: `list` loads them again, `refresh` drops them. */
   let loaded: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
   const loadVideos = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
-    loaded = loadProjects(choice);
+    loaded = loadProjects();
     return loaded;
   };
 
@@ -1058,8 +1057,11 @@ export function videoBuild(
     }
     const [project, script] = result.right;
     build.project = project;
-    build.theme = playerTheme(project);
-    const { voice } = project;
+    const voice = effectiveVoice(project.narrator, choice);
+    build.theme = {
+      ...playerTheme(project),
+      notice: runEngine().site.runNotice(voice, project.notice),
+    };
     const mix = tuning.mix ?? runEngine().site.catalog().mix;
     const tuned = JSON.stringify({ pauses: tuning.pauses, mix });
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player
@@ -1241,7 +1243,11 @@ export function videoBuild(
     refresh,
     voices: (value, place) => {
       choice = value;
-      refresh(place);
+      const build = current;
+      if (stopped || !build) return;
+      build.place = place;
+      // The same loaded project and script: only the voice and the notice change.
+      send(build, { type: "refresh" });
     },
     halt: () => {
       loaded = null;

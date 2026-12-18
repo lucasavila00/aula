@@ -64,7 +64,7 @@ test(
       const speeches: Speech[] = [];
       for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
       const narrated = narratedChapter(cues, speeches);
-      const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
+      const drawn = renderChapter(project, index, { voice: "aula/aula", host: hosted, narration: narrated.narration });
       if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
       chapters.push({ timeline: drawn.value.timeline, speeches });
     }

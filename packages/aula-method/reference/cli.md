@@ -76,7 +76,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It runs `check` first. An error or an open move stops it.
 - It narrates the video in the run, with `--voice` or the narrator of the theme.
 - It draws the captions in the picture, as the player shows them, with the size and colours of `theme.captions`. `--captions track` gives a clean picture and a soft subtitle track, `--captions srt` a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
-- `--notice <text>` replaces the [notice](./kits.md#the-notice) of the theme in this file. No option removes a notice.
+- The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video, and the notice of a non-commercial voice before it.
 - It needs `ffmpeg` on the `PATH`.
 
 ## site

@@ -14,7 +14,7 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { recommendedVoice, renderChapter, resolveChapters, videoRun } from "@beff/aula";
+import { renderChapter, resolveChapters, videoRun } from "@beff/aula";
 import {
   narrationScript,
   type ScriptCue,
@@ -223,7 +223,7 @@ test(
       (url) => import(/* @vite-ignore */ url),
     );
     const disk = workspaceHost(await plainFrames(), mediaOf);
-    const loaded = await loadBuiltVideos(capabilities, bundle, disk, exportModules, recommendedVoice, undefined, true);
+    const loaded = await loadBuiltVideos(capabilities, bundle, disk, exportModules, true);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos[0];
     if (video == null) throw new Error("the bundle has no video");
@@ -235,7 +235,7 @@ test(
         cues,
         cues.map((cue) => clock(cue.words)),
       );
-      const drawn = renderChapter(project, index, { host: disk, narration });
+      const drawn = renderChapter(project, index, { host: disk, narration, voice: "aula/aula" });
       if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
       expect(scenes.get(index), `chapter ${String(index)}`).toEqual(new Uint8Array(drawn.value.scene));
     });

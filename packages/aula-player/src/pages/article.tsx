@@ -9,7 +9,7 @@
 // sections: the router scrolls to the one of the URL when the article is there at its first
 // render, and this view scrolls to it when the article shows late (a cold link, #1283). The
 // figure of a still keeps its 16:9 box while its picture is painted (stills.ts), so the text
-// below it does not move. The notice of the video (`theme.picture.notice`) is in the title block
+// below it does not move. The notice of the video (`BuildState.theme.notice`) is in the title block
 // of the side column and, as a bordered box, at the top of the article before its title, on the
 // screen and in a print (a print leaves the side column out). The player is hidden and paused
 // here, and `main` has

@@ -44,7 +44,7 @@ import { packagedFiles, requireTex } from "aula-engine/node";
 import { voiceNarrator, narratedChapter } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
 import { writtenBundle } from "aula-project/node";
-import { recommendedVoice, videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const out = path.join(root, ".cache/fps-bench");
@@ -158,7 +158,6 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
         (url) => import(url),
       ),
     esbuild,
-    recommendedVoice,
   );
   await esbuild.stop();
   if (loaded._tag === "Left") throw failure(loaded.left);
@@ -182,7 +181,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   for (let pass = 0; pass < 3; pass++) {
     const start = performance.now();
     scenes = narrations.map((narration, index) => {
-      const drawn = project.render(index, narration);
+      const drawn = project.render(index, narration, project.narrator);
       if (drawn._tag === "Left") throw failure(drawn.left);
       return drawn.right.scene;
     });

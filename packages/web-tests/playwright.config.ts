@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { BASE_PATH, BASE_SITE, FIXTURES_SITE, ISOLATION_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
 
 const node = 8765;
+const spanish = 8771;
 const pages = 8766;
 const site = 8767;
 const base = 8768;
@@ -66,6 +67,7 @@ const GROUPS = [
     testMatch: [
       "shared.spec.ts",
       "node.spec.ts",
+      "notice.spec.ts",
       "pool.spec.ts",
       "voices.spec.ts",
       "settings-menu.spec.ts",
@@ -142,6 +144,14 @@ export default defineConfig({
       command: `pnpm aula web --port ${String(node)}`,
       cwd: "../../fixtures",
       url: `http://127.0.0.1:${String(node)}/`,
+      reuseExistingServer: false,
+      stdout: "pipe",
+      timeout: 120_000,
+    },
+    {
+      command: `pnpm aula web --port ${String(spanish)}`,
+      cwd: "../../fixtures/language-es",
+      url: `http://127.0.0.1:${String(spanish)}/`,
       reuseExistingServer: false,
       stdout: "pipe",
       timeout: 120_000,

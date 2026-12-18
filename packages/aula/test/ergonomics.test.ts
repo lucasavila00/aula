@@ -34,7 +34,7 @@ async function runMove(move: (s: m.Scene) => void): Promise<void> {
     }),
   );
   const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
-  const render = renderChapter(project, 0, { narration });
+  const render = renderChapter(project, 0, { voice: "aula/aula", narration });
   if (!render.ok) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
 }
 

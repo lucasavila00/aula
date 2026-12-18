@@ -84,7 +84,7 @@ async function frames(played: Card): Promise<Seen[]> {
     return read.value;
   });
   const narration = estimateNarration(narrationScript(project, texts)[3] ?? [], "en");
-  const drawn = renderChapter(project, 3, { narration });
+  const drawn = renderChapter(project, 3, { voice: "aula/aula", narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return seen;
 }

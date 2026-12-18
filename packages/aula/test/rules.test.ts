@@ -96,7 +96,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
-  expect(lines(renderChapter(project, 1, { narration, lint: true }).diagnostics)).toEqual([
+  expect(lines(renderChapter(project, 1, { voice: "aula/aula", narration, lint: true }).diagnostics)).toEqual([
     "warning every-hook 13: move timed",
     "warning every-hook 7: timed chapter 1",
   ]);

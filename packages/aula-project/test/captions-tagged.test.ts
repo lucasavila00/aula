@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { type AssetsCapability, type RunStorageCapability, type TexCapability } from "aula-engine";
+import { type AssetsCapability, type RunStorageCapability, type TexCapability, runEngine } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
@@ -94,3 +94,53 @@ test("the captions of an es video break where the tags of the es tagger say", { 
   expect(lines).toContainEqual(["En 2024, el corazón de la mañana", "guarda cada archivo con cariño."]);
   expect(lines).toContainEqual(["La narración lee cada palabra", "con la voz de su idioma."]);
 });
+
+test(
+  "the build keeps the voice and sets the notice of the run: a non-commercial voice shows its notice, and a voice change redraws without resolving the entry again",
+  { timeout: 60_000 },
+  async () => {
+    await using run = await videoRun(capabilities);
+    const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures/language-es"));
+    const local = localProject(loaded.project, loaded.host);
+    let loads = 0;
+    const built = videoBuild(
+      Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
+        ...capabilities,
+        clock: fakeClock(() => 0),
+        voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
+      }),
+      { picked: null },
+      () => {
+        loads++;
+        return Promise.resolve({ _tag: "Right", right: listedOf([local]) });
+      },
+      () => Promise.reject(new Error("the video has no music")),
+    );
+    built.rate(RATE);
+    const last: { state: BuildState | null | undefined } = { state: null };
+    built.build.watch(local.id, {
+      changed: (state) => {
+        last.state = state;
+      },
+    });
+    const settle = async (): Promise<void> => {
+      await built.idle();
+      for (let i = 0; i < 200; i++) await Promise.resolve();
+    };
+    await settle();
+    expect(last.state?.voice).toBe("aula/aula");
+    expect(last.state?.theme?.notice).toBeUndefined();
+    const expected = runEngine().site.runNotice("phonon/noa", undefined);
+    if (expected == null) throw new Error("phonon/noa has no notice");
+    built.voices({ picked: "phonon/noa" }, { chapter: 0, seconds: 0 });
+    await settle();
+    expect(last.state?.voice).toBe("phonon/noa");
+    expect(last.state?.theme?.notice).toBe(expected);
+    expect(loads).toBe(1);
+    built.voices({ picked: "aula/aula" }, { chapter: 0, seconds: 0 });
+    await settle();
+    expect(last.state?.voice).toBe("aula/aula");
+    expect(last.state?.theme?.notice).toBeUndefined();
+    expect(loads).toBe(1);
+  },
+);

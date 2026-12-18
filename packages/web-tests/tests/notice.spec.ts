@@ -1,0 +1,100 @@
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "@playwright/test";
+import { catalogVoice } from "aula-engine";
+import { press } from "../controls.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
+import { fastNarrators } from "../fast-narrator.ts";
+import { CATALOG } from "../hosts.ts";
+
+// The notice of a non-commercial voice in the player, on the Spanish fixture of `aula web`:
+// picking a Phonon 40M voice shows its notice on the picture (the reserved band at the bottom)
+// and in the side column; picking aula/aula removes both. The video has no notice of its own.
+// A fake narrator answers each speech at once, so CI downloads no model.
+
+const SITE = "http://127.0.0.1:8771/";
+const VOICE = "phonon/noa";
+
+/** Waits until the canvas has the backing size of the stage and no texture is being made. */
+async function settled(page: Page): Promise<void> {
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(".stage > canvas.frame");
+        const stage = document.querySelector<HTMLElement>("main .stage");
+        if (!canvas || !stage || canvas.getAttribute("data-textures-ready") !== "true") return false;
+        const rect = stage.getBoundingClientRect();
+        return (
+          canvas.width === Math.round(rect.width * window.devicePixelRatio) &&
+          canvas.height === Math.round(rect.height * window.devicePixelRatio)
+        );
+      }),
+    )
+    .toBe(true);
+}
+
+/** The distinct colours of the bottom 5 % of the canvas screenshot: one colour is the empty
+ * notice band; more is the notice text drawn in it. */
+async function bandColours(page: Page): Promise<number> {
+  const shot = await page.locator(".stage > canvas.frame").screenshot();
+  return page.evaluate(async (base64) => {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.addEventListener("load", () => resolve(true), { once: true });
+      img.addEventListener("error", () => reject(new Error("the screenshot did not decode")), { once: true });
+      img.src = `data:image/png;base64,${base64}`;
+    });
+    const copy = document.createElement("canvas");
+    copy.width = img.naturalWidth;
+    copy.height = img.naturalHeight;
+    const context = copy.getContext("2d");
+    if (!context) return -1;
+    context.drawImage(img, 0, 0);
+    const data = context.getImageData(0, Math.floor(copy.height * 0.95), copy.width, copy.height).data;
+    const seen = new Set<number>();
+    for (let i = 0; i < data.length; i += 4) {
+      seen.add(((data[i] ?? 0) << 16) | ((data[i + 1] ?? 0) << 8) | (data[i + 2] ?? 0));
+    }
+    return seen.size;
+  }, shot.toString("base64"));
+}
+
+/** Opens the settings menu and picks the voice `id` in its Narrator dialog. */
+async function pick(page: Page, id: string): Promise<void> {
+  await press(page.locator("main .player .controls .settings-button"));
+  await page.locator('#settings-menu [data-item="narrator"]').click();
+  const dialog = page.getByRole("dialog", { name: "Narrador" });
+  await expect(dialog).toBeVisible();
+  await dialog.locator(`[data-voice="${id}"]`).click();
+  await expect(dialog).toBeHidden();
+}
+
+test("the notice of a non-commercial voice shows in the picture and in the side column, and a pick of aula/aula removes both", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Chromium only");
+  test.setTimeout(2 * 60_000);
+  await fakeNarrator(page, fastNarrators, 0);
+  await page.goto(SITE);
+  const main = page.locator("main");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await settled(page);
+  const side = main.locator(".title-block .notice");
+  await expect(side).toHaveCount(0);
+  expect(await bandColours(page)).toBe(1);
+
+  const notice = catalogVoice(CATALOG, VOICE).notice;
+  if (notice == null) throw new Error(`${VOICE} has no notice`);
+  await pick(page, VOICE);
+  await expect(side).toHaveText(notice);
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await settled(page);
+  await expect.poll(() => bandColours(page)).toBeGreaterThan(1);
+
+  await pick(page, "aula/aula");
+  await expect(side).toHaveCount(0);
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await settled(page);
+  await expect.poll(() => bandColours(page)).toBe(1);
+});

@@ -1,6 +1,6 @@
 // The side column of the page (#1202, #1260, #1281, #1393): one set of components for each view. It has
 // the link "All videos" (back to the root of the site), the playlist box (the videos of the
-// series of the video), then the title block of the video (its title, its notice when it has one (`theme.picture.notice`),
+// series of the video), then the title block of the video (its title, its notice when it has one (`BuildState.theme.notice`),
 // then the view switch with its MD segment), the errors, then the parts of the video: in the player, the tabs
 // (Chapters, Transcript) and the panel of the selected tab; in the article, the list of its
 // chapters, each a link to its section. The island (view.ts) keeps what it shows in the store

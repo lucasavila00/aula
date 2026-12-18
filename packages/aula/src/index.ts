@@ -38,7 +38,6 @@ export {
   isAulaSeries,
   isAulaVideo,
   resolveChapters,
-  recommendedVoice,
   resolveVideo,
   resolveVideos,
 } from "./video.ts";
@@ -94,7 +93,7 @@ export type {
   TexSource,
 } from "aula-engine";
 export type { Asset } from "aula-engine";
-export { catalogLanguage, catalogVoice, nonCommercial, VOICE_NOTICE } from "aula-engine";
+export { catalogLanguage, catalogVoice } from "aula-engine";
 export type {
   Gender,
   LanguageInfo,

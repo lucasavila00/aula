@@ -1,11 +1,9 @@
-// The inputs of a test run (#1461): an English root with no root theme, the voice that each video
-// recommends, and no `--notice`.
+// The inputs of a test run (#1461): an English root with no root theme.
 import {
   type AulaChapter,
   type AulaVideo,
   type Lazy,
   resolveChapters,
-  recommendedVoice,
   resolveVideo,
   type ResolvedVideo,
   type VideoInputs,
@@ -19,8 +17,6 @@ export const EN: VideoInputs = {
   rootTheme: {},
   language: "en",
   warningsAreErrors: false,
-  voice: recommendedVoice,
-  notice: undefined,
 };
 
 /** `video` alone, resolved for `EN` in an aula run, with its chapters. */

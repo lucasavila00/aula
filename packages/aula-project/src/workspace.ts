@@ -79,8 +79,6 @@ export interface LocalVideo {
   music: Engine.ResolvedMusic;
   /** The voice that the theme of the video recommends: the voice of "Use recommended". */
   narrator: string;
-  /** The voice that speaks the video (#1461): the run's voice that the video was resolved for. */
-  voice: string;
   /** The language of the narration of the video: the `language` of its root's `aula.json`. */
   language: Engine.NarrationLanguage;
   /** The captions of the theme of the video: the video's value of the player's captions setting. */
@@ -93,7 +91,8 @@ export interface LocalVideo {
   page: Engine.Theme["page"];
   /** The background of the picture of the theme of the video: the colour of the player box. */
   background: Engine.Theme["picture"]["background"];
-  /** The text of the notice of the theme of the video (`theme.picture.notice`): null for none. */
+  /** The text of the notice of the video (`theme.picture.notice`), for `index.md` and `llms.txt`:
+   * null or undefined for none. */
   notice: string | null | undefined;
   /** Chapter count, the title card included. */
   chapters: number;
@@ -121,8 +120,9 @@ export interface LocalVideo {
   /** The text of each chapter (chapter 1 first): its heading and its paragraphs, with their notes;
    * a Left has the diagnostics. */
   texts(): Either<Diagnostic[], ChapterText[]>;
-  /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
-  render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
+  /** Chapter `index` drawn against its narration, with `voice` speaking: a Left has the
+   * diagnostics. */
+  render(index: number, narration: Narration, voice: string): Either<Diagnostic[], DrawnChapter>;
   /** The place of the `AulaChapter` call of each loaded chapter: the entry of the site must not load
    * its module (`chapter-static-import`). */
   chapterPlaces: Location[];
@@ -257,22 +257,20 @@ function themePartOf(
 
 /** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
  * engine (`runEngine()`), then the videos of its entry file (`entryVideos`) and the text data
- * of their language (`textEngine`). `engineLoaded` is called once the engine is ready. `notice` is
- * the notice of the run (`--notice`), as `voice` is its voice. With `rules`, the theme `ruleSet` of
- * each video stays (`aula check`); without it, the site and the page check nothing. */
+ * of their language (`textEngine`). `engineLoaded` is called once the engine is ready. With
+ * `rules`, the theme `ruleSet` of each video stays (`aula check`); without it, the site and the
+ * page check nothing. */
 export async function loadBuiltVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
-  voice: Engine.VideoInputs["voice"],
-  notice?: Engine.VideoInputs["notice"] | null | undefined,
   rules?: boolean | null | undefined,
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   runEngine();
   engineLoaded?.();
-  const loaded = await entryVideos(bundled, host, load, voice, notice);
+  const loaded = await entryVideos(bundled, host, load);
   if (loaded._tag === "Left") return loaded;
   const videos =
     rules === true
@@ -283,15 +281,13 @@ export async function loadBuiltVideos(
 }
 
 /** The videos of the entry file of an already-built `WorkspaceBundle`: it imports the file through
- * `load` (the host has written its files), and resolves each video for the voice of the run
- * `voice` (the viewer's pick, #1461) and its `notice`. It loads no chapter. It imports the file
- * outside an aula run, and resolves the videos in an aula run (`videoRun`). */
+ * `load` (the host has written its files), and resolves each video for its own root part, language
+ * and warnings-are-errors mode. It loads no chapter. It imports the file outside an aula run, and
+ * resolves the videos in an aula run (`videoRun`). */
 export async function entryVideos(
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
-  voice: Engine.VideoInputs["voice"],
-  notice?: Engine.VideoInputs["notice"] | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const loaded = await importUserModule(() => load(bundled.entry));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, ROOT_ENTRY, host)] };
@@ -319,7 +315,7 @@ export async function entryVideos(
   );
   if (part._tag === "Left") return { _tag: "Left", left: part.left };
   const { language, warningsAreErrors } = declared;
-  const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice };
+  const inputs = { rootTheme: part.right, language, warningsAreErrors };
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, at, host)] };
   const tree = listed.right;
@@ -348,7 +344,6 @@ export async function loadVideos(
   host: Host,
   load: (bundle: WorkspaceBundle) => Promise<LoadFile>,
   bundler: Bundler,
-  voice: Engine.VideoInputs["voice"],
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const root = await files.name();
@@ -379,8 +374,6 @@ export async function loadVideos(
     bundled.right.bundle,
     host,
     await load(bundled.right.bundle),
-    voice,
-    undefined,
     undefined,
     engineLoaded,
   );
@@ -481,8 +474,7 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
     title: definition.title,
     draft: definition.draft ?? false,
     music: definition.music,
-    narrator: definition.recommended,
-    voice: definition.theme.narration.narrator,
+    narrator: definition.theme.narration.narrator,
     language: definition.language,
     captions: definition.theme.captions,
     pauses: {
@@ -546,8 +538,8 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
       ),
     thumbnailModule: () => thumbnailModule(definition, host),
     thumbnail: (module) => thumbnailScene(definition, module, host),
-    render: (index, narration) => {
-      const run = Engine.renderChapter(definition, index, { host, narration });
+    render: (index, narration, voice) => {
+      const run = Engine.renderChapter(definition, index, { host, narration, voice });
       if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
       const { scene, timeline, diagnostics } = run.value;
       return {

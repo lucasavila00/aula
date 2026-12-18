@@ -164,8 +164,6 @@ pub struct PageVideo {
     pub labels: Vec<String>,
     /// The language of its narration.
     pub language: NarrationLanguage,
-    /// The voice that it uses.
-    pub voice: String,
     /// The voice that its theme recommends.
     pub narrator: String,
     /// The hosted files of its music: the stems of its bed.
@@ -437,25 +435,22 @@ fn site_voices(options: &SiteFilesOptions) -> Vec<&'static Voice> {
 /// The hosted files of a site with `videos`, sorted by SHA-256, each one time: the weight file of
 /// the first voice in the language of the root, the files of each voice of the site in the
 /// language of each video, the files of the tagger of the language of each video, and the stems
-/// of each video. A voice that a video uses or recommends and that the site does not bundle is an
-/// error.
+/// of each video. A voice that a video recommends and that the site does not bundle is an error.
 fn hosted_files(
     videos: &[PageVideo],
     options: &SiteFilesOptions,
 ) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
     let in_site = site_voices(options);
     for video in videos {
-        for (verb, voice) in [("recommends", &video.narrator), ("uses", &video.voice)] {
-            if in_site.iter().any(|one| one.id == voice) {
-                continue;
-            }
-            return Err(Diagnostic::error(format!(
-                "video \"{}\" {verb} \"{voice}\", but --copy-assets bundles only the voices in bundle.voices of aula.json, and \"{voice}\" is not there",
-                video.video.id
-            ))
-            .code("wrong-argument")
-            .hint(format!("add \"{voice}\" to bundle.voices of aula.json")));
+        if in_site.iter().any(|one| one.id == video.narrator) {
+            continue;
         }
+        return Err(Diagnostic::error(format!(
+            "video \"{}\" recommends \"{}\", but --copy-assets bundles only the voices in bundle.voices of aula.json, and \"{}\" is not there",
+            video.video.id, video.narrator, video.narrator
+        ))
+        .code("wrong-argument")
+        .hint(format!("add \"{}\" to bundle.voices of aula.json", video.narrator)));
     }
     let weights = options.language.info().aula_voice.file();
     let mut files = vec![weights.clone()];
@@ -854,6 +849,11 @@ fn push_catalog(out: &mut String) {
         push_string(out, voice.description);
         out.push_str(",\"license\":");
         push_string(out, voice.license);
+        out.push_str(",\"notice\":");
+        match voice.notice() {
+            Some(notice) => push_string(out, notice),
+            None => out.push_str("null"),
+        }
         out.push_str(",\"files\":[");
         for (at, file) in voice.all_files().iter().enumerate() {
             if at > 0 {
@@ -1137,7 +1137,7 @@ mod tests {
         vec![("loadingAula".into(), loading.into()), ("isolationError".into(), isolation.into())]
     }
 
-    fn video(id: &str, article: bool, voice: &str) -> PageVideo {
+    fn video(id: &str, article: bool) -> PageVideo {
         let (views, labels) = if article {
             (vec!["".into(), "article/".into()], vec!["Video".into(), "Article".into()])
         } else {
@@ -1149,7 +1149,6 @@ mod tests {
             description: article.then(|| "A dot & a \"line\".".into()),
             labels,
             language: NarrationLanguage::En,
-            voice: voice.into(),
             narrator: "aula/aula".into(),
             stems: if article { vec![pinned("bed/bass.wav", "cc")] } else { vec![] },
         }
@@ -1229,7 +1228,7 @@ mod tests {
 
     #[test]
     fn the_files_of_a_site_of_two_videos_with_copies_of_the_hosted_files() {
-        let videos = [video("start-here", true, "phonon/maeve"), video("next", false, "aula/aula")];
+        let videos = [video("start-here", true), video("next", false)];
         let files = site_files(&videos, PAGE, &page_files(), &options()).unwrap();
         assert_eq!(
             listing(&files),

@@ -11,6 +11,7 @@ import {
   drawTimeline,
   drawScene,
   drawTitle,
+  noticeText,
   openRun,
   readTimeline,
   type Scene,
@@ -45,6 +46,7 @@ import {
   type FontDefaults,
   type LoadedFont,
   type RoleFont,
+  runEngine,
 } from "aula-engine";
 
 // The frames of this module are never the line of a use of a file.
@@ -400,6 +402,9 @@ export function renderThumbnail(
 export interface RenderOptions extends ReadOptions {
   /** The narration of this chapter: a cue for its heading and for each paragraph. */
   narration: Narration;
+  /** The voice that speaks this chapter: its notice (`run-notice` of the catalog) is the notice
+   * of the run, with the notice of the video. */
+  voice: string;
   /** Draw no frames: only the clock (the waits and the narration on the clock of the
    * picture). */
   lint?: boolean | undefined | null;
@@ -420,14 +425,16 @@ export function renderChapter(
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
   const host = options.host ?? nodeHost();
+  const { theme } = project;
+  const notice = runEngine().site.runNotice(options.voice, noticeText(theme.picture.notice));
   const drawing = {
     narration: options.narration,
+    notice,
     lint: options.lint ?? false,
     prune: options.prune ?? true,
     oracle: options.oracle ?? false,
     count: project.chapters.length + 1,
   };
-  const { theme } = project;
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);

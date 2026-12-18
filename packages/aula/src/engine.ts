@@ -4367,15 +4367,16 @@ function paragraphFacts(
 }
 
 /** Plays the card of the theme of `heading` for the heading cue of `handle` on its own scene, at
- * place `at`. Gives the scene: its warnings are the card's findings. The notice of the theme
- * (`theme.picture.notice`) is on the stage before the card, in the notice band, and is chrome
- * with what the card names and the notice besides: every frame draws it, also without the
- * chrome. */
+ * place `at`. Gives the scene: its warnings are the card's findings. The notice `notice` is on
+ * the stage before the card, in the notice band, and is chrome with what the card names and the
+ * notice besides: every frame draws it, also without the chrome. `renderChapter` gives the notice
+ * of the run (`run-notice`); `checkChapter` gives the notice of the video. */
 function playCard(
   handle: RawChapter,
   slot: ChapterSlot,
   at: Location,
   heading: Pick<Heading, "title" | "chapter" | "count" | "theme">,
+  noticeValue: string | null | undefined,
   rules?: OrderRules | null | undefined,
 ): Scene {
   const scene = Scene.of(handle, slot, at, rules);
@@ -4383,7 +4384,7 @@ function playCard(
   using move = inMove();
   using chapterSlot = placed(slot);
   const { picture } = heading.theme;
-  const text = noticeText(picture.notice);
+  const text = noticeValue;
   const notice =
     text == null
       ? []
@@ -4458,7 +4459,7 @@ export function checkTimeline(
     slot,
     scene,
     () => {
-      cardScene = playCard(handle, slot, placeIn(chapter.call, slot), heading, rules);
+      cardScene = playCard(handle, slot, placeIn(chapter.call, slot), heading, noticeText(theme.picture.notice), rules);
     },
     (index) => {
       const p = paragraphFacts(items, text, index);
@@ -4492,7 +4493,14 @@ export function checkTitleCard(
     engine().Chapter.orderPass(0, slot.count + 1, theme.picture.background, slot.language, undefined),
   );
   const rules = new OrderRules(theme.ruleSet, handle, at);
-  const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, rules);
+  const scene = playCard(
+    handle,
+    slot,
+    at,
+    { title, chapter: 0, count: slot.count, theme },
+    noticeText(theme.picture.notice),
+    rules,
+  );
   handle.finish();
   return { diagnostics: [...reportOf(handle, theme.page.slides), ...scene.warnings, ...rules.findings] };
 }
@@ -4501,6 +4509,9 @@ export function checkTitleCard(
 export interface Drawing {
   /** The narration. */
   narration: Narration;
+  /** The notice of the run in the notice band (`run-notice` of the voice that speaks, with the
+   * notice of the video): null or undefined for none. */
+  notice: string | null | undefined;
   /** Draw no frames: only the clock, the waits and the narration on the clock of the picture. */
   lint: boolean;
   /** The number of chapters with the title card. */
@@ -4581,7 +4592,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
   const scene = Scene.of(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   const files = write(handle, chapter, items, slot, scene, () => {
-    playCard(handle, slot, placeIn(chapter.call, slot), heading);
+    playCard(handle, slot, placeIn(chapter.call, slot), heading, drawing.notice);
   });
   return finished(
     handle,
@@ -4608,7 +4619,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
       slot.lexicon,
     ),
   );
-  playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
+  playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, drawing.notice);
   return finished(handle, theme, [], undefined);
 }
 

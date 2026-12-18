@@ -164,7 +164,6 @@ function setup(options: {
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed, track: "major-125" } : false,
     narrator: "aula/aula",
-    voice: "aula/aula",
     language: "en",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -288,7 +287,7 @@ function setup(options: {
       loads.count++;
       return Promise.resolve({
         _tag: "Right",
-        right: listedOf(projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator }))),
+        right: listedOf(projects),
       });
     },
     loadStems,
@@ -419,32 +418,33 @@ describe("the app's build", () => {
       mode: "dark",
       page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
       background: "#F6F1E7",
-      notice: null,
+      notice: undefined,
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
     expect(new Set(voices)).toEqual(new Set(["speak aula/aula"]));
   });
 
-  test("after a change of the voice, each cue of the window is spoken again with the new voice", async () => {
+  test("after a change of the voice, each cue of the window is spoken again with the new voice, without resolving the entry again", async () => {
     await using run = await videoRun(await nodeEngine());
-    const { watch, voices, built, setting } = setup({});
+    const { watch, voices, built, loads } = setup({});
     watch("demo");
     await settle();
     voices.length = 0;
-    setting.picked = "phonon/maeve";
-    built.refresh({ chapter: 0, seconds: 0 });
+    built.voices({ picked: "phonon/maeve" }, { chapter: 0, seconds: 0 });
     await settle();
     // The key of a cue has its voice: no speech of aula-voice stands for the new voice.
     expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(START.length);
     expect(voices.filter((call) => call.endsWith(" aula/aula"))).toEqual([]);
+    // The projects of the workspace stay: the build resolves the entry no more for a new voice.
+    expect(loads.count).toBe(1);
   });
 
   test.each(["aula/aula", "phonon/maeve"] as const)(
     "with %s, the state counts the cues of each chapter that is not drawn that have their speech",
     async (voice) => {
       await using run = await videoRun(await nodeEngine());
-      const { watch, setting, state, hold, release } = setup({});
-      setting.picked = voice;
+      const { watch, built, state, hold, release } = setup({});
+      built.voices({ picked: voice }, { chapter: 0, seconds: 0 });
       hold("A two.");
       watch("demo");
       await settle();
@@ -458,14 +458,13 @@ describe("the app's build", () => {
 
   test("after a change of the voice, the drawings of the old voice keep their picture with no sound until the new voice draws them", async () => {
     await using run = await videoRun(await nodeEngine());
-    const { watch, built, setting, state, hold, release } = setup({});
+    const { watch, built, state, hold, release } = setup({});
     watch("demo");
     await settle();
     const before = state("demo").chapters[0];
     expect(before?.sound).toBeDefined();
     hold("Title.");
-    setting.picked = "phonon/maeve";
-    built.refresh({ chapter: 0, seconds: 0 });
+    built.voices({ picked: "phonon/maeve" }, { chapter: 0, seconds: 0 });
     await settle();
     // The new voice has no clock of the title yet: chapter 0 shows the picture of the old voice,
     // with no sound and no spoken cue.
@@ -475,8 +474,7 @@ describe("the app's build", () => {
     expect(held?.sound).toBeUndefined();
     expect(held?.cues.every((c) => !c.spoken)).toBe(true);
     // Back to the old voice before the new one spoke: the chapter is drawn again, with its sound.
-    setting.picked = null;
-    built.refresh({ chapter: 0, seconds: 0 });
+    built.voices({ picked: null }, { chapter: 0, seconds: 0 });
     await settle();
     release("Title.");
     await settle();

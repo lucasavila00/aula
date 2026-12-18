@@ -13,7 +13,7 @@ import { useSelector } from "@tanstack/react-store";
 import { type ReactNode, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, nonCommercial, type Voice } from "@beff/aula";
+import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, type Voice } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 
 import { shortCommit } from "../build-tag.ts";
@@ -633,7 +633,7 @@ function VoicesDialog({
             <VoiceRow
               key={id}
               picked={id}
-              label={fill(nonCommercial(voice) ? strings.menu.voiceLabelNonCommercial : strings.menu.voiceLabel, {
+              label={fill(voice.notice != null ? strings.menu.voiceLabelNonCommercial : strings.menu.voiceLabel, {
                 name,
                 gender: gender === "female" ? strings.menu.female : strings.menu.male,
               })}

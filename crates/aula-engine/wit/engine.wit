@@ -2369,16 +2369,15 @@ interface site {
   record page-music { track: string, seed: string }
   /// A video of a site with what its pages say and what it loads: its paths (as `site-paths`
   /// takes them), its title, the first paragraph of its text (the description of its pages), the
-  /// label of each view (in the order of `site-video.views`, in the language of the video), the
-  /// language of its narration, the voice that it uses and the voice that its theme recommends,
-  /// and the music of its bed (none: no music).
+  /// label of each view (in the order of `site-video.views`, in the language of its video), the
+  /// language of its narration, the voice that its theme recommends, and the music of its bed
+  /// (none: no music).
   record page-video {
     video: site-video,
     title: string,
     description: option<string>,
     labels: list<string>,
     language: narration-language,
-    voice: string,
     narrator: string,
     music: option<page-music>,
   }
@@ -2493,7 +2492,8 @@ interface site {
   /// A voice: its id (`<provider>/<voice>`, the value of `--voice` and of
   /// `theme.narration.narrator`), its provider, the locale of its speech (BCP 47), its name, its
   /// gender, a description of one line, the license of its model (a `CC-BY-NC-4.0` voice is
-  /// non-commercial) and its files (of `aula/aula`, the weight file of each language).
+  /// non-commercial), its files (of `aula/aula`, the weight file of each language), and its notice
+  /// when its licence needs one (none for a free voice).
   record voice {
     id: string,
     provider: provider,
@@ -2503,6 +2503,7 @@ interface site {
     description: string,
     license: string,
     files: list<pinned-file>,
+    notice: option<string>,
   }
   /// The registry of the narration languages and of the voices (crates/aula-site), the tagger
   /// files and the music library (the tracks and their files, and the mix), and the numbers that
@@ -2532,6 +2533,9 @@ interface site {
   /// The voice of a run: `--voice` (`given`), or the voice of the theme (`recommended`).
   /// `voice-unknown` or `voice-language` on a wrong value.
   run-voice: func(given: option<string>, recommended: string, language: narration-language) -> result<voice, diagnostic>;
+  /// The notice of a video that `voice` speaks: the notice of the voice when its licence needs
+  /// one, then the notice of the video (`video`), or the one that exists, or none.
+  run-notice: func(voice: string, video: option<string>) -> option<string>;
 }
 
 world aula {

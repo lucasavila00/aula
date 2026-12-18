@@ -116,6 +116,7 @@ export function buildHost(
     const drawn = project.render(
       chapter + 1,
       estimateNarration(script.right.script[chapter + 1] ?? [], project.language),
+      effectiveVoice(project.narrator, choice),
     );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
@@ -139,9 +140,7 @@ export function buildHost(
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = fileReader(files);
     const host = workspaceHost(await plainFrames(), media);
-    const entry = await entryVideos(prebuilt.right, host, capabilities.modules, (recommended) =>
-      effectiveVoice(recommended, choice),
-    );
+    const entry = await entryVideos(prebuilt.right, host, capabilities.modules);
     if (entry._tag === "Left") return failed(entry.left);
     const video = entry.right.videos.find((one) => one.id === name);
     if (video == null) return failed([]);
@@ -160,7 +159,11 @@ export function buildHost(
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter);
-    const drawn = project.render(chapter, estimateNarration(script.right.script[chapter] ?? [], project.language));
+    const drawn = project.render(
+      chapter,
+      estimateNarration(script.right.script[chapter] ?? [], project.language),
+      effectiveVoice(project.narrator, choice),
+    );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
     const { paragraphs } = timeline;

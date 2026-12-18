@@ -765,7 +765,7 @@ export function draw(built: Built, t: number, now: () => number, scene: (bytes: 
     if (read.value == null || !read.ok) return { error: firstError(read.diagnostics), scenes, seconds };
     const narration = narrate(built, read.value, t);
     const start = now();
-    const run = renderChapter(built.project, index, { narration, host });
+    const run = renderChapter(built.project, index, { voice: "aula/aula", narration, host });
     seconds += (now() - start) / 1000;
     if (run.value == null || !run.ok) return { error: firstError(run.diagnostics), scenes, seconds };
     scenes.push(run.value.scene.length);

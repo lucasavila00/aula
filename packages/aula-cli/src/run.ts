@@ -102,20 +102,6 @@ function captionsMode(values: ReadonlyMap<string, number | string>): CaptionsMod
   return given === "track" || given === "srt" || given === "off" ? given : "picture";
 }
 
-/** The text of `--notice`, or undefined without it: one line that is not empty. */
-export function noticeOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
-  const given = values.get("--notice");
-  if (given == null) return undefined;
-  const text = String(given);
-  if (text.trim() === "" || /[\r\n]/.test(text)) {
-    throw wrongArgument(
-      "aula export: --notice needs one line of text that is not empty",
-      "only notice: false in the theme of the video removes its notice",
-    );
-  }
-  return text;
-}
-
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
  * `rest`; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
  * working directory of the command line: paths are relative to it. `folder` is the root. */
@@ -157,7 +143,17 @@ export async function run(
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
       const format = exportFormat(values);
-      return commands.exportVideo(capabilities, cwd, folder, project, file, format, captionsMode(values), files);
+      return commands.exportVideo(
+        capabilities,
+        cwd,
+        folder,
+        project,
+        file,
+        format,
+        captionsMode(values),
+        files,
+        voiceOption(values),
+      );
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.

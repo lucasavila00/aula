@@ -26,7 +26,7 @@ import {
   type TexCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import { catalogLanguage, catalogVoice, resolveChapters, recommendedVoice, renderChapter, videoRun } from "@beff/aula";
+import { catalogLanguage, catalogVoice, resolveChapters, renderChapter, videoRun } from "@beff/aula";
 import type { HostedFilesCapability } from "../src/capabilities.ts";
 import type { LogCapability } from "aula-engine/capability";
 
@@ -1175,14 +1175,10 @@ test(
 
     // `aula check` in the folder: the host names each file that the videos read.
     const caps = capabilities([]);
-    const root = await withRoot(
-      caps,
-      folder,
-      folder,
-      false,
-      { rules: true, voice: recommendedVoice, notice: undefined, folderLabel: folder },
-      async (built) => ({ _tag: "Right" as const, right: built }),
-    );
+    const root = await withRoot(caps, folder, folder, false, { rules: true, folderLabel: folder }, async (built) => ({
+      _tag: "Right" as const,
+      right: built,
+    }));
     if (root._tag === "Left") throw new Error(root.left.map((d) => d.message).join("\n"));
     const disk = root.right.host;
     const asked = new Set<string>();
@@ -1196,7 +1192,11 @@ test(
     for (const lazy of root.right.workspace.videos) {
       const video = await resolveChapters(lazy);
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
-        const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
+        const drawn = renderChapter(video, index, {
+          host: reading,
+          narration: estimateNarration(cues, "en"),
+          voice: "aula/aula",
+        });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       });
     }

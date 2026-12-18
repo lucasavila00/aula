@@ -18,7 +18,6 @@ import {
 } from "aula-engine";
 import type { Pauses } from "aula-site";
 import { plainFrames } from "aula-video";
-import { effectiveVoice, type VoiceChoice } from "aula-voice";
 
 import type { WorkspaceBundle } from "./bundle.ts";
 import type { ListedWorkspace } from "./videos.ts";
@@ -76,14 +75,12 @@ export async function wordsReady(capabilities: Capabilities<TexCapability>): Pro
   if ("async" in capabilities.tex) await capabilities.tex.async();
 }
 
-/** The listed projects of a snapshot of the page's files, each video resolved for the voice that
- * speaks it with the player's setting `voices`. A video loads its chapters when it is built, one
- * time (a keyed lazy of `lazies`, ADR 17), and it reads its clips then. */
+/** The listed projects of a snapshot of the page's files. A video loads its chapters when it is
+ * built, one time (a keyed lazy of `lazies`, ADR 17), and it reads its clips then. */
 export async function listedWorkspace(
   capabilities: Capabilities<
     AssetsCapability | ModulesCapability | RunStorageCapability | StageCapability | TexCapability | WorkspaceCapability
   >,
-  voices: VoiceChoice,
   lazies: ReturnType<typeof Lazy.scope>,
 ): Promise<Either<Diagnostic[], ListedWorkspace>> {
   const files = capabilities.workspace.open();
@@ -102,9 +99,7 @@ export async function listedWorkspace(
   }
   const includeDrafts = prebuilt.right.includeDrafts === true;
   const host = workspaceHost(await plainFrames(), media);
-  const loaded = await loadBuiltVideos(capabilities, prebuilt.right, host, capabilities.modules, (recommended) =>
-    effectiveVoice(recommended, voices),
-  );
+  const loaded = await loadBuiltVideos(capabilities, prebuilt.right, host, capabilities.modules);
   capabilities.stage("project");
   if (loaded._tag === "Left") return loaded;
   const listed = planned(() =>
