@@ -73,16 +73,19 @@ const answerOf = (request: TaskRequest, reply: Reply): WorkerMessage =>
 /** Fake worker threads for a pool: a thread answers each task with `answer(task)` at once, or holds
  * it (`undefined`) until `release` answers it with `reply`. `run` has the parts of the bag (give
  * the size of the pool as `env.cores`). `sent` has every task that a thread got, `held` the tasks
- * that wait for `release`. */
+ * that wait for `release`, `started` the threads that the pool started. */
 export function fakeThreads(answer: (request: TaskRequest) => Reply | undefined | null): {
   run: { runStorage: RunStorage; thread: Thread };
   sent: TaskRequest[];
   held: () => number;
+  started: () => number;
   release: (reply: (request: TaskRequest) => Reply) => void;
 } {
   const sent: TaskRequest[] = [];
   const held: { request: TaskRequest; worker: EventEmitter }[] = [];
+  let started = 0;
   const thread: Thread = () => {
+    started += 1;
     const worker = new EventEmitter();
     const exit = (code: number): void => {
       queueMicrotask(() => worker.emit("exit", code));
@@ -110,6 +113,7 @@ export function fakeThreads(answer: (request: TaskRequest) => Reply | undefined 
     run: { runStorage: testStorage(), thread },
     sent,
     held: () => held.length,
+    started: () => started,
     release: (reply) => {
       for (const { request, worker } of held.splice(0)) worker.emit("message", answerOf(request, reply(request)));
     },

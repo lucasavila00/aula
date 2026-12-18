@@ -30,7 +30,7 @@ import {
   type LocalVideo,
   workspaceHost,
 } from "aula-project";
-import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/node";
+import { type DeclaredRoot, getDeclaredRootMemoized, missingModuleError, writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
@@ -112,7 +112,7 @@ const methodStub = (aula: string): string =>
 /** The videos of `root` as `aula site` and `aula web` load them: the bundle of its entry module,
  * the bundle's files written to a scratch folder and imported. */
 interface BuiltRoot {
-  declared: NonNullable<Awaited<ReturnType<typeof declaredRoot>>>;
+  declared: DeclaredRoot;
   bundle: WorkspaceBundle;
   inputs: string[];
   workspace: LoadedWorkspace;
@@ -184,7 +184,7 @@ async function withRoot<T>(
   includeDrafts: boolean,
   use: (built: BuiltRoot) => Promise<T>,
 ): Promise<T> {
-  const declared = await declaredRoot(capabilities, root, root);
+  const declared = await getDeclaredRootMemoized(capabilities, root, root);
   if (declared == null) throw new Problems([noAulaJson(root)]);
   if (!capabilities.fs.existsSync(declared.entry)) throw missingModuleError(root, declared, "entry");
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");

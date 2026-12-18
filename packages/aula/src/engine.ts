@@ -35,8 +35,8 @@ import {
   type NumberSettings,
   type CapStyle as RawCapStyle,
   type JointType as RawJointType,
-  type LexiconEntry,
   type NarrationLanguage,
+  type ProjectLexicon,
   type SayPart,
   type ClipFile,
   type Result,
@@ -4478,8 +4478,9 @@ export interface ChapterSlot {
   frames(error: Error): readonly StackFrame[];
   /** The language of the narration: the rules that read a `say` follow it. */
   language: NarrationLanguage;
-  /** The project lexicon in the engine's form. */
-  lexicon: readonly LexiconEntry[];
+  /** The project lexicon of the run (`runLexicon`), or none: the title card and a Manim
+   * construct have none. */
+  lexicon: ProjectLexicon | undefined | null;
   /** The file of `file` (an asset) that `use` takes at the call `used`, or the error at the line
    * of the call (`resolveAsset`). */
   asset(file: unknown, used: Error, use: AssetUse): ResolvedAsset | Diagnostic;
@@ -4565,7 +4566,6 @@ function write(
 ): Diagnostic[] {
   using chapterSlot = placed(slot);
   const problems: Diagnostic[] = [];
-  handle.lexicon([...slot.lexicon]);
   // A chapter of plain JavaScript can leave out `camera`, or give another value: the engine
   // says so, with the list of the modes.
   const camera: unknown = chapter.camera;
@@ -4666,7 +4666,14 @@ function textOf(
   items: readonly TimelineItemData[],
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = ofRun(engine().Chapter.textPass(slot.number, slot.count + 1, slot.language));
+  const handle = ofRun(
+    engine().Chapter.textPass(
+      slot.number,
+      slot.count + 1,
+      slot.language,
+      slot.lexicon == null ? undefined : slot.lexicon,
+    ),
+  );
   const files = write(handle, chapter, items, slot);
   handle.finish();
   return { text: handle.text(), problems: [...files, ...handle.problems()] };
@@ -4687,18 +4694,26 @@ export function readTimeline(
 /** Checks a chapter (`aula check`): calls `timeline`, then each move in list order, with no clock
  * and no narration. Each animation jumps to its end, and the rules of the theme
  * (`theme.ruleSet`) see the stage after it, each paragraph after its last move (with `exists`,
- * `Host.exists`) and the chapter at its end. A chapter error is thrown (a AulaError, a WIT
- * `result` error or the JS error). */
+ * `Host.exists`) and the chapter at its end. `read` is the text of the chapter from its text pass
+ * (`readTimeline`), when the caller ran it: the check then runs no text pass of its own. A
+ * chapter error is thrown (a AulaError, a WIT `result` error or the JS error). */
 export function checkTimeline(
   chapter: AulaChapter,
   theme: Theme,
   slot: ChapterSlot,
   exists: (path: string) => boolean,
+  read: RawChapterText | undefined | null,
 ): { diagnostics: Diagnostic[] } {
   const items = timelineOf(chapter, slot);
-  const { text } = textOf(chapter, items, slot);
+  const text = read ?? textOf(chapter, items, slot).text;
   const handle = ofRun(
-    engine().Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background, slot.language),
+    engine().Chapter.orderPass(
+      slot.number,
+      slot.count + 1,
+      theme.picture.background,
+      slot.language,
+      slot.lexicon == null ? undefined : slot.lexicon,
+    ),
   );
   const rules = new OrderRules(theme.ruleSet, handle, text.place);
   const scene = Scene.of(handle, slot, undefined, rules);
@@ -4742,7 +4757,9 @@ export function checkTitleCard(
   at: Location,
 ): { diagnostics: Diagnostic[] } {
   freshSeed();
-  const handle = ofRun(engine().Chapter.orderPass(0, slot.count + 1, theme.picture.background, slot.language));
+  const handle = ofRun(
+    engine().Chapter.orderPass(0, slot.count + 1, theme.picture.background, slot.language, undefined),
+  );
   const rules = new OrderRules(theme.ruleSet, handle, at);
   const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, rules);
   handle.finish();
@@ -4827,6 +4844,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
       drawing.prune,
       drawing.oracle,
       slot.language,
+      slot.lexicon == null ? undefined : slot.lexicon,
     ),
   );
   const scene = Scene.of(handle, slot);
@@ -4856,6 +4874,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
       drawing.prune,
       drawing.oracle,
       slot.language,
+      slot.lexicon == null ? undefined : slot.lexicon,
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
