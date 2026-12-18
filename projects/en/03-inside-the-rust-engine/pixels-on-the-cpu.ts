@@ -2,7 +2,11 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { FAINT, GREY, INK, PIC, RENDER as BLUE, arrow, frameBox, label, pixelGrid, stripFrame } from "./parts.ts";
+import { kit } from "example-kit";
+
+import { PIC, RENDER as BLUE, frameBox, pixelGrid, stripFrame } from "./parts.ts";
+
+const { FAINT, GREY, INK, arrow, label } = kit.aula;
 
 const RENDER = "../../crates/aula-render/src/lib.rs";
 const PLAYER = "../../crates/aula-render/src/player.rs";

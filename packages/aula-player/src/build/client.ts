@@ -105,7 +105,10 @@ export function buildClient(
   const answer = async (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
     const now = snapshot(tree);
     if (question.kind === "bundle") return { kind: "bundle", result: now ? await now.bundle() : null };
-    return { kind: "bytes", bytes: now ? await now.bytes(question.path) : null };
+    if (now == null) return { kind: "bytes", bytes: null };
+    const read = await now.bytes(question.path);
+    if (read._tag === "Left") throw read.left;
+    return { kind: "bytes", bytes: read.right };
   };
 
   /** Takes a state of the build, then gives it to the watcher. A state of a watch before the

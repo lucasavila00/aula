@@ -21,6 +21,8 @@ export const ERROR = palette.LOSS;
 export const GREY = palette.DIM;
 export const FAINT = palette.FAINT;
 export const INK = palette.INK;
+/** White: an actor (the person, the agents). */
+export const ACTOR = "#FFFFFF";
 
 /** The label size of the video. */
 const LABEL = 28;

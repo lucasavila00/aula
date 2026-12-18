@@ -284,13 +284,17 @@ test("a font file that is not an imported file is an error of the call, with the
   ).toThrow('AulaSeries: theme.picture.fonts[0].file: give an imported file, not the string "fonts/c.ttf"');
 });
 
-test("a narrator that is not a voice is voice-unknown at the AulaSeries call", async () => {
+test("a narrator that is not a voice is voice-unknown at the AulaSeries call, when the run resolves it", async () => {
   await using opened = await videoRun(await nodeEngine());
-  const run = runUserCode(() =>
-    // @ts-expect-error "nope" is not a voice.
-    AulaSeries({ id: "s", title: "S", theme: { narration: { narrator: "nope" } }, videos: [video("v")] }),
-  );
+  // The series is written with no run, as a module does at import: the run checks its narrator.
+  const nope = AulaSeries({
+    id: "s",
+    title: "S",
+    theme: { narration: { narrator: "nope" } },
+    videos: [video("v", {})],
+  });
   const line = stackFrames(engine, new Error("the line"))[0]?.line ?? 0;
+  const run = runUserCode(() => resolveVideos(nope, EN));
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
   const diagnostic = diagnosticOf(engine, thrown, "", {
@@ -300,7 +304,7 @@ test("a narrator that is not a voice is voice-unknown at the AulaSeries call", a
   });
   expect(diagnostic.code).toBe("voice-unknown");
   expect(diagnostic.message).toContain("AulaSeries: theme.narration.narrator");
-  expect(diagnostic.location?.line).toBe(line - 2);
+  expect(diagnostic.location?.line).toBe(line - 6);
 });
 
 test("a pause that is below 0 or not a finite number is pause-invalid at the define call", async () => {

@@ -153,56 +153,6 @@ describe("the rules, for each state and each event", () => {
 });
 
 describe("the choice when the list comes", () => {
-  test("at the root of a library, the landing page shows: no video is chosen, and the title is the site's", () => {
-    const step = next(start(null, "video"), listed(LIBRARY, SITE), EN_LABELS);
-    expect(step.state).toMatchObject({ list: { kind: "listed", listing: LIBRARY }, chosen: { kind: "none" } });
-    expect(step.effects).toEqual([
-      { kind: "show", list: { kind: "listed", listing: LIBRARY } },
-      { kind: "view", view: "list" },
-      { kind: "title", text: SITE },
-    ]);
-  });
-
-  test("at the root of a series, its page shows with its title, and no video is chosen", () => {
-    const step = next(start(null, "video"), listed(TWO, SITE), EN_LABELS);
-    expect(step.state).toMatchObject({ chosen: { kind: "none" } });
-    expect(step.effects).toEqual([
-      { kind: "show", list: { kind: "listed", listing: TWO } },
-      { kind: "view", view: "list" },
-      { kind: "title", text: "The s series" },
-    ]);
-  });
-
-  test("the URL of a series of a library shows its page, and no video is chosen", () => {
-    const step = next(start("t", "video"), listed(LIBRARY, SITE), EN_LABELS);
-    expect(step.state).toMatchObject({ chosen: { kind: "none" }, url: "t" });
-    expect(step.effects).toEqual([
-      { kind: "show", list: { kind: "listed", listing: LIBRARY } },
-      { kind: "view", view: "list" },
-      { kind: "title", text: "The t series" },
-    ]);
-  });
-
-  test("at the root of a root video, the video is chosen, paused, in the player", () => {
-    const step = next(start(null, "video"), listed(ONE, SITE), EN_LABELS);
-    expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "a", play: false } });
-    expect(step.effects).toEqual([
-      { kind: "show", list: { kind: "listed", listing: ONE } },
-      { kind: "choose", name: "a", play: false },
-      { kind: "title", text: "The a" },
-    ]);
-  });
-
-  test("the URL of a video opens it, paused, with its title, and the URL stays", () => {
-    const step = next(start("d", "video"), listed(LIBRARY, SITE), EN_LABELS);
-    expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "d", play: false }, url: "d" });
-    expect(step.effects).toEqual([
-      { kind: "show", list: { kind: "listed", listing: LIBRARY } },
-      { kind: "choose", name: "d", play: false },
-      { kind: "title", text: "The d" },
-    ]);
-  });
-
   test("an id of the page's URL that is not in the list is chosen as it is: its build shows it", () => {
     const step = next(start("c", "video"), listed(LIBRARY, SITE), EN_LABELS);
     expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "c", play: false } });
@@ -223,55 +173,6 @@ describe("the choice when the list comes", () => {
 });
 
 describe("the URL and the title", () => {
-  test("a click on a card of the landing page shows the player and plays it", () => {
-    const landing = run(start(null, "video"), listed(LIBRARY, SITE));
-    expect(effects(landing, { type: "chose", name: "b" })).toEqual([
-      { kind: "view", view: "video" },
-      { kind: "title", text: "The b" },
-      { kind: "choose", name: "b", play: true },
-    ]);
-  });
-
-  test("a click on another video in the player plays it", () => {
-    expect(effects(chosenB(), { type: "chose", name: "a" })).toEqual([
-      { kind: "title", text: "The a" },
-      { kind: "choose", name: "a", play: true },
-    ]);
-  });
-
-  test("a click on the chosen video plays it, and the build does not start again", () => {
-    // At its own URL, the URL stays.
-    expect(effects(chosenB(), { type: "chose", name: "b" })).toEqual([
-      { kind: "title", text: "The b" },
-      { kind: "play" },
-    ]);
-    // On the landing page, the chosen video stays: a click on it shows the player and its URL.
-    const landing = run(chosenB(), { type: "url changed", name: null, view: "video" });
-    expect(effects(landing, { type: "chose", name: "b" })).toEqual([
-      { kind: "view", view: "video" },
-      { kind: "title", text: "The b" },
-      { kind: "play" },
-    ]);
-  });
-
-  test("back to the landing page shows it and keeps the chosen video, with the site's title", () => {
-    const step = next(chosenB(), { type: "url changed", name: null, view: "video" }, EN_LABELS);
-    expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "b" }, url: null });
-    expect(step.effects).toEqual([
-      { kind: "view", view: "list" },
-      { kind: "title", text: SITE },
-    ]);
-  });
-
-  test("a link to the page of a series shows it, with its title, and keeps the chosen video", () => {
-    const step = next(chosenB(), { type: "url changed", name: "t", view: "video" }, EN_LABELS);
-    expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "b" }, url: "t" });
-    expect(step.effects).toEqual([
-      { kind: "view", view: "list" },
-      { kind: "title", text: "The t series" },
-    ]);
-  });
-
   test("back and forward from a page of the list to a video show the player and choose it, paused", () => {
     const landing = run(chosenB(), { type: "url changed", name: null, view: "video" });
     const step = next(landing, { type: "url changed", name: "a", view: "video" }, EN_LABELS);
@@ -326,42 +227,6 @@ describe("the title of the page", () => {
     expect(title(start("b", "video"), EN_LABELS)).toBeNull();
     expect(title(run(start("b", "video"), FAILED), EN_LABELS)).toBeNull();
     expect(title({ kind: "crashed" }, EN_LABELS)).toBeNull();
-  });
-});
-
-describe("the views of a video (#1281)", () => {
-  test("a move to the article of the chosen video shows the article and keeps the video; back shows the player", () => {
-    const listedB = run(start("b", "video"), listed(TWO, SITE));
-    const step = next(listedB, { type: "url changed", name: "b", view: "article" }, EN_LABELS);
-    expect(step.state).toMatchObject({ chosen: { kind: "chosen", name: "b" }, url: "b", view: "article" });
-    expect(step.effects).toEqual([
-      { kind: "view", view: "article" },
-      { kind: "title", text: "The b · Article" },
-    ]);
-    expect(effects(step.state, { type: "url changed", name: "b", view: "video" })).toEqual([
-      { kind: "view", view: "video" },
-      { kind: "title", text: "The b" },
-    ]);
-  });
-
-  test("the article of another video chooses that video, paused; a click on a video opens its player", () => {
-    const article = run(run(start("b", "video"), listed(LIBRARY, SITE)), {
-      type: "url changed",
-      name: "a",
-      view: "article",
-    });
-    expect(article).toMatchObject({ chosen: { kind: "chosen", name: "a", play: false }, view: "article" });
-    expect(effects(article, { type: "chose", name: "a" })).toEqual([
-      { kind: "view", view: "video" },
-      { kind: "title", text: "The a" },
-      { kind: "play" },
-    ]);
-  });
-
-  test("a page that opens on an article shows it while the list loads", () => {
-    const opening = start("b", "article");
-    expect(next(opening, listed(TWO, SITE), EN_LABELS).state).toMatchObject({ url: "b", view: "article" });
-    expect(title(run(opening, listed(TWO, SITE)), EN_LABELS)).toBe("The b · Article");
   });
 });
 

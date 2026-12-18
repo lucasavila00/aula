@@ -25,7 +25,7 @@ export type { Either } from "./errors.ts";
 export type {
   Animation,
   Chapter,
-  Lexicon as ProjectLexicon,
+  ProjectLexicon,
   Mobject,
   Tracker,
   ArrowFact,

@@ -31,7 +31,7 @@ import {
   SAMPLER,
 } from "aula-engine/capability";
 import { MUSIC_LIBRARY } from "aula-music";
-import { attempt, type Pool } from "aula-project";
+import { attempt, browserSize, phononWorkers, type Pool } from "aula-project";
 // The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
 import phononOneThread from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
 import phononThreads from "phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm?url";
@@ -42,7 +42,7 @@ import { hostedFile, share } from "../narrator/download.ts";
 import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
-import { browserPool, browserSize, phononWorkers } from "./pool-browser.ts";
+import { browserPool } from "./pool-browser.ts";
 import { hostedFileName, hostedSha256, packagedName, type SharedFile, wasmName } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */

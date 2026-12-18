@@ -2,9 +2,12 @@ import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { agent, chain, colors, person, sourceStack, thread } from "./objects.ts";
+import { kit } from "example-kit";
 
-const { TEXT, GREY } = colors;
+import { NAMES } from "./names.ts";
+
+const { agent, chain, person, sourceStack, thread } = kit.request;
+const { TEXT, GREY } = kit.aula;
 
 const ASK = "../../packages/aula-homepage/docs/ask.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
@@ -26,7 +29,7 @@ export default AulaChapter({
     const AGENT_Y = -0.85;
     const AGENT_X = 3.0;
     // The chain, as the first chapter leaves it: it shrinks into a small row at the top.
-    const row = chain({ center: [0, Y], made: 4 });
+    const row = chain({ names: NAMES, center: [0, Y], made: 4 });
     const SMALL = 0.65;
     const TOP = 2.1;
     // The stack of all the pages of the chapter: three grow from the Sources tile, four come from the person
@@ -201,7 +204,7 @@ export default AulaChapter({
         const hook = hooks[3] ?? stack.group;
         // Under the stack, then across to the person.
         s.play(hook.animate.moveTo([-1.0, -1.3]), { runTime: 1.2 });
-        s.play(hook.animate.moveTo([-3.4, 0.2]).scale(7).setStroke(colors.GREY, { width: 9 }), { runTime: 1.2 });
+        s.play(hook.animate.moveTo([-3.4, 0.2]).scale(7).setStroke(kit.aula.GREY, { width: 9 }), { runTime: 1.2 });
       }),
     ];
   },
