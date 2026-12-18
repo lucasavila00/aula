@@ -848,6 +848,128 @@ interface engine {
   /// A number line: its own path is the line, to the base of the tip; its children are the
   /// tip (when asked), the ticks and the numbers.
   number-line: func(settings: number-line-settings) -> result<mobject, diagnostic>;
+  /// The value of a point on a number line (Manim `NumberLine.point_to_number`): its projection
+  /// on the line from `start` to `end`, mapped from `min` to `max`.
+  number-line-point-to-number: func(start: point, end: point, point: point, min: f64, max: f64) -> f64;
+  /// The point of the line through `start` and `end` nearest to `point` (Manim's projection in
+  /// `CoordinateSystem.get_line_from_axis_to_point`).
+  axis-to-point: func(start: point, end: point, point: point) -> point;
+  /// Colours the curves of `graph` by value (Manim's `colorscale` of `plot`): each curve becomes
+  /// a child in the colour of its sample, and the graph's own stroke is hidden. `pivots` is the
+  /// value of each colour (none: spread evenly over `axis-range`); `values` is the value of each
+  /// curve, and `fallback` the value beyond them.
+  color-scale-graph: func(graph: borrow<mobject>, colors: list<color>, pivots: option<list<f64>>, axis-range: tuple<f64, f64>, values: list<f64>, fallback: f64) -> result<_, diagnostic>;
+  /// The grid of `implicit-curves`: its `side`, and its sample points in the order
+  /// `values[i * (side + 1) + j]` (column `i`, row `j`).
+  implicit-grid: func(min-depth: f64, max-quads: f64, x: tuple<f64, f64>, y: tuple<f64, f64>) -> tuple<u32, list<point>>;
+  /// The point of `graph` at `x` (Manim `CoordinateSystem.input_to_graph_point`), by bisection
+  /// of the path's proportion. `alpha-x` is JS function `f(alpha)` with the x coordinate at
+  /// proportion `alpha`; `point-x` is JS function `f(point)` with its x coordinate.
+  input-to-graph-point: func(x: f64, graph: borrow<mobject>, alpha-x: u32, point-x: u32) -> result<point, diagnostic>;
+  /// How the sample of a strip of a Riemann sum is taken.
+  enum input-sample-type { left, right, center }
+  /// The left edge, the sample point and the right edge of each strip of a Riemann sum.
+  record riemann-samples {
+    lefts: list<f64>,
+    samples: list<f64>,
+    rights: list<f64>,
+  }
+  /// The positions of `arange(start, stop, dx)`, of the sample point of each strip (at left,
+  /// right or centre) and of its right edge (scaled by `width-scale-factor`).
+  riemann-sample-positions: func(range: tuple<f64, f64>, dx: f64, sample-type: input-sample-type, width-scale-factor: f64) -> riemann-samples;
+  /// One rectangle of a Riemann sum: the two points of its base and the point of the graph.
+  record riemann-rectangle { left: point, right: point, graph: point, invert: bool }
+  /// Rectangles under a graph (Manim `CoordinateSystem.get_riemann_rectangles`), as a group.
+  riemann-rectangles: func(rects: list<riemann-rectangle>, colors: list<color>, stroke-color: color, stroke-width: f64, fill-opacity: f64, blend: bool) -> result<mobject, diagnostic>;
+  /// The antiderivative of JS function `f` through `y-intercept` at 0 (Manim
+  /// `CoordinateSystem.plot_antiderivative_graph`), with the trapezoid rule on `samples` points.
+  plot-antiderivative: func(x: f64, y-intercept: f64, samples: u32, f: u32) -> result<f64, diagnostic>;
+  /// The options of `secant-slope-group`.
+  record secant-settings {
+    dx-line-color: color,
+    dy-line-color: color,
+    include-secant-line: bool,
+    secant-line-color: color,
+    secant-line-length: f64,
+  }
+  /// The lines and labels of a secant (Manim `CoordinateSystem.get_secant_slope_group`).
+  secant-slope-group: func(p1: point, p2: point, dx: f64, dx-label: option<borrow<mobject>>, dy-label: option<borrow<mobject>>, settings: secant-settings) -> result<mobject, diagnostic>;
+  /// `count` points from `start` to `stop`, evenly spaced (Manim's `np.linspace`).
+  evenly-spaced: func(start: f64, stop: f64, count: f64) -> list<f64>;
+  /// The shifts of the lines of a plane parallel to an axis, and whether each is a bright line
+  /// (Manim `_get_lines_parallel_to_axis`). `unit` is one unit of the across axis.
+  parallel-line-shifts: func(x-range: tuple<f64, f64>, freq: f64, ratio: f64, unit: point) -> list<tuple<point, bool>>;
+  /// The fraction nearest to `x` with a denominator up to `max` (Python's
+  /// `limit_denominator`).
+  fraction: func(x: f64, max: u32) -> tuple<f64, f64>;
+  /// One azimuth label of a polar plane: its turn, its point on the circle and the scaled value
+  /// of its text.
+  record polar-label { turn: f64, point: point, value: f64 }
+  /// The positions and values of the azimuth labels of a polar plane. Without `a-values`, the
+  /// turns are `arange(0, 1, 1 / azimuth-step)`.
+  polar-label-specs: func(a-values: option<list<f64>>, azimuth-step: f64, clockwise: bool, azimuth-offset: f64, radius: f64, value-scale: f64) -> list<polar-label>;
+  /// The stroke options of a graph line.
+  record graph-line-style {
+    stroke-color: option<color>,
+    stroke-width: option<f64>,
+    stroke-opacity: option<f64>,
+  }
+  /// The options of `polar-plane`.
+  record polar-plane-settings {
+    radius-max: f64,
+    radius-step: f64,
+    azimuth-step: f64,
+    azimuth-offset: f64,
+    faded-line-ratio: f64,
+    unit-size: f64,
+    x-axis-end: point,
+    background-line-style: graph-line-style,
+    faded-line-style: graph-line-style,
+  }
+  /// The circles and rays of a polar plane (Manim `PolarPlane`): its group, whose children are
+  /// the faded lines, the background lines and the two axes.
+  polar-plane: func(x-axis: borrow<mobject>, y-axis: borrow<mobject>, settings: polar-plane-settings) -> result<mobject, diagnostic>;
+  /// The x range, y range and lengths of the axes of a bar chart (Manim `BarChart`).
+  record bar-chart-layout-info {
+    x-range: tuple<f64, f64, f64>,
+    y-range: tuple<f64, f64, f64>,
+    x-length: f64,
+    y-length: f64,
+  }
+  /// The ranges and lengths of a bar chart from its values and options (Manim `BarChart`).
+  bar-chart-layout: func(values: list<f64>, y-length: option<f64>, y-range: option<list<f64>>, x-length: option<f64>) -> result<bar-chart-layout-info, diagnostic>;
+  /// The stroke and fill options of a shape (Manim's `StyleOptions`).
+  record shape-style-options {
+    color: option<color>,
+    fill-color: option<color>,
+    fill-opacity: option<f64>,
+    stroke-color: option<color>,
+    stroke-width: option<f64>,
+    stroke-opacity: option<f64>,
+  }
+  /// The options of the grid of a table (Manim's `arrange_in_grid` keyword arguments).
+  record table-grid-options {
+    cell-alignment: point,
+    row-alignments: option<string>,
+    col-alignments: option<string>,
+    row-heights: option<list<option<f64>>>,
+    col-widths: option<list<option<f64>>>,
+    h-buff: f64,
+    v-buff: f64,
+  }
+  /// Manim's `Table`: arranges the entries in a grid with lines between the rows and the columns
+  /// and returns the table's group, its elements, its entries without labels, its horizontal
+  /// lines and its vertical lines.
+  table: func(mob-table: list<borrow<mobject>>, row-lengths: list<u32>, original-row-lengths: list<u32>, without-labels: list<borrow<mobject>>, h-buff: f64, v-buff: f64, grid: table-grid-options, include-outer-lines: bool, include-inner-lines: bool, line-style: shape-style-options) -> result<tuple<mobject, mobject, mobject, mobject, mobject>, diagnostic>;
+  /// The four corners of the cell at `pos` (`[row, column]`, from 1), with half of the table's
+  /// buffs around the entries (Manim `Table.get_cell`).
+  table-cell: func(cells: list<borrow<mobject>>, row-lengths: list<u32>, pos: tuple<f64, f64>, h-buff: f64, v-buff: f64) -> result<list<point>, diagnostic>;
+  /// Places the entries of a matrix in a grid and returns them as a group, their height and the
+  /// number of rows of the brackets' LaTeX (Manim `Matrix`).
+  matrix-arrange: func(entries: list<borrow<mobject>>, row-lengths: list<u32>, h-buff: f64, v-buff: f64, alignment: point) -> result<tuple<mobject, f64, u32>, diagnostic>;
+  /// Places the brackets of a matrix around its entries and returns the matrix's group (Manim
+  /// `Matrix`).
+  matrix-brackets: func(elements: borrow<mobject>, left: borrow<mobject>, right: borrow<mobject>, brackets: borrow<mobject>, height: f64, stretch: bool, bracket-v-buff: f64, bracket-h-buff: f64) -> mobject;
   /// Rebuilt by JS function `make` on every frame (and once now).
   always-redraw: func(make: u32) -> result<mobject, diagnostic>;
   /// The Mobject that a `call-redraw` made.

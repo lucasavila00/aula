@@ -42,13 +42,12 @@ import {
   YELLOW,
   PURE_YELLOW,
 } from "./engine.ts";
-import type { Color, Point, Mobject as RawMobject } from "aula-engine";
+import { register, type Color, type Point, type Mobject as RawMobject } from "aula-engine";
 import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./generated/colors-palette.ts";
 import { Brace, type LabelConstructor } from "./braces.ts";
 import {
   Arrow,
   ArrowTipMobject,
-  Circle,
   DashedLine,
   Dot,
   Line,
@@ -58,7 +57,7 @@ import {
   Triangle,
   type TipShape,
 } from "./geometry.ts";
-import { type ParsableManimColor, invertColor, interpolateColor } from "./colors.ts";
+import { ManimColor, type ParsableManimColor } from "./colors.ts";
 import { interpolate } from "./utils.ts";
 
 import { VDict, type VDictMobject } from "./mobjects.ts";
@@ -191,8 +190,7 @@ function placesOf(step: number): number {
 
 /** NumPy's `arange(start, stop, step)`. */
 function arange(start: number, stop: number, step: number): number[] {
-  const n = step > 0 ? Math.ceil((stop - start) / step) : step < 0 ? Math.ceil((start - stop) / -step) : 0;
-  return Array.from({ length: Math.max(0, n) }, (_, i) => start + i * step);
+  return Array.from(engine().arange(start, stop, step));
 }
 
 /** The settings that a NumberLine keeps for its methods. */
@@ -264,11 +262,8 @@ export class NumberLineMobject extends LineMobject {
   /** The number at `point`, projected on the line (Manim `point_to_number`). */
   pointToNumber(point: Point): number {
     const [min, max] = this.#s.xRange;
-    const start = this.getStart();
-    const v = sub(this.getEnd(), start);
-    const d = sub(point, start);
-    const proportion = (d[0] * v[0] + d[1] * v[1]) / (v[0] * v[0] + v[1] * v[1]);
-    return this.#s.scaling.function(min + proportion * (max - min));
+    const value = engine().numberLinePointToNumber(this.getStart(), this.getEnd(), point, min, max);
+    return this.#s.scaling.function(value);
   }
   p2n(point: Point): number {
     return this.pointToNumber(point);
@@ -761,10 +756,8 @@ export abstract class CoordinateSystem extends Mobject {
     const color = colorValue ?? ink();
     const strokeWidth = strokeWidthValue ?? 2;
     const axis = this.getAxis(index);
-    const start = axis.getStart();
-    const v = sub(axis.getEnd(), start);
-    const t = ((point[0] - start[0]) * v[0] + (point[1] - start[1]) * v[1]) / (v[0] * v[0] + v[1] * v[1]);
-    return lineFunc(add(start, mul(v, t)), point, { ...lineConfig, color, strokeWidth });
+    const start = engine().axisToPoint(axis.getStart(), axis.getEnd(), point);
+    return lineFunc(start, point, { ...lineConfig, color, strokeWidth });
   }
   /** A line from the x axis up or down to `point` (Manim `get_vertical_line`). */
   getVerticalLine(point: Point, opts: Parameters<CoordinateSystem["getLineFromAxisToPoint"]>[2] = {}): Mobject {
@@ -821,27 +814,17 @@ export abstract class CoordinateSystem extends Mobject {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- without pairs, each item is a colour
     const colors = pivoted?.map((p) => p[0]) ?? (colorscale as readonly ParsableManimColor[]);
     const range = axis === 0 ? this.xRange : this.yRange;
-    const pivots =
-      pivoted?.map((p) => p[1]) ??
-      colors.map((_, i) => range[0] + ((range[1] - range[0]) * i) / Math.max(1, colors.length - 1));
-    const colorAt = (v: number): Color => {
-      const first = pivots[0] ?? 0;
-      if (v <= first) return interpolateColor(colors[0] ?? WHITE, colors[0] ?? WHITE, 0);
-      const i = pivots.findIndex((p) => p > v);
-      if (i < 0) return interpolateColor(colors.at(-1) ?? WHITE, colors.at(-1) ?? WHITE, 0);
-      const [p0, p1] = [pivots[i - 1] ?? first, pivots[i] ?? first];
-      return interpolateColor(colors[i - 1] ?? WHITE, colors[i] ?? WHITE, Math.min((v - p0) / (p1 - p0), 1));
-    };
     const xs = [...arange(t[0], t[1], t[2]), t[1]];
-    const points = graph.getPoints();
-    const width = graph.getStrokeWidth();
-    for (let i = 0; i + 3 < points.length; i += 4) {
-      const x = xs[i / 4] ?? t[1];
-      const value = axis === 0 ? x : graph.underlyingFunction(x);
-      const piece = polyline(ORIGIN, ORIGIN).setPoints(points.slice(i, i + 4));
-      graph.add(piece.setStroke(colorAt(value), { width }));
-    }
-    graph.setStroke({ opacity: 0 }).submobjects.forEach((p) => p.setStroke({ opacity: 1 }));
+    const values = xs.map((x) => (axis === 0 ? x : graph.underlyingFunction(x)));
+    const fallback = axis === 0 ? t[1] : graph.underlyingFunction(t[1]);
+    engine().colorScaleGraph(
+      raw(graph),
+      colors.map((c) => (typeof c === "string" && /^(#|0x)/i.test(c) ? c : ManimColor(c).toHex(true))),
+      pivoted == null ? undefined : Float64Array.from(pivoted, (p) => p[1]),
+      [range[0], range[1]],
+      Float64Array.from(values),
+      fallback,
+    );
   }
   /** The curve where `func(x, y)` is 0 (Manim `plot_implicit_curve`): the engine marches
    * squares on the values of `func` on a grid of about `maxQuads` cells. */
@@ -852,15 +835,10 @@ export abstract class CoordinateSystem extends Mobject {
     const { minDepth: minDepthValue = 5, maxQuads: maxQuadsValue = 1500, ...style } = opts;
     const minDepth = minDepthValue ?? 5;
     const maxQuads = maxQuadsValue ?? 1500;
-    const side = Math.max(2 ** Math.max(1, minDepth), Math.round(Math.sqrt(maxQuads)));
     const [x0, x1] = this.xRange;
     const [y0, y1] = this.yRange;
-    const values = new Float64Array((side + 1) * (side + 1));
-    for (let i = 0; i <= side; i++) {
-      for (let j = 0; j <= side; j++) {
-        values[i * (side + 1) + j] = func(x0 + ((x1 - x0) * i) / side, y0 + ((y1 - y0) * j) / side);
-      }
-    }
+    const [side, points] = engine().implicitGrid(minDepth, maxQuads, [x0, x1], [y0, y1]);
+    const values = Float64Array.from(points, ([x, y]) => func(x, y));
     const parts = engine()
       .implicitCurves(values, side, [x0, x1], [y0, y1])
       .map((path) => {
@@ -899,19 +877,9 @@ export abstract class CoordinateSystem extends Mobject {
   /** The point of `graph` at `x` (Manim `input_to_graph_point`). */
   inputToGraphPoint(x: number, graph: Mobject): Point {
     if (graph instanceof PlotMobject) return graph.function(x);
-    let [lo, hi] = [0, 1];
-    const xAt = (a: number): number => this.pointToCoords(graph.pointFromProportion(a))[0];
-    const increasing = xAt(1) >= xAt(0);
-    for (let i = 0; i < 60; i++) {
-      const mid = (lo + hi) / 2;
-      if (xAt(mid) < x === increasing) lo = mid;
-      else hi = mid;
-    }
-    const p = graph.pointFromProportion((lo + hi) / 2);
-    if (Math.abs(this.pointToCoords(p)[0] - x) > 1e-3) {
-      wrong("inputToGraphPoint", `x=${String(x)} is not in the range of the graph`);
-    }
-    return p;
+    const alphaX = register(([alpha]: Point): Point => [this.pointToCoords(graph.pointFromProportion(alpha))[0], 0]);
+    const pointX = register((p: Point): Point => [this.pointToCoords(p)[0], 0]);
+    return engine().inputToGraphPoint(x, raw(graph), alphaX, pointX);
   }
   /** `[x, f(x)]` (Manim `input_to_graph_coords`). */
   inputToGraphCoords(x: number, graph: PlotMobject): [number, number] {
@@ -1011,25 +979,29 @@ export abstract class CoordinateSystem extends Mobject {
       (boundedGraph == null
         ? [graph.tMin, graph.tMax]
         : [Math.max(graph.tMin, boundedGraph.tMin), Math.min(graph.tMax, boundedGraph.tMax)]);
-    const xs = arange(range[0], range[1], dx);
-    const colors = engine().colorGradient(typeof color === "string" ? [color] : [...color], xs.length);
-    const offset = { left: 0, right: dx, center: dx / 2 }[inputSampleType];
-    const rects = xs.map((x, i) => {
-      const graphPoint = this.inputToGraphPoint(x + offset, graph);
-      const y = boundedGraph == null ? originShift(this.yRange) : boundedGraph.underlyingFunction(x);
-      const corners = [this.c2p(x, y), this.c2p(x + widthScaleFactor * dx, y), graphPoint];
-      const [left, right] = [Math.min(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[0]))];
-      const [bottom, top] = [Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[1]))];
-      const rect = Rectangle({ width: Math.max(right - left, 1e-9), height: Math.max(top - bottom, 1e-9) }).moveTo([
-        (left + right) / 2,
-        (bottom + top) / 2,
-      ]);
-      let c = colors[i] ?? BLUE;
-      if (this.p2c(graphPoint)[1] < y && showSignedArea) c = invertColor(c);
-      rect.setFill(c, { opacity: fillOpacity }).setStroke(blend ? c : strokeColor, { width: strokeWidth });
-      return rect;
-    });
-    return VGroup(rects);
+    const { lefts, samples, rights } = engine().riemannSamplePositions(
+      [range[0], range[1]],
+      dx,
+      inputSampleType,
+      widthScaleFactor,
+    );
+    const leftEdges = Array.from(lefts);
+    const graphPoints = Array.from(samples, (x) => this.inputToGraphPoint(x, graph));
+    const rightEdges = Array.from(rights);
+    const ys =
+      boundedGraph == null
+        ? leftEdges.map(() => originShift(this.yRange))
+        : leftEdges.map((x) => boundedGraph.underlyingFunction(x));
+    const baseLefts = leftEdges.map((x, i) => this.c2p(x, ys[i] ?? 0));
+    const baseRights = rightEdges.map((x, i) => this.c2p(x, ys[i] ?? 0));
+    const rects = graphPoints.map((graphPoint, i) => ({
+      left: baseLefts[i] ?? ORIGIN,
+      right: baseRights[i] ?? ORIGIN,
+      graph: graphPoint,
+      invert: showSignedArea && this.p2c(graphPoint)[1] < (ys[i] ?? 0),
+    }));
+    const palette = typeof color === "string" ? [color] : [...color];
+    return wrap(engine().riemannRectangles(rects, palette, strokeColor, strokeWidth, fillOpacity, blend));
   }
   /** The area between `graph` and the x axis, or `boundedGraph` (Manim `get_area`). A list of
    * colours fills with the first. */
@@ -1102,14 +1074,13 @@ export abstract class CoordinateSystem extends Mobject {
     const yIntercept = yInterceptValue ?? 0;
     const samples = samplesValue ?? 50;
     const f = graph.underlyingFunction;
-    const antiderivative = (x: number): number => {
-      let sum = 0;
-      for (let i = 1; i < samples; i++) {
-        const [a, b] = [(x * (i - 1)) / (samples - 1), (x * i) / (samples - 1)];
-        sum += ((f(a) + f(b)) / 2) * (b - a);
-      }
-      return sum + yIntercept;
-    };
+    const antiderivative = (x: number): number =>
+      engine().plotAntiderivative(
+        x,
+        yIntercept,
+        samples,
+        register(([t]: Point): Point => [f(t), 0]),
+      );
     return this.plot(antiderivative, rest);
   }
   /** The lines of a secant from `x` to `x + dx` (Manim `get_secant_slope_group`): `dxLine`,
@@ -1129,7 +1100,7 @@ export abstract class CoordinateSystem extends Mobject {
     } = {},
   ): Mobject {
     const {
-      dx: dxValue = (this.xRange[1] - this.xRange[0]) / 10,
+      dx: dxValue,
       dxLineColor: dxLineColorValue = PURE_YELLOW,
       dyLineColor: dyLineColorValue = graph.getStrokeColor(),
       dxLabel,
@@ -1146,32 +1117,18 @@ export abstract class CoordinateSystem extends Mobject {
     const secantLineLength = secantLineLengthValue ?? 10;
     const p1 = this.inputToGraphPoint(x, graph);
     const p2 = this.inputToGraphPoint(x + dx, graph);
-    const corner: Point = [p2[0], p1[1]];
-    const dxLine = Line(p1, corner, { color: dxLineColor });
-    const dfLine = Line(corner, p2, { color: dyLineColor });
-    const group = VGroup(dxLine, dfLine);
-    const labels: Mobject[] = [];
     const dxMob = dxLabel == null ? undefined : createLabelTex(this.getXAxis(), dxLabel);
     const dyMob = dyLabel == null ? undefined : createLabelTex(this.getXAxis(), dyLabel);
-    for (const l of [dxMob, dyMob]) if (l != null) labels.push(l);
-    if (labels.length > 0) {
-      const all = VGroup(labels);
-      if (all.width > 0.8 * dxLine.width) all.width = 0.8 * dxLine.width;
-      if (all.height > 0.8 * dfLine.height) all.height = 0.8 * dfLine.height;
-    }
-    if (dxMob != null) {
-      dxMob.nextTo(dxLine, mul(DOWN, Math.sign(dx)), { buff: dxMob.height / 2 }).setColor(dxLineColor);
-      group.add(dxMob);
-    }
-    if (dyMob != null) {
-      dyMob.nextTo(dfLine, mul(RIGHT, Math.sign(dx)), { buff: dyMob.height / 2 }).setColor(dyLineColor);
-      group.add(dyMob);
-    }
-    if (includeSecantLine) {
-      const secant = Line(p1, p2, { color: secantLineColor });
-      group.add(secant.scale(secantLineLength / secant.getLength()));
-    }
-    return group;
+    return wrap(
+      engine().secantSlopeGroup(
+        p1,
+        p2,
+        dx,
+        dxMob == null ? undefined : raw(dxMob),
+        dyMob == null ? undefined : raw(dyMob),
+        { dxLineColor, dyLineColor, includeSecantLine, secantLineColor, secantLineLength },
+      ),
+    );
   }
   /** `numLines` vertical lines from the x axis to `graph` (Manim `get_vertical_lines_to_graph`). */
   getVerticalLinesToGraph(
@@ -1184,11 +1141,8 @@ export abstract class CoordinateSystem extends Mobject {
     const { xRange: xRangeValue = this.xRange, numLines: numLinesValue = 20, ...rest } = opts;
     const xRange = xRangeValue ?? this.xRange;
     const numLines = numLinesValue ?? 20;
-    const xs = Array.from(
-      { length: numLines },
-      (_, i) => xRange[0] + ((xRange[1] - xRange[0]) * i) / Math.max(1, numLines - 1),
-    );
-    return VGroup(xs.map((x) => this.getVerticalLine(this.i2gp(x, graph), rest)));
+    const xs = engine().evenlySpaced(xRange[0], xRange[1], numLines);
+    return VGroup(Array.from(xs, (x) => this.getVerticalLine(this.i2gp(x, graph), rest)));
   }
   /** A triangle under `xVal` on the x axis, a label and a vertical line to `graph` (Manim
    * `get_T_label`). */
@@ -1397,6 +1351,15 @@ function lineStyle(mob: Mobject, s: LineStyle): void {
   });
 }
 
+/** The stroke options of a line style as the engine's record. */
+function lineStyleRecord(s: LineStyle) {
+  return {
+    ...(s.strokeColor == null ? {} : { strokeColor: s.strokeColor }),
+    ...(s.strokeWidth == null ? {} : { strokeWidth: s.strokeWidth }),
+    ...(s.strokeOpacity == null ? {} : { strokeOpacity: s.strokeOpacity }),
+  };
+}
+
 /** Manim's faded style: the numbers of the style halved. */
 function halved(s: LineStyle): LineStyle {
   return {
@@ -1469,24 +1432,14 @@ function parallelLines(
   ratio: number,
 ): [Mobject[], Mobject[]] {
   const line = Line(along.getStart(), along.getEnd());
-  const r = ratio === 0 ? 1 : ratio;
-  const step = freq / r;
   const unit = mul(across.getUnitVector(), across.getUnitSize());
-  let [xMin, xMax] = across.xRange;
-  if (across.xRange[0] > 0 && xMin < 0) [xMin, xMax] = [0, Math.abs(xMin) + Math.abs(xMax)];
+  const shifts = engine().parallelLineShifts([across.xRange[0], across.xRange[1]], freq, ratio, unit);
   const bright: Mobject[] = [];
   const faded: Mobject[] = [];
-  const ranges = [
-    [0],
-    arange(step, Math.min(xMax - xMin, xMax), step),
-    arange(-step, Math.max(xMin - xMax, xMin), -step),
-  ];
-  for (const inputs of ranges) {
-    inputs.forEach((x, k) => {
-      const l = line.copy().shift(mul(unit, x));
-      if ((k + 1) % r === 0) bright.push(l);
-      else faded.push(l);
-    });
+  for (const [shift, isBright] of shifts) {
+    const l = line.copy().shift(shift);
+    if (isBright) bright.push(l);
+    else faded.push(l);
   }
   return [bright, faded];
 }
@@ -1660,14 +1613,7 @@ export interface PolarPlaneOptions extends Omit<AxesOptions, "xRange" | "yRange"
 
 /** The fraction nearest to `x` with a denominator up to `max` (Python's `limit_denominator`). */
 function fraction(x: number, max: number): [number, number] {
-  let best: [number, number] = [Math.round(x), 1];
-  for (let d = 1; d <= max; d++) {
-    const n = Math.round(x * d);
-    if (Math.abs(n / d - x) < Math.abs(best[0] / best[1] - x) - 1e-12) best = [n, d];
-  }
-  const g = (a: number, b: number): number => (b === 0 ? Math.abs(a) : g(b, a % b));
-  const k = g(best[0], best[1]) || 1;
-  return [best[0] / k, best[1] / k];
+  return engine().fraction(x, max);
 }
 
 /** Circles and rays on axes: Manim's `PolarPlane`. */
@@ -1740,23 +1686,27 @@ export class PolarPlaneMobject extends AxesMobject {
       this.getXAxis()
         .getTickRange()
         .filter((r) => r >= 0);
-    const turns = aValues ?? arange(0, 1, 1 / (this.#p.azimuthStep ?? 1));
     const rMobs = this.getXAxis().addNumbers(radii).numbers;
-    const d = this.#p.azimuthDirection === "CW" ? -1 : 1;
-    const r = this.getRight()[0];
+    const units = this.#p.azimuthUnits;
+    const valueScale = units === "degrees" ? 360 : units === "gradians" ? 400 : 1;
+    const specs = engine().polarLabelSpecs(
+      aValues == null ? undefined : Float64Array.from(aValues),
+      this.#p.azimuthStep ?? 1,
+      this.#p.azimuthDirection === "CW",
+      this.#p.azimuthOffset ?? 0,
+      this.getRight()[0],
+      valueScale,
+    );
     const fs = this.#p.azimuthLabelFontSize;
-    const labels = turns.map((i) => {
-      const angle = d * i * TAU + (this.#p.azimuthOffset ?? 0);
-      const point: Point = [r * Math.cos(angle), r * Math.sin(angle)];
-      const units = this.#p.azimuthUnits;
+    const labels = specs.map(({ turn, point, value }) => {
       const text =
         units === "PI radians" || units === "TAU radians"
-          ? this.getRadianLabel(i, { fontSize: fs })
+          ? this.getRadianLabel(turn, { fontSize: fs })
           : units === "degrees"
-            ? MathTex(`${String(Number((360 * i).toPrecision(6)))}^{\\circ}`, { fontSize: fs })
+            ? MathTex(`${String(Number(value.toPrecision(6)))}^{\\circ}`, { fontSize: fs })
             : units === "gradians"
-              ? MathTex(`${String(Number((400 * i).toPrecision(6)))}^{g}`, { fontSize: fs })
-              : MathTex(String(Number(i.toPrecision(6))), { fontSize: fs });
+              ? MathTex(`${String(Number(value.toPrecision(6)))}^{g}`, { fontSize: fs })
+              : MathTex(String(Number(value.toPrecision(6))), { fontSize: fs });
       return text.nextTo(point, point, { alignedEdge: point, buff: this.#p.azimuthLabelBuff });
     });
     const all = VGroup(rMobs, VGroup(labels));
@@ -1838,31 +1788,19 @@ export function PolarPlane(opts: PolarPlaneOptions = {}): PolarPlaneMobject {
   };
   const axes = axesOf(o, [size, size]);
   const [x] = axes;
-  const r = fadedLineRatio === 0 ? 1 : fadedLineRatio;
-  const rstep = x.xRange[2] / r;
-  const astep = TAU / azimuthStep / r;
-  const unit = x.getUnitSize();
-  const bright: Mobject[] = [];
-  const faded: Mobject[] = [];
-  arange(0, x.xRange[1] + rstep, rstep).forEach((radius, k) => {
-    (k % r === 0 ? bright : faded).push(Circle({ radius: Math.max(radius * unit, 1e-6) }));
-  });
-  const center = ORIGIN;
-  const ray = Line(center, x.getEnd());
-  const rays: [Mobject[], Mobject[]] = [[], []];
-  arange(0, TAU, astep).forEach((a, k) => {
-    rays[k % r === 0 ? 0 : 1].push(ray.copy().rotate(a + azimuthOffset, { aboutPoint: center }));
-  });
   const bg: LineStyle = { strokeColor: BLUE_D, strokeWidth: 2, strokeOpacity: 1, ...backgroundLineStyle };
-  const handle = withLines(
-    axes,
-    [
-      [...rays[0], ...bright],
-      [...rays[1], ...faded],
-    ],
-    bg,
-    fadedLineStyle,
-  );
+  const faded = fadedLineStyle ?? halved(bg);
+  const handle = engine().polarPlane(raw(axes[0]), raw(axes[1]), {
+    radiusMax: maxRadius,
+    radiusStep,
+    azimuthStep,
+    azimuthOffset,
+    fadedLineRatio,
+    unitSize: x.getUnitSize(),
+    xAxisEnd: x.getEnd(),
+    backgroundLineStyle: lineStyleRecord(bg),
+    fadedLineStyle: lineStyleRecord(faded),
+  });
   const settings: PolarSettings = {
     azimuthStep,
     azimuthUnits,
@@ -1989,28 +1927,23 @@ export function BarChart(values: readonly number[], opts: BarChartOptions = {}):
   const barWidth = barWidthValue ?? 0.6;
   const barFillOpacity = barFillOpacityValue ?? 0.7;
   const barStrokeWidth = barStrokeWidthValue ?? 3;
-  if (values.length === 0) wrong("BarChart", "values is empty");
-  const yLength = axesOptions.yLength ?? FRAME_HEIGHT - 4;
-  const max = Math.max(...values);
-  const step = Math.round((max / yLength) * 100) / 100 || 1;
-  const yRange: Range =
-    axesOptions.yRange == null
-      ? [Math.min(0, ...values), Math.max(0, max), step]
-      : axesOptions.yRange.length === 2
-        ? [axesOptions.yRange[0], axesOptions.yRange[1], step]
-        : axesOptions.yRange;
-  const xLength = axesOptions.xLength ?? Math.min(values.length, FRAME_WIDTH - 2);
+  const layout = engine().barChartLayout(
+    Float64Array.from(values),
+    axesOptions.yLength == null ? undefined : axesOptions.yLength,
+    axesOptions.yRange == null ? undefined : Float64Array.from(axesOptions.yRange),
+    axesOptions.xLength == null ? undefined : axesOptions.xLength,
+  );
   const o: AxesOptions = {
     ...axesOptions,
-    xRange: [0, values.length, 1],
-    yRange,
-    xLength,
-    yLength,
+    xRange: layout.xRange,
+    yRange: layout.yRange,
+    xLength: layout.xLength,
+    yLength: layout.yLength,
     tips: axesOptions.tips ?? false,
     xAxisConfig: { fontSize: 24, labelConstructor: (t) => Tex(t), ...axesOptions.xAxisConfig },
     yAxisConfig: { includeNumbers: true, ...axesOptions.yAxisConfig },
   };
-  const axes = axesOf(o, [xLength, yLength]);
+  const axes = axesOf(o, [layout.xLength, layout.yLength]);
   const chart = centred(new BarChartMobject(engine().vGroup(axes.map(raw)), axes, o));
   chart.values = [...values];
   chart.barColors = barColors;
