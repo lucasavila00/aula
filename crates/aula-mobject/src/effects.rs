@@ -4,24 +4,15 @@
 
 use std::f64::consts::TAU;
 
-use crate::anim::{Anim, Animation, Stage, create, fade_in, fade_out, succession, uncreate};
+use crate::anim::{
+    Anim, Animation, Stage, create, fade_in, fade_out, sub_alpha, succession, uncreate,
+};
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
 use crate::rate::{Named, Rate, ease_in_out_cubic, smooth};
 use crate::shapes::{circle, line, surrounding_rectangle};
-
-fn sub_alpha(
-    alpha: f64,
-    index: usize,
-    count: usize,
-    lag_ratio: f64,
-    rate: &dyn Fn(f64) -> f64,
-) -> f64 {
-    let full = (count.saturating_sub(1)) as f64 * lag_ratio + 1.0;
-    rate((alpha * full - index as f64 * lag_ratio).clamp(0.0, 1.0))
-}
 
 /// Manim `DrawBorderThenFill` and `Write`: each member's outline is drawn in its colour
 /// during the first half, then its fill fades in and the outline settles to its own
