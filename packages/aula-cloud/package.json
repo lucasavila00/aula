@@ -1,0 +1,41 @@
+{
+  "name": "@beff/aula-cloud",
+  "version": "0.34.0",
+  "type": "module",
+  "description": "A Cloudflare Worker that plays the video bundles of aula: `aula-cloud init` writes a Wrangler project with every released player of aula.",
+  "license": "MIT",
+  "keywords": [
+    "manim",
+    "video",
+    "narration",
+    "explainer",
+    "cloudflare",
+    "wrangler"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/aula-cloud"
+  },
+  "bin": {
+    "aula-cloud": "src/cli.ts"
+  },
+  "files": [
+    "dist",
+    "players.json",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/build.ts",
+    "prepack": "node ../dev-scripts/prepack.ts",
+    "postpack": "node ../dev-scripts/postpack.ts",
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  }
+}

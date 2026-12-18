@@ -9,11 +9,11 @@ use crate::bindings::exports::aula::engine::site::{
     AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleBytes, BundleFile, BundleRead,
     BundledVoices as WitBundledVoices, CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile,
     LanguageFiles, LanguageInfo, ManifestFile, ModuleKind as WitModuleKind, MusicInstrument,
-    MusicTrack, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, Provider, SeriesPaths,
-    SiteContent, SiteFile, SiteFilesOptions, SiteListedVideo as WitSiteListedVideo,
-    SiteListing as WitSiteListing, SiteOptions, SiteRemoval as WitSiteRemoval,
-    SiteRoot as WitSiteRoot, SiteSeries as WitSiteSeries, SiteVideo, VideoPaths, ViewName, Voice,
-    VoicePins,
+    MusicTrack, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, PlayerPageData,
+    PlayerPageOptions, Provider, SeriesPaths, SiteContent, SiteFile, SiteFilesOptions,
+    SiteListedVideo as WitSiteListedVideo, SiteListing as WitSiteListing, SiteOptions,
+    SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSeries as WitSiteSeries, SiteVideo,
+    VideoPaths, ViewName, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -307,13 +307,15 @@ impl Guest for Component {
     fn site_files(
         videos: Vec<PageVideo>,
         page: String,
+        player: String,
         page_files: Vec<String>,
         options: SiteFilesOptions,
     ) -> Result<Vec<SiteFile>, Diagnostic> {
         let videos: Vec<aula_site::PageVideo> =
             videos.into_iter().map(page_video).collect::<Result<_, _>>()?;
-        let files = aula_site::site_files(&videos, &page, &page_files, &files_options(options))
-            .map_err(|error| crate::convert::diagnostic(&error))?;
+        let files =
+            aula_site::site_files(&videos, &page, &player, &page_files, &files_options(options))
+                .map_err(|error| crate::convert::diagnostic(&error))?;
         Ok(files
             .into_iter()
             .map(|file| SiteFile {
@@ -322,6 +324,34 @@ impl Guest for Component {
                 content: content(file.content),
             })
             .collect())
+    }
+
+    fn player_page(
+        player: String,
+        template: String,
+        options: PlayerPageOptions,
+    ) -> Result<String, Diagnostic> {
+        let PlayerPageData { list, weights_url, weights, language, voices } = options.data;
+        let page = aula_site::PlayerPage {
+            title: options.title,
+            video: options.video,
+            base: options.base,
+            head: options.head,
+            splash: options.splash,
+            data: aula_site::PageData {
+                list,
+                weights_url,
+                weights: pinned(weights),
+                language: language.into(),
+                voices,
+            },
+        };
+        aula_site::player_page(&player, &template, &page)
+            .map_err(|error| crate::convert::diagnostic(&error))
+    }
+
+    fn player_manifest(aula: String) -> String {
+        aula_site::player_manifest(&aula)
     }
 
     fn bundle_manifest(head: String, files: Vec<BundleBytes>) -> String {

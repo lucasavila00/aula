@@ -146,6 +146,8 @@ importers:
         specifier: workspace:*
         version: link:../aula-voice
 
+  packages/aula-cloud: {}
+
   packages/aula-engine:
     dependencies:
       '@beff/diy':
@@ -273,6 +275,7 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
+    publishDirectory: dist
 
   packages/aula-project:
     dependencies:

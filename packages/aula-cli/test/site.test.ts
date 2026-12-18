@@ -1386,7 +1386,8 @@ test("each file of the built page, and each kind of media file, has a content ty
   };
   const media = [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"];
   const index = await fs.readFile(path.join(page, "index.html"), "utf8");
-  const listed = getEngine(tested).site.siteFiles([video], index, files, {
+  const player = await fs.readFile(path.join(page, "aula-player.json"), "utf8");
+  const listed = getEngine(tested).site.siteFiles([video], index, player, files, {
     language: "en",
     splash: [...Object.entries(uiStrings("en").splash), ["isolationError", uiStrings("en").app.isolationError]].flatMap(
       ([key, text]) => (typeof key === "string" && typeof text === "string" ? [[key, text] as [string, string]] : []),

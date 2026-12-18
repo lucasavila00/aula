@@ -1,15 +1,34 @@
 {
-  "name": "aula-player",
-  "private": true,
-  "description": "The web app of aula and its one build, for `aula site` and `aula web`: the player, the page, Web Audio, the worker pool of the page and its task kinds. The page reads the site list (`site-<build id>.json`) and the bundle folder of each video from the site root, and aula-voice in the browser is its narrator. Vite builds it into packages/aula-cli/web/site/.",
+  "name": "@beff/aula-player",
+  "version": "0.34.0",
+  "description": "The web player of aula: the page that plays the video bundles of `aula site`, as a template with no video in it. A host fills its index.html with a list of videos and serves the files.",
+  "license": "MIT AND GPL-3.0-or-later",
+  "keywords": [
+    "manim",
+    "video",
+    "animation",
+    "narration",
+    "explainer",
+    "text-to-speech",
+    "player"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/aula-player"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
   "scripts": {
-    "prepare": "beff -p beff.json && vite build",
+    "prepare": "beff -p beff.json && vite build && node scripts/package.ts",
     "build:parsers": "beff -p beff.json",
-    "build": "vite build",
+    "build": "vite build && node scripts/package.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {

@@ -1,0 +1,27 @@
+// `pnpm build`, after `tsc` compiles src/ into dist/: writes the manifest of the published package
+// (package.publish.json, which `prepack` puts in place of package.json): the bin of dist/, no
+// dependency and no script.
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
+
+const json: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
+if (typeof json !== "object" || json == null) throw new Error("package.json is not an object");
+const field = (key: string): unknown => Reflect.get(json, key);
+const published = {
+  name: field("name"),
+  version: field("version"),
+  type: field("type"),
+  description: field("description"),
+  license: field("license"),
+  keywords: field("keywords"),
+  repository: field("repository"),
+  bin: { "aula-cloud": "dist/cli.js" },
+  files: field("files"),
+  engines: field("engines"),
+  publishConfig: { access: "public" },
+};
+writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");
+chmodSync(join(PACKAGE, "dist/cli.js"), 0o755);

@@ -394,7 +394,7 @@ const site = path.join(out, "site");
 await fs.rm(site, { recursive: true, force: true });
 // `aula site` runs in the root of the videos: the parent folder of the first one.
 for (const [args, cwd] of [
-  [["--filter", "aula-player", "build"], root],
+  [["--filter", "@beff/aula-player", "build"], root],
   [["aula", "site", site], path.join(root, path.dirname(folders[0] ?? "fixtures/x"))],
 ] as const) {
   const run = spawnSync("pnpm", args, { cwd, stdio: ["ignore", "ignore", "inherit"] });
