@@ -134,6 +134,7 @@ export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./
 export type { Assets, AssetsCapability, EngineFs, EngineFsCapability, FileUrl } from "./files.ts";
 export { hasTagger, TAGGER_FILES, TAGGER_HOSTS } from "./tagger-files.ts";
 export type { TaggerPinnedFiles } from "./tagger-files.ts";
+export type { Effect, InstallStep, ShownEffect } from "./generated/interfaces/aula-engine-install.js";
 export type {
   CueKey,
   CuePhonemes,

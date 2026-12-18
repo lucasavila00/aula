@@ -74,6 +74,7 @@ version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
  "aula-highlight",
+ "aula-install",
  "aula-media",
  "aula-mobject",
  "aula-scene",
@@ -93,6 +94,13 @@ version = "0.1.0"
 dependencies = [
  "syntect",
  "two-face",
+]
+
+[[package]]
+name = "aula-install"
+version = "0.1.0"
+dependencies = [
+ "aula-diagnostic",
 ]
 
 [[package]]

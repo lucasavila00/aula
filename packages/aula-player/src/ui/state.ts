@@ -452,7 +452,7 @@ export type FocusTarget =
   | `tab:${ListPanel}`
   | ItemId;
 
-export type Effect =
+export type UiEffect =
   /** Keep the state's choice of the setting (`writeSetting`). */
   | { kind: "keep"; setting: SettingName }
   /** The player plays at the state's speed. */
@@ -490,7 +490,7 @@ export type Effect =
 /** The result of an event: the new state, and the effects to do. */
 export interface Step {
   state: UiState;
-  effects: readonly Effect[];
+  effects: readonly UiEffect[];
 }
 
 /** The state before the app reads the kept settings: each setting at the video's value, which is
@@ -641,7 +641,7 @@ type Changed = "captions" | "captionColors" | "captionWords" | "speed" | "pauses
 
 /** The effect of a change of each setting of a submenu, after it is kept: the player plays at a new
  * speed, and the build makes the video again with new pauses or a new mix. */
-const AFTER: Record<Changed, readonly Effect[]> = {
+const AFTER: Record<Changed, readonly UiEffect[]> = {
   captions: [],
   captionColors: [],
   captionWords: [],
@@ -1048,7 +1048,7 @@ const choose = (state: UiState, picked: Choice<string>): Step => {
  * downloads its files (`prepare`), and the setting changes when they are here. A newer pick stops
  * the download of the one before. */
 function pick(state: UiState, picked: Choice<string>): Step {
-  const before: Effect[] = state.picking ? [{ kind: "cancel load" }] : [];
+  const before: UiEffect[] = state.picking ? [{ kind: "cancel load" }] : [];
   const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked));
   before.push({ kind: "expect", voice });
   if (voiceOf(state, voice).provider === "aula") {

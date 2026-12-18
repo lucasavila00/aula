@@ -1546,6 +1546,43 @@ interface engine {
   keep-latest: func(file: string, now: f64, latest: string) -> result<_, diagnostic>;
 }
 
+/// The plan of `aula install` (#1758): the package manager of the lockfiles, the `tsconfig.json`
+/// of a new folder and the links of the skills of `@beff/aula-method`. It reads through `files`
+/// (lstat: a link is a link) and writes nothing: the TypeScript side applies the effects. The
+/// plan comes in two parts, because the skills are read after the packages are installed.
+interface install {
+  use types.{diagnostic};
+
+  /// A command of a package manager, in `cwd`.
+  record run { command: string, args: list<string>, cwd: string }
+  /// One change to the files or to a process. `write` is `(file, text)`; `link` is `(at,
+  /// target)`, with absolute paths.
+  variant effect {
+    run(run),
+    write(tuple<string, string>),
+    remove(string),
+    link(tuple<string, string>),
+  }
+  /// An effect and the text that describes it from the folder of the install:
+  /// `link .claude/skills/x to node_modules/…/x`.
+  record shown-effect { effect: effect, text: string }
+  /// Effects to apply in order. `hint` is for the error when one of them fails.
+  record apply { effects: list<shown-effect>, hint: string }
+  /// A step that the plan cannot do before the steps above it are applied.
+  record wait { does: string, failed: diagnostic }
+  /// One step of the plan: the effects to apply, a refused link, or a step after the packages.
+  variant install-step { apply(apply), refuse(diagnostic), wait(wait) }
+
+  /// The steps that install the three aula packages at `version` in `folder`, and write
+  /// `tsconfig.json` when there is none. It reads the lockfiles from `folder` up and
+  /// `tsconfig.json` through `files` (`kind`).
+  install-packages: func(folder: string, version: string) -> list<install-step>;
+  /// The steps that link each skill of `node_modules/@beff/aula-method/skills` into
+  /// `.claude/skills` and `.agents/skills`. It reads the skills folder (`list` and `kind`) and
+  /// each link path (`kind`). Call it after `install-packages`, when the skills are installed.
+  install-skills: func(folder: string) -> list<install-step>;
+}
+
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a cue,
 /// 24,000 samples a second. One thread; the same bytes on every run and on every machine. The
 /// language of a cue is the `language` of each call.
@@ -1941,4 +1978,5 @@ world aula {
   export tts;
   export music;
   export site;
+  export install;
 }

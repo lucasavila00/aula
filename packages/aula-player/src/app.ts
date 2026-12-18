@@ -42,7 +42,7 @@ import { readSettings } from "./settings.ts";
 import { setting, tuning, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
-  type Effect,
+  type WorkspaceEffect,
   type List,
   next,
   start as startWorkspace,
@@ -158,7 +158,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   const later: Crash[] = [];
   let reported: (() => void) | null | undefined = null;
   /** Runs `effect` of an event of the workspace. */
-  const run = (effect: Effect): void => {
+  const run = (effect: WorkspaceEffect): void => {
     switch (effect.kind) {
       case "refresh":
         // After an edit, the build makes its chapters again, from the chapter that plays.

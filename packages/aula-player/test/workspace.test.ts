@@ -3,7 +3,15 @@ import { describe, expect, test } from "vitest";
 
 import type { ShownDiagnostic } from "../src/build/protocol.ts";
 import type { Crash } from "../src/crash.ts";
-import { type Effect, next, type Open, start, title, type Workspace, type WorkspaceEvent } from "../src/workspace.ts";
+import {
+  type WorkspaceEffect,
+  next,
+  type Open,
+  start,
+  title,
+  type Workspace,
+  type WorkspaceEvent,
+} from "../src/workspace.ts";
 
 const video = (name: string): Video => ({
   id: name,
@@ -52,7 +60,7 @@ const run = (state: Workspace, ...events: WorkspaceEvent[]): Workspace =>
   events.reduce((now, event) => next(now, event, EN_LABELS).state, state);
 
 /** The effects of `event` in `state`. */
-const effects = (state: Workspace, event: WorkspaceEvent): readonly Effect[] => next(state, event, EN_LABELS).effects;
+const effects = (state: Workspace, event: WorkspaceEvent): readonly WorkspaceEffect[] => next(state, event, EN_LABELS).effects;
 
 /** `state`, which must be open. */
 const open = (state: Workspace): Open => {

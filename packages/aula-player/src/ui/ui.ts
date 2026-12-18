@@ -9,7 +9,7 @@ import type { UiStrings } from "aula-site";
 import { Writes } from "../writes.ts";
 import type { UiEdge } from "./edge.ts";
 import { render, type UiDom } from "./render.ts";
-import { type Effect, reduce, setting, tuning, type UiEvent, type UiState } from "./state.ts";
+import { type UiEffect, reduce, setting, tuning, type UiEvent, type UiState } from "./state.ts";
 
 export interface Ui {
   /** The state that shows: the one copy, which the side column reads too (src/pages/side.tsx). */
@@ -27,7 +27,7 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState, strings: UiSt
   /** The download of the pick that loads: an effect `cancel load` stops it. */
   let download: AbortController | null | undefined = null;
   /** Does `effect` of the state that shows through `edge`. */
-  const run = (effect: Effect): void => {
+  const run = (effect: UiEffect): void => {
     const shown = store.state;
     switch (effect.kind) {
       case "keep":

@@ -23,7 +23,7 @@
 //   position is too short to play (no build yet, a chapter with no drawing, or a cue with no
 //   sound): shorter than `BUFFER`.
 //
-// A state that waits (`loading` and `waiting`) has the reason of its wait (`Wait`): the step that
+// A state that waits (`loading` and `waiting`) has the reason of its wait (`WaitReason`): the step that
 // the player waits for, with its progress when the player knows it. The page shows the loading
 // indicator with that reason when the wait is longer than `DELAY`.
 // - `held`: the viewer wants playback, and the browser holds the audio clock (a page in the
@@ -84,7 +84,7 @@ export interface Progress {
  * - `draw`: chapter `chapter` has no drawing (the engine draws it).
  * - `speech`: the narrator makes the speech of the cues that playback needs: `done` of `total`
  *   sentences. */
-export type Wait =
+export type WaitReason =
   | { kind: "build" }
   | { kind: "voice"; name: string; received: number; total: number }
   | { kind: "start"; name: string }
@@ -99,8 +99,8 @@ export type State =
   | { kind: "idle" }
   | { kind: "paused"; at: number; asked: Asked; sounded: boolean }
   /** `since`: the audio time when the wait started. `wait`: what it waits for now. */
-  | { kind: "loading"; at: number; asked: Asked; sounded: boolean; since: number; wait: Wait }
-  | { kind: "waiting"; at: number; asked: Asked; sounded: boolean; since: number; wait: Wait }
+  | { kind: "loading"; at: number; asked: Asked; sounded: boolean; since: number; wait: WaitReason }
+  | { kind: "waiting"; at: number; asked: Asked; sounded: boolean; since: number; wait: WaitReason }
   | { kind: "held"; at: number; asked: Asked; sounded: boolean }
   | { kind: "failed"; at: number; asked: Asked; sounded: boolean }
   /** The sound plays from video second `at`. */
@@ -131,7 +131,7 @@ export interface Facts {
   ready(from: number): number;
   /** What a wait at video second `at` waits for: the first step that blocks the sound there
    * (player.ts: `waitAt`). */
-  wait(at: number): Wait;
+  wait(at: number): WaitReason;
 }
 
 export type Event =
@@ -320,7 +320,7 @@ export interface Look {
   /** True when the page shows the loading indicator: a wait longer than `DELAY`. */
   loading: boolean;
   /** What the player waits for while `waiting`; else null. The indicator names it. */
-  wait: Wait | null | undefined;
+  wait: WaitReason | null | undefined;
   /** True while playback waits on a build that failed (the state `failed`): the indicator shows
    * the error in place of a wait. */
   failed: boolean;

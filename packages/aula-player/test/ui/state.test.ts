@@ -6,7 +6,7 @@ import {
   AWAKE_MS,
   banner,
   controlsShown,
-  type Effect,
+  type UiEffect,
   type ItemId,
   items,
   pageColors,
@@ -23,12 +23,12 @@ import {
 } from "../../src/ui/state.ts";
 import { CATALOG, pageVoices, started as start } from "../fixtures/catalog.ts";
 
-const KEEP: Effect[] = [{ kind: "keep", setting: "captions" }];
-const KEEP_NARRATOR: Effect = { kind: "keep", setting: "narrator" };
+const KEEP: UiEffect[] = [{ kind: "keep", setting: "captions" }];
+const KEEP_NARRATOR: UiEffect = { kind: "keep", setting: "narrator" };
 
 /** The state after each of `events`, from `state`, and the effects of each event. */
-const after = (state: UiState, ...events: UiEvent[]): { state: UiState; effects: Effect[][] } => {
-  const effects: Effect[][] = [];
+const after = (state: UiState, ...events: UiEvent[]): { state: UiState; effects: UiEffect[][] } => {
+  const effects: UiEffect[][] = [];
   for (const event of events) {
     const next = reduce(state, event);
     state = next.state;
@@ -38,7 +38,7 @@ const after = (state: UiState, ...events: UiEvent[]): { state: UiState; effects:
 };
 
 /** The focus effect on `target`. */
-const focus = (target: ItemId | "settings"): Effect[] => [{ kind: "focus", target }];
+const focus = (target: ItemId | "settings"): UiEffect[] => [{ kind: "focus", target }];
 
 /** A key of the open menu, with the focus on `at`. */
 const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | null | undefined): UiEvent => ({
@@ -604,7 +604,7 @@ class Clock {
   /** The end of the timer that runs, or null. */
   private end: number | null | undefined = null;
   /** The effects of each event, other than the timer. */
-  readonly effects: Effect[] = [];
+  readonly effects: UiEffect[] = [];
 
   constructor(state: UiState) {
     this.state = state;
@@ -741,7 +741,7 @@ const tabKey = (at: ListPanel, pressed: TabKey, state: UiState): Step =>
   reduce(state, { type: "tab key", key: pressed, at });
 
 /** The tab that the key `pressed` on the tab `at` selects, and the effects. */
-const tabStep = (at: ListPanel, pressed: TabKey): [ListPanel, readonly Effect[]] => {
+const tabStep = (at: ListPanel, pressed: TabKey): [ListPanel, readonly UiEffect[]] => {
   const { state, effects } = tabKey(at, pressed, start("en"));
   return [state.tab, effects];
 };
