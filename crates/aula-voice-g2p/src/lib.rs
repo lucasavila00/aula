@@ -45,22 +45,6 @@ pub struct G2p {
 }
 
 impl G2p {
-    /// The G2P from its data: misaki's gold and silver dictionaries (JSON), spaCy's tokenizer
-    /// rules (`tools/export_spacy.py`), the tagger weights (`tools/export_tagger.py`) and spaCy's
-    /// symbol table.
-    pub fn from_parts(
-        gold: &str,
-        silver: &str,
-        spacy: &str,
-        tagger: &[u8],
-        symbols: &str,
-    ) -> Result<G2p, String> {
-        let lexicon = en::Lexicon::new(gold, silver)?;
-        let tokenizer = tokenizer::Tokenizer::from_json(spacy)?;
-        let tagger = tagger::Tagger::new(tagger, symbols, LABELS_EN)?;
-        Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
-    }
-
     /// The G2P from the prebuilt binary tables of [`en::Lexicon::from_bin`] and the tagger weights of the
     /// static data: each slice borrows the caller's memory for the life of the G2P.
     pub fn from_static_parts(

@@ -13,9 +13,9 @@ fn word(text: &str) -> TagInput<'_> {
 }
 
 fn tagger_inference_allocates_nothing() {
-    let tagger = Tagger::new(
+    let tagger = Tagger::from_static_symbols(
         include_bytes!("../data/tagger.bin"),
-        include_str!("../data/symbols.txt"),
+        include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
         include_str!("../data/labels_en.txt"),
     )
     .unwrap();
@@ -49,9 +49,9 @@ fn tagger_inference_allocates_nothing() {
 
 /// The same with the Brazilian Portuguese weights: 550 labels, a wider score product.
 fn pt_tagger_inference_allocates_nothing() {
-    let tagger = Tagger::new(
+    let tagger = Tagger::from_static_symbols(
         include_bytes!("../data/tagger_pt.bin"),
-        include_str!("../data/symbols.txt"),
+        include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
         include_str!("../data/labels_pt.txt"),
     )
     .unwrap();

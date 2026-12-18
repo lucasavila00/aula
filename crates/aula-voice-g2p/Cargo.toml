@@ -10,10 +10,10 @@ license.workspace = true
 [dependencies]
 aula-kernels.workspace = true
 fancy-regex = "0.16"
-serde_json.workspace = true
 
 [dev-dependencies]
 aula-bench.workspace = true
+serde_json.workspace = true
 
 [build-dependencies]
 fancy-regex = "0.16"

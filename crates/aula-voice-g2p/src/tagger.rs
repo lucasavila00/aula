@@ -108,11 +108,6 @@ impl<'a> BinSymbols<'a> {
     }
 }
 
-enum Symbols {
-    Owned(std::collections::HashMap<String, u64>),
-    Static(BinSymbols<'static>),
-}
-
 #[derive(Clone, Copy)]
 struct F32Slice {
     offset: usize,
@@ -292,7 +287,7 @@ pub struct Tagger {
     #[cfg(test)]
     out_b: F32Slice,
     scores: Product,
-    symbols: Symbols,
+    symbols: BinSymbols<'static>,
 }
 
 struct Reader {
@@ -344,7 +339,7 @@ impl Tagger {
 
     fn from_decoded(
         weights: Vec<f32>,
-        symbols: Symbols,
+        symbols: BinSymbols<'static>,
         labels: &'static str,
     ) -> Result<Tagger, String> {
         let tags = tags_of(labels)?;
@@ -380,13 +375,6 @@ impl Tagger {
         })
     }
 
-    /// The tagger from its weights (little-endian float32, `tools/export_tagger.py`), `symbols.txt`
-    /// (spaCy's symbol table, one string per line) and its labels file (one label per line).
-    pub fn new(weights: &[u8], symbols: &str, labels: &'static str) -> Result<Tagger, String> {
-        let symbols = symbols.lines().enumerate().map(|(i, s)| (s.to_string(), i as u64)).collect();
-        Self::from_decoded(decode_weights(weights)?, Symbols::Owned(symbols), labels)
-    }
-
     /// The tagger from static little-endian float32 bytes, a zero-copy prebuilt `symbols.bin`
     /// and its labels file. Weights are decoded to native floats once at load.
     pub fn from_static_symbols(
@@ -394,20 +382,12 @@ impl Tagger {
         symbols_bin: &'static [u8],
         labels: &'static str,
     ) -> Result<Tagger, String> {
-        Self::from_decoded(
-            decode_weights(weights)?,
-            Symbols::Static(BinSymbols::from_bytes(symbols_bin)?),
-            labels,
-        )
+        Self::from_decoded(decode_weights(weights)?, BinSymbols::from_bytes(symbols_bin)?, labels)
     }
 
     /// spaCy's id of a string: its symbol id, or its 64-bit MurmurHash2 (seed 1).
     pub fn string_id(&self, text: &str) -> u64 {
-        let found = match &self.symbols {
-            Symbols::Owned(map) => map.get(text).copied(),
-            Symbols::Static(bin) => bin.get(text),
-        };
-        if let Some(id) = found {
+        if let Some(id) = self.symbols.get(text) {
             return id;
         }
         murmur64a(text.as_bytes(), 1)
@@ -869,9 +849,9 @@ mod tests {
     }
 
     fn tagger() -> Tagger {
-        Tagger::new(
+        Tagger::from_static_symbols(
             include_bytes!("../data/tagger.bin"),
-            include_str!("../data/symbols.txt"),
+            include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
             include_str!("../data/labels_en.txt"),
         )
         .unwrap()
