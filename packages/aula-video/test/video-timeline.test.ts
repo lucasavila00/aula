@@ -220,13 +220,6 @@ test("a part of a chapter (<chapter>:<line>) has the items of its paragraph and 
   expect(engine.timelineText(video)).not.toContain("Pace");
 });
 
-test("durations use seconds under a minute and min s above", () => {
-  expect(engine.durationText(12.4)).toBe("12.4 s");
-  expect(engine.durationText(252)).toBe("4 min 12 s");
-  // Rounding goes to whole seconds first: never a part of 60 seconds.
-  expect(engine.durationText(119.6)).toBe("2 min 0 s");
-});
-
 test("an embed item has its clip and the name of its still", () => {
   const text: ChapterText = {
     heading: "Clip",

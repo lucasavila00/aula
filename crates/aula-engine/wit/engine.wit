@@ -430,10 +430,6 @@ interface engine {
   /// slide band, its lines broken by the line break of the captions.
   record slide-text { size: f64, lines: list<list<string>> }
   slide-layout: func(paragraphs: list<string>, face: face-style) -> result<slide-text, diagnostic>;
-  /// The SRT file of `blocks` (UTF-8, with no BOM).
-  srt-text: func(blocks: list<caption-block>) -> string;
-  /// The ISO 639-2 code of `language`, for the subtitle track of an MP4: `en` is `eng`.
-  subtitle-language: func(language: narration-language) -> string;
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
   /// `path` is the name of the file in messages, and `bytes` the file (PNG, JPEG, WebP, GIF or
@@ -1133,9 +1129,6 @@ interface engine {
   /// to the frame of the next start. The captions break their lines with the grammar of
   /// `language`, the language of the narration. A font error of the captions is an error.
   video-timeline: func(chapters: list<chapter-source>, fps: f64, language: narration-language) -> result<timed-video, diagnostic>;
-  /// The motion stills of the scene frames `from` to `to` of a chapter: one each half second, at
-  /// the first frame of that half second, with its second.
-  motion-frames: func(%from: u32, to: u32) -> list<tuple<u32, f64>>;
   /// The sample of the player's sound (at `sound-rate`, played at `speed`) where a chapter that
   /// starts at sample `start` of a video at `sample-rate` starts.
   sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;
@@ -1472,8 +1465,6 @@ interface engine {
   timeline-json: func(v: checked-video) -> string;
   /// The last line of a check: `<name>: 2 errors, 1 warnings, 0 open moves`.
   count-line: func(name: string, errors: u32, warnings: u32, open-moves: u32) -> string;
-  /// A length for a person: `12.4 s`, or `4 min 12 s` from a minute.
-  duration-text: func(seconds: f64) -> string;
   /// The line of a check of a series before video `index` (from 1) of `total` starts:
   /// `checking 2/5 <label>`.
   check-progress-line: func(index: u32, total: u32, label: string) -> string;

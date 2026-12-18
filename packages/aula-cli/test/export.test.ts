@@ -257,7 +257,7 @@ function startOf(audio: Float32Array, reference: Float32Array): number {
 const SUBTITLES = {
   codec_type: "subtitle",
   codec_name: "mov_text",
-  tags: { language: (await getG2pMemoized(await nodeEngine())).engine.subtitleLanguage("en") },
+  tags: { language: "eng" },
   disposition: { default: 1 },
 };
 
