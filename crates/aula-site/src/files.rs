@@ -64,8 +64,6 @@ pub enum BundleFile {
     Code(CodeFile),
     /// The source map of the file of the code at this path in the bundle.
     SourceMap(String),
-    /// The Markdown file of the video with this id.
-    Markdown(String),
     /// The manifest of a video bundle.
     Manifest(ManifestFile),
 }
@@ -131,8 +129,6 @@ struct SiteListedVideo {
     pub views: Vec<String>,
     /// The notice of its theme, when it has one.
     pub notice: Option<String>,
-    /// True when the site writes its Markdown file.
-    pub markdown: bool,
 }
 
 /// A series in the listing of a site.
@@ -515,20 +511,14 @@ impl Template {
 }
 
 /// The tags of the head of a video page after its title: its Open Graph tags (its title and,
-/// when it has one, its description), and a link to its Markdown file at `markdown`.
-fn video_head(title: &str, description: Option<&str>, markdown: Option<&str>) -> String {
+/// when it has one, its description).
+fn video_head(title: &str, description: Option<&str>) -> String {
     let mut head =
         format!("\n    <meta property=\"og:title\" content=\"{}\" />", escape_html(title));
     if let Some(description) = description {
         head.push_str(&format!(
             "\n    <meta property=\"og:description\" content=\"{}\" />",
             escape_html(description)
-        ));
-    }
-    if let Some(markdown) = markdown {
-        head.push_str(&format!(
-            "\n    <link rel=\"alternate\" type=\"text/markdown\" href=\"{}\" />",
-            escape_html(markdown)
         ));
     }
     head
@@ -757,7 +747,6 @@ fn site_listing(source: &SiteSource, projects: &[SiteSourceVideo]) -> SiteListin
                     chapters: project.chapters.len() as u32,
                     views: views_of(project).iter().map(|view| view.name.to_owned()).collect(),
                     notice: project.notice.clone(),
-                    markdown: project.article,
                 })
                 .collect();
             if videos.is_empty() {
@@ -792,7 +781,6 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
         video: SiteVideo {
             id: project.id.clone(),
             views: views.iter().map(|view| view.path.to_owned()).collect(),
-            markdown: project.article,
         },
         title: project.title.clone(),
         description: project.description.clone(),
@@ -809,7 +797,7 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
 /// are `page_files` (paths from its folder): each file of the page, the root page, the site list,
 /// the page of each series and of each view of each video, the bundle of each video (its
-/// manifest, its code, its media files and its Markdown file), `llms.txt` and, with
+/// manifest, its code and its media files), `llms.txt` and, with
 /// `local_assets`, the copies of the hosted files. `source` is what the root gives the site:
 /// none for a site of diagnostics. `player` is the page's `aula-player.json`. An error when the
 /// player is not of `PLAYER_FORMAT`, when the page is not a template of this version, when a
@@ -937,9 +925,7 @@ pub fn site_files(
             } else {
                 format!("{} · {label}", video.title)
             };
-            let markdown_link =
-                video_paths.markdown.as_ref().map(|markdown| format!("{root}{}", markdown.href));
-            let head = video_head(&title, video.description.as_deref(), markdown_link.as_deref());
+            let head = video_head(&title, video.description.as_deref());
             files.push(file(
                 view_page.file.as_str(),
                 SiteContent::Text(html(&title, true, Some(root), &head)?),
@@ -949,9 +935,12 @@ pub fn site_files(
             files.extend(video_bundle(video, &listing, code, options)?);
         }
     }
-    if videos.iter().any(|video| video.video.markdown) {
-        let text = markdown::llms_txt(&listing.title, &llms_sections(&listing));
-        files.push(file("llms.txt", SiteContent::Text(text)));
+    let sections = llms_sections(&listing, &paths);
+    if sections.iter().any(|section| !section.videos.is_empty()) {
+        files.push(file(
+            "llms.txt",
+            SiteContent::Text(markdown::llms_txt(&listing.title, &sections)),
+        ));
     }
     if options.local_assets {
         for (local, pinned) in paths.hosted.iter().zip(&hosted) {
@@ -1010,8 +999,8 @@ fn listed<'a>(listing: &'a SiteListing, id: &str) -> Option<&'a SiteListedVideo>
 }
 
 /// The bundle of `video` (`<id>/`): its manifest, the files of the code that it loads, linked to
-/// the page's build `build`, and their source maps, the imported files of its scenes in `media/`,
-/// and its Markdown file. The manifest lists every other file of the folder.
+/// the page's build `build`, and their source maps, and the imported files of its scenes in
+/// `media/`. The manifest lists every other file of the folder.
 fn video_bundle(
     video: &PageVideo,
     listing: &SiteListing,
@@ -1063,12 +1052,6 @@ fn video_bundle(
         files.push(file(
             format!("{folder}{MEDIA}{one}"),
             SiteContent::Copy(CopyFile { source: FileRoot::Root, file: (*one).to_owned() }),
-        ));
-    }
-    if video.video.markdown {
-        files.push(file(
-            format!("{folder}index.md"),
-            SiteContent::Bundle(BundleFile::Markdown(id.clone())),
         ));
     }
     let in_bundle: Vec<String> =
@@ -1245,9 +1228,14 @@ pub fn bundle_manifest(head: &str, files: &[(String, Vec<u8>)]) -> String {
     out
 }
 
-/// The sections of `llms.txt`: the videos with a Markdown file, under the title of each series in
-/// a library, else in one list.
-fn llms_sections(listing: &SiteListing) -> Vec<markdown::LlmsSection> {
+/// The sections of `llms.txt`: the videos with an article, each linking its article page (of
+/// `paths`), under the title of each series in a library, else in one list.
+fn llms_sections(listing: &SiteListing, paths: &SitePaths) -> Vec<markdown::LlmsSection> {
+    let article = |video: &SiteListedVideo| {
+        let at = video.views.iter().position(|view| view == "article")?;
+        let pages = &paths.videos.iter().find(|one| one.id == video.id)?.views;
+        pages.get(at).map(|page| page.href.clone())
+    };
     let series: Vec<(String, Vec<markdown::LlmsVideo>)> = listing
         .series
         .iter()
@@ -1255,11 +1243,12 @@ fn llms_sections(listing: &SiteListing) -> Vec<markdown::LlmsSection> {
             let videos = series
                 .videos
                 .iter()
-                .filter(|video| video.markdown)
-                .map(|video| markdown::LlmsVideo {
-                    id: video.id.clone(),
-                    title: video.title.clone(),
-                    notice: video.notice.clone(),
+                .filter_map(|video| {
+                    Some(markdown::LlmsVideo {
+                        href: article(video)?,
+                        title: video.title.clone(),
+                        notice: video.notice.clone(),
+                    })
                 })
                 .collect();
             (series.title.clone(), videos)
@@ -1357,10 +1346,6 @@ fn push_paths(out: &mut String, paths: &SitePaths) {
         }
         out.push_str("],\"bundle\":");
         push_string(out, &video.bundle);
-        if let Some(markdown) = &video.markdown {
-            out.push_str(",\"markdown\":");
-            push_page_path(out, markdown);
-        }
         out.push('}');
     }
     out.push_str("],\"hosted\":[");
@@ -1812,7 +1797,6 @@ mod tests {
                     SiteContent::Bundle(BundleFile::SourceMap(path)) => {
                         format!("source map {path}")
                     }
-                    SiteContent::Bundle(BundleFile::Markdown(id)) => format!("markdown {id}"),
                     SiteContent::Bundle(BundleFile::Manifest(manifest)) => {
                         format!("manifest {}", manifest.files.join(" "))
                     }
@@ -1865,7 +1849,7 @@ mod tests {
                 "site-0a1b2c3d.json | application/json | text\n",
                 "start-here/index.html | text/html; charset=utf-8 | text\n",
                 "start-here/article/index.html | text/html; charset=utf-8 | text\n",
-                "start-here/aula-bundle.json | application/json | manifest code/aula-provide-beff-aula.js code/index-1.js code/index-1.js.map code/chunk-2.js code/chunk-2.js.map code/a/one-3.js code/a/one-3.js.map media/intro/logo.svg index.md\n",
+                "start-here/aula-bundle.json | application/json | manifest code/aula-provide-beff-aula.js code/index-1.js code/index-1.js.map code/chunk-2.js code/chunk-2.js.map code/a/one-3.js code/a/one-3.js.map media/intro/logo.svg\n",
                 "start-here/code/aula-provide-beff-aula.js | text/javascript | text\n",
                 "start-here/code/index-1.js | text/javascript | code index-1.js @beff/aula=./aula-provide-beff-aula.js\n",
                 "start-here/code/index-1.js.map | application/json | source map index-1.js\n",
@@ -1874,7 +1858,6 @@ mod tests {
                 "start-here/code/a/one-3.js | text/javascript | code a/one-3.js @beff/aula=../aula-provide-beff-aula.js\n",
                 "start-here/code/a/one-3.js.map | application/json | source map a/one-3.js\n",
                 "start-here/media/intro/logo.svg | image/svg+xml | copy Root intro/logo.svg\n",
-                "start-here/index.md | text/markdown; charset=utf-8 | markdown start-here\n",
                 "next/index.html | text/html; charset=utf-8 | text\n",
                 "next/aula-bundle.json | application/json | manifest code/aula-provide-beff-aula.js code/index-1.js code/index-1.js.map code/chunk-2.js code/chunk-2.js.map code/next/one-4.js code/next/one-4.js.map\n",
                 "next/code/aula-provide-beff-aula.js | text/javascript | text\n",
@@ -1905,8 +1888,7 @@ mod tests {
                 "    <script>var e=\"This page is not \\\"isolated\\\".\";</script>\n",
                 "    <title>The start-here · Article</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here · Article\" />\n",
-                "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n",
-                "    <link rel=\"alternate\" type=\"text/markdown\" href=\"../../start-here/index.md\" />\n  </head>\n",
+                "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",
                 "  <body><p>Loading aula…</p></body>\n</html>\n",
             )
         );
@@ -1914,6 +1896,11 @@ mod tests {
         assert!(root.contains("<html lang=\"en\">\n  <head>\n    <script"), "{root}");
         assert!(root.contains("<title>Course</title>\n  </head>"), "{root}");
         assert!(text(&files, "next/index.html").contains("<title>The next</title>"));
+        // `llms.txt` links the article page of each video that has one.
+        assert_eq!(
+            text(&files, "llms.txt"),
+            "# Course\n\n- [The start-here](start-here/article/)\n"
+        );
     }
 
     #[test]

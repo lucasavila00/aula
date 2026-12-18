@@ -201,8 +201,8 @@ export interface View {
    * order (the transcript). */
   transcript(chapters: readonly Transcribed[]): void;
   /** Shows the text of each paragraph of each chapter, by chapter index (the title card first,
-   * with none): the article of the video (#1283). */
-  paragraphs(paragraphs: readonly string[][]): void;
+   * with none), and the text of the video as Markdown: the article of the video (#1283). */
+  article(paragraphs: readonly string[][], markdown: string): void;
   /** The build of the video `name` is at `state`: the page names its voice in the build tag, and
    * shows its theme and its notice. */
   watched(name: string, state: BuildState): void;
@@ -329,6 +329,8 @@ interface Video {
   speeches: (Progress | null | undefined)[];
   /** The build's `paragraphs`: the text of each paragraph of each chapter (#1283). */
   paragraphs: string[][];
+  /** The build's `markdown`: the text of the video as Markdown. */
+  markdown: string;
   /** True while the build runs (the build's `building`). */
   building: boolean;
   /** The ready parts (`readyParts`), from the timeline, the drawn chapters and the pick of a voice.
@@ -684,6 +686,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     current.speed = build.speed;
     current.speeches = build.speeches;
     current.paragraphs = build.paragraphs;
+    current.markdown = build.markdown;
     current.building = build.building;
     if (current.expected === build.voice) current.expected = null;
     const timeline = build.timeline;
@@ -709,7 +712,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       if (chapter !== current.loaded[index]?.source) take(current, index, chapter);
     }
     view.transcript(transcriptOf(current));
-    view.paragraphs(current.paragraphs);
+    view.article(current.paragraphs, current.markdown);
     refresh(current, speed);
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
@@ -745,6 +748,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
         expected: pending,
         speeches: [],
         paragraphs: [],
+        markdown: "",
         building: true,
         parts: [],
       };

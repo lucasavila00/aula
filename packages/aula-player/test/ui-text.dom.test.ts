@@ -6,7 +6,7 @@
 import { afterEach, expect, test } from "vitest";
 
 import { showCrash, showStale } from "../src/crash.ts";
-import { seriesListing, sitePathsOf, video } from "./fixtures/listing.ts";
+import { seriesListing, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import { pageData } from "../src/page-data.ts";
 import { uiStrings } from "aula-site";
@@ -62,7 +62,6 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   shown(() => {
     page.send({ type: "video", name: "intro", theme });
     page.siteTitle("Curso");
-    page.sitePaths(sitePathsOf(COURSE));
     page.videos(COURSE);
     page.pick("intro");
     page.chapters(

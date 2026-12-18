@@ -37,7 +37,7 @@ async function loaded(path: string, held: number[], text: LoadedText): Promise<T
       text.titles.map((title, at) => ({ title, start: at })),
       text.titles.length,
     );
-    page.page.paragraphs(text.paragraphs);
+    page.page.article(text.paragraphs, "");
   });
   return page;
 }

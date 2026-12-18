@@ -20,9 +20,7 @@
 // - a file of the bundle of a video (`<video>/`): a file of the code of the `WorkspaceBundle`
 //   that the video loads (split at each `import()`, ADR 16, linked by `link-bundle` of the engine
 //   to the module of each package that the player provides, a text file of the same bundle) and
-//   its source map, the Markdown file
-//   of the video (`videoMarkdown` of the engine), and the manifest `aula-bundle.json`, which the
-//   engine makes from the bytes of the other files of the bundle (`bundle-manifest`). The engine
+//   its source map, and the manifest `aula-bundle.json`, which the engine makes from the bytes of the other files of the bundle (`bundle-manifest`). The engine
 //   writes the site list (`site-<build id>.json`) and `llms.txt` as text.
 // A site with diagnostics (`aula web`) has the page and a site list that carries them.
 
@@ -47,7 +45,6 @@ import {
   type SiteFilesOptions,
   type SiteSource,
   type SiteSourceVideo,
-  videoMarkdown,
   wrongArgument,
   type AssetsCapability,
   type RunStorageCapability,
@@ -136,15 +133,6 @@ function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
     const script = project.script();
     return script._tag === "Left" ? script.left : [];
   });
-}
-
-/** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of the engine).
- * A chapter that does not read has no text: the bundle manifest hashes this file, so a broken
- * chapter in `aula web` must not stop the page from loading the bundle's code (which reports the
- * error of that chapter). */
-function markdownOf(capabilities: Capabilities<RunStorageCapability>, project: LocalVideo): string {
-  const texts = project.texts();
-  return videoMarkdown(capabilities, project.title, texts._tag === "Left" ? [] : texts.right, project.notice);
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -288,7 +276,6 @@ export async function siteFiles(
   });
   const code = new Map(bundle.files.map((file) => [file.path, file]));
   const codeOf = (file: string) => code.get(file) ?? fault(`no file ${file} in the bundle`);
-  const project = new Map(projects.map((one) => [one.id, one]));
   return filesOf(
     capabilities,
     listed.files,
@@ -301,10 +288,6 @@ export async function siteFiles(
         // Each file of the bundle, linked to the module of each provided package in its bundle.
         if (file.tag === "code") return engine.site.linkBundle(codeOf(file.val.path).code, file.val.links);
         if (file.tag === "source-map") return codeOf(file.val).map;
-        if (file.tag === "markdown") {
-          const one = project.get(file.val) ?? fault(`no video ${file.val}`);
-          return markdownOf(capabilities, one);
-        }
         return fault("no file of the bundle");
       },
     },

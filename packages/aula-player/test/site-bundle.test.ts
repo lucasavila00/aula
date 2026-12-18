@@ -165,21 +165,19 @@ test("the listing is the site's root, title, description and series, with no cod
   expect(asked).toEqual([LIST_URL]);
 });
 
-test("diagnostics: the videos and the listing are the Left, with no bundle and no paths", async () => {
+test("diagnostics: the videos and the listing are the Left, with no bundle and no hosted file", async () => {
   const left: SiteListJson = { _tag: "Left", left: [{ severity: "error", message: "bad", stack: [], related: [] }] };
   const { files } = site(left);
   expect(await files.videos()).toEqual(left);
   expect(await files.listing()).toEqual(left);
   expect((await files.file("a", "media/clips/demo.mp4"))._tag).toBe("Left");
-  await expect(files.paths()).rejects.toThrow("the site list has diagnostics: it has no paths");
   await expect(files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).rejects.toThrow(
     "the site has no hosted file voice.bin (aaa)",
   );
 });
 
-test("the paths are the list's, and a hosted file's URL is found by its SHA-256, absolute from the site root", async () => {
+test("a hosted file's URL is found by its SHA-256 in the paths of the list, absolute from the site root", async () => {
   const { files, asked } = site(RIGHT);
-  expect(await files.paths()).toEqual(PATHS);
   expect(await files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).toBe(
     "https://example.org/site/aula-assets/aaa/voice.bin",
   );

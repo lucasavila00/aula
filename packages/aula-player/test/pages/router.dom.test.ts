@@ -137,7 +137,7 @@ async function articleOn(fake: ReturnType<typeof fakePlatform>): Promise<TestPag
       LOADED.titles.map((title, index) => ({ title, start: index })),
       LOADED.titles.length,
     );
-    page.page.paragraphs(LOADED.paragraphs);
+    page.page.article(LOADED.paragraphs, "");
   });
   return page;
 }
@@ -313,7 +313,6 @@ test("each page of the app on a site (the site paths that aula site writes) show
           pagePath("intro/article/", "intro/article/index.html", "../../"),
         ],
         bundle: "intro/",
-        markdown: pagePath("intro/index.md", "intro/index.md", "../"),
       },
       { id: "rates", views: [pagePath("rates/", "rates/index.html", "../")], bundle: "rates/" },
     ],
