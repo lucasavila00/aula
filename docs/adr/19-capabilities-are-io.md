@@ -18,7 +18,7 @@ Every other value is a plain function of the bag.
 
 The `Capability<"…">` types are the list of the capabilities. A value that code builds from I/O is a function of the bag, not a capability:
 
-- the engine and its parts: `getEngineMemoized`, `getEngineModulesMemoized`, `getG2pMemoized`, `getTaggerMemoized`, `getSamplerMemoized`, `getLexiconMemoized`, `getCatalogMemoized`;
+- the parts of the engine: `getEngineModulesMemoized`, `getG2pMemoized`, `getTaggerMemoized`, `getSamplerMemoized`, `getLexiconMemoized`, `getCatalogMemoized`;
 - the pool: `getPoolMemoized` (the cores and the free memory are in `env`);
 - the build: `getBundlerMemoized`, `getSourceMapsMemoized`, `getDeclaredRootMemoized`, `getBuildClientMemoized`, `getCueBuildMemoized`;
 - the narrators and voices: `getAulaVoiceNarratorMemoized`, `getPageNarratorMemoized`, `getPhononNarratorMemoized`, `getPhononModelMemoized`, `getVoiceLoadsMemoized`;
@@ -26,7 +26,7 @@ The `Capability<"…">` types are the list of the capabilities. A value that cod
 
 Plain data (the language, the voices of a site) is a parameter.
 
-A built value is never a parameter. The one exception is the engine of sync code: code that the sync authoring API calls takes the loaded engine as a parameter, or reads it from the open run ([ADR 18](18-local-video-run.md)).
+A built value is never a parameter. The engine is the one exception to this section: only `videoRun` loads it (`getEngineMemoized`), and all other code gets it from the open run with `runEngine()` ([ADR 18](18-local-video-run.md)).
 
 ### How a value is kept
 
