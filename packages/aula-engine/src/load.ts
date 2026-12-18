@@ -65,12 +65,12 @@ export interface EngineClient {
 }
 
 /** The capabilities that load the engine: its files, and, when its bag has them, the synchronous
- * file operations of `capabilities.fs` for its `files` import (#1755). A bag with no `fs` (a
- * browser, a test that reads no file) gets the browser's `files` import, whose calls return errors. */
+ * file operations of `capabilities.fs` for its `files` import. A bag with no `fs` (a browser, a
+ * test that reads no file) gets the browser's `files` import, whose calls return errors. */
 type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
-/** Whether a capability bag has a file system: `fs` (a `FsCapability` or `EngineFsCapability`,
- * #1755) is not in every bag (a browser or a test that reads no file has none). */
+/** Whether a capability bag has a file system: `fs` (a `FsCapability` or `EngineFsCapability`) is
+ * not in every bag (a browser or a test that reads no file has none). */
 // diy-ignore-next-line -- checks the optional fs capability outside the declared union
 function hasEngineFs(capabilities: EngineCapabilities): capabilities is EngineCapabilities & {
   readonly fs?: EngineFs | null | undefined;

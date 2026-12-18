@@ -285,4 +285,5 @@ export * from "./graphing.ts";
 export * from "./graph.ts";
 export * from "./pointcloud.ts";
 export * from "./vector-field.ts";
+export type { VectorFieldRange as FieldRange } from "./vector-field.ts";
 export * from "./logo.ts";
