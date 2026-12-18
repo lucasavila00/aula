@@ -175,13 +175,13 @@ describe("buildHost", () => {
     // A speech frees one worker: one more request.
     const [first] = requests;
     if (!first) throw new Error("no request");
-    const words = first.words.map((_, i) => i * 2400);
+    const words = Uint32Array.from(first.words, (_, i) => i * 2400);
     const answer: NarratorAnswer = {
       kind: "speech",
       id: first.id,
       samples: new Float32Array(24_000),
       sampleRate: 24_000,
-      sentences: null,
+      sentences: undefined,
       words,
     };
     narrator.port2.postMessage(answer);

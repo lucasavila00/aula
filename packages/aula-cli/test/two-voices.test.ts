@@ -51,8 +51,6 @@ async function voicePhonon(): Promise<ResolvedVideo> {
 const timing = (words: readonly string[]): Timing => ({
   samples: words.join(" ").length * 6,
   sampleRate: 100,
-  words: null,
-  sentences: null,
 });
 
 type Draw =
@@ -86,7 +84,7 @@ function counting() {
     },
     predict: async (words) => {
       state.predicted += 1;
-      return { _tag: "Right" as const, right: timing(words) };
+      return { tag: "timing" as const, val: timing(words) };
     },
   };
   const narrators: Narrators = {

@@ -26,10 +26,9 @@ import {
   type SceneLayer,
   readScene,
   type ScriptCue,
-  SLOT,
   type TimedMove,
 } from "aula-engine";
-import { KIND, LAYER } from "./scene.ts";
+import { KIND, LAYER, SLOT } from "./scene.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 

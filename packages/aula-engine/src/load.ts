@@ -29,7 +29,6 @@ export interface CoreModule {
 /** The part of the WebAssembly API that the load uses: the lib of this package (es2024, Node)
  * has no WebAssembly types, and it runs in Node and in the browser. */
 declare const WebAssembly: {
-  promising?: ((f: unknown) => unknown) | null | undefined;
   instantiate(module: CoreModule, imports?: Record<string, unknown> | null | undefined): Promise<CoreInstance>;
   Memory: abstract new (...args: never[]) => CoreMemory;
   Module: abstract new (...args: never[]) => CoreModule;
@@ -82,27 +81,9 @@ function hasEngineFs(capabilities: EngineCapabilities): capabilities is EngineCa
  * compile them again. */
 export type EngineModules = Readonly<Record<string, unknown>>;
 
-/** Where there is no JSPI, `WebAssembly.promising` is a function that gives its argument back until
- * the scope ends (`using`); then it is deleted again, also after an error. Undefined where there is
- * JSPI: nothing changes. */
-function jspiShim(): Disposable | undefined | null {
-  if (WebAssembly.promising != null) return undefined;
-  WebAssembly.promising = (f) => f;
-  return {
-    [Symbol.dispose]: () => {
-      delete WebAssembly.promising;
-    },
-  };
-}
-
 /** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`) and its
  * `files` import (none: the browser's). It keeps no state outside the client.
- *
- * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
- * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Firefox,
- * Safari) each of these 185 tests throws, and a throw in the very long init function of the glue
- * costs about 25 ms: 5 s for the load. So while the glue runs, a missing `promising` is a
- * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
+ */
 export async function engineClient(
   modules: EngineModules,
   files?: EngineFileHost | EngineFs | null | undefined,
@@ -115,7 +96,6 @@ export async function engineClient(
     if (!(module instanceof WebAssembly.Module)) fault(`the engine has no compiled core module ${name}`);
     return module;
   };
-  using shim = jspiShim();
   // jco's `instantiate` gives the root, or a promise of it when the core modules come from
   // a promise, as here.
   const root: Root = await Promise.resolve(
@@ -132,8 +112,7 @@ export async function engineClient(
     ),
   );
   const thrown = new WeakSet<AulaError>();
-  // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives it
-  const surface = diagnosticErrors((value) => root._util.isComponentError(value), thrown);
+  const surface = diagnosticErrors(thrown);
   return {
     engine: surface(root.engine),
     tts: surface(root.tts),

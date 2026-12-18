@@ -1,5 +1,5 @@
 // The kept speech of `speechNarrator` (#1365): `speak`, `time` and `tryTime` of one cue make its
-// speech once, and a `Left` is returned by `tryTime` and thrown by `speak` and `time`.
+// speech once, and a `no-speech` is returned by `tryTime` and thrown by `speak` and `time`.
 import { expect, test } from "vitest";
 
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
@@ -8,8 +8,8 @@ import type { Speech } from "../src/narrator.ts";
 const speech: Speech = {
   samples: new Float32Array(4800).fill(0.25),
   sampleRate: 24_000,
-  words: [0, 2400],
-  sentences: [0],
+  words: Uint32Array.of(0, 2400),
+  sentences: Uint32Array.of(0),
   spoken: 2,
 };
 
@@ -22,35 +22,35 @@ test("tryTime and then speak of the same cue call make once", async () => {
       calls += 1;
       return { _tag: "Right" as const, right: speech };
     },
-    async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
+    async () => ({ tag: "timing" as const, val: timingOf(speech) }),
   );
-  expect(await narrator.tryTime(words, text)).toEqual({ _tag: "Right", right: timingOf(speech) });
+  expect(await narrator.tryTime(words, text)).toEqual({ tag: "timing", val: timingOf(speech) });
   const spoken = await narrator.speak(words, text);
   expect(spoken.samples).toEqual(speech.samples);
   expect(await narrator.time(words, text)).toEqual(timingOf(speech));
   expect(calls).toBe(1);
 });
 
-test("a Left is returned by tryTime and thrown by speak and time", async () => {
+test("a no-speech is returned by tryTime and thrown by speak and time", async () => {
   let calls = 0;
   const narrator = speechNarrator(
     async () => {
       calls += 1;
       return { _tag: "Left" as const, left: "no-spoken" as const };
     },
-    async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
+    async () => ({ tag: "no-speech" as const, val: "no-spoken" as const }),
   );
   const text = { plain: ["."], sentences: [0], sentencePause: 0 };
-  await expect(narrator.tryTime(["."], text)).resolves.toEqual({ _tag: "Left", left: "no-spoken" });
+  await expect(narrator.tryTime(["."], text)).resolves.toEqual({ tag: "no-speech", val: "no-spoken" });
   await expect(narrator.speak(["."], text)).rejects.toThrow('Nothing to say: "." has no spoken sounds');
   await expect(narrator.time(["."], text)).rejects.toThrow('Nothing to say: "." has no spoken sounds');
   expect(calls).toBe(1);
 });
 
-test("a Left no-phonemes is thrown with its message by speak", async () => {
+test("a no-phonemes no-speech makes speak throw with its message", async () => {
   const narrator = speechNarrator(
     async () => ({ _tag: "Left" as const, left: "no-phonemes" as const }),
-    async () => ({ _tag: "Left" as const, left: "no-phonemes" as const }),
+    async () => ({ tag: "no-speech" as const, val: "no-phonemes" as const }),
   );
   await expect(narrator.speak([], { plain: [], sentences: [0], sentencePause: 0 })).rejects.toThrow(
     'Nothing to say: "" has no phonemes',

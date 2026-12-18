@@ -77,7 +77,7 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
         }
       }
       // The sample where each word starts.
-      return { words: tones.map((word) => Math.round(word.start * rate)), samples, rate };
+      return { words: Uint32Array.from(tones, (word) => Math.round(word.start * rate)), samples, rate };
     };
     // The narrator: the speech of a cue (its clock too) `slow` times its length after the
     // request, on each worker of the pool. A chapter is drawn when each of its cues has its
@@ -89,7 +89,7 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
           const { words, samples, rate } = speech(given);
           setTimeout(
             () => {
-              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: null }, [
+              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: undefined }, [
                 samples.buffer,
               ]);
             },

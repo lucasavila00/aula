@@ -8,7 +8,7 @@ export function fastNarrators(speakMs: number): void {
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- an init script runs in the page, with only its own scope
   const speech = (given: string[]) => {
     // The sample where each word starts, at 24 kHz.
-    const words = given.map((_, i) => Math.round(24_000 * 0.3 * i));
+    const words = Uint32Array.from({ length: given.length }, (_, i) => Math.round(24_000 * 0.3 * i));
     return { words, samples: new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))) };
   };
   window.aulaNarrator = (port) => {
@@ -17,7 +17,7 @@ export function fastNarrators(speakMs: number): void {
       ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
         setTimeout(() => {
           const { words, samples } = speech(given);
-          port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words, sentences: null }, [
+          port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words, sentences: undefined }, [
             samples.buffer,
           ]);
         }, speakMs);

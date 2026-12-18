@@ -6,31 +6,14 @@
 // pace. This module has the raw files of each release and the clock of a cue. The weight file of
 // each language is pinned in the registry of the engine (`LanguageInfo.aulaVoice` of the catalog).
 
-import type { CuePhonemes } from "aula-engine";
+import type { KeptClock, KeptTiming as GeneratedTiming, NoSpeech } from "aula-engine";
 
-/** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
- * and the sample where each of its words starts, or null for an estimate with no word times. */
-export interface Timing {
-  samples: number;
-  sampleRate: number;
-  words: number[] | null | undefined;
-  /** The number of words that the narrator speaks (`spokenWords` of the phonemes of the cue):
-   * a number is its words. None for an estimate. */
-  spoken?: number | null | undefined;
-  /** The G2P of this cue when `predict` timed it (the engine's `cue-phonemes`): the notes of
-   * `aula check` take this value. */
-  cue?: CuePhonemes | null | undefined;
-  /** The aula-voice clock of the same cue, set when the voice is not aula-voice: word times only,
-   * so a Phonon cue brings both its clocks back in one result (#1365). */
-  reference?: Timing | null | undefined;
-  /** The start of the samples of each sentence (`Speech.sentences`). Null for an estimate. */
-  sentences: number[] | null | undefined;
-  /** The first sound of each sentence (`Speech.sounds`). Null for an estimate. */
-  sounds?: number[] | null | undefined;
-}
-
+/** The clock of one cue with no audio, as the engine keeps it (`KeptClock`). */
+export type Timing = KeptClock;
+/** The clock of one cue, or `no-speech` when it has no phonemes or no spoken sound. */
+export type SpeechTiming = GeneratedTiming;
 /** Why the engine has no speech for a cue: no phonemes, or phonemes with no sound. */
-export type NoSpokenKind = "no-phonemes" | "no-spoken";
+export type NoSpokenKind = NoSpeech;
 
 /** A file of a release of aula-voice: its name in the release, its size and its SHA-256. */
 export interface ModelFile {

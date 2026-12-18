@@ -50,8 +50,8 @@ const speak = (words: readonly string[]): Speech => {
   return {
     samples: new Float32Array(each * words.length).fill(0.1),
     sampleRate: RATE,
-    sentences: null,
-    words: words.map((_, i) => i * each),
+    sentences: undefined,
+    words: Uint32Array.from({ length: words.length }, (_, i) => i * each),
   };
 };
 

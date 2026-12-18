@@ -59,10 +59,19 @@ pub mod op {
     pub const STROKE: u32 = 2;
     /// Draw a picture.
     pub const PICTURE: u32 = 3;
+
+    /// The words of a `CLEAR` command, the op word included.
+    pub const CLEAR_WORDS: u32 = 4;
+    /// The words of a `FILL` command, the op word included.
+    pub const FILL_WORDS: u32 = 13;
+    /// The words of a `STROKE` command, the op word included.
+    pub const STROKE_WORDS: u32 = 15;
+    /// The words of a `PICTURE` command, the op word included.
+    pub const PICTURE_WORDS: u32 = 9;
 }
 
 /// The most words of one layer's commands: a fill and a stroke.
-const LAYER_WORDS: usize = 13 + 15;
+const LAYER_WORDS: usize = op::FILL_WORDS as usize + op::STROKE_WORDS as usize;
 
 /// Where a track is at a time: on key `key`, or between `key` and the next at `w` (0 to 1).
 #[derive(Clone, Copy, Debug, PartialEq)]

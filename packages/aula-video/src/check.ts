@@ -35,20 +35,20 @@ import {
   Problems,
 } from "aula-engine";
 
-import { inScriptOrder, type TextCue, type Timing, timeChapter } from "aula-voice";
+import { inScriptOrder, type SpeechTiming, type TextCue, type Timing, timeChapter } from "aula-voice";
 
 /** What the engine needs: aula's files and the values of the run. */
 type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
 /** The predicted clock of `check`, `timeline` and `preview` (#1362, #1384): the times of the
  * words of a cue from aula-voice's duration predictor alone, whatever the voice of the run, with
- * no sound. `Left` when the cue has no phonemes or no spoken sound (no catch). */
+ * no sound. `no-speech` when the cue has no phonemes or no spoken sound (no catch). */
 export interface PredictClock {
-  predict(words: readonly string[], text: TextCue): Promise<Either<"no-phonemes" | "no-spoken", Timing>>;
+  predict(words: readonly string[], text: TextCue): Promise<SpeechTiming>;
 }
 
 /** How one cue is timed: its clock, or null for a cue with no words. */
-type TimeCue = (cue: ScriptCue) => Promise<Either<"no-phonemes" | "no-spoken", Timing> | null | undefined>;
+type TimeCue = (cue: ScriptCue) => Promise<SpeechTiming | null | undefined>;
 
 /** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter, and the
  * cue-no-spoken finding of each cue with no spoken words, by chapter, in the order of the script.
@@ -73,12 +73,12 @@ async function timeCues(
   const unspoken = new Map<number, Diagnostic[]>();
   for (const [i, { index, cue }] of cues.entries()) {
     const time = timed[i];
-    if (time == null || time._tag === "Left") {
+    if (time == null || time.tag === "no-speech") {
       unspoken.set(index, [...(unspoken.get(index) ?? []), client.engine.cueNoSpoken(cue, index)]);
       continue;
     }
     const list = timings.get(index) ?? [];
-    list.push(time.right);
+    list.push(time.val);
     timings.set(index, list);
   }
   return { timings, unspoken };

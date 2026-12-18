@@ -2925,9 +2925,6 @@ impl Guest for Component {
     fn check_summary_line(passed: u32, failed: u32, skipped: u32, seconds: f64) -> String {
         check::check_summary_line(passed, failed, skipped, seconds)
     }
-    fn fps() -> f64 {
-        aula_stage::chapter::FPS
-    }
     fn phonemize(
         text: String,
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,

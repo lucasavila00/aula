@@ -29,8 +29,6 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const timing = (words: readonly string[]): Timing => ({
   samples: words.join(" ").length * 6,
   sampleRate: 100,
-  sentences: null,
-  words: null,
 });
 
 /** The capabilities of a command: `events` gets "pause" for each pause of the order pass and "cue"
@@ -75,11 +73,11 @@ function capabilities(
       },
       tryTime: async (words) => {
         events.push("cue");
-        return { _tag: "Right" as const, right: await answer(words) };
+        return { tag: "timing" as const, val: await answer(words) };
       },
       predict: async (words) => {
         events.push("cue");
-        return { _tag: "Right" as const, right: await answer(words) };
+        return { tag: "timing" as const, val: await answer(words) };
       },
     }),
   });

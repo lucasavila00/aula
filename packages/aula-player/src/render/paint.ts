@@ -14,7 +14,7 @@
 // larger level, plus share × the smaller one ("lighter"), then that at the opacity of the picture.
 // The export blends them the same way, in a layer of vello_cpu.
 
-import { type FrameCommands, OP, type SceneInfo } from "aula-engine";
+import { type FrameCommands, OP, OP_WORDS, type SceneInfo } from "aula-engine";
 
 /** The part of a Path2D that the painter uses. */
 export interface PathLike {
@@ -270,7 +270,7 @@ export function paint<P extends PathLike, I>(
       context.globalAlpha = 1;
       context.fillStyle = color(floats[i + 1] ?? 0, floats[i + 2] ?? 0, floats[i + 3] ?? 0);
       context.fillRect(0, 0, fit.width, fit.height);
-      i += 4;
+      i += OP_WORDS.CLEAR;
     } else if (op === OP.FILL || op === OP.STROKE) {
       const path = pathAt(i);
       transform(i + 3);
@@ -279,7 +279,7 @@ export function paint<P extends PathLike, I>(
       if (op === OP.FILL) {
         context.fillStyle = style;
         context.fill(path, "nonzero");
-        i += 13;
+        i += OP_WORDS.FILL;
       } else {
         const ends = words[i + 14] ?? 0;
         context.strokeStyle = style;
@@ -288,7 +288,7 @@ export function paint<P extends PathLike, I>(
         context.lineJoin = JOINS[(ends >> 8) - 1] ?? "miter";
         context.miterLimit = 10;
         context.stroke(path);
-        i += 15;
+        i += OP_WORDS.STROKE;
       }
     } else if (op === OP.PICTURE) {
       const index = words[i + 1] ?? 0;
@@ -307,7 +307,7 @@ export function paint<P extends PathLike, I>(
           tools,
         );
       }
-      i += 9;
+      i += OP_WORDS.PICTURE;
     } else {
       throw new Error(`the sampler gave the unknown op ${String(op)}`);
     }
