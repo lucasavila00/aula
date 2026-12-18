@@ -113,6 +113,12 @@ function builtin(name: RateName): RateFunc {
   return f;
 }
 
+/** Marks `f` as the engine's built-in rate `name`: an animation stores its name, not a callback. */
+export function builtinRate(name: RateName, f: RateFunc): RateFunc {
+  rateNames.set(f, name);
+  return f;
+}
+
 /** The engine's form of `f`: a built-in name, or a JS function in the callback table. */
 export function rawRate(f: RateFunc): RawRate {
   const name = rateNames.get(f);

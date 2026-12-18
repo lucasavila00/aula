@@ -132,6 +132,9 @@ named! {
     EaseInBounce => ease_in_bounce,
     EaseOutBounce => ease_out_bounce,
     EaseInOutBounce => ease_in_out_bounce,
+    Smootherstep => smootherstep,
+    Smoothererstep => smoothererstep,
+    RunningStart => running_start,
 }
 
 impl Named {
@@ -159,6 +162,31 @@ pub fn linear(t: f64) -> f64 {
 pub const INFLECTION: f64 = 10.0;
 /// Manim's default `pause_ratio` of `there_and_back_with_pause`.
 pub const PAUSE_RATIO: f64 = 1.0 / 3.0;
+
+/// Manim's `smootherstep`: `6t⁵ - 15t⁴ + 10t³`.
+pub fn smootherstep(t: f64) -> f64 {
+    6.0 * t.powi(5) - 15.0 * t.powi(4) + 10.0 * t.powi(3)
+}
+
+/// Manim's `smoothererstep`: `35t⁴ - 84t⁵ + 70t⁶ - 20t⁷`.
+pub fn smoothererstep(t: f64) -> f64 {
+    35.0 * t.powi(4) - 84.0 * t.powi(5) + 70.0 * t.powi(6) - 20.0 * t.powi(7)
+}
+
+/// Manim's `running_start(t, pull_factor)`: goes back by `pull_factor` first, then forward.
+pub fn running_start_with(t: f64, pull_factor: f64) -> f64 {
+    let mt = 1.0 - t;
+    15.0 * t.powi(2) * mt.powi(4) * pull_factor
+        + 20.0 * t.powi(3) * mt.powi(3) * pull_factor
+        + 15.0 * t.powi(4) * mt.powi(2)
+        + 6.0 * t.powi(5) * mt
+        + t.powi(6)
+}
+
+/// Manim's `running_start`: goes back by 0.5 first, then forward.
+pub fn running_start(t: f64) -> f64 {
+    running_start_with(t, -0.5)
+}
 
 /// Manim's `smooth(t, inflection)`: slow start and end.
 pub fn smooth_with(t: f64, inflection: f64) -> f64 {
@@ -233,8 +261,9 @@ impl Named {
     /// Manim's value at any `t`: inside 0..=1 the function, outside it 0 for `there-and-back`
     /// and `there-and-back-with-pause` (Manim's `zero`), else 0 below and 1 above (Manim's
     /// `unit_interval`). `argument` is the inflection of `smooth`, `rush-into`, `rush-from` and
-    /// `there-and-back`, or the pause ratio of `there-and-back-with-pause`; None is Manim's
-    /// default. An argument for another rate, or one that is not finite, is an error.
+    /// `there-and-back`, the pause ratio of `there-and-back-with-pause`, or the pull factor of
+    /// `running-start`; None is Manim's default. An argument for another rate, or one that is not
+    /// finite, is an error.
     pub fn at(self, t: f64, argument: Option<f64>) -> Result<f64, String> {
         let f = self.with(argument)?;
         let zero = matches!(self, Named::ThereAndBack | Named::ThereAndBackWithPause);
@@ -261,6 +290,7 @@ impl Named {
             Named::RushFrom => Rc::new(move |t| rush_from_with(t, x)),
             Named::ThereAndBack => Rc::new(move |t| there_and_back_with(t, x)),
             Named::ThereAndBackWithPause => Rc::new(move |t| there_and_back_with_pause_ratio(t, x)),
+            Named::RunningStart => Rc::new(move |t| running_start_with(t, x)),
             _ => return Err(format!("{self:?} takes no argument")),
         };
         Ok(f)

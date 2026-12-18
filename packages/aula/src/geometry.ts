@@ -1970,7 +1970,8 @@ export function FunctionGraph(
 }
 
 /** The curves where `func(x, y) = 0` (Manim `ImplicitFunction`), found on a grid of
- * `2 ** minDepth` cells for each side (at most `maxQuads` cells). */
+ * `2 ** minDepth` cells for each side (at most `maxQuads` cells). The engine marches squares on
+ * the values of `func` (and of its cell centres) and returns the control points. */
 export function ImplicitFunction(
   func: (x: number, y: number) => number,
   opts: StyleOptions & {
@@ -1999,73 +2000,14 @@ export function ImplicitFunction(
   const [y0, y1] = yRange;
   const px = (i: number): number => x0 + ((x1 - x0) * i) / n;
   const py = (j: number): number => y0 + ((y1 - y0) * j) / n;
-  const v = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_unused, j) => func(px(i), py(j))));
-  const value = (i: number, j: number): number => v[i]?.[j] ?? 0;
-  // A point on each grid edge where the sign changes.
-  const edgePoint = (edge: string): Point => {
-    const [kind, si, sj] = edge.split(",");
-    const [i, j] = [Number(si), Number(sj)];
-    const [a, b]: [[number, number], [number, number]] =
-      kind === "h"
-        ? [
-            [i, j],
-            [i + 1, j],
-          ]
-        : [
-            [i, j],
-            [i, j + 1],
-          ];
-    const [fa, fb] = [value(...a), value(...b)];
-    const t = fa === fb ? 0.5 : fa / (fa - fb);
-    return [px(a[0] + (b[0] - a[0]) * t), py(a[1] + (b[1] - a[1]) * t)];
-  };
-  const links = new Map<string, string[]>();
-  const link = (a: string, b: string): void => {
-    links.set(a, [...(links.get(a) ?? []), b]);
-    links.set(b, [...(links.get(b) ?? []), a]);
-  };
+  const values = new Float64Array((n + 1) * (n + 1));
+  for (let i = 0; i <= n; i++) {
+    for (let j = 0; j <= n; j++) values[i * (n + 1) + j] = func(px(i), py(j));
+  }
+  const centers = new Float64Array(n * n);
   for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      const s = [value(i, j), value(i + 1, j), value(i + 1, j + 1), value(i, j + 1)].map((x) => x > 0);
-      const edges = [`h,${i},${j}`, `v,${i + 1},${j}`, `h,${i},${j + 1}`, `v,${i},${j}`];
-      const crossing = edges.filter((_, k) => s[k] !== s[(k + 1) % 4]);
-      if (crossing.length === 2) link(crossing[0] ?? "", crossing[1] ?? "");
-      if (crossing.length === 4) {
-        const center = func(px(i + 0.5), py(j + 0.5)) > 0;
-        const [e0, e1, e2, e3] = edges;
-        if (center === s[0]) {
-          link(e0 ?? "", e1 ?? "");
-          link(e2 ?? "", e3 ?? "");
-        } else {
-          link(e3 ?? "", e0 ?? "");
-          link(e1 ?? "", e2 ?? "");
-        }
-      }
-    }
+    for (let j = 0; j < n; j++) centers[i * n + j] = func(px(i + 0.5), py(j + 0.5));
   }
-  const seen = new Set<string>();
-  const lines: Point[][] = [];
-  const walk = (from: string): string[] => {
-    const out = [from];
-    seen.add(from);
-    let cur = from;
-    for (;;) {
-      const next = (links.get(cur) ?? []).find((k) => !seen.has(k));
-      if (next == null) break;
-      seen.add(next);
-      out.push(next);
-      cur = next;
-    }
-    return out;
-  };
-  const tails = [...links.keys()].filter((k) => (links.get(k) ?? []).length === 1);
-  for (const k of [...tails, ...links.keys()]) {
-    if (seen.has(k)) continue;
-    const chain = walk(k);
-    const closed = (links.get(chain.at(-1) ?? "") ?? []).includes(k) && chain.length > 2;
-    const pts = chain.map(edgePoint);
-    lines.push(closed ? [...pts, pts[0] ?? ORIGIN] : pts);
-  }
-  const ps = useSmoothing ? smoothPaths(lines) : lines.flatMap(corners);
+  const ps = engine().implicitFunction(values, centers, n, [x0, x1], [y0, y1], useSmoothing);
   return styled(wrap(pathNode(ps)), style);
 }
