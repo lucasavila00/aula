@@ -26,6 +26,7 @@ pub mod random;
 pub mod rate;
 pub mod shapes;
 pub mod svg;
+pub mod tables;
 pub mod text;
 
 pub use anim::{Anim, Animation, Stage};

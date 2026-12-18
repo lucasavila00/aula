@@ -21,11 +21,12 @@ import {
   Tex,
   VGroup,
   raw,
+  wrap,
   wrong,
 } from "./engine.ts";
 import type { Color, Point, Mobject as RawMobject } from "aula-engine";
 import { AnimationGroup, Create, FadeIn, Write } from "./animations.ts";
-import { BackgroundRectangle, Line, Polygon } from "./geometry.ts";
+import { BackgroundRectangle, Polygon } from "./geometry.ts";
 
 import { Paragraph } from "./text-layouts.ts";
 
@@ -69,40 +70,16 @@ export interface GridConfig {
   colWidths?: readonly (number | undefined | null)[] | null | undefined;
 }
 
-/** `f(m)`, or 0 for a mobject with nothing to measure. */
-const size = (m: Mobject, f: (m: Mobject) => number): number => (m.hasPoints() || m.length > 0 ? f(m) : 0);
-
-/** Manim's `arrange_in_grid` with a buff for each direction: each cell is as wide as its column
- * and as high as its row; an entry goes to the `cellAlignment` of its cell. */
-function grid(table: readonly (readonly Mobject[])[], hBuff: number, vBuff: number, config: GridConfig): void {
-  const rows = table.length;
-  const cols = table[0]?.length ?? 0;
-  const heights = Array.from(
-    { length: rows },
-    (_, i) => config.rowHeights?.[i] ?? Math.max(0, ...(table[i] ?? []).map((m) => size(m, (x) => x.height))),
-  );
-  const widths = Array.from(
-    { length: cols },
-    (_, j) =>
-      config.colWidths?.[j] ?? Math.max(0, ...table.map((r) => (r[j] == null ? 0 : size(r[j], (x) => x.width)))),
-  );
-  const rowLetter: Readonly<Record<string, number>> = { u: 1, c: 0, d: -1 };
-  const colLetter: Readonly<Record<string, number>> = { l: -1, c: 0, r: 1 };
-  const cell = config.cellAlignment ?? ORIGIN;
-  let y = 0;
-  table.forEach((row, i) => {
-    const h = heights[i] ?? 0;
-    let x = 0;
-    row.forEach((mob, j) => {
-      const w = widths[j] ?? 0;
-      const ax = colLetter[config.colAlignments?.[j] ?? ""] ?? cell[0];
-      const ay = rowLetter[config.rowAlignments?.[i] ?? ""] ?? cell[1];
-      const anchor: Point = [x + w / 2 + (ax * w) / 2, y - h / 2 + (ay * h) / 2];
-      if (mob.hasPoints() || mob.length > 0) mob.moveTo(anchor, { alignedEdge: [ax, ay] });
-      x += w + hBuff;
-    });
-    y -= h + vBuff;
-  });
+/** The style options as the engine's record. */
+function styleOptionsRecord(style: StyleOptions) {
+  return {
+    ...(style.color == null ? {} : { color: style.color }),
+    ...(style.fillColor == null ? {} : { fillColor: style.fillColor }),
+    ...(style.fillOpacity == null ? {} : { fillOpacity: style.fillOpacity }),
+    ...(style.strokeColor == null ? {} : { strokeColor: style.strokeColor }),
+    ...(style.strokeWidth == null ? {} : { strokeWidth: style.strokeWidth }),
+    ...(style.strokeOpacity == null ? {} : { strokeOpacity: style.strokeOpacity }),
+  };
 }
 
 /** The options of Table (Manim's keyword arguments). */
@@ -218,12 +195,10 @@ export class TableMobject extends Mobject {
   /** The rectangle of the cell at `pos` (`[row, column]`, from 1), with half the buffs around the
    * entries, as a Polygon with the style options. */
   getCell(pos: readonly [number, number] = [1, 1], opts: StyleOptions = {}): Mobject {
-    const row = this.getRows().submobjects[pos[0] - 1];
-    const col = this.getColumns().submobjects[pos[1] - 1];
-    if (row == null || col == null) return wrong("getCell", `the table has no cell at [${pos.join(", ")}]`);
-    const [l, r] = [col.left() - this.hBuff / 2, col.right() + this.hBuff / 2];
-    const [t, b] = [row.top() + this.vBuff / 2, row.bottom() - this.vBuff / 2];
-    return Polygon([l, t], [r, t], [r, b], [l, b], opts);
+    const cells = this.#p.mobTable.flat().map(raw);
+    const rowLengths = Uint32Array.from(this.#p.mobTable, (row) => row.length);
+    const corners = engine().tableCell(cells, rowLengths, [pos[0], pos[1]], this.hBuff, this.vBuff);
+    return Polygon(...corners, opts);
   }
   /** A BackgroundRectangle on the cell at `pos`, in `color` (Manim's `PURE_YELLOW`). */
   getHighlightedCell(
@@ -338,56 +313,40 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
   const arrangeInGridConfig = arrangeInGridConfigValue ?? {};
   const lineConfig = lineConfigValue ?? {};
   const colDim = table[0]?.length ?? 0;
-  if (table.some((row) => row.length !== colDim)) wrong("Table", "not all rows of the table have the same length");
+  const originalRowLengths = Uint32Array.from(table, (row) => row.length);
   const mobTable = table.map((row) => row.map((item) => elementToMobject(item, elementToMobjectConfig)));
-  const elementsWithoutLabels = VGroup(mobTable.flat());
+  const withoutLabels = mobTable.flat();
   const rows = rowLabels == null || rowLabels.length === 0 ? undefined : rowLabels;
   const cols = colLabels == null || colLabels.length === 0 ? undefined : colLabels;
   if (rows != null) rows.forEach((label, k) => mobTable[k]?.unshift(label));
   if (cols != null) mobTable.unshift(rows == null ? [...cols] : [topLeftEntry ?? VGroup(), ...cols]);
-  grid(mobTable, hBuff, vBuff, arrangeInGridConfig);
-  const all = mobTable.flat();
-  const elements = VGroup(all[0] != null && !all[0].hasPoints() && all[0].length === 0 ? all.slice(1) : all);
-  const node = VGroup(elements);
-  node.center();
-  const rowsOf = (): Mobject[] => mobTable.map((row) => VGroup(row));
-  const colsOf = (): Mobject[] => (mobTable[0] ?? []).map((_, j) => VGroup(mobTable.flatMap((r) => r[j] ?? [])));
-  const [left, right] = [node.left() - hBuff / 2, node.right() + hBuff / 2];
-  const horizontal: Mobject[] = [];
-  const rowGroups = rowsOf();
-  const hLine = (y: number): Mobject => Line([left, y], [right, y], lineConfig);
-  if (includeOuterLines) {
-    const [first, last] = [rowGroups[0], rowGroups.at(-1)];
-    if (first != null && last != null) {
-      horizontal.push(hLine(first.top() + vBuff / 2), hLine(last.bottom() - vBuff / 2));
-    }
-  }
-  if (includeInnerLines) {
-    for (let k = 0; k + 1 < rowGroups.length; k++) {
-      const [a, b] = [rowGroups[k], rowGroups[k + 1]];
-      if (a != null && b != null) horizontal.push(hLine(b.top() + (a.bottom() - b.top()) / 2));
-    }
-  }
-  const [top, bottom] = [node.top() + vBuff / 2, node.bottom() - vBuff / 2];
-  const vertical: Mobject[] = [];
-  const colGroups = colsOf();
-  if (includeOuterLines) {
-    const [first, last] = [colGroups[0], colGroups.at(-1)];
-    if (first != null && last != null) {
-      const x0 = first.left() - hBuff / 2;
-      const x1 = last.right() + hBuff / 2;
-      vertical.push(Line([x0, top], [x0, bottom], lineConfig), Line([x1, top], [x1, bottom], lineConfig));
-    }
-  }
-  if (includeInnerLines) {
-    for (let k = 0; k + 1 < colGroups.length; k++) {
-      const [a, b] = [colGroups[k], colGroups[k + 1]];
-      if (a != null && b != null) {
-        const x = b.left() + (a.right() - b.left()) / 2;
-        vertical.push(Line([x, bottom], [x, top], lineConfig));
-      }
-    }
-  }
+  const mobRowLengths = Uint32Array.from(mobTable, (row) => row.length);
+  const [root, elementsHandle, withoutLabelsHandle, horizontalHandle, verticalHandle] = engine().table(
+    mobTable.flat().map(raw),
+    mobRowLengths,
+    originalRowLengths,
+    withoutLabels.map(raw),
+    hBuff,
+    vBuff,
+    {
+      cellAlignment: arrangeInGridConfig.cellAlignment ?? ORIGIN,
+      ...(arrangeInGridConfig.rowAlignments == null ? {} : { rowAlignments: arrangeInGridConfig.rowAlignments }),
+      ...(arrangeInGridConfig.colAlignments == null ? {} : { colAlignments: arrangeInGridConfig.colAlignments }),
+      ...(arrangeInGridConfig.rowHeights == null
+        ? {}
+        : { rowHeights: arrangeInGridConfig.rowHeights.map((v) => (v == null ? undefined : v)) }),
+      ...(arrangeInGridConfig.colWidths == null
+        ? {}
+        : { colWidths: arrangeInGridConfig.colWidths.map((v) => (v == null ? undefined : v)) }),
+      hBuff,
+      vBuff,
+    },
+    includeOuterLines,
+    includeInnerLines,
+    styleOptionsRecord(lineConfig),
+  );
+  const elements = wrap(elementsHandle);
+  const elementsWithoutLabels = wrap(withoutLabelsHandle);
   const parts: TableParts = {
     mobTable,
     elements,
@@ -396,16 +355,11 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
     colLabels: cols,
     topLeftEntry,
     colDim,
-    horizontalLines: VGroup(horizontal),
-    verticalLines: VGroup(vertical),
+    horizontalLines: wrap(horizontalHandle),
+    verticalLines: wrap(verticalHandle),
     backgrounds: new Map(),
   };
-  const t = new TableMobject(
-    engine().vGroup([raw(elements), ...[...horizontal, ...vertical].map(raw)]),
-    parts,
-    hBuff,
-    vBuff,
-  );
+  const t = new TableMobject(root, parts, hBuff, vBuff);
   if (addBackgroundRectanglesToEntries) t.addBackgroundToEntries(entriesBackgroundColor);
   if (includeBackgroundRectangle) addBackground(t, backgroundRectangleColor);
   return t;
@@ -533,25 +487,31 @@ export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOption
   const rightBracket = rightBracketValue ?? "]";
   const stretchBrackets = stretchBracketsValue ?? true;
   const bracketConfig = bracketConfigValue ?? {};
-  const mobMatrix = matrix.map((row, i) =>
-    row.map((item, j) =>
-      elementToMobject(item, elementToMobjectConfig).moveTo([j * hBuff, -i * vBuff], {
-        alignedEdge: elementAlignmentCorner,
-      }),
-    ),
+  const mobMatrix = matrix.map((row) => row.map((item) => elementToMobject(item, elementToMobjectConfig)));
+  const rowLengths = Uint32Array.from(mobMatrix, (row) => row.length);
+  const [elementsHandle, height, n] = engine().matrixArrange(
+    mobMatrix.flat().map(raw),
+    rowLengths,
+    hBuff,
+    vBuff,
+    elementAlignmentCorner,
   );
-  const elements = VGroup(mobMatrix.flat());
-  const height = elements.height;
-  const n = Math.floor(height / 0.5977) + 1;
+  const elements = wrap(elementsHandle);
   const empty = `\\begin{array}{c}${"\\quad \\\\".repeat(n)}\\end{array}`;
   const left = MathTex(`\\left${leftBracket}${empty}\\right.`, bracketConfig);
   const right = MathTex(`\\left.${empty}\\right${rightBracket}`, bracketConfig);
   const brackets = VGroup(left, right);
-  if (stretchBrackets) brackets.stretchToFitHeight(height + 2 * bracketVBuff);
-  left.nextTo(elements, LEFT, { buff: bracketHBuff });
-  right.nextTo(elements, RIGHT, { buff: bracketHBuff });
-  const m = new MatrixMobject(engine().vGroup([raw(elements), raw(left), raw(right)]), mobMatrix, elements, brackets);
-  m.center();
+  const root = engine().matrixBrackets(
+    raw(elements),
+    raw(left),
+    raw(right),
+    raw(brackets),
+    height,
+    stretchBrackets,
+    bracketVBuff,
+    bracketHBuff,
+  );
+  const m = new MatrixMobject(root, mobMatrix, elements, brackets);
   if (addBackgroundRectanglesToEntries) m.addBackgroundToEntries();
   if (includeBackgroundRectangle) addBackground(m, BLACK);
   return m;

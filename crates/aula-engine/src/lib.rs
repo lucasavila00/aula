@@ -45,9 +45,11 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, BooleanOp, CircumscribeFrame, CircumscribeSettings, CodeSettings,
-    FlashSettings, Glyph, GraphLayout, Guest, GuestAnimation, LayoutOptions, MarkedText,
-    Mismatches, Rate, RateName, TextSettings,
+    AnimationBorrow, BarChartLayoutInfo, BooleanOp, CircumscribeFrame, CircumscribeSettings,
+    CodeSettings, FlashSettings, Glyph, GraphLayout, Guest, GuestAnimation, InputSampleType,
+    LayoutOptions, MarkedText, Mismatches, PolarLabel, PolarPlaneSettings, Rate, RateName,
+    RiemannRectangle, RiemannSamples, SecantSettings, ShapeStyleOptions, TableGridOptions,
+    TextSettings,
 };
 
 /// The component.
@@ -463,6 +465,69 @@ impl GuestAnimation for AnimationRes {
                 "animation-consumed",
             )
         })
+    }
+}
+
+fn grouped(
+    handles: Vec<mobject::Borrow<'_>>,
+    lengths: &[u32],
+) -> Result<Vec<Vec<Mob>>, Diagnostic> {
+    let total: usize = lengths.iter().map(|&n| n as usize).sum();
+    if total != handles.len() {
+        return Err(crate::convert::err_code(
+            "the row lengths do not match the number of mobjects".into(),
+            None,
+            "bad-argument",
+        ));
+    }
+    let mut at = 0;
+    let mut rows = Vec::with_capacity(lengths.len());
+    for &n in lengths {
+        let n = n as usize;
+        let row: Vec<Mob> = handles[at..at + n].iter().map(mobject::of).collect();
+        rows.push(row);
+        at += n;
+    }
+    Ok(rows)
+}
+
+fn wit_style_options(
+    l: &str,
+    s: ShapeStyleOptions,
+) -> Result<aula_mobject::tables::StyleOptions, Diagnostic> {
+    let opt_color = |c: Option<String>, name: &str| -> Result<Option<Color>, Diagnostic> {
+        c.as_deref().map(|c| color(l, name, c)).transpose()
+    };
+    Ok(aula_mobject::tables::StyleOptions {
+        color: opt_color(s.color, "color")?,
+        fill_color: opt_color(s.fill_color, "fillColor")?,
+        fill_opacity: s.fill_opacity.map(|x| num(l, "fillOpacity", x)).transpose()?,
+        stroke_color: opt_color(s.stroke_color, "strokeColor")?,
+        stroke_width: s.stroke_width.map(|x| num(l, "strokeWidth", x)).transpose()?,
+        stroke_opacity: s.stroke_opacity.map(|x| num(l, "strokeOpacity", x)).transpose()?,
+    })
+}
+
+fn wit_line_style(
+    l: &str,
+    o: bindings::exports::aula::engine::engine::GraphLineStyle,
+) -> Result<aula_mobject::graphing::LineStyle, Diagnostic> {
+    Ok(aula_mobject::graphing::LineStyle {
+        stroke_color: o.stroke_color.as_deref().map(|c| color(l, "strokeColor", c)).transpose()?,
+        stroke_width: o.stroke_width.map(|x| num(l, "strokeWidth", x)).transpose()?,
+        stroke_opacity: o.stroke_opacity.map(|x| num(l, "strokeOpacity", x)).transpose()?,
+    })
+}
+
+fn wit_grid_options(o: TableGridOptions) -> aula_mobject::tables::GridOptions {
+    aula_mobject::tables::GridOptions {
+        cell_alignment: [o.cell_alignment.0, o.cell_alignment.1],
+        row_alignments: o.row_alignments,
+        col_alignments: o.col_alignments,
+        row_heights: o.row_heights,
+        col_widths: o.col_widths,
+        h_buff: o.h_buff,
+        v_buff: o.v_buff,
     }
 }
 
@@ -1495,6 +1560,395 @@ impl Guest for Component {
         settings: bindings::exports::aula::engine::engine::NumberLineSettings,
     ) -> Result<mobject::Handle, Diagnostic> {
         mobject::number_line(settings)
+    }
+    fn arange(start: f64, stop: f64, step: f64) -> Vec<f64> {
+        aula_mobject::graphing::arange(start, stop, step)
+    }
+    fn number_line_point_to_number(
+        start: (f64, f64),
+        end: (f64, f64),
+        point: (f64, f64),
+        min: f64,
+        max: f64,
+    ) -> f64 {
+        aula_mobject::graphing::point_to_number(
+            [start.0, start.1],
+            [end.0, end.1],
+            [point.0, point.1],
+            min,
+            max,
+        )
+    }
+    fn axis_to_point(start: (f64, f64), end: (f64, f64), point: (f64, f64)) -> (f64, f64) {
+        let p = aula_mobject::graphing::axis_to_point(
+            [start.0, start.1],
+            [end.0, end.1],
+            [point.0, point.1],
+        );
+        (p[0], p[1])
+    }
+    fn color_scale_graph(
+        graph: mobject::Borrow<'_>,
+        colors: Vec<String>,
+        pivots: Option<Vec<f64>>,
+        axis_range: (f64, f64),
+        values: Vec<f64>,
+        fallback: f64,
+    ) -> Result<(), Diagnostic> {
+        let l = "colorScale";
+        let colors = colors.iter().map(|c| parsed(l, c)).collect::<Result<Vec<_>, _>>()?;
+        let g = mobject::of(&graph);
+        aula_mobject::graphing::color_scale_graph(
+            &g,
+            &colors,
+            pivots.as_deref(),
+            axis_range,
+            &values,
+            fallback,
+        );
+        Ok(())
+    }
+    fn implicit_grid(
+        min_depth: f64,
+        max_quads: f64,
+        x: (f64, f64),
+        y: (f64, f64),
+    ) -> (u32, Vec<(f64, f64)>) {
+        let (side, ps) = aula_mobject::graphing::implicit_grid(min_depth, max_quads, x, y);
+        (side as u32, points(ps))
+    }
+    fn input_to_graph_point(
+        x: f64,
+        graph: mobject::Borrow<'_>,
+        alpha_x: u32,
+        point_x: u32,
+    ) -> Result<(f64, f64), Diagnostic> {
+        let graph = mobject::of(&graph);
+        let alpha = Callback(alpha_x);
+        let point_cb = Callback(point_x);
+        fn x_of(cb: &Callback, input: (f64, f64)) -> Option<f64> {
+            match bindings::aula::engine::host::call_point(cb.id(), input) {
+                Some((v, _)) => Some(v),
+                None => {
+                    threw();
+                    None
+                }
+            }
+        }
+        run(|| {
+            let result = aula_mobject::graphing::input_to_graph_point(
+                &graph,
+                x,
+                |a| x_of(&alpha, (a, 0.0)),
+                |p| x_of(&point_cb, (p[0], p[1])),
+            );
+            match result {
+                Ok(p) => Ok(point(p)),
+                Err(aula_mobject::graphing::GraphPointError::Threw) => {
+                    threw();
+                    Err(crate::convert::err_code(
+                        "a JS callback threw".into(),
+                        None,
+                        "js-callback-threw",
+                    ))
+                }
+                Err(aula_mobject::graphing::GraphPointError::NotInRange(v)) => {
+                    Err(crate::convert::err_code(
+                        format!(
+                            "inputToGraphPoint: x={} is not in the range of the graph",
+                            js_number(v)
+                        ),
+                        None,
+                        "bad-argument",
+                    ))
+                }
+            }
+        })
+    }
+    fn riemann_sample_positions(
+        range: (f64, f64),
+        dx: f64,
+        sample_type: InputSampleType,
+        width_scale_factor: f64,
+    ) -> RiemannSamples {
+        let sample = match sample_type {
+            InputSampleType::Left => aula_mobject::graphing::RiemannSampleType::Left,
+            InputSampleType::Right => aula_mobject::graphing::RiemannSampleType::Right,
+            InputSampleType::Center => aula_mobject::graphing::RiemannSampleType::Center,
+        };
+        let (lefts, samples, rights) =
+            aula_mobject::graphing::riemann_sample_positions(range, dx, sample, width_scale_factor);
+        RiemannSamples { lefts, samples, rights }
+    }
+    fn riemann_rectangles(
+        rects: Vec<RiemannRectangle>,
+        colors: Vec<String>,
+        stroke_color: String,
+        stroke_width: f64,
+        fill_opacity: f64,
+        blend: bool,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "getRiemannRectangles";
+        let colors =
+            colors.iter().map(|c| parsed("colorGradient", c)).collect::<Result<Vec<_>, _>>()?;
+        let stroke_color = color(l, "strokeColor", &stroke_color)?;
+        let rects: Vec<aula_mobject::graphing::RiemannRectangle> = rects
+            .into_iter()
+            .map(|r| aula_mobject::graphing::RiemannRectangle {
+                left: [r.left.0, r.left.1],
+                right: [r.right.0, r.right.1],
+                graph: [r.graph.0, r.graph.1],
+                invert: r.invert,
+            })
+            .collect();
+        let m = aula_mobject::graphing::riemann_rectangles(
+            &rects,
+            &colors,
+            stroke_color,
+            num(l, "strokeWidth", stroke_width)?,
+            num(l, "fillOpacity", fill_opacity)?,
+            blend,
+        )
+        .map_err(|e| {
+            crate::convert::err_code(format!("colorGradient: {e}; got 0"), None, "bad-argument")
+        })?;
+        Ok(mobject::wrap(m))
+    }
+    fn plot_antiderivative(
+        x: f64,
+        y_intercept: f64,
+        samples: u32,
+        f: u32,
+    ) -> Result<f64, Diagnostic> {
+        let cb = Callback(f);
+        run(|| {
+            let v = aula_mobject::graphing::antiderivative(x, y_intercept, samples as usize, |t| {
+                match bindings::aula::engine::host::call_point(cb.id(), (t, 0.0)) {
+                    Some((v, _)) => Some(v),
+                    None => {
+                        threw();
+                        None
+                    }
+                }
+            });
+            match v {
+                Some(v) => Ok(v),
+                None => {
+                    threw();
+                    Err(crate::convert::err_code(
+                        "a JS callback threw".into(),
+                        None,
+                        "js-callback-threw",
+                    ))
+                }
+            }
+        })
+    }
+    fn secant_slope_group(
+        p1: (f64, f64),
+        p2: (f64, f64),
+        dx: f64,
+        dx_label: Option<mobject::Borrow<'_>>,
+        dy_label: Option<mobject::Borrow<'_>>,
+        settings: SecantSettings,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "getSecantSlopeGroup";
+        let p1 = pt(l, "p1", p1)?;
+        let p2 = pt(l, "p2", p2)?;
+        let s = aula_mobject::graphing::SecantSettings {
+            dx_line_color: color(l, "dxLineColor", &settings.dx_line_color)?,
+            dy_line_color: color(l, "dyLineColor", &settings.dy_line_color)?,
+            include_secant_line: settings.include_secant_line,
+            secant_line_color: color(l, "secantLineColor", &settings.secant_line_color)?,
+            secant_line_length: num(l, "secantLineLength", settings.secant_line_length)?,
+        };
+        let dx_mob = dx_label.as_ref().map(mobject::of);
+        let dy_mob = dy_label.as_ref().map(mobject::of);
+        let group = aula_mobject::graphing::secant_slope_group(
+            p1,
+            p2,
+            num(l, "dx", dx)?,
+            dx_mob.as_ref(),
+            dy_mob.as_ref(),
+            &s,
+        );
+        Ok(mobject::wrap(group))
+    }
+    fn evenly_spaced(start: f64, stop: f64, count: f64) -> Vec<f64> {
+        aula_mobject::graphing::evenly_spaced(start, stop, count)
+    }
+    fn parallel_line_shifts(
+        x_range: (f64, f64),
+        freq: f64,
+        ratio: f64,
+        unit: (f64, f64),
+    ) -> Vec<((f64, f64), bool)> {
+        aula_mobject::graphing::parallel_line_shifts(x_range, freq, ratio, [unit.0, unit.1])
+            .into_iter()
+            .map(|(p, bright)| ((p[0], p[1]), bright))
+            .collect()
+    }
+    fn fraction(x: f64, max: u32) -> (f64, f64) {
+        aula_mobject::graphing::fraction(x, max)
+    }
+    fn polar_label_specs(
+        a_values: Option<Vec<f64>>,
+        azimuth_step: f64,
+        clockwise: bool,
+        azimuth_offset: f64,
+        radius: f64,
+        value_scale: f64,
+    ) -> Vec<PolarLabel> {
+        aula_mobject::graphing::polar_label_specs(
+            a_values.as_deref(),
+            azimuth_step,
+            clockwise,
+            azimuth_offset,
+            radius,
+            value_scale,
+        )
+        .into_iter()
+        .map(|s| PolarLabel { turn: s.turn, point: point(s.point), value: s.value })
+        .collect()
+    }
+    fn polar_plane(
+        x_axis: mobject::Borrow<'_>,
+        y_axis: mobject::Borrow<'_>,
+        settings: PolarPlaneSettings,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "PolarPlane";
+        let o = aula_mobject::graphing::PolarPlaneSettings {
+            radius_max: num(l, "radiusMax", settings.radius_max)?,
+            radius_step: num(l, "radiusStep", settings.radius_step)?,
+            azimuth_step: num(l, "azimuthStep", settings.azimuth_step)?,
+            azimuth_offset: num(l, "azimuthOffset", settings.azimuth_offset)?,
+            faded_line_ratio: num(l, "fadedLineRatio", settings.faded_line_ratio)?,
+            unit_size: num(l, "unitSize", settings.unit_size)?,
+            x_axis_end: pt(l, "axisEnd", settings.x_axis_end)?,
+            background_line_style: wit_line_style(l, settings.background_line_style)?,
+            faded_line_style: wit_line_style(l, settings.faded_line_style)?,
+        };
+        let x = mobject::of(&x_axis);
+        let y = mobject::of(&y_axis);
+        Ok(mobject::wrap(aula_mobject::graphing::polar_plane(&x, &y, &o)))
+    }
+    fn bar_chart_layout(
+        values: Vec<f64>,
+        y_length: Option<f64>,
+        y_range: Option<Vec<f64>>,
+        x_length: Option<f64>,
+    ) -> Result<BarChartLayoutInfo, Diagnostic> {
+        let l = "BarChart";
+        let layout = aula_mobject::graphing::bar_chart_layout(
+            &values,
+            y_length.map(|x| num(l, "yLength", x)).transpose()?,
+            y_range.as_deref(),
+            x_length.map(|x| num(l, "xLength", x)).transpose()?,
+        )
+        .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
+        Ok(BarChartLayoutInfo {
+            x_range: triple(layout.x_range),
+            y_range: triple(layout.y_range),
+            x_length: layout.x_length,
+            y_length: layout.y_length,
+        })
+    }
+    fn table(
+        mob_table: Vec<mobject::Borrow<'_>>,
+        row_lengths: Vec<u32>,
+        original_row_lengths: Vec<u32>,
+        without_labels: Vec<mobject::Borrow<'_>>,
+        h_buff: f64,
+        v_buff: f64,
+        grid: TableGridOptions,
+        include_outer_lines: bool,
+        include_inner_lines: bool,
+        line_style: ShapeStyleOptions,
+    ) -> Result<
+        (mobject::Handle, mobject::Handle, mobject::Handle, mobject::Handle, mobject::Handle),
+        Diagnostic,
+    > {
+        let l = "Table";
+        let rows = grouped(mob_table, &row_lengths)?;
+        let without: Vec<Mob> = without_labels.iter().map(mobject::of).collect();
+        let grid = wit_grid_options(grid);
+        let line_style = wit_style_options(l, line_style)?;
+        let result = aula_mobject::tables::table(
+            &rows,
+            &original_row_lengths,
+            &without,
+            num(l, "hBuff", h_buff)?,
+            num(l, "vBuff", v_buff)?,
+            &grid,
+            include_outer_lines,
+            include_inner_lines,
+            &line_style,
+        )
+        .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
+        Ok((
+            mobject::wrap(result.root),
+            mobject::wrap(result.elements),
+            mobject::wrap(result.elements_without_labels),
+            mobject::wrap(result.horizontal_lines),
+            mobject::wrap(result.vertical_lines),
+        ))
+    }
+    fn table_cell(
+        cells: Vec<mobject::Borrow<'_>>,
+        row_lengths: Vec<u32>,
+        pos: (f64, f64),
+        h_buff: f64,
+        v_buff: f64,
+    ) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        let l = "getCell";
+        let rows = grouped(cells, &row_lengths)?;
+        let ps = aula_mobject::tables::table_cell_points(
+            &rows,
+            pos,
+            num(l, "hBuff", h_buff)?,
+            num(l, "vBuff", v_buff)?,
+        )
+        .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
+        Ok(points(ps))
+    }
+    fn matrix_arrange(
+        entries: Vec<mobject::Borrow<'_>>,
+        row_lengths: Vec<u32>,
+        h_buff: f64,
+        v_buff: f64,
+        alignment: (f64, f64),
+    ) -> Result<(mobject::Handle, f64, u32), Diagnostic> {
+        let l = "Matrix";
+        let rows = grouped(entries, &row_lengths)?;
+        let (elements, height, n) = aula_mobject::tables::matrix_arrange(
+            &rows,
+            num(l, "hBuff", h_buff)?,
+            num(l, "vBuff", v_buff)?,
+            pt(l, "elementAlignmentCorner", alignment)?,
+        );
+        Ok((mobject::wrap(elements), height, n))
+    }
+    fn matrix_brackets(
+        elements: mobject::Borrow<'_>,
+        left: mobject::Borrow<'_>,
+        right: mobject::Borrow<'_>,
+        brackets: mobject::Borrow<'_>,
+        height: f64,
+        stretch: bool,
+        bracket_v_buff: f64,
+        bracket_h_buff: f64,
+    ) -> mobject::Handle {
+        let root = aula_mobject::tables::matrix_brackets(
+            &mobject::of(&elements),
+            &mobject::of(&left),
+            &mobject::of(&right),
+            &mobject::of(&brackets),
+            height,
+            stretch,
+            bracket_v_buff,
+            bracket_h_buff,
+        );
+        mobject::wrap(root)
     }
     fn always_redraw(make: u32) -> Result<mobject::Handle, Diagnostic> {
         run(|| Ok(mobject::wrap(mobject::always_redraw(make))))
