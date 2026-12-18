@@ -7,6 +7,6 @@
     "types": ["vite/client", "node"],
     "jsx": "react-jsx"
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx", "vite.ts", "vite.config.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx", "early.ts", "vite.ts", "vite.config.ts"],
   "exclude": ["node_modules"]
 }
