@@ -85,7 +85,8 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - The output folder must be outside the root.
 - A draft has no row and no page, but its code stays in the files. To keep a video out, remove its import from the entry module ([Draft videos](./site.md#draft-videos)).
 - With `--copy-assets`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`). A voice that a theme names must be in `bundle.voices`.
-- Refer to [A site](./site.md#a-site) for the pages.
+- It writes one bundle folder for each video: its manifest `aula-bundle.json`, its code and its media files.
+- Refer to [A site](./site.md#a-site) for the pages and the files.
 
 ## tokens
 

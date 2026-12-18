@@ -17,14 +17,13 @@
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
-import { type Diagnostic, type Either, importTex, memoryStorage } from "aula-engine";
+import { importTex, memoryStorage } from "aula-engine";
 import type { LoadFile, WorkspaceFiles } from "aula-project";
 import type { VoiceLike } from "aula-site";
 import { voiceNarrator, type PhononCapability } from "aula-voice";
 
 import type { BuildStart, BuildTaskIo } from "../build/build-task.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "../build/protocol.ts";
-import type { BuiltWorkspace } from "../capabilities.ts";
 import { portNarrator } from "../narrator/port.ts";
 import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
@@ -104,15 +103,15 @@ let trees = 0;
 const files = (): WorkspaceFiles => {
   const tree = trees++;
   return {
-    bundle: async (): Promise<Either<Diagnostic[], BuiltWorkspace> | null | undefined> => {
-      const answer = await ask(tree, { kind: "bundle" });
-      if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
+    videos: async () => {
+      const answer = await ask(tree, { kind: "videos" });
+      if (answer.kind !== "videos") throw new Error(`the page answered ${answer.kind} to a question of the site list`);
       return answer.result;
     },
-    bytes: async (path) => {
-      const answer = await ask(tree, { kind: "bytes", path });
-      if (answer.kind !== "bytes")
-        throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
+    file: async (video, path) => {
+      const answer = await ask(tree, { kind: "file", video, path });
+      if (answer.kind !== "file")
+        throw new Error(`the page answered ${answer.kind} to a read of ${path} of the video ${video}`);
       return answer.bytes;
     },
   };
@@ -121,10 +120,10 @@ const files = (): WorkspaceFiles => {
 /** The ports of the build, or the slot when the build has not opened yet. */
 const whenOpened = async (): Promise<BuildStart> => openBuild ?? (await buildPorts.promise);
 
-// The files of the bundle, by their paths from the site root (`code/…`, ADR 16): the site root
-// is two folders above the build's folder, `assets/<id>/`. Each file imports the provided
-// packages of this build by a relative URL (`aula site` links them), so it shares this
-// worker's engine.
+// The files of the bundle of a video, by their paths from the site root (`<video>/code/…`, ADR
+// 16): the site root is two folders above the build's folder, `assets/<id>/`. Each file imports
+// the provided packages of this build by a relative URL (`aula site` links them), so it shares
+// this worker's engine.
 const modules: LoadFile = async (path) => {
   const build = await whenOpened();
   const root = new URL("../../", build.folder);

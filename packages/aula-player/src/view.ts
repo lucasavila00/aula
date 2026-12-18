@@ -894,13 +894,13 @@ export class Page implements View {
     this.publish({ site: title });
   }
 
-  /** Keeps the paths of the site (`SiteBundle.paths`): the side column links to the Markdown file
+  /** Keeps the paths of the site (`SiteList.paths`): the side column links to the Markdown file
    * of a video there. */
   sitePaths(paths: SitePaths): void {
     this.publish({ paths });
   }
 
-  /** Keeps the engine's catalog (`SiteBundle.catalog`): the names and the groups of the voices. */
+  /** Keeps the engine's catalog (`SiteList.catalog`): the names and the groups of the voices. */
   catalog(catalog: NarrationCatalog): void {
     this.send({ type: "catalog", catalog });
   }

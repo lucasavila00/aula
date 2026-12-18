@@ -38,17 +38,17 @@ pub trait Folder {
     fn kind(&self, path: &str) -> Result<PathKind, String>;
 }
 
-/// True when `name` is the name of a site bundle: `bundle-<hex>.json`, its id in lowercase hex.
-pub fn is_bundle_name(name: &str) -> bool {
-    let Some(id) = name.strip_prefix("bundle-").and_then(|rest| rest.strip_suffix(".json")) else {
+/// True when `name` is the name of a site list: `site-<hex>.json`, its id in lowercase hex.
+pub fn is_list_name(name: &str) -> bool {
+    let Some(id) = name.strip_prefix("site-").and_then(|rest| rest.strip_suffix(".json")) else {
         return false;
     };
     !id.is_empty() && id.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// The name of the site bundle of the build `build`: `bundle-<build>.json`.
-pub fn bundle_name(build: &str) -> String {
-    format!("bundle-{build}.json")
+/// The name of the site list of the build `build`: `site-<build>.json`.
+pub fn list_name(build: &str) -> String {
+    format!("site-{build}.json")
 }
 
 /// `path` with `/` after `folder`: the path from `folder` to `name`.
@@ -77,15 +77,15 @@ fn depth(path: &str) -> usize {
 }
 
 /// The files that an earlier `aula site` wrote in `out`, read through `folder` (the engine's
-/// `files` import): every file that its site bundles list, and the parent folders of those
-/// files, deepest first. An error when a site bundle is not one of this version, names a file out
+/// `files` import): every file that its site lists name, and the parent folders of those
+/// files, deepest first. An error when a site list is not one of this version, names a file out
 /// of the folder, or cannot be read.
 pub fn earlier_files_in<F: Folder>(folder: &F, out: &str) -> Result<SiteRemoval, Diagnostic> {
     let mut names = folder.list(out).map_err(Diagnostic::error)?.unwrap_or_default();
     names.sort();
     let mut files: Vec<String> = Vec::new();
     for name in names {
-        if !is_bundle_name(&name) {
+        if !is_list_name(&name) {
             continue;
         }
         let path = joined(out, &name);
@@ -96,7 +96,7 @@ pub fn earlier_files_in<F: Folder>(folder: &F, out: &str) -> Result<SiteRemoval,
         let bytes = folder
             .read(&path)
             .map_err(Diagnostic::error)?
-            .ok_or_else(|| Diagnostic::error(format!("the site bundle {path} is not there")))?;
+            .ok_or_else(|| Diagnostic::error(format!("the site list {path} is not there")))?;
         let text = String::from_utf8_lossy(&bytes);
         for file in earlier_files(&text)? {
             if !files.contains(&file) {

@@ -1,18 +1,20 @@
 //! The files of a site of `aula site` and `aula web`: every file of a site, its media type and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
-//! splash), the site bundle (`bundle-<build>.json`) and `llms.txt` as text, the paths of the site
-//! (the page of each view of each video and of each series, the Markdown file of a video, the
-//! name of the site bundle), the hosted files that a site has and the place of each, and the
-//! headers of cross-origin isolation. It also has the one registry of the narration languages and
+//! splash), the site list (`site-<build>.json`) and `llms.txt` as text, the bundle of each video
+//! (`<video>/`: its manifest `aula-bundle.json`, its code, its media files and its Markdown
+//! file), the paths of the site (the page of each view of each video and of each series, the
+//! folder of each video bundle, the Markdown file of a video, the name of the site list), the
+//! hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
 //! of the voices (`catalog`), the tagger files (`taggers`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
 //! (`aula_json`) with that catalog, and writes its diagnostics.
 //!
 //! It is a separate crate because every file and every path of a site is made here and only here.
 //! The CLI reads the built page, gives it here with what its root says (`site_files`), and writes
-//! or serves each file of the list; the page reads the paths from the site bundle and builds
-//! none. It also reads the folder of an earlier site through the engine's `files` import
-//! (`out::earlier_files_in`), checks that the root and the output folder do not hold each other,
+//! or serves each file of the list; the page reads the paths from the site list and builds
+//! none. A video bundle plays in the page of any site of the same build: the page reads its
+//! manifest, checks its format and its version of aula, and imports its entry file. It also
+//! reads the folder of an earlier site through the engine's `files` import (`out::earlier_files_in`), checks that the root and the output folder do not hold each other,
 //! and writes the summary line of `aula site`. The id of a video or of a series is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 //! file (a weight file of a voice, a stem of the music, a file of a tagger) is at
@@ -28,11 +30,12 @@ pub mod taggers;
 mod voices;
 
 pub use files::{
-    BundleFile, CodeFile, CopyFile, FileRoot, PageVideo, SiteCode, SiteContent, SiteFile,
-    SiteFilesOptions, SiteListedSeries, SiteListedVideo, SiteListing, SiteRoot, VIDEO_PAGE_MARK,
-    content_type, earlier_files, site_files,
+    BundleFile, BundleRead, CodeFile, CodeOutput, CopyFile, FileRoot, ManifestFile, PageVideo,
+    SiteCode, SiteContent, SiteFile, SiteFilesOptions, SiteListedSeries, SiteListedVideo,
+    SiteListing, SiteRoot, VIDEO_PAGE_MARK, bundle_manifest, content_type, earlier_files,
+    link_bundle, read_bundle, site_files,
 };
-pub use out::{SiteRemoval, bundle_name};
+pub use out::{SiteRemoval, list_name};
 
 /// The folder of the hosted files in a site that has copies of them (`aula site --copy-assets`)
 /// and in `aula web`, which serves them from the CLI's asset cache.
@@ -117,14 +120,16 @@ pub struct PagePath {
     pub root: String,
 }
 
-/// The paths of a video: the page of each view, in the order of `SiteVideo::views`, and its
-/// Markdown file.
+/// The paths of a video: the page of each view, in the order of `SiteVideo::views`, the folder
+/// of its bundle, and its Markdown file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VideoPaths {
     /// The id of the video.
     pub id: String,
     /// The page of each view.
     pub views: Vec<PagePath>,
+    /// The URL of the folder of its bundle from the site root: `<id>/`, the id percent-encoded.
+    pub bundle: String,
     /// Its Markdown file, when it has one.
     pub markdown: Option<PagePath>,
 }
@@ -141,8 +146,8 @@ pub struct SeriesPaths {
 /// The paths of a site.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SitePaths {
-    /// The name of the site bundle at the site root: `bundle-<build>.json`.
-    pub bundle: String,
+    /// The name of the site list at the site root: `site-<build>.json`.
+    pub list: String,
     /// The page of each series.
     pub series: Vec<SeriesPaths>,
     /// The paths of each video.
@@ -195,7 +200,7 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
         }
     };
     SitePaths {
-        bundle: crate::out::bundle_name(&options.build),
+        list: crate::out::list_name(&options.build),
         series: options
             .series
             .iter()
@@ -206,6 +211,7 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
             .map(|video| VideoPaths {
                 id: video.id.clone(),
                 views: video.views.iter().map(|view| page(&video.id, view, "index.html")).collect(),
+                bundle: format!("{}/", encode_component(&video.id)),
                 markdown: video.markdown.then(|| page(&video.id, "", "index.md")),
             })
             .collect(),
