@@ -32,12 +32,12 @@ function factsOf(video: SeriesVideo, host: Host): VideoFacts {
 export function seriesChecks(videos: readonly SeriesVideo[], host: Host): Diagnostic[] {
   const rules = new Map<string, Rule>();
   for (const video of videos) {
-    for (const rule of video.theme.ruleSet) if (!rules.has(rule.id)) rules.set(rule.id, rule);
+    for (const [id, rule] of Object.entries(video.theme.rules)) if (!rules.has(id)) rules.set(id, rule);
   }
   const first = videos[0];
   if (rules.size === 0 || first == null) return [];
   return seriesFindings(
-    [...rules.values()],
+    Object.fromEntries(rules),
     videos.map((video) => factsOf(video, host)),
     first.language,
   );

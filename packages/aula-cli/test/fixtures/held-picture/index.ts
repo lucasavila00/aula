@@ -9,6 +9,6 @@ export default AulaVideo({
   id: "held-picture",
   music: false,
   title: say`Held picture`,
-  theme: { ...theme, ruleSet: [clock] },
+  theme: { ...theme, rules: { "test-clock": clock } },
   chapters: [() => import("./held.ts")],
 });

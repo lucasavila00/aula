@@ -1,0 +1,7 @@
+---
+"@beff/aula": minor
+"@beff/aula-method": minor
+---
+
+The style rules of `aula check` are one theme field, `rules`: a record from the rule id to a rule or its setting (`"off"`, `"warn"`, `"error"` or `[severity, options]`). The old list field is removed. `m.mergeTheme` applies the parts in order for each id: a later rule replaces the rule and its settings, and a later setting changes the severity and lays its options over the options before them and the defaults of the rule. A video, a series or a kit can turn a rule off or change a limit with its theme part: `theme: { rules: { "slow-move": "off" } }`. `Rule` has no `id` field (the key in `rules` is its id), and `Rule.severity` is `"off"`, `"warn"` or `"error"`. A part with an unknown rule id (with the nearest id), a wrong severity, an unknown option or an option of the wrong type is an error.
+`@beff/aula-method` exports the value `method`, a `ThemePart` with only the rules of the method. The old `method` function, its config types and the `rules` export are removed; each rule stays exported by name. The 26 style values that the old function copied from `m.theme` are removed: `m.theme` holds the look, its default narrator and pauses, and the theme narrator field only recommends a voice. `ThemePart["rules"]` types the ids and options of the rules that a package adds to `RuleOptions` by declaration merging, so a wrong id or option is a type error.

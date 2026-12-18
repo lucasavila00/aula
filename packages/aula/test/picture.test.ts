@@ -106,7 +106,6 @@ async function check(given: string): Promise<string[]> {
 async function sized(scale: number): Promise<string[]> {
   const seen: string[] = [];
   const pixels: Rule = {
-    id: "pixels",
     options: {},
     create: () => ({
       play(stage) {
@@ -137,7 +136,7 @@ async function sized(scale: number): Promise<string[]> {
       id: "pictures",
       music: false,
       title: say`Pictures`,
-      theme: { ...theme, ruleSet: [pixels] },
+      theme: { ...theme, rules: { pixels } },
       chapters: [lazy(chapter)],
     }),
   );

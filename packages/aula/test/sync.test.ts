@@ -59,14 +59,14 @@ function narrate(cues: readonly ScriptCue[]) {
  * its moves, as a rule sees it (`timedMove`). */
 async function draw(timeline: () => TimelineItem[]) {
   const moves: TimedMove[] = [];
-  const clock: Rule = { id: "clock", options: {}, create: () => ({ timedMove: (move) => moves.push(move) }) };
+  const clock: Rule = { options: {}, create: () => ({ timedMove: (move) => moves.push(move) }) };
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "sync",
       music: false,
       title: say`Sync`,
-      theme: { ...theme, ruleSet: [clock] },
+      theme: { ...theme, rules: { clock } },
       chapters: [lazy(AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline }))],
     }),
   );

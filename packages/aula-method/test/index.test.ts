@@ -11,21 +11,29 @@ import {
   show,
   type OpenMove,
   type TimelineItem,
+  type NoOptions,
   type Rule,
   AulaThumbnail,
   videoRun,
 } from "@beff/aula";
 import { estimateNarration, narrationScript, stackFrames } from "aula-engine";
 
-import { method, paragraph, rules } from "../src/index.ts";
+import { method, paragraph } from "../src/index.ts";
+import { rules } from "../src/rules/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+
+declare module "@beff/aula" {
+  interface RuleOptions {
+    "kit-name-unit": NoOptions;
+  }
+}
 
 /** The line of the call to `here`, in this file. */
 const here = (): number => stackFrames(new Error("here"))[1]?.line ?? 0;
 
 const theme: m.ThemePart = {
-  ruleSet: rules,
+  rules,
   picture: {
     background: "#000000",
     heading: "#FFFFFF",
@@ -104,7 +112,6 @@ test("a paragraph with a mechanism passes", async () => {
 test("a kit adds its own rule beside the rules of the method", async () => {
   await using run = await videoRun(await nodeEngine());
   const nameTheUnit: Rule = {
-    id: "kit-name-unit",
     options: {},
     create: () => ({
       paragraph(p, _, report) {
@@ -113,7 +120,7 @@ test("a kit adds its own rule beside the rules of the method", async () => {
       },
     }),
   };
-  const kitTheme: m.ThemePart = { ...theme, ruleSet: [...rules, nameTheUnit] };
+  const kitTheme: m.ThemePart = { ...theme, rules: { ...rules, "kit-name-unit": nameTheUnit } };
   const moveLine = here() + 1;
   const move = show`the square grows``25%`;
   const project = await resolvedVideo(
@@ -271,11 +278,49 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   expect(broken?.location?.line).toBe(brokenLine);
 });
 
-test("method with no config is method with null or undefined passed: the config parameter is optional (?)", async () => {
+test("method is the theme part of the rules of the method, and nothing else", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(method()).toEqual(method(null));
-  expect(method()).toEqual(method(undefined));
-  expect(method().ruleSet?.map((rule) => rule.id)).toEqual(rules.map((rule) => rule.id));
+  expect(method).toEqual({ rules });
+  expect(Object.keys(method)).toEqual(["rules"]);
+  const complete = m.mergeTheme(m.theme, method);
+  expect(complete).toEqual({ ...m.theme, rules });
+  // A root with `export default method` keeps the narrator, the pauses and the look of `m.theme`.
+  expect(complete.narration).toEqual(m.theme.narration);
+  expect(complete.narration.narrator).toBe("aula/aula");
+  expect(complete.narration.paragraphPauseSeconds).toBe(2);
+  expect(complete.narration.sentencePauseSeconds).toBe(1);
+  expect(complete.picture).toEqual(m.theme.picture);
+});
+
+/** A theme part typed as the editor sees it. */
+const typed = (part: m.ThemePart): m.ThemePart => part;
+
+test("the rules type each id and option of the method; another id, severity or option is a type error", async () => {
+  await using run = await videoRun(await nodeEngine());
+  const good = typed({
+    rules: {
+      "slow-move": ["warn", { factor: 4 }],
+      "layout-overlap": "error",
+      "music-same-bed": "off",
+    },
+  });
+  expect(good).toEqual({
+    rules: {
+      "slow-move": ["warn", { factor: 4 }],
+      "layout-overlap": "error",
+      "music-same-bed": "off",
+    },
+  });
+  // @ts-expect-error an id the method does not have
+  void typed({ rules: { "slow-mov": "off" } });
+  // @ts-expect-error a severity that is not "off", "warn" or "error"
+  void typed({ rules: { "slow-move": "fatal" } });
+  // @ts-expect-error an option that "slow-move" does not have
+  void typed({ rules: { "slow-move": ["warn", { speed: 4 }] } });
+  // @ts-expect-error an option of the wrong type
+  void typed({ rules: { "slow-move": ["warn", { factor: "4" }] } });
+  // @ts-expect-error an option of a rule that has no options
+  void typed({ rules: { "layout-brief": ["warn", { gap: 1 }] } });
 });
 
 /** The export name of the rule `id`: `slow-move` is `slowMove`. */
@@ -284,5 +329,9 @@ const exportName = (id: string) => id.replace(/-(\w)/g, (_, c: string) => c.toUp
 test("the index exports each rule of the method by name", async () => {
   await using run = await videoRun(await nodeEngine());
   const index: Record<string, unknown> = await import("../src/index.ts");
-  expect(rules.filter((rule) => index[exportName(rule.id)] !== rule).map((rule) => rule.id)).toEqual([]);
+  expect(
+    Object.entries(rules)
+      .filter(([id, rule]) => index[exportName(id)] !== rule)
+      .map(([id]) => id),
+  ).toEqual([]);
 });

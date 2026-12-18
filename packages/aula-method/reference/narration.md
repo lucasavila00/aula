@@ -13,7 +13,7 @@ A voice id is `<provider>/<voice>`.
 | `phonon/<name>` (12 voices, e.g. `phonon/debora`) | [Phonon 40M pt](https://huggingface.co/gradium/phonon-40m-pt) | pt-BR | CC BY-NC 4.0 |
 | `phonon/<name>` (25 voices, e.g. `phonon/rebeca`) | [Phonon 40M es](https://huggingface.co/gradium/phonon-40m-es) | es | CC BY-NC 4.0 |
 
-- The voice is a setting of the run, not of the video. `export --voice` or the player's voice setting gives it. Else `theme.narration.narrator` gives it.
+- The voice is a setting of the run, not of the video. `export --voice` or the player's voice setting gives it. Else the run uses the voice that `theme.narration.narrator` recommends.
 - `check`, `timeline` and `preview` take no `--voice`. They make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
 - A voice of another language than the root is the error `voice-language`. `aula check` finds it for the recommended narrator; `aula export --voice` finds it for the voice of the run.
 - A Phonon 40M voice is non-commercial: its notice (`voice.notice` of the catalog) shows on every frame, in the pages and in the MP4 metadata. The notice comes before the notice of the video (`theme.picture.notice`); `false` removes only the notice of the video. There is no option that removes the voice notice.

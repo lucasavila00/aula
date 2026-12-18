@@ -6,7 +6,6 @@ import type { Rule } from "@beff/aula";
 /** `slow-move`: a move that runs `factor` times its length in Manim, or more. A move whose
  * plays are all at the floor of half a second is not the choice of the move. */
 export const slowMove: Rule<{ factor: number }> = {
-  id: "slow-move",
   options: { factor: 3 },
   create: ({ factor }) => ({
     timedMove(move, report) {
@@ -22,7 +21,6 @@ export const slowMove: Rule<{ factor: number }> = {
 
 /** `narration-waits`: the narration waits `seconds` or more for a move. */
 export const narrationWaits: Rule<{ seconds: number }> = {
-  id: "narration-waits",
   options: { seconds: 1 },
   create: ({ seconds }) => ({
     timedMove(move, report) {
@@ -38,7 +36,6 @@ export const narrationWaits: Rule<{ seconds: number }> = {
 /** `long-paragraph`: a paragraph that speaks more than `maxWords` words with no pause. A
  * narration that the narrator did not count (an estimate) has no finding. */
 export const longParagraph: Rule<{ maxWords: number }> = {
-  id: "long-paragraph",
   options: { maxWords: 45 },
   languages: { "pt-br": { maxWords: 40 }, es: { maxWords: 40 } },
   create: ({ maxWords }) => ({
@@ -61,7 +58,6 @@ export const longParagraph: Rule<{ maxWords: number }> = {
  * to the say before the next picture of the paragraph. A narration with no word times (an
  * estimate) has no finding. */
 export const heldPictureSpeech: Rule<{ seconds: number }> = {
-  id: "held-picture-speech",
   options: { seconds: 14 },
   create: (options) => ({
     timedChapter(chapter, report) {
@@ -91,7 +87,6 @@ export const heldPictureSpeech: Rule<{ seconds: number }> = {
 /** `fast-chapter`: a chapter that speaks more than `maxWordsAMinute` words a minute, over its
  * length on the narrator's clock (its heading, paragraphs, pauses and waits). */
 export const fastChapter: Rule<{ maxWordsAMinute: number }> = {
-  id: "fast-chapter",
   options: { maxWordsAMinute: 185 },
   languages: { "pt-br": { maxWordsAMinute: 165 }, es: { maxWordsAMinute: 165 } },
   create: ({ maxWordsAMinute }) => ({

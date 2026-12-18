@@ -2075,7 +2075,7 @@ export function TransformMatchingShapes(
 export function assertIsMobjectMethod(method: unknown): asserts method is BoundMethod {
   checkMethod("assertIsMobjectMethod", method);
 }
-/** Calls `method(...args)` on its Mobject on every frame (Manim `always`):
+/** Calls the given method with `...args` on its Mobject on every frame (Manim `always`):
  * `m.always(label.nextTo, dot, m.UP)`. Returns the Mobject. */
 export function always(method: (...args: never[]) => unknown, ...args: unknown[]): Mobject {
   checkMethod("always", method);
@@ -2085,7 +2085,7 @@ export function always(method: (...args: never[]) => unknown, ...args: unknown[]
     Reflect.apply(f, m, args);
   });
 }
-/** Calls `method(...argGenerators.map((g) => g()))` on its Mobject on every frame (Manim
+/** Calls the given method with `...argGenerators.map((g) => g())` on its Mobject on every frame (Manim
  * `f_always`). Returns the Mobject. */
 export function fAlways(method: (...args: never[]) => unknown, ...argGenerators: (() => unknown)[]): Mobject {
   checkMethod("fAlways", method);

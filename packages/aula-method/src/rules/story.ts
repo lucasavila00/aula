@@ -1,15 +1,14 @@
 // The storyboard rules of the method (RULES.md, Storyboards): each reads the text of a chapter
 // (its paragraphs, says, moves and embeds) after the order pass has written it.
 
-import { endsSentence, type ParagraphFacts, type Rule } from "@beff/aula";
+import { endsSentence, type NoOptions, type ParagraphFacts, type Rule } from "@beff/aula";
 
 /** True when say `say` of `p` has a picture change: a move or an embed under it. */
 const hasPicture = (p: ParagraphFacts, say: number): boolean =>
   p.moves.some((move) => move.say === say) || p.embeds.some((e) => e.say === say);
 
 /** `no-metaphor`: the chapter names no recurring picture. */
-export const noMetaphor: Rule = {
-  id: "no-metaphor",
+export const noMetaphor: Rule<NoOptions> = {
   options: {},
   create: () => ({
     chapter(chapter, report) {
@@ -20,8 +19,7 @@ export const noMetaphor: Rule = {
 };
 
 /** `paragraph-no-move`: a paragraph with no move and no embed shows nothing new. */
-export const paragraphNoMove: Rule = {
-  id: "paragraph-no-move",
+export const paragraphNoMove: Rule<NoOptions> = {
   options: {},
   create: () => ({
     paragraph(p, _, report) {
@@ -33,7 +31,6 @@ export const paragraphNoMove: Rule = {
 
 /** `held-picture-says`: more than `maxBareSays` spoken lines in a row with no new picture. */
 export const heldPictureSays: Rule<{ maxBareSays: number }> = {
-  id: "held-picture-says",
   options: { maxBareSays: 1 },
   create: ({ maxBareSays }) => ({
     paragraph(p, _, report) {
@@ -58,7 +55,6 @@ export const heldPictureSays: Rule<{ maxBareSays: number }> = {
 /** `sparse-pictures`: a chapter with more than `maxSaysPerPicture` spoken lines for each picture
  * change. */
 export const sparsePictures: Rule<{ maxSaysPerPicture: number }> = {
-  id: "sparse-pictures",
   options: { maxSaysPerPicture: 2 },
   create: ({ maxSaysPerPicture }) => ({
     chapter(chapter, report) {
@@ -77,8 +73,7 @@ export const sparsePictures: Rule<{ maxSaysPerPicture: number }> = {
 
 /** `embed-no-sentence`: an embed under a say that does not end a sentence: the narration stops
  * in the middle of it. */
-export const embedNoSentence: Rule = {
-  id: "embed-no-sentence",
+export const embedNoSentence: Rule<NoOptions> = {
   options: {},
   create: () => ({
     paragraph(p, _, report) {

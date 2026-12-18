@@ -3,7 +3,7 @@
 // cannot read. Each finding is reported one time for each chapter: at the first play that
 // shows it.
 
-import type { RegionFact, Report, Rule, Stage, TextFact } from "@beff/aula";
+import type { NoOptions, RegionFact, Report, Rule, Stage, TextFact } from "@beff/aula";
 
 import { bottom, bx, type Bx, covers, grown, inside, overlap, quote, within } from "./box.ts";
 
@@ -46,8 +46,7 @@ const HINTS: Readonly<Record<string, string>> = {
 
 /** `layout-brief`: a text that leaves in the move that shows it is never on screen at the end
  * of a move, so the viewer cannot read it. */
-export const layoutBrief: Rule = {
-  id: "layout-brief",
+export const layoutBrief: Rule<NoOptions> = {
   options: {},
   create() {
     const report = once();
@@ -72,7 +71,6 @@ export const layoutBrief: Rule = {
 
 /** `layout-tiny`: a text smaller than `minFontSize` is not readable in the export. */
 export const layoutTiny: Rule<{ minFontSize: number }> = {
-  id: "layout-tiny",
   options: { minFontSize: 28 },
   create({ minFontSize }) {
     const report = once();
@@ -89,8 +87,7 @@ export const layoutTiny: Rule<{ minFontSize: number }> = {
 };
 
 /** `layout-glyph` (an error): a character that no font of the video has is drawn as a box. */
-export const layoutGlyph: Rule = {
-  id: "layout-glyph",
+export const layoutGlyph: Rule<NoOptions> = {
   severity: "error",
   options: {},
   create() {
@@ -151,9 +148,8 @@ function placements(stage: Stage): Placement[] {
 }
 
 /** A rule that reports the placements of `where`. */
-function placementRule(id: string, where: Placement["where"]): Rule {
+function placementRule(where: Placement["where"]): Rule<NoOptions> {
   return {
-    id,
     options: {},
     create() {
       const report = once();
@@ -168,20 +164,19 @@ function placementRule(id: string, where: Placement["where"]): Rule {
 
 /** `layout-frame`: content out of the safe area (the frame less the margin of the camera modes,
  * and clear of the docked heading by the margin), or chrome out of the frame. */
-export const layoutFrame: Rule = placementRule("layout-frame", "frame");
+export const layoutFrame: Rule<NoOptions> = placementRule("frame");
 
 /** `notice-overlap`: content in the reserved notice band of the video, or nearer to it than the margin of
  * the camera modes. */
-export const noticeOverlap: Rule = placementRule("notice-overlap", "notice");
+export const noticeOverlap: Rule<NoOptions> = placementRule("notice");
 
 /** `caption-overlap`: a text in the bottom quarter of the frame, under the captions and the
  * controls of a player. */
-export const captionOverlap: Rule = placementRule("caption-overlap", "caption");
+export const captionOverlap: Rule<NoOptions> = placementRule("caption");
 
 /** `picture-too-large`: a picture that shows more than `maxSide` pixels for a side in the 720p
  * export (with the most zoom of the camera mode): aula draws it at the limit. */
 export const pictureTooLarge: Rule<{ maxSide: number }> = {
-  id: "picture-too-large",
   options: { maxSide: 8192 },
   create({ maxSide }) {
     const report = once();
@@ -202,8 +197,7 @@ export const pictureTooLarge: Rule<{ maxSide: number }> = {
 };
 
 /** `layout-arrow`: an arrow whose shaft crosses a text. */
-export const layoutArrow: Rule = {
-  id: "layout-arrow",
+export const layoutArrow: Rule<NoOptions> = {
   options: {},
   create() {
     const report = once();
@@ -233,7 +227,6 @@ export const layoutArrow: Rule = {
 
 /** `layout-overlap`: two texts nearer than `gap` (a line of a paragraph at a time). */
 export const layoutOverlap: Rule<{ gap: number }> = {
-  id: "layout-overlap",
   options: { gap: 0.06 },
   create({ gap }) {
     const report = once();
@@ -250,8 +243,7 @@ export const layoutOverlap: Rule<{ gap: number }> = {
 };
 
 /** `layout-shape`: a text that crosses the edge of a shape (a text inside a box is fine). */
-export const layoutShape: Rule = {
-  id: "layout-shape",
+export const layoutShape: Rule<NoOptions> = {
   options: {},
   create() {
     const report = once();
@@ -274,7 +266,6 @@ export const layoutShape: Rule = {
 
 /** `layout-contrast`: a line of a text with a contrast below `minContrast` on its backdrop. */
 export const layoutContrast: Rule<{ minContrast: number }> = {
-  id: "layout-contrast",
   options: { minContrast: 4.5 },
   create({ minContrast }) {
     const report = once();
@@ -296,8 +287,7 @@ export const layoutContrast: Rule<{ minContrast: number }> = {
 
 /** `shared-object-play`: two animations of one play that change the same object: the later one
  * wins for it. */
-export const sharedObjectPlay: Rule = {
-  id: "shared-object-play",
+export const sharedObjectPlay: Rule<NoOptions> = {
   options: {},
   create: () => ({
     play(stage, report) {

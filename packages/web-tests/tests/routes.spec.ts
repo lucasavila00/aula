@@ -88,6 +88,13 @@ test("a chapter of the article moves to its section and puts its hash in the URL
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
 });
 
+/** Waits for the article of a cold load: the article shows nothing until the engine has started
+ * and built the video (article.tsx), which takes several seconds (more on a loaded CI runner).
+ * The splash ends when the article attaches, so its end is the article's readiness. */
+async function articleReady(page: Page): Promise<void> {
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
+}
+
 /** Opens the article of start-here in a window of `size`, scrolls it by `by` px with the wheel
  * over `over`, and checks that the page moved, then that Back from the player gives the article
  * back at its scroll. The click on "Video" must not scroll the page first, or Back gives that
@@ -102,11 +109,7 @@ async function backKeepsScroll(
 ): Promise<void> {
   await page.setViewportSize(size);
   await page.goto("start-here/article/");
-  // A cold load: the article shows nothing until the engine has started and built the video
-  // (article.tsx), which takes several seconds (more on a loaded CI runner). The splash ends when
-  // the article attaches, so its end is the article's readiness, bounded as each cold start of
-  // these tests is (playback.spec.ts).
-  await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
+  await articleReady(page);
   const title = page.getByRole("heading", { level: 1 });
   await expect(title).toHaveText("Start Here");
   const top = async (): Promise<number> => (await title.boundingBox())?.y ?? Number.NaN;
@@ -153,6 +156,7 @@ test("a link into the article shows the text of that paragraph first on load, it
   page,
 }) => {
   await page.goto("start-here/article/#c1p1");
+  await articleReady(page);
   const wrapper = page.locator("#c1p1");
   await expect(wrapper).toBeInViewport();
   await expect(wrapper).toHaveText(/^A dot appears\./);

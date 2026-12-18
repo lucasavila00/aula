@@ -258,7 +258,7 @@ function themePartOf(
 /** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
  * engine (`runEngine()`), then the videos of its entry file (`entryVideos`) and the text data
  * of their language (`textEngine`). `engineLoaded` is called once the engine is ready. With
- * `rules`, the theme `ruleSet` of each video stays (`aula check`); without it, the site and the
+ * `rules`, the theme `rules` of each video stays (`aula check`); without it, the site and the
  * page check nothing. */
 export async function loadBuiltVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
@@ -275,7 +275,7 @@ export async function loadBuiltVideos(
   const videos =
     rules === true
       ? loaded.right.videos
-      : loaded.right.videos.map((video) => ({ ...video, theme: { ...video.theme, ruleSet: [] } }));
+      : loaded.right.videos.map((video) => ({ ...video, theme: { ...video.theme, rules: {} } }));
   await Promise.all([...new Set(videos.map((v) => v.language))].map((l) => textEngine(capabilities, l)));
   return { _tag: "Right", right: { ...loaded.right, videos } };
 }
