@@ -111,7 +111,7 @@ export type {
   Note,
   ParagraphText,
   Point,
-  Providers,
+  Readers,
   Related,
   Say,
   Severity,

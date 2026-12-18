@@ -73,16 +73,16 @@ const file = async (index: number): Promise<Uint8Array> => {
 };
 
 test(
-  "the runtime speaks a sentence of CHUNK_WORDS of the longest words in one piece",
+  "the runtime speaks a sentence of SENTENCE_WORDS of the longest words in one piece",
   { timeout: 300_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    const CHUNK_WORDS = (await getCatalogMemoized(await nodeEngine())).chunkWords;
+    const SENTENCE_WORDS = (await getCatalogMemoized(await nodeEngine())).sentenceWords;
     const [weights, tokenizer, config, voice] = await Promise.all([0, 1, 2, 3].map(file));
     if (!weights || !tokenizer || !config || !voice) throw new Error("a file is missing");
     const model = await runtime.Model.load(weights, tokenizer, config, "q8", "en", "default", [], "cpu");
     // "twenty-three," is 9 tokens: the longest words of the videos.
-    const sentence = `${Array.from({ length: CHUNK_WORDS }, () => "twenty-three,")
+    const sentence = `${Array.from({ length: SENTENCE_WORDS }, () => "twenty-three,")
       .join(" ")
       .slice(0, -1)}.`;
     expect(model.start_generation(model.add_voice(voice), sentence, 0.3, 4_242_424_242_424_242n)).toBe(1);

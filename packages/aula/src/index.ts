@@ -163,7 +163,7 @@ export type {
   ParagraphText,
   ParagraphView,
   Piece,
-  Providers,
+  Readers,
   Related,
   Say,
   SayPart,

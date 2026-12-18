@@ -864,10 +864,10 @@ fn push_catalog(out: &mut String) {
         out.push_str("]}");
     }
     out.push_str(&format!(
-        "],\"sampleRate\":{},\"fps\":{},\"chunkWords\":{},\"defaultVoice\":",
+        "],\"sampleRate\":{},\"fps\":{},\"sentenceWords\":{},\"defaultVoice\":",
         catalog::SAMPLE_RATE,
         catalog::FPS,
-        catalog::CHUNK_WORDS
+        catalog::SENTENCE_WORDS
     ));
     push_string(out, catalog::default_voice());
     out.push_str(",\"taggers\":[");

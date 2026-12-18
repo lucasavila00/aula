@@ -414,12 +414,12 @@ use crate::bindings::exports::aula::engine::engine::{LexiconEntry, SayPart, Word
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Project {
     /// Each key, the phonemes for `aula` (its phonemes, else its `say`), and the words of its `say` (none
-    /// for a provider with no reading).
+    /// for a reader with no reading).
     words: Vec<(String, Option<String>, Option<String>)>,
 }
 
-/// The reading of a word of the project lexicon for each provider: the phonemes for `aula` (its phonemes, else its `say`) and the
-/// words of its `say`, each none when that provider has no reading.
+/// The reading of a word of the project lexicon for each reader: the phonemes for `aula` (its phonemes, else its `say`) and the
+/// words of its `say`, each none when that reader has no reading.
 type Found = (Option<String>, Option<String>);
 
 /// True when `key` can be a key of the project lexicon: one word with no space, no square
@@ -444,8 +444,8 @@ impl Project {
         Project::with_said(words.into_iter().map(|(w, p)| (w, Some(p), None)).collect())
     }
 
-    /// The lexicon of `words` (a key, the phonemes for `aula` (its phonemes, else its `say`), and the words of its
-    /// `phonon` reading).
+    /// The lexicon of `words` (a key, the phonemes for `aula` (its phonemes, else its `say`), and the words that
+    /// a voice that reads text speaks).
     pub(crate) fn with_said(words: Vec<(String, Option<String>, Option<String>)>) -> Project {
         Project { words: words.into_iter().rev().collect() }
     }
@@ -879,7 +879,7 @@ mod project_tests {
     }
 
     #[test]
-    fn each_provider_has_its_own_reading() {
+    fn each_reader_has_its_own_reading() {
         let p = Project::with_said(vec![
             ("Felix".into(), Some("fˈilɪks".into()), Some("fee-lix".into())),
             ("GB".into(), None, Some("gigabytes".into())),

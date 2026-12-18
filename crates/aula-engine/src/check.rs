@@ -337,10 +337,10 @@ fn written_word(spoken: &str) -> String {
     word.strip_suffix("'s").or_else(|| word.strip_suffix("’s")).unwrap_or(word).to_string()
 }
 
-/// The notes of the two providers: one for each word that has a reading (`pronounce` or the
-/// project lexicon) for one provider but none for the other, at its first use, naming the
-/// provider with no reading.
-fn provider_notes(o: &CheckOptions) -> Vec<WordNote> {
+/// The notes of the two readers: one for each word that has a reading (`pronounce` or the
+/// project lexicon) for one reader but none for the other, at its first use, naming the
+/// reader with no reading.
+fn reader_notes(o: &CheckOptions) -> Vec<WordNote> {
     let mut notes = Notes::default();
     for (index, cues) in o.script.iter().enumerate() {
         if !in_scope(o.scope.as_deref(), index) {
@@ -353,22 +353,22 @@ fn provider_notes(o: &CheckOptions) -> Vec<WordNote> {
                     continue;
                 }
                 let word = written_word(spoken);
-                for (provider, flag) in [
-                    ("aula", crate::bindings::aula::engine::types::Providers::AULA),
-                    ("phonon", crate::bindings::aula::engine::types::Providers::PHONON),
+                for (reader, flag) in [
+                    ("phonemes", crate::bindings::aula::engine::types::Readers::PHONEMES),
+                    ("text", crate::bindings::aula::engine::types::Readers::TEXT),
                 ] {
                     if readers.contains(flag) {
                         continue;
                     }
-                    let key = format!("{provider} {word}");
+                    let key = format!("{reader} {word}");
                     match notes.find(&key) {
                         Some(note) => note.uses += 1,
                         None => notes.0.push((
                             key,
                             WordNote {
                                 word: word.clone(),
-                                kind: NoteKind::Provider,
-                                reading: provider.into(),
+                                kind: NoteKind::Reader,
+                                reading: reader.into(),
                                 uses: 1,
                                 place: cue.place.clone(),
                             },
@@ -413,7 +413,7 @@ pub(crate) fn video_check(
             .collect::<Result<Vec<_>, _>>()?,
     };
     let mut notes = word_notes(&o, &unclear);
-    notes.extend(provider_notes(&o));
+    notes.extend(reader_notes(&o));
     let mut own = o.findings.clone();
     own.extend(joined(&o.title_card));
     let (mut errors, mut warnings) = count(&own);
@@ -632,9 +632,10 @@ fn note_line(note: &WordNote) -> String {
         NoteKind::Ambiguous => {
             format!("the context decides its reading, and the lexicon says \"{r}\"")
         }
-        NoteKind::Provider => format!(
-            "it has no reading for {r}, so the voices of {r} say it as written. Give its reading a say: {{ say: \"…\", phonemes: … }}"
-        ),
+        NoteKind::Reader => match r.as_str() {
+            "text" => "it has no say, so a voice that reads text says it as written".to_string(),
+            _ => "it has no phonemes, so a voice that reads phonemes says its say".to_string(),
+        },
         NoteKind::MissingData => format!(
             "aula has {r} for {}, so a word whose reading the context decides gets no note here",
             note.word
@@ -1206,7 +1207,7 @@ fn note_json(note: &WordNote) -> J {
     let kind = match note.kind {
         NoteKind::Ambiguous => "ambiguous",
         NoteKind::Unknown => "unknown",
-        NoteKind::Provider => "provider",
+        NoteKind::Reader => "reader",
         NoteKind::MissingData => "missing-data",
     };
     obj(vec![
