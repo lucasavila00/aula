@@ -44,9 +44,15 @@ import {
   once,
   type RunStorageCapability,
 } from "aula-engine";
-import { printErrors } from "@beff/client";
-import { type BundleOutput, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
-import { Parsers } from "./parsers.ts";
+import {
+  type BundleOutput,
+  ENTRY_HINT,
+  type ImportMap,
+  linkBundle,
+  noAulaJson,
+  resolveBare,
+  type Tree,
+} from "./bundle.ts";
 import type { FsCapability } from "aula-voice/node";
 
 import { attempt } from "./pool.ts";
@@ -97,57 +103,23 @@ export async function writtenBundle(
   };
 }
 
-/** A bare specifier's package name and subpath: `@a/b/c` is `@a/b` and `./c` (as the bundler reads it). */
-function packageOf(specifier: string): { name: string; subpath: string } {
-  const parts = specifier.split("/");
-  const size = specifier.startsWith("@") ? 2 : 1;
-  const rest = parts.slice(size).join("/");
-  return { name: parts.slice(0, size).join("/"), subpath: rest === "" ? "." : `./${rest}` };
-}
-
 /** The module of a `theme` specifier (#1444) that Node's `require.resolve` refused (an
- * `exports` with only an `import` condition, which an ES module load accepts): in the
- * `node_modules` folders from `folder` up to the filesystem root, as the bundler finds it
- * (`aula-project`'s `resolvePackage`), read through the file capability. */
-function exportsFallback(
+ * `exports` with only an `import` condition, which an ES module load accepts): the bundler's
+ * resolver (`resolveBare`), read through the file capability. */
+async function exportsFallback(
   capabilities: Capabilities<FsCapability>,
   folder: string,
   specifier: string,
-): string | undefined | null {
-  const { name, subpath } = packageOf(specifier);
-  for (let dir = path.resolve(folder); ;) {
-    const pkgFolder = path.join(dir, "node_modules", ...name.split("/"));
-    const manifestFile = path.join(pkgFolder, "package.json");
-    if (capabilities.fs.existsSync(manifestFile)) {
-      // A manifest that is not JSON throws here, as the bundler's reading does: the caller
-      // (`declared`) takes it as a specifier that resolves nothing.
-      const parsed = Parsers.PackageJson.safeParse(
-        JSON.parse(capabilities.fs.readFileSync(manifestFile, "utf8")) as unknown,
-      );
-      if (parsed.success) {
-        const { exports, module, main } = parsed.data;
-        let target: string | null | undefined = null;
-        if (exports != null) {
-          const parsedExports = Parsers.PackageExports.safeParse(exports);
-          if (!parsedExports.success) {
-            throw new Error(`${manifestFile}: exports: ${printErrors(parsedExports.errors)}`);
-          }
-          target = exportTarget(parsedExports.data, subpath);
-        }
-        if (target == null) {
-          if (subpath === ".") {
-            if (module != null) target = module;
-            else if (main != null) target = main;
-          } else target = subpath;
-        }
-        if (target == null) throw new Error(`${manifestFile} gives no target for "${subpath}"`);
-        return path.resolve(pkgFolder, target);
-      }
-    }
-    const parent = path.dirname(dir);
-    if (parent === dir) return undefined;
-    dir = parent;
-  }
+): Promise<string | undefined> {
+  const base = path.parse(path.resolve(folder)).root;
+  const tree: Tree = {
+    read: async (file) =>
+      capabilities.fs.existsSync(base + file) ? capabilities.fs.readFile(base + file, "utf8") : null,
+    list: async () => [],
+  };
+  const from = path.relative(base, path.resolve(folder)).split(path.sep).join("/");
+  const found = await resolveBare(tree, specifier, `${from}/aula.json`);
+  return found == null ? undefined : path.join(base, found);
 }
 
 /** The resolver of a `theme` specifier (#1444) of the host of Node: Node resolution anchored
@@ -158,7 +130,9 @@ function nodeResolveSpecifier(capabilities: Capabilities<FsCapability>): Resolve
     const required = await attempt(
       Promise.resolve().then(() => createRequire(path.join(folder, "aula.json")).resolve(specifier)),
     );
-    return required._tag === "Right" ? required.right : exportsFallback(capabilities, folder, specifier);
+    return required._tag === "Right"
+      ? required.right
+      : await exportsFallback(capabilities, folder, specifier);
   };
 }
 
