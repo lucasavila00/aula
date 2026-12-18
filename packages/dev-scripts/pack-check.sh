@@ -6,7 +6,7 @@
 # The checks:
 # - no manifest has development dependencies or scripts, or names a private package;
 # - no tarball has tests or TypeScript sources (only declarations), each tarball has its
-#   CHANGELOG.md, and no file breaks the size rule (pack-sizes-check.ts);
+#   CHANGELOG.md, and no file breaks the rule of pack-sizes-check.ts;
 # - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later), Skia PathOps and
 #   the texts of misaki, spaCy and the Rust crates of its wasm (rust-licenses.ts), and the CLI
 #   has the page's third-party licenses; the CLI build itself stops when it inlines a package with
@@ -57,8 +57,8 @@ for package in aula aula-cli aula-method; do
   tar -tzf "$out/$package.tgz" | grep -x 'package/CHANGELOG.md' > /dev/null
   if tar -tzf "$out/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'; then exit 1; fi
 done
-# No model, voice or music file, and no file over 5 MB except the engine's large files: the CLI
-# and the page load the hosted files from their hosts, or from the asset cache (pack-sizes.ts).
+# No model, voice or music file, and no bytes shipped two times: the CLI and the page load the
+# hosted files from their hosts, or from the asset cache (pack-sizes.ts).
 node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz"
 # The packages that ship the engine have the license file of eSpeak NG and the license field
 # "MIT AND GPL-3.0-or-later".
