@@ -112,8 +112,8 @@ export interface UiState {
   /** The voices of the page (`PageData.voices`): the voices of the site that speak its language.
    * The dialog of the voices lists only these. */
   voices: readonly string[];
-  /** The engine's catalog, from the site bundle: the names, the groups and the files of the voices.
-   * Null before the app reads the site bundle. */
+  /** The engine's catalog, from the site list: the names, the groups and the files of the voices.
+   * Null before the app reads the site list. */
   catalog: NarrationCatalog | null | undefined;
   /** The sound is muted. */
   muted: boolean;
@@ -392,7 +392,7 @@ export type UiEvent =
   | { type: "scheme"; mode: Mode }
   /** The kept settings, read one time at the start. */
   | { type: "kept"; settings: Choices }
-  /** The engine's catalog, from the site bundle. */
+  /** The engine's catalog, from the site list. */
   | { type: "catalog"; catalog: NarrationCatalog }
   /** The build watches the video `name`, with the fields `theme` of its theme (null before the
    * build loads it). */

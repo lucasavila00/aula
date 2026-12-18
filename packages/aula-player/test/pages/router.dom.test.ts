@@ -303,7 +303,7 @@ test("each page of the app on a site (the site paths that aula site writes) show
   // The paths of the site of a library with the series `basics` and these videos, as the engine
   // makes them (`site.sitePaths`).
   const paths: SitePaths = {
-    bundle: "bundle-ab.json",
+    list: "site-ab.json",
     series: [{ id: "basics", page: pagePath("basics/", "basics/index.html", "../") }],
     videos: [
       {
@@ -312,9 +312,10 @@ test("each page of the app on a site (the site paths that aula site writes) show
           pagePath("intro/", "intro/index.html", "../"),
           pagePath("intro/article/", "intro/article/index.html", "../../"),
         ],
+        bundle: "intro/",
         markdown: pagePath("intro/index.md", "intro/index.md", "../"),
       },
-      { id: "rates", views: [pagePath("rates/", "rates/index.html", "../")] },
+      { id: "rates", views: [pagePath("rates/", "rates/index.html", "../")], bundle: "rates/" },
     ],
     hosted: [],
   };

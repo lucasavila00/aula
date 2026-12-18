@@ -15,8 +15,8 @@ import { press } from "../controls.ts";
 const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
 
 // The pages fixture site (`aula site` in fixtures/pages, see sites.ts), served as static files.
-// The page lists the fixture videos of `fixtures/pages/` from the prebuilt site bundle
-// (`bundle-<build id>.json`) that the command wrote, and opens one: it narrates and plays it.
+// The page lists the fixture videos of `fixtures/pages/` from the prebuilt site list
+// (`site-<build id>.json`) that the command wrote, and opens one: it narrates and plays it.
 // The page
 // narrates with aula-voice. The test puts a fake in place of the narrator worker: CI downloads no model. It answers each speech with silence and even word
 // times, or with an error that stops the app. It answers each clock (`time`) at once, with the
@@ -381,8 +381,8 @@ test("the page lists the fixture videos; one click narrates a video and plays it
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   expect(spoken).not.toEqual([]);
-  expect(siteRequests.some((p) => /^\/bundle-[0-9a-f]+\.json$/.test(p))).toBe(true);
-  expect(siteRequests).not.toContain("/bundle.json");
+  expect(siteRequests.some((p) => /^\/site-[0-9a-f]+\.json$/.test(p))).toBe(true);
+  expect(siteRequests).not.toContain("/site.json");
   expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(siteRequests.filter((p) => p.endsWith(".ts"))).toEqual([]);
   expect(siteRequests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
@@ -1022,7 +1022,7 @@ test("a current page does not load again", async ({ browser }) => {
   expect(documents).toHaveLength(1);
 });
 
-test("one held load: the splash paints before any script, the voice downloads from the HTML, the sidebar renders from the site bundle before the engine, and the pool workers start from the build's folder", async ({
+test("one held load: the splash paints before any script, the voice downloads from the HTML, the sidebar renders from the site list before the engine, and the pool workers start from the build's folder", async ({
   browser,
 }) => {
   const id = buildId();
@@ -1104,7 +1104,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
   await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText(/^Downloaded$|^Downloading/, {
     timeout: 60_000,
   });
-  // The sidebar renders from the site bundle while the engine wasm is held, and no worker of the cues
+  // The sidebar renders from the site list while the engine wasm is held, and no worker of the cues
   // may start until loadBuiltVideos() finishes: only the build and the render run.
   await videosTab(other);
   const list = other.getByRole("list", { name: "Videos" }).getByRole("button");
@@ -1159,9 +1159,9 @@ test("one held load: the splash paints before any script, the voice downloads fr
     timeout: 60_000,
   });
   expect(weights).toHaveLength(1);
-  // The one bundle request is at the build's name, from the entry chunk's folder (#1314).
-  expect(requests.filter((p) => p === `/bundle-${id}.json`)).toHaveLength(1);
-  expect(requests).not.toContain("/bundle.json");
+  // The one site list request is at the build's name, from the entry chunk's folder (#1314).
+  expect(requests.filter((p) => p === `/site-${id}.json`)).toHaveLength(1);
+  expect(requests).not.toContain("/site.json");
   expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
   expect(requests.filter((p) => p.startsWith("/tree/"))).toEqual([]);

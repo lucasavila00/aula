@@ -26,7 +26,8 @@ import { PAGE_DATA_ID } from "aula-site";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-/** The version of `@beff/aula` from its package.json, for the web app footer. */
+/** The version of `@beff/aula` from its package.json, for the web app footer and the check of a
+ * video bundle. */
 function aulaPackageVersion(): string {
   const raw: unknown = JSON.parse(readFileSync(here("../aula/package.json"), "utf8"));
   if (typeof raw !== "object" || raw == null) throw new Error("packages/aula/package.json is not an object");
@@ -238,6 +239,8 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
+      // The version of aula that the page plays: it plays a video bundle of this version only.
+      "import.meta.env.AULA_VERSION": JSON.stringify(aulaPackageVersion()),
       AULA_ISOLATION_HEADERS: JSON.stringify(isolationHeaders),
     },
     plugins: [

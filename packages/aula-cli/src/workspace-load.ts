@@ -320,7 +320,7 @@ export async function withRoot<T>(
     return { _tag: "Left", left: shown(left) };
   }
   const prepared = preparedRoot.result.right;
-  const bundle = includeDrafts ? { ...prepared.bundle, includeDrafts: true } : prepared.bundle;
+  const bundle = prepared.bundle;
   const exists = (file: string): boolean => capabilities.fs.existsSync(path.resolve(folder, file));
   const media = (file: string): MediaSource | null | undefined => {
     const first = file.startsWith("node_modules/") ? tree.diskPath(file) : path.resolve(root, file);

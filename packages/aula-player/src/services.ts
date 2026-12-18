@@ -18,7 +18,7 @@ import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
 import { compileWasm } from "./pool/phonon-wasm.ts";
 import { siteStore, type SettingStore } from "./settings.ts";
-import { StaleBundleError } from "./site-bundle.ts";
+import { StaleListError } from "./site-bundle.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
@@ -218,7 +218,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       },
       onError: (crash, stale) => {
         // A page that aula loads again (RELOAD_MARK) stops its work, and that work fails: those
-        // errors are not crashes (#1149). Each other error is. A stale site bundle (#1314) is
+        // errors are not crashes (#1149). Each other error is. A stale site list (#1314) is
         // neither: it goes to the reload screen, and no error of the stopped work follows it to
         // the error screen.
         const reloading = (): boolean => platform.document.documentElement.hasAttribute(RELOAD_MARK);
@@ -229,12 +229,12 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
             event.error instanceof Error
               ? event.error
               : new ForeignError(event.message, placeStack(event.filename, event.lineno, event.colno));
-          if (error instanceof StaleBundleError) stale();
+          if (error instanceof StaleListError) stale();
           else crash(crashOf(error, placeText(event.filename, event.lineno, event.colno)));
         });
         platform.addEventListener("unhandledrejection", (event) => {
           if (reloading()) return;
-          if (event.reason instanceof StaleBundleError) stale();
+          if (event.reason instanceof StaleListError) stale();
           else crash(crashOf(event.reason, null));
         });
       },

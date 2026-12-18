@@ -138,9 +138,11 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   page.onSettled = () => {
     splash.end();
   };
+  // A clip of the chosen video is a file of its bundle.
   page.reads(async (path) => {
     const files = current();
-    return files == null ? { _tag: "Right", right: null } : await files.bytes(path);
+    const chosen = state.kind === "open" && state.chosen.kind === "chosen" ? state.chosen.name : null;
+    return files == null || chosen == null ? { _tag: "Right", right: null } : await files.file(chosen, `media/${path}`);
   });
   const player = createPlayer(capabilities, page, strings);
   /** The player and the build play at `speed` (#1151): the player waits at its place until the
@@ -188,7 +190,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         reported?.();
         return;
       case "stale": {
-        // The site bundle is stale (#1314): playback, the builds and the pool stop, and the
+        // The site list is stale (#1314): playback, the builds and the pool stop, and the
         // reload screen takes the place of the page. A reload fetches a fresh `index.html`,
         // which names this build's files. The errors of the stopped work show nothing: the
         // workspace is stale, so they get no effect.
@@ -275,10 +277,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     if (moment) page.render(moment);
   };
   capabilities.page.frame(tick);
-  // The header shows the site's title: the title of the page's HTML until the site bundle gives
-  // it, and on a page with no site bundle.
+  // The header shows the site's title: the title of the page's HTML until the site list gives
+  // it, and on a page with no site list.
   page.siteTitle(capabilities.document.title);
-  /** Lists the videos: from the site bundle, which Node writes, so the list shows at once and no
+  /** Lists the videos: from the site list, which Node writes, so the list shows at once and no
    * chapter loads. When it has diagnostics, the build worker writes their texts. With no files,
    * the list is empty. A stale bundle (#1314) rejects here and goes up to the page's one handler,
    * which stops the app with the reload screen. */
@@ -289,7 +291,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
       send({ type: "listed", result: { _tag: "Left", left: await built.shown(listing.left) }, site: null });
       return;
     }
-    // The paths and the catalog of the voices come with the list, from the same site bundle: the
+    // The paths and the catalog of the voices come with the list, from the same site list: the
     // side column shows a video only after the list, and the settings name the voices from it.
     if (bundle != null) {
       page.sitePaths(await bundle.paths());

@@ -184,7 +184,7 @@ const SEGMENT =
  * for a video with one view. The link of the open view is the router's active link. */
 function ViewSwitch({ shell, video }: { shell: Pick<Shell, "side" | "strings">; video: Video }) {
   // The site root, captured when the router was made (router.tsx): the MD href is from it (the
-  // site bundle's `paths`), as the links of the views are, so it resolves from every route, under
+  // site list's `paths`), as the links of the views are, so it resolves from every route, under
   // every base path, and against a page's `<base>` or none (the root page has none; after a move
   // in the app, a page with none has the URL of its route as its base).
   const root = useSiteRoot();

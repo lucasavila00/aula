@@ -1,5 +1,5 @@
 // The entry file of the page of `aula site` and `aula web` (ADR 04): the app with the files of the
-// site root (the site bundle that the page's data names, and `media/`), and the change events of
+// site root (the site list that the page's data names, and the bundle of each video), and the change events of
 // `aula web` (`changes`). aula-voice in the browser is its narrator. The page is one app (#1281):
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
@@ -27,9 +27,11 @@ const files = siteFiles(
   (url, message) => {
     new EventSource(new URL(url, root)).addEventListener("message", () => void message());
   },
-  // The name of the site bundle, from the page's data: it carries this build's id, so a new entry
-  // script never reads a bundle of another build by a fixed name (#1314).
-  pageData(document).bundle,
+  // The name of the site list, from the page's data: it carries this build's id, so a new entry
+  // script never reads a list of another build by a fixed name (#1314).
+  pageData(document).list,
+  // The version of aula of this page (vite.ts): it plays a video bundle of this version only.
+  typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
 );
 

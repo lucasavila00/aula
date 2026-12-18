@@ -33,8 +33,8 @@ export interface SideState {
   site: string;
   /** What the site lists: null while it loads. */
   listing: Listing | null | undefined;
-  /** The paths of the site (`SiteBundle.paths`): the Markdown link of a video is there. Null
-   * while the site bundle loads, and on a page with no site bundle. */
+  /** The paths of the site (`SiteList.paths`): the Markdown link of a video is there. Null
+   * while the site list loads, and on a page with no site list. */
   paths: SitePaths | null | undefined;
   /** The chosen video: the player plays it, and the title block names it. */
   chosen: string | null | undefined;

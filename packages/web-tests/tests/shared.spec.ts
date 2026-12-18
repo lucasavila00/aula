@@ -10,7 +10,7 @@ import { fastNarrators } from "../fast-narrator.ts";
 // in fixtures (the node group) and on the site that `aula site` in fixtures made, on a static server
 // with no fallback to a page (the site group). The landing page, the media files in the page, and the
 // isolation of the page. The HTTP answers and the files (the paths, the titles, the Open Graph
-// tags, the site bundle, `media/`, the 404 of an unknown path, the splash, the headers) need no
+// tags, the site list, `media/`, the 404 of an unknown path, the splash, the headers) need no
 // browser: web.test.ts and site.test.ts of @beff/aula-cli check them. The URL of each video and the
 // title of the page are rules of the workspace (aula-player's workspace.test.ts); routes.spec.ts
 // keeps one test of them in a browser. The narrator is a fake, so CI downloads no model.
@@ -139,8 +139,8 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
   await expect(clip).toHaveAttribute("src", /^blob:/);
   await expect(page.getByRole("alert")).toBeHidden();
   const paths = read.map((r) => r.path);
-  expect(paths.some((p) => /^\/bundle-[0-9a-f]+\.json$/.test(p))).toBe(true);
-  expect(paths).not.toContain("/bundle.json");
+  expect(paths.some((p) => /^\/site-[0-9a-f]+\.json$/.test(p))).toBe(true);
+  expect(paths).not.toContain("/site.json");
   expect(paths.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(paths.filter((p) => p.endsWith(".ts"))).toEqual([]);
 });

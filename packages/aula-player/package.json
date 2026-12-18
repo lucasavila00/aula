@@ -1,7 +1,7 @@
 {
   "name": "aula-player",
   "private": true,
-  "description": "The web app of aula and its one build, for `aula site` and `aula web`: the player, the page, Web Audio, the worker pool of the page and its task kinds. The page reads the site bundle (`bundle-<build id>.json`) and `media/` from the site root, and aula-voice in the browser is its narrator. Vite builds it into packages/aula-cli/web/site/.",
+  "description": "The web app of aula and its one build, for `aula site` and `aula web`: the player, the page, Web Audio, the worker pool of the page and its task kinds. The page reads the site list (`site-<build id>.json`) and the bundle folder of each video from the site root, and aula-voice in the browser is its narrator. Vite builds it into packages/aula-cli/web/site/.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

@@ -129,7 +129,7 @@ const pausesText = ({ paragraphPauseSeconds, sentencePauseSeconds }: Pauses): st
 const mixText = (strings: UiStrings, { levelDb }: MusicMix): string => fill(strings.menu.level, { value: levelDb });
 
 /** The name of the voice `id` in the menu and in the dialog of the voices: none before the app
- * reads the catalog of the site bundle, which comes with the list of the videos. */
+ * reads the catalog of the site list, which comes with the list of the videos. */
 const shownName = (state: UiState, id: string): string => (state.catalog == null ? "" : voiceName(state, id));
 
 /** The text of the value of each setting in the menu: the label of its option in the table of the

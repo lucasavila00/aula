@@ -100,7 +100,7 @@ export function crashOf(error: unknown, place: string | null | undefined): Crash
   return { message, place, stack: deepest instanceof Error ? stackLines(deepest) : [] };
 }
 
-/** Puts the stale-bundle screen in place of the whole page (#1314): the site bundle did not
+/** Puts the stale-bundle screen in place of the whole page (#1314): the site list did not
  * decode as the shape this build reads (a copy of another build, from the browser's cache), so
  * the page's files do not match. Reloading fetches a fresh `index.html`, which names this build's
  * files. It is not the error screen: there is no error to report. */

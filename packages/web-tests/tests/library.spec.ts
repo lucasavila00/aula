@@ -44,18 +44,16 @@ async function codeFiles(page: Page, requests: readonly string[]): Promise<strin
     const names = await worker.evaluate(() => self.performance.getEntriesByType("resource").map((entry) => entry.name));
     asked.push(...names.map((name) => new URL(name).pathname));
   }
-  return [...new Set(asked.filter((path) => path.startsWith("/code/") && path.endsWith(".js")))];
+  return [...new Set(asked.filter((path) => /^\/[^/]+\/code\/.+\.js$/.test(path)))];
 }
 
-/** The path of the entry file of the code (`code/<name>-<hash>.js`), from the site bundle that the
- * page asked for among `requests`. */
-async function codeOf(page: Page, requests: readonly string[]): Promise<string> {
-  const bundle = requests.find((path) => /\/bundle-[0-9a-f]+\.json$/.test(path));
-  if (bundle == null) throw new Error("the page asked for no site bundle");
-  const json: unknown = await (await page.request.get(bundle)).json();
-  const code: unknown = Reflect.get(Object(Reflect.get(Object(json), "right")), "code");
-  if (typeof code !== "string") throw new Error("the site bundle names no code");
-  return code;
+/** The path of the entry file of the code of the video `id` (`/<id>/code/<name>-<hash>.js`), from
+ * the manifest of its bundle. */
+async function codeOf(page: Page, id: string): Promise<string> {
+  const manifest: unknown = await (await page.request.get(`/${id}/aula-bundle.json`)).json();
+  const entry: unknown = Reflect.get(Object(manifest), "entry");
+  if (typeof entry !== "string") throw new Error(`the bundle of ${id} names no entry`);
+  return `/${id}/${entry}`;
 }
 
 // The page imports the entry file of the code and calls the thunk of each thumbnail (ADR 16): the
@@ -153,9 +151,8 @@ test("the landing page draws its thumbnails from the entry and the thumbnail fil
   // The page imports the entry file and the thumbnail files, together, before the first thumbnail
   // shows. No file of the code that it loads is a chapter file.
   const requests = events.flatMap((event) => ("request" in event ? [event.request] : []));
-  const code = await codeOf(page, requests);
   const loaded = await codeFiles(page, requests);
-  expect(loaded).toContain(`/${code}`);
+  for (const id of firstScreen) expect(loaded).toContain(await codeOf(page, id));
   const texts = new Map(await Promise.all(loaded.map(async (path) => [path, await codeText(page, path)] as const)));
   expect(loaded.filter((path) => isChapter(texts.get(path) ?? ""))).toEqual([]);
   const firstShown = events.findIndex((event) => "shown" in event);
