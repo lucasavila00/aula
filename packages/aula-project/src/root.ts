@@ -22,7 +22,7 @@ import {
   Problems,
   type RunStorageCapability,
 } from "aula-engine";
-import { attempt } from "./pool.ts";
+import { read } from "./effects.ts";
 
 /** Resolves a package specifier of a `theme` field (#1444) like an import from `folder` (the
  * folder of `aula.json`): the absolute path of its module, or a `Left` with why it does not
@@ -93,10 +93,10 @@ export async function declaredRoot(
   const file = path.join(dir, "aula.json");
   if (!capabilities.fs.existsSync(file)) return null;
   const shown = path.relative(root, file) || file;
-  const read = await attempt(Promise.resolve().then(() => capabilities.fs.readFileSync(file, "utf8")));
+  const text = await read(capabilities, file, "utf8");
   const engine = await getEngineMemoized(capabilities);
   const parsed = engineCall(engine, () =>
-    engine.site.aulaJson(shown, read._tag === "Right" ? read.right : undefined),
+    engine.site.aulaJson(shown, text._tag === "Right" ? text.right : undefined),
   );
   if (parsed._tag === "Left") throw new Problems([parsed.left]);
   const { entry, theme: themeWritten, themeIsPackage, language, bundleVoices, warningsAreErrors } = parsed.right;

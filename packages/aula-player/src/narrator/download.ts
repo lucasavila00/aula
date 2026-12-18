@@ -3,9 +3,8 @@
 // a Phonon voice (#934) report them to the indicator of the load of the voice.
 
 import type { Capabilities } from "@beff/diy";
-import type { PinnedFile } from "aula-engine";
+import type { Either, PinnedFile } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
-import { attempt } from "aula-project";
 
 import { assetResponse, keepAsset } from "../asset-cache.ts";
 import type { PageAssetsCapability, PageCapability } from "../capabilities.ts";
@@ -56,9 +55,12 @@ export async function readWithProgress(
  * error, a body cut short) rejects with an error that names the URL (`<url>: <cause>`), as the
  * error screen shows it. There is no retry (#1530). */
 export async function namedByUrl<R>(url: string, running: Promise<R>): Promise<R> {
-  const got = await attempt(running);
-  if (got._tag === "Left") throw new Error(`${url}: ${got.left.message}`, { cause: got.left });
-  return got.right;
+  try {
+    return await running;
+  } catch (error: unknown) {
+    if (!(error instanceof Error)) throw error;
+    throw new Error(`${url}: ${error.message}`, { cause: error });
+  }
 }
 
 /** Bytes for the workers: shared on an isolated page, else a buffer to copy for each worker that
@@ -77,25 +79,25 @@ export function share(
  * page's Cache Storage, or a download from `url` (its hosted file in the site bundle) that is
  * checked and then kept (src/asset-cache.ts). `progress` gets the bytes that arrived. The page's
  * pool asks for each file one time (its `shared` values are lazies of its scope), and keeps a
- * failure. There is no retry. It rejects with what failed: the file's URL and the cause
+ * failure. There is no retry. Its Left is what failed: the file's URL and the cause
  * (`<url>: HTTP 404`). */
 export async function hostedFile(
   capabilities: Capabilities<ClockCapability | HttpCapability | PageAssetsCapability | PageCapability>,
   file: PinnedFile,
   url: string,
   progress: (received: number) => void,
-): Promise<ArrayBuffer | SharedArrayBuffer> {
+): Promise<Either<string, ArrayBuffer | SharedArrayBuffer>> {
   const store = capabilities.assets.cache;
   const response = await namedByUrl(
     url,
     assetResponse(store, url, (at) => capabilities.http(at)),
   );
-  if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
+  if (!response.ok) return { _tag: "Left", left: `${url}: HTTP ${String(response.status)}` };
   const bytes = await namedByUrl(
     url,
     readWithProgress(response, file.bytes, progress, () => capabilities.clock.now(), 100),
   );
   const checked = await keepAsset(store, url, bytes, file.sha256);
-  if (checked._tag === "Left") throw new Error(`${file.name}: ${checked.left}`);
-  return share(capabilities, bytes);
+  if (checked._tag === "Left") return { _tag: "Left", left: `${file.name}: ${checked.left}` };
+  return { _tag: "Right", right: share(capabilities, bytes) };
 }

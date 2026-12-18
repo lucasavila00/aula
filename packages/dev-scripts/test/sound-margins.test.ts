@@ -101,7 +101,9 @@ async function rawSound(
 ): Promise<(text: string) => Promise<Float32Array>> {
   if (voice === "aula/aula") {
     const english = catalogLanguage(await getCatalogMemoized(capabilities), "en").aulaVoice;
-    const model = aulaVoiceModel(engine, await capabilities.assets.hosted(english));
+    const weights = await capabilities.assets.hosted(english);
+    if (weights._tag === "Left") throw new Error(weights.left);
+    const model = aulaVoiceModel(engine, weights.right);
     return async (text) => {
       const calls = engine.tts
         .tokenBatches(text, "en", [])

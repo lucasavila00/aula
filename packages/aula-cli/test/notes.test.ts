@@ -40,7 +40,8 @@ const withTaggers = {
   ...tested,
   assets: {
     ...tested.assets,
-    hosted: (file: PinnedFile) => readFile(new URL(file.name, taggerData)),
+    hosted: (file: PinnedFile) =>
+      readFile(new URL(file.name, taggerData)).then((bytes) => ({ _tag: "Right" as const, right: bytes })),
   },
 };
 

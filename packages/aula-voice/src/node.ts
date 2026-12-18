@@ -217,15 +217,19 @@ export async function placed(
 }
 
 /** The bytes of the pinned file `file` in the asset cache `cache`: a missing file is downloaded
- * from its host and checked by its SHA-256. A file that cannot be had is an error that names the
+ * from its host and checked by its SHA-256. A file that cannot be had is a Left that names the
  * URL and the reason. Each Node entry gives it as `assets.hosted`. */
 export async function hostedBytes(
   capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
   cache: string,
   file: PinnedFile,
-): Promise<Uint8Array> {
+): Promise<Either<string, Uint8Array>> {
   const [hosted] = await placed(capabilities, [file]);
-  return bytesOf(await hostedFile(capabilities, cache, hosted ?? fault(`no place of ${file.name}`)));
+  const got = await hostedFile(capabilities, cache, hosted ?? fault(`no place of ${file.name}`));
+  if (got._tag === "Right") return got;
+  const { url, reason } = got.left;
+  const name = url.split("/").at(-1) ?? url;
+  return { _tag: "Left", left: `cannot download ${name} from ${url}: ${reason}` };
 }
 
 /** The token path with no model (`tokenBatches` of the engine): the token ids of each model run of

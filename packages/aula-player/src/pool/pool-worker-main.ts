@@ -84,8 +84,9 @@ const capabilities: Capabilities<
     wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
     hosted: async (file) => {
       const value = await shared(hostedFileName(file));
-      if (typeof value === "object" && value != null && "failed" in value) throw new Error(String(value.failed));
-      return bytesOf(value);
+      if (typeof value === "object" && value != null && "failed" in value)
+        return { _tag: "Left" as const, left: String(value.failed) };
+      return { _tag: "Right" as const, right: bytesOf(value) };
     },
   },
   clock: {

@@ -133,7 +133,7 @@ const capabilities = Capabilities.create<
   // aula's own files: its packages, and the hosted files (the taggers') in the asset cache.
   assets: {
     ...packagedFiles((url) => nodeFs.readFile(url)),
-    hosted: (file): Promise<Uint8Array> => hostedBytes(capabilities, cache, file),
+    hosted: (file) => hostedBytes(capabilities, cache, file),
   },
   http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
   phonon: requirePhonon,

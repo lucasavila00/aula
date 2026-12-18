@@ -83,7 +83,7 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
     runStorage,
     assets: {
       ...packagedFiles((url) => readFile(url)),
-      hosted: () => Promise.reject(new Error("no hosted file in this test")),
+      hosted: () => Promise.resolve({ _tag: "Left" as const, left: "no hosted file in this test" }),
     },
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),

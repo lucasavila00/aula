@@ -14,7 +14,6 @@ import { Capabilities } from "@beff/diy";
 import {
   assetModule,
   type AssetsCapability,
-  fault,
   getG2pMemoized,
   isAssetFile,
   type RunStorageCapability,
@@ -30,7 +29,7 @@ const bag = Capabilities.create<AssetsCapability | RunStorageCapability | TexCap
   runStorage,
   assets: {
     ...packagedFiles((url) => readFile(url)),
-    hosted: (file) => fault(`nodeEngine() has no hosted file ${file.name}`, "the aula command reads the hosted files"),
+    hosted: async (file) => ({ _tag: "Left" as const, left: `nodeEngine() has no hosted file ${file.name}` }),
   },
   tex: { sync: requireTex },
 });

@@ -4,13 +4,12 @@
 // The two give the same diagnostics, so a dry run has the same message and exit code.
 
 import type { spawn } from "node:child_process";
+import type { Dirent, Stats } from "node:fs";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { aulaError, type Diagnostic, error } from "aula-engine";
+import { aulaError, type Diagnostic, type Either, error } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
-
-import { attempt } from "./pool.ts";
 
 /** Child processes: `node:child_process` `spawn`. */
 export type SpawnCapability = Capability<"spawn", typeof spawn>;
@@ -78,22 +77,69 @@ export function shown(step: Step, folder: string): Outcome {
   return { lines: [`would ${step.does}, after the steps above`], failed: [] };
 }
 
-/** Does `effect`. Rejects with the reason when it fails. */
-async function perform(capabilities: Capabilities<FsCapability | SpawnCapability>, effect: Effect): Promise<void> {
-  switch (effect.kind) {
-    case "run": {
-      const code = await runShown(capabilities, effect.command, effect.args, effect.cwd);
-      if (code !== 0) throw new Error(`it stopped with exit code ${code}`);
-      return;
+/** `cause` as an Error. */
+const asError = (cause: unknown): Error => (cause instanceof Error ? cause : new Error(String(cause)));
+
+/** Does `effect`: a Left with the reason when it fails. */
+async function perform(
+  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  effect: Effect,
+): Promise<Either<Error, void>> {
+  try {
+    switch (effect.kind) {
+      case "run": {
+        const code = await runShown(capabilities, effect.command, effect.args, effect.cwd);
+        if (code !== 0) throw new Error(`it stopped with exit code ${code}`);
+        return { _tag: "Right", right: undefined };
+      }
+      case "write":
+        await capabilities.fs.mkdir(path.dirname(effect.file), { recursive: true });
+        await capabilities.fs.writeFile(effect.file, effect.text);
+        return { _tag: "Right", right: undefined };
+      case "remove":
+        await capabilities.fs.rm(effect.path, { recursive: true });
+        return { _tag: "Right", right: undefined };
+      case "link":
+        await capabilities.fs.mkdir(path.dirname(effect.at), { recursive: true });
+        await capabilities.fs.symlink(path.relative(path.dirname(effect.at), effect.target), effect.at);
+        return { _tag: "Right", right: undefined };
     }
-    case "write":
-      await capabilities.fs.mkdir(path.dirname(effect.file), { recursive: true });
-      return capabilities.fs.writeFile(effect.file, effect.text);
-    case "remove":
-      return capabilities.fs.rm(effect.path, { recursive: true });
-    case "link":
-      await capabilities.fs.mkdir(path.dirname(effect.at), { recursive: true });
-      return capabilities.fs.symlink(path.relative(path.dirname(effect.at), effect.target), effect.at);
+  } catch (cause: unknown) {
+    return { _tag: "Left", left: asError(cause) };
+  }
+}
+
+/** Reads `file` as UTF-8 text: a Left when it cannot be read. */
+export async function read(
+  capabilities: Capabilities<FsCapability>,
+  file: string,
+  encoding: "utf8",
+): Promise<Either<Error, string>>;
+/** Lists `folder`: a Left when it cannot be read. */
+export async function read(
+  capabilities: Capabilities<FsCapability>,
+  folder: string,
+  options: { withFileTypes: true },
+): Promise<Either<Error, Dirent[]>>;
+export async function read(
+  capabilities: Capabilities<FsCapability>,
+  at: string,
+  mode: "utf8" | { withFileTypes: true },
+): Promise<Either<Error, string | Dirent[]>> {
+  try {
+    if (mode === "utf8") return { _tag: "Right", right: capabilities.fs.readFileSync(at, "utf8") };
+    return { _tag: "Right", right: await capabilities.fs.readdir(at, mode) };
+  } catch (cause: unknown) {
+    return { _tag: "Left", left: asError(cause) };
+  }
+}
+
+/** The stat of `at`, without following a link (`lstat`): a Left when it cannot be read. */
+export async function stat(capabilities: Capabilities<FsCapability>, at: string): Promise<Either<Error, Stats>> {
+  try {
+    return { _tag: "Right", right: await capabilities.fs.lstat(at) };
+  } catch (cause: unknown) {
+    return { _tag: "Left", left: asError(cause) };
   }
 }
 
@@ -108,7 +154,7 @@ export async function apply(
   if (step.kind !== "apply") return { lines: [], failed: [step.failed] };
   const lines: string[] = [];
   for (const effect of step.effects) {
-    const done = await attempt(perform(capabilities, effect));
+    const done = await perform(capabilities, effect);
     if (done._tag === "Left") {
       const message = `cannot ${describe(effect, folder)}: ${done.left.message}`;
       return { lines, failed: [error(message, { code: step.code, hint: step.hint })] };

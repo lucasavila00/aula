@@ -34,7 +34,8 @@ const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunSt
   ...tested,
   assets: {
     ...tested.assets,
-    hosted: (file) => fs.readFile(new URL(file.name, taggerData)),
+    hosted: (file) =>
+      fs.readFile(new URL(file.name, taggerData)).then((bytes) => ({ _tag: "Right" as const, right: bytes })),
   },
   fs: { ...fs, existsSync, statSync, readFileSync },
 });

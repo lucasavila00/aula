@@ -545,7 +545,12 @@ export async function musicStems(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   files: readonly StemFile[],
 ): Promise<Int16Array[]> {
-  const bytes = await Promise.all(files.map((file) => capabilities.assets.hosted(file)));
+  const got = await Promise.all(files.map((file) => capabilities.assets.hosted(file)));
+  const bytes: Uint8Array[] = [];
+  for (const each of got) {
+    if (each._tag === "Left") throw new Error(each.left);
+    bytes.push(each.right);
+  }
   const client = await getEngineMemoized(capabilities);
   return bytes.map((each, i) => stemSamples(client, each, files[i]?.name ?? ""));
 }

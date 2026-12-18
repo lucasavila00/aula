@@ -872,8 +872,8 @@ async function hostedStems(
   const got = await Promise.all(
     files.map(async (file) => {
       const one = await once(capabilities, `music-stem:${file.sha256}/${file.name}`, async () => {
-        const read = await attempt(capabilities.assets.hosted(file));
-        if (read._tag === "Left") return { _tag: "Left" as const, left: read.left.message };
+        const read = await capabilities.assets.hosted(file);
+        if (read._tag === "Left") return { _tag: "Left" as const, left: read.left };
         return {
           _tag: "Right" as const,
           right: stemSamples(await getEngineMemoized(capabilities), read.right, file.name),
