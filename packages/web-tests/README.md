@@ -10,4 +10,32 @@ CI runs Chromium and Firefox in 2 shards each and WebKit in 3, each split by the
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the ring on the chapter that loads and the play button.
 
-`tests/golden.spec.ts` shows the golden frames in the player and compares the canvas with its baseline of each browser and with the export's frame. [Golden frames](../../docs/agents/development.md#golden-frames) says when and how to update the baselines.
+`tests/golden.spec.ts` shows the golden frames in the player and compares the canvas with its baseline of each browser and with the export's frame.
+
+## Golden frames
+
+`packages/aula-cli/test/fixtures/golden-frames/frames.json` lists the golden frames: 427×240 PNG files of the fixtures.
+
+| Test | Compares |
+| --- | --- |
+| `packages/aula-cli/test/golden-frames.test.ts` | The export's frames, exactly. |
+| `tests/golden.spec.ts` | The player's canvas with the baseline of each browser, exactly, and with the export within a small tolerance. |
+
+A failure writes the actual picture, the expected one and a diff. CI keeps them as artifacts (`golden-frames-export`, `web-results-<browser>-<shard>`). Look at them before you update.
+
+To update after an intended change:
+
+1. Push the branch.
+2. Run `pnpm golden:update`. It draws the export's frames, runs `.github/workflows/golden.yml` on the branch and copies the browser baselines. The label `golden frames` on a PR also runs the workflow; then run `pnpm golden:update --run <id>`.
+3. Look at each changed picture, then commit and push.
+
+Never make the baselines with your own browsers. To add a frame, add it to `frames.json` and run `pnpm golden:update`.
+
+`packages/aula-cli/test/m-gallery.test.ts` compares one still of each chapter of `fixtures/m-gallery` with `fixtures/m-gallery/stills/<chapter>.png`. After an intended change, run `pnpm aula preview <out> --video m-gallery --no-guides` in `fixtures/`, copy `<out>/<chapter>/stills/L*.png` to `stills/<chapter>.png`, look at each changed picture and commit it.
+
+## Rules
+
+- `build-sites.ts` builds the test sites before Playwright starts. The sites use `aula site --copy-assets`, so Playwright never downloads from the internet.
+- Most tests use a fake narrator (`narrator-swap.ts`, `idle-narrator.ts`), so CI downloads no model.
+- A test never depends on a duration: hold the fake's answers and read the page state.
+- `smooth.spec.ts` fails on a main-thread task over 50 ms of CPU time.

@@ -2,7 +2,7 @@ name: Publish to npm
 
 # A GitHub release with a tag `v*` (for example `v0.1.0`) publishes the three packages at the
 # versions in the tagged commit. `pnpm changeset version` sets them before the release. Refer to
-# docs/agents/development.md#releases.
+# .changeset/README.md.
 on:
   release:
     types: [published]

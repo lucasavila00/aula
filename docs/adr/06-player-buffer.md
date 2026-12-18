@@ -8,7 +8,7 @@ The web player plays a video while the build makes it. The narrator can be slowe
 
 1. **All music first.** The music is a small, fast download, so the player loads all the music of the video before it starts. Then the 2 s rule applies.
 
-2. **One start rule: 2 s ready.** The player plays when 2 s after the position are ready, across chapter edges. It holds when fewer are ready. The same rule applies after a pick of a voice, after a seek and in a title card. After the music, there is no other start rule. The pick rule of #1027 waited for the speech of the next chapter. The build did not make that chapter, and the player waited with no end and no error (#1091).
+2. **One start rule: 2 s ready.** The player plays when 2 s after the position are ready, across chapter edges. It holds when fewer are ready. The same rule applies after a pick of a voice, after a seek and in a title card.
 
 3. **A chapter is all or nothing.** For every voice, the speech of a cue is one unit, its clock and its audio together: a cue has its speech or nothing. A chapter is drawn when all its cues have their speech; after that, it never needs the narrator again for this video and voice.
 
@@ -20,7 +20,7 @@ The web player plays a video while the build makes it. The narrator can be slowe
 
 - **A rule in chapters only:** short chapters give too little time ahead, and long chapters give too much work.
 - **A rule in seconds only:** with 1 worker, the build cannot always make a whole long chapter before the ready part falls to 20 s, so the player waits at the chapter edge.
-- **Two phases by the seconds ready (the rule before #1172):** all the workers until 20 s and the next chapter were ready, then 1 worker to 180 s. The fast fill used every worker also for a chapter that was minutes away, and the steady keep used 1 worker also for a long chapter that 1 worker could not make in time.
+- **Two phases by the seconds ready:** all the workers until 20 s and the next chapter were ready, then 1 worker to 180 s. The fast fill used every worker also for a chapter that was minutes away, and the steady keep used 1 worker also for a long chapter that 1 worker could not make in time.
 
 ## Consequences
 

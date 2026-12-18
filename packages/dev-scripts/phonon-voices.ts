@@ -9,6 +9,9 @@
 // voices, `phonon/<name in lower case, with no accent>`, with their provider, their locale, their
 // name, their gender, their description, the license of their model and their files. The engine
 // gives it through WIT (`catalog` of the `site` interface); TypeScript has no copy.
+// Do not edit the Rust file. To add a file: add its row to `phonon/files.tsv`, upload it to
+// `aula-models/phonon/<sha256>/<file>` with `Cache-Control: public, max-age=31536000, immutable`,
+// and run this script.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";

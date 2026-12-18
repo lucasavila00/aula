@@ -183,7 +183,7 @@
   (`import-missing`) or that is neither a module nor a file that aula loads (`import-kind`), with
   the fix. `aula site` carries exactly the imported files. The owner-root rule and `asset-outside`
   are gone.
-- 8260945: The first line of each finding shows its code after the severity, as rustc does: `warning[narration-waits]: the narration waits 2.1 s for this move`. It is the same in `aula check`, `aula timeline` and `aula preview`, and the argument errors of the CLI read `error[wrong-argument]: missing <out>`. `docs/agents/cli.md#finding-codes` lists each code with what it means and how to fix it. Every error that aula makes in TypeScript now has its own code (`not-index`, `no-chapter`, `lexicon-shape`), not the generic `error`. To upgrade, change a script or test that matches `error: ` or `warning: ` at the start of a finding to match `error[` or `warning[`, or better, read `code` from `--json`.
+- 8260945: The first line of each finding shows its code after the severity, as rustc does: `warning[narration-waits]: the narration waits 2.1 s for this move`. It is the same in `aula check`, `aula timeline` and `aula preview`, and the argument errors of the CLI read `error[wrong-argument]: missing <out>`. `reference/cli.md` of `@beff/aula-method` lists each code with what it means and how to fix it. Every error that aula makes in TypeScript now has its own code (`not-index`, `no-chapter`, `lexicon-shape`), not the generic `error`. To upgrade, change a script or test that matches `error: ` or `warning: ` at the start of a finding to match `error[` or `warning[`, or better, read `code` from `--json`.
 - 550b7f5: Breaking: five small differences from Manim CE are gone (#1169).
 
   - `mob[i]`, `mob.length` and `for (const x of mob)` use `mob.split()`, as Manim's `__getitem__`, `__len__` and `__iter__`: a mobject with points of its own is item 0 of itself. `arrow[0]` is now the arrow and `arrow[1]` its tip; a group without points of its own is unchanged. Use `mob.submobjects[i]` for a submobject.
@@ -428,7 +428,7 @@
 
 ### Minor Changes
 
-- eab0799: The engine has five hard limits. A scene over one of them gets a clear error at the call, with the fix, and not a wasm trap: groups nested more than 500 levels deep, animations nested more than 100 levels deep, an object with more than 100 000 curves, a move that shows more than 20 000 shapes at one time, and a chapter whose recording is more than 1 GiB. Refer to the limits in `docs/agents/api.md`.
+- eab0799: The engine has five hard limits. A scene over one of them gets a clear error at the call, with the fix, and not a wasm trap: groups nested more than 500 levels deep, animations nested more than 100 levels deep, an object with more than 100 000 curves, a move that shows more than 20 000 shapes at one time, and a chapter whose recording is more than 1 GiB. Refer to the limits in `reference/api.md`.
 - 44799d8: `@beff/aula` exports `phonemize` (#894). `await phonemize(text, lexicon)` gives the phonemes that the narrator reads for a text, with an optional project lexicon. It loads the engine and the G2P data on its first call, so it needs no setup, in Node and in a Vitest test. Use it to test a reading before the narration: `await phonemize("aula", { aula: { say: "ow la" } })`. `@beff/aula/text` stays private. In `@beff/aula-method`, rule 12 of RULES.md names this import in place of `@beff/aula/text`, which the published package does not export.
 - 3306e5b: `m.Image("logo.svg")` draws an SVG file as one picture, with its fills, strokes and linear gradients. It moves, scales, rotates and fades as one object, like a PNG. `aula check` parses the file with resvg, the renderer of the export, and stops at the line of the call when the file does not parse or draws nothing. The web player draws an SVG at its own size times the device pixel ratio, so it is as sharp as a PNG of that size.
 - d81fb5b: A project can give its own font files, and a text can choose its font (#886, #874).
@@ -719,7 +719,7 @@
 ### Patch Changes
 
 - 5d7bd89: `config` and `configs` are in aula's pronunciation lexicon, and the G2P reads the past tense of a dictionary word with a doubled consonant (`capped`, `planned`, `dropped`) or with `-ied` (`carried`, `applied`) from its stem. `aula check` no longer gives a "no dictionary has it" note for these words (issue #575).
-- e6594c5: Real-clock `dt` updaters now read per-frame `ValueTracker` (and `ComplexValueTracker`) values during moves instead of only end-of-move values, and Lottie recording now opens and closes dynamic child spans replaced inside real-clock updaters (`become`) during moves. Documented the ambient real-clock stream pattern (pooled dots + animated `ValueTracker`s + fading/draining and removing when finished) in `docs/agents/chapters.md`, `SKILL.md`, and `RULES.md`.
+- e6594c5: Real-clock `dt` updaters now read per-frame `ValueTracker` (and `ComplexValueTracker`) values during moves instead of only end-of-move values, and Lottie recording now opens and closes dynamic child spans replaced inside real-clock updaters (`become`) during moves. Documented the ambient real-clock stream pattern (pooled dots + animated `ValueTracker`s + fading/draining and removing when finished) in `reference/chapters.md`, `SKILL.md`, and `RULES.md`.
 
 ## 0.6.0
 
@@ -824,7 +824,7 @@
   - `@beff/aula-cli`: the `aula` command. It is one bundle, with the narration, the project bundler and the web app.
   - `@beff/aula-method`: the method. `SKILL.md` has the production steps, `RULES.md` the rules, `REVIEW.md` the review rubric, and `paragraph` the checks of the rules that a program can check.
 
-  The packages need Node 24. They have no native dependency and no install script. Refer to [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md).
+  The packages need Node 24. They have no native dependency and no install script.
 
 - 6a79678: `aula check <folder> [<chapter> ...]` runs every check that draws no frames. It needs no narration. Errors make the exit code 1. Warnings do not change it.
 
@@ -851,7 +851,7 @@
   - All of Manim CE's animations, the updaters, the rate functions, the colours and the constants.
   - The methods of `Mobject`, `VMobject` and `Scene`. A node of the picture has one `m.Mobject`, so `===` compares nodes, and `group[i]` is a submobject.
 
-  The frames match Manim's pixels within a small delta. `docs/agents/api.md` lists the Manim CE names that are out of scope, with the reason for each, and a test compares `m` with the list of Manim CE's public names.
+  The frames match Manim's pixels within a small delta. `packages/aula/test/manim-ce-scope.md` lists the Manim CE names that are out of scope, with the reason for each, and a test compares `m` with the list of Manim CE's public names.
 
 - 6a79678: A project is a folder with `index.ts`. Its default export is `defineProject({ title, storyboard, chapters, theme?, card? })`. The folder also has the chapter modules and the other files of the project. A project imports only the files of its folder and packages, such as its kit.
 

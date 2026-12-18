@@ -100,7 +100,7 @@ heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
 
 - The first argument is one written word: no space, no square bracket. Captions, cards and the word times show it. The narrator speaks the reading.
 - A `say` takes no other `${…}`.
-- Do not write misaki's inline form (`[x](/y/)`) in a `say`. It is an error.
+- Do not write misaki's inline form (a word in square brackets, then its phonemes between slashes in parentheses) in a `say`. It is an error.
 
 ### The video lexicon
 

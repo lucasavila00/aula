@@ -253,7 +253,7 @@
   - Breaking: `aula` with no command prints the list of the commands on stderr and exits with code 1.
   - Each argument error has one form, with the hint `` run `aula <command> --help`  ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
   - `--port N` and `--host H` are now written `--port <port>` and `--host <host>`.
-  - METHOD.md links to the command table of docs/agents/cli.md and does not copy it.
+  - METHOD.md links to the command list of the CLI and does not copy it.
 
 - afc8a03: `aula export` is only to give a file to a person. The method, the docs and `aula --help` now say so, and give a table of the command for each check: `aula check`, `aula timeline` and `aula script`, `aula preview`, and the person in `aula web`.
 - 5adce21: Breaking: the style of a video is one field, `theme` (#1157). A theme has four groups: `picture` (the colours, sizes and fonts of today's theme, and the font files `fonts` and the `card`), `narration` (`narrator`, `paragraphPauseSeconds`, `sentencePauseSeconds` and the `lexicon`), `captions` (`on`, `size`) and `page` (`accent`). `m.theme` is the complete default theme. `AulaVideo` and `AulaSeries` take a part of a theme (`m.ThemePart`): the parts are laid over `m.theme`, from the root series down to the video, and for each field the nearest part wins; the font files and the words of the lexicon add up. `m.mergeTheme(...parts)` lays parts over each other in code, for a kit with a video.
@@ -850,7 +850,7 @@
 
 - 5d7bd89: `config` and `configs` are in aula's pronunciation lexicon, and the G2P reads the past tense of a dictionary word with a doubled consonant (`capped`, `planned`, `dropped`) or with `-ied` (`carried`, `applied`) from its stem. `aula check` no longer gives a "no dictionary has it" note for these words (issue #575).
 - f9e6622: Step 5 of `SKILL.md` and the animator brief name `node_modules/@beff/aula/dist/`, where `engine.d.ts` and `manim.d.ts` are in the published package, so an animator that opens the path directly finds them.
-- e6594c5: Real-clock `dt` updaters now read per-frame `ValueTracker` (and `ComplexValueTracker`) values during moves instead of only end-of-move values, and Lottie recording now opens and closes dynamic child spans replaced inside real-clock updaters (`become`) during moves. Documented the ambient real-clock stream pattern (pooled dots + animated `ValueTracker`s + fading/draining and removing when finished) in `docs/agents/chapters.md`, `SKILL.md`, and `RULES.md`.
+- e6594c5: Real-clock `dt` updaters now read per-frame `ValueTracker` (and `ComplexValueTracker`) values during moves instead of only end-of-move values, and Lottie recording now opens and closes dynamic child spans replaced inside real-clock updaters (`become`) during moves. Documented the ambient real-clock stream pattern (pooled dots + animated `ValueTracker`s + fading/draining and removing when finished) in `reference/chapters.md`, `SKILL.md`, and `RULES.md`.
 - Updated dependencies [5d7bd89]
 - Updated dependencies [e6594c5]
   - @beff/aula@0.6.1
@@ -1005,7 +1005,7 @@
   - `@beff/aula-cli`: the `aula` command. It is one bundle, with the narration, the project bundler and the web app.
   - `@beff/aula-method`: the method. `SKILL.md` has the production steps, `RULES.md` the rules, `REVIEW.md` the review rubric, and `paragraph` the checks of the rules that a program can check.
 
-  The packages need Node 24. They have no native dependency and no install script. Refer to [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md).
+  The packages need Node 24. They have no native dependency and no install script.
 
 - 6a79678: `@beff/aula-method` is one way to make a narrated explainer video with aula. The core packages never import it.
 

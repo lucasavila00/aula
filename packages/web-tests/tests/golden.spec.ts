@@ -25,7 +25,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 //
 // The stage is 427×240 CSS pixels at 1 device pixel each: half of the 854×480 scene, the size of
 // the export's golden frames. `pnpm golden:update` updates the baselines
-// (docs/agents/development.md).
+// (packages/web-tests/README.md).
 
 /** One golden frame (frames.json). */
 interface Golden {

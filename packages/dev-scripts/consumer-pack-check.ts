@@ -10,7 +10,7 @@
 //   project has one engine (#1614)
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
-// - a Vitest run with the config of docs/agents/kits.md (`aulaFiles()`) makes `m.Rectangle(...)`,
+// - a Vitest run with the config of reference/kits.md of aula-method (`aulaFiles()`) makes `m.Rectangle(...)`,
 //   `m.MathTex("x^2")` and `m.Tex("hello")` from the packed package in a run that the test opens
 //   (`videoRun(await nodeEngine())`), and `@beff/aula` exports no load function. MathJax loads at the first
 //   formula: the test file with no formula does not load it
@@ -277,7 +277,7 @@ writeFileSync(
   ].join("\n"),
 );
 
-// A kit's Vitest, as docs/agents/kits.md gives it: each test opens its run.
+// A kit's Vitest, as reference/kits.md of aula-method gives it: each test opens its run.
 writeFileSync(
   join(install, "vitest.config.mjs"),
   `import { aulaFiles } from "@beff/aula/node";

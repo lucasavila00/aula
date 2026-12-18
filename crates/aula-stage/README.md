@@ -10,4 +10,21 @@ It is a separate crate because it is the one place where a chapter meets time. T
 below it knows no time, and the parts above it only read what it records. It does no I/O: the
 caller gives the narration and takes the frames.
 
+### How a chapter runs
+
+The engine runs each chapter in three passes (`chapter`):
+
+| Pass | What it does |
+| --- | --- |
+| Text | Reads the items and calls no move. It gives the script and the storyboard. |
+| Order (`checkChapter`) | Calls the moves in order, with no clock. The rule hooks read the stage after each play. |
+| Render (`renderChapter`) | Calls each move once on the narration clock and records one scene (`aula-scene`). |
+
+A move takes the timing of its `show`: its plays share that time in proportion to their run
+times, and the picture holds until the next `say`. `aula preview` and `aula export` draw the
+frames of the scene in the renderer component (`aula-render`).
+
+A change to the recorder or the sampler: run `packages/dev-scripts/test/oracle-frames.test.ts`
+and `scene-prune.test.ts`.
+
 <!-- cargo-rdme end -->

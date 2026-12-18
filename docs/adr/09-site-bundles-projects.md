@@ -24,7 +24,7 @@ A build that draws pictures is slow in proportion to the size of the library: ea
 ## Rejected options
 
 - **Stills of the article that `aula site` renders in Node:** the build time grows with each paragraph of each video.
-- **`<video>/poster.png` that `siteFiles` draws in Node** (the first design of #1642): it gave `aula site` and `aula web` a narrator, a clock and a PNG encoder, and a cache to hide their cost.
+- **`<video>/poster.png` that `siteFiles` draws in Node**: it gave `aula site` and `aula web` a narrator, a clock and a PNG encoder, and a cache to hide their cost.
 - **A frame of a chapter as the thumbnail:** it needs the clock of the chapter, and the picture changes when the chapter changes. An explicit thumbnail is one small function with no clock.
 - **An `og:image` from a picture file that the site writes:** it is the same build work. One picture for the whole site is a setting that nothing needs.
 

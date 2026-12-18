@@ -2,7 +2,7 @@
 
 ## Context
 
-The engine places the narration: it adds the waits of a chapter and it gives the frame of each sample. TypeScript did the same arithmetic again: the waits in 4 places, the pause of a sentence, the frame of a sample in 5 places, and the chapter starts in 4 sums ([#1644](https://github.com/lucasavila00/aula/issues/1644)). The copies rounded in different ways: a pause with `round` or with `floor`, and a frame with ties up or with ties to even. At 24 kHz and 60 fps, the two frame rules give frames that are one apart for a sample with `sample mod 400 == 200`.
+The engine places the narration: it adds the waits of a chapter and it gives the frame of each sample. Two copies of this arithmetic can round in different ways: a frame with ties up or with ties to even. At 24 kHz and 60 fps, the two frame rules give frames that are one apart for a sample with `sample mod 400 == 200`.
 
 ## Decision
 
@@ -21,7 +21,7 @@ The engine places the narration: it adds the waits of a chapter and it gives the
 - **Keep the TypeScript copies, with a parity test for each:** a test finds a difference only for the cases that it has. Each new caller adds a copy.
 - **One TypeScript module for the clock:** the engine draws on its own clock, so there are still two clocks, in two languages.
 - **Times in seconds in WIT:** each reader then rounds to a sample or to a frame again, with its own rule.
-- **A timeline for each use (the export, the player, the SRT):** this is the state before this ADR. Only one of the four sums was on the frame grid.
+- **A timeline for each use (the export, the player, the SRT):** four sums, and only the one of the engine is on the frame grid.
 
 ## Consequences
 

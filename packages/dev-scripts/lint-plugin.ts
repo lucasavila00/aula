@@ -1,7 +1,7 @@
 // The local oxlint rules (`oxlint.config.ts` "jsPlugins").
 //
 // `aula/no-catch`: a failure that goes up to the top is thrown where it happens, and nothing
-// between catches it; a failure that a caller handles is an `Either` (docs/agents/development.md#errors).
+// between catches it; a failure that a caller handles is an `Either` (AGENTS.md#errors).
 // Only the files of the rule's `files` option may catch: the top-level handler of each process,
 // `user-code.ts` (chapter and kit code) and the adapters of platform APIs that report a handled
 // failure only by a throw. A new catch needs a change to that list, not a comment. The rule also
@@ -144,7 +144,7 @@ interface Context {
 }
 
 const MESSAGE =
-  "do not catch: throw where the failure happens and let it go up, or return an Either that the caller branches on (docs/agents/development.md#errors)";
+  "do not catch: throw where the failure happens and let it go up, or return an Either that the caller branches on (AGENTS.md#errors)";
 
 /** The files that may catch: the `files` option, paths from the workspace root. */
 function allowed(context: Context): readonly string[] {
@@ -153,8 +153,7 @@ function allowed(context: Context): readonly string[] {
   return Array.isArray(files) ? files.filter((f): f is string => typeof f === "string") : [];
 }
 
-const SWALLOW =
-  "do not swallow an error: handle it, or let it go up to the top-level handler (docs/agents/development.md#errors)";
+const SWALLOW = "do not swallow an error: handle it, or let it go up to the top-level handler (AGENTS.md#errors)";
 
 const INLINE_IMPORT_TYPE =
   "use a module-level import type instead of an inline import type member expression: import the type at the top and name it there";

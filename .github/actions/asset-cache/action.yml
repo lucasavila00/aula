@@ -1,7 +1,7 @@
 name: Keep aula's asset cache
 description: >
   aula's asset cache (`~/.cache/aula/assets/<sha256>/<file>`) from the Actions cache, keyed by the
-  files of the pins, as a user's CI keeps it (docs/agents/cli.md).
+  files of the pins, as a user's CI keeps it (reference/cli.md of aula-method).
 
 inputs:
   files:

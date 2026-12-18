@@ -2,7 +2,7 @@
 
 ## Context
 
-The TypeScript of aula loads its large resources (the engine, the G2P data, the taggers, MathJax, the sampler, the voice models, esbuild) on their first use. Each place does this with its own code: a module `let x` with `x ??= load()`, a `Map` of promises, a pair of `useX()` and `initX()` functions that the caller must call in the correct order, or a `stop()` function. [#1674](https://github.com/lucasavila00/aula/issues/1674) found 20 such places. Each one has its own rules for a failed load and for the close, and the caller must know them.
+The TypeScript of aula loads its large resources (the engine, the G2P data, the taggers, MathJax, the sampler, the voice models, esbuild) on their first use.
 
 ## Decision
 
@@ -16,7 +16,3 @@ The TypeScript of aula loads its large resources (the engine, the G2P data, the 
 4. **No global state.** A scope holds only what its lazies made.
 5. **DIY does not change.** If other projects use the scope, it can become a library of its own.
 
-## Consequences
-
-- The sub-issues [#1687](https://github.com/lucasavila00/aula/issues/1687) to [#1692](https://github.com/lucasavila00/aula/issues/1692) move the places of #1674 to the scope.
-- A value of the run is kept in `capabilities.runStorage`; `Lazy.scope` is only local. The engine, its G2P data and its taggers are plain functions of the bag: `getEngineMemoized(capabilities)`, `getG2pMemoized(capabilities)`, `getTaggerMemoized(capabilities, language)`.

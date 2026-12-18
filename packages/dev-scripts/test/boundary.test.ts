@@ -1,4 +1,4 @@
-// The structural rules of the JS monorepo (docs/agents/development.md, "Packages"):
+// The structural rules of the JS monorepo (AGENTS.md, "Code"):
 // - each workspace package has one layer: shell, core, userspace or tooling;
 // - imports go down only. A package may import only the layers that `MAY_IMPORT` gives, from the
 //   `@beff/*` and other workspace dependencies of its package.json and from the import lines of
@@ -24,8 +24,7 @@ const WIT = path.join(ROOT, "crates/aula-engine/wit/engine.wit");
 
 type Layer = "shell" | "core" | "userspace" | "tooling";
 
-/** The layer of each workspace package, by its folder. A new package needs a row here and in
- * the Packages table of docs/agents/development.md. */
+/** The layer of each workspace package, by its folder. A new package needs a row here. */
 const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-cli": "shell",
   "packages/aula-player": "shell",

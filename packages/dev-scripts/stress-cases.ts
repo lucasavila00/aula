@@ -2,7 +2,7 @@
 // chapters, each made in code at a size `n` and a length `t` (the seconds of the cue of its main
 // move). Each case has its sizes, its lengths, the order of growth of its memory and, for a case
 // with a bound (an engine limit), the point just above the limit and the text of the limit's
-// error. Refer to docs/agents/development.md, "The stress bench".
+// error. Refer to README.md, "The stress bench".
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
