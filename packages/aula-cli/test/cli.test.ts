@@ -16,11 +16,12 @@ import { nodeEngine } from "@beff/aula/node";
 const wrongArgument = (message: string, hint: string) =>
   expect.objectContaining({ diagnostics: [expect.objectContaining({ code: "wrong-argument", message, hint })] });
 
+/** The engine's absolute path of an export output `out` in `cwd`. */
+const exportPath = (cwd: string, out: string): string => planned(() => runEngine().engine.exportPath(cwd, out));
+
 describe("aula CLI", () => {
   test("export file paths accept good endings and reject bad endings", async () => {
     await using run = await videoRun(await nodeEngine());
-    const exportPath = (cwd: string, out: string) =>
-      planned(() => runEngine().engine.exportPath(cwd, out));
     expect(exportPath("/work", "out/video.mp4")).toBe("/work/out/video.mp4");
     expect(exportPath("/work", "/abs/clip.mp4")).toBe("/abs/clip.mp4");
     expect(() => exportPath("/work", "out/video.mov")).toThrow(

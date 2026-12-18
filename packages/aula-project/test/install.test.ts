@@ -30,7 +30,10 @@ const tested = await nodeEngine();
 
 /** The engine's plan of `aula install`, with the skills after the packages. */
 async function plan(folder: string, version: string): Promise<InstallStep[]> {
-  return [...runEngine().install.installPackages(folder, version, false), ...runEngine().install.installSkills(folder, false)];
+  return [
+    ...runEngine().install.installPackages(folder, version, false),
+    ...runEngine().install.installSkills(folder, false),
+  ];
 }
 
 /** The package manager of the first run step of `folder`. */
