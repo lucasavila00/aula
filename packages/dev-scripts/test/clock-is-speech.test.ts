@@ -25,16 +25,17 @@ import {
   words as wordsOf,
   type AssetsCapability,
   type RunStorageCapability,
+  type TexCapability,
   memoryStorage,
 } from "aula-engine";
-import { resolveChapters, recommendedVoice, resolveVideos, videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, timeChapter, type Timing, voiceNarrator } from "aula-voice";
 import { type FsCapability } from "aula-voice/node";
 import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, inputsOf, loadEntry } from "aula-project/node";
+import { fixtureVideos } from "./fixture-video.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
@@ -45,7 +46,7 @@ const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
@@ -67,16 +68,12 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
   await using runStorage = memoryStorage();
   const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
   // The videos of fixtures/index.ts, drafts too.
-  const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
-  const found = await Promise.all(
-    resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) =>
-      resolveChapters(video),
-    ),
-  );
+  const loaded = await fixtureVideos(capabilities, ROOT, path.join(ROOT, "fixtures"), true);
+  const found = loaded.videos;
   expect(found.length).toBeGreaterThan(5);
   let cues = 0;
   for (const project of found) {
-    const script = narrationScript(engine, project, texts(project, host(capabilities, engine, ROOT, [])));
+    const script = narrationScript(engine, project, texts(project, loaded.host));
     for (const [index, chapter] of script.entries()) {
       const timings: Timing[] = [];
       const speeches: Speech[] = [];

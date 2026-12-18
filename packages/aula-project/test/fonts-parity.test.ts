@@ -35,7 +35,7 @@ import { expect, test } from "vitest";
 
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import { host, loadVideo } from "../src/node.ts";
+import { loadFixture } from "./bundled-root.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
@@ -135,16 +135,9 @@ test(
   { timeout: 120_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    const project = await loadVideo(
-      capabilities,
-      (url) => import(url),
-      ROOT,
-      path.dirname(FIXTURE),
-      [],
-      undefined,
-      path.basename(FIXTURE),
-    );
-    const disk = host(capabilities, engine, ROOT, []);
+    const loaded = await loadFixture(capabilities, FIXTURE);
+    const project = loaded.project;
+    const disk = loaded.host;
 
     // aula check: the fonts, then each chapter (0 is the title card).
     expect(checkFonts(project, { host: disk })).toEqual([]);
@@ -169,16 +162,9 @@ test(
 
 test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
   await using opened = await videoRun(await nodeEngine());
-  const project = await loadVideo(
-    capabilities,
-    (url) => import(url),
-    ROOT,
-    path.dirname(FIXTURE),
-    [],
-    undefined,
-    path.basename(FIXTURE),
-  );
-  const disk = host(capabilities, engine, ROOT, []);
+  const loaded = await loadFixture(capabilities, FIXTURE);
+  const project = loaded.project;
+  const disk = loaded.host;
   const everyKind = await loadEveryKind();
 
   // The third font: Noto Sans Mono for each role and each face. Its glyphs are not the glyphs of

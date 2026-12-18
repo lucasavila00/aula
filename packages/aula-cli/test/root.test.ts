@@ -10,29 +10,35 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { Problems, settled, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { Problems, settled, type AssetsCapability, type RunStorageCapability, type TexCapability } from "aula-engine";
 import { declaredRoot } from "aula-project/node";
 
 import { parseArgs } from "../src/args.ts";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { rootOf } from "../src/run.ts";
-import { loadEntry } from "../src/video.ts";
-import { videoRun } from "@beff/aula";
+import { pickVideo } from "../src/workspace-load.ts";
+import { recommendedVoice, videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import { userCode } from "./user-code.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.extend(
-  Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
-    ...tested,
-    fs: testFs,
-  }),
-  userCode(),
-);
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  ...tested,
+  fs: testFs,
+});
+
+const pick = (root: string, folder: string) =>
+  pickVideo(capabilities, root, folder, {
+    command: "check",
+    includeDrafts: false,
+    one: true,
+    rules: true,
+    voice: recommendedVoice,
+    notice: undefined,
+  });
 
 /** The diagnostics that reading the `aula.json` of `folder` throws. */
 async function refused(folder: string) {
@@ -51,7 +57,7 @@ test("the root is the current folder, or the folder of --root from it", async ()
 
 test("a video folder under a root is no-aula-json: no search of the parent folders", async () => {
   await using run = await videoRun(await nodeEngine());
-  await expect(loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures/first-video"))).rejects.toMatchObject({
+  await expect(pick(ROOT, path.join(ROOT, "fixtures/first-video"))).rejects.toMatchObject({
     diagnostics: [{ code: "no-aula-json", message: "no aula.json in fixtures/first-video" }],
   });
 });
@@ -60,7 +66,7 @@ test("a folder with no aula.json is no-aula-json, with the aula.json to create",
   await using run = await videoRun(await nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-no-root-"));
   await writeFile(path.join(temp.path, "index.ts"), "export default 1;\n");
-  await expect(loadEntry(capabilities, temp.path, temp.path)).rejects.toMatchObject({
+  await expect(pick(temp.path, temp.path)).rejects.toMatchObject({
     diagnostics: [
       {
         code: "no-aula-json",

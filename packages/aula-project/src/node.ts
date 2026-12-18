@@ -4,66 +4,31 @@
 // series (`AulaSeries`: its videos, in order) or a library (`AulaLibrary`: its series, in order).
 
 import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
 import {
-  isAulaVideo,
-  isAulaLibrary,
-  isAulaSeries,
-  recommendedVoice,
-  resolveChapters,
-  resolveVideo,
-  resolveVideos,
-  type AulaVideo,
-  type AulaLibrary,
-  type AulaSeries,
-  type LazyVideo,
-  type NarrationLanguage,
-  type ResolvedVideo,
-  type ThemePart,
-  type VideoInputs,
-  videoRun,
-} from "@beff/aula";
-import {
   type EngineClient,
   type Host,
-  importUserModule,
-  propertyOf,
-  stackFrames,
-  error,
   type Diagnostic,
-  Problems,
-  wrongArgument,
-  type TexCapability,
-  textEngine,
-  getEngineMemoized,
   type AssetsCapability,
   once,
   type RunStorageCapability,
+  stackFrames,
 } from "aula-engine";
-import {
-  type BundleOutput,
-  ENTRY_HINT,
-  type ImportMap,
-  linkBundle,
-  noAulaJson,
-  resolveBare,
-  type Tree,
-} from "./bundle.ts";
+import { type BundleOutput, type ImportMap, linkBundle } from "./bundle.ts";
+import type { LoadFile } from "./workspace.ts";
 import type { FsCapability } from "aula-voice/node";
 
-import { type LoadFile, themePartOf } from "./workspace.ts";
-import { declaredRoot as coreDeclaredRoot, type DeclaredRoot, type ResolveSpecifier } from "./root.ts";
+import { declaredRoot, type DeclaredRoot } from "./root.ts";
 
 /** The file operations of the tools (aula-voice defines them, so the core packages and
  * the CLI take the same capability). */
 export type { FsCapability };
 
-export type { DeclaredRoot, ResolveSpecifier };
+export type { DeclaredRoot };
 export { refreshLatest } from "./update.ts";
 export { INSTALL_COMMAND, install } from "./install.ts";
 export { runShown } from "./effects.ts";
@@ -98,65 +63,7 @@ export async function writtenBundle(
   };
 }
 
-/** The module of a `theme` specifier (#1444) that Node's `require.resolve` refused (an
- * `exports` with only an `import` condition, which an ES module load accepts): the bundler's
- * resolver (`resolveBare`), read through the file capability. */
-async function exportsFallback(
-  capabilities: Capabilities<FsCapability>,
-  folder: string,
-  specifier: string,
-): Promise<string | null | undefined> {
-  const base = path.parse(path.resolve(folder)).root;
-  const tree: Tree = {
-    read: async (file) =>
-      capabilities.fs.existsSync(base + file) ? capabilities.fs.readFile(base + file, "utf8") : null,
-    list: async () => [],
-  };
-  const from = path.relative(base, path.resolve(folder)).split(path.sep).join("/");
-  const found = await resolveBare(tree, specifier, `${from}/aula.json`);
-  return found == null ? undefined : path.join(base, found);
-}
-
-/** The `code` of an error that Node threw (`catch` binds `unknown`), or undefined when it has
- * none. */
-const errorCode = (cause: unknown): unknown =>
-  typeof cause === "object" && cause != null ? Reflect.get(cause, "code") : undefined;
-
-/** The message of an error, or the text of anything else that was thrown. */
-const errorMessage = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
-
-/** The resolver of a `theme` specifier (#1444) of the host of Node: Node resolution anchored
- * at the folder of `aula.json` (`createRequire` of that file, its `exports` field included),
- * with the bundler's `exports` reading as the fallback for an import-only `exports` (which
- * `require.resolve` refuses with `ERR_PACKAGE_PATH_NOT_EXPORTED`). */
-function nodeResolveSpecifier(capabilities: Capabilities<FsCapability>): ResolveSpecifier {
-  return async (folder, specifier) => {
-    try {
-      return { _tag: "Right", right: createRequire(path.join(folder, "aula.json")).resolve(specifier) };
-    } catch (cause) {
-      if (errorCode(cause) !== "ERR_PACKAGE_PATH_NOT_EXPORTED") {
-        return { _tag: "Left", left: errorMessage(cause) };
-      }
-      try {
-        const fallback = await exportsFallback(capabilities, folder, specifier);
-        return fallback == null ? { _tag: "Left", left: errorMessage(cause) } : { _tag: "Right", right: fallback };
-      } catch (fallbackCause) {
-        return { _tag: "Left", left: errorMessage(fallbackCause) };
-      }
-    }
-  };
-}
-
-/** The root that an `aula.json` declares for `folder` (see `./root.ts`): a `theme` package
- * specifier resolves with the host resolver above unless `resolveSpecifier` gives another. */
-export async function declaredRoot(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  root: string,
-  folder: string,
-  resolveSpecifier?: ResolveSpecifier | null | undefined,
-): Promise<DeclaredRoot | null | undefined> {
-  return coreDeclaredRoot(capabilities, root, folder, resolveSpecifier ?? nodeResolveSpecifier(capabilities));
-}
+export { declaredRoot };
 
 /** The root that the `aula.json` of `folder` declares (`declaredRoot`), read one time in the run
  * and kept in `runStorage`: the start of a command and the load of the root read the same file. */
@@ -164,11 +71,8 @@ export function getDeclaredRootMemoized(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   root: string,
   folder: string,
-  resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<DeclaredRoot | null | undefined> {
-  return once(capabilities, `root:${path.resolve(folder)}`, () =>
-    declaredRoot(capabilities, root, folder, resolveSpecifier),
-  );
+  return once(capabilities, `root:${path.resolve(folder)}`, () => declaredRoot(capabilities, root, folder));
 }
 
 /** Absolute paths that mark engine frames (never a chapter place). In the workspace these are
@@ -251,125 +155,6 @@ export function host(
       return { size: stat.size, read: () => capabilities.fs.readFileSync(full) };
     },
   };
-}
-
-/** The entry module's video, series or library, as its author wrote it, and the inputs of its root
- * (#1461): the theme part of the root's `aula.json` and its language. A folder with no
- * `aula.json` has no root theme and is English. `resolveVideos` derives the videos from them. */
-export interface LoadedEntry<T extends AulaVideo | AulaSeries | AulaLibrary = AulaVideo | AulaSeries | AulaLibrary> {
-  readonly entry: T;
-  /** The entry module (absolute) that the `aula.json` of the root names. */
-  readonly file: string;
-  readonly rootTheme: ThemePart;
-  readonly language: NarrationLanguage;
-  /** The `warningsAreErrors` field of the root's `aula.json`, false when it has none. */
-  readonly warningsAreErrors: boolean;
-}
-
-/** The inputs of a run of `loaded`: its root's, the run's voice `voice` and the run's `notice`. */
-export function inputsOf(
-  loaded: LoadedEntry,
-  voice: VideoInputs["voice"],
-  notice: string | undefined | null,
-): VideoInputs {
-  const { rootTheme, language, warningsAreErrors } = loaded;
-  return { rootTheme, language, warningsAreErrors, voice, notice };
-}
-
-/** Imports the entry module that the `aula.json` of `folder` (an absolute path) names, with
- * `load`, and with it every module that it imports (#1435). Its default export is a video or a
- * series. The theme part of that file (a relative path, or a package specifier resolved from
- * its folder, #1444) and its language come with it (`LoadedEntry`, #1433, #1429). A folder with
- * no `aula.json` is `no-aula-json`; a missing module
- * or a wrong export throws Problems naming the `aula.json`. An import error goes up as it is,
- * and the caller reports it at its line. It imports the modules outside an aula run: a module
- * that makes a Mobject at its top level fails. */
-export async function loadEntry(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  load: LoadModule,
-  root: string,
-  folder: string,
-  glue: readonly string[],
-  resolveSpecifier?: ResolveSpecifier | null | undefined,
-): Promise<LoadedEntry> {
-  const shown = (at: string): string => path.relative(root, at) || ".";
-  const named = (at: string): string => path.relative(root, at) || at;
-  const declared = await getDeclaredRootMemoized(capabilities, root, folder, resolveSpecifier);
-  if (declared == null) throw new Problems([noAulaJson(shown(folder))]);
-  const engine = await getEngineMemoized(capabilities);
-  const missing = (kind: "entry" | "theme"): Problems => {
-    const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
-    const module = kind === "entry" ? declared.entry : declared.theme;
-    const shownModule = kind === "theme" && declared.themeSpecifier != null ? undefined : named(module);
-    return new Problems([engine.site.missingModule(named(declared.file), kind, written, shownModule)]);
-  };
-  const file = declared.entry;
-  if (!capabilities.fs.existsSync(file)) throw missing("entry");
-  await textEngine(capabilities, declared.language);
-  const loaded = await importUserModule(() => load(pathToFileURL(file).href));
-  if (loaded._tag === "Left") throw loaded.left;
-  const exported: unknown = propertyOf(loaded.right, "default");
-  if (!isAulaVideo(exported) && !isAulaSeries(exported) && !isAulaLibrary(exported)) {
-    const rel = path.relative(root, file);
-    throw new Problems([
-      error(
-        `the default export of ${rel} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${shown(declared.file)} declares it as entry`,
-        { code: "not-entry", location: { file: rel, line: 1, col: 0 }, hint: ENTRY_HINT },
-      ),
-    ]);
-  }
-  if (!capabilities.fs.existsSync(declared.theme)) throw missing("theme");
-  const themeLoaded = await importUserModule(() => load(pathToFileURL(declared.theme).href));
-  if (themeLoaded._tag === "Left") throw themeLoaded.left;
-  const part = themePartOf(
-    {
-      file: shown(declared.file),
-      written: declared.themeWritten,
-      module: declared.themeSpecifier ?? shown(declared.theme),
-    },
-    propertyOf(themeLoaded.right, "default"),
-  );
-  if (part._tag === "Left") throw new Problems(part.left);
-  const { language, warningsAreErrors } = declared;
-  return { entry: exported, file, rootTheme: part.right, language, warningsAreErrors };
-}
-
-/** Imports the entry module of `folder` (`loadEntry`) and resolves one of its videos for the
- * voice that it recommends, with no `--notice`, with its chapters (`resolveChapters`): the video
- * `video` (an id) of its series, or its one video. */
-export async function loadVideo(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
-  load: LoadModule,
-  root: string,
-  folder: string,
-  glue: readonly string[],
-  resolveSpecifier?: ResolveSpecifier | null | undefined,
-  video?: string | null | undefined,
-): Promise<ResolvedVideo> {
-  const loaded = await loadEntry(capabilities, load, root, folder, glue, resolveSpecifier);
-  const { entry } = loaded;
-  const shown = path.relative(root, loaded.file);
-  if (video == null && !isAulaVideo(entry)) {
-    throw wrongArgument(`${shown} is a series, not one video`, "give the id of one of its videos");
-  }
-  const found = await pickedVideo(capabilities, loaded, video);
-  if (found == null) throw wrongArgument(`${shown} has no video ${String(video)}`);
-  // The chapter modules import outside the run.
-  return resolveChapters(found);
-}
-
-/** The video `video` (an id) of the entry of `loaded`, or its one video, resolved in an aula run
- * for the voice that it recommends, with no `--notice`. */
-async function pickedVideo(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
-  loaded: LoadedEntry,
-  video: string | null | undefined,
-): Promise<LazyVideo | null | undefined> {
-  await using run = await videoRun(capabilities);
-  const inputs = inputsOf(loaded, recommendedVoice, undefined);
-  const { entry } = loaded;
-  if (video == null && isAulaVideo(entry)) return resolveVideo(entry, inputs);
-  return resolveVideos(entry, inputs).videos.find((each) => each.id === video);
 }
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a

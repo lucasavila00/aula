@@ -15,7 +15,7 @@ import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import type { BuildState, VoiceCapability } from "aula-site";
-import { host, loadVideo } from "../src/node.ts";
+import { loadFixture } from "./bundled-root.ts";
 import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
@@ -57,8 +57,8 @@ const speak = (words: readonly string[]): Speech => {
 
 /** The lines of each caption block of chapter 1 of the fixture `folder`, when its build is idle. */
 async function chapterLines(folder: string): Promise<string[][]> {
-  const loaded = await loadVideo(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), []);
-  const local = localProject(engine, loaded, host(capabilities, engine, ROOT, []));
+  const loaded = await loadFixture(capabilities, path.join(ROOT, folder));
+  const local = localProject(engine, loaded.project, loaded.host);
   const built = videoBuild(
     Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
       ...capabilities,

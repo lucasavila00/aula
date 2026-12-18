@@ -21,12 +21,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { getG2pMemoized, narrationScript, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import {
+  getG2pMemoized,
+  narrationScript,
+  type AssetsCapability,
+  type RunStorageCapability,
+  type TexCapability,
+} from "aula-engine";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import { host, loadEntry } from "aula-project/node";
-import { videoOf } from "./root-video.ts";
+import { fixtureVideo } from "./root-video.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -44,7 +49,7 @@ const engine = await getG2pMemoized(await nodeEngine());
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: testFs,
 });
@@ -96,9 +101,9 @@ const clock = (words: readonly string[]): Timing => ({
 
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
 async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
-  const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
-  const project = await videoOf(root, example);
-  const disk = host(capabilities, engine, ROOT, []);
+  const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures"), example);
+  const project = loaded.video;
+  const disk = loaded.host;
   const cues = narrationScript(engine, project, texts(project, disk))[chapter] ?? [];
   const narration = timeChapter(
     engine,

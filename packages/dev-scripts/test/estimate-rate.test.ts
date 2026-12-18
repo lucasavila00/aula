@@ -38,7 +38,7 @@ import { type FsCapability } from "aula-voice/node";
 import { voiceNarrator } from "aula-voice";
 import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, loadVideo } from "aula-project/node";
+import { fixtureVideo } from "./fixture-video.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -82,16 +82,9 @@ test(
     let margins = 0;
     let estimated = 0;
     for (const folder of found) {
-      const project = await loadVideo(
-        capabilities,
-        (url) => import(url),
-        ROOT,
-        path.dirname(folder),
-        [],
-        undefined,
-        path.basename(folder),
-      );
-      const script = narrationScript(engine, project, texts(project, host(capabilities, engine, ROOT, [])));
+      const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(folder), path.basename(folder));
+      const project = loaded.video;
+      const script = narrationScript(engine, project, texts(project, loaded.host));
       for (const cue of script.flat()) {
         if (cue.kind !== "paragraph") continue;
         const timing = await narrator.time(cue.words, cue);

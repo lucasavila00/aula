@@ -7,7 +7,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { AulaVideo, checkTitle, m, readChapter, renderChapter, say, videoRun } from "@beff/aula";
+import { AulaVideo, checkTitle, m, readChapter, recommendedVoice, renderChapter, say, videoRun } from "@beff/aula";
 import {
   estimateNarration,
   narrationScript,
@@ -23,13 +23,13 @@ import {
 import { Capabilities } from "@beff/diy";
 import { nodeEngine } from "@beff/aula/node";
 import type { FsCapability } from "aula-voice/node";
-import { host, loadVideo } from "../../../src/video.ts";
+import { host } from "../../../src/video.ts";
+import { pickVideo } from "../../../src/workspace-load.ts";
 import { printDiagnostics } from "../../../src/problems.ts";
 import badTitle from "./bad-title.ts";
 import errors from "./index.ts";
 import { theme } from "./theme.ts";
 import { resolvedVideo } from "../../test-inputs.ts";
-import { userCode } from "../../user-code.ts";
 
 let printed: string[] = [];
 const tested = await nodeEngine();
@@ -86,7 +86,16 @@ for (const chapter of errors.chapters) {
 // A project module with a wrong default export names the module.
 const broken = fileURLToPath(new URL("../broken", import.meta.url));
 // The CLI entry reports it as this does.
-const loaded = await importUserModule(() => loadVideo(Capabilities.extend(capabilities, userCode()), ROOT, broken));
+const loaded = await importUserModule(() =>
+  pickVideo(capabilities, ROOT, broken, {
+    command: "check",
+    includeDrafts: false,
+    one: true,
+    rules: true,
+    voice: recommendedVoice,
+    notice: undefined,
+  }),
+);
 out.push(
   loaded._tag === "Right"
     ? "loaded"

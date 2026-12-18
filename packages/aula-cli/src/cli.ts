@@ -27,19 +27,20 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
 import type { LazyVideo, NarrationLanguage } from "@beff/aula";
-import type { AssetsCapability, Either, PinnedFile, RunStorageCapability, TexCapability } from "aula-engine";
+import type {
+  AssetsCapability,
+  Diagnostic,
+  Either,
+  PinnedFile,
+  RunStorageCapability,
+  TexCapability,
+} from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Narrators, PhononCapability, NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import type { SpawnCapability } from "aula-project/node";
 
-import type {
-  EnvCapability,
-  HostedFilesCapability,
-  LoadUserModuleCapability,
-  ThreadCapability,
-  WatchCapability,
-} from "./capabilities.ts";
+import type { EnvCapability, HostedFilesCapability, ThreadCapability, WatchCapability } from "./capabilities.ts";
 import type { Args, CommandName } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
@@ -91,16 +92,13 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, getCatalogMemoized, getEngineMemoized, Lazy, memoryStorage, once, planned, settled } =
+const { diagnosticsOf, getCatalogMemoized, getEngineMemoized, memoryStorage, once, planned, Problems, settled } =
   await import("aula-engine");
 const { packagedFiles, requireTex } = await import("aula-engine/node");
-const { importUserModule } = await import("./load-user.ts");
 
-// The values of this run: the engine, the worker pool, the module hooks of the user's code, and
-// the files of `aula web`. They close when the command ends, also after an error, last made first.
+// The values of this run: the engine, the worker pool, the bundled roots and the files of
+// `aula web`. They close when the command ends, also after an error, last made first.
 await using runStorage = memoryStorage();
-// The local lazies of a command.
-await using lazies = Lazy.scope();
 const nodeFs = {
   ...fs,
   existsSync,
@@ -142,7 +140,6 @@ type CliCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
-  | LoadUserModuleCapability
   | LogCapability
   | NarratorCapability
   | PhononCapability
@@ -157,11 +154,6 @@ function hosted(file: PinnedFile): Promise<Either<string, Uint8Array>> {
   return hostedBytes(capabilities, cache, file);
 }
 
-/** Imports a module of the user's root, with the module hooks of `capabilities`. */
-function loadUser(url: string): Promise<unknown> {
-  return importUserModule(capabilities, url);
-}
-
 const capabilities = Capabilities.create<CliCapability>({
   runStorage,
   log: output.log,
@@ -174,7 +166,6 @@ const capabilities = Capabilities.create<CliCapability>({
   http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
   phonon: requirePhonon,
   tex: { sync: requireTex },
-  loadUserModule: loadUser,
   clock: {
     now: () => performance.now(),
     wall: () => Date.now(),
@@ -207,7 +198,8 @@ const capabilities = Capabilities.create<CliCapability>({
 });
 
 const { printDiagnostics } = await import("./problems.ts");
-const { host, loadEntry } = await import("./video.ts");
+const { host } = await import("./video.ts");
+const { selectVideo, withRoot } = await import("./workspace-load.ts");
 const { commandLine } = await import("./args.ts");
 const { checkOptions, noticeOption, rootOf, run, siteOptions, voiceOption, webOptions } = await import("./run.ts");
 
@@ -288,7 +280,6 @@ async function startVoice(folder: string): Promise<void> {
  * would be done, with `dryRun`), and throws an error for each step that failed. */
 async function installAula(folder: string, version: string, dryRun: boolean): Promise<number> {
   const project = await import("aula-project/node");
-  const { Problems } = await import("aula-engine");
   const installed = await project.install(capabilities, folder, version, dryRun);
   for (const line of installed.lines) capabilities.log.out(line);
   if (installed.failed.length > 0) throw new Problems([...installed.failed]);
@@ -342,55 +333,82 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
       return (await tokens(capabilities, read, readLines())) ? 0 : 1;
     }
     // The lexicon and the language of the video only: no chapter loads.
-    const video = await pickVideo(args, command, rootOf(cwd, args));
+    const root = rootOf(cwd, args);
+    const includeDrafts = args.flags.has("--include-drafts");
+    const videoArg = args.values.get("--video");
+    const engine = await getEngineMemoized(capabilities);
+    const voice = (recommended: string, spokenLanguage: NarrationLanguage): string =>
+      planned(engine, () => engine.site.runVoice(undefined, recommended, spokenLanguage)).id;
+    const found = await withRoot(
+      capabilities,
+      cwd,
+      root,
+      includeDrafts,
+      { rules: true, voice, notice: undefined, folderLabel: relative(cwd, root) || "." },
+      async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
+        _tag: "Right",
+        right: await selectVideo(capabilities, built, {
+          command,
+          only: videoArg == null ? undefined : String(videoArg),
+          includeDrafts,
+          one: true,
+        }),
+      }),
+    );
+    if (found._tag === "Left") throw new Problems(found.left);
+    const video = found.right;
     const read = tokensFor(capabilities, video.language, video.theme.narration.lexicon);
     return (await tokens(capabilities, read, readLines())) ? 0 : 1;
   }
   // The commands of one video: the video of the root, or `--video <id>` of its series.
   const root = rootOf(cwd, args);
-  const picked = await pickVideo(args, command, root);
-  // Its chapters load one time, here: a lazy of the scope of the run (ADR 17). A command about
-  // some chapters loads only their modules.
-  const { resolveChapters } = await import("@beff/aula");
-  const { targetChapters } = await import("aula-video");
-  // `preview` takes its out folder first.
-  const targets = command === "preview" ? args.positional.slice(1) : args.positional;
-  const only = command === "export" ? null : await targetChapters(capabilities, picked, targets, command === "preview");
-  const video = await lazies.async(() => resolveChapters(picked, only))();
-  return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
-}
-
-/** The one video of a command: the video of the root `root`, or `--video <id>` of its series,
- * resolved for the run's `--voice` and `--notice` (#1461). Its chapters are not loaded. */
-async function pickVideo(args: Args, command: string, root: string): Promise<LazyVideo> {
-  const { isAulaVideo, resolveVideos, videoRun } = await import("@beff/aula");
-  const { inputsOf } = await import("aula-project/node");
-  const loaded = await loadEntry(capabilities, cwd, root);
   const given = voiceOption(args.values);
   const engine = await getEngineMemoized(capabilities);
   // The engine checks the voice of the run: `voice-unknown`, and `voice-language` for a voice that
   // cannot speak the language of the video.
   const voice = (recommended: string, language: NarrationLanguage): string =>
     planned(engine, () => engine.site.runVoice(given == null ? undefined : given, recommended, language)).id;
-  await using opened = await videoRun(capabilities);
-  const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
-  const video = args.values.get("--video");
-  const [picked] = planned(engine, () =>
-    engine.engine.runVideos(
-      {
+  const notice = noticeOption(args.values);
+  const includeDrafts = args.flags.has("--include-drafts");
+  const videoArg = args.values.get("--video");
+  const found = await withRoot(
+    capabilities,
+    cwd,
+    root,
+    includeDrafts,
+    { rules: true, voice, notice, folderLabel: relative(cwd, root) || "." },
+    async (built): Promise<Either<Diagnostic[], boolean>> => {
+      const picked = await selectVideo(capabilities, built, {
         command,
-        entry: relative(cwd, loaded.file),
-        series: !isAulaVideo(loaded.entry),
-        ...(video == null ? {} : { only: String(video) }),
-        includeDrafts: args.flags.has("--include-drafts"),
+        only: videoArg == null ? undefined : String(videoArg),
+        includeDrafts,
         one: true,
-      },
-      videos.map(({ id, draft }) => ({ id, draft: draft ?? false })),
-    ),
+      });
+      // Its chapters load one time, here: a lazy of the scope of the run (ADR 17). A command about
+      // some chapters loads only their modules.
+      const { resolveChapters } = await import("@beff/aula");
+      const { targetChapters } = await import("aula-video");
+      // `preview` takes its out folder first.
+      const targets = command === "preview" ? args.positional.slice(1) : args.positional;
+      const only =
+        command === "export" ? null : await targetChapters(capabilities, picked, targets, command === "preview");
+      const video = await resolveChapters(picked, only);
+      const ok = await run(
+        capabilities,
+        cwd,
+        root,
+        command,
+        video,
+        args.positional,
+        args.flags,
+        args.values,
+        built.host,
+      );
+      return { _tag: "Right", right: ok };
+    },
   );
-  const found = videos.find((each) => each.id === picked?.id);
-  if (found == null) throw new Error(`aula ${command}: the engine picked no video`);
-  return found;
+  if (found._tag === "Left") throw new Problems(found.left);
+  return found.right ? 0 : 1;
 }
 
 try {

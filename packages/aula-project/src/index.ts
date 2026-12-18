@@ -59,4 +59,4 @@ export {
   siteListing,
   workspaceHost,
 } from "./workspace.ts";
-export type { LoadedWorkspace, LoadFile, LocalVideo } from "./workspace.ts";
+export type { DeclaredModules, LoadedWorkspace, LoadFile, LocalVideo } from "./workspace.ts";

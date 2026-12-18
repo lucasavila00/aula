@@ -20,8 +20,8 @@ import {
   narrationScript,
   type AssetsCapability,
   type RunStorageCapability,
+  type TexCapability,
 } from "aula-engine";
-import { host, loadEntry } from "aula-project/node";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import { expect, test } from "vitest";
@@ -29,11 +29,11 @@ import { expect, test } from "vitest";
 import { render } from "../src/generated/aula-render.js";
 import { testFs } from "./fixtures/capabilities.ts";
 import { decodePng } from "./png.ts";
-import { videoOf } from "./root-video.ts";
+import { fixtureVideo } from "./root-video.ts";
 
 const tested = await nodeEngine();
 const engine = await getG2pMemoized(tested);
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: testFs,
 });
@@ -43,9 +43,9 @@ const STILLS = path.join(ROOT, "fixtures/m-gallery/stills");
 
 test("each chapter of m-gallery draws the pixels of its still", { timeout: 300_000 }, async () => {
   await using run = await videoRun(tested);
-  const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
-  const project = await videoOf(root, "m-gallery");
-  const disk = host(capabilities, engine, ROOT, []);
+  const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures"), "m-gallery");
+  const project = loaded.video;
+  const disk = loaded.host;
   const script = narrationScript(engine, project, texts(project, disk));
   const files = (await fs.readdir(STILLS)).toSorted();
   expect(files).toEqual(project.chapters.map((chapter) => `${chapter.id}.png`).toSorted());

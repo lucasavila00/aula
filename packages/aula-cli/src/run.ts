@@ -14,6 +14,7 @@ import {
   type TexCapability,
   type VideoFormat,
   type AssetsCapability,
+  type Host,
   type RunStorageCapability,
   getEngineMemoized,
 } from "aula-engine";
@@ -140,6 +141,7 @@ export async function run(
   rest: readonly string[],
   flags: ReadonlySet<string>,
   values: ReadonlyMap<string, number | string>,
+  files?: Host | null | undefined,
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {
@@ -153,15 +155,16 @@ export async function run(
         path.resolve(cwd, first),
         more,
         flags.has("--no-guides"),
+        files,
       );
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
       const format = exportFormat(await getEngineMemoized(capabilities), values);
-      return commands.exportVideo(capabilities, cwd, folder, project, file, format, captionsMode(values));
+      return commands.exportVideo(capabilities, cwd, folder, project, file, format, captionsMode(values), files);
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.
-      return commands.timeline(capabilities, cwd, folder, project, rest, flags.has("--json"));
+      return commands.timeline(capabilities, cwd, folder, project, rest, flags.has("--json"), files);
     default:
       throw new Error(`aula ${command} is not a command of one video`);
   }

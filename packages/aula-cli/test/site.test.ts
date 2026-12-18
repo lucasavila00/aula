@@ -13,7 +13,6 @@ import { PROVIDED_IMPORTS } from "aula-project";
 import { pickBed } from "aula-music";
 import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
 import { texts } from "aula-video";
-import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import {
   ASSET_EXTENSIONS,
@@ -27,22 +26,14 @@ import {
   type RunStorageCapability,
   getG2pMemoized,
 } from "aula-engine";
-import {
-  catalogLanguage,
-  catalogVoice,
-  resolveChapters,
-  recommendedVoice,
-  renderChapter,
-  resolveVideos,
-  videoRun,
-} from "@beff/aula";
+import { catalogLanguage, catalogVoice, resolveChapters, recommendedVoice, renderChapter, videoRun } from "@beff/aula";
 import type { HostedFilesCapability } from "../src/capabilities.ts";
 import type { LogCapability } from "aula-engine/capability";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
-import { host } from "../src/video.ts";
 import { inside, site, within } from "../src/site.ts";
+import { withRoot } from "../src/workspace-load.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The line of `aula check` for the draft `wip` that it skips. */
@@ -1178,8 +1169,18 @@ test(
       expect(await fs.readFile(path.join(out, "media", file))).toEqual(await fs.readFile(path.join(folder, file)));
     }
 
-    // `aula check` in the folder: the host of Node names each file that the videos read.
-    const disk = host(capabilities([]), engine, folder);
+    // `aula check` in the folder: the host names each file that the videos read.
+    const caps = capabilities([]);
+    const root = await withRoot(
+      caps,
+      folder,
+      folder,
+      false,
+      { rules: true, voice: recommendedVoice, notice: undefined, folderLabel: folder },
+      async (built) => ({ _tag: "Right" as const, right: built }),
+    );
+    if (root._tag === "Left") throw new Error(root.left.map((d) => d.message).join("\n"));
+    const disk = root.right.host;
     const asked = new Set<string>();
     const reading: Host = {
       ...disk,
@@ -1188,8 +1189,7 @@ test(
         return disk.media?.(file);
       },
     };
-    const kitLogo = await loadEntry(capabilities([]), (url) => import(url), folder, folder, [], undefined);
-    for (const lazy of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
+    for (const lazy of root.right.workspace.videos) {
       const video = await resolveChapters(lazy);
       narrationScript(engine, video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(engine, cues, "en") });

@@ -6,35 +6,42 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
+import { type AssetsCapability, type RunStorageCapability, type TexCapability, memoryStorage } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { testFs } from "./fixtures/capabilities.ts";
 import { printDiagnostics } from "../src/problems.ts";
 import { tokensFor } from "../src/tokens.ts";
-import { loadEntry } from "../src/video.ts";
-import { videoRun } from "@beff/aula";
+import { pickVideo } from "../src/workspace-load.ts";
+import { recommendedVoice, videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import { userCode } from "./user-code.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const failed = new Error("the engine files are not there");
-const capabilities = Capabilities.extend(
-  Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
-    runStorage: memoryStorage(),
-    assets: {
-      packaged: () => Promise.reject(failed),
-      wasm: () => Promise.reject(failed),
-      hosted: async () => ({ _tag: "Left" as const, left: failed.message }),
-    },
-    fs: testFs,
-  }),
-  userCode(),
-);
+const tested = await nodeEngine();
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  runStorage: memoryStorage(),
+  assets: {
+    packaged: () => Promise.reject(failed),
+    wasm: () => Promise.reject(failed),
+    hosted: async () => ({ _tag: "Left" as const, left: failed.message }),
+  },
+  fs: testFs,
+  tex: tested.tex,
+});
 
 test("each operation rejects with the error of the engine load", async () => {
   await using run = await videoRun(await nodeEngine());
-  await expect(loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures"))).rejects.toBe(failed);
+  await expect(
+    pickVideo(capabilities, ROOT, path.join(ROOT, "fixtures"), {
+      command: "check",
+      includeDrafts: false,
+      one: true,
+      rules: true,
+      voice: recommendedVoice,
+      notice: undefined,
+    }),
+  ).rejects.toBe(failed);
   await expect(printDiagnostics(capabilities, ROOT, [], () => undefined)).rejects.toBe(failed);
   await expect(tokensFor(capabilities, "en", {})("Hello.")).rejects.toBe(failed);
 });

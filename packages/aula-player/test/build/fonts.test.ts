@@ -14,7 +14,7 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { renderChapter, videoRun } from "@beff/aula";
+import { recommendedVoice, renderChapter, resolveChapters, videoRun } from "@beff/aula";
 import {
   getG2pMemoized,
   narrationScript,
@@ -26,15 +26,17 @@ import {
 import {
   bundleWorkspace,
   declaredEntryTree,
+  loadBuiltVideos,
   ROOT_ENTRY,
   type Tree,
   type WorkspaceBundle,
   type WorkspaceFiles,
+  workspaceHost,
 } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
-import { texts } from "aula-video";
+import { plainFrames, texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import { host, loadVideo, writtenBundle } from "aula-project/node";
+import { writtenBundle } from "aula-project/node";
 
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
@@ -72,6 +74,12 @@ function diskPath(file: string): string {
 }
 
 const isFile = (full: string): boolean => existsSync(full) && statSync(full).isFile();
+
+/** The bytes of the file of the example at `file`. */
+const mediaOf = (file: string) => {
+  const full = diskPath(file);
+  return isFile(full) ? { size: statSync(full).size, read: () => new Uint8Array(readFileSync(full)) } : undefined;
+};
 
 /** The files of the example on the disk, by paths from the workspace root, with the theme of
  * its root (`fixtures/theme.ts`) as `theme.ts`, as the root's `aula.json` declares it. */
@@ -155,6 +163,14 @@ test(
     const bundled = await bundleWorkspace(esbuild, tree, NAME, ROOT_ENTRY);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
     const bundle = bundled.right.bundle;
+    const player = {
+      "@beff/aula": import.meta.resolve("@beff/aula"),
+      "@beff/aula-method": pathToFileURL(path.join(ROOT, "packages/aula-method/src/index.ts")).href,
+    };
+    const fsCapabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+      ...tested,
+      fs: { ...fs, existsSync, statSync, readFileSync },
+    });
 
     const send = buildHost(
       Capabilities.create<BuildWorkerIo>({
@@ -164,16 +180,10 @@ test(
         stage: () => undefined,
         // The files of the bundle, written with the provided packages, as `aula site` writes them.
         modules: await writtenBundle(
-          Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
-            ...tested,
-            fs: { ...fs, existsSync, statSync, readFileSync },
-          }),
+          fsCapabilities,
           path.join(scratch, "bundle"),
           bundle.files,
-          {
-            "@beff/aula": import.meta.resolve("@beff/aula"),
-            "@beff/aula-method": pathToFileURL(path.join(ROOT, "packages/aula-method/src/index.ts")).href,
-          },
+          player,
           (url) => import(/* @vite-ignore */ url),
         ),
         voice: portNarrator(channel.port1, { aulaVoice: 4, phonon: 1 }),
@@ -208,20 +218,20 @@ test(
     ]);
 
     // aula export: the same project from the disk, on the same clock of each cue.
-    const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
-      ...tested,
-      fs: { ...fs, existsSync, statSync, readFileSync },
-    });
-    const project = await loadVideo(
+    const capabilities = fsCapabilities;
+    const exportModules = await writtenBundle(
       capabilities,
+      path.join(scratch, "export"),
+      bundle.files,
+      player,
       (url) => import(/* @vite-ignore */ url),
-      ROOT,
-      path.dirname(FIXTURE),
-      [],
-      undefined,
-      path.basename(FIXTURE),
     );
-    const disk = host(capabilities, engine, ROOT, []);
+    const disk = workspaceHost(await plainFrames(tested), mediaOf);
+    const loaded = await loadBuiltVideos(capabilities, bundle, disk, exportModules, recommendedVoice, undefined, true);
+    if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
+    const video = loaded.right.videos[0];
+    if (video == null) throw new Error("the bundle has no video");
+    const project = await resolveChapters(video);
     const script = narrationScript(engine, project, texts(project, disk));
     expect(script.length).toBe(count);
     script.forEach((cues: ScriptCue[], index) => {

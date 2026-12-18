@@ -1,9 +1,13 @@
-// Load the videos of a workspace the same way `aula site` and `aula web` do: from an already-built
-// `WorkspaceBundle` of the entry module that its `aula.json` names, with the real method and no
-// rules so chapter checks never run.
-// The host reads the files of the folder, so the text of a chapter reads as in `aula check` (the
-// article of a video, #1261, and the first paragraph of its page).
-// One resolver turns a root folder into the list of videos; draft filtering is shared.
+// Load the videos of a root the way the page does: from the canonical `WorkspaceBundle` of the
+// synthetic entry that its `aula.json` declares, split at each `import()` (ADR 16). Node is the
+// compiler frontend: it bundles the root with esbuild, writes the files to a scratch folder and
+// imports them. Every command loads the root through `withRoot`, which keeps the one bundle and
+// its scratch files for the run in `runStorage`.
+//
+// The host reads the files of the root for `exists` and `media`, and names each file of the
+// bundle from the working directory, as Node's own host did; its stack frames map back to the
+// files of the tree through the source map of the bundle. One resolver turns a root folder into
+// the list of videos; draft filtering is shared.
 
 import type { LogCapability } from "aula-engine/capability";
 import { existsSync } from "node:fs";
@@ -12,7 +16,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import type { NarrationLanguage } from "@beff/aula";
+import type { LazyVideo, NarrationLanguage, VideoInputs } from "@beff/aula";
 
 import {
   bundleWorkspace,
@@ -23,14 +27,15 @@ import {
   ROOT_ENTRY,
   SOURCE_PREFIX,
   type WorkspaceBundle,
+  type DeclaredModules,
   listedProjects,
   loadBuiltVideos,
   type LoadedWorkspace,
+  type LoadFile,
   loadProject,
   type LocalVideo,
-  workspaceHost,
 } from "aula-project";
-import { type DeclaredRoot, getDeclaredRootMemoized, writtenBundle } from "aula-project/node";
+import { type DeclaredRoot, declaredRoot, host as nodeHost, writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
@@ -43,21 +48,47 @@ import {
   type MediaSource,
   type TexCapability,
   planned,
+  settled,
+  once,
   type AssetsCapability,
   type RunStorageCapability,
   getEngineMemoized,
-  getG2pMemoized,
 } from "aula-engine";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
 
-import { getBundlerMemoized, nodeTree } from "./bundler.ts";
+import { getBundlerMemoized, nodeTree, type NodeTree } from "./bundler.ts";
 
 import { tempFolder } from "./temp.ts";
 
-/** The videos of `root` as `aula site` and `aula web` load them: the bundle of its entry module,
- * the bundle's files written to a scratch folder and imported. */
-interface BuiltRoot {
+/** What the videos of a root load as: the options of a run that change the resolved videos. */
+export interface RootLoadOptions {
+  /** Keep the `ruleSet` of each theme (`aula check`, `preview`, `export`, `timeline`); false for
+   * `aula site` and `aula web`, which check nothing. */
+  rules: boolean;
+  /** The voice of the run, as `resolveVideos` takes it (`--voice`, or the recommended voice). */
+  voice: VideoInputs["voice"];
+  /** The notice of the run (`--notice`), or undefined. */
+  notice?: VideoInputs["notice"] | null | undefined;
+  /** How a missing `aula.json` names the folder; the root folder itself when not given. */
+  folderLabel?: string | null | undefined;
+}
+
+/** What picks one video of a root: the engine's `run-videos` only. */
+export interface VideoPickOptions {
+  command: string;
+  only?: string | null | undefined;
+  includeDrafts: boolean;
+  one: boolean;
+}
+
+/** The videos of a root as `aula site`, `aula web`, and every command load them: the bundle of
+ * its entry module, the bundle's files written to a scratch folder and imported. */
+export interface BuiltRoot {
+  /** The working directory: the host names files from it. */
+  root: string;
+  /** The folder of the tree of the bundle. */
+  treeRoot: string;
   declared: DeclaredRoot;
   bundle: WorkspaceBundle;
   inputs: string[];
@@ -65,23 +96,83 @@ interface BuiltRoot {
   /** The ids of the listed videos, in order. */
   ids: readonly string[];
   /** The listed video `id` with its chapters (`loadProject`): a keyed lazy (ADR 17), so a video's
-   * chapters load once, and only when a step needs them. `Left` with its diagnostics when it does
-   * not load. Throws the errors of its chapter modules. */
+   * chapters load once, and only when a step needs them. Left with its diagnostics when it does not
+   * load. Throws the errors of its chapter modules. */
   project(id: string): Promise<Either<Diagnostic[], LocalVideo>>;
   host: Host;
 }
 
-/** Runs `use` on the videos of an already-built `WorkspaceBundle` while its files are there. */
-async function withWorkspace<T>(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
-  workspaceBundle: WorkspaceBundle,
-  media: Host["media"],
-  includeDrafts: boolean,
-  use: (loaded: Pick<BuiltRoot, "workspace" | "ids" | "project" | "host">) => Promise<Either<Diagnostic[], T>>,
-): Promise<Either<Diagnostic[], T>> {
-  await using scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
-  // The videos of this bundle: they close with it.
-  await using lazies = Lazy.scope();
+/** A bundle of one root, written to its scratch folder: the files stay until the run ends or the
+ * root changes (`invalidateRoot`), so the lazy thunks of its videos still import them. */
+interface PreparedRoot {
+  key: string;
+  bundle: WorkspaceBundle;
+  inputs: string[];
+  load: LoadFile;
+  close(): Promise<void>;
+}
+
+interface CacheEntry {
+  folder: string;
+  promise: Promise<Either<Diagnostic[], PreparedRoot>>;
+}
+
+/** The bundles of the roots of one run, kept in `runStorage`. */
+class RootCache implements AsyncDisposable {
+  readonly entries = new Map<string, CacheEntry>();
+
+  async [Symbol.asyncDispose](): Promise<void> {
+    const entries = [...this.entries.values()];
+    this.entries.clear();
+    for (const entry of entries) {
+      const result = await settled(entry.promise);
+      if (result._tag === "Right" && result.right._tag === "Right") await result.right.right.close();
+    }
+  }
+}
+
+/** The caches of every capability bag of the run: each bag sees one cache, and the run closes
+ * all of them when it ends. */
+class RootCaches implements AsyncDisposable {
+  readonly all: RootCache[] = [];
+
+  async [Symbol.asyncDispose](): Promise<void> {
+    for (const cache of this.all.toReversed()) await cache[Symbol.asyncDispose]();
+  }
+}
+
+const cachesByBag = new WeakMap<object, RootCache>();
+
+function rootCache(capabilities: Capabilities<RunStorageCapability>): RootCache {
+  // diy-ignore-next-line -- the identity of the bag keeps the cache of each bag apart; once reads runStorage
+  const known = cachesByBag.get(capabilities);
+  if (known != null) return known;
+  const set = once(capabilities, "root-caches", () => new RootCaches());
+  const made = new RootCache();
+  set.all.push(made);
+  // diy-ignore-next-line -- the identity of the bag keeps the cache of each bag apart; once reads runStorage
+  cachesByBag.set(capabilities, made);
+  return made;
+}
+
+/** Drops the bundle of `folder` from the run and removes its scratch folder: `aula web` calls it
+ * after a file changed, so the next load bundles the files again. */
+export async function invalidateRoot(capabilities: Capabilities<RunStorageCapability>, folder: string): Promise<void> {
+  const cache = rootCache(capabilities);
+  const at = path.resolve(folder);
+  const removed: CacheEntry[] = [];
+  for (const [key, entry] of cache.entries) {
+    if (entry.folder !== at) continue;
+    cache.entries.delete(key);
+    removed.push(entry);
+  }
+  for (const entry of removed) {
+    const result = await settled(entry.promise);
+    if (result._tag === "Right" && result.right._tag === "Right") await result.right.right.close();
+  }
+}
+
+const player = (): ImportMap => {
   // Prefer the CLI's bundled public entries (published CLI has no `@beff/aula` dependency);
   // fall back to the workspace packages when running from sources.
   const here = path.dirname(fileURLToPath(import.meta.url));
@@ -90,27 +181,185 @@ async function withWorkspace<T>(
   const method = built
     ? pathToFileURL(path.join(here, "aula-method.js")).href
     : new URL("../../aula-method/src/index.ts", import.meta.url).href;
-  const player: ImportMap = { "@beff/aula": aula, "@beff/aula-method": method };
-  // The files of the bundle, each with the URLs of the provided packages. Their frames map back to
-  // the files of the tree through their source maps, as in the app.
-  const modules = await writtenBundle(
-    capabilities,
-    path.join(scratch.path, "bundle"),
-    workspaceBundle.files,
-    player,
-    (url) => import(url),
-    (at, map) => {
-      getSourceMapsMemoized(capabilities).add(pathToFileURL(at).href, map, SOURCE_PREFIX);
-      getSourceMapsMemoized(capabilities).add(at, map, SOURCE_PREFIX);
-    },
+  return { "@beff/aula": aula, "@beff/aula-method": method };
+};
+
+const missingPackageMessage = (specifier: string): string =>
+  `cannot find the package "${specifier}" in node_modules or the workspace packages`;
+
+/** Builds and writes the bundle of the root `folder` for the scratch folder of a prepared root. */
+async function prepareRoot(
+  capabilities: Capabilities<FsCapability | RunStorageCapability>,
+  folder: string,
+  tree: NodeTree,
+  modules: DeclaredModules,
+  key: string,
+): Promise<Either<Diagnostic[], PreparedRoot>> {
+  const bundled = await bundleWorkspace(
+    getBundlerMemoized(capabilities),
+    declaredEntryTree(tree, modules),
+    path.basename(folder),
+    ROOT_ENTRY,
   );
-  // The site lists the first paragraph of each video: its words need the G2P.
-  const engine = await getG2pMemoized(capabilities);
-  const host = workspaceHost(await bundleFrames(capabilities, getSourceMapsMemoized(capabilities).original), media);
-  // `web` and `site` list and render each video for the voice that it recommends: the viewer's
-  // pick resolves again in the browser (#1461).
-  const loaded = await loadBuiltVideos(capabilities, workspaceBundle, host, modules, recommendedVoice);
-  if (loaded._tag === "Left") return loaded;
+  if (bundled._tag === "Left") return bundled;
+  const { bundle, inputs } = bundled.right;
+  const scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
+  const scratchPath = scratch.path;
+  let closed = false;
+  const close = async (): Promise<void> => {
+    if (closed) return;
+    closed = true;
+    await scratch[Symbol.asyncDispose]();
+  };
+  const written = await settled(
+    writtenBundle(
+      capabilities,
+      path.join(scratchPath, "bundle"),
+      bundle.files,
+      player(),
+      (url) => import(url),
+      (at, map) => {
+        getSourceMapsMemoized(capabilities).add(pathToFileURL(at).href, map, SOURCE_PREFIX);
+        getSourceMapsMemoized(capabilities).add(at, map, SOURCE_PREFIX);
+      },
+    ),
+  );
+  if (written._tag === "Left") {
+    await close();
+    throw written.left;
+  }
+  return {
+    _tag: "Right",
+    right: { key, bundle, inputs, load: written.right, close },
+  };
+}
+
+/** The bundle of the root of `folder`: one time in the run for its declared modules, with its
+ * files written to a scratch folder and mapped back through their source maps. */
+async function getPreparedRoot(
+  capabilities: Capabilities<FsCapability | RunStorageCapability>,
+  folder: string,
+  tree: NodeTree,
+  treeRoot: string,
+  modules: DeclaredModules,
+): Promise<{ key: string; result: Either<Diagnostic[], PreparedRoot> }> {
+  const key = `${path.resolve(folder)}|${path.resolve(treeRoot)}|${JSON.stringify(modules)}`;
+  const cache = rootCache(capabilities);
+  const existing = cache.entries.get(key);
+  if (existing != null) return { key, result: await existing.promise };
+  const promise = prepareRoot(capabilities, folder, tree, modules, key);
+  cache.entries.set(key, { folder: path.resolve(folder), promise });
+  return { key, result: await promise };
+}
+
+/** Runs `use` on the root `folder` (absolute), with its files named from `root` (the working
+ * directory), its listed videos and their host. Gives Left with `no-aula-json` when the root has
+ * no `aula.json`, `bad-entry` naming its `aula.json` when a declared entry or theme module does
+ * not exist, and the errors of the bundle. The bundle is built one time in the run. */
+export async function withRoot<T>(
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
+  root: string,
+  folder: string,
+  includeDrafts: boolean,
+  options: RootLoadOptions,
+  use: (built: BuiltRoot) => Promise<Either<Diagnostic[], T>>,
+): Promise<Either<Diagnostic[], T>> {
+  const declared = await declaredRoot(capabilities, root, folder);
+  if (declared == null) {
+    const label = options.folderLabel ?? (path.relative(root, folder) || ".");
+    return { _tag: "Left", left: [noAulaJson(label)] };
+  }
+  const engine = await getEngineMemoized(capabilities);
+  const named = (at: string): string => path.relative(root, at) || at;
+  const missing = (kind: "entry" | "theme"): Problems => {
+    const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
+    const module = kind === "entry" ? declared.entry : declared.theme;
+    const shownModule =
+      kind === "theme" && declared.themeSpecifier != null ? undefined : module == null ? undefined : named(module);
+    return new Problems([engine.site.missingModule(named(declared.file), kind, written, shownModule)]);
+  };
+  if (!capabilities.fs.existsSync(declared.entry)) return { _tag: "Left", left: missing("entry").diagnostics };
+  if (declared.theme != null && !capabilities.fs.existsSync(declared.theme)) {
+    return { _tag: "Left", left: missing("theme").diagnostics };
+  }
+  const resolvedRoot = path.resolve(root);
+  const resolvedFolder = path.resolve(folder);
+  const inside = path.relative(resolvedRoot, resolvedFolder);
+  const treeRoot =
+    inside === "" || (!inside.startsWith("..") && !path.isAbsolute(inside)) ? resolvedRoot : resolvedFolder;
+  const tree = nodeTree(capabilities, treeRoot);
+  const rel = (at: string): string => path.relative(treeRoot, at).split(path.sep).join("/");
+  const modules: DeclaredModules = {
+    file: rel(declared.file),
+    entryWritten: declared.entryWritten,
+    themeWritten: declared.themeWritten,
+    entryPath: rel(declared.entry),
+    themePath: declared.themeSpecifier ?? (declared.theme != null ? rel(declared.theme) : declared.themeWritten),
+    themeIsPackage: declared.themeSpecifier != null,
+    language: declared.language,
+    warningsAreErrors: declared.warningsAreErrors,
+  };
+  const preparedRoot = await getPreparedRoot(capabilities, folder, tree, treeRoot, modules);
+  const frames = await bundleFrames(capabilities, getSourceMapsMemoized(capabilities).original);
+  const node = nodeHost(capabilities, engine, root, [fileURLToPath(import.meta.url)]);
+  const namedTree = (file: string): string | null | undefined => {
+    if (file === "" || /^[a-z][a-z0-9+.-]*:/i.test(file)) return undefined;
+    return node.name(tree.diskPath(file));
+  };
+  const shown = (left: readonly Diagnostic[]): Diagnostic[] =>
+    left.map((d) =>
+      d.location == null
+        ? d
+        : { ...d, location: { ...d.location, file: namedTree(d.location.file) ?? d.location.file } },
+    );
+  if (preparedRoot.result._tag === "Left") {
+    const left = preparedRoot.result.left;
+    const theme = declared.themeSpecifier;
+    if (
+      theme != null &&
+      left.some(
+        (diagnostic) =>
+          diagnostic.message === missingPackageMessage(theme) ||
+          (diagnostic.location?.file === ROOT_ENTRY && diagnostic.location.line === 1),
+      )
+    ) {
+      return { _tag: "Left", left: missing("theme").diagnostics };
+    }
+    return { _tag: "Left", left: shown(left) };
+  }
+  const prepared = preparedRoot.result.right;
+  const bundle = includeDrafts ? { ...prepared.bundle, includeDrafts: true } : prepared.bundle;
+  const exists = (file: string): boolean => capabilities.fs.existsSync(path.resolve(folder, file));
+  const media = (file: string): MediaSource | null | undefined => {
+    const first = file.startsWith("node_modules/") ? tree.diskPath(file) : path.resolve(root, file);
+    const second = tree.diskPath(file);
+    for (const at of first === second ? [first] : [first, second]) {
+      const stat = capabilities.fs.statSync(at, { throwIfNoEntry: false });
+      if (stat?.isFile() === true) {
+        return {
+          size: stat.size,
+          read: () => new Uint8Array(capabilities.fs.readFileSync(at)),
+        };
+      }
+    }
+    return undefined;
+  };
+  const host: Host = { frames, name: namedTree, exists, media };
+  const loaded = await loadBuiltVideos(
+    capabilities,
+    bundle,
+    host,
+    prepared.load,
+    options.voice,
+    options.notice,
+    options.rules,
+  );
+  if (loaded._tag === "Left") {
+    rootCache(capabilities).entries.delete(preparedRoot.key);
+    await prepared.close();
+    return loaded;
+  }
+  await using lazies = Lazy.scope();
   const listed = listedProjects(loaded.right.videos, { includeDrafts });
   const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
     const opened = await loadProject(
@@ -120,108 +369,140 @@ async function withWorkspace<T>(
     );
     return opened;
   });
-  return await use({ workspace: loaded.right, ids: listed.map((video) => video.id), project, host });
+  return await use({
+    root,
+    treeRoot,
+    declared,
+    bundle,
+    inputs: prepared.inputs,
+    workspace: loaded.right,
+    ids: listed.map((video) => video.id),
+    project,
+    host,
+  });
 }
 
-/** Runs `use` on the bundle of the entry module of `root` and its videos, while the files of the
- * bundle are there. Gives `Left` with `no-aula-json` when the root has no `aula.json`, `bad-entry`
- * naming its `aula.json` when a declared entry or theme module does not exist, and the errors of
- * the bundle. */
-async function withRoot<T>(
+/** The one video of a command, from the workspace of an open root: the video of the root or
+ * `--video` of its series, picked by the engine's `run-videos` only. Its chapters are not loaded. */
+export async function selectVideo(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  built: Pick<BuiltRoot, "root" | "declared" | "workspace">,
+  pick: VideoPickOptions,
+): Promise<LazyVideo> {
+  const engine = await getEngineMemoized(capabilities);
+  const videos = built.workspace.videos.map(({ id, draft }) => ({ id, draft: draft ?? false }));
+  const [picked] = planned(engine, () =>
+    engine.engine.runVideos(
+      {
+        command: pick.command,
+        entry: path.relative(built.root, built.declared.entry),
+        series: built.workspace.root !== "video",
+        ...(pick.only == null ? {} : { only: pick.only }),
+        includeDrafts: pick.includeDrafts,
+        one: pick.one,
+      },
+      videos,
+    ),
+  );
+  const found = built.workspace.videos.find((video) => video.id === picked?.id);
+  if (found == null) throw new Error(`aula ${pick.command}: the engine picked no video`);
+  return found;
+}
+
+/** The one video of a command of `folder`, loaded through `withRoot` and picked by the engine's
+ * `run-videos` only (`selectVideo`). Throws Problems when the root or the pick fails. */
+export async function pickVideo(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   root: string,
-  includeDrafts: boolean,
-  use: (built: BuiltRoot) => Promise<Either<Diagnostic[], T>>,
-): Promise<Either<Diagnostic[], T>> {
-  const declared = await getDeclaredRootMemoized(capabilities, root, root);
-  if (declared == null) return { _tag: "Left", left: [noAulaJson(root)] };
-  const engine = await getEngineMemoized(capabilities);
-  const rel = (at: string): string => path.relative(root, at).split(path.sep).join("/");
-  const named = (at: string): string => path.relative(root, at) || at;
-  const missing = (kind: "entry" | "theme"): Problems => {
-    const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
-    const module = kind === "entry" ? declared.entry : declared.theme;
-    const shownModule = kind === "theme" && declared.themeSpecifier != null ? undefined : named(module);
-    return new Problems([engine.site.missingModule(named(declared.file), kind, written, shownModule)]);
-  };
-  if (!capabilities.fs.existsSync(declared.entry)) return { _tag: "Left", left: missing("entry").diagnostics };
-  if (!capabilities.fs.existsSync(declared.theme)) return { _tag: "Left", left: missing("theme").diagnostics };
-  const tree = nodeTree(capabilities, root);
-  const modules = {
-    file: "aula.json",
-    entryWritten: declared.entryWritten,
-    themeWritten: declared.themeWritten,
-    entryPath: rel(declared.entry),
-    themePath: declared.themeSpecifier ?? rel(declared.theme),
-    themeIsPackage: declared.themeSpecifier != null,
-    language: declared.language,
-    warningsAreErrors: declared.warningsAreErrors,
-  };
-  const bundled = await bundleWorkspace(
-    getBundlerMemoized(capabilities),
-    declaredEntryTree(tree, modules),
-    path.basename(root),
-    ROOT_ENTRY,
+  folder: string,
+  options: RootLoadOptions & VideoPickOptions,
+): Promise<LazyVideo> {
+  const found = await withRoot(
+    capabilities,
+    root,
+    folder,
+    options.includeDrafts,
+    {
+      rules: options.rules,
+      voice: options.voice,
+      notice: options.notice,
+      folderLabel: options.folderLabel,
+    },
+    async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
+      _tag: "Right",
+      right: await selectVideo(capabilities, built, options),
+    }),
   );
-  if (bundled._tag === "Left") return bundled;
-  const { inputs } = bundled.right;
-  const bundle = includeDrafts ? { ...bundled.right.bundle, includeDrafts: true } : bundled.right.bundle;
-  // The files of the folder, by their paths in the bundle: a file of a package out of the folder
-  // is where the tree finds the package.
-  const media = (file: string): MediaSource | undefined | null => {
-    const at = tree.diskPath(file);
-    if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
-    return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
-  };
-  return await withWorkspace(capabilities, bundle, media, includeDrafts, (loaded) =>
-    use({ declared, bundle, inputs, ...loaded }),
-  );
+  if (found._tag === "Left") throw new Problems(found.left);
+  return found.right;
 }
 
-/** The findings of the lazy parts of the listed videos `ids` of `root`, by id (ADR 16): the
- * `chapter-static-import` errors of the bundle of the root (`partFindings`), the error of each
- * chapter whose module does not load from the bundle but loads in Node (`unloadedInNode` gives the
- * chapters that do not load in Node: their error is Node's), the error of a thumbnail module that
- * does not load, and with `thumbnails` the errors of each thumbnail, drawn here (`aula check`,
- * ADR 10). It loads the chapters of `ids` only. */
+/** The findings of the lazy parts of the listed videos `ids` of an open root, by id (ADR 16):
+ * the `chapter-static-import` errors of the bundle (`partFindings`), the error of a thumbnail
+ * module that does not load, and with `thumbnails` the errors of each thumbnail, drawn here
+ * (`aula check`, ADR 10). It loads the chapters of `ids` only. */
+export async function rootPartFindingsOf(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
+  built: BuiltRoot,
+  ids: readonly string[],
+  thumbnails: boolean,
+): Promise<Map<string, Diagnostic[]>> {
+  const projects = await Promise.all(
+    ids
+      .filter((id) => built.ids.includes(id))
+      .map(async (id) => {
+        const project = await built.project(id);
+        if (project._tag === "Left") throw new Problems(project.left);
+        return project.right;
+      }),
+  );
+  const relativeTo =
+    (base: string) =>
+    (left: readonly Diagnostic[]): Diagnostic[] =>
+      left.map((d) => {
+        if (d.location == null) return d;
+        const at = path.resolve(base, d.location.file);
+        return {
+          ...d,
+          location: { ...d.location, file: path.relative(built.declared.folder, at).split(path.sep).join("/") },
+        };
+      });
+  const fromTree = relativeTo(built.treeRoot);
+  const fromHost = relativeTo(built.root);
+  const partFindingsOf = await partFindings(capabilities, built.bundle, projects);
+  const drawn = await Promise.all(
+    projects.map(async (project): Promise<[string, Diagnostic[]]> => {
+      await using run = await videoRun(capabilities);
+      const parts = fromTree(partFindingsOf.get(project.id) ?? []);
+      const module = await project.thumbnailModule();
+      if (module._tag === "Left") return [project.id, [...fromHost(module.left), ...parts]];
+      if (!thumbnails) return [project.id, parts];
+      const scene = project.thumbnail(module.right);
+      return [project.id, [...(scene._tag === "Left" ? fromHost(scene.left) : []), ...parts]];
+    }),
+  );
+  return new Map(drawn);
+}
+
+/** The findings of the lazy parts of the listed videos `ids` of `root`, by id (ADR 16):
+ * `rootPartFindingsOf` on the bundle of `root`. It loads the chapters of `ids` only. */
 export async function rootPartFindings(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   root: string,
   includeDrafts: boolean,
   ids: readonly string[],
   thumbnails: boolean,
-  unloadedInNode: (id: string) => Promise<ReadonlySet<number>>,
 ): Promise<Map<string, Diagnostic[]>> {
   const found = await withRoot(
     capabilities,
     root,
+    root,
     includeDrafts,
-    async (built): Promise<Either<Diagnostic[], Map<string, Diagnostic[]>>> => {
-      const projects = await Promise.all(
-        ids
-          .filter((id) => built.ids.includes(id))
-          .map(async (id) => {
-            const project = await built.project(id);
-            if (project._tag === "Left") throw new Problems(project.left);
-            return project.right;
-          }),
-      );
-      const partFindingsOf = await partFindings(capabilities, built.bundle, projects);
-      const drawn = await Promise.all(
-        projects.map(async (project): Promise<[string, Diagnostic[]]> => {
-          const node = await unloadedInNode(project.id);
-          await using run = await videoRun(capabilities);
-          const chapters = [...project.unloaded()].flatMap(([index, errors]) => (node.has(index) ? [] : errors));
-          const parts = [...chapters, ...(partFindingsOf.get(project.id) ?? [])];
-          const module = await project.thumbnailModule();
-          if (module._tag === "Left") return [project.id, [...module.left, ...parts]];
-          if (!thumbnails) return [project.id, parts];
-          const scene = project.thumbnail(module.right);
-          return [project.id, [...(scene._tag === "Left" ? scene.left : []), ...parts]];
-        }),
-      );
-      return { _tag: "Right", right: new Map(drawn) };
-    },
+    { rules: false, voice: recommendedVoice, notice: undefined, folderLabel: root },
+    async (built): Promise<Either<Diagnostic[], Map<string, Diagnostic[]>>> => ({
+      _tag: "Right",
+      right: await rootPartFindingsOf(capabilities, built, ids, thumbnails),
+    }),
   );
   if (found._tag === "Left") throw new Problems(found.left);
   return found.right;
@@ -244,7 +525,7 @@ interface ResolvedRoot {
 }
 
 /** The videos of the entry module of `root` after draft filtering, with their chapters: one shared
- * path for web and site. Prints a skip line for each draft left out. `Left` with the diagnostics of
+ * path for web and site. Prints a skip line for each draft left out. Left with the diagnostics of
  * a root that does not load, and the `chapter-static-import` errors (ADR 16). An empty `projects`
  * with skip lines means every video was a draft. The bundle keeps the drafts, and the page leaves
  * them out unless `includeDrafts`. */
@@ -255,11 +536,13 @@ export async function resolveRootProjects(
 ): Promise<Either<Diagnostic[], ResolvedRoot>> {
   // The site lists each video with the first paragraph of its first chapter, so it loads the
   // chapters of each listed video. It draws no thumbnail: the page draws them. A chapter that loads
-  // with the entry stops the site (ADR 16).
+  // with the entry stops the site (ADR 16). `site` and `web` check nothing: the ruleSet is empty.
   const resolved = await withRoot(
     capabilities,
     root,
+    root,
     includeDrafts,
+    { rules: false, voice: recommendedVoice, notice: undefined, folderLabel: root },
     async (built): Promise<Either<Diagnostic[], BuiltRoot & { projects: LocalVideo[] }>> => {
       const loaded = await Promise.all(built.ids.map((id) => built.project(id)));
       const failed = loaded.flatMap((project) => (project._tag === "Left" ? project.left : []));

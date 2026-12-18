@@ -113,19 +113,20 @@ const answers: Record<string, (words: readonly string[]) => Promise<Timing>> = {
   fails: () => Promise.reject(new Error("the narrator broke")),
 };
 
-for (const [command, run] of [
-  ["check", check],
-  ["timeline", timeline],
-] as const) {
+for (const command of ["check", "timeline"] as const) {
   test(`${command}: an error of the order pass is the result, with the same output, while cues are in work`, async () => {
     await using opened = await videoRun(await nodeEngine());
     const outputs = new Map<string, string>();
     for (const [name, answer] of Object.entries(answers)) {
       const events: string[] = [];
       const out: string[] = [];
-      expect(
-        await run(capabilities(events, out, answer), ROOT, ROOT, await resolvedVideo(errors), ["3"], false, []),
-      ).toBe(false);
+      const caps = capabilities(events, out, answer);
+      const project = await resolvedVideo(errors);
+      const ok =
+        command === "check"
+          ? await check(caps, ROOT, ROOT, project, ["3"], false, [])
+          : await timeline(caps, ROOT, ROOT, project, ["3"], false);
+      expect(ok).toBe(false);
       // The narrator got cues before the order pass found the error.
       expect(events).toContain("cue");
       outputs.set(name, out.join("\n"));

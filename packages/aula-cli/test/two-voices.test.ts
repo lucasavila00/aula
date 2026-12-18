@@ -21,10 +21,8 @@ import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
-import { loadEntry } from "../src/video.ts";
-import { videoOf } from "./root-video.ts";
+import { fixtureVideo } from "./root-video.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { userCode } from "./user-code.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -33,16 +31,13 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** The video `voice-phonon` of the root `fixtures/` (its theme narrator is `phonon/maeve`), loaded
  * as the CLI loads a root: this shell package may not import the userspace example
- * (boundary.test.ts), so the root goes through `loadEntry` and no import names it. */
+ * (boundary.test.ts), so the root goes through its bundle and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
-  const caps = Capabilities.extend(
-    Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
-      ...tested,
-      fs: testFs,
-    }),
-    userCode(),
-  );
-  const project = await videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
+  const caps = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+    ...tested,
+    fs: testFs,
+  });
+  const project = (await fixtureVideo(caps, ROOT, path.join(ROOT, "fixtures"), "voice-phonon")).video;
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
   return project;
 }

@@ -23,7 +23,6 @@ import { resolveRootProjects } from "../src/workspace-load.ts";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { userCode } from "./user-code.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -126,7 +125,7 @@ test("a project that does not load removes the folder of its loader", async () =
     },
     log: silentLog,
   });
-  const resolved = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), root.path, false);
+  const resolved = await resolveRootProjects(capabilities, root.path, false);
   expect(resolved._tag).toBe("Left");
   expect(resolved._tag === "Left" ? resolved.left.map((diagnostic) => diagnostic.message).join("\n") : "").toContain(
     "the project stopped",

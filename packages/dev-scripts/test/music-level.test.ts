@@ -43,7 +43,7 @@ import { loadMusicBed, pickBed, MUSIC_MIX, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/node";
 import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, loadVideo } from "aula-project/node";
+import { fixtureVideo } from "./fixture-video.ts";
 import { bandLevels, loudness, truePeak } from "./loudness.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -91,17 +91,10 @@ test(
     await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
     await using runStorage = memoryStorage();
-    const project = await loadVideo(
-      capabilities,
-      (url) => import(url),
-      ROOT,
-      path.dirname(PROJECT),
-      [],
-      undefined,
-      path.basename(PROJECT),
-    );
+    const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(PROJECT), path.basename(PROJECT));
+    const project = loaded.video;
     if (project.music === false) throw new Error("the long music fixture has no music");
-    const script = narrationScript(engine, project, texts(project, host(capabilities, engine, ROOT, [])));
+    const script = narrationScript(engine, project, texts(project, loaded.host));
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
