@@ -1,32 +1,38 @@
 //! The files of a site of `aula site` and `aula web`: every file of a site, its media type and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
-//! splash), the paths of the site (the page of each view of each video and of each series, the
-//! Markdown file of a video, the name of the site bundle), the hosted files that a site has and
-//! the place of each, and the headers of cross-origin isolation. It also has the one registry of
-//! the narration languages and of the voices (`catalog`), the tagger files (`taggers`) and the
-//! music stem library (`stems`): a site lists them, and each hosted file is pinned there. It reads
-//! and checks `aula.json` (`aula_json`) with that catalog, and writes its diagnostics.
+//! splash), the site bundle (`bundle-<build>.json`) and `llms.txt` as text, the paths of the site
+//! (the page of each view of each video and of each series, the Markdown file of a video, the
+//! name of the site bundle), the hosted files that a site has and the place of each, and the
+//! headers of cross-origin isolation. It also has the one registry of the narration languages and
+//! of the voices (`catalog`), the tagger files (`taggers`) and the music stem library (`stems`):
+//! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
+//! (`aula_json`) with that catalog, and writes its diagnostics.
 //!
 //! It is a separate crate because every file and every path of a site is made here and only here.
 //! The CLI reads the built page, gives it here with what its root says (`site_files`), and writes
 //! or serves each file of the list; the page reads the paths from the site bundle and builds
-//! none. The id of a video or of a series is percent-encoded in a URL as `encodeURIComponent`
-//! does, and stays as written in the name of a file. A hosted file (a weight file of a voice, a
-//! stem of the music, a file of a tagger) is at `<sha256>/<file>` of its host, so its URL never
-//! changes and a copy kept by its URL cannot be old. No drawing code.
+//! none. It also reads the folder of an earlier site through the engine's `files` import
+//! (`out::earlier_files_in`), checks that the root and the output folder do not hold each other,
+//! and writes the summary line of `aula site`. The id of a video or of a series is percent-encoded
+//! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
+//! file (a weight file of a voice, a stem of the music, a file of a tagger) is at
+//! `<sha256>/<file>` of its host, so its URL never changes and a copy kept by its URL cannot be
+//! old. No drawing code.
 
 pub mod aula_json;
 pub mod catalog;
 mod files;
+pub mod out;
 pub mod stems;
 pub mod taggers;
 mod voices;
 
 pub use files::{
-    BundleFile, BundlePaths, CodeFile, CopyFile, FileRoot, PageVideo, SiteCode, SiteContent,
-    SiteFile, SiteFilesOptions, SiteSeries, VIDEO_PAGE_MARK, content_type, earlier_files,
-    site_files,
+    BundleFile, CodeFile, CopyFile, FileRoot, PageVideo, SiteCode, SiteContent, SiteFile,
+    SiteFilesOptions, SiteListedSeries, SiteListedVideo, SiteListing, SiteRoot, VIDEO_PAGE_MARK,
+    content_type, earlier_files, site_files,
 };
+pub use out::{SiteRemoval, bundle_name};
 
 /// The folder of the hosted files in a site that has copies of them (`aula site --copy-assets`)
 /// and in `aula web`, which serves them from the CLI's asset cache.
@@ -189,7 +195,7 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
         }
     };
     SitePaths {
-        bundle: format!("bundle-{}.json", options.build),
+        bundle: crate::out::bundle_name(&options.build),
         series: options
             .series
             .iter()

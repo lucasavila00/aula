@@ -3,10 +3,8 @@
 //! than [`CHUNK_WORDS`] words is the error `sentence-too-long`, so `aula check` finds it with no
 //! voice.
 
-/// The most words of one sentence, in words of `plain` with each number said as words. Phonon's
-/// runtime cuts a sentence only above 200 tokens, and its longest words are 9 tokens: 200 / 9,
-/// rounded down. The same for each voice.
-pub(crate) const CHUNK_WORDS: usize = 22;
+/// The most words of one sentence (owned by `aula-site`'s catalog, which the site bundle carries).
+pub(crate) const CHUNK_WORDS: usize = aula_site::catalog::CHUNK_WORDS;
 
 /// The number of words of `plain` (the text of one word for a text voice): a number is its
 /// words ("250,000" is "two hundred and fifty thousand", 5).

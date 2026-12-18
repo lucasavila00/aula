@@ -2,14 +2,18 @@
 //! converts types; the crate has all the logic.
 
 use crate::Component;
+use crate::bindings::aula::engine::files::PathKind as WitPathKind;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleFile, BundlePaths,
+    AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleFile,
     BundledVoices as WitBundledVoices, CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile,
     LanguageFiles, LanguageInfo, ModuleKind as WitModuleKind, MusicInstrument, MusicTrack,
     NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, Provider, SeriesPaths, SiteContent,
-    SiteFile, SiteFilesOptions, SiteOptions, SiteVideo, VideoPaths, Voice, VoicePins,
+    SiteFile, SiteFilesOptions, SiteListedVideo as WitSiteListedVideo,
+    SiteListing as WitSiteListing, SiteOptions, SiteRemoval as WitSiteRemoval,
+    SiteRoot as WitSiteRoot, SiteSeries as WitSiteSeries, SiteVideo, VideoPaths, ViewName, Voice,
+    VoicePins,
 };
 use aula_site::catalog;
 
@@ -143,22 +147,112 @@ fn bed_mix() -> BedMix {
     }
 }
 
+fn view_name(view: ViewName) -> String {
+    match view {
+        ViewName::Video => "video",
+        ViewName::Article => "article",
+        ViewName::Slides => "slides",
+    }
+    .to_owned()
+}
+
+fn site_root(root: WitSiteRoot) -> aula_site::SiteRoot {
+    match root {
+        WitSiteRoot::Library => aula_site::SiteRoot::Library,
+        WitSiteRoot::Series => aula_site::SiteRoot::Series,
+        WitSiteRoot::Video => aula_site::SiteRoot::Video,
+    }
+}
+
+fn listed_video(video: WitSiteListedVideo) -> aula_site::SiteListedVideo {
+    aula_site::SiteListedVideo {
+        id: video.id,
+        title: video.title,
+        description: video.description,
+        chapters: video.chapters,
+        views: video.views.into_iter().map(view_name).collect(),
+        notice: video.notice,
+        markdown: video.markdown,
+    }
+}
+
+fn listing(listing: WitSiteListing) -> aula_site::SiteListing {
+    aula_site::SiteListing {
+        root: site_root(listing.root),
+        title: listing.title,
+        description: listing.description,
+        description_present: listing.description_present.unwrap_or(true),
+        series: listing
+            .series
+            .into_iter()
+            .map(|series| aula_site::SiteListedSeries {
+                id: series.id,
+                title: series.title,
+                description: series.description,
+                description_present: series.description_present.unwrap_or(true),
+                videos: series.videos.into_iter().map(listed_video).collect(),
+            })
+            .collect(),
+    }
+}
+
+fn legacy_listing(options: &SiteFilesOptions) -> aula_site::SiteListing {
+    let series: Vec<WitSiteSeries> = options.series.clone().unwrap_or_default();
+    let root = if options.video_root == Some(true) {
+        aula_site::SiteRoot::Video
+    } else if series.is_empty() {
+        aula_site::SiteRoot::Series
+    } else {
+        aula_site::SiteRoot::Library
+    };
+    aula_site::SiteListing {
+        root,
+        title: options.title.clone().unwrap_or_else(|| "aula".to_owned()),
+        description: None,
+        description_present: false,
+        series: series
+            .into_iter()
+            .map(|series| aula_site::SiteListedSeries {
+                id: series.id,
+                title: series.title,
+                description: None,
+                description_present: false,
+                videos: Vec::new(),
+            })
+            .collect(),
+    }
+}
+
 fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
+    let listing = match &options.listing {
+        Some(listing) => self::listing(listing.clone()),
+        None => legacy_listing(&options),
+    };
+    let inputs = match &options.inputs {
+        Some(inputs) => inputs.clone(),
+        None => options.media.clone().unwrap_or_default(),
+    };
+    let bundled = match options.bundled {
+        None | Some(WitBundledVoices::All) => None,
+        Some(WitBundledVoices::Ids(ids)) => Some(ids),
+    };
     aula_site::SiteFilesOptions {
-        title: options.title,
+        listing,
+        name: options.name.unwrap_or_default(),
+        include_drafts: options.include_drafts,
         language: options.language.into(),
         splash: options.splash,
         base: options.base,
-        video_root: options.video_root,
-        series: options
-            .series
-            .into_iter()
-            .map(|series| aula_site::SiteSeries { id: series.id, title: series.title })
-            .collect(),
         code: options.code.map(|code| aula_site::SiteCode { entry: code.entry, files: code.files }),
-        media: options.media,
-        bundled: options.bundled,
+        inputs,
+        bundled,
         local_assets: options.local_assets,
+        diagnostics: options
+            .diagnostics
+            .unwrap_or_default()
+            .into_iter()
+            .map(crate::convert::from_wit)
+            .collect(),
     }
 }
 
@@ -174,17 +268,11 @@ fn content(content: aula_site::SiteContent) -> SiteContent {
         }),
         aula_site::SiteContent::Hosted(file) => SiteContent::Hosted(hosted(file)),
         aula_site::SiteContent::Bundle(file) => SiteContent::Bundle(match file {
-            aula_site::BundleFile::SiteBundle(bundle) => BundleFile::SiteBundle(BundlePaths {
-                paths: paths(bundle.paths),
-                code: bundle.code,
-                files: bundle.files,
-            }),
             aula_site::BundleFile::Code(code) => {
                 BundleFile::Code(CodeFile { path: code.path, assets: code.assets })
             }
             aula_site::BundleFile::SourceMap(path) => BundleFile::SourceMap(path),
             aula_site::BundleFile::Markdown(id) => BundleFile::Markdown(id),
-            aula_site::BundleFile::Llms => BundleFile::Llms,
         }),
     }
 }
@@ -225,8 +313,36 @@ impl Guest for Component {
         files.into_iter().map(|file| hosted(aula_site::hosted_file(&pinned(file)))).collect()
     }
 
-    fn earlier_files(bundle: String) -> Result<Vec<String>, Diagnostic> {
-        aula_site::earlier_files(&bundle).map_err(|error| crate::convert::diagnostic(&error))
+    fn earlier_files(out: String) -> Result<WitSiteRemoval, Diagnostic> {
+        use aula_site::out::{Folder, PathKind};
+        struct FolderHost;
+        impl Folder for FolderHost {
+            fn list(&self, folder: &str) -> Result<Option<Vec<String>>, String> {
+                crate::files::list(folder)
+            }
+            fn read(&self, path: &str) -> Result<Option<Vec<u8>>, String> {
+                crate::files::read(path)
+            }
+            fn kind(&self, path: &str) -> Result<PathKind, String> {
+                Ok(match crate::files::kind(path)? {
+                    WitPathKind::File => PathKind::File,
+                    WitPathKind::Folder => PathKind::Folder,
+                    WitPathKind::Link => PathKind::Link,
+                    WitPathKind::Nothing => PathKind::Nothing,
+                })
+            }
+        }
+        let removal = aula_site::out::earlier_files_in(&FolderHost, &out)
+            .map_err(|error| crate::convert::diagnostic(&error))?;
+        Ok(WitSiteRemoval { files: removal.files, folders: removal.folders })
+    }
+
+    fn site_out(root: String, out: String) -> Result<(), Diagnostic> {
+        aula_site::out::site_out(&root, &out).map_err(|error| crate::convert::diagnostic(&error))
+    }
+
+    fn site_line(out: String, videos: u32, copied: u32, bytes: u64) -> String {
+        aula_site::out::site_line(&out, videos, copied, bytes)
     }
 
     fn isolation_headers() -> Vec<(String, String)> {
@@ -280,9 +396,9 @@ impl Guest for Component {
                 })
                 .collect(),
             voices: catalog::voices().iter().map(voice).collect(),
-            sample_rate: aula_voice_tts::SAMPLE_RATE,
-            fps: aula_stage::chapter::FPS as u32,
-            chunk_words: crate::sentences::CHUNK_WORDS as u32,
+            sample_rate: catalog::SAMPLE_RATE,
+            fps: catalog::FPS,
+            chunk_words: catalog::CHUNK_WORDS as u32,
             default_voice: catalog::default_voice().to_string(),
             taggers: aula_site::taggers::taggers()
                 .into_iter()
