@@ -55,37 +55,6 @@ export function checkOptions(
   };
 }
 
-/** Options for a CLI file path. */
-export interface FileArgumentOptions {
-  /** Allowed file endings. Each ending includes its dot (`.mp4`, `.srt`). */
-  extensions: readonly string[];
-  /** The kind of file in the error text (`video`, `zip`). */
-  what: string;
-}
-
-/** Writes the allowed endings for an error message (`.mp4`, `.mp4 or .webm`, `.a, .b or .c`). */
-function extensionList(extensions: readonly string[]): string {
-  const [first, second, ...rest] = extensions;
-  if (first == null) throw new Error("fileArgument needs at least one file ending");
-  if (second == null) return first;
-  if (rest.length === 0) return `${first} or ${second}`;
-  return `${[first, second, ...rest.slice(0, -1)].join(", ")} or ${rest[rest.length - 1] ?? ""}`;
-}
-
-/** Parses one CLI file path. It resolves the path from `cwd`. The path must end with one of
- * `extensions`. This function is the single place for file-path and file-ending rules. Every
- * command that takes a file uses it, so each command shows the same clean `wrongArgument` error.
- * Folder and chapter arguments stay in other code. */
-export function fileArgument(cwd: string, value: string, options: FileArgumentOptions): string {
-  const file = path.resolve(cwd, value);
-  if (!options.extensions.some((extension) => file.endsWith(extension)))
-    throw wrongArgument(
-      `the ${options.what} path must end with ${extensionList(options.extensions)}`,
-      `the path is ${file}`,
-    );
-  return file;
-}
-
 /** The format of `aula export` (the engine's `exportFormat`) of `--resolution` and `--fps`, as
  * numbers by `parseArgs`, which checks them against their choices in args.ts. */
 export function exportFormat(engine: EngineClient, values: ReadonlyMap<string, number | string>): VideoFormat {
@@ -95,12 +64,6 @@ export function exportFormat(engine: EngineClient, values: ReadonlyMap<string, n
     typeof resolution === "number" ? resolution : undefined,
     typeof fps === "number" ? fps : undefined,
   );
-}
-
-/** The value of `--captions` (`parseArgs` checks it against its choices): `picture` without it. */
-function captionsMode(values: ReadonlyMap<string, number | string>): CaptionsMode {
-  const given = values.get("--captions");
-  return given === "track" || given === "srt" || given === "off" ? given : "picture";
 }
 
 /** The text of `--notice`, or undefined without it: one line that is not empty. */
@@ -155,9 +118,11 @@ export async function run(
         flags.has("--no-guides"),
       );
     case "export": {
-      const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
       const format = exportFormat(await getEngineMemoized(capabilities), values);
-      return commands.exportVideo(capabilities, cwd, folder, project, file, format, captionsMode(values));
+      const captions = values.get("--captions");
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parseArgs checks --captions against the choices in args.ts
+      const mode = captions == null ? undefined : (captions as CaptionsMode);
+      return commands.exportVideo(capabilities, cwd, folder, project, first, format, mode);
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.

@@ -56,7 +56,7 @@ async function plan(
   version: string,
 ): Promise<InstallStep[]> {
   const engine = await getEngineMemoized(capabilities);
-  return [...engine.install.installPackages(folder, version), ...engine.install.installSkills(folder)];
+  return [...engine.install.installPackages(folder, version, false), ...engine.install.installSkills(folder, false)];
 }
 
 /** The package manager of the first run step of `folder`. */
@@ -65,7 +65,7 @@ async function packageManager(
   folder: string,
 ): Promise<string> {
   const engine = await getEngineMemoized(capabilities);
-  const step = engine.install.installPackages(folder, "0.40.0")[0];
+  const step = engine.install.installPackages(folder, "0.40.0", false)[0];
   if (step?.tag !== "apply") throw new Error("the plan has no package step");
   const effect = step.val.effects[0]?.effect;
   if (effect?.tag !== "run") throw new Error("the package step is not a run");

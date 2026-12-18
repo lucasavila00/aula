@@ -645,9 +645,21 @@ impl Guest for Component {
     fn run_targets(
         names: Vec<String>,
         given: Vec<String>,
-        preview: bool,
     ) -> Result<bindings::exports::aula::engine::engine::RunPlan, Diagnostic> {
-        plan::videos::run_targets(names, given, preview)
+        plan::videos::run_targets(names, given)
+    }
+    fn preview_targets(
+        names: Vec<String>,
+        given: Vec<String>,
+    ) -> Result<bindings::exports::aula::engine::engine::PreviewTargetPlan, Diagnostic> {
+        plan::videos::preview_targets(names, given)
+    }
+    fn preview_jobs(
+        names: Vec<String>,
+        given: Vec<String>,
+        texts: Vec<bindings::aula::engine::types::ChapterText>,
+    ) -> Result<bindings::exports::aula::engine::engine::PreviewRun, Diagnostic> {
+        plan::videos::preview_jobs(names, given, texts)
     }
     fn paragraph_cue(
         text: bindings::aula::engine::types::ChapterText,
@@ -662,11 +674,21 @@ impl Guest for Component {
     ) -> Vec<bindings::exports::aula::engine::engine::Sheet> {
         plan::preview::preview_plan(timeline, paragraph)
     }
+    fn preview_end(
+        checked: bindings::exports::aula::engine::engine::PreviewCheck,
+        timing: Vec<bindings::exports::aula::engine::engine::PreviewTiming>,
+        written: Vec<String>,
+    ) -> bindings::exports::aula::engine::engine::CheckEnd {
+        plan::preview::preview_end(checked, timing, written)
+    }
     fn export_format(
         height: Option<u32>,
         fps: Option<u32>,
     ) -> bindings::exports::aula::engine::engine::VideoFormat {
         plan::export::export_format(height, fps)
+    }
+    fn export_path(cwd: String, out: String) -> Result<String, Diagnostic> {
+        plan::export::export_path(&cwd, &out)
     }
     fn export_plan(
         video: bindings::exports::aula::engine::engine::TimedVideo,
@@ -2980,8 +3002,12 @@ impl Guest for Component {
     fn misaki(text: String) -> Result<String, Diagnostic> {
         text::phonemize(&text)
     }
-    fn update_notice(file: String, installed: String) -> Result<Option<String>, Diagnostic> {
-        update::notice(&file, &installed)
+    fn update_notice(
+        command: String,
+        file: String,
+        installed: String,
+    ) -> Result<Option<String>, Diagnostic> {
+        update::notice(&command, &file, &installed)
     }
     fn update_due(file: String, now: f64) -> bool {
         update::due(&file, now)

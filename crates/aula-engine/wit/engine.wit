@@ -1626,16 +1626,33 @@ interface engine {
   /// `only`, the video of a root that is not a series. A draft is skipped with its line, and a
   /// draft that the run names is an error. An id that is not there is an error with the ids.
   run-videos: func(run: video-run, videos: list<listed-video>) -> result<list<run-video>, diagnostic>;
-  /// One target of `timeline` and `preview`: a chapter (0 the title card), the line of a paragraph
-  /// in it, and the folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
+  /// One target of `timeline`: a chapter (0 the title card), the line of a paragraph in it, and
+  /// the folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
   record run-target { chapter: u32, name: string, line: option<u32>, folder: string }
-  /// The targets of a command: each chapter target, the chapters that they need (none: every
-  /// chapter), and, for `preview`, whether it draws the thumbnail.
-  record run-plan { targets: list<run-target>, chapters: option<list<u32>>, thumbnail: bool }
-  /// The targets `given` (`<chapter>`, `<chapter>:<line>`, and with `preview` `thumbnail`) of a
-  /// video whose chapters are named `names` (the title card first): every chapter when no chapter
-  /// is given. A chapter that is not a number of the video is an error.
-  run-targets: func(names: list<string>, given: list<string>, preview: bool) -> result<run-plan, diagnostic>;
+  /// The targets of a command: each chapter target, and the chapters that they need (none: every
+  /// chapter).
+  record run-plan { targets: list<run-target>, chapters: option<list<u32>> }
+  /// The targets `given` (`<chapter>`, `<chapter>:<line>`) of a video whose chapters are named
+  /// `names` (the title card first): every chapter when no chapter is given. A chapter that is
+  /// not a number of the video is an error.
+  run-targets: func(names: list<string>, given: list<string>) -> result<run-plan, diagnostic>;
+  /// One job of `aula preview`: a chapter (0 the title card), the folder of its pictures, and
+  /// the local cue (1 is the first paragraph) of the paragraph to draw (none: the whole chapter).
+  record preview-job { chapter: u32, folder: string, cue: option<u32> }
+  /// The jobs of `aula preview`, the chapters that they need (none: every chapter), and whether
+  /// it draws the thumbnail.
+  record preview-run { jobs: list<preview-job>, chapters: option<list<u32>>, thumbnail: bool }
+  /// The targets `given` (`<chapter>`, `<chapter>:<line>`, and `thumbnail`) of `aula preview`:
+  /// the chapters that they need (none: every chapter), whether it draws the thumbnail, and the
+  /// number of jobs, before the text of each chapter is read.
+  record preview-target-plan { jobs: u32, chapters: option<list<u32>>, thumbnail: bool }
+  /// The targets of `aula preview` for a video whose chapters are named `names` (the title card
+  /// first). A chapter that is not a number of the video is an error.
+  preview-targets: func(names: list<string>, given: list<string>) -> result<preview-target-plan, diagnostic>;
+  /// The jobs of `aula preview` with the cue of each paragraph target from `texts` (the text of
+  /// each chapter, the title card first): a target `<chapter>:<line>` has the cue of its
+  /// paragraph. A line in no paragraph is an error that lists where the paragraphs start.
+  preview-jobs: func(names: list<string>, given: list<string>, texts: list<chapter-text>) -> result<preview-run, diagnostic>;
   /// The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds line
   /// `line`; a line in no paragraph is an error that lists where the paragraphs start.
   paragraph-cue: func(text: chapter-text, name: string, line: u32) -> result<u32, diagnostic>;
@@ -1651,6 +1668,27 @@ interface engine {
   /// `motion/`, a still each half second, 4 by 4; each `cols × rows` tiles make one sheet
   /// `sheet-NN.png`. A folder with no tiles has no sheet.
   preview-plan: func(timeline: drawn-timeline, paragraph: option<u32>) -> list<sheet>;
+  /// The lines of a step of a check, on stdout (`out`) and on stderr (`err`).
+  record check-lines { out: list<string>, err: list<string> }
+  /// The lines at the end of a check, and whether it found no error.
+  record check-end { lines: check-lines, ok: bool }
+  /// The findings of the drawing of one chapter of a preview: the chapter (0 is the title card)
+  /// and the findings of its drawing.
+  record preview-timing { chapter: u32, findings: list<diagnostic> }
+  /// One checked chapter of a preview: its index and its checked chapter.
+  record preview-chapter { index: u32, chapter: checked-chapter }
+  /// What a preview checked before its end: its name, whether a chapter stopped it, the findings
+  /// of the video and of the title card, and its checked chapters.
+  record preview-check {
+    name: string,
+    stopped: bool,
+    video: list<diagnostic>,
+    title-card: chapter-findings,
+    chapters: list<preview-chapter>,
+  }
+  /// The lines at the end of a preview, and whether it found no error: the errors and the count
+  /// line when a chapter stopped it, or the paths of the pictures and the count line.
+  preview-end: func(checked: preview-check, timing: list<preview-timing>, written: list<string>) -> check-end;
   /// The picture and rate of `aula export`: its width and height in pixels, and its frames a
   /// second.
   record video-format { width: u32, height: u32, fps: u32 }
@@ -1664,25 +1702,30 @@ interface engine {
   /// and the file of its picture on the disk, and whether ffmpeg finds sound in it.
   record export-clip { file: string, picture: option<string>, heard: bool }
   /// What `aula export` writes: the work folder, the MP4 file, the names of the chapters, the
-  /// captions (`captions-on` is `theme.captions.on`), the notice band (a share of the height),
-  /// the background of the picture (`#RRGGBB`), the notice of the file, the language of the
-  /// narration and the clips.
+  /// captions (`none`: `picture`; `captions-on` is `theme.captions.on`), the caption size and
+  /// colours (`theme.captions`), the notice band (a share of the height), the background of the
+  /// picture (`#RRGGBB`), the notice of the file, the language of the narration and the clips.
   record export-options {
     work: string,
     out: string,
     chapters: list<string>,
     format: video-format,
-    captions: captions-mode,
+    captions: option<captions-mode>,
     captions-on: bool,
+    caption-size: caption-size,
+    caption-colors: caption-colors,
     notice-band: f64,
     background: string,
     notice: option<string>,
     language: narration-language,
     clips: list<export-clip>,
   }
+  /// One caption of a chapter video of `aula export`: the frames `from..to` of the chapter and
+  /// the draw commands over them.
+  record export-caption { %from: u32, to: u32, over: overlay }
   /// One chapter video of `aula export` from the scene that the host drew: its MP4 file, the
-  /// scene frame of each video frame, and the caption blocks to draw over it.
-  record export-chapter { video: string, frames: list<u32>, captions: list<caption-block> }
+  /// scene frame of each video frame, and the caption overlays to draw over it.
+  record export-chapter { video: string, frames: list<u32>, captions: list<export-caption> }
   /// The steps of `aula export` after the chapters are drawn: render each chapter video, write
   /// the narration to `audio`, write `concat` (the list of the chapter videos) and `captions`
   /// (the SRT text) with their text, run ffmpeg with `ffmpeg`, check the sync (`export-sync`),
@@ -1695,7 +1738,10 @@ interface engine {
     ffmpeg: list<string>,
     srt: option<string>,
   }
-  /// The plan of `aula export` of `video`.
+  /// The absolute path of the MP4 file `out` written in the working folder `cwd`: an error
+  /// (`wrong-argument`) when it does not end with `.mp4`.
+  export-path: func(cwd: string, out: string) -> result<string, diagnostic>;
+  /// The plan of `aula export` of `video`. An error when `options.out` does not end with `.mp4`.
   export-plan: func(video: timed-video, options: export-options) -> result<export-steps, diagnostic>;
   /// The line of the sync check of `aula export`: the video `out` is `video` seconds long and the
   /// narration `narration` seconds; more than one frame at `fps` apart is an error.
@@ -1994,10 +2040,10 @@ interface engine {
   misaki: func(text: string) -> result<string, diagnostic>;
 
   // the update check of the CLI (#1755)
-  /// The line that says that aula is out of date: when the cache file `file` has a latest version
-  /// higher than `installed`, the version of the running CLI. Else nothing. An error when the
-  /// file is not JSON (with its path).
-  update-notice: func(file: string, installed: string) -> result<option<string>, diagnostic>;
+  /// The line that says that aula is out of date: when the command `command` prints a notice,
+  /// the cache file `file` has a latest version higher than `installed`, the version of the
+  /// running CLI. Else nothing. An error when the file is not JSON (with its path).
+  update-notice: func(command: string, file: string, installed: string) -> result<option<string>, diagnostic>;
   /// True when the cache file `file` is missing, has the shape of another aula, or was checked
   /// more than 24 hours before `now` (milliseconds since 1970).
   update-due: func(file: string, now: f64) -> bool;
@@ -2029,17 +2075,19 @@ interface install {
   record apply { effects: list<shown-effect>, hint: string }
   /// A step that the plan cannot do before the steps above it are applied.
   record wait { does: string, failed: diagnostic }
-  /// One step of the plan: the effects to apply, a refused link, or a step after the packages.
-  variant install-step { apply(apply), refuse(diagnostic), wait(wait) }
+  /// One step of the plan: the effects to apply, a refused link, a step after the packages, or
+  /// the lines of a dry run.
+  variant install-step { apply(apply), refuse(diagnostic), wait(wait), lines(list<string>) }
 
   /// The steps that install the three aula packages at `version` in `folder`, and write
   /// `tsconfig.json` when there is none. It reads the lockfiles from `folder` up and
-  /// `tsconfig.json` through `files` (`kind`).
-  install-packages: func(folder: string, version: string) -> list<install-step>;
+  /// `tsconfig.json` through `files` (`kind`). With `dry-run`, each step has its lines.
+  install-packages: func(folder: string, version: string, dry-run: bool) -> list<install-step>;
   /// The steps that link each skill of `node_modules/@beff/aula-method/skills` into
   /// `.claude/skills` and `.agents/skills`. It reads the skills folder (`list` and `kind`) and
   /// each link path (`kind`). Call it after `install-packages`, when the skills are installed.
-  install-skills: func(folder: string) -> list<install-step>;
+  /// With `dry-run`, each step has its lines.
+  install-skills: func(folder: string, dry-run: bool) -> list<install-step>;
 }
 
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a cue,

@@ -126,7 +126,7 @@ export async function videoTimeline(
 ): Promise<VideoTimeline> {
   const engine = await getEngineMemoized(capabilities);
   const { targets, chapters: wanted } = planned(engine, () =>
-    engine.engine.runTargets(chapterNames(project), [...given], false),
+    engine.engine.runTargets(chapterNames(project), [...given]),
   );
   const only = wanted == null ? null : [...wanted];
   const {

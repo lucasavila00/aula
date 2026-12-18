@@ -118,7 +118,8 @@ pub struct Wait {
     pub failed: Diagnostic,
 }
 
-/// One step of the plan: the effects to apply, a refused link, or a step after the packages.
+/// One step of the plan: the effects to apply, a refused link, a step after the packages, or
+/// the lines of a dry run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InstallStep {
     /// Effects to apply in order.
@@ -127,11 +128,19 @@ pub enum InstallStep {
     Refuse(Diagnostic),
     /// A step that needs the packages first.
     Wait(Wait),
+    /// The lines that a dry run prints in place of the step.
+    Lines(Vec<String>),
 }
 
 /// The steps that install the three aula packages at `version` in `folder`, and write
-/// `tsconfig.json` when there is none. It writes nothing.
-pub fn install_packages(files: &dyn Files, folder: &str, version: &str) -> Vec<InstallStep> {
+/// `tsconfig.json` when there is none. It writes nothing. With `dry_run`, each step has its
+/// lines.
+pub fn install_packages(
+    files: &dyn Files,
+    folder: &str,
+    version: &str,
+    dry_run: bool,
+) -> Vec<InstallStep> {
     let manager = package_manager(files, folder);
     let verb = if manager == "npm" { "install" } else { "add" };
     let exact = match manager {
@@ -167,21 +176,22 @@ pub fn install_packages(files: &dyn Files, folder: &str, version: &str) -> Vec<I
             format!("ask the person to allow writes to {folder}"),
         ));
     }
-    steps
+    dry_run_steps(steps, dry_run)
 }
 
 /// The steps that link each skill of `node_modules/@beff/aula-method/skills` in `folder` into
 /// `.claude/skills` and `.agents/skills`. It reads the skills folder and each link path. Run it
-/// after `install_packages`, when the packages are installed.
-pub fn install_skills(files: &dyn Files, folder: &str) -> Vec<InstallStep> {
+/// after `install_packages`, when the packages are installed. With `dry_run`, each step has its
+/// lines.
+pub fn install_skills(files: &dyn Files, folder: &str, dry_run: bool) -> Vec<InstallStep> {
     let skills_path = join(&[folder, SKILLS]);
     let names = match files.list(&skills_path) {
         Ok(Some(names)) => names,
         Ok(None) => {
             let reason = format!("ENOENT: no such file or directory, scandir '{skills_path}'");
-            return vec![wait_step(reason)];
+            return dry_run_steps(vec![wait_step(reason)], dry_run);
         }
-        Err(reason) => return vec![wait_step(reason)],
+        Err(reason) => return dry_run_steps(vec![wait_step(reason)], dry_run),
     };
     let skills: Vec<String> = names
         .into_iter()
@@ -212,7 +222,26 @@ pub fn install_skills(files: &dyn Files, folder: &str) -> Vec<InstallStep> {
             }
         }
     }
+    dry_run_steps(steps, dry_run)
+}
+
+/// The steps of a dry run: each step has its lines, and a refused link stays a refusal.
+fn dry_run_steps(steps: Vec<InstallStep>, dry_run: bool) -> Vec<InstallStep> {
+    if !dry_run {
+        return steps;
+    }
     steps
+        .into_iter()
+        .map(|step| match step {
+            InstallStep::Apply(apply) => InstallStep::Lines(
+                apply.effects.iter().map(|effect| format!("would {}", effect.text)).collect(),
+            ),
+            InstallStep::Wait(wait) => {
+                InstallStep::Lines(vec![format!("would {}, after the steps above", wait.does)])
+            }
+            other => other,
+        })
+        .collect()
 }
 
 /// The package manager of the first lockfile from `folder` upwards: npm when there is none.

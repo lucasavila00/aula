@@ -26,7 +26,11 @@ export async function targetChapters(
 ): Promise<number[] | null | undefined> {
   const engine = await getEngineMemoized(capabilities);
   const names = Array.from({ length: video.chapters.length + 1 }, (_, i) => String(i));
-  const wanted = planned(engine, () => engine.engine.runTargets(names, [...given], preview)).chapters;
+  const wanted = planned(engine, () =>
+    preview
+      ? engine.engine.previewTargets(names, [...given]).chapters
+      : engine.engine.runTargets(names, [...given]).chapters,
+  );
   return wanted == null ? null : [...wanted];
 }
 

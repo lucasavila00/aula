@@ -21,7 +21,7 @@ const DAY = 24 * 60 * 60 * 1000;
  * `update-notice`). */
 async function notice(file: string, installed: string): Promise<string | null | undefined> {
   const { engine } = await getEngineMemoized(files);
-  return engine.updateNotice(file, installed);
+  return engine.updateNotice("check", file, installed);
 }
 
 const NOW = 1_800_000_000_000;
