@@ -34,9 +34,36 @@ async function settled(page: Page): Promise<void> {
 }
 
 /** The distinct colours of the bottom 5 % of the canvas screenshot: one colour is the empty
- * notice band; more is the notice text drawn in it. */
+ * notice band; more is the notice text drawn in it. The control bar, the center buttons and the
+ * other overlays are siblings over the stage, and the player's rounded corners clip the stage:
+ * hide the overlays and square the corners while the picture is read. */
 async function bandColours(page: Page): Promise<number> {
-  const shot = await page.locator(".stage > canvas.frame").screenshot();
+  const selectors = ".player > :not(.stage), .stage > :not(canvas.frame)";
+  const saved = await page.evaluate((selector) => {
+    const overlays = [...document.querySelectorAll<HTMLElement>(selector)];
+    const visibility = overlays.map((element) => element.style.visibility);
+    for (const element of overlays) element.style.visibility = "hidden";
+    const player = document.querySelector<HTMLElement>(".player");
+    const radius = player == null ? null : player.style.borderRadius;
+    if (player != null) player.style.borderRadius = "0px";
+    return { visibility, radius };
+  }, selectors);
+  let shot: Buffer;
+  try {
+    shot = await page.locator(".stage > canvas.frame").screenshot();
+  } finally {
+    await page.evaluate(
+      ({ selector, visibility, radius }) => {
+        const overlays = [...document.querySelectorAll<HTMLElement>(selector)];
+        for (const [index, element] of overlays.entries()) {
+          element.style.visibility = visibility[index] ?? "";
+        }
+        const player = document.querySelector<HTMLElement>(".player");
+        if (player != null && radius != null) player.style.borderRadius = radius;
+      },
+      { selector: selectors, ...saved },
+    );
+  }
   return page.evaluate(async (base64) => {
     const img = new Image();
     await new Promise((resolve, reject) => {
@@ -50,7 +77,8 @@ async function bandColours(page: Page): Promise<number> {
     const context = copy.getContext("2d");
     if (!context) return -1;
     context.drawImage(img, 0, 0);
-    const data = context.getImageData(0, Math.floor(copy.height * 0.95), copy.width, copy.height).data;
+    const top = Math.floor(copy.height * 0.95);
+    const data = context.getImageData(0, top, copy.width, copy.height - top).data;
     const seen = new Set<number>();
     for (let i = 0; i < data.length; i += 4) {
       seen.add(((data[i] ?? 0) << 16) | ((data[i + 1] ?? 0) << 8) | (data[i + 2] ?? 0));
