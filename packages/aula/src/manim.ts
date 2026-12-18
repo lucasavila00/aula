@@ -252,7 +252,7 @@ export {
   Union,
   Vector,
 } from "./geometry.ts";
-export * from "./colors-palette.ts";
+export * from "./generated/colors-palette.ts";
 export {
   HSV,
   ManimColor,

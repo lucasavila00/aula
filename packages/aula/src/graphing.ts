@@ -43,7 +43,7 @@ import {
   PURE_YELLOW,
 } from "./engine.ts";
 import type { Color, Point, Mobject as RawMobject } from "aula-engine";
-import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./colors-palette.ts";
+import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./generated/colors-palette.ts";
 import { Brace, type LabelConstructor } from "./braces.ts";
 import {
   Arrow,

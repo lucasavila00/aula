@@ -11,7 +11,7 @@ corepack enable
 pnpm install
 ```
 
-- `pnpm install` builds the engine and renderer components and the Beff validators (`generated/`).
+- `pnpm install` builds the engine and renderer components, the Beff validators and the colour palette (`generated/`).
 - After a change to a crate or a WIT file, run `pnpm build:engine`. Chapter and kit edits need no build.
 - Install [sccache](https://github.com/mozilla/sccache) 0.20 or later. Then all worktrees share one cache of compiled crates (`~/.cache/aula/sccache`).
 

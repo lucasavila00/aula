@@ -3,7 +3,7 @@
 // `toHex()`. The conversions that CE gives as a ManimColor give the string here, so that they go
 // straight into a `color` option.
 import { engine, runRandom, seededRandom } from "./run-engine.ts";
-import * as palette from "./colors-palette.ts";
+import * as palette from "./generated/colors-palette.ts";
 import { BLACK, PURE_YELLOW, WHITE, YELLOW } from "./engine.ts";
 import type { Color } from "aula-engine";
 import { fault } from "aula-engine";
