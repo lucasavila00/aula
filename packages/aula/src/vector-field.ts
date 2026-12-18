@@ -197,10 +197,10 @@ export const VectorField = Object.assign(
 );
 
 /** `[min, max]` or `[min, max, step]` of a field (the step defaults to 0.5). */
-export type FieldRange = readonly [number, number] | readonly [number, number, number];
+export type VectorFieldRange = readonly [number, number] | readonly [number, number, number];
 
 /** The engine's field range of a range of the options, or undefined when left out. */
-function rangeOption(r: FieldRange | null | undefined) {
+function rangeOption(r: VectorFieldRange | null | undefined) {
   if (r == null) return undefined;
   const [lo, hi, step] = r;
   return { lo, hi, step };
@@ -208,16 +208,16 @@ function rangeOption(r: FieldRange | null | undefined) {
 
 /** Manim's field ranges: the frame by default, the step 0.5, and the end included. */
 function fieldRanges(
-  xRange: FieldRange | undefined | null,
-  yRange: FieldRange | undefined | null,
+  xRange: VectorFieldRange | undefined | null,
+  yRange: VectorFieldRange | undefined | null,
 ): [Float64Array, Float64Array] {
   return engine().fieldRanges(rangeOption(xRange), rangeOption(yRange));
 }
 
 /** The options of ArrowVectorField (Manim's keyword arguments). */
 export interface ArrowVectorFieldOptions extends VectorFieldOptions {
-  xRange?: FieldRange | null | undefined;
-  yRange?: FieldRange | null | undefined;
+  xRange?: VectorFieldRange | null | undefined;
+  yRange?: VectorFieldRange | null | undefined;
   /** The length of the arrow of a vector of length `norm` (default `0.45 * sigmoid(norm)`). */
   lengthFunc?: ((norm: number) => number) | null | undefined;
   opacity?: number | null | undefined;
@@ -275,8 +275,8 @@ export function ArrowVectorField(func: VectorFunction, opts: ArrowVectorFieldOpt
 
 /** The options of StreamLines (Manim's keyword arguments). */
 export interface StreamLinesOptions extends VectorFieldOptions {
-  xRange?: FieldRange | null | undefined;
-  yRange?: FieldRange | null | undefined;
+  xRange?: VectorFieldRange | null | undefined;
+  yRange?: VectorFieldRange | null | undefined;
   /** How far each start point moves at random (default half the y step). */
   noiseFactor?: number | null | undefined;
   nRepeats?: number | null | undefined;

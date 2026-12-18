@@ -25,9 +25,9 @@ export interface Assets {
 }
 export type AssetsCapability = Capability<"assets", Assets>;
 
-/** The synchronous file operations that the engine's `files` import uses (#1755), a subset of
- * Node's `node:fs`. They are optional here so a bag with no files (a browser, a test that reads
- * none) gives the engine no files; a Node entry gives all of them. */
+/** The synchronous file operations that the engine's `files` import uses, a subset of Node's
+ * `node:fs`. They are optional here so a bag with no files (a browser, a test that reads none)
+ * gives the engine no files; a Node entry gives all of them. */
 export interface EngineFs {
   readFileSync?: ((path: string) => Uint8Array | string) | null | undefined;
   writeFileSync?: ((path: string, bytes: Uint8Array) => unknown) | null | undefined;
@@ -55,7 +55,7 @@ export interface EngineFileHost {
   kind(path: string): "file" | "folder" | "link" | "nothing";
 }
 
-/** The `files` import of the browser: every call throws an error (#1755). */
+/** The `files` import of the browser: every call throws an error. */
 export const browserFiles: EngineFileHost = {
   read: (_path: string): Uint8Array | null | undefined => err("no files in the browser"),
   writeAtomic: (_path: string, _bytes: Uint8Array): void => err("no files in the browser"),
@@ -92,9 +92,8 @@ const joinPath = (folder: string, name: string): string => {
   return `${folder}${folder.includes("\\") ? "\\" : "/"}${name}`;
 };
 
-/** The `files` import of a Node entry, made from the synchronous operations of `capabilities.fs`
- * (#1755). `writeAtomic` is `writeAtomic` of `aula-voice/node.ts`: a temporary sibling folder, then
- * a rename into place. */
+/** The `files` import of a Node entry, made from the synchronous operations of `capabilities.fs`.
+ * `writeAtomic` stages a temporary sibling folder, then renames it into place. */
 export function nodeFiles(fs: EngineFs): EngineFileHost {
   return {
     read: (path) => {

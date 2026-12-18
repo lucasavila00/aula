@@ -24,7 +24,6 @@ import {
   type PathFunc,
   type RateFunc,
   RIGHT,
-  SMALL_BUFF,
   type Scene,
   TAU,
   UP,
