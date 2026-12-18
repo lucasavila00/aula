@@ -1,7 +1,7 @@
 // Running a project's chapters on the engine, for the CLI's runner (in Node) and the web app's
 // in-browser build alike: reading one chapter and drawing it, with every failure turned into a
 // diagnostic at its chapter line (`run.ts` of aula-engine).
-import { engine, runEngine } from "./run-engine.ts";
+import { engine, runEngine, runLexicon } from "./run-engine.ts";
 import {
   type AulaChapter,
   type ChapterRun,
@@ -25,7 +25,6 @@ import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
   runUserCode,
   badReadings,
-  lexiconEntries,
   assetName,
   type AssetPlace,
   isDiagnostic as isUnresolved,
@@ -256,7 +255,7 @@ function projectSlot(
     file: host.name(frame.file) ?? frame.file,
     frames: (e) => host.frames(e),
     language: project.language,
-    lexicon: chapter == null ? [] : lexiconEntries(project.theme.narration.lexicon),
+    lexicon: chapter == null ? undefined : runLexicon(project),
     asset: (file, used, use) => resolveAsset(runEngine(), place, file, used, use),
     assetName: (file) => assetName(host, file),
   };
@@ -276,7 +275,7 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions): Sce
     frames: (e) => host.frames(e),
     // A Manim construct has no narration: no `say` reads the language.
     language: "en",
-    lexicon: [],
+    lexicon: undefined,
     asset: (file, used, use) => resolveAsset(runEngine(), place, file, used, use),
     assetName: (file) => assetName(host, file),
   });
@@ -299,6 +298,13 @@ export function readChapter(
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
+/** How aula checks a chapter. */
+export interface CheckOptions extends ReadOptions {
+  /** The text of the chapter from its read (`readChapter`), when the caller read it: the check
+   * does not read the chapter again. */
+  text?: ChapterText | undefined | null;
+}
+
 /** Checks chapter `index` (0 is the title card) of `project`, as `aula check` does: it runs
  * the moves in list order with no clock and no narration, and gives the text problems, the
  * engine's checks of the picture after each animation, the kit findings and the paragraph
@@ -306,7 +312,7 @@ export function readChapter(
 export function checkChapter(
   project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
-  options: ReadOptions,
+  options: CheckOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
   const host = options.host ?? nodeHost(runEngine());
   const { theme } = project;
@@ -322,7 +328,7 @@ export function checkChapter(
   const slot = projectSlot(project, index, host);
   return withProjectFonts(project, host, () =>
     attempt(slot.source, host, whereOf(project, index), () =>
-      checkTimeline(chapter, theme, slot, (p) => host.exists(p)),
+      checkTimeline(chapter, theme, slot, (p) => host.exists(p), options.text),
     ),
   );
 }
@@ -343,7 +349,7 @@ export function checkLexicon(
   const shapes = badReadings(lexicon).map(({ message, hint }) =>
     error(message, { code: "lexicon-shape", location, hint }),
   );
-  return [...shapes, ...engine().checkLexicon(project.language, location, lexiconEntries(lexicon))];
+  return [...shapes, ...runLexicon(project).problems(location)];
 }
 
 /** The problems of the `pronounce` words of the project title (``AulaVideo({ id: "video", title: say`…` })``),

@@ -12,7 +12,7 @@ import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 
 import parse from "../generated/parser.js";
 
-/** One kept cue time: the `Either` that `keptCueTimes` of node.ts writes as JSON and reads back
+/** One kept cue time: the `Either` that `getCueTimeMemoized` of node.ts writes as JSON and reads back
  * in a later run. */
 export type KeptCueTiming = Either<NoSpokenKind, Timing>;
 

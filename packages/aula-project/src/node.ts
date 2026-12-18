@@ -41,6 +41,7 @@ import {
   type TexCapability,
   textEngine,
   type AssetsCapability,
+  once,
   type RunStorageCapability,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
@@ -172,6 +173,19 @@ export async function declaredRoot(
   return coreDeclaredRoot(capabilities, root, folder, resolveSpecifier ?? nodeResolveSpecifier(capabilities));
 }
 
+/** The root that the `aula.json` of `folder` declares (`declaredRoot`), read one time in the run
+ * and kept in `runStorage`: the start of a command and the load of the root read the same file. */
+export function getDeclaredRootMemoized(
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  root: string,
+  folder: string,
+  resolveSpecifier?: ResolveSpecifier | null | undefined,
+): Promise<DeclaredRoot | null | undefined> {
+  return once(capabilities, `root:${path.resolve(folder)}`, () =>
+    declaredRoot(capabilities, root, folder, resolveSpecifier),
+  );
+}
+
 /** Absolute paths that mark engine frames (never a chapter place). In the workspace these are
  * the `aula-engine` / `@beff/aula` package folders; in the published CLI bundle the engine
  * lives next to this chunk, so the chunk directory alone is enough. */
@@ -294,7 +308,7 @@ export async function loadEntry(
   resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<LoadedEntry> {
   const shown = (at: string): string => path.relative(root, at) || ".";
-  const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
+  const declared = await getDeclaredRootMemoized(capabilities, root, folder, resolveSpecifier);
   if (declared == null) throw new Problems([noAulaJson(shown(folder))]);
   const file = declared.entry;
   if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");

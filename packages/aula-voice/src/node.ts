@@ -1,15 +1,16 @@
 // aula-voice in Node, for the aula command, with the parts that need Node:
 // - The asset cache: the first use downloads each pinned file from its host into the cache
-//   (`<cache>/<sha256>/<file>`, the layout of the hosts) and checks its SHA-256. `hostedBytes` is
-//   the `assets.hosted` of each Node entry.
+//   (`<cache>/<sha256>/<file>`, the layout of the hosts) and checks its SHA-256. A file gets its
+//   place only after that check, so a file at its place is not hashed again. `hostedBytes` is the
+//   `assets.hosted` of each Node entry.
 // - The token path of `aula tokens` (`tokenBatches` of the engine).
 // - `requirePhonon`: the `phonon` of each Node entry, the one-thread build of the Phonon runtime.
 // - The checks of the files of a voice (`checkVoiceFiles`): `aula` reports a file that cannot be had
 //   as `voice-download`.
 // - The cue task (cue-task.ts, `CUE_TASK`): one cue on a worker of aula's worker pool, with the
 //   narrator of that worker.
-// - The kept cue times (`keptCueTimes`): the result of timing a cue, kept between runs of one aula
-//   install.
+// - The kept cue times (`getCueTimeMemoized`): the result of timing a cue, a file in
+//   `<cache>/cues/`, kept between runs of one build of aula (`getCueBuildMemoized`).
 
 import { createHash } from "node:crypto";
 import type { existsSync, readFileSync, statSync } from "node:fs";
@@ -31,10 +32,11 @@ import {
   type PinnedFile,
   textEngine,
   type AssetsCapability,
+  getCatalogMemoized,
   getEngineMemoized,
   once,
 } from "aula-engine";
-import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import { CORE, type HttpCapability, type LogCapability } from "aula-engine/capability";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 import type { TextCue, VoiceDownload } from "./narrator.ts";
@@ -106,9 +108,9 @@ export async function writeAtomic(
   await capabilities.fs.rename(staged, destination);
 }
 
-/** The bytes of the file at `url`, kept at `destination`: downloaded on first use. A kept file
- * with another SHA-256 than `hash` is downloaded again. A download logs one line with the file name
- * first.
+/** The bytes of the file at `url`, kept at `destination`: downloaded on first use. A kept file is
+ * read with no check: it got its place only after its SHA-256 `hash` was checked. A download logs
+ * one line with the file name first.
  *
  * One try, with no retry and no fallback (#1530): a download that fails in transport, with an
  * HTTP error, short or with another SHA-256 is a Left that names the URL and the reason. Only a
@@ -124,8 +126,7 @@ async function download(
   if (capabilities.fs.existsSync(destination)) {
     // One synchronous read: a read in parts takes one turn of the event loop for each part, and
     // the main thread of `check` gives few turns while its order pass runs (#1167).
-    const kept = new Uint8Array(capabilities.fs.readFileSync(destination));
-    if (sha256(kept) === hash) return { _tag: "Right", right: kept };
+    return { _tag: "Right", right: new Uint8Array(capabilities.fs.readFileSync(destination)) };
   }
   capabilities.log.err(`Downloading ${path.basename(destination)}`);
   let body: Uint8Array;
@@ -251,23 +252,33 @@ export async function requirePhonon(): Promise<PhononRuntime> {
   return runtime;
 }
 
+/** The pinned file `pinned` in the asset cache `cache`, kept in `runStorage`: a file at its place
+ * is there with no read (it got its place only after its SHA-256 was checked), and a missing file
+ * is downloaded. A Left is the file that could not be had. */
+function getVoiceFileMemoized(
+  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
+  cache: string,
+  pinned: PinnedFile,
+): Promise<Either<VoiceDownload, void>> {
+  return once(capabilities, `voiceFile:${pinned.sha256}`, async (): Promise<Either<VoiceDownload, void>> => {
+    const [file] = await placed(capabilities, [pinned]);
+    const hosted = file ?? fault(`no place of ${pinned.name}`);
+    if (capabilities.fs.existsSync(cachedAsset(cache, hosted))) return { _tag: "Right", right: undefined };
+    const got = await hostedFile(capabilities, cache, hosted);
+    return got._tag === "Right" ? { _tag: "Right", right: undefined } : got;
+  });
+}
+
 /** The check of the files of `voice` speaking `language` and of aula-voice in the asset cache
- * `cache` (`Narrators.files`). Each file is checked one time in the run (`once`), not each voice:
+ * `cache` (`Narrators.files`): each file one time in the run (`getVoiceFileMemoized`), so
  * aula-voice's weight file and the files that voices share are checked and downloaded once. A call
- * starts every check of its voice, and gives the first `Left` in file order. A check keeps only the
- * outcome, with no bytes. */
+ * starts every check of its voice, and gives the first `Left` in file order. */
 export async function checkVoiceFiles(
   capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
   cache: string,
   voice: string,
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, void>> {
-  const check = (pinned: PinnedFile): Promise<Either<VoiceDownload, void>> =>
-    once(capabilities, `voice-file:${pinned.sha256}`, async (): Promise<Either<VoiceDownload, void>> => {
-      const [file] = await placed(capabilities, [pinned]);
-      const got = await hostedFile(capabilities, cache, file ?? fault(`no place of ${pinned.name}`));
-      return got._tag === "Right" ? { _tag: "Right", right: undefined } : got;
-    });
   const { site } = await getEngineMemoized(capabilities);
   const files = new Map(
     [...site.voiceFiles(DEFAULT_VOICE, language).files, ...site.voiceFiles(voice, language).files].map((file) => [
@@ -275,7 +286,9 @@ export async function checkVoiceFiles(
       file,
     ]),
   );
-  for (const got of await Promise.all([...files.values()].map(check))) {
+  for (const got of await Promise.all(
+    [...files.values()].map((file) => getVoiceFileMemoized(capabilities, cache, file)),
+  )) {
     if (got._tag === "Left") return got;
   }
   return { _tag: "Right", right: undefined };
@@ -285,32 +298,49 @@ export async function checkVoiceFiles(
  * compiled file next to the chunk of this module in the CLI's bundle. */
 export const CUE_TASK = new URL(import.meta.url.endsWith(".ts") ? "cue-task.ts" : "cue-task.js", import.meta.url);
 
-/** The result of timing a cue (`Narrator.tryTime` or `Narrator.predict`) with the key `key`: the
- * kept result, or the result of `make`. The CLI entry gives it as a capability. */
-export type CueTimes = (
+/** The build of aula that times the cues, kept in `runStorage`: the SHA-256 of the core modules of
+ * the engine (aula-voice runs in it) and of the pinned weight files of aula-voice. An update of aula,
+ * or a new build of the engine in a checkout, times each cue again. */
+export function getCueBuildMemoized(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+): Promise<string> {
+  return once(capabilities, "cueBuild", async () => {
+    const hash = createHash("sha256");
+    for (const bytes of await Promise.all(Object.values(CORE).map((url) => capabilities.assets.packaged(url)))) {
+      hash.update(bytes);
+    }
+    for (const row of (await getCatalogMemoized(capabilities)).languages) hash.update(row.aulaVoice.sha256);
+    return hash.digest("hex");
+  });
+}
+
+/** What the kept cue times use: aula's files (the build), the files, and the values of the run. */
+type CueCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
+
+/** The `runStorage` key of the cue with the key `key`. */
+const cueKey = (key: string): string => `cue:${key}`;
+
+/** The result of timing the cue with the key `key` (`Narrator.tryTime` or `Narrator.predict`),
+ * kept in `runStorage` and in the folder `cues` (`<cache>/cues`): the file of the cue when it is
+ * there, else the result of `make`, written to its file atomically (`writeAtomic`), so several aula
+ * processes at once are safe. The name of the file is the SHA-256 of the build
+ * (`getCueBuildMemoized`) and the key. A file that does not parse is an error with its path.
+ * Nothing deletes old files. */
+function getCueTimeMemoized(
+  capabilities: CueCapabilities,
+  cues: string,
   key: string,
   make: () => Promise<Either<NoSpokenKind, Timing>>,
-) => Promise<Either<NoSpokenKind, Timing>>;
-
-/** No kept cue times: each cue is timed again. A source checkout of aula keeps nothing: its code
- * changes under the same install. */
-export const timeEachCue: CueTimes = (_key, make) => make();
-
-/** The cue times kept in `folder` (`node_modules/.cache/aula/cues` of the aula install) as JSON
- * files. The name of an entry is the SHA-256 of the aula `version` and the key: an update of aula
- * in the same `node_modules` times each cue again. A missing entry is timed and written atomically
- * (`writeAtomic`), so several aula processes at once are safe. An entry that does not parse is an
- * error with its path. Nothing deletes old entries. */
-export function keptCueTimes(capabilities: Capabilities<FsCapability>, folder: string, version: string): CueTimes {
-  const encoder = new TextEncoder();
-  return async (key, make) => {
-    const file = path.join(folder, `${sha256(encoder.encode(`${version}\n${key}`))}.json`);
+): Promise<Either<NoSpokenKind, Timing>> {
+  return once(capabilities, cueKey(key), async () => {
+    const build = await getCueBuildMemoized(capabilities);
+    const encoder = new TextEncoder();
+    const file = path.join(cues, `${sha256(encoder.encode(`${build}\n${key}`))}.json`);
     if (capabilities.fs.existsSync(file)) {
       const text = await capabilities.fs.readFile(file, "utf8");
-      // An entry that does not parse fails with its path: `read <file> failed: <error>`. The
-      // entry is from an earlier run of this version (the file name hashes the version), so it
-      // is outside data: Beff validates it, and a shape it cannot read fails here rather than
-      // becoming wrong timings. A JSON syntax error fails as before, with the same path.
+      // A file that does not parse fails with its path: `read <file> failed: <error>`. The file
+      // is from an earlier run, so it is outside data: Beff validates it, and a shape it cannot
+      // read fails here rather than becoming wrong timings.
       const kept: Either<NoSpokenKind, Timing> = await inStep(`read ${file}`, () => {
         const parsed = Parsers.KeptCueTiming.safeParse(JSON.parse(text) as unknown);
         if (!parsed.success) throw new Error(describeDecodeErrors(parsed.errors));
@@ -321,28 +351,19 @@ export function keptCueTimes(capabilities: Capabilities<FsCapability>, folder: s
     const made = await make();
     await writeAtomic(capabilities, file, encoder.encode(JSON.stringify(made)));
     return made;
-  };
+  });
 }
 
-/** The cue times of the run (`CueTimes`): the CLI entry gives them. */
-export type CueTimesCapability = Capability<"cueTimes", CueTimes>;
-
-/** The aula clocks that a `tryTime` of another voice keeps for its cue, by the aula-voice key of
- * the cue, kept in `runStorage`. */
-const getAulaClocksMemoized = (
-  capabilities: Capabilities<RunStorageCapability>,
-): Map<string, Promise<Either<NoSpokenKind, Timing>>> =>
-  once(capabilities, "aula-clocks", () => new Map<string, Promise<Either<NoSpokenKind, Timing>>>());
-
-/** The `tryTime` of the cue `words` (`text`) of `voice` in `language`, kept in `cueTimes`: the
- * kept result, or the result of `make`. The key is the input of the cue: its voice, its words, and
- * its text with its pauses (`TextCue`). A `tryTime` of a voice that is not aula-voice also keeps
- * its aula clock (the `reference` of its result, or its `Left`, which is the reference's `Left`)
- * under the aula-voice key of the cue, when it starts: the aula clock of the same cue later returns
- * that entry and enqueues no cue. A warm kept entry serves both sound clocks from the Phonon entry,
- * which stores the `reference` too. */
+/** The `tryTime` of the cue `words` (`text`) of `voice` in `language`, kept in the folder `cues`
+ * (`getCueTimeMemoized`): the kept result, or the result of `make`. The key is the input of the
+ * cue: its voice, its words, and its text with its pauses (`TextCue`). A `tryTime` of a voice that
+ * is not aula-voice also keeps its aula clock (the `reference` of its result, or its `Left`, which
+ * is the reference's `Left`) in `runStorage` under the aula-voice key of the cue, when it starts:
+ * the aula clock of the same cue later returns that value and enqueues no cue. A kept file serves
+ * both sound clocks from the Phonon file, which stores the `reference` too. */
 export function keptTryTime(
-  capabilities: Capabilities<CueTimesCapability | RunStorageCapability>,
+  capabilities: CueCapabilities,
+  cues: string,
   voice: string,
   language: NarrationLanguage,
   words: readonly string[],
@@ -352,12 +373,9 @@ export function keptTryTime(
   const { plain, sentences, sentencePause } = text;
   const keyOf = (each: string): string =>
     JSON.stringify({ voice: each, language, words, plain, sentences: Array.from(sentences), sentencePause });
-  const key = keyOf(voice);
-  const aulaClocks = getAulaClocksMemoized(capabilities);
-  if (voice === DEFAULT_VOICE) return aulaClocks.get(key) ?? capabilities.cueTimes(key, make);
-  const result = capabilities.cueTimes(key, make);
-  aulaClocks.set(
-    keyOf(DEFAULT_VOICE),
+  const result = getCueTimeMemoized(capabilities, cues, keyOf(voice), make);
+  if (voice === DEFAULT_VOICE) return result;
+  void once(capabilities, cueKey(keyOf(DEFAULT_VOICE)), () =>
     result.then((timed) => {
       if (timed._tag === "Left") return timed;
       const reference = timed.right.reference;
@@ -369,11 +387,12 @@ export function keptTryTime(
   return result;
 }
 
-/** The `predict` of the cue `words` (`text`) in `language`, kept in `cueTimes`: the kept result,
- * or the result of `make`. The predicted clock has no voice in its key: it is the same for each
- * voice. */
+/** The `predict` of the cue `words` (`text`) in `language`, kept in the folder `cues`
+ * (`getCueTimeMemoized`): the kept result, or the result of `make`. The predicted clock has no
+ * voice in its key: it is the same for each voice. */
 export function keptPredict(
-  capabilities: Capabilities<CueTimesCapability>,
+  capabilities: CueCapabilities,
+  cues: string,
   language: NarrationLanguage,
   words: readonly string[],
   text: TextCue,
@@ -388,5 +407,5 @@ export function keptPredict(
     sentences: Array.from(sentences),
     sentencePause,
   });
-  return capabilities.cueTimes(key, make);
+  return getCueTimeMemoized(capabilities, cues, key, make);
 }
