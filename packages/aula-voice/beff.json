@@ -1,4 +1,0 @@
-{
-  "parser": "./src/parsers.ts",
-  "outputDir": "./generated"
-}

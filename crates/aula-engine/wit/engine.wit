@@ -101,6 +101,25 @@ interface host {
   report-panic: func(message: string);
 }
 
+/// The small files the engine reads and writes itself (#1755): kept cue times and the update
+/// check. Synchronous, because the engine calls them from a synchronous export. Big files (sites,
+/// scenes, WAV, downloads) stay in TypeScript. A link is not followed by `kind` (lstat).
+interface files {
+  /// The kind of a path: a regular file, a folder, a symbolic link, or nothing.
+  enum path-kind { file, folder, link, nothing }
+
+  /// The bytes of `path`, or none when there is no such file.
+  read: func(path: string) -> result<option<list<u8>>, string>;
+  /// Writes `bytes` to `path` atomically: a temporary sibling folder, then a rename into place.
+  write-atomic: func(path: string, bytes: list<u8>) -> result<_, string>;
+  /// The names of the entries of `folder`, or none when there is no such folder.
+  %list: func(folder: string) -> result<option<list<string>>, string>;
+  /// Removes `path` and, when it is a folder, what it holds.
+  remove: func(path: string) -> result<_, string>;
+  /// The kind of `path` (lstat: a link is not followed).
+  kind: func(path: string) -> result<path-kind, string>;
+}
+
 interface engine {
   use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, providers, narration-language};
 
@@ -1514,6 +1533,17 @@ interface engine {
   /// `phonemize` without aula's lexicon: misaki alone. Only the parity tests with Python
   /// misaki use it.
   misaki: func(text: string) -> result<string, diagnostic>;
+
+  // the update check of the CLI (#1755)
+  /// The line that says that aula is out of date: when the cache file `file` has a latest version
+  /// higher than `installed`, the version of the running CLI. Else nothing. An error when the
+  /// file is not JSON (with its path).
+  update-notice: func(file: string, installed: string) -> result<option<string>, diagnostic>;
+  /// True when the cache file `file` is missing, has the shape of another aula, or was checked
+  /// more than 24 hours before `now` (milliseconds since 1970).
+  update-due: func(file: string, now: f64) -> bool;
+  /// Writes the cache file `file` with the time `now` and the version `latest`, atomically.
+  keep-latest: func(file: string, now: f64, latest: string) -> result<_, diagnostic>;
 }
 
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a cue,
@@ -1547,8 +1577,53 @@ interface tts {
   record cue-phonemes { phonemes: string, alone: list<string>, unknowns: list<string> }
   /// The clock of a cue with no sound, and its phonemes.
   record cue-timing { clock: spoken-cue, phonemes: cue-phonemes }
+  /// The key of a kept cue time (#1755): the voice (none for the predicted clock), the language,
+  /// the words, their plain text, the first word of each sentence and the seconds between
+  /// sentences. Rust makes the key and the file name from it.
+  record cue-key {
+    voice: option<string>,
+    language: narration-language,
+    words: list<string>,
+    plain: list<string>,
+    sentences: list<u32>,
+    sentence-pause: f64,
+  }
+  /// The aula-voice clock of a cue that a voice that is not aula-voice keeps as its reference.
+  record kept-reference {
+    samples: u32,
+    sample-rate: f64,
+    words: option<list<u32>>,
+    sentences: option<list<u32>>,
+    sounds: option<list<u32>>,
+    spoken: option<u32>,
+  }
+  /// The clock of a cue that the voice gives, kept in the cues folder.
+  record kept-clock {
+    samples: u32,
+    sample-rate: f64,
+    words: option<list<u32>>,
+    sentences: option<list<u32>>,
+    sounds: option<list<u32>>,
+    spoken: option<u32>,
+    cue: option<cue-phonemes>,
+    reference: option<kept-reference>,
+  }
+  /// A kept cue time: the clock, or why the cue has no speech.
+  variant kept-timing {
+    timing(kept-clock),
+    no-speech(no-speech),
+  }
   /// One model call of `aula tokens`: its phonemes, and their token ids without the pads.
   record token-batch { phonemes: string, ids: list<u32> }
+
+  /// The SHA-256 of the core wasm bytes followed by the SHA-256 pins of the aula-voice weight
+  /// files of the catalog: the build that times the cues (#1755).
+  cue-build: func(core: list<list<u8>>) -> string;
+  /// The kept cue time of `key` in the folder `cues`, for the build `build`, or none when it is
+  /// not there. A file that does not parse is the error `read <file> failed: …`.
+  kept-cue: func(cues: string, build: string, key: cue-key) -> result<option<kept-timing>, diagnostic>;
+  /// Writes the kept cue time of `key` in the folder `cues`, for the build `build`, atomically.
+  keep-cue: func(cues: string, build: string, key: cue-key, timing: kept-timing) -> result<_, diagnostic>;
 
   /// One model, loaded from its weight file.
   resource tts-model {
@@ -1857,6 +1932,7 @@ interface site {
 }
 
 world aula {
+  import files;
   import host;
   /// eSpeak NG (crates/aula-voice-g2p/espeak): packages/aula-engine/scripts/engine-build.ts plugs the
   /// eSpeak NG component in, so the built engine does not import it.

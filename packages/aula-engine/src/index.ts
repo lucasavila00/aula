@@ -131,10 +131,17 @@ export {
   textEngine,
 } from "./load.ts";
 export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
-export type { Assets, AssetsCapability, FileUrl } from "./files.ts";
+export type { Assets, AssetsCapability, EngineFs, EngineFsCapability, FileUrl } from "./files.ts";
 export { hasTagger, TAGGER_FILES, TAGGER_HOSTS } from "./tagger-files.ts";
 export type { TaggerPinnedFiles } from "./tagger-files.ts";
-export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
+export type {
+  CueKey,
+  CuePhonemes,
+  KeptClock,
+  KeptReference,
+  KeptTiming,
+  TokenBatch,
+} from "./generated/interfaces/aula-engine-tts.js";
 export type {
   BundleFile,
   HostedFile,

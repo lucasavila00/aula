@@ -2,14 +2,37 @@
 // narrator with no model and no G2P. A test gives the lines it collects; a line it does not
 // collect is dropped, as the copies this replaces did.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { type Narrator, type Narrators, speechNarrator, timingOf } from "aula-voice";
 
 /** The files of a test (`FsCapability`): Node's promises, with the sync reads the capability
  * takes. */
-export const testFs = { ...fs, existsSync, statSync, readFileSync };
+export const testFs = {
+  ...fs,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+};
 
 /** A log that collects `out` and `write` in `lines`, and `err` in `errLines`: in `lines` by
  * default, or dropped when `errLines` is `null`. */

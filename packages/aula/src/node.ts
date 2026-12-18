@@ -8,12 +8,23 @@
 //   (`import logo from "./logo.svg"`) is its `Asset`, by the rule of every module loader of aula
 //   (`assetModule`), so a test draws the file as `aula check` does.
 // No async work at its import.
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
 import {
   assetModule,
   type AssetsCapability,
+  type EngineFsCapability,
   getG2pMemoized,
   isAssetFile,
   type RunStorageCapability,
@@ -25,17 +36,20 @@ import { packagedFiles, requireTex } from "aula-engine/node";
 /** The engine, its text data and MathJax of this process or worker live as long as the process,
  * so the store is never closed. */
 const runStorage = memoryStorage();
-const bag = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability>({
+const bag = Capabilities.create<AssetsCapability | RunStorageCapability | TexCapability | EngineFsCapability>({
   runStorage,
   assets: {
     ...packagedFiles((url) => readFile(url)),
     hosted: async (file) => ({ _tag: "Left" as const, left: `nodeEngine() has no hosted file ${file.name}` }),
   },
+  fs: { readFileSync, writeFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, readdirSync, lstatSync },
   tex: { sync: requireTex },
 });
 
 /** The root bag of a test, with the G2P data in its engine: each call gives the same bag. */
-export async function nodeEngine(): Promise<Capabilities<AssetsCapability | RunStorageCapability | TexCapability>> {
+export async function nodeEngine(): Promise<
+  Capabilities<AssetsCapability | RunStorageCapability | TexCapability | EngineFsCapability>
+> {
   await getG2pMemoized(bag);
   return bag;
 }

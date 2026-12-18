@@ -4,7 +4,19 @@
 // reads it only with `--video`). This entry point builds the capabilities once and runs one command.
 
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync, watch } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  watch,
+  writeFileSync,
+} from "node:fs";
 import * as fs from "node:fs/promises";
 import module from "node:module";
 import net from "node:net";
@@ -89,7 +101,19 @@ const { importUserModule } = await import("./load-user.ts");
 await using runStorage = memoryStorage();
 // The local lazies of a command.
 await using lazies = Lazy.scope();
-const nodeFs = { ...fs, existsSync, statSync, readFileSync };
+const nodeFs = {
+  ...fs,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+};
 // The narrators of each voice and the taggers have their files in the asset cache (`AULA_CACHE`,
 // or ~/.cache/aula/assets), and the kept cue times are in its `cues` folder. The tagger of each
 // language loads on its first use only.
@@ -208,7 +232,7 @@ async function main(argv: readonly string[]): Promise<number> {
  * exit code. */
 async function start(command: CommandName, args: Args): Promise<number> {
   const version = await cliVersion(capabilities, PACKAGE);
-  const { oneVersion, outOfDate, refreshLatest } = await import("aula-project/node");
+  const { oneVersion, refreshLatest } = await import("aula-project/node");
   // The cache file of the latest version. A source checkout of aula has no install: it has no
   // cache file, and it asks nothing.
   const latest =
@@ -216,7 +240,8 @@ async function start(command: CommandName, args: Args): Promise<number> {
       ? undefined
       : join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
   // The out-of-date notice is held before the command starts: it prints last, also after an error.
-  const outdated = latest == null ? undefined : await outOfDate(capabilities, latest, version);
+  const outdated =
+    latest == null ? undefined : (await getEngineMemoized(capabilities)).engine.updateNotice(latest, version);
   if (outdated != null) output.notice(outdated);
   // `install` puts the three aula packages at one version: it runs on any versions.
   if (command === "install") return installAula(rootOf(cwd, args), version, args.flags.has("--dry-run"));

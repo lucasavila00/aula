@@ -379,9 +379,6 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
       '@beff/diy':
         specifier: ^0.0.38
         version: 0.0.38

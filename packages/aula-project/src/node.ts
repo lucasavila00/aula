@@ -64,7 +64,7 @@ import { declaredRoot as coreDeclaredRoot, type DeclaredRoot, type ResolveSpecif
 export type { FsCapability };
 
 export type { DeclaredRoot, ResolveSpecifier };
-export { outOfDate, refreshLatest } from "./update.ts";
+export { refreshLatest } from "./update.ts";
 export { INSTALL_COMMAND, install } from "./install.ts";
 export { runShown } from "./effects.ts";
 export type { Outcome, SpawnCapability } from "./effects.ts";
@@ -139,9 +139,7 @@ function nodeResolveSpecifier(capabilities: Capabilities<FsCapability>): Resolve
       }
       try {
         const fallback = await exportsFallback(capabilities, folder, specifier);
-        return fallback == null
-          ? { _tag: "Left", left: errorMessage(error) }
-          : { _tag: "Right", right: fallback };
+        return fallback == null ? { _tag: "Left", left: errorMessage(error) } : { _tag: "Right", right: fallback };
       } catch (fallbackError) {
         return { _tag: "Left", left: errorMessage(fallbackError) };
       }

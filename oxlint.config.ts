@@ -79,7 +79,21 @@ const NO_REACT_CONTEXT_PROPERTIES = ["createContext", "useContext"].map((propert
 }));
 
 /** Mocks are forbidden (AGENTS.md): the properties of `vi` that mock. */
-const NO_MOCK_PROPERTIES = ["mock", "doMock", "doUnmock", "unmock", "hoisted", "spyOn", "stubGlobal", "stubEnv", "useFakeTimers", "importMock", "importActual", "fn", "mocked"].map((property) => ({
+const NO_MOCK_PROPERTIES = [
+  "mock",
+  "doMock",
+  "doUnmock",
+  "unmock",
+  "hoisted",
+  "spyOn",
+  "stubGlobal",
+  "stubEnv",
+  "useFakeTimers",
+  "importMock",
+  "importActual",
+  "fn",
+  "mocked",
+].map((property) => ({
   object: "vi",
   property,
   message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
@@ -135,12 +149,7 @@ const VIDEO_CODE = {
   files: ["examples/**", "fixtures/**", "projects/**"],
   rules: {
     "typescript/no-explicit-any": "off",
-    "no-restricted-properties": [
-      "error",
-      ...NO_REACT_EFFECT_PROPERTIES,
-      ...NO_REACT_CONTEXT_PROPERTIES,
-      NO_JSON_PARSE,
-    ],
+    "no-restricted-properties": ["error", ...NO_REACT_EFFECT_PROPERTIES, ...NO_REACT_CONTEXT_PROPERTIES, NO_JSON_PARSE],
     "no-restricted-globals": "off",
     "no-empty": "off",
     "no-underscore-dangle": "off",
@@ -217,8 +226,7 @@ export default defineConfig({
       },
       {
         name: "fetch",
-        message:
-          "Take it as the http capability from the entry point; only the entry files touch it.",
+        message: "Take it as the http capability from the entry point; only the entry files touch it.",
       },
     ],
     "no-empty": "error",
@@ -267,6 +275,7 @@ export default defineConfig({
           "packages/aula-cli/test/fixtures/pool-tasks/kinds.ts",
           "packages/aula-cli/src/web/server.ts",
           "packages/aula-engine/src/user-code.ts",
+          "packages/aula-engine/src/files.ts",
           "packages/aula-engine/src/errors.ts",
           "packages/aula-engine/src/engine-errors.ts",
           "packages/aula-player/src/splash/markup.ts",
