@@ -109,7 +109,7 @@ test("a word that a dictionary has is not in the list", async () => {
   // misaki's dictionaries, aula's lexicon and its rules, and the symbols that eSpeak NG reads.
   for (const text of [
     "I read the lead, and the lead singer read it.",
-    "The ONNX file and the JSON's keys, with wasm-bindgen in package.json.",
+    "The WASM file and the JSON's keys, with json-yaml in package.json.",
     "It is 50 ms and 8GB, at 9:30am, with x² ≤ 1 → f(x) = 3/4.",
     "The API uses HTTP in JavaScript, on GitHub.",
     "Version v1.2.3 of tan x.",
