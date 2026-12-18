@@ -1,20 +1,44 @@
-// The video `id` of a loaded root, as `--video <id>` picks it: a test loads the root that the
-// `aula.json` declares (`loadEntry`) and selects its video by id, never a video folder.
+// The video `id` of a loaded root, loaded through its bundle as `aula check` loads it, never a
+// video folder.
+import path from "node:path";
 
-import { resolveChapters, recommendedVoice, resolveVideos, type ResolvedVideo, videoRun } from "@beff/aula";
-import { nodeEngine } from "@beff/aula/node";
-import { inputsOf, type LoadedEntry } from "aula-project/node";
+import type { Capabilities } from "@beff/diy";
+import { recommendedVoice, resolveChapters, type ResolvedVideo, type VideoInputs } from "@beff/aula";
+import { type AssetsCapability, type Host, Problems, type RunStorageCapability } from "aula-engine";
+import type { FsCapability } from "aula-voice/node";
 
-/** The video `id` of `loaded`, resolved for the voice that it recommends and `notice`, with its
- * chapters. */
-export async function videoOf(
-  loaded: LoadedEntry,
-  id: string,
-  notice?: string | null | undefined,
-): Promise<ResolvedVideo> {
-  await using run = await videoRun(await nodeEngine());
-  const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
-  const video = videos.find((each) => each.id === id);
-  if (video == null) throw new Error(`the root has no video ${id}`);
-  return await resolveChapters(video);
+import { selectVideo, withRoot } from "../src/workspace-load.ts";
+
+/** The video `id` (or the one video) of the root `folder`, with its chapters, and the host of its
+ * files. */
+export async function fixtureVideo(
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  cwd: string,
+  folder: string,
+  id?: string | null | undefined,
+  notice?: VideoInputs["notice"] | null | undefined,
+): Promise<{ video: ResolvedVideo; host: Host }> {
+  const found = await withRoot(
+    capabilities,
+    cwd,
+    folder,
+    false,
+    {
+      rules: true,
+      voice: recommendedVoice,
+      notice,
+      folderLabel: path.relative(cwd, folder) || ".",
+    },
+    async (built): Promise<{ _tag: "Right"; right: { video: ResolvedVideo; host: Host } }> => {
+      const lazy = await selectVideo(built, {
+        command: "timeline",
+        only: id == null ? undefined : id,
+        includeDrafts: false,
+        one: true,
+      });
+      return { _tag: "Right", right: { video: await resolveChapters(lazy), host: built.host } };
+    },
+  );
+  if (found._tag === "Left") throw new Problems(found.left);
+  return found.right;
 }

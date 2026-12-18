@@ -30,7 +30,6 @@ import { checkRoot } from "../src/commands.ts";
 import { fakeThreads, type Reply, threads } from "./fixtures/test-pool.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import { userCode } from "./user-code.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -90,15 +89,7 @@ async function checkOn(
       narrator,
     }),
   );
-  const ok = await checkRoot(
-    Capabilities.extend(capabilities, userCode()),
-    ROOT,
-    folder,
-    [],
-    false,
-    includeDrafts,
-    video,
-  );
+  const ok = await checkRoot(capabilities, ROOT, folder, [], false, includeDrafts, video);
   return { ok, out, err };
 }
 

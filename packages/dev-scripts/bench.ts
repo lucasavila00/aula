@@ -28,28 +28,18 @@ import {
   type Diagnostic,
   Lazy,
   type Narration,
-  nodeHost,
   type ScriptCue,
   memoryStorage,
   type PinnedFile,
 } from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
-import { declaredRoot, writtenBundle } from "aula-project/node";
+import { writtenBundle } from "aula-project/node";
 import { type FsCapability, assetCache, hostedBytes, requirePhonon } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { packagedFiles, requireTex } from "aula-engine/node";
-import { loadEntry } from "../aula-cli/src/video.ts";
-import { importUserModule } from "../aula-cli/src/load-user.ts";
+import { withRoot } from "../aula-cli/src/workspace-load.ts";
 import { voiceNarrator, narratedChapter } from "aula-voice";
-import {
-  type AulaLibrary,
-  type AulaSeries,
-  type AulaVideo,
-  isAulaLibrary,
-  isAulaVideo,
-  recommendedVoice,
-  videoRun,
-} from "@beff/aula";
+import { recommendedVoice, videoRun } from "@beff/aula";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
@@ -83,7 +73,6 @@ const effects = {
     },
   },
   spawn,
-  loadUserModule: (url: string): Promise<unknown> => importUserModule(effects, url),
 };
 await using aulaRun = await videoRun(effects);
 
@@ -307,20 +296,26 @@ await fs.mkdir(profiles, { recursive: true });
 
 // The spawned commands run in the root, the parent folder of the video (as in `sceneBuild`), with
 // `--video` for the video whose `AulaVideo` call is in the folder given.
-const benchCaps = effects;
 const projectFolder = path.resolve(root, project);
 const rootFolder = path.dirname(projectFolder);
-const declared = await declaredRoot(benchCaps, root, rootFolder);
-if (declared == null) throw new Error(`no aula.json in ${path.relative(root, rootFolder)}`);
 const videoId = async (): Promise<string> => {
-  const { entry } = await loadEntry(benchCaps, root, declared.folder);
-  const videos = (one: AulaVideo | AulaSeries | AulaLibrary): readonly AulaVideo[] =>
-    isAulaVideo(one) ? [one] : isAulaLibrary(one) ? one.series.flatMap(videos) : one.videos;
-  const found = videos(entry).find(
-    (video) => !path.relative(projectFolder, definedAt(video, nodeHost()).file).startsWith(".."),
+  const found = await withRoot(
+    effects,
+    root,
+    rootFolder,
+    true,
+    { rules: true, voice: recommendedVoice, notice: undefined, folderLabel: path.relative(root, rootFolder) || "." },
+    async (built) => {
+      const video = built.workspace.videos.find((one) => {
+        const at = path.resolve(rootFolder, definedAt(one, built.host).file);
+        return !path.relative(projectFolder, at).startsWith("..");
+      });
+      if (video == null) throw new Error(`${project} has no AulaVideo of ${path.relative(root, built.declared.file)}`);
+      return { _tag: "Right" as const, right: video.id };
+    },
   );
-  if (found == null) throw new Error(`${project} has no AulaVideo of ${path.relative(root, declared.file)}`);
-  return found.id;
+  if (found._tag === "Left") throw failure(found.left);
+  return found.right;
 };
 const at = ["--video", await videoId()];
 

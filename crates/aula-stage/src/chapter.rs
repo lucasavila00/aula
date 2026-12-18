@@ -93,7 +93,7 @@ use aula_mobject::{Anim, Clock as UpdaterClock, Color, Mob, Stage};
 
 use crate::camera::CameraMode;
 use crate::clock::Clock;
-use crate::facts::{ShownText, StageFacts};
+use crate::facts::StageFacts;
 use crate::narration::{Cue, Narration, sample_at, wait_sample};
 use crate::pace::Pace;
 use crate::text::{
@@ -317,8 +317,6 @@ struct TapePart {
     manim: f64,
     /// True for a play ([`TimedMove::at_floor`]).
     play: bool,
-    /// The texts on screen at its end (the render pass).
-    texts: Vec<ShownText>,
 }
 
 /// One part of a move, or a call outside a move (the card).
@@ -437,30 +435,6 @@ pub struct TimedMove {
     pub at_floor: bool,
     /// The seconds that the narration waits for this move.
     pub narration_waits: f64,
-    /// Each text that the move shows, with the seconds it is on screen.
-    pub texts: Vec<TimedText>,
-}
-
-/// A text that a move shows, on the narrator's clock (the render pass).
-#[derive(Clone, Debug, PartialEq)]
-pub struct TimedText {
-    /// Its text.
-    pub content: String,
-    /// Its words, as the narrator counts them ([`crate::text::words`]).
-    pub words: usize,
-    /// The seconds from the frame where it is fully shown to the frame where it starts to
-    /// leave or to change (or the chapter end).
-    pub seconds: f64,
-}
-
-/// A text on screen on the narrator's clock (the render pass): its id, content and opacity
-/// when shown, the frame where it is fully shown, and the move that shows it.
-struct OnScreen {
-    id: usize,
-    content: String,
-    opacity: f64,
-    since: i64,
-    shown_by: usize,
 }
 
 /// One paragraph on the narrator's clock (the render pass).
@@ -504,8 +478,6 @@ pub struct Chapter {
     pub(crate) shared: Option<(usize, usize)>,
     /// Each move on the narrator's clock, in order (the render pass).
     timed: Vec<TimedMove>,
-    /// The texts on screen, on the narrator's clock (the render pass).
-    on_screen: Vec<OnScreen>,
     /// The colour of the frame: the background of the project's theme.
     background: Color,
     sink: Option<Box<dyn FrameSink>>,
@@ -605,7 +577,6 @@ impl Chapter {
             facts: StageFacts::default(),
             shared: None,
             timed: vec![],
-            on_screen: vec![],
             background,
             sink: None,
             frames_drawn: 0,
@@ -1179,58 +1150,8 @@ impl Chapter {
         }
         moving.manim += manim;
         let tape = if render { tape(moving.frames, manim, moving.manim, least) } else { 0 };
-        moving.parts.push(TapePart { tape, manim, play, texts: vec![] });
+        moving.parts.push(TapePart { tape, manim, play });
         Part::Of(tape)
-    }
-
-    /// Records the texts on screen at the end of the part of the move that ran (the render
-    /// pass).
-    fn part_done(&mut self) {
-        if self.pass != Pass::Render || self.moving.is_none() {
-            return;
-        }
-        let texts = self.shown_texts();
-        if let Some(part) = self.moving.as_mut().and_then(|m| m.parts.last_mut()) {
-            part.texts = texts;
-        }
-    }
-
-    /// The clock of the texts over one part of the move `shown_by`, from output frame `from` to
-    /// `to`, with `texts` on screen at its end: a text that is gone, changed or fainter starts
-    /// to leave at `from`, and a new text is fully shown at `to`.
-    fn track_texts(&mut self, texts: Vec<ShownText>, from: i64, to: i64, shown_by: usize) {
-        let clock = self.clock;
-        let mut left = vec![];
-        self.on_screen.retain_mut(|t| match texts.iter().find(|s| s.id == t.id) {
-            Some(s) if s.content == t.content && s.opacity >= t.opacity - 0.01 => {
-                t.opacity = t.opacity.max(s.opacity);
-                true
-            }
-            _ => {
-                left.push((t.shown_by, std::mem::take(&mut t.content), (from - t.since).max(0)));
-                false
-            }
-        });
-        for t in texts {
-            if !self.on_screen.iter().any(|o| o.id == t.id) {
-                self.on_screen.push(OnScreen {
-                    id: t.id,
-                    content: t.content,
-                    opacity: t.opacity,
-                    since: to,
-                    shown_by,
-                });
-            }
-        }
-        for (shown_by, content, frames) in left {
-            if let Some(m) = self.timed.get_mut(shown_by) {
-                m.texts.push(TimedText {
-                    words: crate::text::words(&content).len(),
-                    content,
-                    seconds: clock.frame_seconds(frames),
-                });
-            }
-        }
     }
 
     /// Ends the move that runs, if any. The render pass splits its length into its parts, and
@@ -1261,19 +1182,8 @@ impl Chapter {
             manim: moving.manim,
             at_floor: !moving.parts.iter().zip(&finals).any(|(p, &f)| p.play && f > least),
             narration_waits: 0.0,
-            texts: vec![],
         });
         let at = moving.start + finals.iter().sum::<i64>();
-        let shown_by = self.timed.len() - 1;
-        let mut from = moving.start;
-        for (part, &frames) in moving.parts.iter_mut().zip(&finals) {
-            let texts = std::mem::take(&mut part.texts);
-            self.track_texts(texts, from, from + frames, shown_by);
-            from += frames;
-        }
-        // What the move changed after its last part.
-        let texts = self.shown_texts();
-        self.track_texts(texts, at, at, shown_by);
         let drawing = !self.lint && self.sink.is_some();
         if drawing && let Some(sink) = self.sink.as_mut() {
             sink.retime(&times);
@@ -1465,7 +1375,6 @@ impl Chapter {
             Part::Of(tape) => self.tape_frames(tape),
             Part::Free => self.wait(seconds.unwrap_or(1.0)),
         }
-        self.part_done();
         self.within_limits(&place)
     }
 
@@ -1586,7 +1495,6 @@ impl Chapter {
         };
         self.renew_chrome();
         self.play_now(play, frames);
-        self.part_done();
         self.within_limits(&place)
     }
 
@@ -1795,7 +1703,6 @@ impl Chapter {
         let part = self.next_part(PART_SECONDS, false);
         self.renew_chrome();
         self.fade_canvas(keep, part);
-        self.part_done();
         self.within_limits(&place)
     }
 
@@ -1906,8 +1813,6 @@ impl Chapter {
                     self.narration_waits(self.narration.end_frame, self.frame - end);
                 }
                 self.wait_frames(self.chapter_frames + self.delay - self.frame);
-                // The texts on screen at the end stay to the chapter end.
-                self.track_texts(vec![], self.frame, self.frame, 0);
                 self.pace = self.measure_pace();
                 let keys = crate::camera::keys(self.camera, self.frame, self.clock.fps);
                 if !self.lint

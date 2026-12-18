@@ -40,9 +40,7 @@ pub mod trace;
 
 pub use aula_diagnostic::{Diagnostic, Location, Severity};
 pub use aula_mobject::Anim;
-pub use chapter::{
-    Chapter, ClipFile, FrameSink, Header, Options, Play, TimedMove, TimedParagraph, TimedText,
-};
+pub use chapter::{Chapter, ClipFile, FrameSink, Header, Options, Play, TimedMove, TimedParagraph};
 pub use clock::Clock;
 pub use facts::{ArrowFact, Bounds, Object, PictureFact, RegionFact, StageFacts, TextFact};
 pub use narration::Narration;

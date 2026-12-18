@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
+import { m, recommendedVoice, renderChapter, videoRun } from "@beff/aula";
 import {
   estimateNarration,
   narrationScript,
@@ -37,11 +37,9 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { nodeBundler, nodeTree } from "../../aula-cli/src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
 import { render } from "../../aula-cli/src/generated/aula-render.js";
-import { host, loadEntry } from "../../aula-cli/src/video.ts";
-import { importUserModule } from "../../aula-cli/src/load-user.ts";
-import type { LoadUserModuleCapability } from "../../aula-cli/src/capabilities.ts";
-import { inputsOf, writtenBundle } from "aula-project/node";
+import { writtenBundle } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
+import { fixtureVideo } from "./fixture-video.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -53,12 +51,9 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, 
 const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
-const capabilities = Capabilities.create<
-  AssetsCapability | FsCapability | RunStorageCapability | LoadUserModuleCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: (url) => importUserModule(tested, url),
 });
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -69,13 +64,9 @@ test(
   async () => {
     await using run = await videoRun(await nodeEngine());
     // The host of Node.
-    const series = await loadEntry(capabilities, ROOT, path.join(ROOT, FIXTURES));
-    const listed = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
-      (video) => video.id === VIDEO,
-    );
-    if (listed == null) throw new Error(`${FIXTURES}/index.ts has no video ${VIDEO}`);
-    const project = await resolveChapters(listed);
-    const disk = host(capabilities, ROOT);
+    const loadedVideo = await fixtureVideo(capabilities, ROOT, path.join(ROOT, FIXTURES), VIDEO);
+    const project = loadedVideo.video;
+    const disk = loadedVideo.host;
     const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
       estimateNarration(cues, project.language),
     );

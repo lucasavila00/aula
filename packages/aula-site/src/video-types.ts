@@ -16,7 +16,7 @@ export interface Video {
   title: string;
   /** The text of its first paragraph: the list of its series page and its Open Graph text show
    * it. Null when it has none. */
-  description: string | null | undefined;
+  description?: string | null | undefined;
   /** The count of its chapters, the title card not included. */
   chapters: number;
   /** Its views (`viewsOf`): the player, and each other view (`VIEWS`) that its theme leaves on. */
@@ -28,7 +28,7 @@ export interface Series {
   /** Its id (`AulaSeries({ id })`): the URL of its page in a library. */
   id: string;
   title: string;
-  description: string | null | undefined;
+  description?: string | null | undefined;
   videos: Video[];
 }
 
@@ -39,7 +39,7 @@ export interface Listing {
    * is its page) or a video (the root is its player). */
   root: "library" | "series" | "video";
   title: string;
-  description: string | null | undefined;
+  description?: string | null | undefined;
   series: Series[];
 }
 

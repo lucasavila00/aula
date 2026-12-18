@@ -25,8 +25,7 @@ import { narrationScript, type AssetsCapability, type RunStorageCapability } fro
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import { host, loadEntry } from "aula-project/node";
-import { videoOf } from "./root-video.ts";
+import { fixtureVideo } from "./root-video.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -92,9 +91,9 @@ const clock = (words: readonly string[]): Timing => ({
 
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
 async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
-  const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
-  const project = await videoOf(root, example);
-  const disk = host(capabilities, ROOT, []);
+  const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures"), example);
+  const project = loaded.video;
+  const disk = loaded.host;
   const cues = narrationScript(project, texts(project, disk))[chapter] ?? [];
   const narration = timeChapter(
     cues,

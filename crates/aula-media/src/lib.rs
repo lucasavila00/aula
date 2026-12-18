@@ -17,7 +17,7 @@ mod wav;
 
 pub use clip::{Clip, probe_clip};
 pub use picture::{Picture, probe_picture};
-pub use uses::{FileUse, extension};
+pub use uses::{FileUse, extension, is_asset_file};
 pub use wav::{float_wav, stem_samples};
 
 /// `bytes` in MB (1024² bytes), with one decimal, rounded half up.

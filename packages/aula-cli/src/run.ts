@@ -12,6 +12,7 @@ import {
   type CaptionsMode,
   type VideoFormat,
   type AssetsCapability,
+  type Host,
   type RunStorageCapability,
   runEngine,
 } from "aula-engine";
@@ -100,6 +101,7 @@ export async function run(
   rest: readonly string[],
   flags: ReadonlySet<string>,
   values: ReadonlyMap<string, number | string>,
+  files?: Host | null | undefined,
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {
@@ -113,17 +115,18 @@ export async function run(
         path.resolve(cwd, first),
         more,
         flags.has("--no-guides"),
+        files,
       );
     case "export": {
       const format = exportFormat(values);
       const captions = values.get("--captions");
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parseArgs checks --captions against the choices in args.ts
       const mode = captions == null ? undefined : (captions as CaptionsMode);
-      return commands.exportVideo(capabilities, cwd, folder, project, first, format, mode);
+      return commands.exportVideo(capabilities, cwd, folder, project, first, format, mode, files);
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.
-      return commands.timeline(capabilities, cwd, folder, project, rest, flags.has("--json"));
+      return commands.timeline(capabilities, cwd, folder, project, rest, flags.has("--json"), files);
     default:
       throw new Error(`aula ${command} is not a command of one video`);
   }
@@ -158,8 +161,6 @@ export function siteOptions(
   copyAssets: boolean;
 } {
   const base = args.values.get("--base");
-  if (typeof base === "string" && !(base.startsWith("/") && base.endsWith("/")))
-    throw wrongArgument(`--base ${base} must start and end with /`, "for example --base /aula/");
   return {
     folder: rootOf(cwd, args),
     out: path.resolve(cwd, argumentAt(args, 0)),

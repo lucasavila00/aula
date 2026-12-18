@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
+import { renderChapter, videoRun } from "@beff/aula";
 import {
   estimateNarration,
   narrationScript,
@@ -27,20 +27,21 @@ import {
   type SceneSampler,
   type AssetsCapability,
   type RunStorageCapability,
+  type TexCapability,
   getSamplerMemoized,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, inputsOf, loadEntry } from "aula-project/node";
+import { fixtureVideos } from "./fixture-video.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, readFileSync, statSync },
 });
@@ -439,17 +440,13 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
   // The videos of fixtures/index.ts, drafts too.
-  const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
-  const projects = await Promise.all(
-    resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) =>
-      resolveChapters(video),
-    ),
-  );
+  const loaded = await fixtureVideos(capabilities, ROOT, path.join(ROOT, "fixtures"), true);
+  const projects = loaded.videos;
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await getSamplerMemoized(await nodeEngine());
   const problems: string[] = [];
   for (const project of projects) {
-    const h = host(capabilities, ROOT, []);
+    const h = loaded.host;
     const script = narrationScript(project, texts(project, h));
     for (const [index, cues] of script.entries()) {
       const narration = estimateNarration(cues, "en");

@@ -52,6 +52,14 @@ impl FileUse {
     }
 }
 
+/// True when `path` has an extension that a file of a scene can take: a picture, a clip, a
+/// sound or a font (the extensions of every [`FileUse`], in any case).
+pub fn is_asset_file(path: &str) -> bool {
+    [FileUse::Image, FileUse::Embed, FileUse::EmbedImage, FileUse::Font]
+        .into_iter()
+        .any(|used| used.takes(path))
+}
+
 /// The extension of the file `path`, in lowercase ("" for none, and for a name that starts with
 /// its only dot).
 pub fn extension(path: &str) -> String {

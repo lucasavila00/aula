@@ -48,7 +48,7 @@ import { printDiagnostics } from "../problems.ts";
 import { exists, host as rootFiles } from "../video.ts";
 import { type Resolved, type Site, siteFiles, within } from "../site.ts";
 
-import { resolveRootProjects } from "../workspace-load.ts";
+import { invalidateRoot, resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
 
 type WebCapabilities = Capabilities<
@@ -242,6 +242,7 @@ export async function serve(
    * the site. Its media files are inputs of the bundle: `resolve` watches them. After a change of
    * `paths` (null at the start), it prints what changed. */
   const build = async (paths: readonly string[] | null | undefined): Promise<Site> => {
+    if (paths != null) await invalidateRoot(capabilities, options.root);
     const resolved = await resolve();
     const before = listed;
     if (resolved._tag === "Right") listed = listedOf(options.root, resolved.right.projects);

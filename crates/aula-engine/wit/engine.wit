@@ -156,14 +156,10 @@ interface engine {
   /// `caption-band` the bottom quarter of the frame, where captions show. `shared` is the first
   /// two animations (counted from 1) of the play whose objects share a member.
   record stage-facts { place: location, moves: u32, frame: rect, margin: point, safe-area: rect, notice-band: rect, caption-band: rect, texts: list<text-fact>, regions: list<region-fact>, arrows: list<arrow-fact>, pictures: list<picture-fact>, shared: option<tuple<u32, u32>> }
-  /// A text that a move shows (render pass): its text, its words as the narrator counts them,
-  /// and the seconds from the frame where it is fully shown to the frame where it starts to
-  /// leave or to change (or the chapter end).
-  record timed-text { content: string, words: u32, seconds: f64 }
   /// One move on the narrator's clock (render pass): its `show` line, its seconds, the sum of
   /// the Manim lengths of its parts, whether no play of it is above the least length of a part
-  /// (`at-floor`), the seconds that the narration waits for it, and each text that it shows.
-  record timed-move { place: location, seconds: f64, manim: f64, at-floor: bool, narration-waits: f64, texts: list<timed-text> }
+  /// (`at-floor`), and the seconds that the narration waits for it.
+  record timed-move { place: location, seconds: f64, manim: f64, at-floor: bool, narration-waits: f64 }
   /// One paragraph on the narrator's clock (render pass): the words that the narrator spoke
   /// (none in an estimate), the seconds of its speech, whether the narrator gave the time of
   /// each word, and the second at which each `say` starts from the start of its cue, and last
@@ -2347,6 +2343,71 @@ interface site {
   hosted-files: func(files: list<pinned-file>) -> list<hosted-file>;
   /// A series of a library, which has a page: its id and its title.
   record site-series { id: string, title: string }
+  /// A view of a video: the player, the article or the slides.
+  enum view-name { video, article, slides }
+  /// What a site's entry module exports: a library, a series or one video.
+  enum site-root { library, series, video }
+  /// A video in the listing of a site: its id, its title, its description, its chapter count
+  /// (the title card is not counted), its views, its notice (when it has one) and whether it has
+  /// a Markdown file.
+  record site-listed-video {
+    id: string,
+    title: string,
+    description: option<string>,
+    chapters: u32,
+    views: list<view-name>,
+    notice: option<string>,
+    markdown: bool,
+  }
+  /// A series in the listing of a site: its id, its title, its description and its videos.
+  record site-listed-series {
+    id: string,
+    title: string,
+    description: option<string>,
+    /// True when the JSON has a `description` key (a null, not an absent field); none: true.
+    description-present: option<bool>,
+    videos: list<site-listed-video>,
+  }
+  /// What a site lists: its root kind, its title and description, and its series.
+  record site-listing {
+    root: site-root,
+    title: string,
+    description: option<string>,
+    /// True when the JSON has a `description` key (a null, not an absent field); none: true.
+    description-present: option<bool>,
+    series: list<site-listed-series>,
+  }
+  /// A video in the site bundle: its id, its title, its description, its chapter count and its
+  /// views.
+  record site-bundle-video {
+    id: string,
+    title: string,
+    description: option<string>,
+    chapters: u32,
+    views: list<view-name>,
+  }
+  /// A series in the site bundle.
+  record site-bundle-series {
+    id: string,
+    title: string,
+    description: option<string>,
+    videos: list<site-bundle-video>,
+  }
+  /// The site bundle (`bundle-<build>.json`): the workspace, its listing, its code, its media
+  /// files, the paths of its site, the catalog and every path of the site, the site bundle too.
+  record site-bundle {
+    name: string,
+    include-drafts: option<bool>,
+    root: site-root,
+    title: string,
+    description: option<string>,
+    series: list<site-bundle-series>,
+    code: string,
+    media: list<string>,
+    paths: paths,
+    catalog: narration-catalog,
+    files: list<string>,
+  }
   /// The hosted files of a language.
   record language-files { language: narration-language, files: list<pinned-file> }
   /// The music of a page's video: the track of its bed and the seed that picks its takes.
@@ -2375,18 +2436,26 @@ interface site {
   /// imported files of its scenes, the voices of `bundle.voices` of `aula.json` (none: every
   /// voice of the catalog; `aula/aula` is in every site, and its file in the language of the root
   /// is the page's weight file), and whether the page loads the hosted files from the site's
-  /// copies. The taggers and the stems are in the catalog (`catalog`).
+  /// copies. The taggers and the stems are in the catalog (`catalog`). `listing` is what the
+  /// site lists: its series, videos and notices. `inputs` are the inputs of the root's bundle,
+  /// from which the site takes its media files (asset files only, one time, sorted).
+  /// `diagnostics` are the diagnostics of a site that has them: the site bundle carries them.
   record site-files-options {
-    title: string,
+    title: option<string>,
     language: narration-language,
     splash: list<tuple<string, string>>,
     base: option<string>,
-    video-root: bool,
-    series: list<site-series>,
+    video-root: option<bool>,
+    series: option<list<site-series>>,
     code: option<site-code>,
-    media: list<string>,
-    bundled: option<list<string>>,
+    media: option<list<string>>,
+    bundled: option<bundled-voices>,
     local-assets: bool,
+    name: option<string>,
+    include-drafts: option<bool>,
+    listing: option<site-listing>,
+    inputs: option<list<string>>,
+    diagnostics: option<list<diagnostic>>,
   }
   /// Where a copied file comes from: the built page, or the root (an imported file of a scene).
   enum file-root { page, root }
@@ -2395,29 +2464,34 @@ interface site {
   /// A file of the code: its path in the bundle, and the folder of the page's build from its
   /// folder (`../…/assets/<build>/`), where it imports the packages that the page provides.
   record code-file { path: string, assets: string }
-  /// The paths of the site, the path of the entry file of its code (none: a site of
-  /// diagnostics), and the path of every file of the site, the site bundle too.
-  record bundle-paths { paths: paths, code: option<string>, files: list<string> }
-  /// A file that the shell makes from the root's bundle: the site bundle, a file of the code, the
-  /// source map of the file of the code at a path, the Markdown file of a video (by its id), and
-  /// `llms.txt`.
-  variant bundle-file { site-bundle(bundle-paths), code(code-file), source-map(string), markdown(string), llms }
-  /// Where the bytes of a file of a site come from: a page (its HTML), a copy, a copy of a hosted
-  /// file (read from its host through the asset cache), or a file that the shell makes.
+  /// A file that the shell makes from the root's bundle: a file of the code, the source map of
+  /// the file of the code at a path, or the Markdown file of a video (by its id).
+  variant bundle-file { code(code-file), source-map(string), markdown(string) }
+  /// Where the bytes of a file of a site come from: a page or a made text, a copy, a copy of a
+  /// hosted file (read from its host through the asset cache), or a file that the shell makes.
   variant site-content { text(string), copy(copy-file), hosted(hosted-file), bundle(bundle-file) }
   /// A file of a site: its path from the site root (the ids as written), its media type and its
   /// content.
   record site-file { path: string, content-type: string, content: site-content }
 
   /// The files of the site of `videos` with the built page `page` (its `index.html`, a template
-  /// with slots `{{aula:<name>}}`), whose files are `page-files`. An error when the page is not
-  /// the template of this version, when a splash string is missing, or when a video needs a voice
-  /// that the site does not bundle.
+  /// with slots `{{aula:<name>}}`), whose files are `page-files`. The site bundle and
+  /// `llms.txt` are text of this call. An error when the page is not the template of this
+  /// version, when a splash string is missing, when `--base` does not start and end with `/`, or
+  /// when a video needs a voice that the site does not bundle.
   site-files: func(videos: list<page-video>, page: string, page-files: list<string>, options: site-files-options) -> result<list<site-file>, diagnostic>;
-  /// The files that an earlier `aula site` wrote in a folder, read from its site bundle (the text
-  /// of its `bundle-<build>.json`): the path of each from the folder, the site bundle too. An
-  /// error when it is not a site bundle of this version or names a file out of the folder.
-  earlier-files: func(bundle: string) -> result<list<string>, diagnostic>;
+  /// The files that an earlier `aula site` wrote in the folder `out` and their parent folders,
+  /// deepest first. The folders to remove are those that hold removed files; a folder is removed
+  /// only when it is empty. The folder is read through the `files` import. An error when a site
+  /// bundle is not one of this version or names a file out of the folder.
+  earlier-files: func(out: string) -> result<site-removal, diagnostic>;
+  /// The files to remove before a site is written, and their parent folders, deepest first.
+  record site-removal { files: list<string>, folders: list<string> }
+  /// An error when the output folder and the root folder hold each other (`site-out` of the
+  /// engine). `aula site` checks its two folders with it, and `aula web` too.
+  site-out: func(root: string, out: string) -> result<_, diagnostic>;
+  /// The line that prints after `aula site` wrote the site: `<out>: N videos, N files, N kB`.
+  site-line: func(out: string, videos: u32, copied: u32, bytes: u64) -> string;
   /// The headers of a cross-origin isolated page: `aula web` sends them, and the service worker
   /// of a static site adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;

@@ -234,7 +234,7 @@ export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
 /** The theme part of a theme module's default export (#1433), validated as a part of a theme.
  * A Left is the `bad-entry` diagnostics, naming the `aula.json` that declares it (`source.file`,
  * display path), when the export is not a theme part. `source.module` is where the error points. */
-export function themePartOf(
+function themePartOf(
   source: { file: string; written: string; module: string },
   exported: unknown,
 ): Either<Diagnostic[], Engine.ThemePart> {
@@ -256,60 +256,70 @@ export function themePartOf(
 }
 
 /** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
- * engine (`getEngineMemoized`), then the videos of its entry file (`entryVideos`) and the text data of
- * their language (`textEngine`). `engineLoaded` is called once the engine is ready. */
+ * engine (`runEngine()`), then the videos of its entry file (`entryVideos`) and the text data
+ * of their language (`textEngine`). `engineLoaded` is called once the engine is ready. `notice` is
+ * the notice of the run (`--notice`), as `voice` is its voice. With `rules`, the theme `ruleSet` of
+ * each video stays (`aula check`); without it, the site and the page check nothing. */
 export async function loadBuiltVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
   voice: Engine.VideoInputs["voice"],
+  notice?: Engine.VideoInputs["notice"] | null | undefined,
+  rules?: boolean | null | undefined,
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   runEngine();
   engineLoaded?.();
-  const loaded = await entryVideos(bundled, host, load, voice);
+  const loaded = await entryVideos(bundled, host, load, voice, notice);
   if (loaded._tag === "Left") return loaded;
-  const videos = loaded.right.videos.map((video) => ({ ...video, theme: { ...video.theme, ruleSet: [] } }));
+  const videos =
+    rules === true
+      ? loaded.right.videos
+      : loaded.right.videos.map((video) => ({ ...video, theme: { ...video.theme, ruleSet: [] } }));
   await Promise.all([...new Set(videos.map((v) => v.language))].map((l) => textEngine(capabilities, l)));
   return { _tag: "Right", right: { ...loaded.right, videos } };
 }
 
 /** The videos of the entry file of an already-built `WorkspaceBundle`: it imports the file through
  * `load` (the host has written its files), and resolves each video for the voice of the run
- * `voice` (the viewer's pick, #1461). It loads no chapter. It imports the file outside an aula run,
- * and resolves the videos in an aula run (`videoRun`). */
+ * `voice` (the viewer's pick, #1461) and its `notice`. It loads no chapter. It imports the file
+ * outside an aula run, and resolves the videos in an aula run (`videoRun`). */
 export async function entryVideos(
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
   voice: Engine.VideoInputs["voice"],
+  notice?: Engine.VideoInputs["notice"] | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const loaded = await importUserModule(() => load(bundled.entry));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, ROOT_ENTRY, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
   const declared = declaredModulesOf(loaded.right.exports);
-  const at = declared.entryPath;
+  const at = host.name(declared.entryPath) ?? declared.entryPath;
+  const shownFile = host.name(declared.file) ?? declared.file;
   if (!Engine.isAulaVideo(exported) && !Engine.isAulaSeries(exported) && !Engine.isAulaLibrary(exported)) {
     return {
       _tag: "Left",
       left: [
         error(
-          `the default export of ${at} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${declared.file} declares it as entry`,
+          `the default export of ${at} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${shownFile} declares it as entry`,
           { code: "not-entry", location: { file: at, line: 1, col: 0 }, hint: ENTRY_HINT },
         ),
       ],
     };
   }
-  // The theme part and the language of the root's aula.json (#1433, #1429), as `loadEntry`
-  // gives them for a folder load.
+  // The theme part and the language of the root's aula.json (#1433, #1429).
+  const shownTheme =
+    declared.themeIsPackage === true ? declared.themePath : (host.name(declared.themePath) ?? declared.themePath);
   const part = themePartOf(
-    { file: declared.file, written: declared.themeWritten, module: declared.themePath },
+    { file: shownFile, written: declared.themeWritten, module: shownTheme },
     propertyOf(loaded.right.exports, "__aulaTheme"),
   );
   if (part._tag === "Left") return { _tag: "Left", left: part.left };
   const { language, warningsAreErrors } = declared;
-  const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice: undefined };
+  const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice };
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, at, host)] };
   const tree = listed.right;
@@ -364,7 +374,16 @@ export async function loadVideos(
     }),
   ]);
   if (bundled._tag === "Left") return bundled;
-  return loadBuiltVideos(capabilities, bundled.right.bundle, host, await load(bundled.right.bundle), voice);
+  return loadBuiltVideos(
+    capabilities,
+    bundled.right.bundle,
+    host,
+    await load(bundled.right.bundle),
+    voice,
+    undefined,
+    undefined,
+    engineLoaded,
+  );
 }
 
 /** The text of the first paragraph of `project`, or null when it has none (or its text does not
@@ -516,9 +535,11 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
         }
         return slideTextScene(slideLayout.lines.get(text) ?? [], definition.theme, slideLayout.size);
       }),
-    chapterPlaces: definition.chapters.flatMap((chapter, i) =>
-      definition.unloaded.has(i + 1) ? [] : [placeOf(chapter, host)],
-    ),
+    chapterPlaces: definition.chapters.flatMap((chapter, i) => {
+      if (definition.unloaded.has(i + 1)) return [];
+      const frame = definedAt(chapter, host);
+      return [{ file: frame.file, line: frame.line, col: frame.col }];
+    }),
     unloaded: () =>
       new Map(
         [...definition.unloaded].map((index) => [index, Engine.readChapter(definition, index, { host }).diagnostics]),

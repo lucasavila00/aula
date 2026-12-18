@@ -30,7 +30,7 @@ import { expect, test } from "vitest";
 import { KIND, LAYER, SLOT } from "./scene.ts";
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, loadVideo } from "aula-project/node";
+import { fixtureVideo } from "./fixture-video.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
@@ -214,16 +214,9 @@ test("the fixture videos play the same from the pruned scene as from the full on
   expect(folders.length).toBe(2);
   const rows: string[] = [];
   for (const folder of folders) {
-    const project = await loadVideo(
-      capabilities,
-      (url) => import(url),
-      ROOT,
-      path.dirname(folder),
-      [],
-      undefined,
-      path.basename(folder),
-    );
-    const h = host(capabilities, ROOT, []);
+    const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(folder), path.basename(folder));
+    const project = loaded.video;
+    const h = loaded.host;
     const script = narrationScript(project, texts(project, h));
     const total = { full: 0, pruned: 0, fullGzip: 0, prunedGzip: 0, fullKeys: 0, prunedKeys: 0, worst: 0 };
     for (const [index, cues] of script.entries()) {

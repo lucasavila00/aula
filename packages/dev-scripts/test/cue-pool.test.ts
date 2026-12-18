@@ -33,7 +33,7 @@ import { expect, test } from "vitest";
 import { narrateScript, type NarratedChapter, voiceNarrator } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, loadVideo } from "aula-project/node";
+import { fixtureVideo } from "./fixture-video.ts";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
 import type { EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { testStorage } from "../../aula-cli/test/fixtures/test-pool.ts";
@@ -131,16 +131,8 @@ const voiceOn = (capabilities: PoolBag) =>
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
-  const project = await loadVideo(
-    files,
-    (url) => import(url),
-    ROOT,
-    path.dirname(FIXTURE),
-    [],
-    undefined,
-    path.basename(FIXTURE),
-  );
-  return narrationScript(project, texts(project, host(files, ROOT, [])));
+  const loaded = await fixtureVideo(files, ROOT, path.dirname(FIXTURE), path.basename(FIXTURE));
+  return narrationScript(loaded.video, texts(loaded.video, loaded.host));
 }
 
 /** The narration of `chapters` on a pool of `size` workers, and the most threads that had a cue

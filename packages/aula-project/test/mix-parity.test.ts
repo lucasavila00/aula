@@ -22,6 +22,7 @@ import {
   runEngine,
   narrationScript,
   type TexCapability,
+  type Host,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
@@ -31,7 +32,7 @@ import { expect, test } from "vitest";
 
 import { texts, exportAudio } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import { host, loadVideo } from "../src/node.ts";
+import { loadFixture } from "./bundled-root.ts";
 import type { BuildState, VoiceCapability } from "aula-site";
 import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
@@ -91,8 +92,8 @@ const stems = trackOf("major-125").instruments.map((_, i) =>
 
 /** The audio of each chapter in the web app: the build of the video, with a seek to each chapter,
  * until every cue of the chapter is spoken. */
-async function webAudio(project: Parameters<typeof localProject>[0]): Promise<Float32Array[]> {
-  const local = localProject(project, host(capabilities, ROOT, []));
+async function webAudio(project: Parameters<typeof localProject>[0], files: Host): Promise<Float32Array[]> {
+  const local = localProject(project, files);
   const built = videoBuild(
     Capabilities.create<AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability>({
       ...tested,
@@ -133,8 +134,7 @@ async function webAudio(project: Parameters<typeof localProject>[0]): Promise<Fl
 }
 
 /** The audio of each chapter of `aula export`. */
-function exportedAudio(project: Parameters<typeof localProject>[0]): Float32Array[] {
-  const hosted = host(capabilities, ROOT, []);
+function exportedAudio(project: Parameters<typeof localProject>[0], hosted: Host): Float32Array[] {
   const script = narrationScript(project, texts(project, hosted));
   const chapters = script.map((cues, index) => {
     const narrated = narratedChapter(
@@ -182,18 +182,14 @@ test.each(FIXTURES)(
   { timeout: 120_000 },
   async (folder, want) => {
     await using run = await videoRun(await nodeEngine());
-    const loaded = await loadVideo(
+    const loaded = await loadFixture(
       capabilities,
-      (url) => import(url),
-      ROOT,
       path.dirname(path.join(ROOT, folder)),
-      [],
-      undefined,
       path.basename(path.join(ROOT, folder)),
     );
-    const project = { ...loaded, music: { seed: "parity", track: "major-125" as const } };
-    const web = await webAudio(project);
-    const exported = exportedAudio(project);
+    const project = { ...loaded.project, music: { seed: "parity", track: "major-125" as const } };
+    const web = await webAudio(project, loaded.host);
+    const exported = exportedAudio(project, loaded.host);
     expect(web).toHaveLength(exported.length);
     exported.forEach((samples, i) => {
       const other = web[i];

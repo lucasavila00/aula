@@ -119,7 +119,6 @@ Write the move as Manim code. The engine scales all its times by one factor to f
 | --- | --- |
 | The narration waits 1 s or more for a move. | More words, fewer parts or a smaller share. |
 | A move runs 3× its Manim length or more. | A smaller share, or a long `runTime` for slow motion. |
-| A text is on screen less than 2 s + 0.2 s a word. | Keep it longer, or show it earlier. |
 | A paragraph speaks more than 45 words. | Split it. |
 | A chapter speaks more than 185 words a minute. | Cut words. |
 | One picture holds over two or more `say` lines for more than 14 s. | Add a `show` for a later line. |

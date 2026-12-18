@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, LoadUserModuleCapability } from "../src/capabilities.ts";
+import type { EnvCapability } from "../src/capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
 import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -22,11 +22,10 @@ import { checkRoot } from "../src/commands.ts";
 import { runJson } from "../src/problems.ts";
 import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
-import { resolveRootProjects } from "../src/workspace-load.ts";
+import { resolveRootProjects, rootPartFindings } from "../src/workspace-load.ts";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import { userCode } from "./user-code.ts";
 import { stillClock } from "./fixtures/clock.ts";
 
 /** The root bag of a test. */
@@ -57,7 +56,6 @@ type Caps = Capabilities<
   | EnvCapability
   | FsCapability
   | RunStorageCapability
-  | LoadUserModuleCapability
   | LogCapability
   | SpawnCapability
   | TexCapability
@@ -92,7 +90,7 @@ async function withCaps<T>(
     },
   });
   const capabilities = Capabilities.extend(
-    Capabilities.extend(base, userCode()),
+    base,
     Capabilities.create<NarratorCapability>({
       narrator: oneNarrator({
         speak: () => Promise.reject(new Error("check does not speak")),
@@ -111,13 +109,7 @@ async function withCaps<T>(
 /** `aula check --json` on `root`, as the CLI runs it: its exit code. */
 function checkJson(
   capabilities: Capabilities<
-    | AssetsCapability
-    | ClockCapability
-    | NarratorCapability
-    | FsCapability
-    | RunStorageCapability
-    | LoadUserModuleCapability
-    | LogCapability
+    AssetsCapability | ClockCapability | NarratorCapability | FsCapability | RunStorageCapability | LogCapability
   >,
   root: string,
 ): Promise<number> {
@@ -294,7 +286,7 @@ async function gatedCheck(
     return { wait: current?.wait ?? Promise.resolve(), fail: current?.fail ?? false };
   };
   const capabilities = Capabilities.extend(
-    Capabilities.extend(base, userCode()),
+    base,
     Capabilities.create<NarratorCapability>({
       narrator: oneNarrator({
         speak: () => Promise.reject(new Error("check does not speak")),
@@ -570,6 +562,21 @@ test("a chapter that an import statement brings in is chapter-static-import, at 
       }),
     ]),
   });
+});
+
+test("rootPartFindings gives the static-import findings of the bundle", async () => {
+  await using run = await videoRun(await nodeEngine());
+  const { ok: findings } = await withCaps(
+    (capabilities) => rootPartFindings(capabilities, STATIC_CHAPTER, false, ["static-chapter"], false),
+    () => 0,
+    4,
+  );
+  expect(findings.get("static-chapter")).toEqual([
+    expect.objectContaining({
+      code: "chapter-static-import",
+      location: expect.objectContaining({ file: "chapter.ts", line: 3 }),
+    }),
+  ]);
 });
 
 test("multi list: --include-drafts keeps draft projects in the list", async () => {

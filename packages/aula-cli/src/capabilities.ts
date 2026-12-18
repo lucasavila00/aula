@@ -17,10 +17,6 @@ import type { SpawnCapability } from "aula-project/node";
 type WatchLike = (folder: string, changed: (path: string) => void) => { close(): void };
 export type WatchCapability = Capability<"watch", WatchLike>;
 
-/** Imports a module of the user's root (`import(url)`), with the module hooks of the CLI
- * (`load-user.ts`). */
-export type LoadUserModuleCapability = Capability<"loadUserModule", (url: string) => Promise<unknown>>;
-
 /** Starts a worker thread (`new Worker`): the Node transport of the worker pool. */
 export type ThreadCapability = Capability<"thread", (entry: URL, options: WorkerOptions) => Worker>;
 

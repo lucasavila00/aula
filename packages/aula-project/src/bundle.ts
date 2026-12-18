@@ -451,7 +451,7 @@ async function packageModule(tree: Tree, folder: string, subpath: string): Promi
  * from the importer's folder up to the root, as Node finds it. A package that is a link to a
  * folder in the root has the real path of that folder (`Tree.real`); any other package keeps
  * `node_modules/<name>/<path>`. */
-export async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null | undefined> {
+async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null | undefined> {
   const { name, subpath } = packageOf(specifier);
   for (let dir = dirname(importer); ; dir = dirname(dir)) {
     const linked = dir === "" ? `node_modules/${name}` : `${dir}/node_modules/${name}`;

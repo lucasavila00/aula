@@ -51,7 +51,8 @@ export const layoutBrief: Rule = {
   options: {},
   create() {
     const report = once();
-    /** Each text on screen (not the chrome): the move that showed it, and its text then. */
+    /** Each text on screen (not the chrome): the move that showed it, and its last text (a
+     * number that counts is one text). */
     const since = new Map<number, { move: number; text: string }>();
     return {
       play(stage, out) {
@@ -63,7 +64,7 @@ export const layoutBrief: Rule = {
           if (move === stage.move)
             report(`brief|${String(id)}`, out, `brief: ${quote(text)} leaves in the move that shows it`);
         }
-        for (const t of visible) if (!since.has(t.id)) since.set(t.id, { move: stage.move, text: t.content });
+        for (const t of visible) since.set(t.id, { move: since.get(t.id)?.move ?? stage.move, text: t.content });
       },
     };
   },

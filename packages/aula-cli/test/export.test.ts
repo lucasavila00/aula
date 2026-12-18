@@ -7,20 +7,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import {
-  AulaChapter,
-  AulaVideo,
-  m,
-  paragraph,
-  say,
-  show,
-  isAulaVideo,
-  recommendedVoice,
-  resolveChapters,
-  resolveVideo,
-  AulaThumbnail,
-  videoRun,
-} from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show, AulaThumbnail, videoRun } from "@beff/aula";
 import {
   runEngine,
   AulaError,
@@ -42,15 +29,12 @@ import { exportVideo } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
 import { ffmpeg, ffmpegFed } from "../src/media.ts";
-import { loadEntry, loadVideo } from "../src/video.ts";
-import { videoOf } from "./root-video.ts";
-import { inputsOf } from "aula-project/node";
+import { fixtureVideo } from "./root-video.ts";
 import { run } from "../src/process.ts";
 import { threads } from "./fixtures/test-pool.ts";
 import { exportFormat, noticeOption, run as runCommand } from "../src/run.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { userCode } from "./user-code.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -779,9 +763,9 @@ test.skipIf(!media && process.env["CI"] == null)(
       }),
     );
     // The embed rows of fixtures/embed-clip, with short says and no animation.
-    const example = await loadVideo(Capabilities.extend(capabilities, userCode()), ROOT, EMBED_ITEMS);
+    const loaded = await fixtureVideo(capabilities, ROOT, EMBED_ITEMS);
     const file = path.join(temp, "out", "embed.mp4");
-    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, VIDEO, "picture")).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, ROOT, loaded.video, file, VIDEO, "picture", loaded.host)).toBe(true);
     // With the captions in the picture, export writes the MP4 and nothing else.
     expect(await fs.readdir(path.join(temp, "out"))).toEqual(["embed.mp4"]);
     const line = out.find((l) => l.startsWith("video "));
@@ -833,13 +817,11 @@ test.skipIf(!media && process.env["CI"] == null)(
     );
     // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
     // resolve (#1461), the notice of this file.
-    const loaded = await loadEntry(Capabilities.extend(capabilities, userCode()), ROOT, EMBED_ITEMS);
     const notice = "Internal — do not distribute";
-    if (!isAulaVideo(loaded.entry)) throw new Error("not one video");
-    const example = await resolveChapters(resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice)));
+    const loaded = await fixtureVideo(capabilities, ROOT, EMBED_ITEMS, undefined, notice);
     const file = path.join(temp, "notice.mp4");
     // A track: no caption in the picture covers the rows that the test reads.
-    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, VIDEO, "track")).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, ROOT, loaded.video, file, VIDEO, "track", loaded.host)).toBe(true);
     const probe = await run(
       capabilities,
       "ffprobe",
@@ -888,12 +870,9 @@ test.skipIf(!media && process.env["CI"] == null)(
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
-    const example = await videoOf(
-      await loadEntry(Capabilities.extend(capabilities, userCode()), ROOT, path.join(ROOT, "fixtures")),
-      "embed-top-band",
-    );
+    const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures"), "embed-top-band");
     const file = path.join(temp, "embed.mp4");
-    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, VIDEO, "picture")).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, ROOT, loaded.video, file, VIDEO, "picture", loaded.host)).toBe(true);
     const rate = 48_000;
     const audio = await decoded(capabilities, file, rate, path.join(temp, "decoded.f32"));
     // The loudest 50 ms of the tone in the track: within 1 dB of the clip.
