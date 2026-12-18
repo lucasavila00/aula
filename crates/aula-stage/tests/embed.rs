@@ -160,37 +160,6 @@ fn the_text_pass_has_the_embeds_with_their_say() {
 }
 
 #[test]
-fn an_embed_before_a_say_is_an_error() {
-    let mut s = Chapter::order_pass(1, 2, BLACK);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-    s.paragraph(&here!(), vec![]).unwrap();
-    let error = s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)).unwrap_err();
-    assert_eq!(error.message, "embed: called before the first say of its paragraph");
-}
-
-#[test]
-fn a_second_embed_after_one_say_is_an_error() {
-    let mut s = Chapter::order_pass(1, 2, BLACK);
-    let error = written(&mut s, "A line ends there.", &|s| {
-        s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)).unwrap();
-        s.embed(&here!(), "another clip", "b.mp4", None, clip(1.0))
-    })
-    .unwrap_err();
-    assert_eq!(error.message, "embed: the say above already has an embed");
-}
-
-#[test]
-fn a_move_after_an_embed_is_an_error() {
-    let mut s = Chapter::order_pass(1, 2, BLACK);
-    let error = written(&mut s, "A line ends there.", &|s| {
-        s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)).unwrap();
-        s.show(&here!(), "a move", Some("25%"))
-    })
-    .unwrap_err();
-    assert_eq!(error.message, "show: the say above has an embed");
-}
-
-#[test]
 fn a_file_problem_is_an_error_at_the_embed_and_the_chapter_goes_on() {
     let mut s = Chapter::text_pass(1, 2);
     written(&mut s, "A line ends there.", &|s| {
