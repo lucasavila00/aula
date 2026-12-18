@@ -111,7 +111,7 @@ A new worktree needs a long `pnpm install` and a cold Rust build. Reuse one inst
 
    `pnpm install` is fast in a used worktree, and it makes the generated files again. Cargo reuses `target/`.
 3. The agent works only in its worktree, and pushes all of its work.
-4. Make a new worktree only when every worktree has an agent.
+4. Make a new worktree only when every worktree has an agent. Name it by a slot number, not by its task: `../aula-pool/1`, `../aula-pool/2`. The branch changes; the slot stays.
 
 ## Known issues
 
