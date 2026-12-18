@@ -523,7 +523,7 @@ export async function resolvePackage(
 export const noAulaJson = (folder: string): Diagnostic =>
   error(`no aula.json in ${folder}`, {
     code: "no-aula-json",
-    hint: `create ${folder}/aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaSeries(...). Refer to https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#arguments`,
+    hint: `create ${folder}/aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaSeries(...).`,
   });
 
 /** The hint of an entry module whose default export is not a video or a series. */

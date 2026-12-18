@@ -6,7 +6,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 
 // The layout of the page on a phone, a tablet and a desktop (#1039), on `aula web` in fixtures with a
 // fake narrator that answers at once (narrator-swap.ts), so CI downloads no model. Only what needs
-// the layout of a real browser is here (ADR 05): the four layouts at their sizes, the controls over
+// the layout of a real browser is here: the four layouts at their sizes, the controls over
 // the picture, the place of the settings menu and of the voice dialog, and the safe areas. The rules
 // of the controls (when they show, the taps, the keys, the tabs, the orientation lock) have tests
 // with no browser (src/ui/ of aula-player). One test for each viewport, on one page load, with a step

@@ -13,7 +13,7 @@
 // The frames are 427×240 (half of 854×480), so the files stay small. A failed frame writes its
 // actual picture, the expected one and a diff (the changed pixels in red) to
 // test-results/golden-frames/, and CI keeps them. `pnpm golden:update` writes the files again
-// (docs/agents/development.md).
+// (packages/web-tests/README.md).
 
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";

@@ -3,7 +3,7 @@
 //! It runs one chapter (`workload.rs`) and reports, for each part of the work, the median time
 //! of several runs and the allocations of one run: running the moves, recording the frames,
 //! the scene, the sampler of every frame and the draw of frames at 1280×720. See
-//! `docs/agents/development.md` (Benchmarks).
+//! `packages/dev-scripts/README.md` (Benchmarks).
 
 use std::time::{Duration, Instant};
 

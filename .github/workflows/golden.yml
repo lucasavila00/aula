@@ -3,7 +3,7 @@ name: Golden frames
 # Makes the baselines of the golden frames of the web player (packages/web-tests/tests/golden.spec.ts)
 # on the Linux runner of CI, one for each browser, and keeps them as the artifact
 # `golden-frames-player`. `pnpm golden:update` starts this workflow on the current branch, waits
-# for it, and copies the baselines into the checkout (docs/agents/development.md). The label
+# for it, and copies the baselines into the checkout (packages/web-tests/README.md). The label
 # `golden frames` on a pull request starts it too.
 on:
   workflow_dispatch:

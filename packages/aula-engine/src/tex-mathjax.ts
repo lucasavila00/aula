@@ -37,7 +37,7 @@ import { UpgreekConfiguration } from "mathjax-full/js/input/tex/upgreek/UpgreekC
 /** The function that draws formulas: its name starts each error. */
 type Formula = "MathTex" | "Tex";
 
-/** The TeX packages that MathTex and Tex know (docs/agents/api.md lists them). */
+/** The TeX packages that MathTex and Tex know. */
 const PACKAGES: readonly string[] = [
   BaseConfiguration,
   AmsConfiguration,
@@ -89,7 +89,7 @@ export interface MathjaxClient {
 function fail(host: TexHost, name: Formula, message: string): never {
   return host.fault(
     `${name}: ${message}`,
-    "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/agents/api.md); colour parts with setColorByTex",
+    "each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex",
   );
 }
 

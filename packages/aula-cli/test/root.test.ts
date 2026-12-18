@@ -65,7 +65,7 @@ test("a folder with no aula.json is no-aula-json, with the aula.json to create",
       {
         code: "no-aula-json",
         message: "no aula.json in .",
-        hint: 'create ./aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaSeries(...). Refer to https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#arguments',
+        hint: 'create ./aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaSeries(...).',
       },
     ],
   });

@@ -113,7 +113,7 @@ const CHAPTER_LINE: Argument = {
     "the number of a chapter (1 is the first, 0 the title card); with :<line>, only the paragraph that holds that line",
 };
 
-/** The commands, in the order of the list and of docs/agents/cli.md. */
+/** The commands, in the order of the list. */
 export const COMMANDS = {
   install: {
     arguments: [],

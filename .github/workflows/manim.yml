@@ -1,6 +1,6 @@
 name: Manim
 
-# By hand only: `gh workflow run manim.yml`. Refer to docs/agents/development.md.
+# By hand only: `gh workflow run manim.yml`. Refer to packages/dev-scripts/README.md.
 # Rendering every case in Manim CE is too slow for each push. The test stays off unless
 # AULA_MANIM_PARITY=1, so CI does not run it.
 on:

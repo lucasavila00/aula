@@ -13,12 +13,11 @@ const ALIGN = "../../crates/aula-voice-tts/src/align.rs";
 const TOKENS = "../../crates/aula-voice-tts/src/tokens.rs";
 const TTS = "../../packages/aula-voice/src/aula-voice-tts.ts";
 const G2P = "../../crates/aula-voice-g2p/src/lib.rs";
-const NARRATION = "../../docs/agents/narration.md";
+const NARRATION = "../../packages/aula-method/reference/narration.md";
 const REPRODUCIBLE = "../../packages/aula-cli/test/reproducibility.test.ts";
 const CLI_AULA_VOICE = "../../packages/aula-cli/src/aula-voice.ts";
 const NARRATOR = "../../packages/aula-voice/src/narrator.ts";
 const TEXT_TS = "../../packages/aula-engine/src/text.ts";
-const DEVELOPMENT = "../../docs/agents/development.md";
 
 /** The time line: its height, and its ends. */
 const LINE_Y = -1.75;
@@ -213,7 +212,7 @@ export default AulaChapter({
 
     return [
       paragraph`the narration script is a list of cues, each with silence before and after it.`({
-        sources: [TEXT_TS, SCRIPT, DEVELOPMENT],
+        sources: [TEXT_TS, SCRIPT, NARRATION],
       }),
       say`The engine turns the text into the narration script. It makes one cue for the title, one for each heading and one for each paragraph.`,
       show`the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues``60%`(

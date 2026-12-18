@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a theme part. aula ships no kit. [`example-kit`](../../examples/example-kit) is the reference.
+A kit is a userspace package of components, a palette and a theme part. aula ships no kit. `examples/example-kit` of the aula repository is the reference.
 
 - A kit imports `m` from `@beff/aula`, as a chapter does.
 - It exports one namespace object (`export * as kit from "./kit.ts"`) and its `theme` part.
@@ -33,7 +33,6 @@ The core has no style rule. The rules are in `theme.ruleSet`. The types `Rule`, 
 - A rule keeps its state between hooks in the closure of `create`.
 - A rule reports with `report`. It never throws: a throw is the error `rule-threw`.
 - The rule id is the code of its findings.
-- Example: [accounting.ts](../../fixtures/bank-funding-and-solvency/accounting.ts) of the bank fixture.
 
 To change a rule of the method, give `config.rules` to `method()` in the root theme. It has the shape of ESLint:
 
@@ -51,15 +50,6 @@ export default method({
 ```
 
 `method()` throws on an unknown id or a wrong option.
-
-### The skills of the method
-
-`@beff/aula-method` has two skills. They share [METHOD.md](../../packages/aula-method/METHOD.md) and [RULES.md](../../packages/aula-method/RULES.md).
-
-- [`aula-video-research`](../../packages/aula-method/skills/aula-video-research/SKILL.md) finds the sources of a video. It writes no script.
-- [`aula-video`](../../packages/aula-method/skills/aula-video/SKILL.md) makes or changes a video.
-
-A project skill wraps them: refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills) and the [example project skill](../../fixtures/skills/example-video/SKILL.md).
 
 ### Check the sources
 
@@ -123,7 +113,7 @@ A kit gives the words of its domain in `narration.lexicon` of its part. Refer to
 
 - A kit [imports](./api.md#files) its files (a logo, a font). The path starts at the folder of the kit file.
 - To let a video replace a file, take an optional asset: `makeCard({ logo })`.
-- A kit on npm lists its asset folders in `files` of its `package.json`. Example: `fixtures/kit-logo`.
+- A kit on npm lists its asset folders in `files` of its `package.json`.
 
 ## Replace the card
 

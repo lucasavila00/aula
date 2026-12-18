@@ -1,10 +1,8 @@
 # ADR 18: A test opens its aula run with `await using`
 
-Supersedes [ADR 11](11-vitest-setup-entry.md).
-
 ## Context
 
-The sync authoring API (`m.*`, [ADR 08](08-sync-moves.md)) reads the engine of the current run from a module global of `@beff/aula`. ADR 11 set this global for kit tests in the Vitest setup module `@beff/aula/vitest`. The setup was hidden in the config, the global stayed set for the whole worker, and aula tied itself to one test runner. Inside the repository, other packages set the same global through the private entry `@beff/aula/run-engine` ([#1726](https://github.com/lucasavila00/aula/issues/1726)).
+The sync authoring API (`m.*`, [ADR 08](08-sync-moves.md)) reads the engine of the current run from a module global of `@beff/aula`, so each host must set and clear it.
 
 ## Decision
 

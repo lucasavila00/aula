@@ -2,7 +2,7 @@
 
 ## Context
 
-The bags held much more than I/O. About 60 capability ids existed. Most were values that code builds from I/O (`getEngine`, `getTagger`, `pool`) or plain data (`language`, `voices`). Code below the entry made new bags to pass an argument down. A reader could not tell what a program can do from its entry.
+A reader must see what a program can do from its entry.
 
 ## Decision
 
@@ -14,32 +14,17 @@ The entry makes the bag one time, with one `Capabilities.create`. No other code 
 
 Every other value is a plain function of the bag.
 
-### What is a capability
-
-| Capability | What it does | Node CLI | Browser page |
-| --- | --- | --- | --- |
-| `fs` | Reads and writes files | `node:fs` | — |
-| `http` | Fetches from the network | `fetch` | `fetch` |
-| `assets` | Gives aula's own files | the cache folder | `caches` |
-| `clock` | Gives the time, waits | `performance`, `setTimeout` | the same |
-| `log` | Prints lines | stdout, stderr | the console |
-| `env` | Gives the folders and the cores | `process`, `os` | — |
-| `spawn` | Runs a program | `child_process` | — |
-| `thread` | Starts a worker | `worker_threads` | `Worker` |
-| `narrator` | Speaks a cue | a pool of workers | a port to the page |
-| `tex`, `phonon` | Load MathJax and Phonon | `require` | `import()` |
-| `document`, `audio`, `settings`, `page` | The page | — | `window` |
-| `runStorage` | Keeps values for one run | a `Map` | a `Map` |
-
 ### What is not a capability
 
-| Before | After |
-| --- | --- |
-| `getEngine`, `getG2p`, `getTagger`, `getSampler` | `getEngineMemoized(capabilities)`, `getG2pMemoized(capabilities)`, `getTaggerMemoized(capabilities, language)`, `getSamplerMemoized(capabilities)` |
-| `pool`, `timer`, `freeMemory` | `getPoolMemoized(capabilities)` (the cores and the free memory are in `env`) |
-| `sourceMaps`, the bundler | `getSourceMapsMemoized(capabilities)`, `getBundlerMemoized(capabilities)` |
-| `language`, `voices`, `browser`, `isolationFailed` | one `site` object, passed as a parameter |
-| `lazies` | `runStorage` |
+The `Capability<"…">` types are the list of the capabilities. A value that code builds from I/O is a function of the bag, not a capability:
+
+- the engine and its parts: `getEngineMemoized`, `getEngineModulesMemoized`, `getG2pMemoized`, `getTaggerMemoized`, `getSamplerMemoized`, `getLexiconMemoized`, `getCatalogMemoized`;
+- the pool: `getPoolMemoized` (the cores and the free memory are in `env`);
+- the build: `getBundlerMemoized`, `getSourceMapsMemoized`, `getDeclaredRootMemoized`, `getBuildClientMemoized`, `getCueBuildMemoized`;
+- the narrators and voices: `getAulaVoiceNarratorMemoized`, `getPageNarratorMemoized`, `getPhononNarratorMemoized`, `getPhononModelMemoized`, `getVoiceLoadsMemoized`;
+- the pictures of the page: `getStillsMemoized`, `getSlidesMemoized`.
+
+Plain data (the language, the voices of a site) is a parameter.
 
 ### How a value is kept
 

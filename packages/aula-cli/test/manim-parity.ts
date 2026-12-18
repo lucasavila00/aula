@@ -1,6 +1,6 @@
 // The aula side of the Manim CE parity cases, and the comparison.
 // A point or opacity farther than 1e-3 is a miss. A colour channel farther than one byte
-// (1/255) is a miss: aula colours are "#RRGGBB" strings (docs/agents/api.md). A pixel channel
+// (1/255) is a miss: aula colours are "#RRGGBB" strings. A pixel channel
 // farther than 12 is a miss, or farther than 20 on an antialiased edge (EDGE_PIXEL). Text,
 // MathTex, Tex and Code are boxes, not pixels.
 // ConvexHull is a set of corners: Manim's start and winding are not stable.

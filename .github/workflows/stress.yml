@@ -1,7 +1,7 @@
 name: Stress
 
 # By hand only: `gh workflow run stress.yml [-f cases="<names>"]`. No other trigger: it is never a
-# part of CI. Refer to docs/agents/development.md, "The stress bench".
+# part of CI. Refer to packages/dev-scripts/README.md, "The stress bench".
 on:
   workflow_dispatch:
     inputs:

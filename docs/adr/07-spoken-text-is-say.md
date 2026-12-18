@@ -2,7 +2,7 @@
 
 ## Context
 
-The narrator speaks the rows of a chapter, the heading of each chapter and the title of the video. A row was always ``say`…` ``. The `heading` of `AulaChapter` and the `title` of `AulaVideo` took two forms: a plain string, "the usual form", or a `say` when a word needed `pronounce` ([#499](https://github.com/lucasavila00/aula/issues/499)). So one kind of text had two forms. An agent had to learn when to change from one form to the other, and a heading that later needed a reading had to change its form ([#1128](https://github.com/lucasavila00/aula/issues/1128)). [#1132](https://github.com/lucasavila00/aula/issues/1132) made a reading one value with the same shape in `pronounce` and in the video lexicon; the text around a reading still had two forms.
+The narrator speaks the rows of a chapter, the heading of each chapter and the title of the video. One kind of text must have one form, so that a text that later needs a reading does not change its form.
 
 ## Decision
 
@@ -12,7 +12,7 @@ The narrator speaks the rows of a chapter, the heading of each chapter and the t
 
 3. **A string where a `say` goes is an error with the fix.** The types do not accept it, so `tsc` finds it. At run time (plain JavaScript, or a type that was cast away), it is an error at the line of the call that names the fix: ``AulaChapter: write heading: say`…`, not a string``.
 
-4. **The rule for a new field of the API.** A field that the narrator speaks is a `SayRow`. A field that the narrator does not speak is a string. A field never takes both.
+4. **The rule for a new field of the API.** A field that the narrator speaks is a `SayTimelineItem`. A field that the narrator does not speak is a string. A field never takes both.
 
 ## Rejected options
 

@@ -3,7 +3,7 @@ name: Pages
 # The GitHub Pages site: the homepage and the docs pages at the root, and one site of the real
 # videos for each language, made by `aula site` in projects/<lang> (the command that a user runs
 # for a site of their own videos), published on each push to main. It runs fully in the
-# browser: see docs/agents/web.md.
+# browser (packages/aula-method/reference/site.md).
 on:
   push:
     branches: [main]

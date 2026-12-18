@@ -14,4 +14,9 @@ and the export with vello_cpu.
 It is a separate crate so that this format stays apart from the engine. It knows no kit and
 no video: the engine component drives the chapter.
 
+- The scene stores each animation once, as declared segments. Code that the engine cannot
+  describe (updaters, `alwaysRedraw`, animations in JavaScript) records `raw` keys.
+- A segment of a layer changes its path or its transform, not both (`fixtures/one-frame-streak`).
+- `RECORDING_BYTES` (1 GiB, `record.rs`) stops a chapter that keeps too much `raw` data.
+
 <!-- cargo-rdme end -->

@@ -76,7 +76,7 @@ Each chapter must give `camera`: there is no default. The camera moves the conte
 | `"breathe"` | Scale 1 → 1.02 → 1 in 32 s. | A picture that fills more of the frame. |
 | `"off"` | None. | Code, a table, or a chapter with its own continuous motion. |
 
-Mix the modes across chapters. The values are in `MODES` (`crates/aula-stage/src/camera.rs`).
+Mix the modes across chapters.
 
 ### Safe area
 

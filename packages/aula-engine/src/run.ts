@@ -98,8 +98,7 @@ function stringOf(e: unknown, key: string): string | undefined | null {
   return typeof v === "string" ? v : undefined;
 }
 
-/** An error diagnostic with its stable `code`: the text shows it as `error[<code>]:`, and
- * docs/agents/cli.md#finding-codes lists each code. */
+/** An error diagnostic with its stable `code`: the text shows it as `error[<code>]:`. */
 export function error(
   message: string,
   more: { code: string; location?: Location | null | undefined; hint?: string | null | undefined },

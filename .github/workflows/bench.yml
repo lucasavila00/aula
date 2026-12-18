@@ -1,6 +1,6 @@
 name: Bench
 
-# By hand only: `gh workflow run bench.yml [-f video=<folder>]`. Refer to docs/agents/development.md.
+# By hand only: `gh workflow run bench.yml [-f video=<folder>]`. Refer to packages/dev-scripts/README.md.
 on:
   workflow_dispatch:
     inputs:

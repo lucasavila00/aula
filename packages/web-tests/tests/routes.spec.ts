@@ -612,7 +612,7 @@ test("walking across a chapter boundary moves no chapter bytes over the page's t
   // The binary bytes of every message that the page's thread posts to a worker or a port, or
   // gets from one: the byteLength of each ArrayBuffer and view in the message and in its transfer
   // list. A chapter's scene and text scenes go from the build worker to the render worker over
-  // their own port (docs/agents/web.md, #1324): the page posts and gets only small messages, so a
+  // their own port: the page posts and gets only small messages, so a
   // walk across a chapter boundary moves no bytes over its thread. Bytes do not stretch with the
   // load of the machine, as a time does. The narrator swap (narrator-swap.ts) makes `Worker` of
   // the window fixed, so the incoming messages are counted on the prototypes of the receivers.

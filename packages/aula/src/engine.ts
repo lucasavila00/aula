@@ -3816,7 +3816,11 @@ export interface AulaChapterFields {
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
   /** How the camera moves the picture while the chapter plays. Each chapter chooses one: `"off"` is a
-   * choice too. Refer to [Camera modes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#camera-modes). */
+   * choice too. The camera moves the content (not the chrome) slowly:
+   * - `"push-in"`: scale 1 → 1.04 → 1 in 48 s. One picture in the centre, with room at the edges.
+   * - `"drift"`: ±0.11 units side to side in 64 s. A wide picture, or one that reads left to right.
+   * - `"breathe"`: scale 1 → 1.02 → 1 in 32 s. A picture that fills more of the frame.
+   * - `"off"`: no motion. Code, a table, or a chapter with its own continuous motion. */
   camera: CameraMode;
   /** Makes the objects of the chapter and returns its items in time order. aula calls it for
    * each run, and it must return the same items each time. */

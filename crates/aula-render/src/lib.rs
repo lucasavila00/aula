@@ -5,6 +5,9 @@
 //! It is a separate component, apart from the engine, because only the CLI draws frames. The web
 //! app draws the same commands with Canvas 2D in the browser and does not load the renderer, so
 //! the browser does not download it.
+//!
+//! To update the text golden picture: `UPDATE_SNAPSHOTS=1 cargo test -p aula-render text_glyphs`,
+//! then look at the PNG and commit it.
 
 mod embed;
 mod encode;

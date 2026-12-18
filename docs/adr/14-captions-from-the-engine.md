@@ -2,7 +2,7 @@
 
 ## Context
 
-The caption blocks and their line breaks were in TypeScript (`srt.ts`), with widths as counts of characters and its own rule for the end of a sentence. The player wrapped the lines again in CSS, so a narrow player or the large size gave three or more lines, outside the caption band that `aula check` reads. The captions in the picture of `aula export` ([#1628](https://github.com/lucasavila00/aula/issues/1628)) would be a third layout ([#1643](https://github.com/lucasavila00/aula/issues/1643)).
+A layout of the captions in each renderer gives different lines in the player, the export and the SRT file, and a line can fall outside the caption band that `aula check` reads.
 
 ## Decision
 

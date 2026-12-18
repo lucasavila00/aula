@@ -76,7 +76,7 @@ export function testsIn(folder?: string): ViteUserConfig {
     projects.push({ extends: true, test: { name: "narration", include: narration } });
   }
   if (only == null) {
-    // The example kit, with its own config: the one of a user's kit (docs/agents/kits.md, "Tests").
+    // The example kit, with its own config: the one of a user's kit (reference/kits.md of aula-method, "Tests").
     projects.push({
       extends: "examples/example-kit/vitest.config.ts",
       test: { name: "kit", root: "examples/example-kit", isolate: false },

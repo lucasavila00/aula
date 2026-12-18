@@ -3,3 +3,30 @@
 The web app of aula: the player, the build of a video in the browser, and the narrator in the browser. It is a shell. It has the DOM, the audio and the workers, and it asks the core packages for every decision.
 
 Its one build (`vite build`, `src/main.ts`) is the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: the site bundle (`bundle-<build id>.json`, named from the entry chunk), `media/` and, in `aula web`, the change events. The build writes into `packages/aula-cli/web/site/`.
+
+## How it works
+
+| Part | Code |
+| --- | --- |
+| The player | `src/view.ts`, a TypeScript island. React renders the side column and the article (`src/pages/`). The routes are in `src/pages/router.tsx` (TanStack Router). |
+| The player state | One pure function, `next(state, event)` in `src/playback.ts`. The effects are in `src/player.ts`. |
+| The sound | One audio worklet (`src/worklet.ts`) makes all the sound. The sound is the clock. |
+| The settings | `src/settings.ts`. A viewer's pick keeps a key in `localStorage`, after the path of the site root (`/aula/en/aula.mode`). Read and write them with `siteStore`. |
+| The narrator | Each cue is a task on the page's worker pool (`src/services.ts`), with at most 2 narrator workers. `voiceScript` of `src/narrator/early.ts` starts the weight download at the first byte of the HTML. |
+| Cross-origin isolation | `src/isolation/`. `aula web` sends the headers (`packages/aula-cli/src/web/server.ts`). On a static host, `isolation.js` adds them and the page reloads once (`sessionStorage` flag `aula-isolation-reload`). |
+| The model files | `src/asset-cache.ts` and `src/asset-check.ts` keep each file in Cache Storage by its URL and check its SHA-256. A new file gets a new URL. |
+| The text of the app | One catalog per language (`aula-video`, `src/ui-catalog/`). To add a language, add a catalog beside `en.ts` and an entry in `ui-catalog/index.ts`. |
+
+- The build runs in a pool worker (affinity `build`), and the frames in another (affinity `render`). The page keeps the DOM, the frame clock and the sound.
+- Playback starts when 2 s after the position are ready, and holds when fewer are ready (ADR 06). The build drops the drawings and audio outside 30 s before to 180 s after the position.
+- The build compares each speech with the clock of its cue. A difference stops the app.
+- A Phonon voice runs its first cue on the thread build (`cue-threads`). Its files stay in Cache Storage.
+- The page loads every file from its own origin, except the model files and stems (CORS). `packages/web-tests/tests/isolation.spec.ts` checks it.
+- The CLI runs chapters with the user's Node, and the page uses esbuild. aula does not define the TypeScript syntax of a chapter. Do not report the difference as a defect.
+
+## Rules
+
+- The React files use the React Compiler: write no manual `useMemo`, `useCallback` or `memo`. Tailwind classes use the page tokens (`--aula-*`, `PAGE_TOKENS` of `aula-engine`) only.
+- A kept `localStorage` shape is a public contract. Never give an old key a new meaning. A new field is optional. A new shape gets a new key. The player ignores a value that it cannot parse, and keeps the key.
+- The build lowers the syntax to the browser list of `packages/aula-project/src/browsers.ts` and adds core-js polyfills (`virtual:polyfills`). Web APIs get no polyfill. `pnpm check:bundles` runs es-check on the build. `tests/no-dispose.spec.ts` covers a browser with no `Symbol.dispose`.
+- Build it with `pnpm --filter aula-player build` (`pnpm install` does it too). `siteFiles` of `packages/aula-cli/src/site.ts` makes the files of a site from the `site-files` list of the engine.

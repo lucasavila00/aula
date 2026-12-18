@@ -200,7 +200,7 @@
   - Breaking: `aula` with no command prints the list of the commands on stderr and exits with code 1.
   - Each argument error has one form, with the hint `` run `aula <command> --help`  ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
   - `--port N` and `--host H` are now written `--port <port>` and `--host <host>`.
-  - METHOD.md links to the command table of docs/agents/cli.md and does not copy it.
+  - METHOD.md links to the command list of the CLI and does not copy it.
 
 - a034342: A file is an import, as in Vite (#1127). A video or a kit imports each picture, clip and font file
   (`import logo from "./brand/logo.svg"`) and gives the default export, an `Asset`, to `m.Image`,
@@ -216,7 +216,7 @@
   (`import-missing`) or that is neither a module nor a file that aula loads (`import-kind`), with
   the fix. `aula site` carries exactly the imported files. The owner-root rule and `asset-outside`
   are gone.
-- 8260945: The first line of each finding shows its code after the severity, as rustc does: `warning[narration-waits]: the narration waits 2.1 s for this move`. It is the same in `aula check`, `aula timeline` and `aula preview`, and the argument errors of the CLI read `error[wrong-argument]: missing <out>`. `docs/agents/cli.md#finding-codes` lists each code with what it means and how to fix it. Every error that aula makes in TypeScript now has its own code (`not-index`, `no-chapter`, `lexicon-shape`), not the generic `error`. To upgrade, change a script or test that matches `error: ` or `warning: ` at the start of a finding to match `error[` or `warning[`, or better, read `code` from `--json`.
+- 8260945: The first line of each finding shows its code after the severity, as rustc does: `warning[narration-waits]: the narration waits 2.1 s for this move`. It is the same in `aula check`, `aula timeline` and `aula preview`, and the argument errors of the CLI read `error[wrong-argument]: missing <out>`. `reference/cli.md` of `@beff/aula-method` lists each code with what it means and how to fix it. Every error that aula makes in TypeScript now has its own code (`not-index`, `no-chapter`, `lexicon-shape`), not the generic `error`. To upgrade, change a script or test that matches `error: ` or `warning: ` at the start of a finding to match `error[` or `warning[`, or better, read `code` from `--json`.
 - b9ecf86: Breaking: the API of `m`, the mobjects and the scene `s` has only Manim CE's names (#1133). These aula names are gone; use the Manim way:
 
   - `mob.becomePointsOf(other)`: `mob.become(other)` with an object of the same shape.
@@ -467,7 +467,7 @@
 
 ### Minor Changes
 
-- eab0799: The engine has five hard limits. A scene over one of them gets a clear error at the call, with the fix, and not a wasm trap: groups nested more than 500 levels deep, animations nested more than 100 levels deep, an object with more than 100 000 curves, a move that shows more than 20 000 shapes at one time, and a chapter whose recording is more than 1 GiB. Refer to the limits in `docs/agents/api.md`.
+- eab0799: The engine has five hard limits. A scene over one of them gets a clear error at the call, with the fix, and not a wasm trap: groups nested more than 500 levels deep, animations nested more than 100 levels deep, an object with more than 100 000 curves, a move that shows more than 20 000 shapes at one time, and a chapter whose recording is more than 1 GiB. Refer to the limits in `reference/api.md`.
 - d81fb5b: A project can give its own font files, and a text can choose its font (#886, #874).
 
   - `defineProject({ fonts: [{ family, path, weight, style }] })` gives one TTF or OTF file of the project folder for each face of a family. A WOFF or WOFF2 file is an error (`font-file`).
@@ -982,7 +982,7 @@
   - `@beff/aula-cli`: the `aula` command. It is one bundle, with the narration, the project bundler and the web app.
   - `@beff/aula-method`: the method. `SKILL.md` has the production steps, `RULES.md` the rules, `REVIEW.md` the review rubric, and `paragraph` the checks of the rules that a program can check.
 
-  The packages need Node 24. They have no native dependency and no install script. Refer to [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md).
+  The packages need Node 24. They have no native dependency and no install script.
 
 - 6a79678: The narrator is aula-voice, in the CLI and in the web app. aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled into a small model (approximately 8.4 million parameters) that gives a duration for each token. It runs on aula's engine (aula-tts, in the engine's WebAssembly component), with misaki's British G2P as its text front end. The narration needs only Node: no Python and no native code.
 

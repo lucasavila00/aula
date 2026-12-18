@@ -1,7 +1,7 @@
 // The local oxlint rules (`oxlint.config.ts` "jsPlugins").
 //
 // `aula/no-catch`: a failure that goes up to the top is thrown where it happens, and nothing
-// between catches it; a failure that a caller handles is an `Either` (docs/agents/development.md#errors).
+// between catches it; a failure that a caller handles is an `Either` (AGENTS.md#errors).
 // Only the files of the rule's `files` option may catch: the top-level handler of each process,
 // `user-code.ts` (chapter and kit code) and the adapters of platform APIs that report a handled
 // failure only by a throw. An entry can name one function (`<file>#<function>`), so the rest of
@@ -163,7 +163,7 @@ interface Context {
 }
 
 const MESSAGE =
-  "do not catch: throw where the failure happens and let it go up, or return an Either that the caller branches on (docs/agents/development.md#errors)";
+  "do not catch: throw where the failure happens and let it go up, or return an Either that the caller branches on (AGENTS.md#errors)";
 
 /** The files that may catch: the `files` option, paths from the workspace root. */
 function allowed(context: Context): readonly string[] {
@@ -317,18 +317,18 @@ function inCatchOrRejectionHandler(node: Node): boolean {
 }
 
 const SWALLOW =
-  "do not swallow an error: handle it, or let it go up to the top-level handler (docs/agents/development.md#errors)";
+  "do not swallow an error: handle it, or let it go up to the top-level handler (AGENTS.md#errors)";
 
 const DISABLE_COMMENT =
-  "do not disable aula/no-catch or aula/no-swallow: add the file or function to the files option of aula/no-catch instead (docs/agents/development.md#errors)";
+  "do not disable aula/no-catch or aula/no-swallow: add the file or function to the files option of aula/no-catch instead (AGENTS.md#errors)";
 
 const OWN_ERRORS = new Set(["Problems", "StaleBundleError", "PoolFailure"]);
 
 const OWN_ERROR_CHECK =
-  "do not check aula's own errors with instanceof outside the top handler files: let the error go up, or return an Either (docs/agents/development.md#errors)";
+  "do not check aula's own errors with instanceof outside the top handler files: let the error go up, or return an Either (AGENTS.md#errors)";
 
 const KEEP_CAUSE =
-  "keep the cause: pass `{ cause }` to `new Error` in a catch clause or rejection handler (docs/agents/development.md#errors)";
+  "keep the cause: pass `{ cause }` to `new Error` in a catch clause or rejection handler (AGENTS.md#errors)";
 
 const INLINE_IMPORT_TYPE =
   "use a module-level import type instead of an inline import type member expression: import the type at the top and name it there";
