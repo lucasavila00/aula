@@ -24,7 +24,9 @@ TypeScript is in aula for two reasons only: a video is a script, and the player 
 
 All other logic is in Rust: animation keyframes, timing, layout maths. Rust lets us control memory with allocators (the `Arena` of `aula-kernels`, [ADR 01](01-allocation-policy.md)) and load prebuilt data zero-copy (the tables that `build.rs` of `aula-voice-g2p` makes). The hot code is fast and still readable.
 
-The CLI runs in Node, not as a native Rust binary. Node and the browser load the same engine build: one WebAssembly component of the WIT world, through the glue that jco generates (`packages/aula-engine/src/load.ts`). So the logic has one source of truth, and Node is only the I/O shell around it.
+aula ships one wasm engine: one WebAssembly component of the WIT world, loaded through the glue that jco generates (`packages/aula-engine/src/load.ts`). Node and the browser both run it, so the logic has one source of truth.
+
+The Node-only code is a compiler frontend. It watches the files for changes and bundles the video and the site with esbuild. All other Node code is plain I/O. The browser needs no frontend: it loads the finished `.js` bundle and the same wasm engine.
 
 ### The rules that apply it
 
