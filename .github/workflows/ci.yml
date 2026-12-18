@@ -31,12 +31,45 @@ concurrency:
 # Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
 # of 10 or less, its setup included, and each long step has a smaller limit. A test that needs
 # more time is a bad test: make it faster, and do not raise a limit. A hang fails at its limit.
+# A pull request runs only the jobs that its changed paths can affect. The first job, `changes`,
+# gives them (packages/dev-scripts/ci-jobs.ts):
+# - only the docs (docs/, .changeset/, a *.md at the root): no job;
+# - a workspace package: `lint`, Vitest of the package and of each package that uses it, to any
+#   depth, the `aula check` of each root among them, and the web shards when web-tests uses it.
+#   A change that reaches the fixtures or the example kit runs all of Vitest;
+# - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
+#   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`.
+# On main, all the jobs run. `checks` is the one result of the run.
 jobs:
+  # The jobs that this run runs, from the changed paths of the pull request: `git diff` of the
+  # merge commit with its first parent. It needs only Node and Git, and no `pnpm install`.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      rust: ${{ steps.jobs.outputs.rust }}
+      lint: ${{ steps.jobs.outputs.lint }}
+      pack: ${{ steps.jobs.outputs.pack }}
+      roots: ${{ steps.jobs.outputs.roots }}
+      vitest: ${{ steps.jobs.outputs.vitest }}
+      web: ${{ steps.jobs.outputs.web }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+      - id: jobs
+        run: node packages/dev-scripts/ci-changes.ts
+
   # `pnpm test rust`: `cargo test --workspace`. It needs no Node packages and no engine
   # components, so it sets up only Rust and Node. No debug info: the tests build about 10% faster,
   # and the target folder (the Rust cache) is 4 times smaller. A failed test still names its file
   # and line.
   rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -53,9 +86,13 @@ jobs:
       - run: pnpm test rust
         timeout-minutes: 7
 
-  # `pnpm test vitest`: the three Vitest projects (node, dom and the narration tests) in one run,
-  # so the long narration files share the workers with the other files.
+  # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
+  # run, so the long narration files share the workers with the other files. When the change
+  # does not reach the fixtures, only the test files of the affected folders run: the folders are
+  # file filters of Vitest.
   vitest:
+    needs: changes
+    if: needs.changes.outputs.vitest != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -64,8 +101,10 @@ jobs:
         timeout-minutes: 7
       - uses: ./.github/actions/test-tools
         timeout-minutes: 5
-      - run: pnpm test vitest
+      - run: pnpm test vitest $FILTERS
         timeout-minutes: 7
+        env:
+          FILTERS: ${{ needs.changes.outputs.vitest != 'all' && needs.changes.outputs.vitest || '' }}
       # A golden frame of the export that changed (golden-frames.test.ts) writes its actual
       # picture, the expected one and their diff.
       - if: failure()
@@ -75,24 +114,31 @@ jobs:
           path: test-results/golden-frames/
           if-no-files-found: ignore
 
-  # One result for all the suites of `pnpm test`: it fails when the rust or the vitest job fails or
-  # is cancelled.
+  # The one result of the run: it fails when `changes` did not pass, or when another job failed or
+  # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [rust, vitest]
+    needs: [changes, rust, vitest, lint, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: All the suites of pnpm test passed
+      - name: All the jobs passed
         env:
+          CHANGES: ${{ needs.changes.result }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "$RESULTS"
-          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
+          [ "$CHANGES" = success ] || exit 1
+          for result in $RESULTS; do
+            case "$result" in success | skipped) ;; *) exit 1 ;; esac
+          done
 
   # The formatting, the lint, the crate READMEs, `aula check` and the npm packages. The benchmark
-  # is bench.yml.
+  # is bench.yml. `aula check` runs on the affected roots only, and the bundle, Storybook and pack
+  # checks when the change reaches a package of packages/.
   lint:
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -119,25 +165,31 @@ jobs:
       # No file of the web app's build uses a feature above the supported browsers
       # (packages/dev-scripts/check-bundles.ts). `pnpm install` built the site.
       - name: Bundle check
+        if: needs.changes.outputs.pack == 'true'
         run: pnpm check:bundles
         timeout-minutes: 2
       # The static build of the Storybook of the web app (packages/aula-storybook): a story that
       # does not build fails here.
       - name: Storybook build
+        if: needs.changes.outputs.pack == 'true'
         run: pnpm build-storybook
         timeout-minutes: 2
       # Every chapter of every published project and fixture runs, with every check and no frames.
       # `aula check` on a series skips draft: true; check a draft with --include-drafts.
-      - run: pnpm aula check
+      - if: contains(needs.changes.outputs.roots, 'projects/en')
+        run: pnpm aula check
         working-directory: projects/en
         timeout-minutes: 3
-      - run: pnpm aula check
+      - if: contains(needs.changes.outputs.roots, 'projects/pt-br')
+        run: pnpm aula check
         working-directory: projects/pt-br
         timeout-minutes: 3
-      - run: pnpm aula check
+      - if: contains(needs.changes.outputs.roots, 'projects/es')
+        run: pnpm aula check
         working-directory: projects/es
         timeout-minutes: 3
-      - run: pnpm aula check
+      - if: contains(needs.changes.outputs.roots, 'fixtures')
+        run: pnpm aula check
         working-directory: fixtures
         timeout-minutes: 3
       # The three npm packages as npm gets them: build, pack, and check the tarballs, the install
@@ -146,7 +198,7 @@ jobs:
       # script before it publishes, so a defect in a package shows here first. It runs also when a
       # lint step failed.
       - name: Pack the npm packages and check the tarballs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.pack == 'true' }}
         run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack"
         timeout-minutes: 6
 
@@ -168,6 +220,8 @@ jobs:
   # under two workers locally.
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
