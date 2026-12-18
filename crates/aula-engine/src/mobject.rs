@@ -38,10 +38,14 @@ pub(crate) fn of(b: &Borrow<'_>) -> Mob {
 
 /// Text in its family.
 pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnostic> {
-    let size = num("Text", "fontSize", o.size)?;
-    let c = color("Text", "color", &o.color)?;
+    let size = num("Text", "fontSize", o.size.unwrap_or(48.0))?;
+    let c = match o.color {
+        Some(c) => color("Text", "color", &c)?,
+        None => aula_mobject::color::ink(),
+    };
     let t2c = o
         .t2c
+        .unwrap_or_default()
         .into_iter()
         .map(|(key, value)| Ok((key.clone(), color("Text", &format!("t2c[{key:?}]"), &value)?)))
         .collect::<Result<Vec<_>, Diagnostic>>()?;
@@ -50,15 +54,23 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnosti
     let weight = |key: &String, w: u16| weight_of("Text", &format!("t2w[{key:?}]"), w);
     let t2w = o
         .t2w
+        .unwrap_or_default()
         .into_iter()
         .map(|(k, w)| Ok((k.clone(), weight(&k, w)?)))
         .collect::<Result<_, _>>()?;
     let mut style = aula_mobject::text::TextStyle::of(face);
-    style.line_spacing = line_spacing;
+    style.line_spacing = Some(aula_mobject::text::line_spacing_factor(line_spacing));
     style.t2c = t2c;
     style.t2w = t2w;
-    style.t2s = o.t2s.into_iter().map(|(k, s)| (k, slant(s))).collect();
-    aula_mobject::text::text_styled(&content, size, c, &style).map(wrap).map_err(font_error)
+    style.t2s = o.t2s.unwrap_or_default().into_iter().map(|(k, s)| (k, slant(s))).collect();
+    let fill_opacity = num("Text", "fillOpacity", o.fill_opacity.unwrap_or(1.0))?;
+    let stroke_width = num("Text", "strokeWidth", o.stroke_width.unwrap_or(0.0))?;
+    let text = aula_mobject::text::text_styled(&content, size, c, &style).map_err(font_error)?;
+    text.restyle(true, |s| {
+        s.fill_opacity = fill_opacity;
+        s.stroke_width = stroke_width;
+    });
+    Ok(wrap(text))
 }
 
 /// The diagnostic of a text whose family or weight does not exist.
@@ -233,8 +245,15 @@ pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> 
 }
 
 /// A formula from glyph paths (`m.MathTex`, `m.Tex`).
-pub(crate) fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<Handle, Diagnostic> {
-    let c = color(&name, "color", &c)?;
+pub(crate) fn tex(
+    name: String,
+    parts: Vec<Vec<Glyph>>,
+    c: Option<String>,
+) -> Result<Handle, Diagnostic> {
+    let c = match c {
+        Some(c) => color(&name, "color", &c)?,
+        None => aula_mobject::color::ink(),
+    };
     let mut paths = Vec::with_capacity(parts.len());
     for (i, glyphs) in parts.into_iter().enumerate() {
         let mut part = Vec::with_capacity(glyphs.len());

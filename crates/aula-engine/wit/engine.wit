@@ -400,7 +400,7 @@ interface engine {
   // shapes
   /// A formula (`name` is "MathTex" or "Tex"): one child per part, one filled glyph per
   /// path, centred on the origin.
-  tex: func(name: string, parts: list<list<glyph>>, color: color) -> result<mobject, diagnostic>;
+  tex: func(name: string, parts: list<list<glyph>>, color: option<color>) -> result<mobject, diagnostic>;
   /// The slant of a text: `italic` needs an italic face of the family (the built-in
   /// families draw a faux italic); `oblique` is a faux italic, a shear of the upright face.
   enum text-slant { upright, italic, oblique }
@@ -421,16 +421,23 @@ interface engine {
   }
   /// The options of `Text`. Each `t2*` key is a substring or a slice `"[start:end]"`.
   record text-settings {
-    size: f64,
-    color: color,
+    /// The font size: 48 by default.
+    size: option<f64>,
+    /// The colour: the ink by default.
+    color: option<color>,
     face: face-style,
-    /// The distance between baselines, as a factor of the font's line height.
+    /// Manim's `line_spacing`: -1 (or none) is the font's spacing; another value puts the
+    /// baselines `(1 + lineSpacing) / 1.3` times as far apart.
     line-spacing: option<f64>,
-    t2c: list<tuple<string, color>>,
+    /// The fill opacity of the glyphs: 1 by default.
+    fill-opacity: option<f64>,
+    /// The stroke width of the glyphs: 0 by default.
+    stroke-width: option<f64>,
+    t2c: option<list<tuple<string, color>>>,
     /// A weight, as the weight of `face`.
-    t2w: list<tuple<string, u16>>,
+    t2w: option<list<tuple<string, u16>>>,
     /// A slant, as the slant of `face`.
-    t2s: list<tuple<string, text-slant>>,
+    t2s: option<list<tuple<string, text-slant>>>,
   }
   /// The role of a text: which family and weight it gets when it names none (`set-fonts`).
   enum text-role { body, heading, mono }
@@ -674,7 +681,8 @@ interface engine {
   color-hex: func(channels: tuple<f64, f64, f64, f64>, with-alpha: bool) -> result<color, diagnostic>;
   /// Manim's `interpolate_color`, as "#RRGGBB": the hex form truncates, as Manim's does. The
   /// colours are in the hex forms of `color-channels`.
-  color-mix: func(a: color, b: color, alpha: f64) -> result<color, diagnostic>;
+  /// With no `a`, white; with no `b`, black.
+  color-mix: func(a: option<color>, b: option<color>, alpha: f64) -> result<color, diagnostic>;
   /// `n` colours spread evenly over `colors`, the first and the last at the ends (Manim
   /// `color_gradient`), as "#RRGGBB".
   color-gradient: func(colors: list<color>, n: u32) -> result<list<color>, diagnostic>;
@@ -711,10 +719,12 @@ interface engine {
   star: func(n: u32, outer-radius: f64, inner-radius: option<f64>, density: f64, start-angle: f64) -> result<mobject, diagnostic>;
   line: func(start: point, end: point, buff: f64, path-arc: f64) -> result<mobject, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
-  dashed: func(m: borrow<mobject>, num-dashes: u32, dashed-ratio: f64, dash-offset: f64, equal-lengths: bool) -> result<mobject, diagnostic>;
+  /// The dashes of a path: 15 dashes, a ratio of 0.5, no offset and equal lengths by default.
+  dashed: func(m: borrow<mobject>, num-dashes: option<u32>, dashed-ratio: option<f64>, dash-offset: option<f64>, equal-lengths: option<bool>) -> result<mobject, diagnostic>;
   arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
   double-arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
-  background-rectangle: func(m: borrow<mobject>, color: color, fill-opacity: f64, buff: f64) -> result<mobject, diagnostic>;
+  /// `color` is black, `fill-opacity` 0.75 and `buff` 0 by default.
+  background-rectangle: func(m: borrow<mobject>, color: option<color>, fill-opacity: option<f64>, buff: option<f64>) -> result<mobject, diagnostic>;
   surrounding-rectangle: func(m: borrow<mobject>, color: color, buff: f64) -> result<mobject, diagnostic>;
   /// The format of `decimal-number` (Manim `DecimalNumber`'s keyword arguments).
   record number-settings {
@@ -776,16 +786,20 @@ interface engine {
   fade-in: func(m: borrow<mobject>) -> animation;
   fade-out: func(m: borrow<mobject>) -> animation;
   fade-out-to: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
-  /// `stretch` false fits `dim-to-match` (0 x, 1 y) and keeps the shape.
-  fade-transform: func(a: borrow<mobject>, b: borrow<mobject>, stretch: bool, dim-to-match: u32) -> result<animation, diagnostic>;
+  /// `stretch` false fits `dim-to-match` (0 x, 1 y) and keeps the shape. `stretch` is true
+  /// and `dim-to-match` 1 by default.
+  fade-transform: func(a: borrow<mobject>, b: borrow<mobject>, stretch: option<bool>, dim-to-match: option<u32>) -> result<animation, diagnostic>;
   /// `fade-transform` member by member, as one animation.
-  fade-transform-pieces: func(a: borrow<mobject>, b: borrow<mobject>, stretch: bool, dim-to-match: u32) -> result<animation, diagnostic>;
+  fade-transform-pieces: func(a: borrow<mobject>, b: borrow<mobject>, stretch: option<bool>, dim-to-match: option<u32>) -> result<animation, diagnostic>;
   create: func(m: borrow<mobject>) -> animation;
-  uncreate: func(m: borrow<mobject>) -> animation;
-  /// `reverse`: the last part first, and `m` is removed at the end.
-  write: func(m: borrow<mobject>, reverse: bool) -> animation;
+  /// `reverse-rate-function`: the rate runs backwards: true by default. With false, the
+  /// animation is `create`.
+  uncreate: func(m: borrow<mobject>, reverse-rate-function: option<bool>) -> animation;
+  /// `reverse`: the last part first, and `m` is removed at the end. False by default.
+  write: func(m: borrow<mobject>, reverse: option<bool>) -> animation;
   /// Manim `Unwrite(m, reverse)`: `write` with the rate function backwards, then removed.
-  unwrite: func(m: borrow<mobject>, reverse: bool) -> animation;
+  /// `reverse` is true by default.
+  unwrite: func(m: borrow<mobject>, reverse: option<bool>) -> animation;
   /// `stroke-width` and `stroke-color`, when given, are the width and colour of every outline.
   draw-border-then-fill: func(m: borrow<mobject>, stroke-width: option<f64>, stroke-color: option<color>) -> result<animation, diagnostic>;
   /// `point-color`: the colour at the start of the growth.
@@ -793,28 +807,29 @@ interface engine {
   grow-from-edge: func(m: borrow<mobject>, edge: point, point-color: option<color>) -> result<animation, diagnostic>;
   grow-from-center: func(m: borrow<mobject>, point-color: option<color>) -> result<animation, diagnostic>;
   grow-arrow: func(arrow: borrow<mobject>, point-color: option<color>) -> result<animation, diagnostic>;
-  indicate: func(m: borrow<mobject>, scale-factor: f64, color: color) -> result<animation, diagnostic>;
+  /// `scale-factor` is 1.2 and `color` is `PURE_YELLOW` by default.
+  indicate: func(m: borrow<mobject>, scale-factor: option<f64>, color: option<color>) -> result<animation, diagnostic>;
   /// The shape of `circumscribe`.
   enum circumscribe-frame { rectangle, circle }
   /// Manim's arguments of `Circumscribe`.
   record circumscribe-settings {
     shape: circumscribe-frame,
-    fade-in: bool,
-    fade-out: bool,
-    time-width: f64,
-    buff: f64,
-    color: color,
-    stroke-width: f64,
+    fade-in: option<bool>,
+    fade-out: option<bool>,
+    time-width: option<f64>,
+    buff: option<f64>,
+    color: option<color>,
+    stroke-width: option<f64>,
   }
   circumscribe: func(m: borrow<mobject>, options: circumscribe-settings) -> result<animation, diagnostic>;
-  /// Manim's `Flash` at `p`.
+  /// Manim's `Flash` at `p`: its options are 0.2, 12, 0.1, 3, `PURE_YELLOW` and 1 by default.
   record flash-settings {
-    line-length: f64,
-    num-lines: u32,
-    flash-radius: f64,
-    line-stroke-width: f64,
-    color: color,
-    time-width: f64,
+    line-length: option<f64>,
+    num-lines: option<u32>,
+    flash-radius: option<f64>,
+    line-stroke-width: option<f64>,
+    color: option<color>,
+    time-width: option<f64>,
   }
   flash: func(p: point, options: flash-settings) -> result<animation, diagnostic>;
   rotate: func(m: borrow<mobject>, angle: f64, about: point) -> result<animation, diagnostic>;
@@ -823,10 +838,10 @@ interface engine {
   /// source key and a target key whose parts fade-transform piece by piece.
   /// What a matching transform does with the parts that have no match.
   enum mismatches { fade, transform, fade-transform }
-  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> result<animation, diagnostic>;
+  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>, key-map: option<list<tuple<string, string>>>, mismatches: mismatches) -> result<animation, diagnostic>;
   /// Manim `TransformMatchingShapes`: members with points match by their shape.
   /// `key-map`: a source key and a target key whose parts fade-transform piece by piece.
-  transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> animation;
+  transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>, key-map: option<list<tuple<string, string>>>, mismatches: mismatches) -> animation;
   /// The value of built-in rate function `name` at `t`. Outside 0..1, `there-and-back` and
   /// `there-and-back-with-pause` are 0 (Manim's `zero`), and the others 0 below and 1 above
   /// (Manim's `unit_interval`). `argument` is the inflection of `smooth`, `rush-into`,
@@ -840,7 +855,8 @@ interface engine {
   /// default run time.
   driven: func(m: option<borrow<mobject>>, begin: u32, step: u32, finish: u32, run-time: f64) -> result<animation, diagnostic>;
   animation-group: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
-  lagged-start: func(anims: list<borrow<animation>>, lag-ratio: f64) -> result<animation, diagnostic>;
+  /// `lag-ratio` is 0.05 by default.
+  lagged-start: func(anims: list<borrow<animation>>, lag-ratio: option<f64>) -> result<animation, diagnostic>;
   succession: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
   /// Manim `Wait()`: changes nothing for its run time.
   wait: func() -> animation;

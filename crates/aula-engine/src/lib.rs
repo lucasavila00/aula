@@ -656,7 +656,11 @@ impl Guest for Component {
     fn code(code: String, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::code(code, settings)
     }
-    fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<mobject::Handle, Diagnostic> {
+    fn tex(
+        name: String,
+        parts: Vec<Vec<Glyph>>,
+        c: Option<String>,
+    ) -> Result<mobject::Handle, Diagnostic> {
         mobject::tex(name, parts, c)
     }
     fn v_group(children: Vec<mobject::Borrow<'_>>) -> Result<mobject::Handle, Diagnostic> {
@@ -999,9 +1003,16 @@ impl Guest for Component {
         let c = [num(l, "r", c.0)?, num(l, "g", c.1)?, num(l, "b", c.2)?, num(l, "alpha", c.3)?];
         Ok(aula_mobject::color::hex_of(c, with_alpha))
     }
-    fn color_mix(a: String, b: String, alpha: f64) -> Result<String, Diagnostic> {
+    fn color_mix(a: Option<String>, b: Option<String>, alpha: f64) -> Result<String, Diagnostic> {
         let l = "interpolateColor";
-        let (a, b) = (parsed(l, &a)?, parsed(l, &b)?);
+        let a = match a {
+            Some(a) => parsed(l, &a)?,
+            None => aula_mobject::color::WHITE,
+        };
+        let b = match b {
+            Some(b) => parsed(l, &b)?,
+            None => aula_mobject::color::BLACK,
+        };
         Ok(a.lerp(b, num(l, "alpha", alpha)?).to_hex())
     }
     fn color_gradient(colors: Vec<String>, n: u32) -> Result<Vec<String>, Diagnostic> {
@@ -1166,18 +1177,18 @@ impl Guest for Component {
     }
     fn dashed(
         m: mobject::Borrow<'_>,
-        n: u32,
-        ratio: f64,
-        offset: f64,
-        equal_lengths: bool,
+        n: Option<u32>,
+        ratio: Option<f64>,
+        offset: Option<f64>,
+        equal_lengths: Option<bool>,
     ) -> Result<mobject::Handle, Diagnostic> {
         let l = "DashedVMobject";
         Ok(mobject::wrap(aula_mobject::shapes::dashed_pattern(
             &mobject::of(&m),
-            n as usize,
-            num(l, "dashedRatio", ratio)?,
-            num(l, "dashOffset", offset)?,
-            equal_lengths,
+            n.unwrap_or(15) as usize,
+            num(l, "dashedRatio", ratio.unwrap_or(0.5))?,
+            num(l, "dashOffset", offset.unwrap_or(0.0))?,
+            equal_lengths.unwrap_or(true),
         )))
     }
     fn arrow(
@@ -1206,16 +1217,20 @@ impl Guest for Component {
     }
     fn background_rectangle(
         m: mobject::Borrow<'_>,
-        c: String,
-        opacity: f64,
-        buff: f64,
+        c: Option<String>,
+        opacity: Option<f64>,
+        buff: Option<f64>,
     ) -> Result<mobject::Handle, Diagnostic> {
         let l = "BackgroundRectangle";
+        let c = match c {
+            Some(c) => color(l, "color", &c)?,
+            None => aula_mobject::color::BLACK,
+        };
         Ok(mobject::wrap(aula_mobject::shapes::background_rectangle(
             &mobject::of(&m),
-            color(l, "color", &c)?,
-            num(l, "fillOpacity", opacity)?,
-            num(l, "buff", buff)?,
+            c,
+            num(l, "fillOpacity", opacity.unwrap_or(0.75))?,
+            num(l, "buff", buff.unwrap_or(0.0))?,
         )))
     }
     fn surrounding_rectangle(
@@ -1291,10 +1306,11 @@ impl Guest for Component {
         target: mobject::Borrow<'_>,
         source_keys: Vec<String>,
         target_keys: Vec<String>,
-        key_map: Vec<(String, String)>,
+        key_map: Option<Vec<(String, String)>>,
         mismatches: Mismatches,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let (s, t) = (mobject::of(&source), mobject::of(&target));
+        let key_map = key_map.unwrap_or_default();
         for (param, m, keys) in [("source", &s, &source_keys), ("target", &t, &target_keys)] {
             let n = m.children().len();
             if keys.len() != n {
@@ -1331,9 +1347,10 @@ impl Guest for Component {
     fn fade_transform(
         a: mobject::Borrow<'_>,
         b: mobject::Borrow<'_>,
-        stretch: bool,
-        dim: u32,
+        stretch: Option<bool>,
+        dim: Option<u32>,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let (stretch, dim) = (stretch.unwrap_or(true), dim.unwrap_or(1));
         if dim > 1 {
             return Err(wrong(
                 "FadeTransform",
@@ -1352,9 +1369,10 @@ impl Guest for Component {
     fn fade_transform_pieces(
         a: mobject::Borrow<'_>,
         b: mobject::Borrow<'_>,
-        stretch: bool,
-        dim: u32,
+        stretch: Option<bool>,
+        dim: Option<u32>,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let (stretch, dim) = (stretch.unwrap_or(true), dim.unwrap_or(1));
         if dim > 1 {
             return Err(wrong(
                 "FadeTransformPieces",
@@ -1373,25 +1391,40 @@ impl Guest for Component {
     fn create(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(aula_mobject::anim::create(&mobject::of(&m)))
     }
-    fn uncreate(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_mobject::anim::uncreate(&mobject::of(&m)))
+    fn uncreate(
+        m: mobject::Borrow<'_>,
+        reverse_rate_function: Option<bool>,
+    ) -> mobject::AnimHandle {
+        let m = mobject::of(&m);
+        let a = if reverse_rate_function.unwrap_or(true) {
+            aula_mobject::anim::uncreate(&m)
+        } else {
+            aula_mobject::anim::create(&m)
+        };
+        AnimationRes::handle(a)
     }
-    fn write(m: mobject::Borrow<'_>, reverse: bool) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_mobject::effects::write(&mobject::of(&m), reverse))
+    fn write(m: mobject::Borrow<'_>, reverse: Option<bool>) -> mobject::AnimHandle {
+        AnimationRes::handle(aula_mobject::effects::write(
+            &mobject::of(&m),
+            reverse.unwrap_or(false),
+        ))
     }
-    fn unwrite(m: mobject::Borrow<'_>, reverse: bool) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_mobject::effects::unwrite(&mobject::of(&m), reverse))
+    fn unwrite(m: mobject::Borrow<'_>, reverse: Option<bool>) -> mobject::AnimHandle {
+        AnimationRes::handle(aula_mobject::effects::unwrite(
+            &mobject::of(&m),
+            reverse.unwrap_or(true),
+        ))
     }
     fn transform_matching_shapes(
         source: mobject::Borrow<'_>,
         target: mobject::Borrow<'_>,
-        key_map: Vec<(String, String)>,
+        key_map: Option<Vec<(String, String)>>,
         mismatches: Mismatches,
     ) -> mobject::AnimHandle {
         AnimationRes::handle(aula_mobject::anim::transform_matching_shapes(
             &mobject::of(&source),
             &mobject::of(&target),
-            &key_map,
+            &key_map.unwrap_or_default(),
             mismatches_of(mismatches),
         ))
     }
@@ -1448,11 +1481,15 @@ impl Guest for Component {
     }
     fn indicate(
         m: mobject::Borrow<'_>,
-        scale_factor: f64,
-        c: String,
+        scale_factor: Option<f64>,
+        c: Option<String>,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let l = "Indicate";
-        let (k, c) = (num(l, "scaleFactor", scale_factor)?, color(l, "color", &c)?);
+        let k = num(l, "scaleFactor", scale_factor.unwrap_or(1.2))?;
+        let c = match c {
+            Some(c) => color(l, "color", &c)?,
+            None => aula_mobject::color::YELLOW,
+        };
         Ok(AnimationRes::handle(aula_mobject::anim::indicate(&mobject::of(&m), k, c)))
     }
     fn circumscribe(
@@ -1466,25 +1503,32 @@ impl Guest for Component {
                 CircumscribeFrame::Rectangle => Frame::Rectangle,
                 CircumscribeFrame::Circle => Frame::Circle,
             },
-            fade_in: o.fade_in,
-            fade_out: o.fade_out,
-            time_width: num(l, "timeWidth", o.time_width)?,
-            buff: num(l, "buff", o.buff)?,
-            color: color(l, "color", &o.color)?,
-            stroke_width: num(l, "strokeWidth", o.stroke_width)?,
+            fade_in: o.fade_in.unwrap_or(false),
+            fade_out: o.fade_out.unwrap_or(false),
+            time_width: num(l, "timeWidth", o.time_width.unwrap_or(0.3))?,
+            buff: num(l, "buff", o.buff.unwrap_or(0.1))?,
+            color: match o.color {
+                Some(c) => color(l, "color", &c)?,
+                None => aula_mobject::color::YELLOW,
+            },
+            stroke_width: num(l, "strokeWidth", o.stroke_width.unwrap_or(4.0))?,
         };
         Ok(AnimationRes::handle(aula_mobject::effects::circumscribe(&mobject::of(&m), o)))
     }
     fn flash(p: (f64, f64), o: FlashSettings) -> Result<mobject::AnimHandle, Diagnostic> {
         let l = "Flash";
+        let c = match o.color {
+            Some(c) => color(l, "color", &c)?,
+            None => aula_mobject::color::YELLOW,
+        };
         Ok(AnimationRes::handle(aula_mobject::effects::flash(
             pt(l, "point", p)?,
-            num(l, "lineLength", o.line_length)?,
-            o.num_lines as usize,
-            num(l, "flashRadius", o.flash_radius)?,
-            num(l, "lineStrokeWidth", o.line_stroke_width)?,
-            color(l, "color", &o.color)?,
-            num(l, "timeWidth", o.time_width)?,
+            num(l, "lineLength", o.line_length.unwrap_or(0.2))?,
+            o.num_lines.unwrap_or(12) as usize,
+            num(l, "flashRadius", o.flash_radius.unwrap_or(0.1))?,
+            num(l, "lineStrokeWidth", o.line_stroke_width.unwrap_or(3.0))?,
+            c,
+            num(l, "timeWidth", o.time_width.unwrap_or(1.0))?,
         )))
     }
     fn rotate(
@@ -1523,9 +1567,9 @@ impl Guest for Component {
     }
     fn lagged_start(
         anims: Vec<AnimationBorrow<'_>>,
-        lag: f64,
+        lag: Option<f64>,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
-        let lag = num("LaggedStart", "lagRatio", lag)?;
+        let lag = num("LaggedStart", "lagRatio", lag.unwrap_or(0.05))?;
         Ok(AnimationRes::handle(aula_mobject::anim::lagged_start(
             nested("LaggedStart", &anims)?,
             lag,
