@@ -1506,18 +1506,10 @@ interface engine {
   // text rules (pure)
   /// `# title`, then each chapter's script with its chapter lines: for people to read.
   script-markdown: func(title: string, texts: list<chapter-text>) -> string;
-  /// The text of a video as Markdown (`<video>/index.md`): its notice, when it has one, in a YAML
+  /// The text of a video as Markdown (the player's article view makes it): its notice, when it has one, in a YAML
   /// front matter block, its `#` title, then per chapter its numbered `##` heading and the
   /// written words of each paragraph.
   video-markdown: func(title: string, texts: list<chapter-text>, notice: option<string>) -> string;
-  /// A video of `llms.txt`: its id (the folder of its `index.md`), its title and its notice.
-  record llms-video { id: string, title: string, notice: option<string> }
-  /// A list of `llms.txt`: its `##` heading (the title of a series of a library; none in a site
-  /// of one series) and its videos, in list order.
-  record llms-section { heading: option<string>, videos: list<llms-video> }
-  /// `llms.txt` of a site with the title `title`: a row per video linking its `index.md`, under
-  /// the heading of its section, with the notices marked as notices.
-  llms-txt: func(title: string, sections: list<llms-section>) -> string;
   /// The written words of each paragraph of a chapter: the text of its `say` items joined with
   /// one space, with no notes for the author. The Markdown, the article and the slides read it.
   paragraph-texts: func(text: chapter-text) -> list<string>;
@@ -2281,8 +2273,8 @@ interface site {
   /// and in the asset cache), `url` its host and its path.
   record hosted-file { path: string, url: string, bytes: u32, sha256: string }
   /// A video of a site: its id, the path of each of its views below its folder (`""` for the
-  /// player, `"article/"`), and whether the site writes its Markdown file.
-  record site-video { id: string, views: list<string>, markdown: bool }
+  /// player, `"article/"`).
+  record site-video { id: string, views: list<string> }
   /// What a site is made with besides its videos: the id of the page's build (the folder of its
   /// entry chunk), the ids of the series with a page, the hosted files that the page can load,
   /// and whether the page loads them from the site (`aula-assets/`) or from their hosts.
@@ -2292,8 +2284,8 @@ interface site {
   /// the site root from the folder of the file (`root`: `../` for each folder).
   record page-path { href: string, file: string, root: string }
   /// The page of each view of a video, in the order of `site-video.views`, the URL of the folder
-  /// of its bundle from the site root (`<id>/`, the id percent-encoded), and its Markdown file.
-  record video-paths { id: string, views: list<page-path>, bundle: string, markdown: option<page-path> }
+  /// of its bundle from the site root (`<id>/`, the id percent-encoded).
+  record video-paths { id: string, views: list<page-path>, bundle: string }
   /// The page of a series.
   record series-paths { id: string, page: page-path }
   /// The paths of a site: the name of its site list (`site-<build>.json`), the page of each
@@ -2311,8 +2303,7 @@ interface site {
   /// What a site's entry module exports: a library, a series or one video.
   enum site-root { library, series, video }
   /// A video in the listing of a site: its id, its title, its description, its chapter count
-  /// (the title card is not counted), its views, its notice (when it has one) and whether it has
-  /// a Markdown file.
+  /// (the title card is not counted), its views and its notice (when it has one).
   record site-listed-video {
     id: string,
     title: string,
@@ -2320,7 +2311,6 @@ interface site {
     chapters: u32,
     views: list<view-name>,
     notice: option<string>,
-    markdown: bool,
   }
   /// A series in the listing of a site: its id, its title, its description and its videos.
   record site-listed-series {
@@ -2438,9 +2428,8 @@ interface site {
   /// JSON of its fields up to `files`, and the path of each file from the folder of the bundle.
   record manifest-file { head: string, files: list<string> }
   /// A file that the shell makes from the root's bundle: a file of the code, the source map of
-  /// the file of the code at a path, the Markdown file of a video (by its id), or the manifest of
-  /// a video bundle (`bundle-manifest` makes its text from the bytes of its files).
-  variant bundle-file { code(code-file), source-map(string), markdown(string), manifest(manifest-file) }
+  /// the file of the code at a path, or the manifest of a video bundle (`bundle-manifest` makes its text from the bytes of its files).
+  variant bundle-file { code(code-file), source-map(string), manifest(manifest-file) }
   /// Where the bytes of a file of a site come from: a page or a made text, a copy, a copy of a
   /// hosted file (read from its host through the asset cache), or a file that the shell makes.
   variant site-content { text(string), copy(copy-file), hosted(hosted-file), bundle(bundle-file) }

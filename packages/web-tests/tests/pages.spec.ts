@@ -1167,34 +1167,44 @@ test("one held load: the splash paints before any script, the voice downloads fr
   expect(requests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
 });
 
-test("the MD segment of the view switch opens the Markdown of the video as text at 360px", async () => {
+test("the MD segment of the view switch shows the Markdown of the video, made in the browser, in the article at 360px", async () => {
   // The shared page already shows the first video, chosen and paused: only the width changes.
   await page.setViewportSize({ width: 360, height: 640 });
   const markdown = page.locator(".title-block .views a.markdown");
   await expect(markdown).toHaveText("MD");
   await expect(markdown).toBeVisible({ timeout: 60_000 });
-  // Its href, resolved against the URL of the page, is the Markdown file of the video.
-  const resolved = async (): Promise<string> =>
-    new URL((await markdown.getAttribute("href")) ?? "", page.url()).pathname;
-  expect(await resolved()).toBe("/a-long-music-video/index.md");
+  // Its href, resolved against the URL of the page, is the Markdown of the article: no file.
+  const resolved = async (): Promise<string> => {
+    const url = new URL((await markdown.getAttribute("href")) ?? "", page.url());
+    return `${url.pathname}${url.hash}`;
+  };
+  expect(await resolved()).toBe("/a-long-music-video/article/#markdown");
   await expect(markdown).not.toHaveAttribute("aria-current", /./);
   const box = await markdown.boundingBox();
   expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
-  // A move to the article in the app (the page does not load again): the MD href still resolves
-  // to the same file from the article's URL.
+  // A move to the article in the app (the page does not load again): the MD href is the same.
   await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();
   await expect(page).toHaveURL(/\/a-long-music-video\/article\/$/);
   await expect(page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  expect(await resolved()).toBe("/a-long-music-video/index.md");
+  expect(await resolved()).toBe("/a-long-music-video/article/#markdown");
+  // The article shows the Markdown in place of its sections, and the MD segment is current. The
+  // site has no file of it: the build made it from the running video.
   await markdown.click();
-  await page.waitForURL(/\/a-long-music-video\/index\.md$/);
-  const text = await page.locator("body").innerText();
-  expect(text).toContain("# A Long Music Video");
-  expect(text).toContain("## 1. A seed is planted");
-  expect(text).toContain("The sprout drinks the steady air through the field and the work begins again.");
+  await expect(page).toHaveURL(/\/a-long-music-video\/article\/#markdown$/);
+  await expect(markdown).toHaveAttribute("aria-current", "page");
+  const text = page.locator("main article pre#markdown");
+  await expect(text).toContainText("# A Long Music Video");
+  await expect(text).toContainText("## 1. A seed is planted");
+  await expect(text).toContainText("The sprout drinks the steady air through the field and the work begins again.");
+  await expect(page.locator("main article h1")).toHaveCount(0);
+  expect((await page.request.get(new URL("/a-long-music-video/index.md", page.url()).href)).status()).toBe(404);
+  // The Article segment shows the sections again.
+  await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();
+  await expect(page.locator("main article h1")).toHaveText("A Long Music Video");
+  await expect(text).toHaveCount(0);
 });
 
 test("a script that does not load: the splash says so, with no page behind it", async ({ browser }) => {

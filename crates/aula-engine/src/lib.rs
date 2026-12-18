@@ -2771,12 +2771,6 @@ impl Guest for Component {
     ) -> String {
         text::video_markdown(title, texts, notice)
     }
-    fn llms_txt(
-        title: String,
-        sections: Vec<bindings::exports::aula::engine::engine::LlmsSection>,
-    ) -> String {
-        text::llms_txt(title, sections)
-    }
     fn paragraph_texts(text: bindings::aula::engine::types::ChapterText) -> Vec<String> {
         convert::chapter_text(text).paragraphs.iter().map(|p| p.text()).collect()
     }

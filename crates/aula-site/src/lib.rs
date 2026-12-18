@@ -1,9 +1,9 @@
 //! The files of a site of `aula site` and `aula web`: every file of a site, its media type and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
 //! splash), the site list (`site-<build>.json`) and `llms.txt` as text, the bundle of each video
-//! (`<video>/`: its manifest `aula-bundle.json`, its code, its media files and its Markdown
-//! file), the paths of the site (the page of each view of each video and of each series, the
-//! folder of each video bundle, the Markdown file of a video, the name of the site list), the
+//! (`<video>/`: its manifest `aula-bundle.json`, its code and its media files), the paths of the
+//! site (the page of each view of each video and of each series, the folder of each video
+//! bundle, the name of the site list), the
 //! hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
 //! of the voices (`catalog`), the tagger files (`taggers`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
@@ -83,15 +83,13 @@ pub fn hosted_file(file: &PinnedFile) -> HostedFile {
 }
 
 /// A video of a site: its id, the path of each of its views below its folder (`""` for the
-/// player, `"article/"`), and whether it has a Markdown file.
+/// player, `"article/"`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteVideo {
     /// The id of the video.
     pub id: String,
     /// The path of each view that is on, below the folder of the video.
     pub views: Vec<String>,
-    /// True when the site writes `<video>/index.md`.
-    pub markdown: bool,
 }
 
 /// What a site is made with besides its videos: the id of the page's build, the ids of the
@@ -122,8 +120,8 @@ pub struct PagePath {
     pub root: String,
 }
 
-/// The paths of a video: the page of each view, in the order of `SiteVideo::views`, the folder
-/// of its bundle, and its Markdown file.
+/// The paths of a video: the page of each view, in the order of `SiteVideo::views`, and the
+/// folder of its bundle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VideoPaths {
     /// The id of the video.
@@ -132,8 +130,6 @@ pub struct VideoPaths {
     pub views: Vec<PagePath>,
     /// The URL of the folder of its bundle from the site root: `<id>/`, the id percent-encoded.
     pub bundle: String,
-    /// Its Markdown file, when it has one.
-    pub markdown: Option<PagePath>,
 }
 
 /// The page of a series.
@@ -177,17 +173,13 @@ pub fn encode_component(text: &str) -> String {
     out
 }
 
-/// The file `name` of the folder `folder` (`folder` as written, ending with `/`) below the folder
-/// of the id `id`.
-fn page(id: &str, folder: &str, name: &str) -> PagePath {
+/// The page (`index.html`) of the folder `folder` (`folder` as written, ending with `/`) below
+/// the folder of the id `id`.
+fn page(id: &str, folder: &str) -> PagePath {
     let depth = 1 + folder.matches('/').count();
     PagePath {
-        href: format!(
-            "{}/{folder}{}",
-            encode_component(id),
-            if name == "index.html" { "" } else { name }
-        ),
-        file: format!("{id}/{folder}{name}"),
+        href: format!("{}/{folder}", encode_component(id)),
+        file: format!("{id}/{folder}index.html"),
         root: "../".repeat(depth),
     }
 }
@@ -206,15 +198,14 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
         series: options
             .series
             .iter()
-            .map(|id| SeriesPaths { id: id.clone(), page: page(id, "", "index.html") })
+            .map(|id| SeriesPaths { id: id.clone(), page: page(id, "") })
             .collect(),
         videos: videos
             .iter()
             .map(|video| VideoPaths {
                 id: video.id.clone(),
-                views: video.views.iter().map(|view| page(&video.id, view, "index.html")).collect(),
+                views: video.views.iter().map(|view| page(&video.id, view)).collect(),
                 bundle: format!("{}/", encode_component(&video.id)),
-                markdown: video.markdown.then(|| page(&video.id, "", "index.md")),
             })
             .collect(),
         hosted: options.hosted.iter().map(|file| hosted_file(&host(file))).collect(),
@@ -245,7 +236,7 @@ mod tests {
     }
 
     fn video(id: &str) -> SiteVideo {
-        SiteVideo { id: id.into(), views: vec!["".into(), "article/".into()], markdown: true }
+        SiteVideo { id: id.into(), views: vec!["".into(), "article/".into()] }
     }
 
     #[test]
@@ -261,10 +252,6 @@ mod tests {
         assert_eq!(views[0].href, "next%20steps%232/");
         assert_eq!(views[0].file, "next steps#2/index.html");
         assert_eq!(views[1].href, "next%20steps%232/article/");
-        assert_eq!(
-            paths.videos[0].markdown.as_ref().map(|md| md.href.as_str()),
-            Some("next%20steps%232/index.md")
-        );
         assert_eq!(paths.series[0].page.href, "a%20b%23c/");
         assert_eq!(paths.series[0].page.file, "a b#c/index.html");
     }

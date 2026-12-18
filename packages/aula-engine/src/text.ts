@@ -9,7 +9,6 @@ import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { ChapterText, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import type {
-  LlmsSection,
   Narration,
   Pace,
   SayPart,
@@ -29,9 +28,9 @@ export function scriptMarkdown(
   return getEngine(capabilities).engine.scriptMarkdown(title, [...texts]);
 }
 
-/** The text of a video as Markdown (`<video>/index.md`): its notice (null for none) in a YAML
- * front matter block, its `#` title, then per chapter its numbered `##` heading and the written
- * words of each paragraph. No pictures, no notes for the author. */
+/** The text of a video as Markdown (the article view makes it in the browser): its notice (null
+ * for none) in a YAML front matter block, its `#` title, then per chapter its numbered `##`
+ * heading and the written words of each paragraph. No pictures, no notes for the author. */
 export function videoMarkdown(
   capabilities: Capabilities<RunStorageCapability>,
   title: string,
@@ -39,16 +38,6 @@ export function videoMarkdown(
   notice: string | null | undefined,
 ): string {
   return getEngine(capabilities).engine.videoMarkdown(title, [...texts], notice == null ? undefined : notice);
-}
-
-/** `llms.txt` of a site with the title `title`: a row per video linking its `index.md`, under the
- * `##` heading of its section (a series of a library), with the notices marked as notices. */
-export function llmsTxt(
-  capabilities: Capabilities<RunStorageCapability>,
-  title: string,
-  sections: readonly LlmsSection[],
-): string {
-  return getEngine(capabilities).engine.llmsTxt(title, [...sections]);
 }
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then

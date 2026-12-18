@@ -227,7 +227,6 @@ export type { TexCapability, TexClient, TexSource } from "./tex.ts";
 export {
   chapterNarration,
   estimateNarration,
-  llmsTxt,
   narrationScript,
   paragraphFrames,
   phonemize,

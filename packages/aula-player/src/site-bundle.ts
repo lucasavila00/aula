@@ -101,11 +101,6 @@ export function siteFiles(
       const { root, title, description, series } = json.right;
       return { _tag: "Right", right: { root, title, description, series } };
     },
-    paths: async () => {
-      const { json } = await now.site();
-      if (json._tag === "Left") throw new Error("the site list has diagnostics: it has no paths");
-      return json.right.paths;
-    },
     catalog: async () => {
       const { json } = await now.site();
       if (json._tag === "Left") throw new Error("the site list has diagnostics: it has no catalog");

@@ -1,4 +1,4 @@
-//! The one Markdown writer of aula: the text of a video (`<video>/index.md`), the list of the
+//! The one Markdown writer of aula: the text of a video (the Markdown of its article view), the list of the
 //! videos of a site (`llms.txt`) and the script of a video for people to read. Every text that
 //! goes in them has one escape rule ([`escape`]), and every document is blocks with one blank
 //! line between them and a line break at its end.
@@ -33,20 +33,6 @@ pub fn escape(text: &str) -> String {
 /// stays one string for a YAML reader.
 fn yaml_quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
-/// `text` as one segment of a URL, as `encodeURIComponent` writes it: each byte of its UTF-8 as
-/// `%XX`, but the letters, the digits and `-_.!~*'()`.
-fn url_segment(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for b in text.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
-            out.push(char::from(b));
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }
 
 /// A Markdown document: its blocks, in order.
@@ -93,8 +79,8 @@ pub fn video(title: &str, chapters: &[ChapterText], notice: Option<&str>) -> Str
 /// A video of `llms.txt`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LlmsVideo {
-    /// The id of the video: the folder of its `index.md`.
-    pub id: String,
+    /// The URL of the article page of the video, from the site root.
+    pub href: String,
     /// The title of the video.
     pub title: String,
     /// The notice of the video (`theme.picture.notice`), when it has one.
@@ -112,7 +98,7 @@ pub struct LlmsSection {
 }
 
 /// `llms.txt` of a site with the title `title`: the title as `#`, then each section, its heading
-/// as `##` and one row per video linking its `index.md`. A notice is marked as a notice, never as
+/// as `##` and one row per video linking its article page. A notice is marked as a notice, never as
 /// the description of its link: when every video has the same notice, it is written once as a
 /// `> Notice: …` blockquote under the title; when the notices differ, each video that has a
 /// notice has `: Notice: …` after its link.
@@ -130,7 +116,7 @@ pub fn llms_txt(title: &str, sections: &[LlmsSection]) -> String {
             doc.push(format!("## {}", escape(heading)));
         }
         let rows = section.videos.iter().map(|video| {
-            let link = format!("- [{}]({}/index.md)", escape(&video.title), url_segment(&video.id));
+            let link = format!("- [{}]({})", escape(&video.title), video.href);
             match (&video.notice, shared) {
                 (Some(notice), None) => format!("{link}: Notice: {}", escape(notice)),
                 _ => link,
@@ -191,7 +177,11 @@ mod tests {
     }
 
     fn video_of(id: &str, title: &str, notice: Option<&str>) -> LlmsVideo {
-        LlmsVideo { id: id.into(), title: title.into(), notice: notice.map(str::to_string) }
+        LlmsVideo {
+            href: format!("{id}/article/"),
+            title: title.into(),
+            notice: notice.map(str::to_string),
+        }
     }
 
     /// The sections of a site of one series with the videos `videos`.
@@ -242,7 +232,7 @@ mod tests {
         ];
         assert_eq!(
             llms_txt("My Course", &course(videos)),
-            "# My Course\n\n> Notice: Confidential — do not share\n\n- [Start Here](start-here/index.md)\n- [Next](next/index.md)\n"
+            "# My Course\n\n> Notice: Confidential — do not share\n\n- [Start Here](start-here/article/)\n- [Next](next/article/)\n"
         );
     }
 
@@ -255,7 +245,7 @@ mod tests {
         ];
         assert_eq!(
             llms_txt("My Course", &course(videos)),
-            "# My Course\n\n- [Start Here](start-here/index.md): Notice: Confidential — do not share\n- [Next](next/index.md)\n- [Third](third/index.md): Notice: Draft \\*1\\*\n"
+            "# My Course\n\n- [Start Here](start-here/article/): Notice: Confidential — do not share\n- [Next](next/article/)\n- [Third](third/article/): Notice: Draft \\*1\\*\n"
         );
     }
 

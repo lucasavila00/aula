@@ -83,14 +83,6 @@ function capabilities(lines: string[], errLines?: string[] | null | undefined): 
 /** The videos of a site list, in the order of its series. */
 const videosOf = (bundle: SiteList): Video[] => bundle.series.flatMap((series) => series.videos);
 
-/** The href of the alternate link of the page `page` in `folder`: the Markdown of its video. */
-async function alternateOf(folder: string, page: string): Promise<string> {
-  const html = await fs.readFile(path.join(folder, page), "utf8");
-  const href = /<link rel="alternate" type="text\/markdown" href="([^"]+)"/.exec(html)?.[1];
-  if (href == null) throw new Error(`the page ${page} has no alternate link`);
-  return href;
-}
-
 /** The data of the page `html`: the JSON of its element `PAGE_DATA_ID`. */
 function pageDataOf(html: string): unknown {
   const element = new RegExp(`<script id="${PAGE_DATA_ID}"[^>]*>([^<]*)</script>`).exec(html);
@@ -425,7 +417,7 @@ test(
     expect(page.querySelector("base")?.getAttribute("href")).toBe("../../");
     const script = /<script type="module"[^>]*src="([^"]+)"/;
     expect(html.match(script)?.[1]).toBe((await fs.readFile(path.join(out, "index.html"), "utf8")).match(script)?.[1]);
-    // No article.json for any video (#1283): its text is in the loaded video and in `index.md`.
+    // No article.json for any video (#1283): its text is in the loaded video.
     expect(existsSync(path.join(out, "start-here/article.json"))).toBe(false);
     expect(existsSync(path.join(out, "next-steps/article"))).toBe(false);
     expect(existsSync(path.join(out, "next-steps/article.json"))).toBe(false);
@@ -438,44 +430,23 @@ test(
   },
 );
 
-// The Markdown of a video (#1263): `<video>/index.md` beside its article, `llms.txt` at the root
-// listing the videos that have one, and the alternate link in the head of each page of such a
-// video. The video whose theme turns its article off (next-steps) has none of them.
+// The Markdown of a video (#1941): the article view makes it in the browser, so the site has no
+// file of it and no page links one. `llms.txt` at the root links the article page of each video
+// that has one; the video whose theme turns its article off (next-steps) has no row.
 test(
-  "each video of fixtures/series with its article has its index.md, the alternate link and a row in llms.txt; the one without has none",
+  "a site has no Markdown file and no alternate link, and llms.txt links the article of each video that has one",
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
     const { out } = await builtSeries();
-    expect(await fs.readFile(path.join(out, "start-here/index.md"), "utf8")).toBe(
-      "# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n",
-    );
-    expect(existsSync(path.join(out, "next-steps/index.md"))).toBe(false);
+    const files = await fs.readdir(out, { recursive: true });
+    expect(files.filter((file) => file.endsWith(".md"))).toEqual([]);
     expect(await fs.readFile(path.join(out, "llms.txt"), "utf8")).toBe(
-      "# Series\n\n- [Start Here](start-here/index.md)\n",
+      "# Series\n\n- [Start Here](start-here/article/)\n",
     );
-    // The alternate link of each page, resolved against the URL of that page, is the Markdown
-    // file of its video, which the site wrote.
-    for (const [page, at] of [
-      ["start-here/index.html", "https://host.example/start-here/"],
-      ["start-here/article/index.html", "https://host.example/start-here/article/"],
-    ] as const) {
-      const resolved = new URL(await alternateOf(out, page), at);
-      expect(resolved.pathname).toBe("/start-here/index.md");
-      expect(existsSync(path.join(out, ...resolved.pathname.split("/").filter((part) => part !== "")))).toBe(true);
+    for (const page of ["start-here/index.html", "start-here/article/index.html", "next-steps/index.html"]) {
+      expect(await fs.readFile(path.join(out, page), "utf8")).not.toContain('rel="alternate"');
     }
-    // With a base path, the alternate link is absolute from it, on the player and the article.
-    await using baseFolder = await temp();
-    await site(capabilities([]), { ...site0, out: baseFolder.path, base: "/videos/" });
-    for (const page of ["start-here/index.html", "start-here/article/index.html"]) {
-      const resolved = new URL(
-        await alternateOf(baseFolder.path, page),
-        `https://host.example/videos/${page.replace(/index\.html$/, "")}`,
-      );
-      expect(resolved.pathname).toBe("/videos/start-here/index.md");
-    }
-    expect(existsSync(path.join(baseFolder.path, "start-here/index.md"))).toBe(true);
-    expect(await fs.readFile(path.join(out, "next-steps/index.html"), "utf8")).not.toContain('rel="alternate"');
   },
 );
 
@@ -734,7 +705,7 @@ test("llms.txt of a library lists the videos under the title of each series", { 
   const out = outFolder.path;
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
   expect(await fs.readFile(path.join(out, "llms.txt"), "utf8")).toBe(
-    "# Library\n\n## First series\n\n- [A](a/index.md)\n- [B](b/index.md)\n\n## Second series\n\n- [C](c/index.md)\n",
+    "# Library\n\n## First series\n\n- [A](a/article/)\n- [B](b/article/)\n\n## Second series\n\n- [C](c/article/)\n",
   );
   expect(existsSync(path.join(out, "first/index.html"))).toBe(true);
   expect(existsSync(path.join(out, "second/index.html"))).toBe(true);
@@ -1154,9 +1125,7 @@ test("the title and the base path go into the page, escaped", { timeout: 60_000 
   expect(index).toContain("<title>A &amp; &quot;B&quot; &lt;c&gt;</title>\n");
   const player = await fs.readFile(path.join(out, "intro", "index.html"), "utf8");
   expect(player).toContain('<html data-aula-video lang="en">');
-  expect(player).toContain(
-    '<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <link rel="alternate" type="text/markdown" href="/a/intro/index.md" />',
-  );
+  expect(player).toContain('<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n  </head>');
 });
 
 test("a site with music beds has no stems: the page loads them from their host", async () => {
@@ -1376,7 +1345,7 @@ test("each file of the built page, and each kind of media file, has a content ty
   expect(files.length).toBeGreaterThan(0);
   // One video, whose code imports a file of each kind.
   const video = {
-    video: { id: "a", views: [""], markdown: false },
+    video: { id: "a", views: [""] },
     title: "A",
     labels: ["Video"],
     language: "en" as const,
@@ -1399,7 +1368,7 @@ test("each file of the built page, and each kind of media file, has a content ty
         {
           id: "a",
           title: "A",
-          videos: [{ id: "a", title: "A", chapters: 0, views: ["video"], markdown: false }],
+          videos: [{ id: "a", title: "A", chapters: 0, views: ["video"] }],
         },
       ],
     },

@@ -17,7 +17,6 @@ import type {
   NarrationCatalog,
   PinnedFile,
   RunStorageCapability,
-  SitePaths,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { SiteBundles } from "aula-project";
@@ -43,9 +42,6 @@ export interface FilesLike {
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
   listing(): Promise<Either<Diagnostic[], Listing>>;
-  /** The paths of the site (`SiteList.paths` of aula-site): the page builds none. It rejects
-   * when the bundle has diagnostics. */
-  paths(): Promise<SitePaths>;
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
    * paths. A file that the site does not list rejects with an error that names it. */
   hostedUrl(file: Pick<PinnedFile, "name" | "sha256">): Promise<string>;

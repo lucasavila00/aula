@@ -10,7 +10,6 @@
 
 import type { Readable } from "@tanstack/store";
 
-import type { SitePaths } from "aula-engine";
 import type { Listing, TimelineChapter, UiStrings } from "aula-site";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
@@ -33,9 +32,6 @@ export interface SideState {
   site: string;
   /** What the site lists: null while it loads. */
   listing: Listing | null | undefined;
-  /** The paths of the site (`SiteList.paths`): the Markdown link of a video is there. Null
-   * while the site list loads, and on a page with no site list. */
-  paths: SitePaths | null | undefined;
   /** The chosen video: the player plays it, and the title block names it. */
   chosen: string | null | undefined;
   /** The error that shows under the title block, with the text of each diagnostic (the build
@@ -50,6 +46,9 @@ export interface SideState {
    * card first, with none), as the build gives them (`BuildState.paragraphs`): the article shows
    * them (#1283). Empty before the build loads the video. */
   paragraphs: readonly string[][];
+  /** The text of the chosen video as Markdown (`BuildState.markdown`): the article shows it at
+   * `#markdown`. Empty before the build loads the video. */
+  markdown: string;
   /** The text of the notice of the chosen video (the notice of the voice and of the theme, as the build gives it):
    * the title block shows it under the title, and the article at its top. Null: none. */
   notice: string | null | undefined;
@@ -63,13 +62,13 @@ export interface SideState {
 export const SIDE_START: SideState = {
   site: "",
   listing: null,
-  paths: null,
   chosen: null,
   error: null,
   chapters: [],
   duration: 0,
   transcript: [],
   paragraphs: [],
+  markdown: "",
   notice: null,
   current: { chapter: -1, block: -1, word: -1 },
   busy: null,

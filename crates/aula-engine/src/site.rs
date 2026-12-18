@@ -59,7 +59,7 @@ fn page(page: aula_site::PagePath) -> PagePath {
 }
 
 fn video(video: SiteVideo) -> aula_site::SiteVideo {
-    aula_site::SiteVideo { id: video.id, views: video.views, markdown: video.markdown }
+    aula_site::SiteVideo { id: video.id, views: video.views }
 }
 
 fn paths(paths: aula_site::SitePaths) -> Paths {
@@ -77,7 +77,6 @@ fn paths(paths: aula_site::SitePaths) -> Paths {
                 id: video.id,
                 views: video.views.into_iter().map(page).collect(),
                 bundle: video.bundle,
-                markdown: video.markdown.map(page),
             })
             .collect(),
         hosted: paths.hosted.into_iter().map(hosted).collect(),
@@ -176,7 +175,6 @@ fn listed_video(video: WitSiteListedVideo) -> aula_site::SiteListedVideo {
         chapters: video.chapters,
         views: video.views.into_iter().map(view_name).collect(),
         notice: video.notice,
-        markdown: video.markdown,
     }
 }
 
@@ -284,7 +282,6 @@ fn content(content: aula_site::SiteContent) -> SiteContent {
                 BundleFile::Code(CodeFile { path: code.path, links: code.links })
             }
             aula_site::BundleFile::SourceMap(path) => BundleFile::SourceMap(path),
-            aula_site::BundleFile::Markdown(id) => BundleFile::Markdown(id),
             aula_site::BundleFile::Manifest(manifest) => {
                 BundleFile::Manifest(ManifestFile { head: manifest.head, files: manifest.files })
             }

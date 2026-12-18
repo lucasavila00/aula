@@ -5,9 +5,9 @@
 The files of a site of `aula site` and `aula web`: every file of a site, its media type and
 where its bytes come from, the HTML of each page (its title, its head, its language and its
 splash), the site list (`site-<build>.json`) and `llms.txt` as text, the bundle of each video
-(`<video>/`: its manifest `aula-bundle.json`, its code, its media files and its Markdown
-file), the paths of the site (the page of each view of each video and of each series, the
-folder of each video bundle, the Markdown file of a video, the name of the site list), the
+(`<video>/`: its manifest `aula-bundle.json`, its code and its media files), the paths of the
+site (the page of each view of each video and of each series, the folder of each video
+bundle, the name of the site list), the
 hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
 of the voices (`catalog`), the tagger files (`taggers`) and the music stem library (`stems`):
 a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
