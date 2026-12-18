@@ -68,9 +68,9 @@ interface DrawnSlides {
   texts: (Uint8Array<ArrayBuffer> | null | undefined)[];
 }
 
-/** The bag of the build's worker (build-task.ts makes it): the engine's files, the clock, the
- * values of the run, MathJax, the page's narrator, the page's files, the modules of the bundle and
- * the stages of a load. */
+/** The bag of the build's worker (the entry of the pool worker makes it): the engine's files, the
+ * clock, the values of the run, MathJax, the page's narrator, the page's files, the modules of the
+ * bundle and the stages of a load. */
 export type BuildWorkerIo =
   | AssetsCapability
   | ClockCapability
