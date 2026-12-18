@@ -7,9 +7,9 @@ use aula_voice_g2p::tagger::{TagInput, Tagger, TaggerScratch};
 #[ignore = "needs a reference file from spaCy"]
 fn tags_match_spacy() {
     let path = std::env::var("AULA_G2P_TAGS").expect("AULA_G2P_TAGS");
-    let tagger = Tagger::new(
+    let tagger = Tagger::from_static_symbols(
         include_bytes!("../data/tagger.bin"),
-        include_str!("../data/symbols.txt"),
+        include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
         include_str!("../data/labels_en.txt"),
     )
     .unwrap();

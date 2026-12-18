@@ -6,11 +6,10 @@
 //! The ratings of misaki are left out: they never change the phonemes.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 use fancy_regex::Regex;
-use serde_json::Value;
 
 use crate::numbers;
 use crate::pyunicode as py;
@@ -143,16 +142,8 @@ fn stress_weight(ps: &str) -> usize {
     ps.chars().map(|c| if DIPHTHONGS.contains(c) { 2 } else { 1 }).sum()
 }
 
-/// A dictionary entry: phonemes, or phonemes by tag (`DEFAULT` and others; a tag may have none).
-#[derive(Debug, Clone)]
-enum Entry {
-    Plain(String),
-    Tagged(HashMap<String, Option<String>>),
-}
-
 enum EntryRef<'a> {
     Plain(&'a str),
-    Tagged(&'a HashMap<String, Option<String>>),
     BinTagged(&'a [u8]),
 }
 
@@ -160,7 +151,6 @@ impl EntryRef<'_> {
     fn tag(&self, key: &str) -> Option<Option<&str>> {
         match self {
             EntryRef::Plain(_) => None,
-            EntryRef::Tagged(map) => map.get(key).map(|v| v.as_deref()),
             EntryRef::BinTagged(rec) => bin_tagged_get(rec, key),
         }
     }
@@ -304,23 +294,7 @@ impl<'a> FrontDict<'a> {
         }
         None
     }
-}
 
-enum Dictionary {
-    Owned(HashMap<String, Entry>),
-    Static(FrontDict<'static>),
-}
-
-impl Dictionary {
-    fn get(&self, key: &str) -> Option<EntryRef<'_>> {
-        match self {
-            Dictionary::Owned(map) => map.get(key).map(|e| match e {
-                Entry::Plain(s) => EntryRef::Plain(s),
-                Entry::Tagged(m) => EntryRef::Tagged(m),
-            }),
-            Dictionary::Static(front) => front.get(key),
-        }
-    }
     fn contains_key(&self, key: &str) -> bool {
         self.get(key).is_some()
     }
@@ -439,53 +413,8 @@ fn merge_tokens(tokens: &[Tok], unk: Option<&str>) -> Res<Tok> {
 
 /// misaki's `Lexicon` (British).
 pub struct Lexicon {
-    golds: Dictionary,
-    silvers: Dictionary,
-}
-
-fn parse_dictionary(json: &str) -> Result<HashMap<String, Entry>, String> {
-    let value: Value = serde_json::from_str(json).map_err(|e| format!("dictionary: {e}"))?;
-    let object = value.as_object().ok_or("dictionary: not an object")?;
-    let mut d = HashMap::with_capacity(object.len());
-    for (key, value) in object {
-        let entry = match value {
-            Value::String(s) => Entry::Plain(s.clone()),
-            Value::Object(tags) => {
-                let mut map = HashMap::new();
-                for (tag, ps) in tags {
-                    map.insert(tag.clone(), ps.as_str().map(str::to_string));
-                }
-                if !map.contains_key("DEFAULT") {
-                    return Err(format!("dictionary: `{key}` has no DEFAULT"));
-                }
-                Entry::Tagged(map)
-            }
-            _ => return Err(format!("dictionary: `{key}` is not text or an object")),
-        };
-        d.insert(key.clone(), entry);
-    }
-    Ok(grow_dictionary(d))
-}
-
-/// `Lexicon.grow_dictionary`: each lower case word also in capitals, and the other way round.
-fn grow_dictionary(d: HashMap<String, Entry>) -> HashMap<String, Entry> {
-    let mut grown = HashMap::with_capacity(d.len() * 2);
-    for (k, v) in &d {
-        if char_len(k) < 2 {
-            continue;
-        }
-        let lower = py::lower(k);
-        if *k == lower {
-            let cap = py::capitalize(k);
-            if *k != cap {
-                grown.insert(cap, v.clone());
-            }
-        } else if *k == py::capitalize(&lower) {
-            grown.insert(lower, v.clone());
-        }
-    }
-    grown.extend(d);
-    grown
+    golds: FrontDict<'static>,
+    silvers: FrontDict<'static>,
 }
 
 fn parent_tag(tag: Option<&str>) -> Option<String> {
@@ -509,19 +438,11 @@ fn parent_tag(tag: Option<&str>) -> Option<String> {
 type Found = Option<String>;
 
 impl Lexicon {
-    /// The lexicon from misaki's `gb_gold.json` and `gb_silver.json`.
-    pub fn new(gold: &str, silver: &str) -> Result<Lexicon, String> {
-        Ok(Lexicon {
-            golds: Dictionary::Owned(parse_dictionary(gold)?),
-            silvers: Dictionary::Owned(parse_dictionary(silver)?),
-        })
-    }
-
     /// The lexicon from prebuilt front-coded binary tables.
     pub fn from_bin(gold: &'static [u8], silver: &'static [u8]) -> Result<Lexicon, String> {
         Ok(Lexicon {
-            golds: Dictionary::Static(FrontDict::from_bytes(gold)?),
-            silvers: Dictionary::Static(FrontDict::from_bytes(silver)?),
+            golds: FrontDict::from_bytes(gold)?,
+            silvers: FrontDict::from_bytes(silver)?,
         })
     }
 
@@ -538,7 +459,7 @@ impl Lexicon {
             let mut buf = [0u8; 4];
             match self.golds.get(&py::upper(c.encode_utf8(&mut buf))) {
                 Some(EntryRef::Plain(s)) => ps.push_str(s),
-                Some(EntryRef::Tagged(_) | EntryRef::BinTagged(_)) => {
+                Some(EntryRef::BinTagged(_)) => {
                     return err("get_NNP: join of a dict");
                 }
                 None => return Ok(None),
@@ -625,9 +546,7 @@ impl Lexicon {
         if word == "used" || word == "Used" || word == "USED" {
             let key =
                 if (tag == "VBD" || tag == "JJ") && ctx.future_to { "VBD" } else { "DEFAULT" };
-            if let Some(entry @ (EntryRef::Tagged(_) | EntryRef::BinTagged(_))) =
-                self.golds.get("used")
-            {
+            if let Some(entry @ EntryRef::BinTagged(_)) = self.golds.get("used") {
                 return Ok(Some(entry.tag(key).flatten().map(str::to_string)));
             }
         }
@@ -676,7 +595,7 @@ impl Lexicon {
         let ps: Found = match entry {
             None => None,
             Some(EntryRef::Plain(s)) => Some(s.to_string()),
-            Some(ref tagged @ (EntryRef::Tagged(_) | EntryRef::BinTagged(_))) => {
+            Some(ref tagged @ EntryRef::BinTagged(_)) => {
                 let key: Option<String> =
                     if ctx.is_some_and(|c| c.future_vowel.is_none()) && tagged.has_tag("None") {
                         Some("None".into())

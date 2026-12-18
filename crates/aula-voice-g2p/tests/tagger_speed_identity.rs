@@ -27,9 +27,9 @@ fn gold_words(limit: usize) -> Vec<&'static str> {
 
 #[test]
 fn tags_and_phonemes_on_large_word_list() {
-    let tagger = Tagger::new(
+    let tagger = Tagger::from_static_symbols(
         include_bytes!("../data/tagger.bin"),
-        include_str!("../data/symbols.txt"),
+        include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
         include_str!("../data/labels_en.txt"),
     )
     .unwrap();
@@ -112,8 +112,13 @@ fn a_text_over_the_token_limit_is_an_error() {
 
 /// The 200 sentences of the parity file of a tagger (`data/tagger_<code>.jsonl`) in one batch
 /// get the tags of one `tag` call each.
-fn batch_matches_one_each(weights: &[u8], labels: &'static str, parity: &str) {
-    let tagger = Tagger::new(weights, include_str!("../data/symbols.txt"), labels).unwrap();
+fn batch_matches_one_each(weights: &'static [u8], labels: &'static str, parity: &str) {
+    let tagger = Tagger::from_static_symbols(
+        weights,
+        include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
+        labels,
+    )
+    .unwrap();
     let rows: Vec<Vec<(String, String, bool, String)>> = parity
         .lines()
         .map(|line| {
