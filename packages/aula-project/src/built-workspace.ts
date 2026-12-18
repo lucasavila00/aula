@@ -9,10 +9,10 @@ import {
   type Diagnostic,
   type Either,
   fault,
+  getEngineMemoized,
   Lazy,
   type MediaSource,
   planned,
-  runEngine,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
@@ -70,8 +70,10 @@ export function fileReader(files: Pick<WorkspaceFiles, "bytes">): {
 /** The engine and MathJax: what a read of the words of a chapter waits for. The G2P data and the
  * taggers load on the first text of their language. MathJax loads after the engine: it does not
  * take the bandwidth of the engine's wasm. */
-export async function wordsReady(capabilities: Capabilities<TexCapability>): Promise<void> {
-  runEngine();
+export async function wordsReady(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
+): Promise<void> {
+  await getEngineMemoized(capabilities);
   if ("async" in capabilities.tex) await capabilities.tex.async();
 }
 
@@ -83,6 +85,7 @@ export async function listedWorkspace(
   >,
   lazies: ReturnType<typeof Lazy.scope>,
 ): Promise<Either<Diagnostic[], ListedWorkspace>> {
+  const engine = await getEngineMemoized(capabilities);
   const files = capabilities.workspace.open();
   const { media, read } = fileReader(files);
   // The run is open and the engine loaded: its texts are ready for any Left of the bundle.
@@ -98,12 +101,12 @@ export async function listedWorkspace(
     return prebuilt;
   }
   const includeDrafts = prebuilt.right.includeDrafts === true;
-  const host = workspaceHost(await plainFrames(), media);
+  const host = workspaceHost(await plainFrames(capabilities), media);
   const loaded = await loadBuiltVideos(capabilities, prebuilt.right, host, capabilities.modules);
   capabilities.stage("project");
   if (loaded._tag === "Left") return loaded;
-  const listed = planned(() =>
-    runEngine().engine.runVideos(
+  const listed = planned(capabilities, () =>
+    engine.engine.runVideos(
       {
         command: "site",
         entry: prebuilt.right.entry,
@@ -121,7 +124,7 @@ export async function listedWorkspace(
   // missing. A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
   // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
   const withReads = async (video: LazyVideo): Promise<Either<Diagnostic[], LocalVideo>> => {
-    const loadedProject = await loadProject(video, host);
+    const loadedProject = await loadProject(capabilities, video, host);
     if (loadedProject._tag === "Left") return loadedProject;
     const one = loadedProject.right;
     const walked = new Set<number>();

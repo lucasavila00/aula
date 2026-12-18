@@ -80,14 +80,14 @@ test(
     for (const folder of found) {
       const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(folder), path.basename(folder));
       const project = loaded.video;
-      const script = narrationScript(project, texts(project, loaded.host));
+      const script = narrationScript(tested, project, texts(project, loaded.host));
       for (const cue of script.flat()) {
         if (cue.kind !== "paragraph") continue;
         const timing = await narrator.time(cue.words, cue);
         measured += timing.samples / timing.sampleRate;
         pauses += (cue.sentences.length - 1) * cue.sentencePause;
         margins += MARGINS;
-        const estimate = estimateNarration([cue], "en");
+        const estimate = estimateNarration(tested, [cue], "en");
         const [one] = estimate.cues;
         if (!one) throw new Error(`no estimate of ${JSON.stringify(cue.text)}`);
         estimated += (one.endFrame - one.startFrame) / estimate.sampleRate;

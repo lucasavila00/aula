@@ -22,12 +22,15 @@ import { narrationScript, stackFrames } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 /** The line of the call to `here`, in this file. */
-const here = (): number => stackFrames(new Error("here"))[1]?.line ?? 0;
+const here = (): number => stackFrames(tested, new Error("here"))[1]?.line ?? 0;
 
 /** Diagnostics name this file by its base name. */
 const host = {
-  frames: (made: Error) => stackFrames(made),
+  frames: (made: Error) => stackFrames(tested, made),
   name: (file: string) => path.basename(file),
   exists: () => true,
 };
@@ -64,7 +67,7 @@ test("each cue has the text of each word for a text voice, and the first word of
   const read = readChapter(p, 1, { host });
   expect(read.diagnostics).toEqual([]);
   if (read.value == null) throw new Error("the chapter did not read");
-  const cue = narrationScript(p, [read.value])[1]?.[1];
+  const cue = narrationScript(tested, p, [read.value])[1]?.[1];
   expect(cue?.plain).toEqual([
     "It",
     "takes",
@@ -82,7 +85,7 @@ test("each cue has the text of each word for a text voice, and the first word of
   ]);
   expect([...(cue?.sentences ?? [])]).toEqual([0, 4]);
   // The title and the heading get a period, as their spoken words do.
-  expect(narrationScript(p, [read.value])[1]?.[0]?.plain).toEqual(["Units."]);
+  expect(narrationScript(tested, p, [read.value])[1]?.[0]?.plain).toEqual(["Units."]);
 });
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", async () => {

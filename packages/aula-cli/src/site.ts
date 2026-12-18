@@ -33,10 +33,10 @@ import {
   type Either,
   fault,
   type Diagnostic,
+  getEngineMemoized,
   type PageVideo,
   planned,
   Problems,
-  runEngine,
   type SiteContent,
   type SiteFile as EngineSiteFile,
   type SiteFilesOptions,
@@ -138,10 +138,10 @@ function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
 }
 
 /** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of the engine). */
-function markdownOf(project: LocalVideo): string {
+function markdownOf(capabilities: Capabilities<RunStorageCapability>, project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
-  return videoMarkdown(project.title, texts.right, project.notice);
+  return videoMarkdown(capabilities, project.title, texts.right, project.notice);
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -183,11 +183,12 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
  * the hosted files in the site (`hosts: "site"`), their copies. With diagnostics, the site has
  * only the page and the bundle, which carries them. */
 export async function siteFiles(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | HostedFilesCapability | RunStorageCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteBuildOptions,
 ): Promise<Site> {
+  const engine = await getEngineMemoized(capabilities);
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
   const common = {
@@ -195,7 +196,7 @@ export async function siteFiles(
     localAssets: options.hosts === "site",
   };
   const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, keyof typeof common>) =>
-    planned(() => runEngine().site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
+    planned(capabilities, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
   if (resolved._tag === "Left") {
     // A site with diagnostics has no root language: its page is in English.
     const language = "en";
@@ -286,7 +287,7 @@ export async function siteFiles(
       if (file.tag === "source-map") return codeOf(file.val).map;
       if (file.tag === "markdown") {
         const one = project.get(file.val) ?? fault(`no video ${file.val}`);
-        return markdownOf(one);
+        return markdownOf(capabilities, one);
       }
       return fault("no file of the bundle");
     },
@@ -351,7 +352,8 @@ export async function site(
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
   }
-  planned(() => runEngine().site.siteOut(folder, out));
+  const engine = await getEngineMemoized(capabilities);
+  planned(capabilities, () => engine.site.siteOut(folder, out));
   const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { projects } = resolved.right;
@@ -373,7 +375,7 @@ export async function site(
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The files of the earlier run, then each parent of theirs that is empty, deepest first.
-  const removal = planned(() => runEngine().site.earlierFiles(out));
+  const removal = planned(capabilities, () => engine.site.earlierFiles(out));
   const inOut = (file: string): string => path.join(out, ...file.split("/"));
   for (const file of removal.files) await capabilities.fs.rm(inOut(file), { force: true });
   for (const parent of removal.folders) {
@@ -389,6 +391,6 @@ export async function site(
     await capabilities.fs.writeFile(to, data);
     bytes += data.length;
   }
-  capabilities.log.out(runEngine().site.siteLine(out, projects.length, copied, BigInt(bytes)));
+  capabilities.log.out(engine.site.siteLine(out, projects.length, copied, BigInt(bytes)));
   return true;
 }

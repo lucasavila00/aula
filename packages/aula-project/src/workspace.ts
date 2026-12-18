@@ -14,9 +14,10 @@ import {
   definedAt,
   diagnosticOf,
   type Host,
+  getEngine,
+  getEngineMemoized,
   importUserModule,
   propertyOf,
-  runEngine,
   runUserCode,
   error,
   type ChapterText,
@@ -256,10 +257,10 @@ function themePartOf(
 }
 
 /** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
- * engine (`runEngine()`), then the videos of its entry file (`entryVideos`) and the text data
- * of their language (`textEngine`). `engineLoaded` is called once the engine is ready. With
- * `rules`, the theme `ruleSet` of each video stays (`aula check`); without it, the site and the
- * page check nothing. */
+ * engine (`getEngineMemoized(capabilities)`), then the videos of its entry file (`entryVideos`)
+ * and the text data of their language (`textEngine`). `engineLoaded` is called once the engine is
+ * ready. With `rules`, the theme `ruleSet` of each video stays (`aula check`); without it, the
+ * site and the page check nothing. */
 export async function loadBuiltVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
@@ -268,9 +269,9 @@ export async function loadBuiltVideos(
   rules?: boolean | null | undefined,
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
-  runEngine();
+  await getEngineMemoized(capabilities);
   engineLoaded?.();
-  const loaded = await entryVideos(bundled, host, load);
+  const loaded = await entryVideos(capabilities, bundled, host, load);
   if (loaded._tag === "Left") return loaded;
   const videos =
     rules === true
@@ -285,12 +286,15 @@ export async function loadBuiltVideos(
  * and warnings-are-errors mode. It loads no chapter. It imports the file outside an aula run, and
  * resolves the videos in an aula run (`videoRun`). */
 export async function entryVideos(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
+  await getEngineMemoized(capabilities);
   const loaded = await importUserModule(() => load(bundled.entry));
-  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, ROOT_ENTRY, host)] };
+  if (loaded._tag === "Left")
+    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, ROOT_ENTRY, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
   const declared = declaredModulesOf(loaded.right.exports);
   const at = host.name(declared.entryPath) ?? declared.entryPath;
@@ -317,7 +321,7 @@ export async function entryVideos(
   const { language, warningsAreErrors } = declared;
   const inputs = { rootTheme: part.right, language, warningsAreErrors };
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
-  if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, at, host)] };
+  if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(capabilities, listed.left, at, host)] };
   const tree = listed.right;
   return {
     _tag: "Right",
@@ -349,7 +353,8 @@ export async function loadVideos(
   const root = await files.name();
   const text = await files.read("aula.json");
   if (text == null) return { _tag: "Left", left: [noAulaJson(root)] };
-  const parsed = engineCall(() => runEngine().site.aulaJson("aula.json", text));
+  const engine = await getEngineMemoized(capabilities);
+  const parsed = engineCall(capabilities, () => engine.site.aulaJson("aula.json", text));
   if (parsed._tag === "Left") return { _tag: "Left", left: [parsed.left] };
   const { entry, theme, themeIsPackage, language, warningsAreErrors } = parsed.right;
   const declared: DeclaredModules = {
@@ -432,24 +437,34 @@ export const playerTheme = (
 /** `video` with its chapters (`resolveChapters`); a Left has the error of an import or of a chapter
  * module. */
 export async function loadedVideo(
+  capabilities: Capabilities<RunStorageCapability>,
   video: Engine.LazyVideo,
   host: Host,
 ): Promise<Either<Diagnostic[], Engine.ResolvedVideo>> {
   const loaded = await importUserModule(() => Engine.resolveChapters(video));
   if (loaded._tag === "Left")
-    return { _tag: "Left", left: [diagnosticOf(loaded.left, placeOf(video, host).file, host)] };
+    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, placeOf(video, host).file, host)] };
   return loaded;
 }
 
 /** `video` with its chapters, run on the engine, on `host` (`localProject`); a Left has the error
  * of an import or of a chapter module. */
-export async function loadProject(video: Engine.LazyVideo, host: Host): Promise<Either<Diagnostic[], LocalVideo>> {
-  const loaded = await loadedVideo(video, host);
-  return loaded._tag === "Left" ? loaded : { _tag: "Right", right: localProject(loaded.right, host) };
+export async function loadProject(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  video: Engine.LazyVideo,
+  host: Host,
+): Promise<Either<Diagnostic[], LocalVideo>> {
+  await getEngineMemoized(capabilities);
+  const loaded = await loadedVideo(capabilities, video, host);
+  return loaded._tag === "Left" ? loaded : { _tag: "Right", right: localProject(capabilities, loaded.right, host) };
 }
 
 /** One resolved video, run on the engine, on `host`. */
-export function localProject(definition: Engine.ResolvedVideo, host: Host): LocalVideo {
+export function localProject(
+  capabilities: Capabilities<RunStorageCapability>,
+  definition: Engine.ResolvedVideo,
+  host: Host,
+): LocalVideo {
   const count = definition.chapters.length + 1;
   /** The run of each chapter that the engine reads, or the diagnostics of every chapter that it
    * cannot read. */
@@ -507,6 +522,7 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
       const { theme } = definition;
       const narration = pauses == null ? theme.narration : { ...theme.narration, ...pauses };
       const script = narrationScript(
+        capabilities,
         { titleParts: definition.titleParts, theme: { narration }, language: definition.language },
         chapters,
       );
@@ -520,9 +536,11 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
         if (slideLayout?.lines.has(text) !== true) {
           const read = reads();
           const paragraphs =
-            read._tag === "Right" ? read.right.flatMap((run) => runEngine().engine.paragraphTexts(run.value)) : [];
+            read._tag === "Right"
+              ? read.right.flatMap((run) => getEngine(capabilities).engine.paragraphTexts(run.value))
+              : [];
           if (!paragraphs.includes(text)) paragraphs.push(text);
-          const laid = runEngine().engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
+          const laid = getEngine(capabilities).engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
           slideLayout = { size: laid.size, lines: new Map(paragraphs.map((p, i) => [p, laid.lines[i] ?? []])) };
         }
         return slideTextScene(slideLayout.lines.get(text) ?? [], definition.theme, slideLayout.size);
@@ -536,7 +554,7 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
       new Map(
         [...definition.unloaded].map((index) => [index, Engine.readChapter(definition, index, { host }).diagnostics]),
       ),
-    thumbnailModule: () => thumbnailModule(definition, host),
+    thumbnailModule: () => thumbnailModule(capabilities, definition, host),
     thumbnail: (module) => thumbnailScene(definition, module, host),
     render: (index, narration, voice) => {
       const run = Engine.renderChapter(definition, index, { host, narration, voice });

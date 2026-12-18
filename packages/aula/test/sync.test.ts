@@ -31,6 +31,9 @@ import { KIND, LAYER, SLOT } from "./scene.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const theme: m.ThemePart = {
   picture: {
     background: "#000000",
@@ -52,7 +55,7 @@ function narrate(cues: readonly ScriptCue[]) {
     samples: cue.words.length * 300,
     words: Uint32Array.from(cue.words, (_, i) => i * 300),
   }));
-  return chapterNarration(cues, spoken, 1000);
+  return chapterNarration(tested, cues, spoken, 1000);
 }
 
 /** A one-chapter project with these timeline, drawn on a fake narration, and the clock of each of
@@ -72,7 +75,7 @@ async function draw(timeline: () => TimelineItem[]) {
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
+  const narration = narrate(narrationScript(tested, project, [read.value])[1] ?? []);
   return { project, narration, run: renderChapter(project, 1, { voice: "aula/aula", narration }), moves };
 }
 
@@ -84,7 +87,7 @@ const animated = (kind: number) => kind === KIND.TRANSFORM || kind === KIND.MORP
  * second part, where the segment after it starts. */
 function partEnds(scene: Uint8Array): number[] {
   // The circle: of the layers that an animation draws, the one that shows last.
-  const circle = readScene(scene)
+  const circle = readScene(tested, scene)
     .layers.filter((l) => l.segments.some((s) => animated(s.kind)))
     .reduce<SceneLayer | undefined | null>((last, l) => (last == null || l.start > last.start ? l : last), undefined);
   if (circle == null) throw new Error("no layer grows");
@@ -605,7 +608,7 @@ test("a real-clock updater that becomes a group of the same shape moves its dot 
   expect(run.diagnostics).toEqual([]);
   // `become` keeps the dot of the holder (#901 step 5): one layer (not one for each frame), whose
   // place moves through the move and the hold (not frozen for the move).
-  const { layers } = readScene(run.value?.scene ?? new Uint8Array());
+  const { layers } = readScene(tested, run.value?.scene ?? new Uint8Array());
   const dots = layers.filter((l) => (l.flags & LAYER.CHROME) === 0 && l.segments.some((s) => s.kind === KIND.RAW));
   expect(dots).toHaveLength(1);
   const end = Math.max(...layers.map((l) => l.stop));

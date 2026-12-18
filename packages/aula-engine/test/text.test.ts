@@ -2,14 +2,17 @@
 import { memoryStorage } from "../src/run-storage.ts";
 import { expect, test } from "vitest";
 
-import { openTestRun } from "./fixtures/run.ts";
+import type { Capabilities } from "@beff/diy";
+import type { RunStorageCapability } from "../src/run-storage.ts";
+import { loadTestEngine } from "./fixtures/run.ts";
 import { narrationScript } from "../src/text.ts";
 import type { NarrationLanguage } from "../src/generated/interfaces/aula-engine-types.js";
 import { countingAssets } from "./fixtures/assets.ts";
 
 /** The narration script of a video with the title "Ten ms" in `language`. */
-const script = (language: NarrationLanguage) =>
+const script = (capabilities: Capabilities<RunStorageCapability>, language: NarrationLanguage) =>
   narrationScript(
+    capabilities,
     {
       titleParts: [{ text: "Ten ms" }],
       theme: { narration: { lexicon: {}, paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 } },
@@ -20,9 +23,9 @@ const script = (language: NarrationLanguage) =>
 
 test("the narration script of an en video after a pt-BR one is the first en script", async () => {
   const bag = { assets: countingAssets(), runStorage: memoryStorage() };
-  await using run = await openTestRun(bag);
-  const english = script("en");
-  const portuguese = script("pt-br");
+  await loadTestEngine(bag);
+  const english = script(bag, "en");
+  const portuguese = script(bag, "pt-br");
   expect(portuguese[0]?.[0]?.plain).not.toEqual(english[0]?.[0]?.plain);
-  expect(script("en")).toEqual(english);
+  expect(script(bag, "en")).toEqual(english);
 });

@@ -4,11 +4,12 @@
 // gives `{ sync: requireTex }` (node.ts): the first formula loads MathJax with `require`. A browser
 // has no sync load: there the entry gives `{ async: importTex }`, and the run awaits it when it
 // opens, before the sync chapter code. `videoRun` keeps the client in `runStorage`.
-import type { Capability } from "@beff/diy";
+import type { Capabilities, Capability } from "@beff/diy";
 
 import { fault } from "./errors.ts";
 import type { Glyph } from "./generated/interfaces/aula-engine-engine.js";
-import { runEngine } from "./run-engine.ts";
+import { getEngine } from "./load.ts";
+import type { RunStorageCapability } from "./run-storage.ts";
 import type { MathjaxClient } from "./tex-mathjax.ts";
 
 /** Draws formulas with MathJax. Each client has its own MathJax document and caches. */
@@ -27,20 +28,20 @@ export interface TexClient {
 
 /** The load of MathJax: a new client on each call. `sync`: the first formula of a run calls it,
  * so a run with no formula does not load MathJax. `async`: the run awaits it when it opens. */
-export type TexSource = { readonly sync: () => TexClient } | { readonly async: () => Promise<TexClient> };
+export type TexSource = { readonly sync: () => MathjaxClient } | { readonly async: () => Promise<MathjaxClient> };
 
 /** The MathJax client of a run (`TexSource`). */
 export type TexCapability = Capability<"tex", TexSource>;
 
 /** The client of `mathjax`: the engine of each call shapes the text parts, and its errors are
  * AulaErrors. */
-export function texClientOf(mathjax: MathjaxClient): TexClient {
+export function texClientOf(capabilities: Capabilities<RunStorageCapability>, mathjax: MathjaxClient): TexClient {
   return {
     texGlyphs: (name, parts, separators, fontSize) =>
       mathjax.texGlyphs(
         {
-          fontsId: () => runEngine().engine.fontsId(),
-          shapeText: (text, face) => runEngine().engine.shapeText(text, face),
+          fontsId: () => getEngine(capabilities).engine.fontsId(),
+          shapeText: (text, face) => getEngine(capabilities).engine.shapeText(text, face),
           fault,
         },
         name,
@@ -52,6 +53,6 @@ export function texClientOf(mathjax: MathjaxClient): TexClient {
 }
 
 /** Loads MathJax with a dynamic import, and makes a new client of it. */
-export async function importTex(): Promise<TexClient> {
-  return texClientOf((await import("./tex-mathjax.ts")).texClient());
+export async function importTex(): Promise<MathjaxClient> {
+  return (await import("./tex-mathjax.ts")).texClient();
 }

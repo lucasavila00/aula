@@ -99,10 +99,11 @@ import {
   estimateNarration,
   type Narration,
   type ScriptCue,
+  getEngine,
+  getEngineMemoized,
   getTaggerMemoized,
   Lazy,
   once,
-  runEngine,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -421,34 +422,35 @@ class Build {
   /** The player plays at `speed` now: the sound of each chapter goes, and `scored` mixes it again at
    * that speed. The mix starts before the new state, so the state says that the build works: a
    * state with no sound and no work would say that the build stopped (#1219). */
-  respeed(speed: number): void {
+  respeed(capabilities: Capabilities<RunStorageCapability>, speed: number): void {
     if (speed === this.speed) return;
     this.speed = speed;
     this.drawings.forEach((drawing, index) => {
       if (!drawing?.chapter.sound) return;
       this.drawings[index] = { ...drawing, chapter: { ...drawing.chapter, sound: undefined } };
     });
-    if (this.musicBed()._tag !== "loading" && this.soundRate != null) void this.scored();
-    this.changed();
+    if (this.musicBed()._tag !== "loading" && this.soundRate != null) void this.scored(capabilities);
+    this.changed(capabilities);
   }
 
   /** Gives the new state to the watcher. */
-  changed(): void {
-    this.watcher?.changed(this.state());
+  changed(capabilities: Capabilities<RunStorageCapability>): void {
+    this.watcher?.changed(this.state(capabilities));
   }
 
   /** The video timeline (`videoTimeline` of the engine) of the drawn chapters and of the estimates
    * of the others, with no frames of the scenes: the build and the player read no frame. Before
    * the script loads it has no chapters, and the engine may not be loaded yet. */
-  played(): PlayedVideo {
+  played(capabilities: Capabilities<RunStorageCapability>): PlayedVideo {
     if (this.estimates.length === 0) return { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [] };
     if (this.timed == null) {
-      const { sampleRate, end, chapters } = runEngine().engine.videoTimeline(
+      const engine = getEngine(capabilities);
+      const { sampleRate, end, chapters } = engine.engine.videoTimeline(
         this.estimates.map((estimate, index) => {
           const timeline = this.timelines[index];
           return timeline ? { tag: "drawn", val: timeline } : { tag: "estimate", val: estimate };
         }),
-        runEngine().site.catalog().fps,
+        engine.site.catalog().fps,
         this.language(),
       );
       this.timed = {
@@ -461,17 +463,17 @@ class Build {
   }
 
   /** The chapter of the position, and the position in seconds of the build's timeline. */
-  position(): { chapter: number; at: number } {
+  position(capabilities: Capabilities<RunStorageCapability>): { chapter: number; at: number } {
     const chapter = Math.min(Math.max(this.place.chapter, 0), Math.max(0, this.script.length - 1));
-    const span = this.played().chapters[chapter];
+    const span = this.played(capabilities).chapters[chapter];
     if (!span) return { chapter, at: 0 };
     const at = span.start.seconds + Math.max(this.place.seconds, 0);
     return { chapter, at: Math.min(at, span.end.seconds) };
   }
 
   /** Each chapter as the window sees it (`WindowSpan`), from the video timeline. */
-  spans(): WindowSpan[] {
-    return this.played().chapters.map(({ start, end, cues }) => ({
+  spans(capabilities: Capabilities<RunStorageCapability>): WindowSpan[] {
+    return this.played(capabilities).chapters.map(({ start, end, cues }) => ({
       start: start.seconds,
       end: end.seconds,
       cues: cues.map((cue) => ({ start: cue.start.seconds, end: cue.end.seconds })),
@@ -479,16 +481,16 @@ class Build {
   }
 
   /** The chapters of the window (`windowChapters`). */
-  window(): number[] {
-    const { chapter, at } = this.position();
-    return this.script.length === 0 ? [] : windowChapters(this.spans(), chapter, at);
+  window(capabilities: Capabilities<RunStorageCapability>): number[] {
+    const { chapter, at } = this.position(capabilities);
+    return this.script.length === 0 ? [] : windowChapters(this.spans(capabilities), chapter, at);
   }
 
   /** The chapters of the kept part: the window, and each chapter with a part from `BEHIND_SECONDS`
    * before the position to `KEEP_SECONDS` after it. */
-  keptPart(): Set<number> {
-    const { chapter, at } = this.position();
-    const spans = this.spans();
+  keptPart(capabilities: Capabilities<RunStorageCapability>): Set<number> {
+    const { chapter, at } = this.position(capabilities);
+    const spans = this.spans(capabilities);
     const kept = new Set(this.script.length === 0 ? [] : windowChapters(spans, chapter, at));
     spans.forEach((span, index) => {
       if (span.end > at - BEHIND_SECONDS && span.start < at + KEEP_SECONDS) kept.add(index);
@@ -497,16 +499,18 @@ class Build {
   }
 
   /** The keys of the cues of the chapters of the kept part. */
-  keptKeys(): Set<string> {
+  keptKeys(capabilities: Capabilities<RunStorageCapability>): Set<string> {
     return new Set(
-      [...this.keptPart()].flatMap((index) => (this.script[index] ?? []).map((cue) => keyOf(cue, this.voiceKey))),
+      [...this.keptPart(capabilities)].flatMap((index) =>
+        (this.script[index] ?? []).map((cue) => keyOf(cue, this.voiceKey)),
+      ),
     );
   }
 
   /** Drops the drawing of each chapter outside the kept part: the speeches and the clocks stay.
    * Returns true when a drawing was dropped. */
-  prune(): boolean {
-    const keep = this.keptPart();
+  prune(capabilities: Capabilities<RunStorageCapability>): boolean {
+    const keep = this.keptPart(capabilities);
     let dropped = false;
     this.script.forEach((_, index) => {
       if (keep.has(index)) return;
@@ -533,9 +537,9 @@ class Build {
   /** The cues that the window needs, nearest to the position first: the cue at the position to the
    * end of its chapter, then the earlier cues of that chapter, then each cue of the next chapters
    * of the window, in order. */
-  work(): [number, number][] {
-    const { chapter, at } = this.position();
-    const spans = this.spans();
+  work(capabilities: Capabilities<RunStorageCapability>): [number, number][] {
+    const { chapter, at } = this.position(capabilities);
+    const spans = this.spans(capabilities);
     const cues: [number, number][] = [];
     for (const index of this.script.length === 0 ? [] : windowChapters(spans, chapter, at)) {
       const all = (this.script[index] ?? []).map((_, cue): [number, number] => [index, cue]);
@@ -554,9 +558,9 @@ class Build {
    * speech of the voice (`totals`). Its time left is the time until the player gets to its start,
    * at the speed, less the lead `FILL_SECONDS`. Each due is needed now while the player does not
    * play, and before the first speech of the voice (no measure). */
-  dues(): Due[] {
-    const { chapter, at } = this.position();
-    const spans = this.spans();
+  dues(capabilities: Capabilities<RunStorageCapability>): Due[] {
+    const { chapter, at } = this.position(capabilities);
+    const spans = this.spans(capabilities);
     const { spent, spoken } = this.totals;
     const measured = this.playing && spoken > 0;
     const rate = measured ? spent / spoken : 0;
@@ -575,8 +579,8 @@ class Build {
 
   /** The most requests to the narrator that the build has in work now: the fewest workers that
    * make each due in time (`workersNeeded`), up to the workers of the voice. */
-  limit(): number {
-    return workersNeeded(this.dues(), this.workers);
+  limit(capabilities: Capabilities<RunStorageCapability>): number {
+    return workersNeeded(this.dues(capabilities), this.workers);
   }
 
   /** True when chapter `index` plays: it is drawn with the voice of the build, and each of its
@@ -590,17 +594,17 @@ class Build {
   /** The next thing to make: the drawing of a chapter of the kept part whose cues all have their
    * clocks, then, under the limit of the phase (`limit`), the speech of the nearest cue with none;
    * null when no step can start now. */
-  next(): Step | null | undefined {
-    const window = this.window();
-    const kept = this.keptPart();
+  next(capabilities: Capabilities<RunStorageCapability>): Step | null | undefined {
+    const window = this.window(capabilities);
+    const kept = this.keptPart(capabilities);
     // A chapter of the window, or a chapter of the kept part that has a drawing from an earlier
     // pass (an edit draws it again).
     const drawable = [...window, ...[...kept].filter((index) => !window.includes(index) && this.drawings[index])];
     for (const chapter of drawable) {
       if (!this.drawn[chapter] && this.clocked(chapter)) return { kind: "draw", chapter };
     }
-    if (this.speaking.size >= this.limit()) return null;
-    for (const [chapter, index] of this.work()) {
+    if (this.speaking.size >= this.limit(capabilities)) return null;
+    for (const [chapter, index] of this.work(capabilities)) {
       const cue = this.script[chapter]?.[index];
       if (cue && !this.said(cue)) return { kind: "speak", cue };
     }
@@ -608,26 +612,30 @@ class Build {
   }
 
   /** What the events of the loop know of this build. */
-  facts(): Facts {
-    return { step: this.next() != null, speaking: this.speaking.size > 0 };
+  facts(capabilities: Capabilities<RunStorageCapability>): Facts {
+    return { step: this.next(capabilities) != null, speaking: this.speaking.size > 0 };
   }
 
   /** The narration of chapter `index` on the kept clocks of its cues. */
-  narration(index: number): Narration {
+  narration(capabilities: Capabilities<RunStorageCapability>, index: number): Narration {
     const cues = this.script[index] ?? [];
     const timings = cues.map((cue) => {
       const kept = this.kept.get(keyOf(cue, this.voiceKey));
       if (!kept) throw new Error(`no clock of the cue ${keyOf(cue, this.voiceKey)}`);
       return kept.timing;
     });
-    return timeChapter(cues, timings);
+    return timeChapter(capabilities, cues, timings);
   }
 
   /** Draws chapter `index` of `project` on the clocks of its cues, and publishes the drawing when
    * it differs from the published one. A Left has the diagnostics of the drawing. */
-  draw(project: LocalVideo, index: number): Either<Diagnostic[], void> {
+  draw(
+    capabilities: Capabilities<RunStorageCapability>,
+    project: LocalVideo,
+    index: number,
+  ): Either<Diagnostic[], void> {
     const keys = (this.script[index] ?? []).map((cue) => keyOf(cue, this.voiceKey));
-    const narration = this.narration(index);
+    const narration = this.narration(capabilities, index);
     const drawn = project.render(index, narration, this.voice);
     if (drawn._tag === "Left") return drawn;
     const { scene, timeline, background, warnings } = drawn.right;
@@ -665,10 +673,11 @@ class Build {
       this.drop(index);
     }
     this.drawings[index] = this.mixed(drawing);
-    this.changed();
+    this.changed(capabilities);
     // A new drawing gets its mixer and its first mix in steps (`scored`), and a drawing that kept a
     // mixer with no sound (a change of the speed) its mix at the speed.
-    if (this.unmixed() != null && this.musicBed()._tag !== "loading" && this.soundRate != null) void this.scored();
+    if (this.unmixed(capabilities) != null && this.musicBed()._tag !== "loading" && this.soundRate != null)
+      void this.scored(capabilities);
     return { _tag: "Right", right: undefined };
   }
 
@@ -701,19 +710,19 @@ class Build {
    * After each `MIX_STEP` seconds of audio the worker waits for a timer and takes its messages: a
    * click on another video waits for one step only, and this build stops (`left`). One call mixes
    * at a time; it mixes the drawings that come while it runs. */
-  scored(): Promise<void> {
-    if (!this.mixing) this.scoring = this.mixes();
+  scored(capabilities: Capabilities<RunStorageCapability>): Promise<void> {
+    if (!this.mixing) this.scoring = this.mixes(capabilities);
     return this.scoring;
   }
 
   /** The mixes of `scored`. */
-  async mixes(): Promise<void> {
+  async mixes(capabilities: Capabilities<RunStorageCapability>): Promise<void> {
     const bed = this.musicBed();
     if (bed._tag === "loading") return;
     const rate = this.soundRate;
     // No sound before the player gives its rate: the state says that the stems are loaded.
     if (rate == null) {
-      this.changed();
+      this.changed(capabilities);
       return;
     }
     this.mixing = true;
@@ -721,7 +730,11 @@ class Build {
     /** The samples to make before the next wait. */
     let left = step;
     try {
-      chapters: for (let index = this.unmixed(); index != null && !this.left; index = this.unmixed()) {
+      chapters: for (
+        let index = this.unmixed(capabilities);
+        index != null && !this.left;
+        index = this.unmixed(capabilities)
+      ) {
         const drawing = this.drawings[index];
         if (!drawing) break;
         // The mixer of the drawing (after a change of the speed) is the drawing's: `mixed` does not
@@ -729,7 +742,14 @@ class Build {
         const kept = drawing.mixer;
         const mixer =
           kept ??
-          chapterMixer(bed._tag === "ready" ? bed.bed : null, drawing.timeline, index, this.script.length, rate);
+          chapterMixer(
+            capabilities,
+            bed._tag === "ready" ? bed.bed : null,
+            drawing.timeline,
+            index,
+            this.script.length,
+            rate,
+          );
         const { cues, speeches } = this.spokenOf(drawing);
         const speed = this.speed;
         mixer.start(speeches, speed);
@@ -766,19 +786,19 @@ class Build {
         }
         // The mix has the cues at its start; `mixed` adds the cues spoken since then.
         this.drawings[index] = this.mixed({ ...now, mixer, chapter: { ...now.chapter, cues, sound, soundRate: rate } });
-        this.changed();
+        this.changed(capabilities);
       }
     } finally {
       this.mixing = false;
     }
     // Also with no drawing: the state says that the stems are loaded, and the mixes are done.
-    this.changed();
+    this.changed(capabilities);
   }
 
   /** The first drawing with no sound to mix (no mixer, or a mixer with no sound after a change of
    * the speed): the window first, then the rest. */
-  unmixed(): number | undefined | null {
-    const window = this.window();
+  unmixed(capabilities: Capabilities<RunStorageCapability>): number | undefined | null {
+    const window = this.window(capabilities);
     const rest = [...this.drawings.keys()].filter((index) => !window.includes(index));
     return [...window, ...rest].find((index) => {
       const drawing = this.drawings[index];
@@ -788,12 +808,12 @@ class Build {
 
   /** The cue `key` has its speech: mixes again each drawing that has it, and gives the new state
    * (the count of the speeches, `speeches`). */
-  spoken(key: string): void {
+  spoken(capabilities: Capabilities<RunStorageCapability>, key: string): void {
     this.drawings.forEach((drawing, index) => {
       if (!drawing?.keys.includes(key) || drawing.stale) return;
       this.drawings[index] = this.mixed(drawing);
     });
-    this.changed();
+    this.changed(capabilities);
   }
 
   /** Drops the cues that the script no longer has. */
@@ -802,8 +822,8 @@ class Build {
     for (const key of this.kept.keys()) if (!live.has(key)) this.kept.delete(key);
   }
 
-  state(): BuildState {
-    const video = this.played();
+  state(capabilities: Capabilities<RunStorageCapability>): BuildState {
+    const video = this.played(capabilities);
     const { soundRate, speed } = this;
     return {
       building: building(this.loop) || this.mixing,
@@ -812,7 +832,9 @@ class Build {
       timeline: video.chapters.map(({ start }, i) => ({ title: this.titles[i] ?? "", start: start.seconds })),
       duration: video.end.seconds,
       soundStarts: video.chapters.map(({ start }) =>
-        soundRate == null ? 0 : runEngine().engine.soundStart(start.sample, video.sampleRate, soundRate, speed),
+        soundRate == null
+          ? 0
+          : getEngine(capabilities).engine.soundStart(start.sample, video.sampleRate, soundRate, speed),
       ),
       errors: this.musicError ? [...errorsOf(this.loop), this.musicError] : errorsOf(this.loop),
       stems: this.musicBed()._tag === "loading" ? { ...this.stems } : null,
@@ -848,7 +870,7 @@ async function hostedStems(
         if (read._tag === "Left") return { _tag: "Left" as const, left: read.left };
         return {
           _tag: "Right" as const,
-          right: stemSamples(read.right, file.name),
+          right: stemSamples(capabilities, read.right, file.name),
         };
       });
       if (one._tag === "Right") loaded(++done);
@@ -976,7 +998,7 @@ export function videoBuild(
     const after = next(before, event);
     build.loop = after;
     if (after.kind === "idle" && before.kind !== "idle") build.forget();
-    if (building(before) !== building(after) || errorsOf(before) !== errorsOf(after)) build.changed();
+    if (building(before) !== building(after) || errorsOf(before) !== errorsOf(after)) build.changed(capabilities);
     if (building(after) && !building(before)) build.done = drive(build);
   };
 
@@ -1001,7 +1023,7 @@ export function videoBuild(
   const wait = async (build: Build): Promise<void> => {
     // The speeches may have ended since the event that started the wait.
     if (build.speaking.size > 0) await Promise.race([...build.speaking.values(), build.seeked.promise]);
-    send(build, { type: "spoken", facts: build.facts() });
+    send(build, { type: "spoken", facts: build.facts(capabilities) });
   };
 
   /** The project and the script of `build`, from the files now. A Left has the diagnostics of the
@@ -1058,11 +1080,12 @@ export function videoBuild(
     const [project, script] = result.right;
     build.project = project;
     const voice = effectiveVoice(project.narrator, choice);
+    const engine = await getEngineMemoized(capabilities);
     build.theme = {
       ...playerTheme(project),
-      notice: runEngine().site.runNotice(voice, project.notice),
+      notice: engine.site.runNotice(voice, project.notice),
     };
-    const mix = tuning.mix ?? runEngine().site.catalog().mix;
+    const mix = tuning.mix ?? engine.site.catalog().mix;
     const tuned = JSON.stringify({ pauses: tuning.pauses, mix });
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player
     // waits for the new one. The old drawings keep their picture until the chapters are drawn
@@ -1070,20 +1093,20 @@ export function videoBuild(
     if (voice !== build.voice || tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
     if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
     build.voice = voice;
-    build.voiceKey = runEngine().site.voiceFiles(voice, project.language).key;
+    build.voiceKey = engine.site.voiceFiles(voice, project.language).key;
     build.tuned = tuned;
     build.mix = mix;
-    build.workers = Math.max(1, capabilities.voice.workers(catalogVoice(runEngine().site.catalog(), voice).provider));
+    build.workers = Math.max(1, capabilities.voice.workers(catalogVoice(engine.site.catalog(), voice).provider));
     build.titles = project.titles;
     build.script = script;
-    build.estimates = script.map((cues) => estimateNarration(cues, project.language));
+    build.estimates = script.map((cues) => estimateNarration(capabilities, cues, project.language));
     build.timed = null;
     // The paragraphs of the article (#1283), from the same chapter texts as the script, with the
     // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
     // same chapters); a Left here has none to show.
     const texts = await textsOf(project);
     build.paragraphs =
-      texts._tag === "Right" ? [[], ...texts.right.map((chapter) => runEngine().engine.paragraphTexts(chapter))] : [];
+      texts._tag === "Right" ? [[], ...texts.right.map((chapter) => engine.engine.paragraphTexts(chapter))] : [];
     if (build.drawings.length !== script.length) {
       build.free();
       build.drawings = Array.from({ length: script.length }, () => undefined);
@@ -1096,11 +1119,11 @@ export function videoBuild(
     );
     build.warnings = Array.from({ length: script.length }, () => []);
     build.drawn = Array.from({ length: script.length }, () => false);
-    build.prune();
+    build.prune(capabilities);
     // A drawing whose cues changed: it plays its old speech, so it is not ready. In the window, it
     // keeps its picture until the chapter is drawn again; outside, it goes, and the chapter is made
     // again when the window gets to it.
-    const window = build.window();
+    const window = build.window(capabilities);
     const changed = build.script
       .map((_, index) => index)
       .filter((index) => build.drawings[index] && !build.clocked(index));
@@ -1112,29 +1135,29 @@ export function videoBuild(
     // state.
     if (project.music !== false) score(build, project.music.track, project.music.seed);
     send(build, { type: "loaded" });
-    build.changed();
+    build.changed(capabilities);
   };
 
   /** The effect of `working`: makes the next step of the loop (the drawing of a chapter, or the
    * start of a speech), or tells the loop that no step can start now. */
   const step = async (build: Build): Promise<void> => {
     const project = build.project;
-    const made = build.next();
+    const made = build.next(capabilities);
     if (!project || !made) {
-      send(build, { type: "stepped", facts: build.facts() });
+      send(build, { type: "stepped", facts: build.facts(capabilities) });
       return;
     }
     if (made.kind === "draw") {
       await project.readChapter?.(made.chapter);
       // An edit or a halt during the read: the drawing is not made.
       if (build.loop.kind === "working") {
-        const drawn = build.draw(project, made.chapter);
+        const drawn = build.draw(capabilities, project, made.chapter);
         if (drawn._tag === "Left") {
           send(build, { type: "failed", errors: drawn.left });
           return;
         }
       }
-      send(build, { type: "stepped", facts: build.facts() });
+      send(build, { type: "stepped", facts: build.facts(capabilities) });
       return;
     }
     const { voice } = build;
@@ -1170,7 +1193,7 @@ export function videoBuild(
         };
         build.kept.set(key, { timing, speech });
         // The player counts the cues of the chapter that have their speech (`speeches`).
-        if (current === build) build.spoken(key);
+        if (current === build) build.spoken(capabilities, key);
       })
       .finally(() => {
         build.speaking.delete(key);
@@ -1178,7 +1201,7 @@ export function videoBuild(
     // The loop goes on at once: it starts the next request while the limit allows it, and else it
     // waits for a speech or a seek. A seek does not stop a speech: it is kept when it comes.
     build.speaking.set(key, speaking);
-    send(build, { type: "stepped", facts: build.facts() });
+    send(build, { type: "stepped", facts: build.facts(capabilities) });
   };
 
   /** Loads all the stems of the bed of `seed` in `track` for `build`, one time, while the narration runs:
@@ -1187,7 +1210,7 @@ export function videoBuild(
   const score = (build: Build, track: Track, seed: string): void => {
     const { bed } = build;
     const key = bedKey(track, seed);
-    const mix = build.mix ?? runEngine().site.catalog().mix;
+    const mix = build.mix ?? getEngine(capabilities).site.catalog().mix;
     if (bed?.key === key) {
       // Another mix: the same stems make the bed again.
       if (JSON.stringify(bed.mix) !== JSON.stringify(mix)) {
@@ -1195,36 +1218,36 @@ export function videoBuild(
           key,
           stems: bed.stems,
           mix,
-          bed: loadMusicBed(track, bed.stems, mix),
+          bed: loadMusicBed(capabilities, track, bed.stems, mix),
         };
-        void build.scored();
+        void build.scored(capabilities);
       }
       return;
     }
     if (build.loading === key || build.musicError) return;
     build.loading = key;
-    const files = pickBed(track, seed).files;
+    const files = pickBed(capabilities, track, seed).files;
     build.stems = { done: 0, total: files.length };
     void loadStems(files, (done) => {
       build.stems = { done, total: files.length };
-      if (build.loading === key) build.changed();
+      if (build.loading === key) build.changed(capabilities);
     }).then(async (stems) => {
       if (build.loading !== key) return;
       build.loading = null;
       if (stems._tag === "Left") {
         build.musicError = error(`The music could not load: ${stems.left}`, { code: "music-load" });
-        build.changed();
+        build.changed(capabilities);
         return;
       }
       build.bed = {
         key,
         stems: stems.right,
         mix,
-        bed: loadMusicBed(track, stems.right, mix),
+        bed: loadMusicBed(capabilities, track, stems.right, mix),
       };
       // The build of a video that the page left (a click on another video) mixes nothing more:
       // its drawings go, and its mixes would delay the build of the new video.
-      await build.scored();
+      await build.scored(capabilities);
     });
   };
 
@@ -1283,11 +1306,11 @@ export function videoBuild(
       const build = current;
       if (!build) return;
       build.soundRate = value;
-      void build.scored();
+      void build.scored(capabilities);
     },
     speed: (value) => {
       speed = value;
-      current?.respeed(value);
+      current?.respeed(capabilities, value);
     },
     tune: (value, place) => {
       tuning = { pauses: value.pauses, mix: value.mix };
@@ -1312,18 +1335,18 @@ export function videoBuild(
           send(current, { type: "refresh" });
         }
         current.watcher = watcher;
-        current.changed();
+        current.changed(capabilities);
       },
       seek: (name, place) => {
         if (current?.name !== name) return;
         current.place = place;
         current.seeked.resolve();
         current.seeked = Promise.withResolvers();
-        const pruned = current.prune();
+        const pruned = current.prune(capabilities);
         // The loop starts first: a state with the new place says that the build works on it. A
         // stopped state at a place that is not ready is an error of the player (#1091).
-        send(current, { type: "seek", facts: current.facts() });
-        if (pruned) current.changed();
+        send(current, { type: "seek", facts: current.facts(capabilities) });
+        if (pruned) current.changed(capabilities);
       },
       playing: (value) => {
         playing = value;
@@ -1332,7 +1355,7 @@ export function videoBuild(
         // A new limit: the loop stops its wait for a speech, and starts the requests that it allows.
         current.seeked.resolve();
         current.seeked = Promise.withResolvers();
-        send(current, { type: "seek", facts: current.facts() });
+        send(current, { type: "seek", facts: current.facts(capabilities) });
       },
     },
   };

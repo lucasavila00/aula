@@ -11,9 +11,9 @@ import {
   type CaptionsMode,
   type VideoFormat,
   type AssetsCapability,
+  getEngine,
   type Host,
   type RunStorageCapability,
-  runEngine,
 } from "aula-engine";
 import type { SpawnCapability } from "aula-project/node";
 import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
@@ -56,10 +56,13 @@ export function checkOptions(
 
 /** The format of `aula export` (the engine's `exportFormat`) of `--resolution` and `--fps`, as
  * numbers by `parseArgs`, which checks them against their choices in args.ts. */
-export function exportFormat(values: ReadonlyMap<string, number | string>): VideoFormat {
+export function exportFormat(
+  capabilities: Capabilities<RunStorageCapability>,
+  values: ReadonlyMap<string, number | string>,
+): VideoFormat {
   const resolution = values.get("--resolution");
   const fps = values.get("--fps");
-  return runEngine().engine.exportFormat(
+  return getEngine(capabilities).engine.exportFormat(
     typeof resolution === "number" ? resolution : undefined,
     typeof fps === "number" ? fps : undefined,
   );
@@ -104,7 +107,7 @@ export async function run(
         files,
       );
     case "export": {
-      const format = exportFormat(values);
+      const format = exportFormat(capabilities, values);
       const captions = values.get("--captions");
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parseArgs checks --captions against the choices in args.ts
       const mode = captions == null ? undefined : (captions as CaptionsMode);

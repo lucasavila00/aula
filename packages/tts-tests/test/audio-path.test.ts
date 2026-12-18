@@ -22,7 +22,10 @@ import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { fit } from "../src/residual.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { runEngine, catalogLanguage, getCatalogMemoized, memoryStorage } from "aula-engine";
+import { getEngine, catalogLanguage, getCatalogMemoized, memoryStorage } from "aula-engine";
+
+/** The root bag of the tests. */
+const tested = await nodeEngine();
 
 const TEXT = "Every run of the model gives the same sound, with no noise and no sampling.";
 const RATE = 24_000;
@@ -49,22 +52,22 @@ test(
   async () => {
     await using run = await videoRun(await nodeEngine());
     const [rawModel, rawConfig] = await hostedFiles(capabilities, ASSETS, [
-      releaseFile(AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
-      releaseFile(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
+      releaseFile(tested, AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
+      releaseFile(tested, AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
     ]);
     if (!rawModel || !rawConfig) throw new Error("no raw release files");
-    const float32 = load(runEngine().tts.weightFile(rawModel, rawConfig));
-    const english = catalogLanguage(await getCatalogMemoized(capabilities), "en").aulaVoice;
+    const float32 = load(tested, getEngine(tested).tts.weightFile(rawModel, rawConfig));
+    const english = catalogLanguage(await getCatalogMemoized(tested), "en").aulaVoice;
     const weights = await capabilities.assets.hosted(english);
     if (weights._tag === "Left") throw new Error(weights.left);
-    const model = load(weights.right);
-    const batches = runEngine().tts.tokenBatches(TEXT, "en", []);
+    const model = load(tested, weights.right);
+    const batches = getEngine(tested).tts.tokenBatches(TEXT, "en", []);
     expect(batches).toHaveLength(1);
     const ids = [0, ...(batches[0]?.ids ?? []), 0];
 
     // (a) The reference: ONNX Runtime Web.
     ort.env.wasm.numThreads = 1;
-    const [onnx] = await hostedFiles(capabilities, ASSETS, [releaseFile(AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
+    const [onnx] = await hostedFiles(capabilities, ASSETS, [releaseFile(tested, AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
     if (!onnx) throw new Error("no ONNX export");
     const session = await ort.InferenceSession.create(onnx, {
       executionProviders: ["wasm"],
@@ -108,7 +111,7 @@ test(
     const start = RATE / 5;
     const end = start + c.length;
     const cue = { text: TEXT, startFrame: start, speechStartFrame: start, endFrame: end, words: [], sentences: [] };
-    const mixer = runEngine().music.ChapterMix.silent(
+    const mixer = getEngine(tested).music.ChapterMix.silent(
       {
         sampleRate: RATE,
         samples: end + start,

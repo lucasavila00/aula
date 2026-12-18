@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { runEngine } from "aula-engine";
+import { getEngine } from "aula-engine";
 import type { StemFile } from "aula-music";
 import { expect, test } from "vitest";
 
@@ -18,12 +18,15 @@ import { hostedFiles } from "aula-voice/node";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const NAME = "pulse-0.wav";
 
 /** The host of the stems in the catalog, and the pinned stem `NAME`. */
 function stemOfRun(): { stem: StemFile; url: string } {
-  const host = runEngine().site.catalog().tracks[0]?.instruments[0]?.takes[0]?.host;
+  const host = getEngine(tested).site.catalog().tracks[0]?.instruments[0]?.takes[0]?.host;
   if (host == null) throw new Error("the catalog has no stems");
   const stem: StemFile = {
     host,
@@ -37,7 +40,7 @@ function stemOfRun(): { stem: StemFile; url: string } {
 test("an HTTP 404 logs the start line, asks once, and fails with the file and its URL", async () => {
   await using run = await videoRun(await nodeEngine());
   const { stem, url } = stemOfRun();
-  const [file] = runEngine().site.hostedFiles([stem]);
+  const [file] = getEngine(tested).site.hostedFiles([stem]);
   if (file == null) throw new Error("no hosted file");
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];
@@ -60,7 +63,7 @@ test("an HTTP 404 logs the start line, asks once, and fails with the file and it
 test("a download that succeeds logs only the start line", async () => {
   await using run = await videoRun(await nodeEngine());
   const { stem } = stemOfRun();
-  const [file] = runEngine().site.hostedFiles([stem]);
+  const [file] = getEngine(tested).site.hostedFiles([stem]);
   if (file == null) throw new Error("no hosted file");
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];

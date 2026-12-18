@@ -4,8 +4,8 @@ import { expect, test } from "vitest";
 
 import { memoryStorage } from "../src/run-storage.ts";
 import { countingAssets } from "./fixtures/assets.ts";
-import { openTestRun } from "./fixtures/run.ts";
-import { runEngine } from "../src/run-engine.ts";
+import { loadTestEngine } from "./fixtures/run.ts";
+import { getEngine } from "../src/load.ts";
 
 /** A plain fake `fs` for the engine's `files` import: files and temporary folders in a map. */
 function fakeFs() {
@@ -67,8 +67,8 @@ test("the engine reads and writes a kept cue through a plain fake fs", { timeout
   {
     await using runStorage = memoryStorage();
     const capabilities = { assets: countingAssets(), runStorage, fs };
-    await using run = await openTestRun(capabilities);
-    const client = runEngine();
+    await loadTestEngine(capabilities);
+    const client = getEngine(capabilities);
     build = client.tts.cueBuild([new Uint8Array([1, 2, 3])]);
     key = {
       language: "en" as const,
@@ -97,8 +97,8 @@ test("the engine reads and writes a kept cue through a plain fake fs", { timeout
   // A new run of the same folder reads the kept file and writes nothing.
   await using secondStorage = memoryStorage();
   const secondCapabilities = { assets: countingAssets(), runStorage: secondStorage, fs };
-  await using secondRun = await openTestRun(secondCapabilities);
-  const second = runEngine();
+  await loadTestEngine(secondCapabilities);
+  const second = getEngine(secondCapabilities);
   expect(second.tts.keptCue("/cues", build, key)).toEqual(timing);
   expect([...files.keys()]).toHaveLength(1);
 });

@@ -16,7 +16,7 @@ import { renderChapter, TRACKS, videoRun } from "@beff/aula";
 import {
   Lazy,
   narrationScript,
-  runEngine,
+  getEngine,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -50,28 +50,28 @@ test(
   { timeout: 1_800_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    const MIX = runEngine().site.catalog().mix;
+    const MIX = getEngine(tested).site.catalog().mix;
     await using lazies = Lazy.scope();
     await using runStorage = memoryStorage();
     const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(PROJECT), path.basename(PROJECT));
     const project = loaded.video;
     if (project.music === false) throw new Error("the long music fixture has no music");
     const hosted = loaded.host;
-    const script = narrationScript(project, texts(project, hosted));
+    const script = narrationScript(tested, project, texts(project, hosted));
     const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
     const chapters = [];
     for (const [index, cues] of script.entries()) {
       const speeches: Speech[] = [];
       for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-      const narrated = narratedChapter(cues, speeches);
+      const narrated = narratedChapter(tested, cues, speeches);
       const drawn = renderChapter(project, index, { voice: "aula/aula", host: hosted, narration: narrated.narration });
       if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
       chapters.push({ timeline: drawn.value.timeline, speeches });
     }
     for (const track of TRACKS) {
-      const files = pickBed(track, project.music.seed).files;
-      const bed = loadMusicBed(track, await musicStems(voiceBag(runStorage), files), MIX);
-      const { samples, sampleRate } = exportAudio(bed, chapters);
+      const files = pickBed(tested, track, project.music.seed).files;
+      const bed = loadMusicBed(tested, track, await musicStems(voiceBag(runStorage), files), MIX);
+      const { samples, sampleRate } = exportAudio(tested, bed, chapters);
       const peak = truePeak(samples);
       console.log(
         `true-peak: ${track}: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +

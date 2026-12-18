@@ -23,6 +23,9 @@ import type { LazyVideo, VideoInputs } from "../src/video.ts";
 import type { Card } from "../src/index.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
   AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -312,8 +315,8 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
       const run = runUserCode(make);
       const thrown = run._tag === "Left" ? run.left : undefined;
       expect(thrown).toBeInstanceOf(AulaError);
-      const diagnostic = diagnosticOf(thrown, "", {
-        frames: (made: Error) => stackFrames(made),
+      const diagnostic = diagnosticOf(tested, thrown, "", {
+        frames: (made: Error) => stackFrames(tested, made),
         name: (file) => file,
         exists: () => true,
       });
@@ -345,8 +348,8 @@ test("an id is required, lowercase letters and digits in words joined by one -, 
   );
   const thrown = title._tag === "Left" ? title.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(thrown, "", {
-    frames: (made: Error) => stackFrames(made),
+  const diagnostic = diagnosticOf(tested, thrown, "", {
+    frames: (made: Error) => stackFrames(tested, made),
     name: (file) => file,
     exists: () => true,
   });

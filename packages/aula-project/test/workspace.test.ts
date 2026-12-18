@@ -292,7 +292,7 @@ describe("localProject", () => {
       ...tested,
       fs: { ...fs, existsSync, statSync, readFileSync },
     });
-    const project = localProject(video, host(files, root, []));
+    const project = localProject(files, video, host(files, root, []));
     const expected = [
       "video w, chapter 2: halfEditedSymbol is not defined",
       "video w, chapter 3: halfEditedSymbol is not defined",
@@ -321,6 +321,7 @@ describe("loadProject", () => {
       { rootTheme: {}, language: "en", warningsAreErrors: false },
     );
     const loaded = await loadProject(
+      tested,
       video,
       workspaceHost(() => []),
     );

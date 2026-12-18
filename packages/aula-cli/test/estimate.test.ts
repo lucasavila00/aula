@@ -6,6 +6,9 @@ import type { ThemePart } from "@beff/aula";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const theme: ThemePart = {
   picture: {
     background: "#000000",
@@ -52,9 +55,9 @@ test("the estimated narration pauses after each cue as the narration does", asyn
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
-  const chapters = narrationScript({ titleParts: [{ text: "Banks" }], theme: m.theme, language: "en" }, [text]).map(
-    (cues) => estimateNarration(cues, "en").cues,
-  );
+  const chapters = narrationScript(tested, { titleParts: [{ text: "Banks" }], theme: m.theme, language: "en" }, [
+    text,
+  ]).map((cues) => estimateNarration(tested, cues, "en").cues);
   expect(chapters.map((cues) => cues.map((c) => `${String(c.startFrame)}-${String(c.endFrame)} ${c.text}`)))
     .toMatchInlineSnapshot(`
       [
@@ -102,8 +105,8 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
     ["pt-br", 115],
     ["es", 115],
   ] as const) {
-    const chapters = narrationScript({ titleParts: [{ text: "Banks" }], theme: m.theme, language }, [text]);
-    const estimate = estimateNarration(chapters[1] ?? [], language);
+    const chapters = narrationScript(tested, { titleParts: [{ text: "Banks" }], theme: m.theme, language }, [text]);
+    const estimate = estimateNarration(tested, chapters[1] ?? [], language);
     const paragraphCue = estimate.cues[1];
     if (paragraphCue == null) throw new Error(`no paragraph cue in ${language}`);
     expect(paragraphCue.text).toBe("A bank owns loans.");

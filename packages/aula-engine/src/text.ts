@@ -1,9 +1,12 @@
 // The engine's pure text rules (crates/aula-script): script, narration script, check,
-// timeline items, narration estimate, and the one diagnostic text format. Each reads the engine
-// of the open run; only the conversions that the engine's generated bindings need stay here.
+// timeline items, narration estimate, and the one diagnostic text format. Each takes the
+// capabilities bag and reads the engine that the entry loaded; only the conversions that the
+// engine's generated bindings need stay here.
+import type { Capabilities } from "@beff/diy";
 
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
-import { runEngine } from "./run-engine.ts";
+import { getEngine } from "./load.ts";
+import type { RunStorageCapability } from "./run-storage.ts";
 import type { ChapterText, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import type {
   LlmsSection,
@@ -18,21 +21,34 @@ import type {
 
 /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
  * for people to read. */
-export function scriptMarkdown(title: string, texts: readonly ChapterText[]): string {
-  return runEngine().engine.scriptMarkdown(title, [...texts]);
+export function scriptMarkdown(
+  capabilities: Capabilities<RunStorageCapability>,
+  title: string,
+  texts: readonly ChapterText[],
+): string {
+  return getEngine(capabilities).engine.scriptMarkdown(title, [...texts]);
 }
 
 /** The text of a video as Markdown (`<video>/index.md`): its notice (null for none) in a YAML
  * front matter block, its `#` title, then per chapter its numbered `##` heading and the written
  * words of each paragraph. No pictures, no notes for the author. */
-export function videoMarkdown(title: string, texts: readonly ChapterText[], notice: string | null | undefined): string {
-  return runEngine().engine.videoMarkdown(title, [...texts], notice == null ? undefined : notice);
+export function videoMarkdown(
+  capabilities: Capabilities<RunStorageCapability>,
+  title: string,
+  texts: readonly ChapterText[],
+  notice: string | null | undefined,
+): string {
+  return getEngine(capabilities).engine.videoMarkdown(title, [...texts], notice == null ? undefined : notice);
 }
 
 /** `llms.txt` of a site with the title `title`: a row per video linking its `index.md`, under the
  * `##` heading of its section (a series of a library), with the notices marked as notices. */
-export function llmsTxt(title: string, sections: readonly LlmsSection[]): string {
-  return runEngine().engine.llmsTxt(title, [...sections]);
+export function llmsTxt(
+  capabilities: Capabilities<RunStorageCapability>,
+  title: string,
+  sections: readonly LlmsSection[],
+): string {
+  return getEngine(capabilities).engine.llmsTxt(title, [...sections]);
 }
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
@@ -45,6 +61,7 @@ export function llmsTxt(title: string, sections: readonly LlmsSection[]): string
  * the title whose reading the narrator cannot read throws that error: no title part is spoken as
  * written or dropped. */
 export function narrationScript(
+  capabilities: Capabilities<RunStorageCapability>,
   project: {
     readonly titleParts: readonly SayPart[];
     readonly theme: {
@@ -59,7 +76,7 @@ export function narrationScript(
   texts: readonly ChapterText[],
 ): ScriptCue[][] {
   const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
-  return runEngine().engine.narrationScript(
+  return getEngine(capabilities).engine.narrationScript(
     project.language,
     [...project.titleParts],
     lexiconEntries(lexicon),
@@ -74,11 +91,12 @@ export function narrationScript(
  * caller puts the samples of each speech at the `speechStartFrame` of its cue. A speech with
  * another number of starts than the words of its cue is an error. */
 export function chapterNarration(
+  capabilities: Capabilities<RunStorageCapability>,
   cues: readonly ScriptCue[],
   spoken: readonly SpokenCue[],
   sampleRate: number,
 ): Narration {
-  return runEngine().engine.chapterNarration([...cues], [...spoken], sampleRate);
+  return getEngine(capabilities).engine.chapterNarration([...cues], [...spoken], sampleRate);
 }
 
 /** The items of a chapter timeline: each paragraph, say, move and embed, in order, with its line
@@ -87,30 +105,43 @@ export function chapterNarration(
  * in the drawing (`ChapterRun.moves`); a move that is not in it gets the second of its say. With
  * no narration (an error stopped the clock), every item is there with no second. */
 export function timeline(
+  capabilities: Capabilities<RunStorageCapability>,
   narration: Narration | undefined | null,
   text: ChapterText,
   moves: readonly number[],
 ): TimelineEntry[] {
-  return runEngine().engine.timeline(narration == null ? undefined : narration, text, new Uint32Array(moves));
+  return getEngine(capabilities).engine.timeline(
+    narration == null ? undefined : narration,
+    text,
+    new Uint32Array(moves),
+  );
 }
 
 /** The frame where each paragraph of a chapter starts (its cue start), in order, up to the
  * last narrated one, on the engine's frame grid. The frame where each move starts is the
  * drawing's (`ChapterRun.moves`). */
-export function paragraphFrames(narration: Narration, text: ChapterText): number[] {
-  return [...runEngine().engine.paragraphFrames(narration, text)];
+export function paragraphFrames(
+  capabilities: Capabilities<RunStorageCapability>,
+  narration: Narration,
+  text: ChapterText,
+): number[] {
+  return [...getEngine(capabilities).engine.paragraphFrames(narration, text)];
 }
 
 /** The pace of a video from the pace of its chapters (`ChapterRun.pace`): the sums, and the
  * longest stretch of each kind, with the time and the item in its chapter. */
-export function videoPace(chapters: readonly Pace[]): Pace {
-  return runEngine().engine.videoPace([...chapters]);
+export function videoPace(capabilities: Capabilities<RunStorageCapability>, chapters: readonly Pace[]): Pace {
+  return getEngine(capabilities).engine.videoPace([...chapters]);
 }
 
 /** The narration of a chapter estimated from its script cues, at the rate of `language`:
  * characters a second of that language's aula voice. */
-export function estimateNarration(cues: readonly ScriptCue[], language: NarrationLanguage): Narration {
-  return runEngine().engine.estimateNarration(language, [...cues]);
+export function estimateNarration(
+  capabilities: Capabilities<RunStorageCapability>,
+  cues: readonly ScriptCue[],
+  language: NarrationLanguage,
+): Narration {
+  return getEngine(capabilities).engine.estimateNarration(language, [...cues]);
 }
 
 /** The phonemes of English text as Kokoro's British voices read it: the video lexicon
@@ -119,8 +150,8 @@ export function estimateNarration(cues: readonly ScriptCue[], language: Narratio
  * have. The same on every run, in Node and in the browser. Test a reading of the project
  * lexicon with it before the narration. An entry with a problem (`checkLexicon`) is left out.
  * Throws where misaki raises an error. */
-export function phonemize(text: string, lexicon: Lexicon): string {
-  return runEngine().engine.phonemize(text, lexiconEntries(lexicon));
+export function phonemize(capabilities: Capabilities<RunStorageCapability>, text: string, lexicon: Lexicon): string {
+  return getEngine(capabilities).engine.phonemize(text, lexiconEntries(lexicon));
 }
 
 /** The words of one narration text whose reading is not clear, in the order of the text: each
@@ -130,17 +161,22 @@ export function phonemize(text: string, lexicon: Lexicon): string {
  * dictionary has it, so eSpeak NG guesses it: `reading` is the phonemes of the word alone. A
  * word that `pronounce` or the video lexicon decides is never in the list. `aula check` gives
  * a note for each word. */
-export function unclearWords(language: NarrationLanguage, given: readonly string[]): UnclearWord[] {
-  return runEngine().engine.unclearWords(language, [...given]);
+export function unclearWords(
+  capabilities: Capabilities<RunStorageCapability>,
+  language: NarrationLanguage,
+  given: readonly string[],
+): UnclearWord[] {
+  return getEngine(capabilities).engine.unclearWords(language, [...given]);
 }
 
 /** Like `unclearWords`, but the caller already has the eSpeak fallback parts of the spoken cue
  * and the alone-phonemes of each word (same order as `given`). No new G2P pass. */
 export function unclearWordsFrom(
+  capabilities: Capabilities<RunStorageCapability>,
   language: NarrationLanguage,
   given: readonly string[],
   unknowns: readonly string[],
   alonePhonemes: readonly string[],
 ): UnclearWord[] {
-  return runEngine().engine.unclearWordsFrom(language, [...given], [...unknowns], [...alonePhonemes]);
+  return getEngine(capabilities).engine.unclearWordsFrom(language, [...given], [...unknowns], [...alonePhonemes]);
 }

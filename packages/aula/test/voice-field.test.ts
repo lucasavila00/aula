@@ -14,6 +14,9 @@ import { say } from "../src/engine.ts";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 test("the default voice is aula/aula", async () => {
   await using run = await videoRun(await nodeEngine());
   const catalog = await getCatalogMemoized(await nodeEngine());
@@ -112,7 +115,7 @@ const makeNarratorVideo = (narrator: string): AulaVideo =>
 test("checkNarrator reports voice-unknown and voice-language at the AulaVideo call", async () => {
   await using run = await videoRun(await nodeEngine());
   const host = {
-    frames: (made: Error) => stackFrames(made),
+    frames: (made: Error) => stackFrames(tested, made),
     name: (file: string) => path.basename(file),
     exists: () => true,
   };

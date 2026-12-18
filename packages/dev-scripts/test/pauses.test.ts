@@ -21,6 +21,9 @@ import { PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 beforeAll(async () => {
   const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
   await runtime.default({ module_or_path: await fs.readFile(wasm) });
@@ -52,7 +55,7 @@ function silences(samples: Float32Array, rate: number, shortest: number): number
 /** The two paragraphs of the test, two sentences each, with the default pauses. */
 async function paragraphs() {
   const host = {
-    frames: (made: Error) => stackFrames(made),
+    frames: (made: Error) => stackFrames(tested, made),
     name: (name: string) => path.basename(name),
     exists: () => true,
   };
@@ -81,7 +84,7 @@ async function paragraphs() {
   if (read.value == null) throw new Error("the chapter did not read");
   // The two paragraph cues, without the heading: the pause after the first is the pause between
   // paragraphs.
-  return (narrationScript(project, [read.value])[1] ?? []).slice(1);
+  return (narrationScript(tested, project, [read.value])[1] ?? []).slice(1);
 }
 
 test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
@@ -99,6 +102,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
     expect(cues[0]?.pause).toBe(2);
     const narrator = voiceNarrator(voiceBag(runStorage), voice, "en");
     const chapters = await narrateScript(
+      tested,
       (words, text) => narrator.speak(words, text),
       [cues],
       () => undefined,

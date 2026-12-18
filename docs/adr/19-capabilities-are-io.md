@@ -26,7 +26,7 @@ The `Capability<"…">` types are the list of the capabilities. A value that cod
 
 Plain data (the language, the voices of a site) is a parameter.
 
-A built value is never a parameter. The engine is a built value as the others are: code gets it from the bag. The one exception is the sync authoring API of `@beff/aula`, which has no bag: it reads the engine of the open run ([ADR 18](18-local-video-run.md)).
+A built value is never a parameter. The engine is a function of the bag, as each other built value. Async code calls `await getEngineMemoized(capabilities)`. Sync code calls `getEngine(capabilities)`: it reads the loaded engine from `runStorage`, and it is an error if the entry did not await the load. Only the sync authoring API of `@beff/aula` cannot take the bag: it reads the engine from the private global of the open run ([ADR 18](18-local-video-run.md)).
 
 ### How a value is kept
 
@@ -39,6 +39,8 @@ export function getEngineMemoized(capabilities: Capabilities<AssetsCapability | 
 A function of the bag that keeps its value with `once` is named `get<Name>Memoized`.
 
 `once(capabilities, key, make)` gets the key from `capabilities.runStorage`. On a miss, it makes the value and keeps it. A kept promise shares one load and keeps a failure. The key is the name of the value and its arguments (`tagger:pt-BR`).
+
+A sync function cannot await a kept promise. `getEngineMemoized` also keeps the loaded engine under a second key, and `getEngine(capabilities)` reads that key.
 
 `runStorage` is in memory. It lives for one run. A value that must outlive the run is a file.
 

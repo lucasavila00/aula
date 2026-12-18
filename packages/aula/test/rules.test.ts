@@ -24,6 +24,9 @@ import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
 
 /** A video of one chapter: one paragraph, one say and one move that fades a label in, with the
@@ -97,7 +100,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
   const project = await video([every]);
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(tested, narrationScript(tested, project, [text])[1] ?? [], "en");
   expect(lines(renderChapter(project, 1, { voice: "aula/aula", narration, lint: true }).diagnostics)).toEqual([
     "warning every-hook 13: move timed",
     "warning every-hook 7: timed chapter 1",

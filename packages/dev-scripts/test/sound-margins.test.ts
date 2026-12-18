@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 
 import type { Capabilities } from "@beff/diy";
 import {
-  runEngine,
+  getEngine,
   type AssetsCapability,
   catalogLanguage,
   catalogVoice,
@@ -38,6 +38,9 @@ import {
 import { PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
 import { spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of the tests. */
+const tested = await nodeEngine();
 
 /** Sentences with soft onsets and soft ends. */
 const SENTENCES = ["He has a plan.", "Five steps follow.", "Shapes move.", "All of it.", "So the model learns."];
@@ -101,9 +104,9 @@ async function rawSound(
     const english = catalogLanguage(await getCatalogMemoized(capabilities), "en").aulaVoice;
     const weights = await capabilities.assets.hosted(english);
     if (weights._tag === "Left") throw new Error(weights.left);
-    const model = aulaVoiceModel(weights.right);
+    const model = aulaVoiceModel(tested, weights.right);
     return async (text) => {
-      const calls = runEngine()
+      const calls = getEngine(tested)
         .tts.tokenBatches(text, "en", [])
         .map(({ ids }) => model.speak(Uint32Array.from([0, ...ids, 0]), {}).audio);
       const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, 0));
@@ -199,7 +202,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
         pause: 0,
       };
       const speech = await narrator.speak(words, cue);
-      const narrated = narratedChapter([cue], [speech]);
+      const narrated = narratedChapter(tested, [cue], [speech]);
       const { narration } = narrated;
       const samples = spokenSamples(narrated);
       const start = narration.cues[0]?.sentences[1];

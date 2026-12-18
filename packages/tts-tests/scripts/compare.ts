@@ -26,15 +26,16 @@ if (onnxPath == null || weightsPath == null || cuesPath == null) {
 }
 const parity = process.env["PARITY"] === "1";
 ort.env.wasm.numThreads = 1;
-await using run = await videoRun({
+const bag = {
   assets: {
     ...packagedFiles((url) => readFile(url)),
     hosted: () => Promise.resolve({ _tag: "Left" as const, left: "no hosted file" }),
   },
   runStorage: memoryStorage(),
   tex: { sync: requireTex },
-});
-const narrator = load(new Uint8Array(await readFile(weightsPath)));
+};
+await using run = await videoRun(bag);
+const narrator = load(bag, new Uint8Array(await readFile(weightsPath)));
 narrator.setParity(parity);
 const level = parity ? "disabled" : "all";
 const session = await ort.InferenceSession.create(onnxPath, {

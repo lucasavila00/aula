@@ -19,7 +19,7 @@ import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import {
-  runEngine,
+  getEngine,
   narrationScript,
   phonemize,
   type ScriptCue,
@@ -52,6 +52,7 @@ async function cli(): Promise<ScriptCue[][]> {
   const project = loaded.video;
   const files = loaded.host;
   const { checked } = await checkTimed(
+    tested,
     project,
     files,
     null,
@@ -59,8 +60,8 @@ async function cli(): Promise<ScriptCue[][]> {
     () => Promise.resolve(),
     [],
   );
-  expect((await orderCheck(project, checked, new Map())).findings).toEqual([]);
-  return narrationScript(project, checked.texts);
+  expect((await orderCheck(tested, project, checked, new Map())).findings).toEqual([]);
+  return narrationScript(tested, project, checked.texts);
 }
 
 /** The cues of the browser's script: the page's load of a folder with this one
@@ -99,14 +100,14 @@ async function browser(): Promise<ScriptCue[][]> {
   const loaded = await loadVideos(
     DISK,
     files,
-    workspaceHost(await plainFrames()),
+    workspaceHost(await plainFrames(DISK)),
     (bundle) => writtenBundle(DISK, modules, bundle.files, player, (url) => import(url)),
     esbuild,
   );
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [video] = loaded.right.videos;
   if (video == null) throw new Error(`${FIXTURE} has no video`);
-  const opened = await loadProject(video, workspaceHost(await plainFrames()));
+  const opened = await loadProject(DISK, video, workspaceHost(await plainFrames(DISK)));
   if (opened._tag === "Left") throw new Error(opened.left.map((d) => d.message).join("\n"));
   const project = opened.right;
   const script = project.script();
@@ -120,7 +121,7 @@ const spoken = (script: ScriptCue[][]): string[][] => script.map((cues) => cues.
 /** The word notes of `aula check` on a script (the engine's model of a check of no chapter), with
  * no place: each one names the files in its way. */
 const notes = (script: ScriptCue[][]): string[] =>
-  runEngine()
+  getEngine(tested)
     .engine.videoCheck([], {
       name: "",
       title: "",
@@ -139,7 +140,7 @@ const notes = (script: ScriptCue[][]): string[] =>
 
 /** The script with no reading from `pronounce` or the video lexicon. */
 const written = (script: ScriptCue[][]): ScriptCue[][] =>
-  script.map((cues) => cues.map((c) => ({ ...c, words: runEngine().engine.words(c.text) })));
+  script.map((cues) => cues.map((c) => ({ ...c, words: getEngine(tested).engine.words(c.text) })));
 
 test("the CLI and the browser give the same phonemes for the video lexicon and pronounce", async () => {
   await using run = await videoRun(await nodeEngine());
@@ -149,14 +150,16 @@ test("the CLI and the browser give the same phonemes for the video lexicon and p
   const paragraphs = inNode[1]?.slice(1) ?? [];
   // The project's words, the kit's words, and a pronounce that comes before the lexicon.
   expect(paragraphs.join(" ")).toContain("[Aula](/ˈWlə/)");
-  expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize("M object", {})}/)`);
-  expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize("gigabytes", {})}/)`);
+  expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize(tested, "M object", {})}/)`);
+  expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize(tested, "gigabytes", {})}/)`);
   // The title and the heading are spoken with the lexicon too (#491), and with their pronounce
   // words (#499).
-  const red = `[read](/${phonemize("red", {})}/)`;
+  const red = `[read](/${phonemize(tested, "red", {})}/)`;
   expect(inNode[0]).toEqual([`The lexicon of [aula](/ˈWlə/), ${red} aloud.`]);
-  expect(inNode[1]?.[0]).toBe(`How a [Mobject](/${phonemize("M object", {})}/) is ${red}.`);
-  expect(inBrowser.flat().map((t) => phonemize(t, {}))).toEqual(inNode.flat().map((t) => phonemize(t, {})));
+  expect(inNode[1]?.[0]).toBe(`How a [Mobject](/${phonemize(tested, "M object", {})}/) is ${red}.`);
+  expect(inBrowser.flat().map((t) => phonemize(tested, t, {}))).toEqual(
+    inNode.flat().map((t) => phonemize(tested, t, {})),
+  );
   // The notes of `aula check` (#495) come from the script, so they are the same too. The lexicon
   // decides each unclear word of this example: without it, the words have notes.
   expect(notes(browserCues)).toEqual(notes(nodeCues));

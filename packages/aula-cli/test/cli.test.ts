@@ -5,19 +5,23 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, AulaChapter, say, videoRun } from "@beff/aula";
-import { chapterNames, planned, runEngine } from "aula-engine";
+import { chapterNames, getEngine, planned } from "aula-engine";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 /** Expects that a file argument is refused with one `wrong-argument` diagnostic. */
 const wrongArgument = (message: string, hint: string) =>
   expect.objectContaining({ diagnostics: [expect.objectContaining({ code: "wrong-argument", message, hint })] });
 
 /** The engine's absolute path of an export output `out` in `cwd`. */
-const exportPath = (cwd: string, out: string): string => planned(() => runEngine().engine.exportPath(cwd, out));
+const exportPath = (cwd: string, out: string): string =>
+  planned(tested, () => getEngine(tested).engine.exportPath(cwd, out));
 
 describe("aula CLI", () => {
   test("export file paths accept good endings and reject bad endings", async () => {

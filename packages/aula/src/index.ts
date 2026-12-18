@@ -70,7 +70,6 @@ export {
   withProjectFonts,
 } from "./chapter-run.ts";
 export { videoRun } from "./run-engine.ts";
-export { runEngine } from "aula-engine";
 export type {
   Either,
   Assets,

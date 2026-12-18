@@ -6,21 +6,21 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
-import { getG2pMemoized } from "../src/load.ts";
-import { runEngine } from "../src/run-engine.ts";
+import type { Capabilities } from "@beff/diy";
+import type { AssetsCapability } from "../src/files.ts";
+import { getEngine, getG2pMemoized } from "../src/load.ts";
+import type { RunStorageCapability } from "../src/run-storage.ts";
 import { phonemize } from "../src/text.ts";
 import { memoryStorage } from "../src/run-storage.ts";
 import { countingAssets } from "./fixtures/assets.ts";
-import { openTestRun } from "./fixtures/run.ts";
 
 const FIXTURES = new URL("../../../crates/aula-voice-g2p/tests/data/misaki.jsonl", import.meta.url);
 
-/** A run with a new engine client's G2P data in the test. */
-async function withEngine(): Promise<{ run: AsyncDisposable }> {
+/** A bag with a new engine client's G2P data in the test. */
+async function withEngine(): Promise<{ bag: Capabilities<AssetsCapability | RunStorageCapability> }> {
   const bag = { assets: countingAssets(), runStorage: memoryStorage() };
-  const run = await openTestRun(bag);
   await getG2pMemoized(bag);
-  return { run };
+  return { bag };
 }
 
 interface Row {
@@ -29,7 +29,7 @@ interface Row {
 }
 
 test("the engine's misaki gives Python misaki's phonemes, byte for byte", { timeout: 120_000 }, async () => {
-  await using run = (await withEngine()).run;
+  const { bag } = await withEngine();
   const rows = readFileSync(FIXTURES, "utf8")
     .split("\n")
     .filter(Boolean)
@@ -40,13 +40,13 @@ test("the engine's misaki gives Python misaki's phonemes, byte for byte", { time
   expect(rows.length).toBe(496);
   // No fixture text makes misaki raise an error.
   const different = rows.flatMap((row) => {
-    const got = runEngine().engine.misaki(row.text);
+    const got = getEngine(bag).engine.misaki(row.text);
     return got === row.phonemes ? [] : [{ text: row.text, want: row.phonemes, got }];
   });
   expect(different).toEqual([]);
 });
 
 test("phonemize reads empty and whitespace-only text as nothing", async () => {
-  await using run = (await withEngine()).run;
-  expect(["", " ", "\n\t "].map((text) => phonemize(text, {}))).toEqual(["", "", ""]);
+  const { bag } = await withEngine();
+  expect(["", " ", "\n\t "].map((text) => phonemize(bag, text, {}))).toEqual(["", "", ""]);
 });

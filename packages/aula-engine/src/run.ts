@@ -9,9 +9,12 @@
 // host also says how a frame's file is named in diagnostics (`name`). Frames that `name` drops
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
+import type { Capabilities } from "@beff/diy";
+
 import { AulaError, type Either } from "./errors.ts";
+import { getEngine } from "./load.ts";
+import type { RunStorageCapability } from "./run-storage.ts";
 import { runUserCode } from "./user-code.ts";
-import { runEngine } from "./run-engine.ts";
 import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location } from "./generated/interfaces/aula-engine-types.js";
 import type { Thrown } from "./generated/interfaces/aula-engine-engine.js";
@@ -68,8 +71,8 @@ export function chapterNames(project: { readonly chapters: readonly { readonly i
 
 /** The frames of an error from the text of its stack (V8, SpiderMonkey or JavaScriptCore), read
  * by the engine (`stack-frames`), with `file:` URLs as paths. */
-export function stackFrames(made: Error): StackFrame[] {
-  return runEngine()
+export function stackFrames(capabilities: Capabilities<RunStorageCapability>, made: Error): StackFrame[] {
+  return getEngine(capabilities)
     .engine.stackFrames(made.stack ?? "")
     .map((f) => ({ function: f.function, ...place(f.location) }));
 }
@@ -78,8 +81,8 @@ export function stackFrames(made: Error): StackFrame[] {
 const place = (at: Location): Omit<StackFrame, "function"> => ({ file: at.file, line: at.line, col: at.col });
 
 /** The host of Node: the frames of the stack text, each file named by its path, and each path taken as a file. */
-export const nodeHost = (): Host => ({
-  frames: (made) => stackFrames(made),
+export const nodeHost = (capabilities: Capabilities<RunStorageCapability>): Host => ({
+  frames: (made) => stackFrames(capabilities, made),
   name: (file) => file,
   exists: () => true,
 });
@@ -132,10 +135,10 @@ function engineDiagnostic(thrown: unknown): Diagnostic | undefined | null {
 
 /** Runs an engine call: its value, or the diagnostic of the error of its WIT `result` (which the
  * engine throws as an AulaError). Any other throw goes up. */
-export function engineCall<T>(run: () => T): Either<Diagnostic, T> {
+export function engineCall<T>(capabilities: Capabilities<RunStorageCapability>, run: () => T): Either<Diagnostic, T> {
   const ran = runUserCode(run);
   if (ran._tag === "Right") return ran;
-  if (runEngine().isEngineError(ran.left)) return { _tag: "Left", left: ran.left.diagnostic };
+  if (getEngine(capabilities).isEngineError(ran.left)) return { _tag: "Left", left: ran.left.diagnostic };
   throw ran.left;
 }
 
@@ -152,7 +155,7 @@ function causeChain(value: unknown): unknown[] {
 
 /** One value of a thrown chain as the engine takes it: its frames as `host` reads and names
  * them (the frames of files that `host` does not name are left out). */
-function thrownOf(value: unknown, host: Host): Thrown {
+function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unknown, host: Host): Thrown {
   if (!(value instanceof Error)) {
     return { error: false, name: "", message: typeof value === "string" ? value : String(value), frames: [] };
   }
@@ -165,7 +168,7 @@ function thrownOf(value: unknown, host: Host): Thrown {
     .frames(value)
     .filter((f) => host.name(f.file) != null)
     .map((f) => ({ function: f.function, location: named(f) }));
-  const syntax = runEngine().engine.syntaxPlace(value.stack ?? "");
+  const syntax = getEngine(capabilities).engine.syntaxPlace(value.stack ?? "");
   const own = engineDiagnostic(value);
   // An error of a define call with no place of its own is at the caller of that call. An error
   // that a module loader found is at its place (`AulaError.at`).
@@ -187,10 +190,15 @@ function thrownOf(value: unknown, host: Host): Thrown {
  * frame in the chapter file `chapterFile` (as the stack names it) is the location, the workspace
  * frames before it are the stack. When a callback threw inside the engine call, that error is the
  * one reported, with its own stack. */
-export function diagnosticOf(value: unknown, chapterFile: string, host: Host): Diagnostic {
+export function diagnosticOf(
+  capabilities: Capabilities<RunStorageCapability>,
+  value: unknown,
+  chapterFile: string,
+  host: Host,
+): Diagnostic {
   const thrown = hasPending() ? takePending() : value;
-  const chain = causeChain(thrown).map((link) => thrownOf(link, host));
-  return runEngine().engine.thrownDiagnostic(chain, host.name(chapterFile) ?? chapterFile);
+  const chain = causeChain(thrown).map((link) => thrownOf(capabilities, link, host));
+  return getEngine(capabilities).engine.thrownDiagnostic(chain, host.name(chapterFile) ?? chapterFile);
 }
 
 /** The result of a read or a drawing: `ok` is false when there are errors; `value` is there when the chapter

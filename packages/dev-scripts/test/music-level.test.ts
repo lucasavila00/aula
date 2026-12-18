@@ -30,7 +30,7 @@ import {
   type DrawnTimeline,
   Lazy,
   narrationScript,
-  runEngine,
+  getEngine,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -86,20 +86,20 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    const MIX = runEngine().site.catalog().mix;
+    const MIX = getEngine(tested).site.catalog().mix;
     await using lazies = Lazy.scope();
     await using runStorage = memoryStorage();
     const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(PROJECT), path.basename(PROJECT));
     const project = loaded.video;
     if (project.music === false) throw new Error("the long music fixture has no music");
-    const script = narrationScript(project, texts(project, loaded.host));
+    const script = narrationScript(tested, project, texts(project, loaded.host));
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
     const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-    const { narration } = narratedChapter(cues, speeches);
+    const { narration } = narratedChapter(tested, cues, speeches);
     const rate = narration.sampleRate;
 
     const { seed } = project.music;
@@ -184,7 +184,12 @@ test(
 
     console.log(`music-level: narration ${voice.toFixed(1)} LUFS`);
     for (const track of TRACKS) {
-      const bed = loadMusicBed(track, await musicStems(voiceBag(runStorage), pickBed(track, seed).files), MIX);
+      const bed = loadMusicBed(
+        tested,
+        track,
+        await musicStems(voiceBag(runStorage), pickBed(tested, track, seed).files),
+        MIX,
+      );
       const all = levels(bed, 4);
       const pulse = levels(bed, 2);
       const low = levels(bed, 1);

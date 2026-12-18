@@ -37,6 +37,9 @@ import { PHONON_SECOND_VOICE, PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 /** The SHA-256 of the samples of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
 
@@ -146,7 +149,7 @@ test(
     await using run = await videoRun(await nodeEngine());
     await using runStorage = memoryStorage();
     const host = {
-      frames: (made: Error) => stackFrames(made),
+      frames: (made: Error) => stackFrames(tested, made),
       name: (name: string) => path.basename(name),
       exists: () => true,
     };
@@ -168,7 +171,7 @@ test(
     );
     const read = readChapter(project, 1, { host });
     if (read.value == null) throw new Error("the chapter did not read");
-    const cue = narrationScript(project, [read.value])[1]?.[1];
+    const cue = narrationScript(tested, project, [read.value])[1]?.[1];
     if (cue == null) throw new Error("the script has no paragraph");
     const speech = await voiceNarrator(voiceBag(runStorage), PHONON_TEST_VOICE, "en").speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
@@ -178,7 +181,7 @@ test(
 /** The paragraph cue of a project with the say `item` and the lexicon `lexicon`. */
 const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
   const host = {
-    frames: (made: Error) => stackFrames(made),
+    frames: (made: Error) => stackFrames(tested, made),
     name: (name: string) => path.basename(name),
     exists: () => true,
   };
@@ -196,7 +199,7 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
   );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
-  const cue = narrationScript(project, [read.value])[1]?.[1];
+  const cue = narrationScript(tested, project, [read.value])[1]?.[1];
   if (cue == null) throw new Error("the script has no paragraph");
   return cue;
 };

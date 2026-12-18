@@ -19,6 +19,9 @@ import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const theme: m.ThemePart = {
   picture: {
     background: "#000000",
@@ -74,7 +77,7 @@ test("shuffle gives the same order in each run of a chapter", async () => {
   expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en");
+  const narration = estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en");
   expect(renderChapter(project, 1, { voice: "aula/aula", narration }).diagnostics).toEqual([]);
   // Two checks, and the drawing of the render: each move runs once in a drawing.
   expect(orders.length).toBe(3);

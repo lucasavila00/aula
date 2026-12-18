@@ -14,7 +14,7 @@ import { expect, test } from "vitest";
 import {
   type AssetsCapability,
   memoryStorage,
-  runEngine,
+  getEngine,
   type PinnedFile,
   type RunStorageCapability,
 } from "aula-engine";
@@ -110,8 +110,8 @@ test("checkVoiceFiles: the files at their places are not read and not downloaded
   await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
   const bag = { ...bagOf(got.fetch, []), runStorage };
-  const { site } = runEngine();
-  for (const file of await placed(site.voiceFiles("aula/aula", "en").files)) {
+  const { site } = getEngine(tested);
+  for (const file of await placed(tested, site.voiceFiles("aula/aula", "en").files)) {
     const at = cachedAsset(cacheFolder.path, file);
     await fs.mkdir(path.dirname(at), { recursive: true });
     await fs.writeFile(at, "");

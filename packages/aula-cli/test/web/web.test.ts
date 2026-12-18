@@ -1,5 +1,5 @@
 import {
-  runEngine,
+  getEngine,
   catalogLanguage,
   catalogVoice,
   type TexCapability,
@@ -35,13 +35,13 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests, its catalog and aula-voice's English weight file. */
-const catalogNow = () => runEngine().site.catalog();
+const catalogNow = () => getEngine(tested).site.catalog();
 const aulaVoiceWeights = () => catalogLanguage(catalogNow(), "en").aulaVoice;
 
 /** The URL path of the copy of `file` on `aula web` (`site-paths` of the engine). */
 function servedAt(file: PinnedFile): string {
   const options = { build: "", series: [], hosted: [file], localAssets: true };
-  return `/${runEngine().site.sitePaths([], options).hosted[0]?.url ?? ""}`;
+  return `/${getEngine(tested).site.sitePaths([], options).hosted[0]?.url ?? ""}`;
 }
 
 /** The site of a site bundle that has no diagnostics. */

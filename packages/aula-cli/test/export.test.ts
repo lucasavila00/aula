@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show, AulaThumbnail, videoRun } from "@beff/aula";
 import {
-  runEngine,
+  getEngine,
   AulaError,
   settled,
   type TexCapability,
@@ -48,7 +48,7 @@ const RATE = 24_000;
 const VIDEO = { width: 1280, height: 720, fps: 60 };
 
 /** The format of the `--resolution` and `--fps` options `values`. */
-const formatOf = (values: [string, number][]) => exportFormat(new Map(values));
+const formatOf = (values: [string, number][]) => exportFormat(tested, new Map(values));
 
 /** A narrator that speaks each word in 0.3 seconds (7200 samples at 24 kHz): sample `i` of a cue
  * is `signal(i)`. */
@@ -301,7 +301,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         stills: [],
         paragraphs: [],
       };
-      using mixer = runEngine().music.ChapterMix.silent(timeline, rate);
+      using mixer = getEngine(tested).music.ChapterMix.silent(timeline, rate);
       return mixer.mix([sound], 1);
     };
     const base = mixOf(RATE);
@@ -826,7 +826,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures/language-es"));
     // The video has no notice of its own: the voice notice still shows.
     expect(loaded.video.theme.picture.notice).toBe(false);
-    const notice = runEngine().site.runNotice("phonon/noa", undefined);
+    const notice = getEngine(tested).site.runNotice("phonon/noa", undefined);
     if (notice == null) throw new Error("phonon/noa has no notice");
     expect(notice).toContain("Phonon 40M");
     const noticed = path.join(temp, "noticed.mp4");

@@ -9,6 +9,9 @@ import { stackFrames } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 const SOURCE = `const x = 1;\n\nfunction f() {\n  return x;\n}`;
 
 test("the parts are the background, the line numbers and the lines of characters", async () => {
@@ -99,7 +102,7 @@ test("a language with no grammar is an error at the Code call", async () => {
     }),
   );
   const host = {
-    frames: (made: Error) => stackFrames(made),
+    frames: (made: Error) => stackFrames(tested, made),
     name: (file: string) => path.basename(file),
     exists: () => true,
   };
@@ -114,7 +117,7 @@ test("a language with no grammar is an error at the Code call", async () => {
       ],
     ]
   `);
-  const before = call == null ? undefined : stackFrames(call)[0]?.line;
+  const before = call == null ? undefined : stackFrames(tested, call)[0]?.line;
   expect(diagnostics[0]?.location?.line).toBe((before ?? 0) + 1);
   expect(diagnostics[0]?.hint).toContain("TypeScript");
 });

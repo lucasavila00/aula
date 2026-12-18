@@ -25,9 +25,9 @@ import {
   type SceneSampler,
   type AssetsCapability,
   type RunStorageCapability,
+  getEngineMemoized,
   getSamplerMemoized,
   once,
-  runEngine,
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 
@@ -215,7 +215,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
       overKey = key;
       over = null;
       if (want && chapter && lines) {
-        const { engine } = runEngine();
+        const { engine } = await getEngineMemoized(capabilities);
         // A later message changed the caption while the engine loaded.
         if (overKey !== key) return;
         const mark = want.mark == null ? undefined : want.mark;

@@ -8,6 +8,9 @@ import { draw, redrawnWave } from "../stress-cases.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 setFlagsFromString("--expose-gc");
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the `gc` of `--expose-gc`
 const gc = runInNewContext("gc") as () => void;
@@ -25,6 +28,7 @@ test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8
     }
   };
   const drawn = draw(
+    tested,
     redrawnWave(2500, at),
     10,
     () => performance.now(),

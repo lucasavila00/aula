@@ -21,8 +21,8 @@ import {
   estimateNarration,
   type TexCapability,
   type AssetsCapability,
+  getEngineMemoized,
   type RunStorageCapability,
-  runEngine,
 } from "aula-engine";
 import {
   entryVideos,
@@ -115,7 +115,7 @@ export function buildHost(
     await project.readChapter?.(chapter + 1);
     const drawn = project.render(
       chapter + 1,
-      estimateNarration(script.right.script[chapter + 1] ?? [], project.language),
+      estimateNarration(capabilities, script.right.script[chapter + 1] ?? [], project.language),
       effectiveVoice(project.narrator, choice),
     );
     if (drawn._tag === "Left") return null;
@@ -139,12 +139,12 @@ export function buildHost(
     if (prebuilt == null) return failed([]);
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = fileReader(files);
-    const host = workspaceHost(await plainFrames(), media);
-    const entry = await entryVideos(prebuilt.right, host, capabilities.modules);
+    const host = workspaceHost(await plainFrames(capabilities), media);
+    const entry = await entryVideos(capabilities, prebuilt.right, host, capabilities.modules);
     if (entry._tag === "Left") return failed(entry.left);
     const video = entry.right.videos.find((one) => one.id === name);
     if (video == null) return failed([]);
-    const module = await thumbnailModule(video, host);
+    const module = await thumbnailModule(capabilities, video, host);
     if (module._tag === "Left") return failed(module.left);
     const drawn = await read(() => thumbnailScene(video, module.right, host));
     return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right, problem: null };
@@ -154,6 +154,7 @@ export function buildHost(
    * its alt text, whether it has an `embed`, and its text scene (the engine shapes its words,
    * centred for the band). The title card (chapter 0) has only its card frame. */
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
+    const engine = await getEngineMemoized(capabilities);
     const project = await loadedProject(name, "slides");
     if (project == null) return null;
     const script = await (project.readScript?.() ?? project.script());
@@ -161,7 +162,7 @@ export function buildHost(
     await project.readChapter?.(chapter);
     const drawn = project.render(
       chapter,
-      estimateNarration(script.right.script[chapter] ?? [], project.language),
+      estimateNarration(capabilities, script.right.script[chapter] ?? [], project.language),
       effectiveVoice(project.narrator, choice),
     );
     if (drawn._tag === "Left") return null;
@@ -182,12 +183,10 @@ export function buildHost(
     if (text == null) return null;
     return {
       ...views,
-      texts: runEngine()
-        .engine.paragraphTexts(text)
-        .map((paragraph) => {
-          const made = project.slideText?.(paragraph);
-          return made == null ? null : new Uint8Array(made);
-        }),
+      texts: engine.engine.paragraphTexts(text).map((paragraph) => {
+        const made = project.slideText?.(paragraph);
+        return made == null ? null : new Uint8Array(made);
+      }),
     };
   };
   const built = localVideos(capabilities, voices);
@@ -232,7 +231,7 @@ export function buildHost(
       timeline: state.timeline,
       duration: state.duration,
       soundStarts: state.soundStarts,
-      errors: shown(state.errors),
+      errors: shown(capabilities, state.errors),
       stems: state.stems,
       voice: state.voice,
       speed: state.speed,
@@ -248,7 +247,7 @@ export function buildHost(
   return (message) => {
     switch (message.kind) {
       case "show":
-        post({ kind: "shown", id: message.id, diagnostics: shown(message.diagnostics) }, []);
+        post({ kind: "shown", id: message.id, diagnostics: shown(capabilities, message.diagnostics) }, []);
         return;
       case "watch":
         sent = [];

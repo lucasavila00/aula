@@ -3,7 +3,7 @@
 // band), at the one size and lines of its video (`slideLayout` of the engine).
 
 import { m, videoRun } from "@beff/aula";
-import { runEngine, OP, OP_WORDS, type FrameCommands, getSamplerMemoized } from "aula-engine";
+import { getEngine, OP, OP_WORDS, type FrameCommands, getSamplerMemoized } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideMoveShare, slideTextScene } from "../src/slides.ts";
@@ -14,7 +14,7 @@ const tested = await nodeEngine();
 
 /** The one size and the lines of each paragraph of a video of `paragraphs`, from the engine. */
 function slideLayout(paragraphs: string[]) {
-  return runEngine().engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
+  return getEngine(tested).engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
 }
 
 /** The points of the outline at word `at` of `words`/`floats`. */

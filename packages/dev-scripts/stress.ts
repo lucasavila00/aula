@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import { runEngine } from "aula-engine";
+import { getEngine } from "aula-engine";
 import { render } from "../aula-cli/src/generated/aula-render.js";
 import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";
 import {
@@ -72,12 +72,14 @@ const expectedOf = (c: StressCase) => ({
 async function point(name: string, n: number, t: number, above: boolean): Promise<void> {
   const c = caseNamed(name);
   let stills = 0;
-  await using opened = await videoRun(await nodeEngine());
+  const bag = await nodeEngine();
+  await using opened = await videoRun(bag);
   let built: Built;
   if (name === "baseline") built = baseline();
   else if (c == null) throw new Error(`no stress case ${name}`);
   else built = above && c.limit?.build != null ? c.limit.build(n, t) : c.build(n, t);
   const drawn = draw(
+    bag,
     built,
     t,
     () => performance.now(),
@@ -96,7 +98,7 @@ async function point(name: string, n: number, t: number, above: boolean): Promis
     drawn.error == null ? { kind: "ok" } : outcomeOf(drawn.error.code ?? "", drawn.error.message);
   const measured: Measured = {
     outcome,
-    memory: runEngine().memoryBytes(),
+    memory: getEngine(bag).memoryBytes(),
     scene: Math.max(0, ...drawn.scenes),
     seconds: drawn.seconds,
     stills,

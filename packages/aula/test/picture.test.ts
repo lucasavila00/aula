@@ -22,6 +22,9 @@ import {
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
 /** The line of the call to `here`, in this file. */
 const here = (): number => {
   const line = new Error("here").stack?.split("\n")[2]?.match(/:(\d+):\d+\)?$/)?.[1];
@@ -61,7 +64,7 @@ const files = new Map<string, Uint8Array>([
 ]);
 
 const host: Host = {
-  frames: (made: Error) => stackFrames(made),
+  frames: (made: Error) => stackFrames(tested, made),
   // A frame's file is an absolute path; a file of `files` keeps its name.
   name: (file) => (file.startsWith("/") ? path.basename(file) : file),
   exists: () => true,
