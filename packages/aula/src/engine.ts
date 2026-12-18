@@ -305,35 +305,6 @@ function insertCurves(n: number, controls: readonly Point[]): Point[] {
   return engine().insertCurves([...controls], n);
 }
 
-/** The subpaths of control points: a curve that does not start where the last one ended
- * starts a new one (Manim `get_subpaths_from_points`). */
-function subpathsOf(controls: readonly Point[]): Point[][] {
-  const out: Point[][] = [];
-  for (const c of curvesOf(controls)) {
-    const last = out.at(-1);
-    const end = last?.at(-1);
-    if (last != null && end != null && c[0] != null && norm(sub(end, c[0])) < 1e-6) last.push(...c);
-    else out.push([...c]);
-  }
-  return out;
-}
-
-/** Subpath `n`, or a point curve at the last point when there is no subpath `n` (Manim
- * `align_points`). */
-function nthSubpath(list: readonly Point[][], n: number): Point[] {
-  const last = list.at(-1)?.at(-1) ?? ORIGIN;
-  return list[n] ?? [last, last, last, last];
-}
-
-/** The count of rows or columns of `arrangeInGrid`: given, or from the alignments or sizes. */
-function gridSize(
-  n?: number | null | undefined,
-  alignments?: string | null | undefined,
-  sizes?: readonly unknown[] | null | undefined,
-): number | undefined | null {
-  return n ?? alignments?.length ?? sizes?.length;
-}
-
 /** The points after the last whole curve of each node: a path that `startNewPath` started
  * (Manim's points that are not a whole curve). A copy does not keep them. */
 const pendingOf = new WeakMap<object, Point[]>();
@@ -789,40 +760,7 @@ export class Mobject {
   /** The proportion of the path's length at `point`, which must be on the path (Manim
    * `proportion_from_point`). */
   proportionFromPoint(point: Point): number {
-    const curves = this.getCubicBezierTuples();
-    const steps = 64;
-    const lengths = curves.map((c) => {
-      let length = 0;
-      for (let i = 0; i < steps; i++)
-        length += norm(sub(engine().curvePoint(c, (i + 1) / steps), engine().curvePoint(c, i / steps)));
-      return length;
-    });
-    const total = lengths.reduce((a, b) => a + b, 0);
-    let before = 0;
-    for (const [i, c] of curves.entries()) {
-      for (let k = 0; k <= steps; k++) {
-        let t = k / steps;
-        // Refine the nearest sample by halving the step.
-        let h = 1 / steps;
-        for (let r = 0; r < 30; r++) {
-          h /= 2;
-          const [a, b] = [Math.max(0, t - h), Math.min(1, t + h)];
-          const best = [a, t, b].reduce((x, y) =>
-            norm(sub(engine().curvePoint(c, y), point)) < norm(sub(engine().curvePoint(c, x), point)) ? y : x,
-          );
-          t = best;
-        }
-        if (norm(sub(engine().curvePoint(c, t), point)) < 1e-6) {
-          let partial = 0;
-          const n = Math.max(1, Math.round(t * steps));
-          for (let j = 0; j < n; j++)
-            partial += norm(sub(engine().curvePoint(c, ((j + 1) * t) / n), engine().curvePoint(c, (j * t) / n)));
-          return total === 0 ? 0 : (before + partial) / total;
-        }
-      }
-      before += lengths[i] ?? 0;
-    }
-    return wrong("proportionFromPoint", `the point [${point.join(", ")}] is not on the path`);
+    return raw(this).proportionFromPoint(point);
   }
   /** `nPieces` copies of the own path, each one piece of it, as a VGroup (Manim
    * `get_pieces`). */
@@ -1106,13 +1044,8 @@ export class Mobject {
   /** Mirrors the mobject across the line through its center (or `aboutPoint`, or the critical
    * point `aboutEdge`) in the direction `axis` (Manim `flip`: a half turn about `axis`). */
   flip(axis: Point = UP, opts: AboutOptions = {}): this {
-    const n = norm(axis);
-    if (n === 0) return wrong("flip", "axis must not be [0, 0]");
-    const [ux, uy] = mul(axis, 1 / n);
-    return this.applyPointsFunctionAboutPoint(
-      (ps) => ps.map(([x, y]) => [(2 * ux * ux - 1) * x + 2 * ux * uy * y, 2 * ux * uy * x + (2 * uy * uy - 1) * y]),
-      opts,
-    );
+    raw(this).flip(axis, aboutOf(this, opts.aboutPoint, opts.aboutEdge));
+    return this;
   }
   /** Moves the critical point `alignedEdge` of the mobject onto the point, or onto the same
    * critical point of the mobject. `coorMask` `[1, 0]` moves along x only. */
@@ -1168,26 +1101,13 @@ export class Mobject {
   /** Moves the critical point in `direction` to the frame edge, `buff` inside (Manim
    * `align_on_border`). */
   alignOnBorder(direction: Point, buff = MED_LARGE_BUFF): this {
-    const here = this.getCriticalPoint(direction);
-    const v = [0, 1].map((k) => {
-      const d = direction[k] ?? 0;
-      const sign = Math.sign(d);
-      const half = k === 0 ? FRAME_WIDTH / 2 : FRAME_HEIGHT / 2;
-      return (sign * half - (here[k] ?? 0) - buff * d) * Math.abs(sign);
-    });
-    return this.shift([v[0] ?? 0, v[1] ?? 0]);
+    raw(this).alignOnBorder(direction, buff);
+    return this;
   }
   /** Moves the mobject inside the frame where an edge is past it, `buff` from the edge
    * (Manim `shift_onto_screen`). */
   shiftOntoScreen(opts: { buff?: number | null | undefined } = {}): this {
-    const { buff: buffValue = MED_LARGE_BUFF } = opts;
-    const buff = buffValue ?? MED_LARGE_BUFF;
-    for (const v of [UP, DOWN, LEFT, RIGHT]) {
-      const dim = v[0] === 0 ? 1 : 0;
-      const max = (dim === 0 ? FRAME_WIDTH / 2 : FRAME_HEIGHT / 2) - buff;
-      const edge = this.getEdgeCenter(v);
-      if (edge[0] * v[0] + edge[1] * v[1] > max) this.toEdge(v, { buff });
-    }
+    raw(this).shiftOntoScreen(opts.buff ?? MED_LARGE_BUFF);
     return this;
   }
   toCorner(corner: Point = DL, opts: { buff?: number | null | undefined } = {}): this {
@@ -1294,101 +1214,20 @@ export class Mobject {
    * `arrange_in_grid`). With no `rows` and `cols`, the grid is about square; with one of them,
    * the other fits all the submobjects. */
   arrangeInGrid(opts: GridOptions = {}): this {
-    const {
-      buff: buffValue = MED_SMALL_BUFF,
-      cellAlignment: cellAlignmentValue = ORIGIN,
-      rowAlignments,
-      colAlignments,
-      flowOrder: flowOrderValue = "rd",
-    } = opts;
-    const buff = buffValue ?? MED_SMALL_BUFF;
-    const cellAlignment = cellAlignmentValue ?? ORIGIN;
-    const flowOrder = flowOrderValue ?? "rd";
-    const mobs: (Mobject | undefined | null)[] = this.submobjects;
-    const start = this.getCenter();
-    let cols = gridSize(opts.cols, colAlignments, opts.colWidths);
-    let rows = gridSize(opts.rows, rowAlignments, opts.rowHeights);
-    if (rows == null && cols == null) cols = Math.ceil(Math.sqrt(mobs.length));
-    if (rows == null) rows = Math.ceil(mobs.length / (cols ?? 1));
-    if (cols == null) cols = Math.ceil(mobs.length / rows);
-    const [r, c] = [rows, cols];
-    if (r * c < mobs.length) {
-      return wrong(
-        "arrangeInGrid",
-        `${String(r)} rows and ${String(c)} columns have too few cells for ${String(mobs.length)} submobjects`,
-      );
-    }
-    const [buffX, buffY] = typeof buff === "number" ? [buff, buff] : buff;
-    const alignments = (
-      a: string | undefined | null,
-      n: number,
-      map: Record<string, Point>,
-      name: string,
-      keep: Point,
-    ): Point[] => {
-      if (a == null) return Array.from({ length: n }, () => [cellAlignment[0] * keep[0], cellAlignment[1] * keep[1]]);
-      if (a.length !== n)
-        wrong("arrangeInGrid", `${name}Alignments has ${String(a.length)} characters for ${String(n)} ${name}s`);
-      return a
-        .split("")
-        .map(
-          (ch) => map[ch] ?? wrong("arrangeInGrid", `${name}Alignments has an unknown character ${JSON.stringify(ch)}`),
-        );
-    };
-    const rowAlign = alignments(rowAlignments, r, { u: UP, c: ORIGIN, d: DOWN }, "row", RIGHT).toReversed();
-    const colAlign = alignments(colAlignments, c, { l: LEFT, c: ORIGIN, r: RIGHT }, "col", UP);
-    const index: Record<string, (i: number, j: number) => number> = {
-      dr: (i, j) => r - i - 1 + j * r,
-      dl: (i, j) => r - i - 1 + (c - j - 1) * r,
-      ur: (i, j) => i + j * r,
-      ul: (i, j) => i + (c - j - 1) * r,
-      rd: (i, j) => (r - i - 1) * c + j,
-      ld: (i, j) => (r - i - 1) * c + (c - j - 1),
-      ru: (i, j) => i * c + j,
-      lu: (i, j) => i * c + (c - j - 1),
-    };
-    const at =
-      index[flowOrder] ??
-      wrong("arrangeInGrid", `flowOrder must be rd, dr, ld, dl, ru, ur, lu or ul; got ${flowOrder}`);
-    const grid = Array.from({ length: r }, (_r, i) => Array.from({ length: c }, (_c, j) => mobs[at(i, j)]));
-    const measuredHeights = grid.map((cells) => Math.max(0, ...cells.map((m) => m?.height ?? 0)));
-    const measuredWidths = Array.from({ length: c }, (_c, j) =>
-      Math.max(0, ...grid.map((cells) => cells[j]?.width ?? 0)),
-    );
-    const sizes = (
-      given: readonly (number | undefined | null)[] | undefined | null,
-      n: number,
-      measured: number[],
-      name: string,
-    ): number[] => {
-      const list = given == null || given.length === 0 ? Array.from({ length: n }, () => undefined) : [...given];
-      if (list.length !== n) wrong("arrangeInGrid", `${name} has ${String(list.length)} values for ${String(n)}`);
-      return list.map((v, k) => v ?? measured[k] ?? 0);
-    };
-    const heights = sizes(
-      opts.rowHeights == null ? undefined : opts.rowHeights.toReversed(),
-      r,
-      measuredHeights,
-      "rowHeights",
-    );
-    const widths = sizes(opts.colWidths, c, measuredWidths, "colWidths");
-    let y = 0;
-    for (let i = 0; i < r; i++) {
-      let x = 0;
-      for (let j = 0; j < c; j++) {
-        const mob = grid[i]?.[j];
-        const w = widths[j] ?? 0;
-        const h = heights[i] ?? 0;
-        if (mob != null) {
-          const align = add(rowAlign[i] ?? ORIGIN, colAlign[j] ?? ORIGIN);
-          const cell: Point = [x + ((align[0] + 1) * w) / 2, y + ((align[1] + 1) * h) / 2];
-          mob.moveTo(cell, { alignedEdge: align });
-        }
-        x += w + buffX;
-      }
-      y += (heights[i] ?? 0) + buffY;
-    }
-    return this.moveTo(start);
+    const buff = opts.buff ?? MED_SMALL_BUFF;
+    const [buffX, buffY]: readonly [number, number] = typeof buff === "number" ? [buff, buff] : buff;
+    raw(this).arrangeInGrid({
+      ...(opts.rows == null ? {} : { rows: opts.rows }),
+      ...(opts.cols == null ? {} : { cols: opts.cols }),
+      buff: [buffX, buffY],
+      cellAlignment: opts.cellAlignment ?? ORIGIN,
+      ...(opts.rowAlignments == null ? {} : { rowAlignments: opts.rowAlignments }),
+      ...(opts.colAlignments == null ? {} : { colAlignments: opts.colAlignments }),
+      ...(opts.rowHeights == null ? {} : { rowHeights: opts.rowHeights.map((h) => h ?? undefined) }),
+      ...(opts.colWidths == null ? {} : { colWidths: opts.colWidths.map((w) => w ?? undefined) }),
+      flowOrder: opts.flowOrder ?? "rd",
+    });
+    return this;
   }
   /** Sorts the children by `pointToNumFunc` of their centers, or by `submobFunc` (Manim `sort`). */
   sort(
@@ -1629,17 +1468,7 @@ export class Mobject {
   /** Gives both own paths the same number of curves, subpath by subpath (Manim
    * `align_points`). */
   alignPoints(mobject: Mobject): this {
-    if (this.getNumPoints() === mobject.getNumPoints()) return this;
-    for (const m of [this, mobject]) if (m.hasNoPoints()) m.setPoints(pointMobject(m.getCenter()).getPoints());
-    const [s1, s2] = [subpathsOf(this.getPoints()), subpathsOf(mobject.getPoints())];
-    const [p1, p2]: [Point[], Point[]] = [[], []];
-    for (let n = 0; n < Math.max(s1.length, s2.length); n++) {
-      const [a, b] = [nthSubpath(s1, n), nthSubpath(s2, n)];
-      p1.push(...insertCurves(Math.max(0, (b.length - a.length) / 4), a));
-      p2.push(...insertCurves(Math.max(0, (a.length - b.length) / 4), b));
-    }
-    this.setPoints(p1);
-    mobject.setPoints(p2);
+    raw(this).alignPoints(raw(mobject));
     return this;
   }
   /** Adds curves to the own path until it has as many points as `largerMobject` (Manim
@@ -1677,23 +1506,7 @@ export class Mobject {
   /** Adds `n` children: faded copies of the children, spread evenly (Manim
    * `add_n_more_submobjects`). */
   addNMoreSubmobjects(n: number): this {
-    if (n === 0) return this;
-    const current = this.submobjects;
-    if (current.length === 0) {
-      return this.add(...Array.from({ length: n }, () => this.getPointMobject()));
-    }
-    const target = current.length + n;
-    const counts = current.map(() => 0);
-    for (let i = 0; i < target; i++) {
-      const k = Math.floor((i * current.length) / target);
-      counts[k] = (counts[k] ?? 0) + 1;
-    }
-    const list = current.flatMap((m, i) => [
-      m,
-      ...Array.from({ length: Math.max(0, (counts[i] ?? 1) - 1) }, () => this.repeatSubmobject(m).fade(1)),
-    ]);
-    for (const c of raw(this).children()) raw(this).remove(c);
-    for (const c of list) raw(this).add(raw(c));
+    raw(this).addNMoreSubmobjects(n);
     return this;
   }
   /** A copy of `submob` (Manim `repeat_submobject`). */
@@ -2053,17 +1866,7 @@ export class Mobject {
    * `get_subpath_split_indices_from_points`). `nDims` has no effect: points have two numbers. */
   // oxlint-disable-next-line no-unused-vars -- Manim's parameter: points have two numbers
   getSubpathSplitIndicesFromPoints(points: readonly Point[], nDims = 2): [number, number][] {
-    const out: [number, number][] = [];
-    const curves = Math.floor(points.length / 4);
-    for (let i = 0; i < curves; i++) {
-      const start = points[4 * i] ?? ORIGIN;
-      const previous = out.at(-1);
-      const end = points[4 * i - 1];
-      if (previous != null && end != null && this.considerPointsEquals(end, start)) {
-        previous[1] = 4 * i + 4;
-      } else out.push([4 * i, 4 * i + 4]);
-    }
-    return out;
+    return raw(this).getSubpathSplitIndicesFromPoints([...points], this.toleranceForPointEquality);
   }
   /** The subpaths of the own points (Manim `get_subpaths`). */
   getSubpaths(): Point[][] {
@@ -2202,19 +2005,7 @@ export class Mobject {
   /** Takes the style of `vmobject`, and with `family`, the children take the styles of its
    * children, paired evenly (Manim `match_style`). */
   matchStyle(vmobject: Mobject, opts: { family?: boolean | null | undefined } = {}): this {
-    this.setStyle({ ...vmobject.getStyle({ simple: true }), family: false });
-    raw(this).setCapStyle(raw(vmobject).capStyle(), false);
-    raw(this).setJointType(raw(vmobject).jointType(), false);
-    if (opts.family === false) return this;
-    const own = this.submobjects;
-    if (own.length === 0) return this;
-    const theirs = vmobject.submobjects.length === 0 ? [vmobject] : vmobject.submobjects;
-    const length = Math.max(own.length, theirs.length);
-    for (let i = 0; i < length; i++) {
-      const a = own[Math.floor((i * own.length) / length)];
-      const b = theirs[Math.floor((i * theirs.length) / length)];
-      if (a != null && b != null) a.matchStyle(b);
-    }
+    raw(this).matchStyle(raw(vmobject), opts.family !== false);
     return this;
   }
   /** The ends of the stroke of the family (Manim `set_cap_style`). */

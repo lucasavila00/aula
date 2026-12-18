@@ -23,7 +23,7 @@ use std::rc::{Rc, Weak};
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::path::Path;
-use crate::{FRAME_HEIGHT, FRAME_WIDTH};
+use crate::{DOWN, FRAME_HEIGHT, FRAME_WIDTH, LEFT, ORIGIN, RIGHT, UP};
 
 /// Fill and stroke of one node (Manim's VMobject style attributes).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -406,6 +406,30 @@ fn axis_value(min: f64, max: f64, d: f64) -> f64 {
     } else {
         (min + max) / 2.0
     }
+}
+
+/// The options of [`Mob::arrange_in_grid`] (Manim's keyword arguments of
+/// `arrange_in_grid`): rows, columns, gaps, alignments, sizes and flow order.
+#[derive(Clone, Debug)]
+pub struct GridOptions {
+    /// The number of rows; none derives it from `row_alignments` or `row_heights`.
+    pub rows: Option<usize>,
+    /// The number of columns; none derives it from `col_alignments` or `col_widths`.
+    pub cols: Option<usize>,
+    /// The gap between cells on each axis: `[horizontal, vertical]`.
+    pub buff: P,
+    /// The alignment in a cell when no row or column alignment applies.
+    pub cell_alignment: P,
+    /// One character for each row, top to bottom: `u` up, `c` centre, `d` down.
+    pub row_alignments: Option<String>,
+    /// One character for each column, left to right: `l` left, `c` centre, `r` right.
+    pub col_alignments: Option<String>,
+    /// The height of each row, top to bottom; none fits the row to its submobjects.
+    pub row_heights: Option<Vec<Option<f64>>>,
+    /// The width of each column, left to right; none fits the column to its submobjects.
+    pub col_widths: Option<Vec<Option<f64>>>,
+    /// The fill order: `rd` (the default), `dr`, `ld`, `dl`, `ru`, `ur`, `lu` or `ul`.
+    pub flow_order: String,
 }
 
 impl Mob {
@@ -1249,6 +1273,306 @@ impl Mob {
         if center { self.move_to([0.0, 0.0]) } else { self.clone() }
     }
 
+    /// The proportion of the arc length of the node's own path at `point` (Manim
+    /// `proportion_from_point`); None when the point is not on the path.
+    pub fn proportion_from_point(&self, point: P) -> Option<f64> {
+        let curves = self.node().path.tuples();
+        let steps = 64usize;
+        let lengths: Vec<f64> = curves
+            .iter()
+            .map(|c| {
+                let mut length = 0.0;
+                for i in 0..steps {
+                    let a = crate::path::curve_point(c, i as f64 / steps as f64);
+                    let b = crate::path::curve_point(c, (i + 1) as f64 / steps as f64);
+                    length += b.sub(a).norm();
+                }
+                length
+            })
+            .collect();
+        let total: f64 = lengths.iter().sum();
+        let mut before = 0.0;
+        for (i, c) in curves.iter().enumerate() {
+            for k in 0..=steps {
+                let mut t = k as f64 / steps as f64;
+                let mut h = 1.0 / steps as f64;
+                for _ in 0..30 {
+                    h /= 2.0;
+                    let a = (t - h).max(0.0);
+                    let b = (t + h).min(1.0);
+                    let dist = |u: f64| crate::path::curve_point(c, u).sub(point).norm();
+                    let best = [a, t, b]
+                        .into_iter()
+                        .reduce(|x, y| if dist(y) < dist(x) { y } else { x })
+                        .unwrap_or(t);
+                    t = best;
+                }
+                if crate::path::curve_point(c, t).sub(point).norm() < 1e-6 {
+                    let mut partial = 0.0;
+                    let n = ((t * steps as f64).round() as usize).max(1);
+                    for j in 0..n {
+                        let a = crate::path::curve_point(c, (j as f64 * t) / n as f64);
+                        let b = crate::path::curve_point(c, ((j + 1) as f64 * t) / n as f64);
+                        partial += b.sub(a).norm();
+                    }
+                    return Some(if total == 0.0 { 0.0 } else { (before + partial) / total });
+                }
+            }
+            before += lengths[i];
+        }
+        None
+    }
+
+    /// Mirrors the points of the family across the line through `about` in direction `axis`
+    /// (Manim `flip`); None when `axis` is `[0, 0]`.
+    pub fn flip(&self, axis: P, about: P) -> Option<Mob> {
+        let n = axis.norm();
+        if n == 0.0 {
+            return None;
+        }
+        let [ux, uy] = axis.mul(1.0 / n);
+        let (a, b, c, d) = (2.0 * ux * ux - 1.0, 2.0 * ux * uy, 2.0 * ux * uy, 2.0 * uy * uy - 1.0);
+        let f = |p: P| {
+            let [x, y] = p.sub(about);
+            about.add([a * x + b * y, c * x + d * y])
+        };
+        for m in self.family_with_points() {
+            m.node_mut().path.map(&f);
+        }
+        Some(self.clone())
+    }
+
+    /// Moves the critical point in `direction` to the frame edge, `buff` inside (Manim
+    /// `align_on_border`).
+    pub fn align_on_border(&self, direction: P, buff: f64) -> Mob {
+        let here = self.critical(direction);
+        let mut v = [0.0; 2];
+        for k in 0..2 {
+            let d = direction[k];
+            let sign = if d > 0.0 {
+                1.0
+            } else if d < 0.0 {
+                -1.0
+            } else {
+                0.0
+            };
+            let half = if k == 0 { FRAME_WIDTH / 2.0 } else { FRAME_HEIGHT / 2.0 };
+            v[k] = (sign * half - here[k] - buff * d) * sign.abs();
+        }
+        self.shift(v)
+    }
+
+    /// Moves the node inside the frame where an edge is past it, `buff` from the edge (Manim
+    /// `shift_onto_screen`).
+    pub fn shift_onto_screen(&self, buff: f64) -> Mob {
+        for v in [UP, DOWN, LEFT, RIGHT] {
+            let dim = if v[0] == 0.0 { 1 } else { 0 };
+            let max = (if dim == 0 { FRAME_WIDTH / 2.0 } else { FRAME_HEIGHT / 2.0 }) - buff;
+            let edge = self.critical(v);
+            if edge[0] * v[0] + edge[1] * v[1] > max {
+                let _ = self.to_edge(v, buff);
+            }
+        }
+        self.clone()
+    }
+
+    /// Places each child in a cell of a grid and keeps the center of the group (Manim
+    /// `arrange_in_grid`).
+    pub fn arrange_in_grid(&self, o: &GridOptions) -> Result<Mob, String> {
+        let mobs = self.children();
+        let start = self.get_center();
+        let col_count = o
+            .col_alignments
+            .as_ref()
+            .map(|s| s.chars().count())
+            .or_else(|| o.col_widths.as_ref().map(Vec::len));
+        let row_count = o
+            .row_alignments
+            .as_ref()
+            .map(|s| s.chars().count())
+            .or_else(|| o.row_heights.as_ref().map(Vec::len));
+        let mut cols = o.cols.or(col_count);
+        let rows = o.rows.or(row_count);
+        if rows.is_none() && cols.is_none() {
+            cols = Some((mobs.len() as f64).sqrt().ceil() as usize);
+        }
+        let rows = rows.unwrap_or_else(|| {
+            let c = cols.unwrap_or(1);
+            if c == 0 {
+                usize::from(!mobs.is_empty())
+            } else {
+                ((mobs.len() as f64) / (c as f64)).ceil() as usize
+            }
+        });
+        let cols = cols.unwrap_or_else(|| {
+            if rows == 0 {
+                usize::from(!mobs.is_empty())
+            } else {
+                ((mobs.len() as f64) / (rows as f64)).ceil() as usize
+            }
+        });
+        let (r, c) = (rows, cols);
+        if r.saturating_mul(c) < mobs.len() {
+            return Err(format!(
+                "{r} rows and {c} columns have too few cells for {} submobjects",
+                mobs.len()
+            ));
+        }
+        let [buff_x, buff_y] = o.buff;
+        let row_align: Vec<P> =
+            grid_alignments(o.row_alignments.as_deref(), r, "row", o.cell_alignment, true)?
+                .into_iter()
+                .rev()
+                .collect();
+        let col_align =
+            grid_alignments(o.col_alignments.as_deref(), c, "col", o.cell_alignment, false)?;
+        let flow = o.flow_order.as_str();
+        if !matches!(flow, "rd" | "dr" | "ld" | "dl" | "ru" | "ur" | "lu" | "ul") {
+            return Err(format!("flowOrder must be rd, dr, ld, dl, ru, ur, lu or ul; got {flow}"));
+        }
+        let at = |i: usize, j: usize| -> usize {
+            match flow {
+                "dr" => r - i - 1 + j * r,
+                "dl" => r - i - 1 + (c - j - 1) * r,
+                "ur" => i + j * r,
+                "ul" => i + (c - j - 1) * r,
+                "ld" => (r - i - 1) * c + (c - j - 1),
+                "ru" => i * c + j,
+                "lu" => i * c + (c - j - 1),
+                _ => (r - i - 1) * c + j,
+            }
+        };
+        let grid: Vec<Vec<Option<Mob>>> =
+            (0..r).map(|i| (0..c).map(|j| mobs.get(at(i, j)).cloned()).collect()).collect();
+        let measured_heights: Vec<f64> = grid
+            .iter()
+            .map(|cells| {
+                cells.iter().map(|m| m.as_ref().map_or(0.0, Mob::height)).fold(0.0, f64::max)
+            })
+            .collect();
+        let measured_widths: Vec<f64> = (0..c)
+            .map(|j| {
+                grid.iter()
+                    .map(|cells| cells.get(j).and_then(|m| m.as_ref()).map_or(0.0, Mob::width))
+                    .fold(0.0, f64::max)
+            })
+            .collect();
+        let row_heights: Option<Vec<Option<f64>>> =
+            o.row_heights.as_ref().map(|v| v.iter().rev().copied().collect());
+        let heights = grid_sizes(row_heights.as_deref(), r, &measured_heights, "rowHeights")?;
+        let widths = grid_sizes(o.col_widths.as_deref(), c, &measured_widths, "colWidths")?;
+        let mut y = 0.0;
+        for (i, cells) in grid.iter().enumerate().take(r) {
+            let mut x = 0.0;
+            for j in 0..c {
+                let mob = cells.get(j).and_then(|m| m.as_ref());
+                let w = widths.get(j).copied().unwrap_or(0.0);
+                let h = heights.get(i).copied().unwrap_or(0.0);
+                if let Some(mob) = mob {
+                    let align = row_align
+                        .get(i)
+                        .copied()
+                        .unwrap_or(ORIGIN)
+                        .add(col_align.get(j).copied().unwrap_or(ORIGIN));
+                    let cell = [x + ((align[0] + 1.0) * w) / 2.0, y + ((align[1] + 1.0) * h) / 2.0];
+                    let here = mob.critical(align);
+                    mob.shift(cell.sub(here));
+                }
+                x += w + buff_x;
+            }
+            y += heights.get(i).copied().unwrap_or(0.0) + buff_y;
+        }
+        Ok(self.move_to(start))
+    }
+
+    /// Gives both own paths the same number of curves, subpath by subpath (Manim
+    /// `align_points`).
+    pub fn align_points(&self, other: &Mob) -> Mob {
+        if self.points().len() == other.points().len() {
+            return self.clone();
+        }
+        for m in [self, other] {
+            if !m.has_points() {
+                let centre = m.get_center();
+                let _ = m.set_points(&[centre]);
+            }
+        }
+        let s1 = subpaths_of(&self.points());
+        let s2 = subpaths_of(&other.points());
+        let (mut p1, mut p2): (Vec<P>, Vec<P>) = (Vec::new(), Vec::new());
+        for n in 0..s1.len().max(s2.len()) {
+            let a = nth_subpath(&s1, n);
+            let b = nth_subpath(&s2, n);
+            p1.extend(crate::path::insert_n_curves(&a, b.len().saturating_sub(a.len()) / 4));
+            p2.extend(crate::path::insert_n_curves(&b, a.len().saturating_sub(b.len()) / 4));
+        }
+        let _ = self.set_points(&p1);
+        let _ = other.set_points(&p2);
+        self.clone()
+    }
+
+    /// Adds `n` children: faded copies of the children, spread evenly (Manim
+    /// `add_n_more_submobjects`).
+    pub fn add_n_more_submobjects(&self, n: usize) -> Mob {
+        if n == 0 {
+            return self.clone();
+        }
+        let current = self.children();
+        if current.is_empty() {
+            let added: Vec<Mob> = (0..n)
+                .map(|_| {
+                    let p = Mob::group([]);
+                    let _ = p.set_points(&[self.get_center()]);
+                    p.set_fill(p.fill_color(), 0.0);
+                    p.set_stroke_parts(None, Some(0.0), Some(0.0));
+                    p
+                })
+                .collect();
+            self.node_mut().set_children(added);
+            return self.clone();
+        }
+        let target = current.len() + n;
+        let mut counts = vec![0usize; current.len()];
+        for i in 0..target {
+            let k = i * current.len() / target;
+            counts[k] += 1;
+        }
+        let mut list = Vec::with_capacity(target);
+        for (m, count) in current.iter().zip(counts) {
+            list.push(m.clone());
+            for _ in 1..count {
+                let copy = m.copy();
+                copy.fade(1.0);
+                list.push(copy);
+            }
+        }
+        self.node_mut().set_children(list);
+        self.clone()
+    }
+
+    /// Takes the style of `other`, and with `family`, the styles of its children paired evenly
+    /// (Manim `match_style`).
+    pub fn match_style(&self, other: &Mob, family: bool) -> Mob {
+        let style = other.style();
+        self.node_mut().style = style;
+        if !family {
+            return self.clone();
+        }
+        let own = self.children();
+        if own.is_empty() {
+            return self.clone();
+        }
+        let theirs = other.children();
+        let theirs = if theirs.is_empty() { vec![other.clone()] } else { theirs };
+        let length = own.len().max(theirs.len());
+        for i in 0..length {
+            let a = &own[i * own.len() / length];
+            let b = &theirs[i * theirs.len() / length];
+            a.match_style(b, true);
+        }
+        self.clone()
+    }
+
     /// Moves so that the edge in `direction` lines up with the same edge of `other`
     /// (Manim `align_to(other, direction)`), per axis where `direction` is not zero.
     pub fn align_to(&self, other: &Mob, direction: P) -> Mob {
@@ -1300,6 +1624,105 @@ impl Mob {
             start.add([d[0] * c - d[1] * s, d[0] * s + d[1] * c])
         })
     }
+}
+
+/// The rows of `arrange_in_grid`: each cell's alignment from a character or `cell_alignment`.
+fn grid_alignments(
+    a: Option<&str>,
+    n: usize,
+    name: &str,
+    cell_alignment: P,
+    row: bool,
+) -> Result<Vec<P>, String> {
+    let keep = if row { RIGHT } else { UP };
+    let Some(a) = a else {
+        let default = [cell_alignment[0] * keep[0], cell_alignment[1] * keep[1]];
+        return Ok(vec![default; n]);
+    };
+    let chars: Vec<char> = a.chars().collect();
+    if chars.len() != n {
+        return Err(format!("{name}Alignments has {} characters for {n} {name}s", chars.len()));
+    }
+    chars
+        .into_iter()
+        .map(|ch| match (row, ch) {
+            (true, 'u') => Ok(UP),
+            (false, 'l') => Ok(LEFT),
+            (_, 'c') => Ok(ORIGIN),
+            (true, 'd') => Ok(DOWN),
+            (false, 'r') => Ok(RIGHT),
+            _ => Err(format!("{name}Alignments has an unknown character {:?}", ch.to_string())),
+        })
+        .collect()
+}
+
+/// The sizes of each row or column of `arrange_in_grid`: given, or measured.
+fn grid_sizes(
+    given: Option<&[Option<f64>]>,
+    n: usize,
+    measured: &[f64],
+    name: &str,
+) -> Result<Vec<f64>, String> {
+    let list: Vec<Option<f64>> = match given {
+        Some(g) if !g.is_empty() => g.to_vec(),
+        _ => vec![None; n],
+    };
+    if list.len() != n {
+        return Err(format!("{name} has {} values for {n}", list.len()));
+    }
+    Ok(list
+        .into_iter()
+        .enumerate()
+        .map(|(k, v)| v.unwrap_or_else(|| measured.get(k).copied().unwrap_or(0.0)))
+        .collect())
+}
+
+/// The subpaths of control points, four for each curve: a curve that does not start where the
+/// last one ended starts a new subpath (Manim `get_subpaths_from_points`).
+fn subpaths_of(controls: &[P]) -> Vec<Vec<P>> {
+    let mut out: Vec<Vec<P>> = Vec::new();
+    for c in controls.as_chunks::<4>().0 {
+        if let Some(last) = out.last_mut()
+            && let Some(end) = last.last().copied()
+            && end.sub(c[0]).norm() < 1e-6
+        {
+            last.extend_from_slice(c);
+        } else {
+            out.push(c.to_vec());
+        }
+    }
+    out
+}
+
+/// Subpath `n`, or a point curve at the last point when there is no subpath `n` (Manim
+/// `align_points`).
+fn nth_subpath(list: &[Vec<P>], n: usize) -> Vec<P> {
+    let last = list.last().and_then(|s| s.last().copied()).unwrap_or(ORIGIN);
+    list.get(n).cloned().unwrap_or_else(|| vec![last; 4])
+}
+
+/// Whether two points are equal within `tolerance` and Manim's relative noise.
+fn consider_points_equal(p0: P, p1: P, tolerance: f64) -> bool {
+    (0..2).all(|k| (p0[k] - p1[k]).abs() <= tolerance + 1e-5 * p1[k].abs())
+}
+
+/// `[start, end)` point indices of each subpath of `points` (Manim
+/// `get_subpath_split_indices_from_points`).
+pub fn subpath_split_indices_from_points(points: &[P], tolerance: f64) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    let curves = points.len() / 4;
+    for i in 0..curves {
+        let start = points[4 * i];
+        if i > 0
+            && let Some(previous) = out.last_mut()
+            && consider_points_equal(points[4 * i - 1], start, tolerance)
+        {
+            previous.1 = 4 * i + 4;
+        } else {
+            out.push((4 * i, 4 * i + 4));
+        }
+    }
+    out
 }
 
 /// Whether the families of `a` and `b` have the same shape: the same number of children at each

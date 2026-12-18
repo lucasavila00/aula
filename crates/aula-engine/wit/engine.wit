@@ -190,6 +190,29 @@ interface engine {
   /// Manim's `LineJointType`: the corners of a stroke.
   enum joint-type { auto, round, bevel, miter }
 
+  /// The options of `arrange-in-grid` (Manim's keyword arguments): the rows, the columns,
+  /// the gap between cells, the alignments, the sizes and the fill order of the grid.
+  record grid-options {
+    /// The number of rows; none derives it from `row-alignments` or `row-heights`.
+    rows: option<u32>,
+    /// The number of columns; none derives it from `col-alignments` or `col-widths`.
+    cols: option<u32>,
+    /// The gap between cells on each axis: `[horizontal, vertical]`.
+    buff: tuple<f64, f64>,
+    /// The alignment in a cell when no row or column alignment applies.
+    cell-alignment: point,
+    /// One character for each row, top to bottom: `u` up, `c` centre, `d` down.
+    row-alignments: option<string>,
+    /// One character for each column, left to right: `l` left, `c` centre, `r` right.
+    col-alignments: option<string>,
+    /// The height of each row, top to bottom; none fits the row to its submobjects.
+    row-heights: option<list<option<f64>>>,
+    /// The width of each column, left to right; none fits the column to its submobjects.
+    col-widths: option<list<option<f64>>>,
+    /// The fill order: `rd` (the default), `dr`, `ld`, `dl`, `ru`, `ur`, `lu` or `ul`.
+    flow-order: string,
+  }
+
   /// One node of the picture tree, shared: handles of one node point at the same node.
   resource mobject {
     children: func() -> list<mobject>;
@@ -238,6 +261,34 @@ interface engine {
     align-to-point: func(p: point, direction: point) -> result<_, diagnostic>;
     replace: func(other: borrow<mobject>, dim: u32, stretch: bool) -> result<_, diagnostic>;
     arrange: func(direction: point, buff: f64, center: bool, aligned-edge: point) -> result<_, diagnostic>;
+    /// The proportion of the arc length of the node's own path at `point` (Manim
+    /// `proportion-from-point`); a point that is not on the path is an error.
+    proportion-from-point: func(point: point) -> result<f64, diagnostic>;
+    /// Mirrors the points of the family across the line through `about` in direction `axis`
+    /// (Manim `flip`).
+    flip: func(axis: point, about: point) -> result<_, diagnostic>;
+    /// Moves the critical point of the node in `direction` to the frame edge, `buff` inside
+    /// (Manim `align-on-border`).
+    align-on-border: func(direction: point, buff: f64) -> result<_, diagnostic>;
+    /// Moves the node inside the frame where an edge is past it, `buff` from the edge
+    /// (Manim `shift-onto-screen`).
+    shift-onto-screen: func(buff: f64) -> result<_, diagnostic>;
+    /// Places the children in a grid and keeps the center of the group (Manim
+    /// `arrange-in-grid`).
+    arrange-in-grid: func(options: grid-options) -> result<_, diagnostic>;
+    /// Gives both own paths the same number of curves, subpath by subpath (Manim
+    /// `align-points`).
+    align-points: func(other: borrow<mobject>) -> result<_, diagnostic>;
+    /// Adds `n` children: faded copies of the children, spread evenly (Manim
+    /// `add-n-more-submobjects`).
+    add-n-more-submobjects: func(n: u32) -> result<_, diagnostic>;
+    /// `[start, end)` point indices of each subpath of `points` (Manim
+    /// `get-subpath-split-indices-from-points`). `tolerance` is the distance at which two
+    /// points are equal.
+    get-subpath-split-indices-from-points: func(points: list<point>, tolerance: f64) -> result<list<tuple<u32, u32>>, diagnostic>;
+    /// Takes the style of `other`, and with `family`, the styles of its children paired
+    /// evenly (Manim `match-style`).
+    match-style: func(other: borrow<mobject>, family: bool);
     /// The style setters change the family, or the node only (Manim's `family`).
     set-fill: func(color: option<color>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
     set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
