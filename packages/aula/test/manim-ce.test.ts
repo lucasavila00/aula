@@ -1,8 +1,8 @@
 // `m` covers Manim CE's 2D API. manim-ce.json lists every public class, function, constant and
 // option of Manim CE, with its CE signature (scripts/manim-ce.py makes it from the CE source).
 // Each name must be in `m`, with its options and members, or in the out-of-scope table of
-// docs/agents/api.md. The other way, each name of `m`, of a mobject and of the scene is a CE name or
-// in the table "Names that are not in Manim" of api.md. The TypeScript compiler reads the types of
+// manim-ce-scope.md. The other way, each name of `m`, of a mobject and of the scene is a CE name or
+// in the table "Names that are not in Manim" of manim-ce-scope.md. The TypeScript compiler reads the types of
 // `m`: an option is a parameter name or a property of the last parameter, and a member is a
 // property of the instance type.
 import { readFileSync } from "node:fs";
@@ -28,11 +28,11 @@ interface Entry {
 
 const here = new URL(".", import.meta.url);
 const list: { names: Entry[] } = JSON.parse(readFileSync(new URL("../manim-ce.json", here), "utf8"));
-const api = readFileSync(new URL("../../../docs/agents/api.md", here), "utf8");
+const scope = readFileSync(new URL("manim-ce-scope.md", here), "utf8");
 
-/** The keys of the out-of-scope table of api.md: each backticked name in the first column. */
+/** The keys of the out-of-scope table of manim-ce-scope.md: each backticked name in the first column. */
 function outOfScope(): Set<string> {
-  const section = api.split("\n## Out of scope\n")[1]?.split("\n## ")[0] ?? "";
+  const section = scope.split("\n## Out of scope\n")[1]?.split("\n## ")[0] ?? "";
   const keys = new Set<string>();
   for (const line of section.split("\n")) {
     const first = /^\| (.+?) \| .+ \|$/.exec(line)?.[1];
@@ -134,7 +134,7 @@ function missing(): string[] {
 /** The CE names that `m` does not have yet (#181). Each change that adds names removes them here. */
 const knownMissing: string[] = JSON.parse(readFileSync(new URL("../manim-ce-missing.json", here), "utf8"));
 
-test("every Manim CE name is in m or in the out-of-scope table of api.md", async () => {
+test("every Manim CE name is in m or in the out-of-scope table of manim-ce-scope.md", async () => {
   await using run = await videoRun(await nodeEngine());
   expect(exported.size).toBeGreaterThan(100);
   expect(missing()).toEqual(knownMissing);
@@ -156,12 +156,12 @@ test("every out-of-scope key names a CE name", async () => {
 });
 
 // The other way: each name of `m`, of a mobject and of the scene `s` is a Manim CE name, or is in
-// the table "Names that are not in Manim" of api.md, with its reason. The names come from the
+// the table "Names that are not in Manim" of manim-ce-scope.md, with its reason. The names come from the
 // types of `m`: the value exports of manim.ts and the public properties of the instance types.
 
-/** The keys of the table "Names that are not in Manim" of api.md. */
+/** The keys of the table "Names that are not in Manim" of manim-ce-scope.md. */
 function aulaOnly(): Set<string> {
-  const section = api.split("\n## Names that are not in Manim\n")[1]?.split("\n## ")[0] ?? "";
+  const section = scope.split("\n## Names that are not in Manim\n")[1]?.split("\n## ")[0] ?? "";
   const keys = new Set<string>();
   for (const line of section.split("\n")) {
     const first = /^\| (.+?) \| .+ \|$/.exec(line)?.[1];
@@ -251,7 +251,7 @@ function notManim(): string[][] {
   return out;
 }
 
-test("every name of m, of a mobject and of the scene is a Manim CE name or in the aula-only table of api.md", async () => {
+test("every name of m, of a mobject and of the scene is a Manim CE name or in the aula-only table of manim-ce-scope.md", async () => {
   await using run = await videoRun(await nodeEngine());
   const allowed = aulaOnly();
   expect(

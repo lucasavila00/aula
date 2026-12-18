@@ -8,8 +8,8 @@ const { CODE, ERROR, GREY, HOST, INK, box, label, timelineColumn, segment, tick,
 
 const RUN = "../../packages/aula-engine/src/run.ts";
 const ENGINE = "../../packages/aula/src/engine.ts";
-const CHAPTERS = "../../docs/agents/chapters.md";
-const CLI = "../../docs/agents/cli.md";
+const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
+const CLI = "../../packages/aula-method/reference/cli.md";
 const COMMANDS = "../../packages/aula-video/src/check.ts";
 const RENDER = "../../packages/aula-cli/src/render.ts";
 const RENDER_TASK = "../../packages/aula-cli/src/render-task.ts";
@@ -178,7 +178,7 @@ export default AulaChapter({
 
       paragraph`a move takes a share of its say, usually a quarter: its plays share that time in proportion to their run times, and the picture holds until the next say.`(
         {
-          sources: [ENGINE, CLOCK, "../../docs/agents/development.md"],
+          sources: [ENGINE, CLOCK, "../../crates/aula-stage/README.md"],
         },
       ),
       say`A move takes a share of its say, usually a quarter. Each call to play in it gets a slice of that time, in proportion to its run time. Then the picture holds until the next say.`,
@@ -191,7 +191,7 @@ export default AulaChapter({
       ),
 
       paragraph`the engine records the whole chapter as one scene: its layers and their keys, in one binary file.`({
-        sources: [ENGINE, CLOCK, SCENE, "../../docs/agents/development.md"],
+        sources: [ENGINE, CLOCK, SCENE, "../../crates/aula-stage/README.md"],
       }),
       say`The engine records the whole chapter as one scene, in one binary file.`,
       show`one file block labelled scene grows out of the time line, from left to right, as the line is played, while the second move's bar grows a quarter of its say and its grey hold line runs to the end of the audio``50%`(

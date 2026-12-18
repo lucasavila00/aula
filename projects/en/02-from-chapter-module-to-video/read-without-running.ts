@@ -8,7 +8,7 @@ const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, timelineColumn, tag } =
 
 const RUN = "../../packages/aula-engine/src/run.ts";
 const ENGINE = "../../packages/aula/src/engine.ts";
-const CHAPTERS = "../../docs/agents/chapters.md";
+const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
 const COMMANDS = "../../packages/aula-cli/src/commands.ts";
 const TEXTS = "../../packages/aula-video/src/chapters.ts";
 
@@ -151,7 +151,7 @@ export default AulaChapter({
       }),
 
       paragraph`the script, the timeline, the text rules of check and the narration read only the text.`({
-        sources: [COMMANDS, TEXTS, "../../docs/agents/cli.md"],
+        sources: [COMMANDS, TEXTS, "../../packages/aula-method/reference/cli.md"],
       }),
       say`The script and timeline commands print this text.`,
       show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline``25%`((s) => {

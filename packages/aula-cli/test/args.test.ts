@@ -1,6 +1,5 @@
 // The table of the commands (args.ts): for each command of the table, its help, and each
-// argument error in its one form. No test needs a root. The command table of docs/agents/cli.md
-// names each command.
+// argument error in its one form. No test needs a root.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -23,9 +22,6 @@ import {
 const ROOT = new URL("../../../", import.meta.url);
 
 /** The names of the commands, in the order of the table. */
-/** Sorts text (and an absent name) by its characters. */
-const byText = (a: string | undefined | null, b: string | undefined | null): number =>
-  String(a).localeCompare(String(b));
 const NAMES = Object.keys(COMMANDS).filter((name): name is CommandName => Object.hasOwn(COMMANDS, name));
 
 /** Expects that the command line `argv` fails with `message`. */
@@ -175,16 +171,6 @@ describe("aula", () => {
       ]),
       flags: new Set(),
     });
-  });
-
-  test("the command table of docs/agents/cli.md names each command", () => {
-    const doc = readFileSync(new URL("docs/agents/cli.md", ROOT), "utf8");
-    const section = doc.split("\n## Commands\n")[1]?.split("\n## ")[0] ?? "";
-    const names = section
-      .split("\n")
-      .filter((line) => line.startsWith("| [`"))
-      .map((line) => /^\| \[`aula (\S+)/.exec(line)?.[1]);
-    expect(names.toSorted(byText)).toEqual(NAMES.toSorted(byText));
   });
 
   test("the entry point: bare aula, --version and check --help", { timeout: 60_000 }, async () => {

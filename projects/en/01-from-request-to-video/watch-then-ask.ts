@@ -14,7 +14,7 @@ const SHARE = "../../packages/aula-homepage/docs/share.html";
 const START = "../../packages/aula-homepage/docs/index.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const SKILL = "../../packages/aula-method/skills/aula-video/SKILL.md";
-const NARRATION = "../../docs/agents/narration.md";
+const NARRATION = "../../packages/aula-method/reference/narration.md";
 
 /** The lane under the chain, above the browser, where the agent and the request travel. */
 const LANE_Y = 1.02;

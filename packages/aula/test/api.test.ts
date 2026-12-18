@@ -1,4 +1,4 @@
-// The calls of docs/agents/api.md on the engine component: options objects, points, animate, updaters, begin and finish, fades and groups.
+// The calls of the Manim API on the engine component: options objects, points, animate, updaters, begin and finish, fades and groups.
 import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";

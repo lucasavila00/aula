@@ -48,24 +48,18 @@ Watch it, and tell the agent what to change. [The docs](https://lucasavila00.git
 
 ### For people
 
-The docs for the person who asks for a video are on the website: https://lucasavila00.github.io/aula/docs/. [ADR 12](./docs/adr/12-docs-for-people-and-for-agents.md) has how the docs are split.
+The docs for the person who asks for a video are on the website: https://lucasavila00.github.io/aula/docs/. [ADR 20](./docs/adr/20-docs-by-reader.md) has how the docs are split.
 
 ### For agents
 
-| Page                                                | Contents                                                                         |
-| --------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [Getting started](./docs/agents/getting-started.md) | Install the packages and tools, make and check a first video.                    |
-| [Chapters](./docs/agents/chapters.md)               | `AulaChapter`, `paragraph`, `say`, `show`, `s.play`, and the timing rules.       |
-| [API](./docs/agents/api.md)                         | The `m` namespace, the differences from Manim CE, and what `m` does not have.    |
-| [Kits](./docs/agents/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |
-| [CLI](./docs/agents/cli.md)                         | Every command, its options and its output.                                       |
-| [Narration](./docs/agents/narration.md)             | The narrator (aula-voice), the requirements, word timings and reproducibility.   |
-| [Web app](./docs/agents/web.md)                     | `aula web`, `aula site`, the narrator and the model file.          |
-| [Fixtures](./docs/agents/fixtures.md)               | The fixture videos and what each one shows.                                      |
-| [Development](./docs/agents/development.md)         | The repository layout, the checks and the releases.                              |
-| [Known issues](./docs/agents/known-issues.md)       | Limits that we keep for now. Do not report them again.                           |
-| [METHOD.md](./packages/aula-method/METHOD.md)       | The assets of a video and the check of each one, with the skills `aula-video-research` and `aula-video`. |
-| [RULES.md](./packages/aula-method/RULES.md)         | The rules for scripts, storyboards and pictures.                                 |
-| [REVIEW.md](./packages/aula-method/REVIEW.md)       | The review rubric: what blocks and what is polish.                               |
+The agent that makes a video reads `@beff/aula-method`. npm ships it at the version of the code.
+
+| File | Contents |
+| --- | --- |
+| [The skills](./packages/aula-method/skills/) | `aula-video-research` finds the sources of a video. `aula-video` makes or changes a video. |
+| [METHOD.md](./packages/aula-method/METHOD.md) | The assets of a video and the check of each one, the commands and the setup. |
+| [RULES.md](./packages/aula-method/RULES.md) | The rules for scripts, storyboards and pictures. |
+| [REVIEW.md](./packages/aula-method/REVIEW.md) | The review rubric: what blocks and what is polish. |
+| [reference/](./packages/aula-method/reference/) | Chapters, the API, kits, the commands, narration, the web app and a site. |
 
 Read [AGENTS.md](./AGENTS.md) to contribute.

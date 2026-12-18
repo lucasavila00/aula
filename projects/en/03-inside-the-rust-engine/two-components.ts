@@ -11,7 +11,7 @@ const { ENGINE, GREY, INK, arrow, label } = kit.aula;
 const ENGINE_WIT = "../../crates/aula-engine/wit/engine.wit";
 const RENDER_WIT = "../../crates/aula-render/wit/render.wit";
 const WASM = "../../crates/aula-engine/src/lib.rs";
-const DEVELOPMENT = "../../docs/agents/development.md";
+const AGENTS = "../../AGENTS.md";
 const COMPOSE = "../../crates/aula-compose/src/main.rs";
 const ENGINE_BUILD = "../../packages/aula-engine/scripts/engine-build.ts";
 
@@ -152,7 +152,7 @@ export default AulaChapter({
 
     return [
       paragraph`the crates build into two WebAssembly components, and a WIT file is the whole interface of each.`({
-        sources: [DEVELOPMENT, ENGINE_WIT, RENDER_WIT],
+        sources: [AGENTS, ENGINE_WIT, RENDER_WIT],
       }),
       say`The crates build into two WebAssembly components, the engine and the renderer.`,
       show`a violet engine box and a blue renderer box appear side by side``25%`((s) => {

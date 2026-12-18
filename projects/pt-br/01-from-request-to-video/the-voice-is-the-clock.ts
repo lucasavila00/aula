@@ -30,10 +30,10 @@ const SLID: [number, number] = [3.2, 4.2];
 const LONG: [number, number] = [-3.0, 1.3];
 const WAIT = 1.2;
 
-const CHAPTERS = "../../docs/agents/chapters.md";
+const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
-const NARRATION = "../../docs/agents/narration.md";
+const NARRATION = "../../packages/aula-method/reference/narration.md";
 const SHARE = "../../packages/aula-homepage/docs/share.html";
 
 export default AulaChapter({

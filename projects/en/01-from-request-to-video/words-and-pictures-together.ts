@@ -10,7 +10,7 @@ const { agent, browser, chain, sourceStack } = kit.request;
 const { timelineColumn } = kit.aula;
 const { TEXT, GREY, INK, AUDIO } = kit.aula;
 
-const CHAPTERS = "../../docs/agents/chapters.md";
+const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
 const REVIEW = "../../packages/aula-method/REVIEW.md";

@@ -7,7 +7,7 @@ import { kit } from "example-kit";
 const { GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
 
 const ENGINE = "../../packages/aula/src/engine.ts";
-const CHAPTERS = "../../docs/agents/chapters.md";
+const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
 const PROJECT = "../../packages/aula-project/src/node.ts";
 
 /** The AulaChapter call of fixtures/first-video-draft/double-the-side.ts, shortened. Its line
@@ -161,7 +161,7 @@ export default AulaChapter({
 
       paragraph`the command line tool takes one project folder and imports its index module, and with it every chapter module.`(
         {
-          sources: [PROJECT, "../../docs/agents/getting-started.md"],
+          sources: [PROJECT, "../../packages/aula-method/METHOD.md"],
         },
       ),
       say`A project module lists its chapters in order.`,

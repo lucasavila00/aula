@@ -28,7 +28,8 @@
     "METHOD.md",
     "skills",
     "RULES.md",
-    "REVIEW.md"
+    "REVIEW.md",
+    "reference"
   ],
   "publishConfig": {
     "access": "public",

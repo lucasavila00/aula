@@ -8,7 +8,7 @@ const { ENGINE, TEXT, FAINT, GREY, HOST, arrow, box, engineBox, label, timelineC
   kit.aula;
 
 const SERVER = "../../packages/aula-cli/src/web/server.ts";
-const WEB = "../../docs/agents/web.md";
+const WEB = "../../packages/aula-player/README.md";
 const BUNDLE = "../../packages/aula-project/src/bundle.ts";
 const WORKSPACE = "../../packages/aula-project/src/workspace.ts";
 const VIDEOS = "../../packages/aula-project/src/videos.ts";

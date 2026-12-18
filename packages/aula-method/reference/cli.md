@@ -1,6 +1,6 @@
 # CLI
 
-The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aula <command> --help` gives the arguments and the options of each command. This page gives only what `--help` does not.
+The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aula --help` lists the commands, and `aula <command> --help` gives the arguments and the options of each command. This page gives only what `--help` does not.
 
 ## Arguments
 
@@ -9,20 +9,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
 - On a series, `timeline`, `preview` and `export` need `--video <id>`.
 
-## Commands
-
-| Command | Use |
-| --- | --- |
-| [`aula install [--dry-run]`](#install) | Installs or updates aula, and links the skills. |
-| [`aula check [<chapter> ...] [--video <id>] [--include-drafts] [--json]`](#check) | The gate. CI runs it. |
-| [`aula timeline [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--json]`](#timeline) | The video as text, with each finding under its item. |
-| [`aula preview <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--no-guides]`](#preview) | PNG stills and contact sheets. |
-| [`aula export <file.mp4> [--video <id>] [--include-drafts] [--captions <picture|track|srt|off>] [--notice <text>] [--resolution <720|1080|1440|2160>] [--fps <30|60>] [--voice <voice>]`](#export) | The MP4 file for a person. Never a check. Needs `ffmpeg`. |
-| [`aula web [--include-drafts] [--port <port>] [--host <host>]`](./web.md) | The web player, for the person. |
-| [`aula site <out> [--include-drafts] [--base <path>] [--copy-assets]`](#site) | A static website of the videos. |
-| [`aula tokens [--video <id>] [--include-drafts] [--language <language>]`](#tokens) | Kokoro token ids of texts. |
-
-When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `site` and `web` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../../packages/aula-method/METHOD.md#update-aula).
+When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `site` and `web` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
 
 `check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and `aula web` narrate with the real voice, so a timing finding near a limit can move a little.
 
@@ -40,7 +27,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 ## Exit codes
 
 - Exit code 1: an error, or a command that cannot run.
-- The three aula packages have different versions: each command stops with `version-mismatch` ([ADR 15](../adr/15-one-version-of-aula.md)). `--help` and `--version` still print.
+- The three aula packages have different versions: each command stops with `version-mismatch`. `--help` and `--version` still print.
 - A warning does not change the exit code.
 - Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `site` report each warning as an error.
 - A note (a word with an unclear reading) is not a finding. It does not change the exit code.
@@ -81,7 +68,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - `thumbnail` writes `<out>/thumbnail.png`, the thumbnail of the video. With no target, it is written too.
 - The stills show the safe area (blue dashed line) and the top of the caption band (amber dashed line). `--no-guides` removes them.
 
-Open each contact sheet with your image tool. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
+Open each contact sheet with your image tool. Refer to the picture review of [REVIEW.md](../REVIEW.md#the-picture-review).
 
 ## export
 
@@ -96,9 +83,9 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 
 - It runs `check` first. An error writes no file and exits with 1.
 - The output folder must be outside the root.
-- A draft has no row and no page, but its code stays in the files. To keep a video out, remove its import from the entry module ([Draft videos](./web.md#draft-videos)).
+- A draft has no row and no page, but its code stays in the files. To keep a video out, remove its import from the entry module ([Draft videos](./site.md#draft-videos)).
 - With `--copy-assets`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`). A voice that a theme names must be in `bundle.voices`.
-- Refer to [A site](./web.md#a-site) for the pages.
+- Refer to [A site](./site.md#a-site) for the pages.
 
 ## tokens
 
@@ -127,7 +114,7 @@ Each command prints each problem in one format:
 
 ```text
 error[before-first-paragraph]: video errors, chapter 1: say: called before the first paragraph()
- --> packages/aula-cli/test/fixtures/errors/say-first.ts:8:23
+ --> double-the-side.ts:8:23
   |
 8 |   timeline: () => [say`Words before the paragraph.`],
   |                       ^

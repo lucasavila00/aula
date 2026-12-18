@@ -7,7 +7,7 @@ const { agent, aulaBox, browser, finding } = kit.request;
 const { arrow, label, timelineColumn } = kit.aula;
 const { ENGINE, GREY, INK } = kit.aula;
 
-const CHAPTERS = "../../docs/agents/chapters.md";
+const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
 const REVIEW = "../../packages/aula-method/REVIEW.md";

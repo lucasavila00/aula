@@ -9,11 +9,12 @@ The aula method: one way to make a narrated explainer video with [aula](https://
 | [METHOD.md](METHOD.md) | What the two skills share: the assets of a video and the check of each one, the commands, the effort levels, when a new agent pays off, and the rewrites. |
 | [RULES.md](RULES.md) | The rules for scripts, storyboards and pictures. |
 | [REVIEW.md](REVIEW.md) | What blocks a review, what is polish, and the text review and the picture review: the checks of the script and storyboard, and of the animation. |
+| [reference/](reference/) | The reference of aula: [chapters](reference/chapters.md), [the API](reference/api.md), [kits](reference/kits.md), [the commands](reference/cli.md), [narration](reference/narration.md) and [the web app and a site](reference/site.md). A skill reads a file only when it needs it. |
 | `src/` | ``paragraph`mechanism`({ sources })``, the paragraph of the method, `method(config?)`, the base theme of the method, and `rules`: the rules that a program can check, for the `ruleSet` of a theme. |
 
-Each skill is a folder with its `SKILL.md`. It reads METHOD.md, RULES.md and REVIEW.md from the package. `npx -y @beff/aula-cli@latest install` installs the packages and links the skills into `.claude/skills/` and `.agents/skills/`.
+Each skill is a folder with its `SKILL.md`. It reads METHOD.md, RULES.md, REVIEW.md and `reference/` from the package. `npx -y @beff/aula-cli@latest install` installs the packages and links the skills into `.claude/skills/` and `.agents/skills/`.
 
-A project writes a short skill that names the skill that it wraps (`aula-video`, `aula-video-research`, or both), and adds its sources, its guide, its extra rubric items and its gates. Its root gives the theme of the method in its `theme.ts` (`export default method()`), and its kit can add its own rules in the `ruleSet` of its theme, which adds up over the rules of the method. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#the-skills-of-the-method) and [How a project adds to the skills](METHOD.md#how-a-project-adds-to-the-skills).
+A project writes a short skill that names the skill that it wraps (`aula-video`, `aula-video-research`, or both), and adds its sources, its guide, its extra rubric items and its gates. Its root gives the theme of the method in its `theme.ts` (`export default method()`), and its kit can add its own rules in the `ruleSet` of its theme, which adds up over the rules of the method. Refer to [How a project adds to the skills](METHOD.md#how-a-project-adds-to-the-skills).
 
 ## Upgrading
 
