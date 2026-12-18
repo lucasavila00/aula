@@ -29,10 +29,19 @@ import {
   getSamplerMemoized,
   once,
 } from "aula-engine";
+import type { ClockCapability } from "aula-engine/capability";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, STILL_SIZE, type StillSurface, THUMBNAIL_SIZE } from "./still.ts";
-import type { Rendered, RenderScene, SlideChapterBytes, ToRender, ToSlide, TextureMade } from "./protocol.ts";
+import {
+  PAINT_TIMES,
+  type Rendered,
+  type RenderScene,
+  type SlideChapterBytes,
+  type ToRender,
+  type ToSlide,
+  type TextureMade,
+} from "./protocol.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
 
@@ -117,8 +126,8 @@ export async function thumbnail(
 
 /** The worker's state of the render task, for the run of the worker: the canvas of the stage and
  * its loaded chapters, the scene bytes of the player, and the canvas, the picture and the chapter
- * bytes of the slides. */
-function renderWorker() {
+ * bytes of the slides. Its clock times the paints. */
+function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>) {
   const chapters = new Map<number, Loaded>();
   let canvas: OffscreenCanvas | null | undefined = null;
   let context: OffscreenCanvasRenderingContext2D | null | undefined = null;
@@ -139,9 +148,8 @@ function renderWorker() {
   let over: { index: number; commands: FrameCommands } | null | undefined = null;
   let overKey = "";
   /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
-   * (`pnpm bench:fps`, as `aulaPaintTimes`). */
-  const times: number[] = [];
-  Reflect.set(self, "aulaPaintTimes", times);
+   * (`pnpm bench:fps`, as `aulaPaintTimes`, which the worker's entry gives). */
+  const times = once(capabilities, PAINT_TIMES, (): number[] => []);
   /** The chapters with textures to make, in order. */
   const planning = new Set<Loaded>();
   /** The scratch canvas of the blend of two levels: at the size of the blend that uses it. A canvas
@@ -183,7 +191,7 @@ function renderWorker() {
       context.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
-    const start = performance.now();
+    const start = capabilities.clock.now();
     const fit: Fit = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height);
     paint(context, chapter.sampler.frame(frame, camera), chapter, fit, tools);
     // The caption after the frame, as the export draws it.
@@ -192,15 +200,12 @@ function renderWorker() {
       paint(context, over.commands, chapter, { ...fit, y: fit.y - lift * canvas.height }, tools);
     }
     if (times.length >= 100_000) times.splice(0, 50_000);
-    times.push(performance.now() - start);
+    times.push(capabilities.clock.now() - start);
   }
 
   /** Makes the picture of the wanted caption from the lines of its chapter, when it changed (the
    * engine of the worker loads on the first), and paints the frame again. */
-  async function paintCaption(
-    capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-    tools: Tools<Path2D, Image>,
-  ): Promise<void> {
+  async function paintCaption(tools: Tools<Path2D, Image>): Promise<void> {
     const want = captionWanted;
     const chapter = want == null ? null : chapters.get(want.index);
     const lines = want?.block == null ? null : chapter?.captions[want.block];
@@ -313,7 +318,6 @@ function renderWorker() {
   }
 
   function apply(
-    capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
     message: ToRender,
     module: SamplerModule,
     scene: Uint8Array<ArrayBuffer> | null | undefined,
@@ -356,7 +360,7 @@ function renderWorker() {
         chapters.set(message.index, chapter);
         replan(chapter);
         // The caption of this chapter takes its new lines.
-        if (captionWanted?.index === message.index) return paintCaption(capabilities, tools).then(() => null);
+        if (captionWanted?.index === message.index) return paintCaption(tools).then(() => null);
         break;
       }
       case "remove":
@@ -372,7 +376,7 @@ function renderWorker() {
         return makeTexture(tools);
       case "caption":
         captionWanted = message;
-        return paintCaption(capabilities, tools).then(() => null);
+        return paintCaption(tools).then(() => null);
       case "clear":
         for (const index of chapters.keys()) drop(index);
         wanted = { index: null, seconds: 0, camera: 0 };
@@ -386,13 +390,10 @@ function renderWorker() {
 
   /** Takes one message of the page: the frame shows when the task ends. It says whether textures
    * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
-  async function takeMessage(
-    capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-    message: ToRender,
-  ): Promise<Rendered> {
+  async function takeMessage(message: ToRender): Promise<Rendered> {
     const module = await getSamplerMemoized(capabilities);
     const scene = message.kind === "add" ? await sceneBytes(message.id) : null;
-    const made = await apply(capabilities, message, module, scene);
+    const made = await apply(message, module, scene);
     return { made, more: planning.size > 0 };
   }
 
@@ -544,10 +545,7 @@ function renderWorker() {
   }
 
   /** Takes one slide message: gives the canvas, sizes it, or paints one slide frame. */
-  async function takeSlide(
-    capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-    message: ToSlide,
-  ): Promise<{ frame: number }> {
+  async function takeSlide(message: ToSlide): Promise<{ frame: number }> {
     const module = await getSamplerMemoized(capabilities);
     switch (message.kind) {
       case "canvas":
@@ -597,12 +595,13 @@ function renderWorker() {
 }
 
 /** The render task's state of this worker, made on its first task. */
-const getRenderWorkerMemoized = (capabilities: Capabilities<RunStorageCapability>): ReturnType<typeof renderWorker> =>
-  once(capabilities, "render-worker", renderWorker);
+const getRenderWorkerMemoized = (
+  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
+): ReturnType<typeof renderWorker> => once(capabilities, "render-worker", () => renderWorker(capabilities));
 
 /** Installs the listener of the page's scene port. */
 export function scenePort(
-  capabilities: Capabilities<RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
   { port }: { port: MessagePort },
 ): Promise<void> {
   getRenderWorkerMemoized(capabilities).scenePort(port);
@@ -612,16 +611,16 @@ export function scenePort(
 /** Takes one message of the page: the frame shows when the task ends. It says whether textures
  * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
 export function take(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
   message: ToRender,
 ): Promise<Rendered> {
-  return getRenderWorkerMemoized(capabilities).take(capabilities, message);
+  return getRenderWorkerMemoized(capabilities).take(message);
 }
 
 /** Installs the listener of the port from the build worker: the build task lives in its worker
  * on its port, and so does this one, in this worker, after the task returns. */
 export function slidePort(
-  capabilities: Capabilities<RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
   { port }: { port: MessagePort },
 ): Promise<void> {
   getRenderWorkerMemoized(capabilities).slidePort(port);
@@ -630,8 +629,8 @@ export function slidePort(
 
 /** Takes one slide message: gives the canvas, sizes it, or paints one slide frame. */
 export function slide(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability>,
   message: ToSlide,
 ): Promise<{ frame: number }> {
-  return getRenderWorkerMemoized(capabilities).slide(capabilities, message);
+  return getRenderWorkerMemoized(capabilities).slide(message);
 }

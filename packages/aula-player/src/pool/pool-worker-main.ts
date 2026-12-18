@@ -29,6 +29,7 @@ import { voiceNarrator, type PhononCapability } from "aula-voice";
 import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
+import { PAINT_TIMES } from "../render/protocol.ts";
 import { hostedFileName, packagedName, wasmName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
 import { oneThreadRuntime, THREADS, threadRuntime } from "./phonon-runtime.ts";
@@ -116,6 +117,9 @@ const capabilities: Capabilities<
       : oneThreadRuntime(compiled(PHONON_WASM.one)),
   narrator: { of: (voice, language) => voiceNarrator(capabilities, voice, language) },
 });
+
+// The milliseconds of each paint of the render task, for a benchmark (`pnpm bench:fps`).
+Object.defineProperty(self, "aulaPaintTimes", { get: () => runStorage.get(PAINT_TIMES) });
 
 /** Serves the tasks of this worker. `early` are the messages that came before this module
  * loaded (pool-worker.ts kept them): they go first to the listener of the messages. */
