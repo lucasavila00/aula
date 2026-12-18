@@ -14,7 +14,7 @@ import { createStore, type Store } from "@tanstack/store";
 
 import { flushSync } from "react-dom";
 
-import { type CaptionBlock, Lazy, type SitePaths } from "aula-engine";
+import { type CaptionBlock, type Either, Lazy, type SitePaths } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -318,7 +318,8 @@ export class Page implements View {
    * clip files now: `forgetClips` closes it, and its close revokes the URLs. */
   private clips = this.clipFiles();
   /** Reads the bytes of a workspace file for the clips (`reads` sets it). */
-  private bytes: (path: string) => Promise<Uint8Array | null | undefined> = () => Promise.resolve(null);
+  private bytes: (path: string) => Promise<Either<unknown, Uint8Array | null | undefined>> = () =>
+    Promise.resolve({ _tag: "Right", right: null });
   /** The output volume of the page, from 0 to 1. */
   private level = 1;
   /** Sets the output volume of the sound (`wire` sets it). */
@@ -630,7 +631,7 @@ export class Page implements View {
   }
 
   /** Gives the page the bytes of the workspace's files (for the clips). */
-  reads(bytes: (path: string) => Promise<Uint8Array | null | undefined>): void {
+  reads(bytes: (path: string) => Promise<Either<unknown, Uint8Array | null | undefined>>): void {
     this.bytes = bytes;
   }
 
@@ -649,10 +650,17 @@ export class Page implements View {
   private clipFiles() {
     const lazies = Lazy.scope();
     const urls = lazies.keyed(async (path: string) => {
-      const bytes = await this.bytes(path);
+      const got = await this.bytes(path);
+      if (got._tag === "Left") {
+        return {
+          url: got,
+          [Symbol.dispose]: () => undefined,
+        };
+      }
+      const bytes = got.right;
       const url = bytes ? URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) })) : null;
       return {
-        url,
+        url: { _tag: "Right" as const, right: url },
         [Symbol.dispose]: () => {
           if (url != null) URL.revokeObjectURL(url);
         },
@@ -661,9 +669,10 @@ export class Page implements View {
     return { lazies, urls };
   }
 
-  /** The blob URL of the clip file `path`, or null when there is no such file. A null is kept
-   * until the files change (`forgetClips`): an edit that brings the file goes through it. */
-  private async url(path: string): Promise<string | null | undefined> {
+  /** The blob URL of the clip file `path`, or null when there is no such file, or the read's
+   * Left. A read is kept until the files change (`forgetClips`): an edit that brings the file
+   * goes through it. */
+  private async url(path: string): Promise<Either<unknown, string | null | undefined>> {
     return (await this.clips.urls(path)).url;
   }
 
@@ -722,7 +731,12 @@ export class Page implements View {
       else if (clip.image != null) {
         const picture = this.document.createElement("img");
         void this.url(clip.image).then((found) => {
-          if (found) picture.src = found;
+          if (this.clip !== state) return;
+          if (found._tag === "Left") {
+            this.failClip(state, errorText(found.left));
+            return;
+          }
+          if (found.right) picture.src = found.right;
         });
         pictures.push(picture);
       }
@@ -746,22 +760,20 @@ export class Page implements View {
       this.stage.append(element);
       this.clip = state;
       // The required clip file: no file at that path is the maker's defect, shown naming the path
-      // (and not kept as a cached null, `url` above), never a silent poster. A rejection of the
-      // read itself shows its reason the same way.
-      // oxlint-disable-next-line aula/no-catch -- a clip whose bytes cannot be read is shown as the clip's error, naming its path
-      void this.url(clip.path).then(
-        (found) => {
-          if (this.clip !== state) return;
-          if (!found) {
-            this.failClip(state, "no file was found at that path");
-            return;
-          }
-          media.src = found;
-        },
-        (error: unknown) => {
-          if (this.clip === state) this.failClip(state, errorText(error));
-        },
-      );
+      // (and not kept as a cached null, `url` above), never a silent poster. A failed read shows its
+      // reason the same way.
+      void this.url(clip.path).then((found) => {
+        if (this.clip !== state) return;
+        if (found._tag === "Left") {
+          this.failClip(state, errorText(found.left));
+          return;
+        }
+        if (!found.right) {
+          this.failClip(state, "no file was found at that path");
+          return;
+        }
+        media.src = found.right;
+      });
     }
     const state = this.clip;
     const { media } = state;

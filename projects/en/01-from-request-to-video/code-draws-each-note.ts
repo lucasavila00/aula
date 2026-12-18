@@ -3,10 +3,9 @@ import { m, AulaChapter, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { kit } from "example-kit";
 
-import { agent, aulaBox, browser, colors, finding } from "./objects.ts";
-
+const { agent, aulaBox, browser, finding } = kit.request;
 const { arrow, label, timelineColumn } = kit.aula;
-const { ENGINE, GREY, INK } = colors;
+const { ENGINE, GREY, INK } = kit.aula;
 
 const CHAPTERS = "../../docs/agents/chapters.md";
 const METHOD = "../../packages/aula-method/METHOD.md";
@@ -101,7 +100,7 @@ export default AulaChapter({
     const note = m
       .VGroup(
         ...[0.5, 0.32].map((w, i) =>
-          m.Line([5.25, 2.1 - i * 0.13], [5.25 + w, 2.1 - i * 0.13]).setStroke(colors.TEXT, { width: 4 }),
+          m.Line([5.25, 2.1 - i * 0.13], [5.25 + w, 2.1 - i * 0.13]).setStroke(kit.aula.TEXT, { width: 4 }),
         ),
       )
       .moveTo([5.25 + 0.25, 2.04]);

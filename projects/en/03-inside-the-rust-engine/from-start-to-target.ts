@@ -2,7 +2,11 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { GREY, INK, VALUE, code, label, picture } from "./parts.ts";
+import { kit } from "example-kit";
+
+import { VALUE, code, picture } from "./parts.ts";
+
+const { GREY, INK, label } = kit.aula;
 
 const ANIM = "../../crates/aula-mobject/src/anim.rs";
 const RATE = "../../crates/aula-mobject/src/rate.rs";

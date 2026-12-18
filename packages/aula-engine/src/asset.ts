@@ -109,7 +109,7 @@ export function unknownFile(specifier: string): ImportProblem {
 
 /** The place of the import of `specifier` in the module text `source`: the first line that has
  * the specifier in quotes (line and column from 1), or undefined. */
-export function importAt(source: string, specifier: string): { line: number; col: number } | undefined | null {
+function importAt(source: string, specifier: string): { line: number; col: number } | undefined | null {
   for (const [index, line] of source.split("\n").entries()) {
     const col = Math.max(line.indexOf(`"${specifier}"`), line.indexOf(`'${specifier}'`));
     if (col >= 0) return { line: index + 1, col: col + 1 };

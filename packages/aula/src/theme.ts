@@ -368,10 +368,10 @@ const narrator: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a voice id`, 'narration: { narrator: "phonon/maeve" }');
 };
 
-/** The narrator of `complete`, the theme of a video, is a voice of the engine's catalog: else
- * `voice-unknown` at `call`. */
-export function checkNarrator(name: string, complete: Theme, call: Error): void {
-  const value = complete.narration.narrator;
+/** `value`, the narrator of the theme of a library, a series or a video, is a voice of the
+ * engine's catalog when the theme gives one: else `voice-unknown` at `call`, the call of `name`. */
+export function checkNarrator(name: string, value: string | null | undefined, call: Error): void {
+  if (value == null) return;
   const { voices } = runEngine().site.catalog();
   if (voices.some((voice) => voice.id === value)) return;
   throw new AulaError(

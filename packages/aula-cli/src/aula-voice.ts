@@ -4,7 +4,7 @@
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage } from "@beff/aula";
-import { attempt, type TaskRef } from "aula-project";
+import type { TaskRef } from "aula-project";
 import { type AssetsCapability, type Either, fault, once, type RunStorageCapability } from "aula-engine";
 import type { TextCue, Narrators } from "aula-voice";
 import { checkVoiceFiles, CUE_TASK, keptPredict, keptTryTime, type FsCapability } from "aula-voice/node";
@@ -45,7 +45,7 @@ function getVoiceStartMemoized(
   language: NarrationLanguage,
 ): Promise<Either<unknown, void>> {
   return once(capabilities, `voice:${language}`, () =>
-    attempt(getPoolMemoized(capabilities).run(PREPARE, language, { affinity: predictWorker(language) })),
+    getPoolMemoized(capabilities).tryRun(PREPARE, language, { affinity: predictWorker(language) }),
   );
 }
 
@@ -76,7 +76,7 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string,
     await files(voice, language);
     // Only the fields of the text: a script cue has more, and the task sends its argument.
     const { plain, sentences, sentencePause } = text;
-    return getPoolMemoized(capabilities).run(
+    const ran = await getPoolMemoized(capabilities).tryRun(
       task,
       {
         words,
@@ -86,6 +86,8 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string,
       },
       { affinity },
     );
+    if (ran._tag === "Left") throw ran.left;
+    return ran.right;
   };
   return {
     of: (voice, language) => ({

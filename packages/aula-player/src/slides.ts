@@ -23,7 +23,7 @@
 import { createStore, type Readable } from "@tanstack/store";
 
 import type { Capabilities } from "@beff/diy";
-import { Lazy, once, type RunStorageCapability } from "aula-engine";
+import { Lazy, once, settled, type Either, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "aula-site";
@@ -83,8 +83,8 @@ export interface Slides {
   revision: Readable<number>;
   /** What the page shows of timeline chapter `chapter` (0: the title card) of the video
    * `name`, with the files as they are now: the same request gives the same promise, until the
-   * files change. */
-  chapter(name: string, chapter: number): Promise<ChapterSlidesMeta | null | undefined>;
+   * files change. A chapter that fails to load is a Left. */
+  chapter(name: string, chapter: number): Promise<Either<unknown, ChapterSlidesMeta | null | undefined>>;
   /** Paints one slide frame on the slides canvas, live. */
   show(message: ToSlide): Promise<{ frame: number }>;
   /** The next animation frame: its time, in milliseconds (#1350). */
@@ -191,8 +191,8 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
   };
   let files = kept();
   const state = createStore<SlidesState>(SLIDES_START);
-  const chapter = (name: string, at: number): Promise<ChapterSlidesMeta | null | undefined> =>
-    files.chapters(`${String(at)}/${name}`);
+  const chapter = (name: string, at: number): Promise<Either<unknown, ChapterSlidesMeta | null | undefined>> =>
+    settled(files.chapters(`${String(at)}/${name}`));
   /** The canvas of the slides view: null while the view does not show. */
   let canvasNow: HTMLCanvasElement | null | undefined = null;
   /** The canvas given to the render worker (once): StrictMode attaches a ref twice, and a
@@ -254,13 +254,12 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
   };
 
   /** Asks for the chapters before and after `at` ahead of time (#1324), fire-and-forget: a
-   * chapter that fails to load ahead of time does not crash navigation; stepping into it asks in
-   * the usual way. */
+   * chapter that fails to load ahead of time does not crash navigation; stepping into it throws it
+   * in the usual way. */
   const prefetch = (video: string, slides: readonly SlideRef[], at: number): void => {
     for (const neighbour of [at - 1, at + 1]) {
       if (!slides.some((slide) => slide.chapter === neighbour)) continue;
-      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a chapter asked for ahead of time that fails does not crash navigation; stepping into it asks in the usual way (#1324)
-      void chapter(video, neighbour).catch(() => undefined);
+      void chapter(video, neighbour);
     }
   };
 
@@ -278,25 +277,27 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     const gone = (): boolean => seq !== move;
     const data = await chapter(video, dest.chapter);
     if (gone()) return;
-    if (data == null) {
+    if (data._tag === "Left") throw data.left;
+    const meta = data.right;
+    if (meta == null) {
       endWaiting(seq);
       return;
     }
     await giveCanvas();
     if (gone()) return;
     const frameOf = (slide: SlideRef): number =>
-      slide.paragraph == null ? data.cardFrame : (data.frames[slide.paragraph] ?? 0);
+      slide.paragraph == null ? meta.cardFrame : (meta.frames[slide.paragraph] ?? 0);
     const send = async (frame: number, paragraph: number | null | undefined): Promise<void> => {
-      const textKey = paragraph == null ? null : data.textKeys[paragraph];
+      const textKey = paragraph == null ? null : meta.textKeys[paragraph];
       await slideTask({
         kind: "show",
-        key: data.key,
+        key: meta.key,
         frame,
         camera: frame,
         chrome: paragraph == null && frame === frameOf(dest),
         textKey,
       } satisfies ToSlide);
-      shown = { slide: dest, frame, key: data.key, textKey };
+      shown = { slide: dest, frame, key: meta.key, textKey };
     };
     const reduced = view()?.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (
@@ -321,7 +322,7 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
         const k = slideMoveFrame(fromFrame, toFrame, seconds);
         if (k !== painted || seconds >= SLIDE_MOVE_SECONDS) {
           const paragraph =
-            paragraphAtFrame(data, k) ??
+            paragraphAtFrame(meta, k) ??
             (Math.abs(k - fromFrame) <= Math.abs(toFrame - k) ? from.slide.paragraph : dest.paragraph);
           await send(k, paragraph);
           if (gone()) return;
@@ -333,7 +334,7 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
       await send(frameOf(dest), dest.paragraph);
     }
     if (gone()) return;
-    set({ settled: dest.id, info: { chapter: dest.chapter, alts: data.alts, embeds: data.embeds } });
+    set({ settled: dest.id, info: { chapter: dest.chapter, alts: meta.alts, embeds: meta.embeds } });
     endWaiting(seq);
     getSplashMemoized(capabilities).end();
     // The slide has settled: ask for the chapters before and after it ahead of time (#1324).
@@ -412,8 +413,7 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
       files = kept();
       void before.lazies[Symbol.asyncDispose]();
       // The render worker drops the kept chapter bytes with them (#1324).
-      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- dropping kept bytes on a files change is housekeeping; a dead render worker stops the app by itself
-      void slideTask({ kind: "forget" }).catch(() => undefined);
+      void slideTask({ kind: "forget" });
     },
     state,
     canvas: (element) => {
