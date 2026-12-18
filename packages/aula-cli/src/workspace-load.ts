@@ -59,7 +59,7 @@ import { tempFolder } from "./temp.ts";
 
 /** What the videos of a root load as: the options of a run that change the resolved videos. */
 export interface RootLoadOptions {
-  /** Keep the `ruleSet` of each theme (`aula check`, `preview`, `export`, `timeline`); false for
+  /** Keep the `rules` of each theme (`aula check`, `preview`, `export`, `timeline`); false for
    * `aula site` and `aula web`, which check nothing. */
   rules: boolean;
   /** How a missing `aula.json` names the folder; the root folder itself when not given. */
@@ -526,7 +526,7 @@ export async function resolveRootProjects(
 ): Promise<Either<Diagnostic[], ResolvedRoot>> {
   // The site lists each video with the first paragraph of its first chapter, so it loads the
   // chapters of each listed video. It draws no thumbnail: the page draws them. A chapter that loads
-  // with the entry stops the site (ADR 16). `site` and `web` check nothing: the ruleSet is empty.
+  // with the entry stops the site (ADR 16). `site` and `web` check nothing: the rules are empty.
   const resolved = await withRoot(
     capabilities,
     root,

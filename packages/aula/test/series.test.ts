@@ -38,7 +38,7 @@ const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): Aula
 
 const card: Card = () => undefined;
 const own: Card = () => undefined;
-const rule = (id: string) => ({ id, options: {}, create: () => ({}) });
+const rule = () => ({ options: {}, create: () => ({}) });
 const timeline = (): [] => [];
 /** A series `id` with one video, whose id is its title in lowercase. */
 const series = (id: string, title: string): AulaSeries =>
@@ -205,17 +205,17 @@ test("the theme of aula.json applies under the theme parts: series parts and the
 
 test("the rules add up from the root theme, the series and the video; the nearest part wins for one id", async () => {
   await using run = await videoRun(await nodeEngine());
-  const [a, b, c] = [rule("a"), rule("b"), rule("c")];
+  const [a, b, c] = [rule(), rule(), rule()];
   const aAgain = { ...a, options: { again: true } };
   const root = AulaSeries({
     id: "root",
     title: "Root",
-    theme: { ruleSet: [b] },
-    videos: [video("v", { theme: { ruleSet: [c, aAgain] } })],
+    theme: { rules: { b } },
+    videos: [video("v", { theme: { rules: { c, a: aAgain } } })],
   });
-  const { ruleSet } = of(root, "v", { ...EN, rootTheme: { ruleSet: [a] } }).theme;
-  expect(ruleSet.map((each) => each.id)).toEqual(["a", "b", "c"]);
-  expect(ruleSet[0]).toBe(aAgain);
+  const { rules } = of(root, "v", { ...EN, rootTheme: { rules: { a } } }).theme;
+  expect(Object.keys(rules)).toEqual(["a", "b", "c"]);
+  expect(rules["a"]).toBe(aAgain);
 });
 
 test("base is no longer a field: AulaVideo and AulaSeries reject it (#1433)", async () => {

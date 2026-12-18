@@ -26,7 +26,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 const theme = {
-  ruleSet: [clock],
+  rules: { "test-clock": clock },
   picture: {
     background: "#000000",
     heading: "#FFFFFF",

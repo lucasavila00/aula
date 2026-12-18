@@ -9,6 +9,6 @@ export default AulaVideo({
   id: "word-count",
   music: false,
   title: say`Word counts`,
-  theme: { ...theme, ruleSet: [clock] },
+  theme: { ...theme, rules: { "test-clock": clock } },
   chapters: [() => import("./spoken.ts")],
 });

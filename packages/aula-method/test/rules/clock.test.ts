@@ -31,7 +31,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 const theme: m.ThemePart = {
-  ruleSet: rules,
+  rules,
   picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", docked: "#888888" },
   page: { slides: false },
 };

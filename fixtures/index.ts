@@ -11,6 +11,7 @@ import kitLogo from "./kit-logo/index.ts";
 import mGallery from "./m-gallery/index.ts";
 import lightTheme from "./light-theme/index.ts";
 import oneFrameStreak from "./one-frame-streak/index.ts";
+import ruleOff from "./rule-off/index.ts";
 import series from "./series/index.ts";
 import short from "./short/index.ts";
 import videoFonts from "./video-fonts/index.ts";
@@ -63,5 +64,11 @@ export default AulaLibrary({
     }),
     series,
     kitLogo,
+    AulaSeries({
+      id: "rules",
+      title: "Rules",
+      description: "A video that turns off a rule of the root theme.",
+      videos: [ruleOff],
+    }),
   ],
 });

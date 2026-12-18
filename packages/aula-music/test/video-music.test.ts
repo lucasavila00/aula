@@ -22,7 +22,6 @@ const host: Host = {
 
 /** A rule that keeps the videos that its series hook gets, and reports one finding. */
 const keeping = (seen: VideoFacts[][]): Rule => ({
-  id: "test-series",
   options: {},
   create: () => ({
     series(videos, report) {
@@ -40,7 +39,7 @@ const video = (id: string, title: SayTimelineItem, music: false | { seed: string
       title,
       music,
       chapters: [],
-      theme: { music: { track: "major-125" }, ...(rule == null ? {} : { ruleSet: [rule] }) },
+      theme: { music: { track: "major-125" }, ...(rule == null ? {} : { rules: { "test-series": rule } }) },
     }),
   );
 

@@ -225,7 +225,6 @@ describe("the font of a text", () => {
     const width = async (family?: string | null | undefined): Promise<number> => {
       const seen: number[] = [];
       const measured: Rule = {
-        id: "measure",
         options: {},
         create: () => ({
           play(stage) {
@@ -234,7 +233,7 @@ describe("the font of a text", () => {
         }),
       };
       const p = await project(() => m.Text(line, { font: family, fontSize: 48 }), SERIF, theme);
-      checkChapter({ ...p, theme: { ...p.theme, ruleSet: [measured] } }, 1, { host });
+      checkChapter({ ...p, theme: { ...p.theme, rules: { measured } } }, 1, { host });
       return Math.max(...seen);
     };
     const safe = m.FRAME_WIDTH - 2 * 0.27;

@@ -193,7 +193,6 @@ test("the field of aula.json applies to every video of a library (#1652)", async
 
 // A rule of the theme that warns once per chapter, in the order pass.
 const rule: Rule = {
-  id: "one-warning-rule",
   options: {},
   create: () => ({
     chapter: (_chapter, report) => report({ message: "one warning from a rule" }),
@@ -230,7 +229,7 @@ const warnVideo = (id: string): AulaVideoType =>
     id,
     title: say`Warn`,
     music: false,
-    theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
+    theme: m.mergeTheme(errorsTheme, { rules: { "one-warning-rule": rule } }),
     chapters: [lazy(warnChapter)],
   });
 

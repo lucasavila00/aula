@@ -5,7 +5,6 @@ import type { Rule } from "@beff/aula";
 
 /** An error at each text with a character that no font has. */
 export const missingGlyph: Rule = {
-  id: "test-missing-glyph",
   severity: "error",
   options: {},
   create: () => ({
@@ -19,7 +18,6 @@ export const missingGlyph: Rule = {
 /** A warning at each move with its seconds, and at each paragraph with the words that the
  * narrator spoke and the seconds of its speech (from the first word of each say). */
 export const clock: Rule = {
-  id: "test-clock",
   options: {},
   create: () => ({
     timedMove(move, report) {

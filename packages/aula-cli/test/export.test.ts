@@ -1023,7 +1023,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
         id: "missing-glyph",
         music: false,
         title: say`Missing glyph`,
-        theme: { ...theme, ruleSet: [missingGlyph] },
+        theme: { ...theme, rules: { "test-missing-glyph": missingGlyph } },
         chapters: [lazy(glyph)],
       }),
     ),
