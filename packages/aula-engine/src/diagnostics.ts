@@ -1,19 +1,10 @@
-// Diagnostics, the one format of every problem the tools report, and `Problems`: the error that
-// carries them out of an operation that could not run.
+// Diagnostics, the one format of every problem the tools report, and the operations that carry
+// `Problems`: the error of an operation that could not run.
 
 import type { EngineClient } from "./load.ts";
+import { Problems } from "./errors.ts";
 import { diagnosticOf, engineCall, error, type Host } from "./run.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
-
-/** The error of an operation that could not run: its diagnostics. */
-export class Problems extends Error {
-  readonly diagnostics: Diagnostic[];
-
-  constructor(diagnostics: Diagnostic[]) {
-    super(diagnostics.map((d) => d.message).join("\n"));
-    this.diagnostics = diagnostics;
-  }
-}
 
 /** The error of a wrong argument, such as an unknown project or chapter name: the message
  * says the fix, and `hint` is only for a message that does not list the valid choices. It has no

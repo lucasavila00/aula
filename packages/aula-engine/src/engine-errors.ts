@@ -2,8 +2,7 @@
 // plain object. Each call of the engine is wrapped here, in
 // one place, so that it throws that diagnostic as an AulaError with its text: a new call of the
 // WIT gets it too.
-import { Problems } from "./diagnostics.ts";
-import { AulaError } from "./errors.ts";
+import { AulaError, Problems } from "./errors.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 
 function isDiagnostic(value: unknown): value is Diagnostic {
