@@ -422,7 +422,13 @@ fn the_frame_the_margin_and_the_bands() {
     assert_eq!(facts.frame.high, half);
     assert_eq!(facts.margin, aula_stage::camera::safe_area().margin);
     assert_eq!(facts.safe_area.high, aula_stage::camera::safe_area().half());
-    assert_eq!(facts.notice_band, None);
+    assert_eq!(
+        facts.notice_band,
+        aula_stage::Bounds {
+            low: [-half[0], -half[1]],
+            high: [half[0], aula_mobject::NOTICE_BAND - half[1]],
+        }
+    );
     assert_eq!(facts.caption_band.high[1], -aula_mobject::CAPTION_BAND);
 }
 

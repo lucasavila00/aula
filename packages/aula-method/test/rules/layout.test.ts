@@ -272,28 +272,26 @@ test("a text in the caption band; a shape there is no finding (#1356)", async ()
 
 const low = () => label("too low", 28).moveTo([3, -3.6]);
 
-test("content in the notice band, or nearer to it than the margin, is notice-overlap and not also caption-overlap", async () => {
+test("content in the reserved notice band, or nearer to it than the margin, is notice-overlap and not also caption-overlap, with or without a notice", async () => {
   await using run = await videoRun(await nodeEngine());
   const notice = { notice: "Confidential — do not share" };
-  expect(await shown(() => [low()])).toEqual(['warning caption-overlap: in the caption band: "too low"']);
-  expect(await shown(() => [low()], { picture: notice })).toEqual([
-    'warning notice-overlap: in the notice band: "too low"',
-  ]);
-  // toEdge and toCorner take the top of the band as the bottom edge: in the caption band, above the notice.
-  expect(
-    await shown(
-      () => [
-        label("example values", 28).toEdge(m.DOWN, { buff: 0.3 }),
-        label("schematic", 28).toCorner(m.DR, { buff: 0.3 }),
-      ],
-      {
-        picture: notice,
-      },
-    ),
-  ).toEqual([
-    'warning caption-overlap: in the caption band: "example values"',
-    'warning caption-overlap: in the caption band: "schematic"',
-  ]);
+  for (const picture of [undefined, notice]) {
+    expect(await shown(() => [low()], { picture })).toEqual(['warning notice-overlap: in the notice band: "too low"']);
+    // toEdge and toCorner take the top of the band as the bottom edge: in the caption band, above
+    // the notice band.
+    expect(
+      await shown(
+        () => [
+          label("example values", 28).toEdge(m.DOWN, { buff: 0.3 }),
+          label("schematic", 28).toCorner(m.DR, { buff: 0.3 }),
+        ],
+        { picture },
+      ),
+    ).toEqual([
+      'warning caption-overlap: in the caption band: "example values"',
+      'warning caption-overlap: in the caption band: "schematic"',
+    ]);
+  }
 });
 
 const over: m.Card = (s) => {

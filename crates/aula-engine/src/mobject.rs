@@ -337,7 +337,8 @@ pub(crate) fn arrow_options(l: &str, o: ArrowOptions) -> Result<ArrowOpts, Diagn
 /// Directions, frame size and the engine's colours, and the numbers of the scene format.
 pub(crate) fn constants() -> EngineConstants {
     use aula_mobject::{
-        DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, ORIGIN, PIXEL_WIDTH, RIGHT, UL, UP, UR,
+        DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, PIXEL_WIDTH, RIGHT, UL,
+        UP, UR,
     };
     use aula_scene::binary::{CHROME, FILL, NOTICE, PICTURE as LAYER_PICTURE, STROKE, kind, slot};
     use aula_scene::sample::op;
@@ -353,6 +354,7 @@ pub(crate) fn constants() -> EngineConstants {
         dr: point(DR),
         frame_width: FRAME_WIDTH,
         frame_height: FRAME_HEIGHT,
+        notice_band: NOTICE_BAND,
         pixel_width: PIXEL_WIDTH,
         white: hex(WHITE),
         black: hex(BLACK),

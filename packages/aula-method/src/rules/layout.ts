@@ -135,7 +135,7 @@ function placements(stage: Stage): Placement[] {
     const b = bx(o.box);
     if (!isText(o) && !overlap(b, frameBox)) continue;
     const [key, what] = isText(o) ? [o.content, quote(o.content)] : [String(o.id), `a ${o.kind}`];
-    if (stage.noticeBand != null && bottom(b) < stage.noticeBand.high[1] + stage.margin[1]) {
+    if (bottom(b) < stage.noticeBand.high[1] + stage.margin[1]) {
       out.push({ where: "notice", key, message: `in the notice band: ${what}` });
       continue;
     }
@@ -169,7 +169,7 @@ function placementRule(id: string, where: Placement["where"]): Rule {
  * and clear of the docked heading by the margin), or chrome out of the frame. */
 export const layoutFrame: Rule = placementRule("layout-frame", "frame");
 
-/** `notice-overlap`: content in the notice band of the video, or nearer to it than the margin of
+/** `notice-overlap`: content in the reserved notice band of the video, or nearer to it than the margin of
  * the camera modes. */
 export const noticeOverlap: Rule = placementRule("notice-overlap", "notice");
 
