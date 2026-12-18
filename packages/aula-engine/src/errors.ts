@@ -7,6 +7,16 @@ import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 /** A failure (`Left`) or a value (`Right`): fp-ts's layout, narrowed by `_tag`. */
 export type Either<E, A> = { _tag: "Left"; left: E } | { _tag: "Right"; right: A };
 
+/** The error of an operation that could not run: its diagnostics. */
+export class Problems extends Error {
+  readonly diagnostics: Diagnostic[];
+
+  constructor(diagnostics: Diagnostic[]) {
+    super(diagnostics.map((d) => d.message).join("\n"));
+    this.diagnostics = diagnostics;
+  }
+}
+
 /** A aula error: `diagnostic` keeps its own place, if any. */
 export class AulaError extends Error {
   readonly hint: string | undefined | null;
