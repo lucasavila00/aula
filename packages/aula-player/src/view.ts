@@ -654,14 +654,14 @@ export class Page implements View {
       if (got._tag === "Left") {
         return {
           url: got,
-          [Symbol.dispose]: () => undefined,
+          [Symbol.dispose]: (): void => undefined,
         };
       }
       const bytes = got.right;
       const url = bytes ? URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) })) : null;
       return {
         url: { _tag: "Right" as const, right: url },
-        [Symbol.dispose]: () => {
+        [Symbol.dispose]: (): void => {
           if (url != null) URL.revokeObjectURL(url);
         },
       };

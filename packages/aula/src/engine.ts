@@ -1229,8 +1229,8 @@ export class Mobject {
       cellAlignment: opts.cellAlignment ?? ORIGIN,
       ...(opts.rowAlignments == null ? {} : { rowAlignments: opts.rowAlignments }),
       ...(opts.colAlignments == null ? {} : { colAlignments: opts.colAlignments }),
-      ...(opts.rowHeights == null ? {} : { rowHeights: opts.rowHeights.map((h) => h ?? undefined) }),
-      ...(opts.colWidths == null ? {} : { colWidths: opts.colWidths.map((w) => w ?? undefined) }),
+      ...(opts.rowHeights == null ? {} : { rowHeights: opts.rowHeights.slice() }),
+      ...(opts.colWidths == null ? {} : { colWidths: opts.colWidths.slice() }),
       flowOrder: opts.flowOrder ?? "rd",
     });
     return this;

@@ -19,7 +19,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** The notice of the cache file `file` for the running CLI `installed` (the engine's
  * `update-notice`). */
-async function notice(_capabilities: unknown, file: string, installed: string): Promise<string | undefined> {
+async function notice(file: string, installed: string): Promise<string | null | undefined> {
   const { engine } = await getEngineMemoized(files);
   return engine.updateNotice(file, installed);
 }
@@ -59,19 +59,19 @@ test("a cache file with a higher latest gives the line on each run, with no requ
     "aula 0.33.0 is out of date: 0.35.0 is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.";
   const { fetch, calls } = fakeFetch(answer({ version: "0.36.0" }, 200));
   for (let run = 0; run < 2; run++) {
-    expect(await notice(files, cache, "0.33.0")).toBe(line);
+    expect(await notice(cache, "0.33.0")).toBe(line);
     await refreshLatest(files, fetch, NOW, cache, open);
   }
   expect(calls).toEqual([]);
   // A higher number, not a higher text: 0.10.0 is higher than 0.9.0.
   await writeCache(cache, JSON.stringify({ checked: NOW, latest: "0.10.0" }));
-  expect(await notice(files, cache, "0.9.0")).toContain("0.10.0 is the latest");
+  expect(await notice(cache, "0.9.0")).toContain("0.10.0 is the latest");
 });
 
 test("the same or a lower latest, no file, a file of another shape and a version of another form give no line", async () => {
   const { temp, cache } = await folder();
   await using _ = temp;
-  expect(await notice(files, cache, "0.33.0")).toBeUndefined();
+  expect(await notice(cache, "0.33.0")).toBeUndefined();
   for (const kept of [
     { checked: NOW, latest: "0.33.0" },
     { checked: NOW, latest: "0.32.9" },
@@ -79,17 +79,17 @@ test("the same or a lower latest, no file, a file of another shape and a version
     { checked: NOW },
   ]) {
     await writeCache(cache, JSON.stringify(kept));
-    expect(await notice(files, cache, "0.33.0")).toBeUndefined();
+    expect(await notice(cache, "0.33.0")).toBeUndefined();
   }
   await writeCache(cache, JSON.stringify({ checked: NOW, latest: "0.35.0" }));
-  expect(await notice(files, cache, "0.0.0-dev")).toBeUndefined();
+  expect(await notice(cache, "0.0.0-dev")).toBeUndefined();
 });
 
 test("a cache file that is not JSON is an error with its path", async () => {
   const { temp, cache } = await folder();
   await using _ = temp;
   await writeCache(cache, "{");
-  await expect(notice(files, cache, "0.33.0")).rejects.toThrow(`read ${cache} failed`);
+  await expect(notice(cache, "0.33.0")).rejects.toThrow(`read ${cache} failed`);
 });
 
 test("no file, a file a day old and a file of another shape ask one time, and a good answer writes the file", async () => {
@@ -101,7 +101,7 @@ test("no file, a file a day old and a file of another shape ask one time, and a 
     await refreshLatest(files, fetch, NOW, cache, open);
     expect(calls).toEqual([LATEST_URL]);
     expect(JSON.parse(await fs.readFile(cache, "utf8"))).toEqual({ checked: NOW, latest: "0.35.0" });
-    expect(await notice(files, cache, "0.33.0")).toContain("0.35.0 is the latest");
+    expect(await notice(cache, "0.33.0")).toContain("0.35.0 is the latest");
   }
 });
 

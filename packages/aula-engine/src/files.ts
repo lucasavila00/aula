@@ -46,16 +46,23 @@ function err(reason: string): never {
   throw Object.assign(new Error(reason), { payload: reason });
 }
 
+/** What the engine gets for its `files` import. */
+export interface EngineFileHost {
+  read(path: string): Uint8Array | null | undefined;
+  writeAtomic(path: string, bytes: Uint8Array): void;
+  list(folder: string): string[] | null | undefined;
+  remove(path: string): void;
+  kind(path: string): "file" | "folder" | "link" | "nothing";
+}
+
 /** The `files` import of the browser: every call throws an error (#1755). */
-export const browserFiles = {
-  read: (_path: string): Uint8Array | undefined => err("no files in the browser"),
+export const browserFiles: EngineFileHost = {
+  read: (_path: string): Uint8Array | null | undefined => err("no files in the browser"),
   writeAtomic: (_path: string, _bytes: Uint8Array): void => err("no files in the browser"),
-  list: (_folder: string): string[] | undefined => err("no files in the browser"),
+  list: (_folder: string): string[] | null | undefined => err("no files in the browser"),
   remove: (_path: string): void => err("no files in the browser"),
   kind: (_path: string): "file" | "folder" | "link" | "nothing" => err("no files in the browser"),
 };
-/** What the engine gets for its `files` import. */
-export type EngineFileHost = typeof browserFiles;
 
 const errorCode = (error: unknown): unknown =>
   typeof error === "object" && error != null ? Reflect.get(error, "code") : undefined;
@@ -125,7 +132,7 @@ export function nodeFiles(fs: EngineFs): EngineFileHost {
           rm(made, { recursive: true, force: true });
         }
       } catch (error) {
-        return err(errorMessage(error));
+        err(errorMessage(error));
       }
     },
     list: (folder) => {
@@ -151,7 +158,7 @@ export function nodeFiles(fs: EngineFs): EngineFileHost {
         if (rm == null) throw new Error("the file system has no rmSync");
         rm(path, { recursive: true, force: true });
       } catch (error) {
-        return err(errorMessage(error));
+        err(errorMessage(error));
       }
     },
     kind: (path) => {

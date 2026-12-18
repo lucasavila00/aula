@@ -60,7 +60,8 @@ const run = (state: Workspace, ...events: WorkspaceEvent[]): Workspace =>
   events.reduce((now, event) => next(now, event, EN_LABELS).state, state);
 
 /** The effects of `event` in `state`. */
-const effects = (state: Workspace, event: WorkspaceEvent): readonly WorkspaceEffect[] => next(state, event, EN_LABELS).effects;
+const effects = (state: Workspace, event: WorkspaceEvent): readonly WorkspaceEffect[] =>
+  next(state, event, EN_LABELS).effects;
 
 /** `state`, which must be open. */
 const open = (state: Workspace): Open => {

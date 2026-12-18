@@ -30,7 +30,7 @@ function fakeFs() {
         files.set(to, bytes);
       },
       rmSync: (path: string, _options: { recursive: true; force: true }): void => {
-        for (const key of [...files.keys()]) if (key === path || key.startsWith(`${path}/`)) files.delete(key);
+        for (const key of files.keys()) if (key === path || key.startsWith(`${path}/`)) files.delete(key);
       },
     },
   };
@@ -39,7 +39,8 @@ function fakeFs() {
 test("the engine reads and writes a kept cue through a plain fake fs", { timeout: 30_000 }, async () => {
   await using runStorage = memoryStorage();
   const { files, fs } = fakeFs();
-  const client = await getEngineMemoized({ assets: countingAssets(), runStorage, fs });
+  const capabilities = { assets: countingAssets(), runStorage, fs };
+  const client = await getEngineMemoized(capabilities);
   const build = client.tts.cueBuild([new Uint8Array([1, 2, 3])]);
   const key = {
     language: "en" as const,
@@ -66,7 +67,8 @@ test("the engine reads and writes a kept cue through a plain fake fs", { timeout
 
   // A new run of the same folder reads the kept file and writes nothing.
   await using secondStorage = memoryStorage();
-  const second = await getEngineMemoized({ assets: countingAssets(), runStorage: secondStorage, fs });
+  const secondCapabilities = { assets: countingAssets(), runStorage: secondStorage, fs };
+  const second = await getEngineMemoized(secondCapabilities);
   expect(second.tts.keptCue("/cues", build, key)).toEqual(timing);
   expect([...files.keys()]).toHaveLength(1);
 });

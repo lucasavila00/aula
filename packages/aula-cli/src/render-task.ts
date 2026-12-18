@@ -13,6 +13,7 @@ import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
 import type { Clip, Pictures } from "./capabilities.ts";
+import type { render as renderTypes } from "./generated/aula-render.js";
 import { ffmpegFed } from "./media.ts";
 import { render } from "./render-errors.ts";
 
@@ -22,7 +23,7 @@ type RenderCapabilities = Capabilities<FsCapability | SpawnCapability>;
 type FileCapabilities = Capabilities<FsCapability>;
 
 /** The player of the scene file `scene`. */
-async function player(capabilities: FileCapabilities, scene: string): Promise<render.Player> {
+async function player(capabilities: FileCapabilities, scene: string): Promise<renderTypes.Player> {
   return render.Player.load(new Uint8Array(await capabilities.fs.readFile(scene)));
 }
 

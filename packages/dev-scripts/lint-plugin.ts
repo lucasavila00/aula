@@ -316,8 +316,7 @@ function inCatchOrRejectionHandler(node: Node): boolean {
   return false;
 }
 
-const SWALLOW =
-  "do not swallow an error: handle it, or let it go up to the top-level handler (AGENTS.md#errors)";
+const SWALLOW = "do not swallow an error: handle it, or let it go up to the top-level handler (AGENTS.md#errors)";
 
 const DISABLE_COMMENT =
   "do not disable aula/no-catch or aula/no-swallow: add the file or function to the files option of aula/no-catch instead (AGENTS.md#errors)";

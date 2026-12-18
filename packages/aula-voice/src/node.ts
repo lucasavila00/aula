@@ -319,8 +319,9 @@ export function getCueBuildMemoized(
   });
 }
 
-/** What the kept cue times use: aula's files (the build), the files, and the values of the run. */
-type CueCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
+/** What the kept cue times use: aula's files (the build) and the values of the run. The file cache
+ * of the cues is read and written by the engine, with the `fs` of the bag when it has one. */
+type CueCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
 /** The WIT key of the cue: the voice (none: the predicted clock), its words and text. */
 function cueKeyOf(
