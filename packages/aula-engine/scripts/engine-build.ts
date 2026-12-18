@@ -95,6 +95,15 @@ function stripNames(bytes: Uint8Array): Uint8Array {
   return Buffer.concat(kept);
 }
 
+/** jco writes a WIT `option<T>` as `T | undefined` (or `field?: T` in a record), and reads both
+ * `null` and `undefined` as none. Widen each option to `T | null | undefined` so a wrapper passes
+ * an option through with no conversion. */
+function widenOptions(text: string): string {
+  return text
+    .replaceAll(" | undefined", " | null | undefined")
+    .replace(/^(\s*(?:"[^"]+"|[A-Za-z_$][\w$-]*)\?: )(.+),$/gm, "$1$2 | null | undefined,");
+}
+
 /** Runs cargo in the checkout, or fails with `what`. */
 function cargo(args: string[], what: string): void {
   const run = spawnSync("cargo", ["--config", WASM_FLAGS, ...args], {
@@ -160,6 +169,8 @@ async function build(component: Component): Promise<void> {
         .toString("utf8")
         .replace(/^"use components";\r?\n/, "");
       writeFileSync(path, text);
+    } else if (name.startsWith("interfaces/") && name.endsWith(".d.ts")) {
+      writeFileSync(path, widenOptions(Buffer.from(bytes).toString("utf8")));
     } else {
       writeFileSync(path, name.endsWith(".wasm") ? stripNames(bytes) : bytes);
     }
