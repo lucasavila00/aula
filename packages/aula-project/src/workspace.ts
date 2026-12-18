@@ -30,12 +30,22 @@ import {
   Problems,
   type TexCapability,
   textEngine,
+  getCatalogMemoized,
+  taggedLanguage,
   type AssetsCapability,
   type RunStorageCapability,
   getEngineMemoized,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
-import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
+import {
+  type Bundler,
+  bundleWorkspace,
+  ENTRY_HINT,
+  noAulaJson,
+  notALanguage,
+  type Tree,
+  type WorkspaceBundle,
+} from "./bundle.ts";
 
 import {
   slideTextScene,
@@ -82,9 +92,9 @@ export interface LocalVideo {
    * theme (`theme.music.track`, #1379), fixed for the build. */
   music: Engine.ResolvedMusic;
   /** The voice that the theme of the video recommends: the voice of "Use recommended". */
-  narrator: Engine.Voice;
+  narrator: string;
   /** The voice that speaks the video (#1461): the run's voice that the video was resolved for. */
-  voice: Engine.Voice;
+  voice: string;
   /** The language of the narration of the video: the `language` of its root's `aula.json`. */
   language: Engine.NarrationLanguage;
   /** The captions of the theme of the video: the video's value of the player's captions setting. */
@@ -376,7 +386,14 @@ export async function loadVideos(
     const location = { file: "aula.json", line: 1, col: 0 };
     return { _tag: "Left", left: [error(`aula.json: ${reason}`, { code: "bad-aula-json", location })] };
   }
-  const { entry, theme, language, warningsAreErrors } = parsed.data;
+  const { entry, theme, warningsAreErrors } = parsed.data;
+  const catalog = await getCatalogMemoized(capabilities);
+  const language = taggedLanguage(catalog, parsed.data.language);
+  if (language == null) {
+    const location = { file: "aula.json", line: 1, col: 0 };
+    const reason = notALanguage(catalog, parsed.data.language);
+    return { _tag: "Left", left: [error(`aula.json: ${reason}`, { code: "bad-aula-json", location })] };
+  }
   const declared: DeclaredModules = {
     file: "aula.json",
     entryWritten: entry,

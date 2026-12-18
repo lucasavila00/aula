@@ -116,7 +116,6 @@ const check = (chapters: CheckedChapter[], findings: Diagnostic[], more: Partial
     targets: chapters.map((_, chapter) => ({ chapter })),
     script: [],
     language: "en",
-    wordData: true,
     warningsAreErrors: false,
     ...more,
   });

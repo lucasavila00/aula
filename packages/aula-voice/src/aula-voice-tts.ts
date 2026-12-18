@@ -13,18 +13,16 @@ import { cueText, type SentencePace, type Speech } from "./narrator.ts";
 /** A loaded aula-voice model. */
 export type AulaVoiceModel = ReturnType<EngineClient["tts"]["TtsModel"]["load"]>;
 
-/** The samples a second of the speech of aula-voice. */
-const SAMPLE_RATE = 24_000;
-
 /** The model of the weight file `weights` (the `.avw` file of a language) on `engine`. */
 export function aulaVoiceModel(engine: EngineClient, weights: Uint8Array): AulaVoiceModel {
   return engine.tts.TtsModel.load(weights);
 }
 
 /** The speech of `words` (the words of a cue) in `language` at the pace `pace`, in one engine
- * call. A cue with no phonemes or no spoken sound is a `Left`. */
+ * call, at `sampleRate` (the catalog's). A cue with no phonemes or no spoken sound is a `Left`. */
 export function speakCue(
   model: AulaVoiceModel,
+  sampleRate: number,
   language: NarrationLanguage,
   words: readonly string[],
   pace: SentencePace,
@@ -36,7 +34,7 @@ export function speakCue(
     _tag: "Right",
     right: {
       samples,
-      sampleRate: SAMPLE_RATE,
+      sampleRate,
       words: [...(clock.words ?? [])],
       sentences: [...(clock.sentences ?? [])],
       sounds: [...(clock.sounds ?? [])],
@@ -50,6 +48,7 @@ export function speakCue(
  * spoken sound is a `Left`. */
 export function timeCue(
   model: AulaVoiceModel,
+  sampleRate: number,
   language: NarrationLanguage,
   words: readonly string[],
   pace: SentencePace,
@@ -61,7 +60,7 @@ export function timeCue(
     _tag: "Right",
     right: {
       samples: clock.samples,
-      sampleRate: SAMPLE_RATE,
+      sampleRate,
       words: [...(clock.words ?? [])],
       sentences: [...(clock.sentences ?? [])],
       sounds: [...(clock.sounds ?? [])],

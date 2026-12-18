@@ -147,15 +147,6 @@ pub enum PosLanguage {
 }
 
 impl PosLanguage {
-    /// The language of the narration tag `tag` (`"pt-BR"` or `"es"`), if it has a tagger.
-    pub fn from_tag(tag: &str) -> Option<PosLanguage> {
-        match tag {
-            "pt-BR" => Some(PosLanguage::Portuguese),
-            "es" => Some(PosLanguage::Spanish),
-            _ => None,
-        }
-    }
-
     /// The short name of the language in the names of its files: `pt` (`tagger_pt.bin`) or `es`.
     pub fn code(self) -> &'static str {
         match self {

@@ -22,14 +22,14 @@
 
 import { Capabilities, type Capability } from "@beff/diy";
 
-import { type AssetsCapability, type RunStorageCapability, once } from "aula-engine";
+import { type AssetsCapability, type PinnedFile, type RunStorageCapability, once } from "aula-engine";
 
-import type { NarrationLanguage, Voice } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash, showStale } from "./crash.ts";
 import { type BuildCapability, type Listing, listedVideos, uiStrings, type UiStrings } from "aula-site";
-import { aulaVoiceOf, type VoiceChoice } from "aula-voice";
+import type { VoiceChoice } from "aula-voice";
 import { markup } from "./markup.ts";
 import type {
   ChangesCapability,
@@ -67,9 +67,12 @@ type DocumentCapability = Capability<"document", Document>;
  * (`Parsers.Hosts` rejects a page without it): the text of the whole app is resolved from it
  * (uiStrings, with fallback to English for a tag with no catalog). */
 type LanguageCapability = Capability<"language", NarrationLanguage>;
-/** The voices that the site bundles (`aula site --copy-assets`, #1560), from the page's hosts
- * element: the dialog of the voices lists only these. Absent: every voice. */
-type SiteVoicesCapability = Capability<"voices", readonly Voice[] | null | undefined>;
+/** The voices of the page (`PageData.voices`): the voices of the site that speak its language. The
+ * dialog of the voices lists only these, and a kept voice of another is not valid here. */
+type SiteVoicesCapability = Capability<"voices", readonly string[]>;
+/** The weight file of aula-voice in the language of the root (`PageData.weights`): the app reads it
+ * when it opens a video. */
+type WeightsCapability = Capability<"weights", PinnedFile>;
 /** The page will not be cross-origin isolated and will not load again to become so (#1315,
  * src/isolation/register.ts): the app shows the error screen and plays no video. */
 type IsolationFailedCapability = Capability<"isolationFailed", boolean>;
@@ -98,7 +101,7 @@ type CancelLoadCapability = Capability<"cancelLoad", () => void>;
 /** Downloads and checks the files of `voice` (a pick in the cog menu). The load of the voice
  * (`loading` of `narratorPort`) shows from now: the download, then the start of the voice, until
  * its first answer. It rejects with what failed: the file and the cause. */
-type PrepareCapability = Capability<"prepare", (voice: Voice, signal: AbortSignal) => Promise<void>>;
+type PrepareCapability = Capability<"prepare", (voice: string, signal: AbortSignal) => Promise<void>>;
 /** Calls `crash` with each error that went up to the page (its `error` and `unhandledrejection`
  * events): its message and its place. Calls `stale` for a stale site bundle (#1314), which the
  * page shows with the reload screen, not the error screen. */
@@ -138,6 +141,7 @@ export type AppCapability =
   | SettingsCapability
   | SiteVoicesCapability
   | SlidePortCapability
+  | WeightsCapability
   | SplashScreenCapability
   | WakeCapability;
 
@@ -203,11 +207,11 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
   );
   page.showView("video");
   /** The voice of the video that plays, for the bug report: null before its first build. */
-  let voiceInUse: Voice | null | undefined = null;
+  let voiceInUse: string | null | undefined = null;
   // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
-    settings: readSettings(capabilities.settings, capabilities.language),
+    settings: readSettings(capabilities.settings, capabilities.voices),
   });
   const narrator = capabilities.narratorPort(
     (report) => {
@@ -277,7 +281,7 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
         return;
       case "choose":
         // A failed download goes up to the page's handler.
-        void capabilities.assets.hosted(aulaVoiceOf(capabilities.language));
+        void capabilities.assets.hosted(capabilities.weights);
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
         return;
@@ -417,7 +421,10 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
     }
     // The paths come with the list, from the same site bundle: the side column shows a video only
     // after the list.
-    if (site != null) page.sitePaths(await site.paths());
+    if (site != null) {
+      page.sitePaths(await site.paths());
+      page.catalog(await site.catalog());
+    }
     page.siteTitle(listing.right.title);
     send({ type: "listed", result: listing, site: listing.right.title });
   }

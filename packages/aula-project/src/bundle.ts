@@ -25,6 +25,7 @@ import {
   type Diagnostic,
   error,
   fault,
+  type NarrationCatalog,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
 
@@ -505,6 +506,10 @@ export async function resolvePackage(
 }
 
 /** The error of a folder with no `aula.json`. */
+/** The reason of an `aula.json` whose `language` is `given`, not a tag of `catalog`. */
+export const notALanguage = (catalog: NarrationCatalog, given: string): string =>
+  `(language) expected one of ${catalog.languages.map((row) => JSON.stringify(row.tag)).join(", ")}, received: ${JSON.stringify(given)}`;
+
 export const noAulaJson = (folder: string): Diagnostic =>
   error(`no aula.json in ${folder}`, {
     code: "no-aula-json",

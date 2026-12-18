@@ -4,7 +4,7 @@
 // page of a site, the site bundle of an older run, and the latest version of aula (the cache file
 // and the answer of the npm registry).
 
-import type { Voice } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 
 import parse from "../generated/parser.js";
 
@@ -27,15 +27,17 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
 
 /** The data of a page of a site, in the element `PAGE_DATA_ID` of aula-site of its HTML: `aula
  * site` and `aula web` write it, and the page reads it before its site bundle. `bundle` is the
- * name of the site bundle at the site root, `weights` the URL of the weight file of aula-voice in
- * the language of the root (from the site root, or absolute), which the early script downloads.
- * `language` is the language of the root (#1459). `voices`: the voices that a site of `aula site
- * --copy-assets` bundles (#1560); absent: every voice. */
+ * name of the site bundle at the site root, `weights` the weight file of aula-voice in the
+ * language of the root: its URL (from the site root, or absolute), which the early script
+ * downloads, and its pin.
+ * `language` is the language of the root (#1459). `voices`: the voices of the dialog of the
+ * voices: the voices of the site that speak its language (with `aula site --copy-assets`, only
+ * the voices that it bundles). */
 export interface PageData {
   bundle: string;
-  weights: string;
-  language: "en" | "pt-BR" | "es";
-  voices?: Voice[] | null | undefined;
+  weights: { url: string; host: string; name: string; bytes: number; sha256: string };
+  language: NarrationLanguage;
+  voices: string[];
 }
 
 /** One video of an older run's site bundle, as `olderVideos` of the CLI reads it: its id,
@@ -63,11 +65,11 @@ export type OlderSiteBundle =
 /** The `aula.json` beside a root folder (#1435, #1433): its fields, the entry module and the
  * theme module, paths relative to the file; `theme` also takes a package specifier (#1444),
  * resolved like an import from the folder of the file; and the language of the narration
- * (#1429, #1449, #1418: required, `"en"`, `"pt-BR"` or `"es"`). */
+ * (required: the tag of a language of the engine's catalog, `"en"`, `"pt-BR"` or `"es"`). */
 export interface AulaJson {
   entry: string;
   theme: string;
-  language: "en" | "pt-BR" | "es";
+  language: string;
   bundle?: AulaJsonBundle | null | undefined;
   /** `aula check` reports each warning of every video of the root as an error. */
   warningsAreErrors?: boolean | null | undefined;
@@ -77,7 +79,7 @@ export interface AulaJson {
  * `voices` is `"all"` or the ids of the voices it bundles, besides the aula voice. It has no
  * effect without `--copy-assets`. */
 export interface AulaJsonBundle {
-  voices: "all" | Voice[];
+  voices: "all" | string[];
 }
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it
@@ -90,7 +92,7 @@ export interface BundledAulaJson {
   theme: string;
   entryPath: string;
   themePath: string;
-  language: "en" | "pt-BR" | "es";
+  language: NarrationLanguage;
   warningsAreErrors: boolean;
 }
 

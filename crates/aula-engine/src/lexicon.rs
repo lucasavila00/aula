@@ -17,6 +17,7 @@
 //! A word keeps its place in the word timings: the narrator reads each word of a cue alone with
 //! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there.
 
+use aula_site::catalog::NarrationLanguage;
 use aula_voice_g2p::spoken::{self, CLOSING, Language, OPENING, marks};
 
 /// Each word, in lower case, and its phonemes. The match has any case. The phonemes use misaki's
@@ -634,12 +635,21 @@ pub(crate) enum FrontEnd {
 }
 
 impl FrontEnd {
-    /// The front end of the narration language `language` (`"en"`, `"pt-BR"` or `"es"`).
-    pub(crate) fn of(language: &str) -> FrontEnd {
+    /// The front end of the narration language `language`.
+    pub(crate) fn of(language: NarrationLanguage) -> FrontEnd {
         match language {
-            "pt-BR" => FrontEnd::Portuguese,
-            "es" => FrontEnd::Spanish,
-            _ => FrontEnd::British,
+            NarrationLanguage::En => FrontEnd::British,
+            NarrationLanguage::PtBr => FrontEnd::Portuguese,
+            NarrationLanguage::Es => FrontEnd::Spanish,
+        }
+    }
+
+    /// True when the front end has the data of the word notes of `aula check` (its list of the
+    /// ambiguous words): English only. Another language gets one `missing-data` note.
+    pub(crate) fn has_word_data(self) -> bool {
+        match self {
+            FrontEnd::British => true,
+            FrontEnd::Portuguese | FrontEnd::Spanish => false,
         }
     }
 }

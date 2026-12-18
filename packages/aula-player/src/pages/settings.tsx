@@ -15,15 +15,7 @@ import { createPortal } from "react-dom";
 
 import type { Capabilities } from "@beff/diy";
 
-import {
-  DEFAULT_NARRATION_LANGUAGE,
-  NARRATION_LANGUAGES,
-  NARRATORS,
-  type NarrationLanguage,
-  nonCommercial,
-  type Voice,
-  voices as allVoices,
-} from "@beff/aula";
+import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, nonCommercial, type Voice } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 
 import { shortCommit } from "../build-tag.ts";
@@ -48,6 +40,7 @@ import {
   setting,
   type UiEvent,
   type UiState,
+  voiceName,
 } from "../ui/state.ts";
 import type { BuildTagCapability, MountsCapability, StringsCapability, UiCapability } from "../shell.ts";
 import { useDialog } from "./dom-effects.ts";
@@ -137,10 +130,14 @@ const pausesText = ({ paragraphPauseSeconds, sentencePauseSeconds }: Pauses): st
 /** The text of the mix: its level, "Level -12.6 dB", in the language of `text` (#1459). */
 const mixText = (strings: UiStrings, { levelDb }: MusicMix): string => fill(strings.menu.level, { value: levelDb });
 
+/** The name of the voice `id` in the menu and in the dialog of the voices: none before the app
+ * reads the catalog of the site bundle, which comes with the list of the videos. */
+const shownName = (state: UiState, id: string): string => (state.catalog == null ? "" : voiceName(state, id));
+
 /** The text of the value of each setting in the menu: the label of its option in the table of the
  * settings, or its own text (the captions, the pauses, the mix and the narrator). */
-const texts = (strings: UiStrings): { [K in SettingName]: (value: SettingValues[K]) => string } => ({
-  narrator: (voice) => NARRATORS[voice].name,
+const texts = (strings: UiStrings, state: UiState): { [K in SettingName]: (value: SettingValues[K]) => string } => ({
+  narrator: (voice) => shownName(state, voice),
   captions: (value) => captionsText(strings, value),
   captionColors: (colors) => valueLabel(strings, MENU_OPTIONS.colors[0].options, colors),
   captionWords: (on) => valueLabel(strings, MENU_OPTIONS.words[0].options, on),
@@ -151,13 +148,18 @@ const texts = (strings: UiStrings): { [K in SettingName]: (value: SettingValues[
 });
 
 /** The text of the value `value` of the setting `name`, in the language of `text`. */
-function valueText<K extends SettingName>(strings: UiStrings, name: K, value: SettingValues[K]): string {
-  return texts(strings)[name](value);
+function valueText<K extends SettingName>(
+  strings: UiStrings,
+  state: UiState,
+  name: K,
+  value: SettingValues[K],
+): string {
+  return texts(strings, state)[name](value);
 }
 
 /** The text of the video's value of the setting `name`. */
 const videoText = (state: UiState, name: SettingName, strings: UiStrings): string =>
-  valueText(strings, name, state.videoValues[name]);
+  valueText(strings, state, name, state.videoValues[name]);
 
 /** The chevron of a row that opens a panel. */
 const Chevron = () => (
@@ -192,7 +194,7 @@ function rowValue(
   const entry = MENU_ROWS[id];
   if (!("setting" in entry)) return null;
   const name = entry.setting;
-  const shown = valueText(strings, name, setting(state, name));
+  const shown = valueText(strings, state, name, setting(state, name));
   const choice = state.settings[name]._tag;
   const value = choice === "video" ? fill(strings.menu.autoValue, { value: shown }) : shown;
   return { value, label: fill(strings.menu.rowValue, { label: rowLabel(strings, id), value }), choice };
@@ -509,49 +511,36 @@ function SettingsMenu({
   );
 }
 
-/** The heading of a group of voices, by the catalogue locale of its voices (`NarratorInfo.language`):
- * the one data table a heading is looked up in, in the language of the page (#1459). A locale with
- * no row has no heading and its group is skipped (the fallback below covers it). */
+/** The heading of a group of voices, by the locale of its voices (`Voice.locale`): the one data
+ * table a heading is looked up in, in the language of the page (#1459). */
 const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> = {
-  "en-gb": (strings) => strings.menu.british,
-  "en-us": (strings) => strings.menu.american,
-  "pt-br": (strings) => strings.menu.brazilian,
-  "es-mx": (strings) => strings.menu.spanishLatinAmerica,
-  "es-es": (strings) => strings.menu.spanishSpain,
+  "en-GB": (strings) => strings.menu.british,
+  "en-US": (strings) => strings.menu.american,
+  "pt-BR": (strings) => strings.menu.brazilian,
+  "es-MX": (strings) => strings.menu.spanishLatinAmerica,
+  "es-ES": (strings) => strings.menu.spanishSpain,
 };
 
 /** The groups of the voices in the dialog of the voices, in order, for a video in `language`:
- * one group for each catalogue locale that speaks it (`NARRATION_LANGUAGES[language]`
- * of `aula-engine`), with its heading above. aula-voice speaks every language (#1429) and is
- * listed once, in the first group (its own declared locale is the first of English; for a language
- * whose voices are another locale it joins that first group). A language whose locales have no
- * heading row falls back to the default language's groups, as `uiStrings` falls back to the
- * English catalog. No branch on a language tag: a new group is a registry row and a
- * heading row. */
+ * one group for each locale of the language in the engine's catalog, with its heading above.
+ * aula-voice speaks every language (#1429) and is listed once, in the first group. No branch on a
+ * language tag: a new group is a catalog row and a heading row. */
 interface VoiceGroup {
   language: string;
   heading: string;
   include: (voice: Voice) => boolean;
 }
 
-function voiceGroups(language: NarrationLanguage, strings: UiStrings): VoiceGroup[] {
-  // A tag with no registry row (only reachable past the hosts parser, which requires a declared
-  // language) shows the default language's groups, as `uiStrings` shows its catalog.
-  const row = NARRATION_LANGUAGES[language] ?? NARRATION_LANGUAGES[DEFAULT_NARRATION_LANGUAGE];
-  const { voiceLanguages } = row;
-  const groups = voiceLanguages.flatMap((tag, index) => {
-    const headingOf = GROUP_HEADINGS[tag];
-    if (headingOf == null) return [];
-    return [
-      {
-        language: tag,
-        heading: headingOf(strings),
-        include: (voice: Voice) =>
-          NARRATORS[voice].language === tag || (index === 0 && NARRATORS[voice].provider === "aula"),
-      },
-    ];
+function voiceGroups(catalog: NarrationCatalog, language: NarrationLanguage, strings: UiStrings): VoiceGroup[] {
+  return catalogLanguage(catalog, language).locales.map((locale, index) => {
+    const headingOf = GROUP_HEADINGS[locale];
+    if (headingOf == null) throw new Error(`the voices of ${locale} have no heading`);
+    return {
+      language: locale,
+      heading: headingOf(strings),
+      include: (voice: Voice) => voice.locale === locale || (index === 0 && voice.provider === "aula"),
+    };
   });
-  return groups.length ? groups : voiceGroups(DEFAULT_NARRATION_LANGUAGE, strings);
 }
 
 /** One row of the dialog of the voices: "" is "Use recommended". A voice shows its id after its
@@ -563,11 +552,11 @@ function VoiceRow({
   current,
   onPick,
 }: {
-  picked: Voice | null | undefined;
+  picked: string | null | undefined;
   label: string;
   description: string;
   current: boolean;
-  onPick: (picked: Voice | null | undefined) => void;
+  onPick: (picked: string | null | undefined) => void;
 }) {
   const described = description === "" ? undefined : `voice-description-${(picked ?? "").replace("/", "-")}`;
   return (
@@ -626,31 +615,32 @@ function VoicesDialog({
   const sections: ReactNode[] = [];
   // A video shows the voices of its language (#1429, #1438): `aula/aula`, the aula-voice of the
   // language, and the Phonon voices of that language.
-  const groups = voiceGroups(state.language, strings);
+  // The catalog comes with the list of the videos: before it, the dialog lists no voice.
+  const groups = state.catalog == null ? [] : voiceGroups(state.catalog, state.language, strings);
   for (const [index, group] of groups.entries()) {
-    // A site of `aula site --copy-assets` lists only the voices it bundles (#1560).
-    const shown = allVoices.filter((voice) => group.include(voice) && (state.bundled?.includes(voice) ?? true));
+    // The voices of the page (`PageData.voices`): with `aula site --copy-assets`, only the voices
+    // that the site bundles (#1560).
+    const shown = (state.catalog?.voices ?? []).filter(
+      (voice) => group.include(voice) && state.voices.includes(voice.id),
+    );
     if (shown.length === 0) continue;
     // Female voices first, as the demo of Phonon lists them.
-    const sorted = [
-      ...shown.filter((v) => NARRATORS[v].gender === "female"),
-      ...shown.filter((v) => NARRATORS[v].gender !== "female"),
-    ];
+    const sorted = [...shown.filter((v) => v.gender === "female"), ...shown.filter((v) => v.gender !== "female")];
     sections.push(
       <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>
         <h3 id={`voices-group-${String(index)}`}>{group.heading}</h3>
         {sorted.map((voice) => {
-          const { name, gender, description } = NARRATORS[voice];
+          const { id, name, gender, description } = voice;
           return (
             <VoiceRow
-              key={voice}
-              picked={voice}
+              key={id}
+              picked={id}
               label={fill(nonCommercial(voice) ? strings.menu.voiceLabelNonCommercial : strings.menu.voiceLabel, {
                 name,
                 gender: gender === "female" ? strings.menu.female : strings.menu.male,
               })}
               description={description}
-              current={voice === current}
+              current={id === current}
               onPick={(picked) => {
                 send({ type: "voice click", picked });
               }}
@@ -685,7 +675,7 @@ function VoicesDialog({
       <div className="voices-list">
         <VoiceRow
           picked={null}
-          label={fill(strings.menu.useRecommended, { name: NARRATORS[recommended].name })}
+          label={fill(strings.menu.useRecommended, { name: shownName(state, recommended) })}
           description=""
           current={current === ""}
           onPick={(picked) => {
@@ -712,7 +702,7 @@ function InfoDialog({
   open: boolean;
   tag: string;
   commit: string;
-  voice: Voice | null | undefined;
+  voice: string | null | undefined;
   send: (event: UiEvent) => void;
   strings: UiStrings;
 }) {
@@ -774,7 +764,8 @@ export function PlayerDialogs({ capabilities }: { capabilities: Capabilities<Dia
       before.videoValues === after.videoValues &&
       before.dialog === after.dialog &&
       before.info === after.info &&
-      before.look === after.look,
+      before.look === after.look &&
+      before.catalog === after.catalog,
   });
   const voice = useSelector(capabilities.build.voice, (value) => value);
   const send = (event: UiEvent): void => {

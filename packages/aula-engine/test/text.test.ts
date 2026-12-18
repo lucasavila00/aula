@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { getEngineMemoized } from "../src/load.ts";
 import { narrationScript } from "../src/text.ts";
-import type { NarrationLanguage } from "../src/voices.ts";
+import type { NarrationLanguage } from "../src/generated/interfaces/aula-engine-types.js";
 import { countingAssets } from "./fixtures/assets.ts";
 
 const client = await getEngineMemoized({ assets: countingAssets(), runStorage: memoryStorage() });
@@ -23,7 +23,7 @@ const script = (language: NarrationLanguage) =>
 
 test("the narration script of an en video after a pt-BR one is the first en script", () => {
   const english = script("en");
-  const portuguese = script("pt-BR");
+  const portuguese = script("pt-br");
   expect(portuguese[0]?.[0]?.plain).not.toEqual(english[0]?.[0]?.plain);
   expect(script("en")).toEqual(english);
 });

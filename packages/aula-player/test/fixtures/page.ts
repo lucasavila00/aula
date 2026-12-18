@@ -29,6 +29,7 @@ import type { ToSlide } from "../../src/render/protocol.ts";
 import { type Slides, videoSlides } from "../../src/slides.ts";
 import { articleStills } from "../../src/stills.ts";
 import { Page } from "../../src/view.ts";
+import { CATALOG, pageVoices } from "./catalog.ts";
 
 /** A store that keeps nothing. */
 const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
@@ -107,9 +108,18 @@ export function pageBag(
   given: Outside | undefined | null,
   heldChapters: number[],
   language: NarrationLanguage,
+  voices?: readonly string[] | null | undefined,
 ): Omit<TestPage, "router" | "root"> & { slides: Slides } {
   document.body.innerHTML = markup(uiStrings(language));
-  const page = new Page(document, given ?? outside, undefined, uiStrings(language), language);
+  const page = new Page(
+    document,
+    given ?? outside,
+    undefined,
+    uiStrings(language),
+    language,
+    voices ?? pageVoices(language),
+  );
+  page.catalog(CATALOG);
   page.wire(fakePlayer, () => undefined);
   const settled = { count: 0 };
   const stilled: string[] = [];
@@ -201,8 +211,9 @@ export async function openPage(
   heldChapters: number[],
   language: NarrationLanguage,
   platform?: ScrollPlatform | null | undefined,
+  voices?: readonly string[] | null | undefined,
 ): Promise<TestPage> {
-  const bag = pageBag(loaded, given, heldChapters, language);
+  const bag = pageBag(loaded, given, heldChapters, language, voices);
   const { page, capabilities, slides } = bag;
   const router = siteRouter(
     capabilities,

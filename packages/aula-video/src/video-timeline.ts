@@ -13,9 +13,6 @@ import {
   chapterNames,
   type Host,
   isError,
-  NARRATION_LANGUAGES,
-  type NarrationLanguage,
-  type NarrationLanguageInfo,
   type CheckedChapter,
   type CheckedVideo,
   type CheckTarget,
@@ -39,13 +36,6 @@ type TimelineCapabilities = Capabilities<AssetsCapability | NarratorCapability |
 
 /** The model of a video: what `aula timeline --json` prints. */
 export type VideoTimeline = CheckedVideo;
-
-/** True when the narration language has data for the word notes: an ambiguous list. A tag with
- * no registry row (only reachable past the type) has none. */
-function hasWordData(language: NarrationLanguage): boolean {
-  const row: NarrationLanguageInfo | null | undefined = NARRATION_LANGUAGES[language];
-  return row?.ambiguousList ?? false;
-}
 
 /** One chapter run on the predicted clock, with no frames. */
 interface ClockRun {
@@ -190,7 +180,6 @@ export async function videoTimeline(
     ...(only == null ? {} : { scope: Uint32Array.from(only) }),
     ...(unclear == null ? {} : { unclear: unclear.map((chapter) => chapter.map((cue) => [...cue])) }),
     language: project.language,
-    wordData: hasWordData(project.language),
     warningsAreErrors,
   });
 }

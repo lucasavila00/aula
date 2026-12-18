@@ -1,103 +1,51 @@
-// The voices that a run can pick (`--voice` of the CLI, the player's settings; a project gives
-// only a default, `theme.narration.narrator`): their ids, the keys of `NARRATORS`
-// (#1040). The table of the files of each voice (its files, its language and its card) is `VOICES`
-// of aula-voice, which has an entry for each id here. An id is `<provider>/<voice>`
-// (#1071): `aula/aula` (the model aula-voice) and `phonon/<name>`. `aula/aula` is the default, and
-// it always ships: it is the fallback of a page that cannot run the voice of the run.
+// The narration languages and the voices: one registry, in Rust (crates/aula-site/src/voices.rs,
+// written by packages/dev-scripts/phonon-voices.ts), which the engine gives through WIT
+// (`catalog`, `voice-files` and `run-voice` of the `site` interface). Its types are the WIT types.
+// TypeScript has no table and no rule of its own: Node reads the catalog of the engine
+// (`getCatalogMemoized`), and the page reads it from the site bundle. A voice id is
+// `<provider>/<voice>`: `aula/aula` (the model aula-voice) and `phonon/<name>`.
 
-import { NARRATORS, type Narrator } from "./narrators.ts";
+import type { Capabilities } from "@beff/diy";
 
-/** The provider of a voice: the narrator code that runs it, and the first part of its id. */
-export type Provider = "aula" | "phonon";
-
-/** The facts of a voice (a row of `NARRATORS`): its provider, the language of its
- * speech (the group of the player's dialog of the voices), its name, its gender and a
- * description of one line, for the player's menu, and the license of its model: a
- * `CC-BY-NC-4.0` voice (Phonon 40M) is non-commercial, and a video that it speaks shows
- * `VOICE_NOTICE`. */
-export interface NarratorInfo {
-  provider: Provider;
-  language: "en-gb" | "en-us" | "pt-br" | "es-mx" | "es-es";
-  name: string;
-  gender: "female" | "male";
-  description: string;
-  license: "Apache-2.0" | "CC-BY-NC-4.0";
-}
-
-/** A voice: an id of `NARRATORS`. */
-export type Voice = Narrator;
-
-/** True when `value` is the id of a voice. */
-export const isVoice = (value: unknown): value is Voice => typeof value === "string" && Object.hasOwn(NARRATORS, value);
-
-/** The ids of the voices, in the order of `NARRATORS`: `aula/aula`, then the Phonon voices.
- * (`aula/aula` is the default of a theme with no narrator; it is not a fallback for a voice that
- * a page cannot run: such a page shows an error instead.) */
-export const voices: readonly Voice[] = Object.keys(NARRATORS).filter(isVoice);
+import type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
+import type { LanguageInfo, NarrationCatalog, Voice } from "./generated/interfaces/aula-engine-site.js";
+import type { AssetsCapability } from "./files.ts";
+import { getEngineMemoized } from "./load.ts";
+import { once, type RunStorageCapability } from "./run-storage.ts";
 
 /** The narrator of `m.theme`: the voice of a run that gives none, when no part of the theme
  * gives a narrator. */
-export const DEFAULT_VOICE: Voice = "aula/aula";
+export const DEFAULT_VOICE = "aula/aula";
 
-/** The language of the narration of a root: the required `language` field of
- * its `aula.json`. `"en"` narrates in English (its voices are British and American English),
- * `"pt-BR"` in Brazilian Portuguese, and `"es"` in Spanish. The language is a
- * fact of the root, resolved onto each video (`ResolvedVideo.language`); it is not a theme field and no
- * video gives it. */
-export type NarrationLanguage = "en" | "pt-BR" | "es";
-
-/** The one registry of the narration languages: the facts of each declared language, keyed by its
- * tag. Dispatch on a language is a lookup here (or in a table of the same shape in another
- * layer), never a branch on its tag: a new language is a new row here and in
- * those tables, with no new branch anywhere. `voiceLanguages` are the catalogue locales
- * (`NarratorInfo.language`) of the Phonon voices that speak the language, in dialog order.
- * `ambiguousList` is true when the engine has an ambiguous-word list for the language (today
- * English only; a language with no such list and no dictionary to miss gets the check's
- * `missing-data` note instead). */
-export interface NarrationLanguageInfo {
-  voiceLanguages: readonly NarratorInfo["language"][];
-  ambiguousList: boolean;
+/** The catalog of the engine of the run: read one time. */
+export function getCatalogMemoized(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+): Promise<NarrationCatalog> {
+  return once(capabilities, "catalog", async () => (await getEngineMemoized(capabilities)).site.catalog());
 }
 
-/** The registry of the narration languages, by tag. */
-export const NARRATION_LANGUAGES: Readonly<Record<NarrationLanguage, NarrationLanguageInfo>> = {
-  en: { voiceLanguages: ["en-gb", "en-us"], ambiguousList: true },
-  "pt-BR": { voiceLanguages: ["pt-br"], ambiguousList: false },
-  es: { voiceLanguages: ["es-mx", "es-es"], ambiguousList: false },
-};
-
-/** The terminal language of every registry fallback (exact tag, then base subtag, then this
- * language): a language with no row of
- * its own in a table falls back to this language's row. It is fallback mechanics, not an assumed
- * narration language: a root declares its language in `aula.json`, required. */
-export const DEFAULT_NARRATION_LANGUAGE: NarrationLanguage = "en";
-
-/** True when `value` is a declared narration language (a key of `NARRATION_LANGUAGES`). */
-export const isNarrationLanguage = (value: unknown): value is NarrationLanguage =>
-  typeof value === "string" && Object.hasOwn(NARRATION_LANGUAGES, value);
-
-/** The registry row of `language`: its own row, or the default language's row for a tag the
- * registry does not declare — and for an absent language at runtime, which the cue protocol
- * defines as the default language. Exact tag, then the terminal default; one resolver, so no
- * caller branches on a tag. */
-export function narrationLanguageInfo(language: NarrationLanguage): NarrationLanguageInfo {
-  const row: NarrationLanguageInfo | null | undefined = NARRATION_LANGUAGES[language];
-  return row ?? NARRATION_LANGUAGES[DEFAULT_NARRATION_LANGUAGE];
+/** The voice `id` of `catalog`. An id that is not in it is a bug: the engine checks each id that
+ * a person gives (`run-voice`). */
+export function catalogVoice(catalog: NarrationCatalog, id: string): Voice {
+  const found = catalog.voices.find((voice) => voice.id === id);
+  if (found == null) throw new Error(`the catalog has no voice ${id}`);
+  return found;
 }
 
-/** True when `voice` speaks `language`: `aula/aula` is a voice of every
- * language (the language gives its model); each Phonon voice speaks the language of its catalogue
- * locale (`narrationLanguageInfo(language).voiceLanguages`): the `es-mx` and `es-es` voices speak
- * `"es"`. An absent or undeclared language resolves to the default language's row
- * (`narrationLanguageInfo`), as it did when this was a fallthrough branch. */
-export function speaks(voice: Voice, language: NarrationLanguage): boolean {
-  const info: NarratorInfo = NARRATORS[voice];
-  if (info.provider === "aula") return true;
-  return narrationLanguageInfo(language).voiceLanguages.includes(info.language);
+/** The row of `language` in `catalog`. */
+export function catalogLanguage(catalog: NarrationCatalog, language: NarrationLanguage): LanguageInfo {
+  const found = catalog.languages.find((row) => row.language === language);
+  if (found == null) throw new Error(`the catalog has no language ${language}`);
+  return found;
 }
+
+/** The language whose tag (the `language` of `aula.json`) is `tag`, or undefined for a tag that
+ * `catalog` does not have. */
+export const taggedLanguage = (catalog: NarrationCatalog, tag: string): NarrationLanguage | undefined | null =>
+  catalog.languages.find((row) => row.tag === tag)?.language;
 
 /** True when `voice` is non-commercial: the license of its model forbids commercial use. */
-export const nonCommercial = (voice: Voice): boolean => (NARRATORS[voice] as NarratorInfo).license === "CC-BY-NC-4.0";
+export const nonCommercial = (voice: Voice): boolean => voice.license === "CC-BY-NC-4.0";
 
 /** The notice of a video that a non-commercial voice speaks. aula adds it to the notice
  * of the video (`theme.picture.notice`); no theme field removes it. */

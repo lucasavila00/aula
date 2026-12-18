@@ -504,23 +504,17 @@ impl Guest for Component {
     fn srt_text(blocks: Vec<bindings::exports::aula::engine::engine::CaptionBlock>) -> String {
         caption::srt(&blocks.into_iter().map(convert::caption_block).collect::<Vec<_>>())
     }
-    fn subtitle_language(tag: String) -> Result<String, Diagnostic> {
-        caption::iso639(&tag).map(str::to_string).ok_or_else(|| {
-            convert::err_code(
-                format!("no ISO 639-2 code for the language tag {tag:?}"),
-                None,
-                "subtitle-language",
-            )
-        })
+    fn subtitle_language(language: bindings::aula::engine::types::NarrationLanguage) -> String {
+        aula_site::catalog::NarrationLanguage::from(language).info().subtitle.to_string()
     }
     fn video_timeline(
         chapters: Vec<bindings::exports::aula::engine::engine::ChapterSource>,
         fps: f64,
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
     ) -> Result<bindings::exports::aula::engine::engine::TimedVideo, Diagnostic> {
         let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
         let video = aula_stage::timeline::video(&chapters, fps);
-        let front_end = crate::lexicon::FrontEnd::of(&language);
+        let front_end = crate::lexicon::FrontEnd::of(language.into());
         let captions = chapters
             .iter()
             .zip(&video.chapters)
@@ -1434,7 +1428,7 @@ impl Guest for Component {
         convert::chapter_text(text).paragraphs.iter().map(|p| p.text()).collect()
     }
     fn narration_script(
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         title: Vec<bindings::exports::aula::engine::engine::SayPart>,
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
         texts: Vec<bindings::aula::engine::types::ChapterText>,
@@ -1450,7 +1444,7 @@ impl Guest for Component {
             lexicon,
             texts,
             pauses,
-            crate::lexicon::FrontEnd::of(&language),
+            crate::lexicon::FrontEnd::of(language.into()),
         )
     }
     fn chapter_narration(
@@ -1460,8 +1454,11 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::Narration, Diagnostic> {
         text::chapter_narration(cues, spoken, sample_rate)
     }
-    fn check(language: String, t: bindings::aula::engine::types::ChapterText) -> Vec<Diagnostic> {
-        text::check(t, crate::lexicon::FrontEnd::of(&language))
+    fn check(
+        language: bindings::aula::engine::types::NarrationLanguage,
+        t: bindings::aula::engine::types::ChapterText,
+    ) -> Vec<Diagnostic> {
+        text::check(t, crate::lexicon::FrontEnd::of(language.into()))
     }
     fn timeline(
         narration: Option<bindings::exports::aula::engine::engine::Narration>,
@@ -1483,10 +1480,10 @@ impl Guest for Component {
         text::paragraph_frames(narration, t)
     }
     fn estimate_narration(
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
     ) -> bindings::exports::aula::engine::engine::Narration {
-        text::estimate_narration(cues, crate::lexicon::FrontEnd::of(&language))
+        text::estimate_narration(cues, crate::lexicon::FrontEnd::of(language.into()))
     }
     fn words(text: String) -> Vec<String> {
         text::words(&text)
@@ -1598,21 +1595,21 @@ impl Guest for Component {
         text::load_g2p_data(gold, silver, spacy, tagger, symbols)
     }
     fn load_tagger(
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         spacy: Vec<u8>,
         tagger: Vec<u8>,
         labels: Vec<u8>,
         symbols: Vec<u8>,
     ) -> Result<(), Diagnostic> {
-        text::load_tagger(&language, spacy, tagger, labels, symbols)
+        text::load_tagger(language.into(), spacy, tagger, labels, symbols)
     }
     fn check_lexicon(
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         at: bindings::aula::engine::types::Location,
         entries: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Vec<Diagnostic> {
         let at = crate::convert::place(&at);
-        crate::lexicon::project(entries, crate::lexicon::FrontEnd::of(&language))
+        crate::lexicon::project(entries, crate::lexicon::FrontEnd::of(language.into()))
             .1
             .into_iter()
             .map(|(code, message, hint)| {
@@ -1622,29 +1619,29 @@ impl Guest for Component {
             .collect()
     }
     fn check_title(
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         at: bindings::aula::engine::types::Location,
         parts: Vec<bindings::exports::aula::engine::engine::SayPart>,
     ) -> Vec<Diagnostic> {
         text::check_title(
             crate::convert::place(&at),
             parts,
-            crate::lexicon::FrontEnd::of(&language),
+            crate::lexicon::FrontEnd::of(language.into()),
         )
     }
     fn unclear_words(
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
     ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
-        text::unclear_words(&words, crate::lexicon::FrontEnd::of(&language))
+        text::unclear_words(&words, crate::lexicon::FrontEnd::of(language.into()))
     }
     fn unclear_words_from(
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
         unknowns: Vec<String>,
         alone_phonemes: Vec<String>,
     ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
-        let front_end = crate::lexicon::FrontEnd::of(&language);
+        let front_end = crate::lexicon::FrontEnd::of(language.into());
         text::unclear_words_from(&words, &unknowns, Some(&alone_phonemes), front_end)
     }
     fn misaki(text: String) -> Result<String, Diagnostic> {

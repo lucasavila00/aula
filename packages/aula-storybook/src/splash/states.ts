@@ -1,13 +1,11 @@
 // The states of the loading splash, in the order of a cold start, each built from the splash's
 // own model (aula-site/src/splash.ts) as the page builds it: the page's script starts, the
 // voice downloads while the engine loads, the engine runs the project, the page lists the videos,
-// and the voice starts. The numbers are the longest that the rows show: the voice's real weight
-// file, in tenths of a MB of three digits.
-import { AULA_VOICE_WEIGHTS } from "aula-voice";
-
+// and the voice starts. The numbers are the longest that the rows show: the size of a weight file
+// of aula-voice (17.2 MB), in tenths of a MB of three digits.
 import { START, type SplashState, withEngine, withVideos, withVoice } from "aula-site";
 
-const TOTAL = AULA_VOICE_WEIGHTS.bytes;
+const TOTAL = 17_204_864;
 const MB = 1024 * 1024;
 
 const started: SplashState = { ...START, app: true };

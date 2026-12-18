@@ -3,9 +3,9 @@
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import { type Mode, type NarrationLanguage, NARRATORS, type Voice } from "@beff/aula";
+import { catalogVoice, type Mode, type NarrationCatalog, type NarrationLanguage, type Voice } from "@beff/aula";
 import type { InstrumentName, MusicMix } from "aula-music";
-import { VOICES, effectiveVoice, type VoiceChoice } from "aula-voice";
+import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import { type Pauses, type Tuning, fill, uiStrings } from "aula-site";
 
 import type { CaptionColors, CaptionSize } from "aula-engine";
@@ -109,9 +109,12 @@ export interface UiState {
    * dialog shows the voices of this language, and a picked voice of another language does not
    * speak it. */
   language: NarrationLanguage;
-  /** The voices that the site bundles (`aula site --copy-assets`, #1560): the dialog of the voices
-   * lists only these. Null: every voice. */
-  bundled?: readonly Voice[] | null | undefined;
+  /** The voices of the page (`PageData.voices`): the voices of the site that speak its language.
+   * The dialog of the voices lists only these. */
+  voices: readonly string[];
+  /** The engine's catalog, from the site bundle: the names, the groups and the files of the voices.
+   * Null before the app reads the site bundle. */
+  catalog: NarrationCatalog | null | undefined;
   /** The sound is muted. */
   muted: boolean;
   /** The value of the volume slider, from 0 to 1. */
@@ -135,7 +138,7 @@ export interface UiState {
   answered: readonly string[];
   /** The pick of a voice whose files download (`prepare`): its id, the voice that loads, and the
    * choice that it gives when its files are here. */
-  picking: { id: number; voice: Voice; picked: Choice<Voice> } | null | undefined;
+  picking: { id: number; voice: string; picked: Choice<string> } | null | undefined;
   /** The toast: its id, and its text. */
   toast: { id: number; text: string } | null | undefined;
   /** The last id of a pick or a toast: the result of an old pick, or the end of an old toast,
@@ -365,7 +368,7 @@ export type UiEvent =
   | { type: "volume"; value: number }
   | { type: "fullscreen click" }
   /** A voice of the dialog: null is "Use recommended", the video's value. */
-  | { type: "voice click"; picked: Voice | null | undefined }
+  | { type: "voice click"; picked: string | null | undefined }
   /** Escape, "Close" or the backdrop closed the dialog of the voices. */
   | { type: "dialog closed" }
   /** A right-click or a long press on the player, at the point `x`, `y` of the player. */
@@ -389,6 +392,8 @@ export type UiEvent =
   | { type: "scheme"; mode: Mode }
   /** The kept settings, read one time at the start. */
   | { type: "kept"; settings: Choices }
+  /** The engine's catalog, from the site bundle. */
+  | { type: "catalog"; catalog: NarrationCatalog }
   /** The build watches the video `name`, with the fields `theme` of its theme (null before the
    * build loads it). */
   | { type: "video"; name: string; theme: VideoTheme | null | undefined }
@@ -462,9 +467,9 @@ export type Effect =
   | { kind: "fullscreen" }
   /** The player waits for the first sound of `voice` at its place (`Player.expect`); null: it
    * waits no more. */
-  | { kind: "expect"; voice: Voice | null | undefined }
+  | { kind: "expect"; voice: string | null | undefined }
   /** Download the files of `voice`: the result is the event `prepared` or `prepare failed`. */
-  | { kind: "prepare"; id: number; voice: Voice }
+  | { kind: "prepare"; id: number; voice: string }
   /** Stop the download of a pick, and the indicator of the load of a voice. */
   | { kind: "cancel load" }
   /** The build makes the video again with `choice`, from the place that plays. */
@@ -490,7 +495,7 @@ export interface Step {
 
 /** The state before the app reads the kept settings: each setting at the video's value, which is
  * its default, the menu closed, the sound on at full volume, and no voice to pick. */
-export function start(language: NarrationLanguage, bundled?: readonly Voice[] | null | undefined): UiState {
+export function start(language: NarrationLanguage, voices: readonly string[]): UiState {
   return {
     menu: { open: false },
     settings: {
@@ -505,7 +510,8 @@ export function start(language: NarrationLanguage, bundled?: readonly Voice[] | 
     },
     videoValues: videoValues(null, SETTINGS.mode.default),
     language,
-    bundled,
+    voices,
+    catalog: null,
     muted: false,
     volume: 1,
     dialog: false,
@@ -574,7 +580,7 @@ export const pageColors = (state: UiState): { accent: string; stage: string } | 
 
 /** The player's setting of the voice for the build, with the narrator `narrator`: the video's
  * value is "Use recommended" (null). */
-const choiceOf = (narrator: Choice<Voice>): VoiceChoice => ({
+const choiceOf = (narrator: Choice<string>): VoiceChoice => ({
   picked: narrator._tag === "video" ? null : narrator.value,
 });
 
@@ -594,7 +600,7 @@ export function banner({
   video,
   answered,
   settings,
-}: UiState): { recommended: Voice; picked: Voice } | null | undefined {
+}: UiState): { recommended: string; picked: string } | null | undefined {
   if (video == null || video.theme == null || answered.includes(video.name)) return null;
   const recommended = video.theme.narrator;
   const { narrator } = settings;
@@ -1015,8 +1021,18 @@ type ControlsEventType =
   | "playlist click"
   | "lock failed";
 
+/** The voice `id` of the catalog of `state`. The app reads the catalog with the list of the videos,
+ * before a video plays or the viewer picks a voice. */
+function voiceOf(state: UiState, id: string): Voice {
+  if (state.catalog == null) throw new Error(`the page has no catalog of the voices: no voice ${id}`);
+  return catalogVoice(state.catalog, id);
+}
+
+/** The name of the voice `id` (`voiceOf`). */
+export const voiceName = (state: UiState, id: string): string => voiceOf(state, id).name;
+
 /** The setting is `picked` now: the browser keeps it, and the build uses it. */
-const choose = (state: UiState, picked: Choice<Voice>): Step => {
+const choose = (state: UiState, picked: Choice<string>): Step => {
   const next = { ...withChoice(state, "narrator", picked), picking: null };
   return {
     state: next,
@@ -1031,11 +1047,11 @@ const choose = (state: UiState, picked: Choice<Voice>): Step => {
  * player waits once, at its place. The setting changes at once for aula-voice; a Phonon voice first
  * downloads its files (`prepare`), and the setting changes when they are here. A newer pick stops
  * the download of the one before. */
-function pick(state: UiState, picked: Choice<Voice>): Step {
+function pick(state: UiState, picked: Choice<string>): Step {
   const before: Effect[] = state.picking ? [{ kind: "cancel load" }] : [];
-  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked), state.language);
+  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked));
   before.push({ kind: "expect", voice });
-  if (VOICES[voice].provider === "aula") {
+  if (voiceOf(state, voice).provider === "aula") {
     const chosen = choose(state, picked);
     return { state: chosen.state, effects: [...before, ...chosen.effects] };
   }
@@ -1086,7 +1102,7 @@ function failed(state: UiState, id: number, message: string): Step {
       {
         kind: "crash",
         message: fill(uiStrings(state.language).toast.voiceDidNotLoad, {
-          name: NARRATORS[state.picking.voice].name,
+          name: voiceName(state, state.picking.voice),
           message,
         }),
       },
@@ -1158,6 +1174,8 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return cancel(state);
     case "kept":
       return kept(state, event);
+    case "catalog":
+      return same({ ...state, catalog: event.catalog });
     case "scheme":
       return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
     case "video":

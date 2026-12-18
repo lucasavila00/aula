@@ -12,7 +12,6 @@ import type { Readable } from "@tanstack/store";
 
 import type { Capability } from "@beff/diy";
 
-import type { Voice } from "@beff/aula";
 import type { SitePaths } from "aula-engine";
 import type { Listing, TimelineChapter, UiStrings } from "aula-site";
 
@@ -102,7 +101,7 @@ export type SplashCapability = Capability<"splash", { settled(): void }>;
  * Pages build ("" outside one), and the voice that speaks the video (null before its first build). */
 export type BuildTagCapability = Capability<
   "build",
-  { tag: string; commit: string; voice: Readable<Voice | null | undefined> }
+  { tag: string; commit: string; voice: Readable<string | null | undefined> }
 >;
 /** Calls `listener` after each change of the files of the site (`aula web`). */
 export type ChangesCapability = Capability<"changes", { changed(listener: () => void): void }>;

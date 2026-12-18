@@ -74,11 +74,11 @@ impl Guest for Component {
     }
     fn token_batches(
         text: String,
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         lexicon: Vec<LexiconEntry>,
     ) -> Result<Vec<TokenBatch>, Diagnostic> {
         run(|| {
-            let mut reader = Readings::new(lexicon, FrontEnd::of(&language));
+            let mut reader = Readings::new(lexicon, FrontEnd::of(language.into()));
             let batches = speech::token_batches(&mut reader, &text)?;
             Ok(batches.into_iter().map(|(phonemes, ids)| TokenBatch { phonemes, ids }).collect())
         })
@@ -129,12 +129,12 @@ impl GuestTtsModel for TtsModelRes {
     fn speak_cue(
         &self,
         c: CueText,
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         lexicon: Vec<LexiconEntry>,
     ) -> Result<Result<CueSpeech, NoSpeech>, Diagnostic> {
         run(|| {
             let mut engine = self.0.borrow_mut();
-            let mut reader = Readings::new(lexicon, FrontEnd::of(&language));
+            let mut reader = Readings::new(lexicon, FrontEnd::of(language.into()));
             let spoken = speech::speak(&mut Model(&mut engine), &mut reader, &cue(c))?;
             Ok(spoken
                 .map(|(samples, clock)| CueSpeech { samples, clock: spoken_record(clock) })
@@ -144,12 +144,12 @@ impl GuestTtsModel for TtsModelRes {
     fn time_cue(
         &self,
         c: CueText,
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         lexicon: Vec<LexiconEntry>,
     ) -> Result<Result<CueTiming, NoSpeech>, Diagnostic> {
         run(|| {
             let mut engine = self.0.borrow_mut();
-            let mut reader = Readings::new(lexicon, FrontEnd::of(&language));
+            let mut reader = Readings::new(lexicon, FrontEnd::of(language.into()));
             let c = cue(c);
             let clock = match speech::time(&mut Model(&mut engine), &mut reader, &c)? {
                 Ok(clock) => clock,

@@ -46,8 +46,8 @@ export async function findingsJson(
     openMoves: 0,
     targets: [],
     script: [],
-    language: "",
-    wordData: true,
+    // No video: no note reads the language.
+    language: "en",
     warningsAreErrors: false,
   });
   return engine.checkJson(model).trimEnd();

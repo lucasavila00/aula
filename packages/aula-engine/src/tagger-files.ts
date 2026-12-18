@@ -10,7 +10,7 @@ import type { TaggerLanguage } from "./load.ts";
 
 /** The host of the files of the tagger of each language: the asset host. */
 export const TAGGER_HOSTS: Readonly<Record<TaggerLanguage, string>> = {
-  "pt-BR": "https://aula.lucasavila.com/aula-models/spacy/pt_core_news_sm-3.8.0/",
+  "pt-br": "https://aula.lucasavila.com/aula-models/spacy/pt_core_news_sm-3.8.0/",
   es: "https://aula.lucasavila.com/aula-models/spacy/es_core_news_sm-3.8.0/",
 };
 
@@ -29,12 +29,12 @@ const pinned =
   (language: TaggerLanguage) =>
   (file: Omit<PinnedFile, "host">): PinnedFile => ({ host: TAGGER_HOSTS[language], ...file });
 
-const pt = pinned("pt-BR");
+const pt = pinned("pt-br");
 const es = pinned("es");
 
 /** The pinned files of the tagger of each language. */
 export const TAGGER_FILES: Readonly<Record<TaggerLanguage, TaggerPinnedFiles>> = {
-  "pt-BR": {
+  "pt-br": {
     weights: pt({
       name: "tagger_pt.bin",
       bytes: 6476056,

@@ -1,85 +1,66 @@
-// The one registry of the narration languages (`NARRATION_LANGUAGES`): each declared language's
-// row, the guard, and `speaks` as a lookup over the rows — no branch on a language tag.
+// The registry of the narration languages and of the voices is the engine's (`catalog` of the
+// `site` interface): the catalog of a bag, read one time, and the lookups of its rows.
 import { expect, test } from "vitest";
 
-import {
-  DEFAULT_NARRATION_LANGUAGE,
-  isNarrationLanguage,
-  NARRATION_LANGUAGES,
-  narrationLanguageInfo,
-  speaks,
-  voices,
-  type NarrationLanguage,
-} from "../src/voices.ts";
-import { NARRATORS } from "../src/narrators.ts";
+import { getEngineMemoized } from "../src/load.ts";
+import { memoryStorage } from "../src/run-storage.ts";
+import { catalogLanguage, catalogVoice, getCatalogMemoized, nonCommercial } from "../src/voices.ts";
+import { countingAssets } from "./fixtures/assets.ts";
 
-test("each declared language has a registry row, and the default is one of them", () => {
-  expect(Object.keys(NARRATION_LANGUAGES).toSorted()).toEqual(["en", "es", "pt-BR"]);
-  expect(NARRATION_LANGUAGES[DEFAULT_NARRATION_LANGUAGE]).toBeDefined();
-  for (const language of Object.keys(NARRATION_LANGUAGES).filter(isNarrationLanguage)) {
-    expect(NARRATION_LANGUAGES[language].voiceLanguages.length).toBeGreaterThan(0);
-  }
-  // English has the ambiguous list; the localized languages have none (#1462).
-  expect(NARRATION_LANGUAGES.en.ambiguousList).toBe(true);
-  expect(NARRATION_LANGUAGES["pt-BR"].ambiguousList).toBe(false);
-  expect(NARRATION_LANGUAGES["es"].ambiguousList).toBe(false);
+test("the catalog has the languages, the voices and the shared numbers", { timeout: 30_000 }, async () => {
+  await using runStorage = memoryStorage();
+  const bag = { assets: countingAssets(), runStorage };
+  const catalog = await getCatalogMemoized(bag);
+  expect(await getCatalogMemoized(bag)).toBe(catalog);
+  expect(catalog.languages.map((row) => [row.language, row.tag])).toEqual([
+    ["en", "en"],
+    ["pt-br", "pt-BR"],
+    ["es", "es"],
+  ]);
+  expect(catalogLanguage(catalog, "es").locales).toEqual(["es-MX", "es-ES"]);
+  expect(catalog.voices[0]?.id).toBe("aula/aula");
+  expect(catalog.voices.map((voice) => voice.id)).toContain("phonon/hugh");
+  expect({ rate: catalog.sampleRate, fps: catalog.fps, words: catalog.chunkWords }).toEqual({
+    rate: 24_000,
+    fps: 60,
+    words: 22,
+  });
+  expect(nonCommercial(catalogVoice(catalog, "aula/aula"))).toBe(false);
+  expect(nonCommercial(catalogVoice(catalog, "phonon/debora"))).toBe(true);
+  expect(() => catalogVoice(catalog, "nope")).toThrow("the catalog has no voice nope");
 });
 
-test("every Phonon voice's locale is a row of the language it speaks", () => {
-  for (const voice of voices) {
-    const info = NARRATORS[voice];
-    if (info.provider === "aula") continue;
-    const languages = Object.keys(NARRATION_LANGUAGES)
-      .filter(isNarrationLanguage)
-      .filter((language) => NARRATION_LANGUAGES[language].voiceLanguages.includes(info.language));
-    expect(languages).toHaveLength(1);
-    expect(speaks(voice, languages[0]!)).toBe(true);
-  }
-});
-
-test("aula/aula speaks every declared language; each Phonon voice speaks only its own (#1429, #1438, #1418)", () => {
-  for (const language of Object.keys(NARRATION_LANGUAGES).filter(isNarrationLanguage)) {
-    expect(speaks("aula/aula", language)).toBe(true);
-  }
-  for (const voice of voices.filter((each) => NARRATORS[each].provider === "phonon")) {
-    const speaking = Object.keys(NARRATION_LANGUAGES)
-      .filter(isNarrationLanguage)
-      .filter((language) => speaks(voice, language));
-    expect(speaking).toHaveLength(1);
-  }
-  // The 25 Phonon 40M es voices speak es (#1440), with aula/aula.
-  expect(voices.filter((voice) => speaks(voice, "es"))).toHaveLength(26);
-  expect(voices.filter((voice) => speaks(voice, "es"))).toContain("phonon/rebeca");
-  expect(voices.filter((voice) => speaks(voice, "es"))).not.toContain("phonon/debora");
-  expect(voices.filter((voice) => speaks(voice, "pt-BR"))).toContain("aula/aula");
-  expect(voices.filter((voice) => speaks(voice, "pt-BR"))).not.toContain("phonon/hugh");
-});
-
-test("the guard accepts the declared tags and nothing else", () => {
-  expect(isNarrationLanguage("en")).toBe(true);
-  expect(isNarrationLanguage("pt-BR")).toBe(true);
-  expect(isNarrationLanguage("es")).toBe(true);
-  expect(isNarrationLanguage("fr")).toBe(false);
-  expect(isNarrationLanguage("en-GB")).toBe(false);
-  expect(isNarrationLanguage("")).toBe(false);
-  expect(isNarrationLanguage(3)).toBe(false);
-  expect(isNarrationLanguage(null)).toBe(false);
-  expect(isNarrationLanguage(undefined)).toBe(false);
-});
-
-// Past the type, an absent or undeclared language flows through the same resolver to the default
-// language's row (the cue protocol's "absent is English", #939): aula-voice speaks it as it speaks
-// every language, the default language's Phonon voices speak it, and no other Phonon voice does.
-test("an absent or undeclared language resolves to the default language's row", () => {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a tag with no registry row, past the type on purpose: the resolver's terminal fallback is what is pinned
-  const fake = "fr" as unknown as NarrationLanguage;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an absent language at runtime, past the type on purpose: the cue protocol's default is what is pinned
-  const absent = undefined as unknown as NarrationLanguage;
-  for (const language of [fake, absent]) {
-    expect(narrationLanguageInfo(language)).toBe(NARRATION_LANGUAGES[DEFAULT_NARRATION_LANGUAGE]);
-    expect(speaks("aula/aula", language)).toBe(true);
-    expect(speaks("phonon/hugh", language)).toBe(true);
-    expect(speaks("phonon/maeve", language)).toBe(true);
-    expect(speaks("phonon/manuela-lu", language)).toBe(false);
-  }
-});
+test(
+  "the files of a voice in a language, and its key: its id and the start of each pin",
+  { timeout: 30_000 },
+  async () => {
+    await using runStorage = memoryStorage();
+    const bag = { assets: countingAssets(), runStorage };
+    const { site } = await getEngineMemoized(bag);
+    const { voices } = await getCatalogMemoized(bag);
+    const keys = voices.map((voice) => site.voiceFiles(voice.id, "en").key);
+    expect(new Set(keys).size).toBe(voices.length);
+    const hugh = site.voiceFiles("phonon/hugh", "en");
+    expect(hugh.key.startsWith("phonon/hugh:")).toBe(true);
+    for (const file of hugh.files) expect(hugh.key).toContain(file.sha256.slice(0, 12));
+    // aula/aula speaks each language with the weights of that language.
+    const portuguese = site.voiceFiles("aula/aula", "pt-br");
+    expect(portuguese.files.map((file) => [file.host, file.name, file.sha256])).toEqual([
+      [
+        "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/",
+        "aula-voice.avw",
+        "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e",
+      ],
+    ]);
+    expect(portuguese.key).not.toBe(site.voiceFiles("aula/aula", "en").key);
+    // A Phonon voice speaks only its language.
+    expect(() => site.voiceFiles("phonon/hugh", "pt-br")).toThrow(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          code: "voice-language",
+          message: "--voice phonon/hugh cannot speak a pt-BR video",
+        }),
+      }),
+    );
+  },
+);

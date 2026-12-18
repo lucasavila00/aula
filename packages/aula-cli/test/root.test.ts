@@ -80,7 +80,12 @@ test("the pt-BR and es roots pass, and a language other than en, pt-BR and es is
   }
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-lang-"));
   const base = temp.path;
-  for (const language of [`"fr"`, `"en-GB"`, `1`, `null`]) {
+  for (const [language, reason] of [
+    [`"fr"`, `expected one of "en", "pt-BR", "es"`],
+    [`"en-GB"`, `expected one of "en", "pt-BR", "es"`],
+    [`1`, "expected string"],
+    [`null`, "expected string"],
+  ]) {
     await writeFile(
       path.join(base, "aula.json"),
       `{"entry": "./index.ts", "theme": "./theme.ts", "language": ${language}}`,
@@ -89,7 +94,7 @@ test("the pt-BR and es roots pass, and a language other than en, pt-BR and es is
       expect.objectContaining({
         severity: "error",
         code: "bad-aula-json",
-        message: `aula.json: (language) expected one of "en", "es", "pt-BR"..., received: ${language}`,
+        message: `aula.json: (language) ${reason}, received: ${language}`,
       }),
     ]);
   }

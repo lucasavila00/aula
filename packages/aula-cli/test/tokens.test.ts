@@ -2,7 +2,13 @@
 // is needed: no language is the default.
 import { expect, test } from "vitest";
 
-import { refuseLanguageVideo, requiredLanguage } from "../src/tokens.ts";
+import { getCatalogMemoized } from "aula-engine";
+import { nodeEngine } from "@beff/aula/node";
+
+import { languageOption, refuseLanguageVideo, requiredLanguage } from "../src/tokens.ts";
+
+/** The engine's catalog: the tags of `--language`. */
+const catalog = await getCatalogMemoized(await nodeEngine());
 
 test("a --language with --video is an argument error naming the tag", () => {
   for (const language of ["en", "pt-BR", "es"]) {
@@ -36,13 +42,34 @@ test("an undeclared tag is refused the same way, with no branch of its own", () 
 });
 
 test("with no --video, --language is needed: no language is the default", () => {
-  for (const language of ["en", "pt-BR", "es"]) expect(requiredLanguage(language)).toBe(language);
-  expect(() => requiredLanguage(undefined)).toThrow(
+  const tags = [
+    ["en", "en"],
+    ["pt-BR", "pt-br"],
+    ["es", "es"],
+  ] as const;
+  for (const [tag, language] of tags) {
+    expect(requiredLanguage(catalog, languageOption(catalog, tag))).toBe(language);
+  }
+  expect(() => requiredLanguage(catalog, languageOption(catalog, undefined))).toThrow(
     expect.objectContaining({
       diagnostics: [
         expect.objectContaining({
           code: "wrong-argument",
           message: "aula tokens needs --language <language> (en, pt-BR, es) or --video <id>",
+          hint: "run `aula tokens --help`",
+        }),
+      ],
+    }),
+  );
+});
+
+test("a --language that is not a tag of the catalog is an argument error", () => {
+  expect(() => languageOption(catalog, "fr")).toThrow(
+    expect.objectContaining({
+      diagnostics: [
+        expect.objectContaining({
+          code: "wrong-argument",
+          message: "--language fr must be one of en, pt-BR, es",
           hint: "run `aula tokens --help`",
         }),
       ],

@@ -1,7 +1,6 @@
 // The browser, behind one interface (#1049): the UI loop (ui.ts) does each effect of the state
 // (state.ts) only through a `UiEdge`. Tests give a plain fake.
 
-import type { Voice } from "@beff/aula";
 import type { Tuning } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 
@@ -15,11 +14,11 @@ import type { FocusTarget } from "./state.ts";
 interface VoiceEdge {
   /** Downloads and checks the files of `voice`. It rejects with what failed: the file and the
    * cause. */
-  prepare(voice: Voice, signal: AbortSignal): Promise<void>;
+  prepare(voice: string, signal: AbortSignal): Promise<void>;
   /** Stops the indicator of the load of a voice. */
   cancelLoad(): void;
   /** The player waits for the first sound of `voice` at its place; null: it waits no more. */
-  expect(voice: Voice | null | undefined): void;
+  expect(voice: string | null | undefined): void;
   /** The build makes the video again with `choice`, from the place that plays. */
   useVoice(choice: VoiceChoice): void;
   /** The load of a voice failed (#1315): the app stops, and the error screen shows `message`. */

@@ -159,9 +159,8 @@ describe("aula", () => {
     expect(commandList()).not.toContain("--root");
   });
 
-  test("tokens --language takes en, pt-BR or es, in one list", () => {
-    const hint = "run `aula tokens --help`";
-    expectFails(["tokens", "--language", "en-GB"], "--language en-GB must be one of en, pt-BR, es", hint);
+  // The tags of the engine's catalog: tokens.ts checks them (tokens.test.ts).
+  test("tokens --language takes the tag as written", () => {
     expect(parseArgs("tokens", ["--language", "en"]).values.get("--language")).toBe("en");
     expect(parseArgs("tokens", ["--language", "pt-BR"]).values.get("--language")).toBe("pt-BR");
     expect(parseArgs("tokens", ["--language", "es"]).values.get("--language")).toBe("es");

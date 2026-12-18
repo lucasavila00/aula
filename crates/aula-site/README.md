@@ -6,7 +6,9 @@ The files of a site of `aula site` and `aula web`: every file of a site, its med
 where its bytes come from, the HTML of each page (its title, its head, its language and its
 splash), the paths of the site (the page of each view of each video and of each series, the
 Markdown file of a video, the name of the site bundle), the hosted files that a site has and
-the place of each, and the headers of cross-origin isolation.
+the place of each, and the headers of cross-origin isolation. It also has the one registry of
+the narration languages and of the voices (`catalog`): a site lists the voices, and each
+hosted file of a voice is pinned there.
 
 It is a separate crate because every file and every path of a site is made here and only here.
 The CLI reads the built page, gives it here with what its root says (`site_files`), and writes

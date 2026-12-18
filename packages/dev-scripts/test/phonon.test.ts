@@ -6,7 +6,16 @@ import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { getG2pMemoized, narrationScript, stackFrames, memoryStorage, type PinnedFile } from "aula-engine";
+import {
+  catalogLanguage,
+  catalogVoice,
+  getCatalogMemoized,
+  getG2pMemoized,
+  narrationScript,
+  stackFrames,
+  memoryStorage,
+  type PinnedFile,
+} from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -24,13 +33,18 @@ import {
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
-import { aulaVoiceOf, CHUNK_WORDS, voiceNarrator, VOICES } from "aula-voice";
+import { voiceNarrator } from "aula-voice";
 import { PHONON_SECOND_VOICE, PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
+/** The engine of the tests, and its catalog. */
 const engine = await getG2pMemoized(await nodeEngine());
+const catalog = await getCatalogMemoized(await nodeEngine());
+/** The words of the longest piece of a sentence that the engine gives one call. */
+const CHUNK_WORDS = catalog.chunkWords;
+/** The files of the voice `voice` of the catalog. */
+const filesOf = (voice: string) => catalogVoice(catalog, voice).files;
 
 /** The SHA-256 of the samples of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
@@ -58,7 +72,7 @@ beforeAll(async () => {
 
 /** The bytes of a file of the voice of the tests, from the asset cache (`assets.hosted`). */
 const file = async (index: number): Promise<Uint8Array> => {
-  const pinned = VOICES[PHONON_TEST_VOICE].files[index];
+  const pinned = filesOf(PHONON_TEST_VOICE)[index];
   if (!pinned) throw new Error(`the voice has no file ${String(index)}`);
   await using runStorage = memoryStorage();
   return voiceBag(runStorage).assets.hosted(pinned);
@@ -243,11 +257,13 @@ test(
     const hugh = await voiceNarrator(worker, PHONON_SECOND_VOICE, "en").speak(words, text);
     expect(hash(hugh.samples)).not.toBe(hash(maeve.samples));
     expect(runtimes).toBe(1);
-    const model = VOICES[PHONON_TEST_VOICE].files.slice(0, 3);
-    const voiceFiles = [VOICES[PHONON_TEST_VOICE].files[3], VOICES[PHONON_SECOND_VOICE].files[3]];
-    expect(VOICES[PHONON_SECOND_VOICE].files.slice(0, 3)).toEqual(model);
+    const model = filesOf(PHONON_TEST_VOICE).slice(0, 3);
+    const voiceFiles = [filesOf(PHONON_TEST_VOICE)[3], filesOf(PHONON_SECOND_VOICE)[3]];
+    expect(filesOf(PHONON_SECOND_VOICE).slice(0, 3)).toEqual(model);
     expect(Object.fromEntries(reads)).toEqual(
-      Object.fromEntries([aulaVoiceOf("en"), ...model, ...voiceFiles].map((pinned) => [pinned?.sha256 ?? "", 1])),
+      Object.fromEntries(
+        [catalogLanguage(catalog, "en").aulaVoice, ...model, ...voiceFiles].map((pinned) => [pinned?.sha256 ?? "", 1]),
+      ),
     );
   },
 );

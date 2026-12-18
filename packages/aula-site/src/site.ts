@@ -1,7 +1,7 @@
 // The data of a site that `aula site` writes and `aula web` serves (ADR 04): the site bundle
 // (`bundle-<build id>.json`, #1314). The CLI writes it, and the page reads it: one shape.
 
-import type { Either, Diagnostic, SitePaths } from "aula-engine";
+import type { Either, Diagnostic, NarrationCatalog, SitePaths } from "aula-engine";
 
 import type { Listing } from "./video-types.ts";
 
@@ -22,6 +22,10 @@ export interface SiteBundle extends Listing {
    * of each series, the Markdown file of each video, and the URL of each hosted file that the
    * page can load. The page reads its paths here and builds none. */
   paths: SitePaths;
+  /** The engine's catalog (`catalog` of the engine): the narration languages, the voices and the
+   * numbers that the page shares with the engine. The page has no engine on its main thread: it
+   * reads them here. */
+  catalog: NarrationCatalog;
 }
 
 /** The id of the element of a page's HTML that holds its `PageData` (aula-project) as JSON:

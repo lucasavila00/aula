@@ -7,7 +7,7 @@
 // it: the requests of the old voice stop (a waiting cue task leaves the queue, a running one stops
 // its worker), and their answer is `dropped`. So the cues of the new voice do not wait for them.
 
-import type { NarrationLanguage, Voice } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 import type { TextCue } from "aula-voice";
 import { attempt } from "aula-project";
 
@@ -18,7 +18,7 @@ import type { NarratorAnswer, NarratorProgress, SpeakRequest } from "./protocol.
 export interface PageVoice {
   speak(
     words: readonly string[],
-    voice: Voice,
+    voice: string,
     language: NarrationLanguage,
     text: TextCue,
     signal: AbortSignal,
@@ -36,7 +36,7 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
     port.postMessage(answer, transfer);
   };
   /** The requests in progress, with their voice. */
-  const pending = new Map<number, { voice: Voice; stop: AbortController }>();
+  const pending = new Map<number, { voice: string; stop: AbortController }>();
   port.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
     const { id, words, voice: spoken, language, text } = event.data;
     const opening = first;

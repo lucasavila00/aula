@@ -51,16 +51,7 @@ import {
   TAGGER_FILES,
   type TexCapability,
 } from "aula-engine";
-import {
-  DEFAULT_NARRATION_LANGUAGE,
-  isNarrationLanguage,
-  NARRATION_LANGUAGES,
-  type NarrationLanguage,
-  videoRun,
-  type Voice,
-  voices,
-} from "@beff/aula";
-import { voiceFiles } from "aula-voice";
+import { type NarrationLanguage, videoRun } from "@beff/aula";
 import { pickBed } from "aula-music";
 import { printErrors } from "@beff/client";
 import {
@@ -113,7 +104,7 @@ export type Resolved = Either<
     projects: LocalVideo[];
     bundle: WorkspaceBundle;
     inputs: readonly string[];
-    bundled: "all" | readonly Voice[];
+    bundled: "all" | readonly string[];
     /** The `language` of the root's `aula.json`. */
     language: NarrationLanguage;
   }
@@ -222,15 +213,9 @@ function splashStrings(language: string): [string, string][] {
   return [...splash, ["isolationError", strings.app.isolationError]];
 }
 
-/** Every voice with its files in each language, the aula voice first, and the files of the tagger
- * of each language that has one: the engine picks the files of a site from them. */
+/** The files of the tagger of each language that has one: the engine picks the files of a site
+ * from them, and the files of the voices from its catalog. */
 const HOSTED = {
-  voices: voices.map((voice) => ({
-    id: voice,
-    files: Object.keys(NARRATION_LANGUAGES)
-      .filter(isNarrationLanguage)
-      .map((language) => ({ language, files: [...voiceFiles(voice, language)] })),
-  })),
   taggers: Object.keys(TAGGER_FILES)
     .filter(hasTagger)
     .map((language) => ({ language, files: Object.values(TAGGER_FILES[language]) })),
@@ -265,7 +250,8 @@ export async function siteFiles(
   const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, keyof typeof common>) =>
     planned(engine, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
   if (resolved._tag === "Left") {
-    const language = DEFAULT_NARRATION_LANGUAGE;
+    // A site with diagnostics has no root language: its page is in English.
+    const language = "en";
     const listed = list([], { ...NO_VIDEOS, language, splash: splashStrings(language) });
     return filesOf(capabilities, listed, page, {
       root: (file) => fault(`a site with diagnostics has no file ${file}`),
@@ -308,7 +294,9 @@ export async function siteFiles(
       media,
       // With `--copy-assets`, the voices of `bundle.voices`: a voice of a video that the site does
       // not bundle stops the command before any file is made.
-      ...(options.copyAssets ? { bundled: bundled === "all" ? [...voices] : [...bundled] } : {}),
+      ...(options.copyAssets
+        ? { bundled: bundled === "all" ? engine.site.catalog().voices.map((voice) => voice.id) : [...bundled] }
+        : {}),
     },
   );
   const code = new Map(bundle.files.map((file) => [file.path, file]));
@@ -329,6 +317,7 @@ export async function siteFiles(
             code: file.val.code ?? fault("the site bundle has no code"),
             media,
             paths: file.val.paths,
+            catalog: engine.site.catalog(),
           },
         };
         return JSON.stringify(json);

@@ -3,14 +3,20 @@
 // `tryTime` makes the reference speech once, and its `Timing.reference` is the reference's
 // `tryTime`.
 import type { NarrationLanguage } from "@beff/aula";
-import { getG2pMemoized, narrationScript, memoryStorage, type RunStorage } from "aula-engine";
+import {
+  catalogVoice,
+  getCatalogMemoized,
+  getG2pMemoized,
+  narrationScript,
+  memoryStorage,
+  type RunStorage,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { getPhononNarratorMemoized, phononLanguage, type PhononModel } from "../src/phonon.ts";
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
 import type { Narrator, Speech } from "../src/narrator.ts";
 import { textTokens } from "../src/node.ts";
-import { VOICES } from "../src/voices.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
@@ -40,7 +46,7 @@ function fakeModel(sounds: { count: number }): PhononModel {
   };
 }
 
-const weights = VOICES["phonon/hugh"].files[0];
+const weights = catalogVoice(await getCatalogMemoized(bag), "phonon/hugh").files[0];
 if (weights == null) throw new Error("phonon/hugh has no weights");
 
 /** The narrator of phonon/hugh speaking `language`, on the run storage `runStorage` that keeps the
@@ -89,14 +95,11 @@ test("the runtime language is the voice tag's primary subtag, with `en` as the t
   expect(phononLanguage("pt-BR")).toBe("pt");
   expect(phononLanguage("es-MX")).toBe("es");
   expect(phononLanguage("es-ES")).toBe("es");
-  // Past the type, a regional tag of a registered subtag needs no new branch, and a subtag with
+  // A regional tag of a registered subtag needs no new branch, and a subtag with
   // no row takes the terminal.
-  type VoiceLanguage = Parameters<typeof phononLanguage>[0];
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tags past the type on purpose: the subtag lookup's fallback is what is pinned
-  const tag = (value: string): VoiceLanguage => value as unknown as VoiceLanguage;
-  expect(phononLanguage(tag("en-CA"))).toBe("en");
-  expect(phononLanguage(tag("pt-PT"))).toBe("pt");
-  expect(phononLanguage(tag("fr-FR"))).toBe("en");
+  expect(phononLanguage("en-CA")).toBe("en");
+  expect(phononLanguage("pt-PT")).toBe("pt");
+  expect(phononLanguage("fr-FR")).toBe("en");
 });
 
 test("a reference Left is the Phonon tryTime, with no Phonon sound", async () => {
@@ -115,7 +118,7 @@ test("a reference Left is the Phonon tryTime, with no Phonon sound", async () =>
 });
 
 /** The cases of the spoken step: the written text, and the words of the spoken step in each language. */
-const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
+const CASES: Record<"en" | "pt-br" | "es", [string, string][]> = {
   en: [
     ["1,024", "one thousand twenty four"],
     ["3.5", "three point five"],
@@ -124,7 +127,7 @@ const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
     ["25°C", "twenty five degrees Celsius"],
     ["1 h", "one hour"],
   ],
-  "pt-BR": [
+  "pt-br": [
     ["1.024", "mil e vinte e quatro"],
     ["3,5", "três vírgula cinco"],
     ["R$ 20", "vinte reais"],
@@ -143,7 +146,7 @@ const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
 };
 
 test("Phonon and aula-voice say the same words for each case of the spoken step (no digit gets to a voice)", async () => {
-  for (const language of ["en", "pt-BR", "es"] as const) {
+  for (const language of ["en", "pt-br", "es"] as const) {
     const tokens = textTokens(await nodeEngine(), {}, language);
     const phonemize = async (spoken: string): Promise<string[]> =>
       (await tokens(spoken)).map((batch) => batch.phonemes);

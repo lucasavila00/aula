@@ -12,22 +12,25 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
+import { speakCue, timingOf, aulaVoiceModel, voiceNarrator } from "aula-voice";
 import {
-  AULA_VOICE_WEIGHTS,
-  AULA_VOICE_WEIGHTS_ES,
-  AULA_VOICE_WEIGHTS_PT,
-  speakCue,
-  timingOf,
-  aulaVoiceModel,
-  voiceNarrator,
-} from "aula-voice";
-import { fault, type PinnedFile, words as wordsOf, Lazy, getG2pMemoized, memoryStorage } from "aula-engine";
+  catalogLanguage,
+  fault,
+  getCatalogMemoized,
+  type PinnedFile,
+  words as wordsOf,
+  Lazy,
+  getG2pMemoized,
+  memoryStorage,
+} from "aula-engine";
 import { cachedAsset } from "aula-voice/node";
 import { ASSETS, voiceBag } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
+/** The engine of the tests, and its catalog. */
 const engine = await getG2pMemoized(await nodeEngine());
+const catalog = await getCatalogMemoized(await nodeEngine());
+const { sampleRate } = catalog;
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call
@@ -45,7 +48,7 @@ const TEXTS: string[] = [
 /** The place of `file` in the asset cache. */
 const kept = (file: PinnedFile): string =>
   cachedAsset(ASSETS, engine.site.hostedFiles([file])[0] ?? fault(`no place for ${file.name}`));
-const weights = kept(AULA_VOICE_WEIGHTS);
+const weights = kept(catalogLanguage(catalog, "en").aulaVoice);
 
 /** One short text in Brazilian Portuguese (#1429) and one in Spanish (#1418,
  * with `¿`), for the language cases below. The full pass of word times is the English one: the
@@ -67,7 +70,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await cli.time(words, cue);
     // `time` is `speak` without the samples, in the CLI and in the browser.
-    const spoken = speakCue(model, "en", words, cue);
+    const spoken = speakCue(model, sampleRate, "en", words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     // Each word starts inside the speech (a sample), and the words are in order.
@@ -89,14 +92,14 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   // each proves that language end to end.
   for (const { language, weightFile, warm, text } of [
     {
-      language: "pt-BR" as const,
-      weightFile: AULA_VOICE_WEIGHTS_PT,
+      language: "pt-br" as const,
+      weightFile: catalogLanguage(catalog, "pt-br").aulaVoice,
       warm: ["Aquecer", "a", "voz."],
       text: "Por que o backend demora 50 ms para responder?",
     },
     {
       language: "es" as const,
-      weightFile: AULA_VOICE_WEIGHTS_ES,
+      weightFile: catalogLanguage(catalog, "es").aulaVoice,
       warm: ["Calentar", "la", "voz."],
       text: "¿Por qué el backend tarda 50 ms en responder?",
     },
@@ -107,7 +110,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     const words = wordsOf(engine, text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await localCli.time(words, cue);
-    const spoken = speakCue(localModel, language, words, cue);
+    const spoken = speakCue(localModel, sampleRate, language, words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     let last = 0;

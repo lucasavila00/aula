@@ -14,19 +14,20 @@
 
 import {
   type AssetsCapability,
+  catalogVoice,
   getEngineModulesMemoized,
   type FileUrl,
   hasTagger,
   Lazy,
   memoryStorage,
+  type NarrationCatalog,
   once,
   type PinnedFile,
   TAGGER_FILES,
+  type Voice,
 } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { type ClockCapability, CORE, PACKAGED_FILES, SAMPLER } from "aula-engine/capability";
-import type { Voice } from "@beff/aula";
-import { aulaVoiceOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
 
 import { type App, type AppCapability, pageApp } from "./app.ts";
@@ -44,7 +45,7 @@ import { type SettingStore, siteStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize, phononWorkers } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
-import { hostedFileName, packagedName, wasmName } from "./pool/voice-files.ts";
+import { hostedFileName, hostedSha256, packagedName, wasmName } from "./pool/voice-files.ts";
 import { compileWasm, PHONON_WASM } from "./pool/phonon-wasm.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
@@ -158,13 +159,13 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
    * the HTML, in parallel with the engine. The page reads that request here (and starts it on
    * another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
    * (src/asset-cache.ts), and gives them to the workers of the cues. The splash shows the
-   * download. The weights of the language of the root: the page's data has their URL, and the
-   * narration tables give their length and SHA-256 (`aulaVoiceOf`). */
-  const pageWeights = aulaVoiceOf(data.language);
+   * download. The weights of the language of the root: the page's data has their URL, their
+   * length and their SHA-256. */
+  const pageWeights = data.weights;
   const readWeights = async (): Promise<Uint8Array<ArrayBuffer>> => {
     const request = platform.aulaVoice;
     if (!request) throw new Error("the page has no request for aula-voice's weight file");
-    const url = data.weights;
+    const { url } = pageWeights;
     splash.voice("download", 0, null);
     // One try, with no retry: a failure is the error screen, with the URL of the file.
     const response = await namedByUrl(url, request());
@@ -201,6 +202,12 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
   const loads = voiceLoads((load) => {
     showLoad?.(load);
   });
+  /** The engine's catalog, from the site bundle: the voices and their files. */
+  const catalog = async (): Promise<NarrationCatalog> => {
+    const now = files.files();
+    if (now == null) throw new Error("the page has no site files: no catalog of the voices");
+    return now.catalog();
+  };
   /** Runs a cue of `spoken`, and tells the load of the voice. */
   const cue = async <R>(spoken: Voice, run: () => Promise<R>): Promise<R> => {
     loads.asked(spoken);
@@ -250,12 +257,17 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
           async () => taggerFile(file, await hostedUrl(file)),
         ]),
       );
-  /** The files of each voice that is not aula-voice, by their shared name. */
-  const voiceFiles = Object.fromEntries(
-    Object.values(VOICES).flatMap((entry) =>
-      entry.provider === "aula" ? [] : entry.files.map((file) => [hostedFileName(file), () => voiceFile(file)]),
-    ),
-  );
+  /** A file of a voice that is not aula-voice, by its shared name: its pin is in the catalog. */
+  const voiceFileNamed = (name: string): (() => Promise<unknown>) | undefined | null => {
+    const sha256 = hostedSha256(name);
+    if (sha256 == null) return undefined;
+    return async () => {
+      const voices = (await catalog()).voices.filter((voice) => voice.provider !== "aula");
+      const file = voices.flatMap((voice) => voice.files).find((one) => one.sha256 === sha256);
+      if (file == null) throw new Error(`no voice has the hosted file ${sha256}`);
+      return voiceFile(file);
+    };
+  };
   /** The workers of the pool, and the Phonon workers: the build has at most this many cues of a
    * voice in work (narrator/port.ts). */
   const workers = {
@@ -284,9 +296,9 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
       [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
-      ...voiceFiles,
       ...taggerFiles,
     },
+    unlisted: voiceFileNamed,
     // A worker that stopped with an error stops the app: the error goes to the page's handler.
     crashed: (crash) => {
       throw new CrashError(crash);
@@ -334,8 +346,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     // The language of the root, from the page's data (#1459), as plain data: it picks
     // the text of the whole app (uiStrings of aula-video resolves it, with fallback).
     language: data.language,
-    // The voices that a site of `aula site --copy-assets` bundles (#1560): the dialog of the
-    // voices lists only these. Absent: every voice.
+    weights: pageWeights,
+    // The voices of the site that speak its language: the dialog of the voices lists only these.
     voices: data.voices,
     // The early isolation script marked the root element when the page will not be isolated and
     // will not load again (#1315): the app shows the error screen before it lists or plays a
@@ -394,7 +406,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
         task: (options: RunOptions, threads: boolean) => Promise<R>,
         signal: AbortSignal,
       ) => {
-        if (VOICES[spoken].provider === "aula") return task({ signal }, false);
+        if (spoken.provider === "aula") return task({ signal }, false);
         const fewest = Math.min(...phononJobs);
         const index = phononJobs.indexOf(fewest);
         phononJobs[index] = fewest + 1;
@@ -405,15 +417,17 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       serveNarrator(
         channel.port1,
         {
-          speak: (words, spoken, language, text, signal) =>
-            cue(spoken, () =>
+          speak: async (words, id, language, text, signal) => {
+            const spoken = catalogVoice(await catalog(), id);
+            return cue(spoken, () =>
               run(
                 spoken,
                 (options, threads) =>
-                  pool.run(threads ? SPEAK_THREADS : SPEAK, { words, voice: spoken, language, text }, options),
+                  pool.run(threads ? SPEAK_THREADS : SPEAK, { words, voice: id, language, text }, options),
                 signal,
               ),
-            ),
+            );
+          },
         },
         progress,
       );
@@ -426,8 +440,9 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
         });
       });
       // The indicator shows the load from the pick: the download, then the start of the voice.
-      loads.pick(spoken);
-      await Promise.race([Promise.all(VOICES[spoken].files.map(voiceFile)), stop]);
+      const voice = catalogVoice(await catalog(), spoken);
+      loads.pick(voice);
+      await Promise.race([Promise.all(voice.files.map(voiceFile)), stop]);
     },
     cancelLoad: () => {
       loads.cancel();

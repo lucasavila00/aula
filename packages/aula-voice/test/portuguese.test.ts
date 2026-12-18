@@ -21,11 +21,11 @@ const reader =
   (lexicon: Parameters<typeof textTokens>[1], language: Parameters<typeof textTokens>[2]) =>
   async (text: string): Promise<string> =>
     (await textTokens(engineCapabilities, lexicon, language)(text)).map((batch) => batch.phonemes).join(" ");
-const batchesOf = textTokens(engineCapabilities, {}, "pt-BR");
+const batchesOf = textTokens(engineCapabilities, {}, "pt-br");
 /** The token batches of `text`, with the ids as a plain list. */
 const tokenBatches = async (text: string): Promise<{ phonemes: string; ids: number[] }[]> =>
   (await batchesOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));
-const phonemize = reader({}, "pt-BR");
+const phonemize = reader({}, "pt-br");
 
 test("the nine probes give the tokens of Kokoro's pt-br front end", async () => {
   expect(fixture.probes).toHaveLength(9);
@@ -76,7 +76,7 @@ test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.02
 });
 
 test("a word of the project lexicon is read with its Portuguese say", async () => {
-  const withLexicon = reader({ Docker: { say: "dóquer" } }, "pt-BR");
+  const withLexicon = reader({ Docker: { say: "dóquer" } }, "pt-br");
   expect(await withLexicon("o Docker roda")).toContain("dˈɔkɛr");
   expect(await withLexicon("o Docker roda")).not.toBe(await phonemize("o Docker roda"));
 });

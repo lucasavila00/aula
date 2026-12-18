@@ -132,7 +132,6 @@ const notes = (script: ScriptCue[][]): string[] =>
       targets: [],
       script,
       language: "en",
-      wordData: true,
       warningsAreErrors: false,
     })
     .notes.filter((n) => n.kind !== "provider")

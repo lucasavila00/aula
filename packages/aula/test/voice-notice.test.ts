@@ -54,7 +54,7 @@ test("the run's voice gives the notice: a pick of a Phonon 40M voice adds it, an
   await using run = await videoRun(await nodeEngine());
   expect(await notice({ narration: { narrator: "phonon/zoey" } })).toBe(false);
   expect(await notice({})).toBe(false);
-  const picked = resolveVideo(video({}, "v"), { ...EN, language: "pt-BR", voice: () => "phonon/debora" });
+  const picked = resolveVideo(video({}, "v"), { ...EN, language: "pt-br", voice: () => "phonon/debora" });
   expect(picked.theme.narration.narrator).toBe("phonon/debora");
   expect(picked.recommended).toBe("aula/aula");
   expect(picked.theme.picture.notice).toBe(VOICE_NOTICE);

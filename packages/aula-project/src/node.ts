@@ -164,7 +164,7 @@ function nodeResolveSpecifier(capabilities: Capabilities<FsCapability>): Resolve
 /** The root that an `aula.json` declares for `folder` (see `./root.ts`): a `theme` package
  * specifier resolves with the host resolver above unless `resolveSpecifier` gives another. */
 export async function declaredRoot(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   root: string,
   folder: string,
   resolveSpecifier?: ResolveSpecifier | null | undefined,

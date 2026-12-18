@@ -217,7 +217,7 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
       prebuilt.right,
       workspaceHost(await plainFrames(capabilities), media),
       env.load,
-      (recommended, language) => effectiveVoice(recommended, voices, language),
+      (recommended) => effectiveVoice(recommended, voices),
     );
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
@@ -311,8 +311,8 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = reader(files);
     const host = workspaceHost(await plainFrames(capabilities), media);
-    const entry = await entryVideos(capabilities, prebuilt.right, host, env.load, (recommended, language) =>
-      effectiveVoice(recommended, voices, language),
+    const entry = await entryVideos(capabilities, prebuilt.right, host, env.load, (recommended) =>
+      effectiveVoice(recommended, voices),
     );
     if (entry._tag === "Left") return failed(entry.left);
     const video = entry.right.videos.find((one) => one.id === name);

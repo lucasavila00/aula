@@ -585,3 +585,29 @@ pub(crate) fn timed(x: w::ChapterSource) -> tl::Timed {
         w::ChapterSource::Estimate(n) => tl::Timed::Estimate(narration(n)),
     }
 }
+
+impl From<crate::bindings::aula::engine::types::NarrationLanguage>
+    for aula_site::catalog::NarrationLanguage
+{
+    fn from(language: crate::bindings::aula::engine::types::NarrationLanguage) -> Self {
+        use crate::bindings::aula::engine::types::NarrationLanguage as Wit;
+        match language {
+            Wit::En => Self::En,
+            Wit::PtBr => Self::PtBr,
+            Wit::Es => Self::Es,
+        }
+    }
+}
+
+impl From<aula_site::catalog::NarrationLanguage>
+    for crate::bindings::aula::engine::types::NarrationLanguage
+{
+    fn from(language: aula_site::catalog::NarrationLanguage) -> Self {
+        use aula_site::catalog::NarrationLanguage as Site;
+        match language {
+            Site::En => Self::En,
+            Site::PtBr => Self::PtBr,
+            Site::Es => Self::Es,
+        }
+    }
+}

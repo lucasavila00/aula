@@ -10,8 +10,8 @@ import type { SiteBundleJson } from "aula-site";
 import parse from "../generated/parser.js";
 
 /** The narrator setting: "Use recommended", or a picked voice by its id (`{ _tag: "picked",
- * narrator: "phonon/hugh" }`, #1040). An id that is not in `NARRATORS` is not valid here
- * (src/settings.ts). */
+ * narrator: "phonon/hugh" }`, #1040). An id that is not a voice of the site in its language
+ * (`PageData.voices`) is not valid here (src/settings.ts). */
 export type NarratorSetting = { _tag: "recommended" } | { _tag: "picked"; narrator: string };
 
 /** The kept captions: shown or not, and their size (a value of the captions of a theme). */

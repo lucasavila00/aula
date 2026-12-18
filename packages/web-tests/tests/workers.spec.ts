@@ -2,9 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
-import { SITE_WEIGHTS } from "../hosts.ts";
+import { ENGLISH_WEIGHTS, SITE_WEIGHTS } from "../hosts.ts";
 import { MUSIC_LIBRARY } from "aula-music";
-import { AULA_VOICE_WEIGHTS } from "aula-voice";
 import { press } from "../controls.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { idleNarrators } from "../idle-narrator.ts";
@@ -101,7 +100,7 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
     expect(asked).toEqual([weights]);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
-  await expect.poll(kept, { timeout: 120_000 }).toBe(AULA_VOICE_WEIGHTS.bytes);
+  await expect.poll(kept, { timeout: 120_000 }).toBe(ENGLISH_WEIGHTS.bytes);
   expect(asked).toEqual([weights]);
   /** The URLs of the stems in Cache Storage. */
   const keptStems = (): Promise<string[]> =>
