@@ -40,6 +40,7 @@ import {
   wrongArgument,
   type TexCapability,
   textEngine,
+  getEngineMemoized,
   type AssetsCapability,
   once,
   type RunStorageCapability,
@@ -51,18 +52,13 @@ import type { FsCapability } from "aula-voice/node";
 
 import { attempt } from "./pool.ts";
 import { type LoadFile, themePartOf } from "./workspace.ts";
-import {
-  declaredRoot as coreDeclaredRoot,
-  missingModuleError,
-  type DeclaredRoot,
-  type ResolveSpecifier,
-} from "./root.ts";
+import { declaredRoot as coreDeclaredRoot, type DeclaredRoot, type ResolveSpecifier } from "./root.ts";
 
 /** The file operations of the tools (aula-voice defines them, so the core packages and
  * the CLI take the same capability). */
 export type { FsCapability };
 
-export { missingModuleError, type DeclaredRoot, type ResolveSpecifier };
+export type { DeclaredRoot, ResolveSpecifier };
 export { outOfDate, refreshLatest } from "./update.ts";
 export { INSTALL_COMMAND, install } from "./install.ts";
 export { runShown } from "./effects.ts";
@@ -310,8 +306,16 @@ export async function loadEntry(
   const shown = (at: string): string => path.relative(root, at) || ".";
   const declared = await getDeclaredRootMemoized(capabilities, root, folder, resolveSpecifier);
   if (declared == null) throw new Problems([noAulaJson(shown(folder))]);
+  const engine = await getEngineMemoized(capabilities);
+  const missing = (kind: "entry" | "theme"): Problems => {
+    const named = (at: string): string => path.relative(root, at) || at;
+    const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
+    const module = kind === "entry" ? declared.entry : declared.theme;
+    const shownModule = kind === "theme" && declared.themeSpecifier != null ? undefined : named(module);
+    return new Problems([engine.site.missingModule(named(declared.file), kind, written, shownModule)]);
+  };
   const file = declared.entry;
-  if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");
+  if (!capabilities.fs.existsSync(file)) throw missing("entry");
   await textEngine(capabilities, declared.language);
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") throw loaded.left;
@@ -325,7 +329,7 @@ export async function loadEntry(
       ),
     ]);
   }
-  if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
+  if (!capabilities.fs.existsSync(declared.theme)) throw missing("theme");
   const themeLoaded = await importUserModule(() => load(pathToFileURL(declared.theme).href));
   if (themeLoaded._tag === "Left") throw themeLoaded.left;
   const part = await themePartOf(
