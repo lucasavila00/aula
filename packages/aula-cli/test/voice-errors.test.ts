@@ -15,7 +15,9 @@ import {
   Problems,
   type TexCapability,
   type AssetsCapability,
+  getEngineMemoized,
   memoryStorage,
+  planned,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -37,11 +39,19 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes/index.ts";
 
 test("--voice with a name that is not a voice is voice-unknown, and lists the voices", async () => {
-  await using run = await videoRun(await nodeEngine());
   expect(voiceOption(new Map())).toBeUndefined();
   expect(voiceOption(new Map([["--voice", "aula/aula"]]))).toBe("aula/aula");
-  expect(() => voiceOption(new Map([["--voice", "nope"]]))).toThrow(Problems);
-  expect(() => voiceOption(new Map([["--voice", "nope"]]))).toThrow("--voice nope is not a voice of aula");
+  // The engine checks the voice of the run (`run-voice`), as `aula export` does.
+  const engine = await getEngineMemoized(tested);
+  expect(planned(engine, () => engine.site.runVoice("aula/aula", "phonon/maeve", "en")).id).toBe("aula/aula");
+  const unknown = () => planned(engine, () => engine.site.runVoice("nope", "aula/aula", "en"));
+  expect(unknown).toThrow(Problems);
+  expect(unknown).toThrow("--voice nope is not a voice of aula");
+  expect(unknown).toThrow(
+    expect.objectContaining({
+      diagnostics: [expect.objectContaining({ code: "voice-unknown", hint: expect.stringContaining("phonon/maeve") })],
+    }),
+  );
 });
 
 test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
