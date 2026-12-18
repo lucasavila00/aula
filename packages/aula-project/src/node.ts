@@ -9,13 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import {
-  type Host,
-  type Diagnostic,
-  once,
-  type RunStorageCapability,
-  stackFrames,
-} from "aula-engine";
+import { type Host, type Diagnostic, once, type RunStorageCapability, stackFrames } from "aula-engine";
 import { type BundleOutput, type ImportMap, linkBundle } from "./bundle.ts";
 import type { LoadFile } from "./workspace.ts";
 import type { FsCapability } from "aula-voice/node";

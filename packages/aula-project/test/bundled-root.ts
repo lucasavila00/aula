@@ -100,11 +100,11 @@ export async function loadFixture(
       ? { size: stat.size, read: () => new Uint8Array(capabilities.fs.readFileSync(full)) }
       : undefined;
   };
-  const host = workspaceHost(await bundleFrames(capabilities, maps.original), media);
+  const host = workspaceHost(await bundleFrames(maps.original), media);
+  await using run = await videoRun(capabilities);
   const loaded = await loadBuiltVideos(capabilities, parts, host, load, recommendedVoice, undefined, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   const video = loaded.right.videos.find((each) => (videoId == null ? true : each.id === videoId));
   if (video == null) throw new Error(`the root has no video ${String(videoId)}`);
-  await using run = await videoRun(capabilities);
   return { project: await resolveChapters(video), host };
 }

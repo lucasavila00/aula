@@ -306,12 +306,7 @@ async function checkProjectLines(
  * draws no thumbnail: the page draws them. */
 export async function checkRoot(
   capabilities: Capabilities<
-    | AssetsCapability
-    | ClockCapability
-    | NarratorCapability
-    | FsCapability
-    | RunStorageCapability
-    | LogCapability
+    AssetsCapability | ClockCapability | NarratorCapability | FsCapability | RunStorageCapability | LogCapability
   >,
   cwd: string,
   folder: string,
@@ -333,7 +328,6 @@ export async function checkRoot(
       folderLabel: path.relative(cwd, folder) || ".",
     },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
-      const engine = runEngine();
       const listed = built.workspace.videos;
       // The videos of the check (the engine's `runVideos`): with `--video <id>` only that one, as
       // the commands of one video pick theirs; a draft is skipped with its line unless

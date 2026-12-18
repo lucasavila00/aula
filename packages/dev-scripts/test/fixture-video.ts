@@ -2,15 +2,15 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { recommendedVoice, resolveChapters, videoRun, type ResolvedVideo, type VideoInputs } from "@beff/aula";
-import { type AssetsCapability, type Host, Problems, type RunStorageCapability, type TexCapability } from "aula-engine";
+import { recommendedVoice, resolveChapters, type ResolvedVideo, type VideoInputs } from "@beff/aula";
+import { type AssetsCapability, type Host, Problems, type RunStorageCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { selectVideo, withRoot } from "../../aula-cli/src/workspace-load.ts";
 
 /** The videos of the root `folder`, with their chapters, and the host of its files. */
 export async function fixtureVideos(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   cwd: string,
   folder: string,
   includeDrafts: boolean,
@@ -22,7 +22,6 @@ export async function fixtureVideos(
     includeDrafts,
     { rules: true, voice: recommendedVoice, notice: undefined, folderLabel: path.relative(cwd, folder) || "." },
     async (built): Promise<{ _tag: "Right"; right: { videos: ResolvedVideo[]; host: Host } }> => {
-      await using run = await videoRun(capabilities);
       const videos = await Promise.all(built.workspace.videos.map((video) => resolveChapters(video)));
       return { _tag: "Right", right: { videos, host: built.host } };
     },
@@ -34,7 +33,7 @@ export async function fixtureVideos(
 /** The video `id` (or the one video) of the root `folder`, with its chapters, and the host of its
  * files. */
 export async function fixtureVideo(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   cwd: string,
   folder: string,
   id?: string | null | undefined,

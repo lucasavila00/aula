@@ -260,7 +260,7 @@ async function start(command: CommandName, args: Args): Promise<number> {
   const ended = new AbortController();
   const [code] = await Promise.all([
     runCommand(command, args).finally(() => ended.abort()),
-    refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
+    refreshLatest(fetch, Date.now(), latest, ended.signal),
   ]);
   return code;
 }

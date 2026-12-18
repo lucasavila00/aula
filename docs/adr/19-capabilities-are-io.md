@@ -26,7 +26,7 @@ The `Capability<"…">` types are the list of the capabilities. A value that cod
 
 Plain data (the language, the voices of a site) is a parameter.
 
-A built value is never a parameter. The engine is the one exception to this section: only `videoRun` loads it (`getEngineMemoized`), and all other code gets it from the open run with `runEngine()` ([ADR 18](18-local-video-run.md)).
+A built value is never a parameter. The engine is a built value as the others are: code gets it from the bag. The one exception is the sync authoring API of `@beff/aula`, which has no bag: it reads the engine of the open run ([ADR 18](18-local-video-run.md)).
 
 ### How a value is kept
 

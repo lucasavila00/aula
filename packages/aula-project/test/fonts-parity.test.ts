@@ -131,7 +131,7 @@ test(
   { timeout: 120_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    const loaded = await loadFixture(capabilities, FIXTURE);
+    const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "video-fonts");
     const project = loaded.project;
     const disk = loaded.host;
 
@@ -158,7 +158,7 @@ test(
 
 test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
   await using opened = await videoRun(await nodeEngine());
-  const loaded = await loadFixture(capabilities, FIXTURE);
+  const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "video-fonts");
   const project = loaded.project;
   const disk = loaded.host;
   const everyKind = await loadEveryKind();

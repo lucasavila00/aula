@@ -109,12 +109,7 @@ async function withCaps<T>(
 /** `aula check --json` on `root`, as the CLI runs it: its exit code. */
 function checkJson(
   capabilities: Capabilities<
-    | AssetsCapability
-    | ClockCapability
-    | NarratorCapability
-    | FsCapability
-    | RunStorageCapability
-    | LogCapability
+    AssetsCapability | ClockCapability | NarratorCapability | FsCapability | RunStorageCapability | LogCapability
   >,
   root: string,
 ): Promise<number> {

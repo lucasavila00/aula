@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { recommendedVoice, resolveChapters, type ResolvedVideo, type VideoInputs } from "@beff/aula";
-import { type AssetsCapability, type Host, Problems, type RunStorageCapability, type TexCapability } from "aula-engine";
+import { type AssetsCapability, type Host, Problems, type RunStorageCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { selectVideo, withRoot } from "../src/workspace-load.ts";
@@ -12,7 +12,7 @@ import { selectVideo, withRoot } from "../src/workspace-load.ts";
 /** The video `id` (or the one video) of the root `folder`, with its chapters, and the host of its
  * files. */
 export async function fixtureVideo(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   cwd: string,
   folder: string,
   id?: string | null | undefined,

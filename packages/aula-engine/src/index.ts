@@ -19,8 +19,8 @@ export {
 } from "./asset.ts";
 export type { Asset, AssetPlace, AssetUse, ImportProblem, ResolvedAsset } from "./asset.ts";
 export { captionAt } from "./caption.ts";
-export { Problems, diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
-export { AulaError, aulaError, fault, inStep, parseJson, settled } from "./errors.ts";
+export { diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
+export { AulaError, Problems, aulaError, fault, inStep, parseJson, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
 export type {
   Animation,

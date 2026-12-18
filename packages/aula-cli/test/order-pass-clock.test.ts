@@ -60,7 +60,9 @@ function capabilities(
       ...stillClock,
       pause: () => {
         events.push("pause");
-        return Promise.resolve();
+        // The pause of a real clock awaits the event loop, so the cue work (which resolves in
+        // promise jobs) reaches the narrator before the order pass continues.
+        return new Promise((done) => setImmediate(done));
       },
     },
     fs: testFs,

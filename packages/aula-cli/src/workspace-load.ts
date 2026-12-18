@@ -298,7 +298,7 @@ export async function withRoot<T>(
     warningsAreErrors: declared.warningsAreErrors,
   };
   const preparedRoot = await getPreparedRoot(capabilities, folder, tree, treeRoot, modules);
-  const frames = await bundleFrames(capabilities, getSourceMapsMemoized(capabilities).original);
+  const frames = await bundleFrames(getSourceMapsMemoized(capabilities).original);
   const node = nodeHost(capabilities, root, [fileURLToPath(import.meta.url)]);
   const namedTree = (file: string): string | null | undefined => {
     if (file === "" || /^[a-z][a-z0-9+.-]*:/i.test(file)) return undefined;
