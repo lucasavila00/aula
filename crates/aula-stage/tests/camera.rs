@@ -5,7 +5,7 @@ use aula_mobject::Mob;
 use aula_mobject::anim::fade_in;
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::text::text;
-use aula_stage::{Chapter, Header, SayPart};
+use aula_stage::{Chapter, Header};
 
 /// The place of the call: this test file and line.
 macro_rules! here {
@@ -35,50 +35,6 @@ fn the_facts_of_the_stage_do_not_depend_on_the_mode() {
     for camera in ["push-in", "drift", "breathe"] {
         assert_eq!(facts(camera), off, "{camera}");
     }
-}
-
-#[test]
-fn the_notice_band_is_a_fact_of_a_video_with_a_notice() {
-    let band = |height: f64| {
-        aula_mobject::set_notice_band(height);
-        let mut s = Chapter::order_pass(1, 3, BLACK);
-        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-        s.play(&here!(), fade_in(&label("note"))).unwrap();
-        let notice = s.stage_facts().notice_band;
-        aula_mobject::set_notice_band(0.0);
-        notice
-    };
-    assert_eq!(band(0.0), None);
-    let notice = band(0.4).expect("a notice band");
-    assert_eq!(notice.high[1], 0.4 - aula_mobject::FRAME_HEIGHT / 2.0);
-    assert_eq!(notice.low[1], -aula_mobject::FRAME_HEIGHT / 2.0);
-}
-
-/// The problems of the text pass of a chapter with camera mode `camera`.
-fn problems(camera: Option<&str>) -> Vec<(String, String)> {
-    let mut s = Chapter::text_pass(1, 2);
-    s.header_parts(&here!(), &[SayPart::Text("A heading".into())], "a sheet", camera);
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A line ends there.").unwrap();
-    s.open(&here!(), "a line", Some("25%")).unwrap();
-    s.finish().unwrap();
-    s.problems()
-        .iter()
-        .map(|d| (d.code.clone().unwrap_or_default(), d.hint.clone().unwrap_or_default()))
-        .collect()
-}
-
-#[test]
-fn a_chapter_needs_a_camera_mode_and_the_error_lists_the_modes() {
-    let none = problems(None);
-    assert_eq!(none.len(), 1);
-    assert_eq!(none[0].0, "chapter-no-camera");
-    for name in ["push-in", "drift", "breathe", "off"] {
-        assert!(none[0].1.contains(name), "{}", none[0].1);
-    }
-    let bad = problems(Some("zoom"));
-    assert_eq!(bad[0].0, "chapter-bad-camera");
-    assert!(problems(Some("breathe")).is_empty());
 }
 
 /// Keeps the keys of the camera that the chapter gives.

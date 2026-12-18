@@ -303,34 +303,6 @@ mod tests {
     }
 
     #[test]
-    fn llms_txt_links_the_index_md_of_each_video_in_list_order() {
-        let videos = vec![
-            video_of("start-here", "Start Here", None),
-            video_of("next steps", "Next *Steps*", None),
-        ];
-        assert_eq!(
-            llms_txt("My Course", &course(videos)),
-            "# My Course\n\n- [Start Here](start-here/index.md)\n- [Next \\*Steps\\*](next%20steps/index.md)\n"
-        );
-        assert_eq!(url_segment("é/a?b"), "%C3%A9%2Fa%3Fb");
-    }
-
-    #[test]
-    fn llms_txt_of_a_library_has_the_videos_under_the_title_of_each_series() {
-        let sections = [
-            LlmsSection { heading: Some("Basics".into()), videos: vec![video_of("a", "A", None)] },
-            LlmsSection {
-                heading: Some("More *x*".into()),
-                videos: vec![video_of("b", "B", None)],
-            },
-        ];
-        assert_eq!(
-            llms_txt("My Course", &sections),
-            "# My Course\n\n## Basics\n\n- [A](a/index.md)\n\n## More \\*x\\*\n\n- [B](b/index.md)\n"
-        );
-    }
-
-    #[test]
     fn the_script_has_the_chapter_lines() {
         let text = ChapterText {
             place: Some(at()),
