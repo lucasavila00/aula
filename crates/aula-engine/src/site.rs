@@ -9,7 +9,7 @@ use crate::bindings::exports::aula::engine::site::{
     AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleBytes, BundleFile, BundleRead,
     BundledVoices as WitBundledVoices, CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile,
     LanguageFiles, LanguageInfo, ManifestFile, ModuleKind as WitModuleKind, MusicInstrument,
-    MusicTrack, NarrationCatalog, PageData, PagePath, PageVideo, Paths, PinnedFile,
+    MusicTrack, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, PlayerPageData,
     PlayerPageOptions, Provider, SeriesPaths, SiteContent, SiteFile, SiteFilesOptions,
     SiteListedVideo as WitSiteListedVideo, SiteListing as WitSiteListing, SiteOptions,
     SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSeries as WitSiteSeries, SiteVideo,
@@ -331,7 +331,7 @@ impl Guest for Component {
         template: String,
         options: PlayerPageOptions,
     ) -> Result<String, Diagnostic> {
-        let PageData { list, weights_url, weights, language, voices } = options.data;
+        let PlayerPageData { list, weights_url, weights, language, voices } = options.data;
         let page = aula_site::PlayerPage {
             title: options.title,
             video: options.video,

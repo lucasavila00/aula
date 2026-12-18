@@ -556,6 +556,7 @@ export default defineConfig({
         "packages/web-tests/build-sites.ts",
         "packages/web-tests/tests/pool.spec.ts",
         "packages/web-tests/tests/isolation.spec.ts",
+        "packages/web-tests/tests/cloud.spec.ts",
         "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
         "packages/aula-cloud/src/cli.ts",

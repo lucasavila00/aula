@@ -49,7 +49,6 @@ jobs:
       - name: Publish with OIDC
         timeout-minutes: 5
         run: |
-          # @beff/aula-cloud depends on @beff/aula-player of its version: the player goes first.
           for package in aula aula-cli aula-method aula-player aula-cloud; do
             npm publish "$RUNNER_TEMP/$package.tgz" --access public
           done

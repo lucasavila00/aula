@@ -15,7 +15,7 @@
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
 # - the player has `aula-player.json`, an `index.html` with its slots unfilled and no dependency;
-# - aula-cloud from its tarball, with the player from its tarball as its dependency, runs `init`;
+# - aula-cloud from its tarball runs `init`;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball match its JS, and their comments have no issue
@@ -114,21 +114,17 @@ grep -F '{{aula:data}}' <(tar -xOzf "$out/aula-player.tgz" package/index.html) >
 grep -F '<title>{{aula:title}}</title>' <(tar -xOzf "$out/aula-player.tgz" package/index.html) > /dev/null
 if tar -xOzf "$out/aula-player.tgz" package/package.json | grep -F '"dependencies"'; then exit 1; fi
 
-# aula-cloud from its tarball runs `init`: its dependency on the player of its version is the
-# player's tarball (npm does not have this version yet).
+# aula-cloud from its tarball runs `init`: the written package.json lists the player of its
+# version. cloud.spec.ts of the web tests installs and runs such a project.
 cloud=$(mktemp -d)
 (
   cd "$cloud"
   tar -xzf "$out/aula-cloud.tgz"
   version=$(node -p 'require("./package/package.json").version')
-  [ "$(node -p 'require("./package/package.json").dependencies["aula-player-" + process.argv[1]]' "$version")" = "npm:@beff/aula-player@$version" ]
-  mkdir -p "package/node_modules/aula-player-$version"
-  tar -xzf "$out/aula-player.tgz" -C "package/node_modules/aula-player-$version" --strip-components=1
+  if node -e 'process.exit(require("./package/package.json").dependencies ? 0 : 1)'; then exit 1; fi
   node package/dist/cli.js init videos-app
-  test -f videos-app/wrangler.jsonc
-  test -f videos-app/src/index.js
-  test -f "videos-app/players/$version/index.html"
-  test -f "videos-app/players/$version/aula-player.json"
+  [ "$(node -p 'require("./videos-app/package.json").dependencies["aula-player-" + process.argv[1]]' "$version")" = "npm:@beff/aula-player@$version" ]
+  for file in wrangler.jsonc src/index.js copy-players.js .gitignore README.md; do test -f "videos-app/$file"; done
 )
 rm -rf "$cloud"
 

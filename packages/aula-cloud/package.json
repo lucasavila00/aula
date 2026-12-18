@@ -2,7 +2,7 @@
   "name": "@beff/aula-cloud",
   "version": "0.34.0",
   "type": "module",
-  "description": "A Cloudflare Worker that plays the video bundles of aula: `aula-cloud init` writes a Wrangler project with every published player of aula.",
+  "description": "A Cloudflare Worker that plays the video bundles of aula: `aula-cloud init` writes a Wrangler project with every released player of aula.",
   "license": "MIT",
   "keywords": [
     "manim",
@@ -22,6 +22,7 @@
   },
   "files": [
     "dist",
+    "players.json",
     "README.md",
     "CHANGELOG.md"
   ],

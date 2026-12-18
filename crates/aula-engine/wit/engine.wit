@@ -2458,7 +2458,7 @@ interface site {
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (aula-voice's file in the
   /// language of the page), its language, and the voices that it offers.
-  record page-data {
+  record player-page-data {
     %list: string,
     weights-url: string,
     weights: pinned-file,
@@ -2474,7 +2474,7 @@ interface site {
     base: option<string>,
     head: string,
     splash: list<tuple<string, string>>,
-    data: page-data,
+    data: player-page-data,
   }
   /// The HTML of a page: `template` (the `index.html` of a player) with every slot filled.
   /// `player` is the player's `aula-player.json`. An error (`player-format`) when the player is
