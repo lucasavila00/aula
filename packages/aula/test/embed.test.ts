@@ -26,6 +26,9 @@ import { nodeEngine } from "../src/node.ts";
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
 
+/** The line of the call to `here`, in this file. */
+const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
+
 const theme: ThemePart = {
   picture: {
     background: "#000000",
@@ -64,12 +67,13 @@ const host: Host = {
 /** The imported file `name` of the host. */
 const file = fileAsset;
 
-/** The timeline of a say and an embed of the file `given`. */
+/** The timeline of a say and an embed of the file `given`; its embed is at `CLIP_LINE`. */
 const clipRows = (given: string, image?: string | null | undefined) => () => [
   paragraph({}, {}),
   say`A clip plays.`,
   embed`a clip`(file(given), image == null ? undefined : { image: file(image) }),
 ];
+const CLIP_LINE = here() - 2;
 
 /** Reads a one-chapter project with these timeline: its diagnostics as `severity line: message`. */
 async function diagnostics(timeline: () => TimelineItem[]): Promise<string[]> {
@@ -103,58 +107,44 @@ test("a clip after a say is read with its length, and a sound with a picture or 
 
 test("a file that is missing, or that is not a clip, is an error at the embed line", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(await diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
-    [
-      "error 71: embed: no file "clips/missing.mp4"",
-    ]
-  `);
-  expect(await diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
-    [
-      "error 71: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
-    ]
-  `);
-  expect(await diagnostics(clipRows("clips/demo.mp4", "samples/tone.png"))).toMatchInlineSnapshot(`
-    [
-      "error 71: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
-    ]
-  `);
-  expect(await diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
-    [
-      "error 71: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
-    ]
-  `);
+  expect(await diagnostics(clipRows("clips/missing.mp4"))).toEqual([
+    `error ${String(CLIP_LINE)}: embed: no file "clips/missing.mp4"`,
+  ]);
+  expect(await diagnostics(clipRows("notes.txt"))).toEqual([
+    `error ${String(CLIP_LINE)}: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound`,
+  ]);
+  expect(await diagnostics(clipRows("clips/demo.mp4", "samples/tone.png"))).toEqual([
+    `error ${String(CLIP_LINE)}: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }`,
+  ]);
+  expect(await diagnostics(clipRows("samples/tone.png"))).toEqual([
+    `error ${String(CLIP_LINE)}: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound`,
+  ]);
 });
 
 test("an embed with no say before it, or a second embed after one say, is an error", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(await diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`]))
-    .toMatchInlineSnapshot(`
-      [
-        "error 130: video timeline, chapter 1: embed: called before the first say of its paragraph",
-      ]
-    `);
-  expect(
-    await diagnostics(() => [
-      paragraph({}, {}),
-      say`A clip plays.`,
-      embed`a clip`(file("clips/demo.mp4")),
-      embed`a clip again`(file("clips/demo.mp4")),
-    ]),
-  ).toMatchInlineSnapshot(`
-    [
-      "error 141: video timeline, chapter 1: embed: the say above already has an embed",
-    ]
-  `);
-  expect(
-    await diagnostics(() => [
-      paragraph({}, {}),
-      say`A clip plays.`,
-      embed`a clip`(file("clips/demo.mp4")),
-      show`a note``25%`(() => undefined),
-    ]),
-  ).toMatchInlineSnapshot(`
-    [
-      "error 153: video timeline, chapter 1: show: the say above has an embed",
-    ]
-  `);
+  const beforeSayLine = here() + 1;
+  expect(await diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`])).toEqual([
+    `error ${String(beforeSayLine)}: video timeline, chapter 1: embed: called before the first say of its paragraph`,
+  ]);
+  const duplicateLine = here() + 5;
+  const duplicate = await diagnostics(() => [
+    paragraph({}, {}),
+    say`A clip plays.`,
+    embed`a clip`(file("clips/demo.mp4")),
+    embed`a clip again`(file("clips/demo.mp4")),
+  ]);
+  expect(duplicate).toEqual([
+    `error ${String(duplicateLine)}: video timeline, chapter 1: embed: the say above already has an embed`,
+  ]);
+  const showLine = here() + 5;
+  const afterEmbed = await diagnostics(() => [
+    paragraph({}, {}),
+    say`A clip plays.`,
+    embed`a clip`(file("clips/demo.mp4")),
+    show`a note``25%`(() => undefined),
+  ]);
+  expect(afterEmbed).toEqual([
+    `error ${String(showLine)}: video timeline, chapter 1: show: the say above has an embed`,
+  ]);
 });

@@ -38,6 +38,9 @@ import { nodeEngine } from "../src/node.ts";
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
 
+/** The line of the call to `here`, in this file. */
+const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
+
 const theme: ThemePart = {
   picture: {
     background: "#000000",
@@ -236,23 +239,23 @@ test("a title or a heading that is not a say does not compile, and is an error w
 
 test("aula check: a bad pronounce of the title is an error at the line of its say", async () => {
   await using run = await videoRun(await nodeEngine());
+  const titleLine = here() + 1;
+  const title = say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: { aula: "ɡ/b" } })} ${pronounce("x", { say: "" })}`;
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",
       music: false,
-      // The say of the title is on the next line.
-      title: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: { aula: "ɡ/b" } })} ${pronounce("x", { say: "" })}`,
+      title,
       chapters: [],
     }),
   );
-  const line = 245;
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
       `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"`,
       'pronounce: the reading of "x" has no phonemes',
-    ].map((message) => [message, "spoken-titles.test.ts", line]),
+    ].map((message) => [message, "spoken-titles.test.ts", titleLine]),
   );
   // A plain string has no problem.
   expect(
@@ -273,15 +276,15 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
 
 test("aula check: a bad pronounce of a heading is an error at the line of its say", async () => {
   await using run = await videoRun(await nodeEngine());
+  const headingLine = here() + 1;
+  const heading = say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: { aula: "ɡ/b" } })}`;
   const chapter = AulaChapter({
     id: "the-lead-pipes-gb",
-    // The say of the heading is on the next line.
-    heading: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: { aula: "ɡ/b" } })}`,
+    heading,
     metaphor: "a pipe",
     camera: "off",
     timeline,
   });
-  const line = 279;
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -297,49 +300,53 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     [
       'pronounce: the written part must be one word: "lead pipes"',
       `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"`,
-    ].map((message) => [message, "spoken-titles.test.ts", line]),
+    ].map((message) => [message, "spoken-titles.test.ts", headingLine]),
   );
 });
 
 test("aula check: an empty or unpronounceable title, heading or paragraph is an error at its line", async () => {
   await using run = await videoRun(await nodeEngine());
+  const emptyTitleLine = here() + 1;
+  const emptyTitleSay = say``;
   const emptyTitle = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",
       music: false,
-      title: say``,
+      title: emptyTitleSay,
       chapters: [],
     }),
   );
-  const emptyTitleLine = 311;
   expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ["AulaVideo: empty title", "spoken-titles.test.ts", emptyTitleLine],
   ]);
 
+  const dotsTitleLine = here() + 1;
+  const dotsTitleSay = say`...`;
   const dotsTitle = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",
       music: false,
-      title: say`...`,
+      title: dotsTitleSay,
       chapters: [],
     }),
   );
-  const dotsTitleLine = 325;
   expect(checkTitle(dotsTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ['AulaVideo: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
   ]);
 
+  const headingLine = here() + 1;
+  const heading = say`...`;
+  const paragraphLine = here() + 1;
+  const badTimeline = () => [paragraph({}, {}), say`...`, show`hold``25%`];
   const badChapter = AulaChapter({
     id: "dots",
-    heading: say`...`,
+    heading,
     metaphor: "a pipe",
     camera: "off",
-    timeline: () => [paragraph({}, {}), say`...`, show`hold``25%`],
+    timeline: badTimeline,
   });
-  const headingLine = 336;
-  const paragraphLine = 339;
   const read = readChapter(
     await resolvedVideo(
       AulaVideo({
@@ -378,22 +385,24 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
 
 test("a plain string title or heading is an error at the line of its call, with the fix", async () => {
   await using run = await videoRun(await nodeEngine());
-  const title = diagnosticOfCall(() =>
-    AulaVideo({
+  let titleLine = 0;
+  const title = diagnosticOfCall(() => {
+    titleLine = here() + 1;
+    return AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",
       music: false,
       // @ts-expect-error A title is a say.
       title: "Pipes",
       chapters: [],
-    }),
-  );
-  const titleLine = 382;
-  const heading = diagnosticOfCall(() =>
+    });
+  });
+  let headingLine = 0;
+  const heading = diagnosticOfCall(() => {
+    headingLine = here() + 2;
     // @ts-expect-error A heading is a say.
-    AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", timeline }),
-  );
-  const headingLine = 394;
+    return AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", timeline });
+  });
   expect([title, heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
     [
       "api-error",

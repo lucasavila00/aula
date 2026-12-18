@@ -57,8 +57,8 @@ for package in aula aula-cli aula-method; do
   tar -tzf "$out/$package.tgz" | grep -x 'package/CHANGELOG.md' > /dev/null
   if tar -tzf "$out/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'; then exit 1; fi
 done
-# No model, voice or music file, and no bytes shipped two times: the CLI and the page load the
-# hosted files from their hosts, or from the asset cache (pack-sizes.ts).
+# No model, voice or music file: the CLI and the page load the hosted files from their hosts,
+# or from the asset cache (pack-sizes.ts).
 node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz"
 # The packages that ship the engine have the license file of eSpeak NG and the license field
 # "MIT AND GPL-3.0-or-later".

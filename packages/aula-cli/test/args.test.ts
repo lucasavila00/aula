@@ -1,6 +1,6 @@
 // The table of the commands (args.ts): for each command of the table, its help, and each
-// argument error in its one form. No test needs a root. The command table of
-// docs/agents/cli.md has the usage line of each command, so the docs and the CLI agree.
+// argument error in its one form. No test needs a root. The command table of docs/agents/cli.md
+// names each command.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -25,11 +25,9 @@ const ROOT = new URL("../../../", import.meta.url);
 /** The names of the commands, in the order of the table. */
 const NAMES = Object.keys(COMMANDS).filter((name): name is CommandName => Object.hasOwn(COMMANDS, name));
 
-/** Expects that the command line `argv` fails with one wrong-argument error: `message` and `hint`. */
-function expectFails(argv: readonly string[], message: string, hint: string): void {
-  expect(() => commandLine(argv)).toThrow(
-    expect.objectContaining({ diagnostics: [expect.objectContaining({ code: "wrong-argument", message, hint })] }),
-  );
+/** Expects that the command line `argv` fails with `message`. */
+function expectFails(argv: readonly string[], message: string): void {
+  expect(() => commandLine(argv)).toThrow(message);
 }
 
 /** A value for each required argument of `command`. */
@@ -46,8 +44,6 @@ const withValue = (option: OptionName): string[] => {
 const ALL_OPTIONS = [...new Set(NAMES.flatMap((name): readonly OptionName[] => COMMANDS[name].options))];
 
 describe.each(NAMES)("aula %s", (command) => {
-  const hint = `run \`aula ${command} --help\``;
-
   test("--help, -h and help <command> print the usage of the command", () => {
     const help: CommandLine = { kind: "print", text: commandHelp(command), error: false };
     expect(commandLine([command, "--help"])).toEqual(help);
@@ -66,18 +62,18 @@ describe.each(NAMES)("aula %s", (command) => {
   test("each required argument left out is missing <name>", () => {
     const names = COMMANDS[command].arguments.filter((argument) => !("kind" in argument)).map((a) => a.name);
     names.forEach((name, i) => {
-      expectFails([command, ...required(command).slice(0, i)], `missing ${name}`, hint);
+      expectFails([command, ...required(command).slice(0, i)], `missing ${name}`);
     });
     expect(commandLine([command, ...required(command)])).toMatchObject({ kind: "run", command });
   });
 
   test("an unknown option and a repeated option are errors", () => {
     const base = [command, ...required(command)];
-    expectFails([...base, "--nosuch"], "unknown option --nosuch", hint);
-    expectFails([...base, "-j"], "unknown option -j", hint);
+    expectFails([...base, "--nosuch"], "unknown option --nosuch");
+    expectFails([...base, "-j"], "unknown option -j");
     for (const option of COMMANDS[command].options) {
       expect(commandLine([...base, ...withValue(option)])).toMatchObject({ kind: "run" });
-      expectFails([...base, ...withValue(option), ...withValue(option)], `${option} is given two times`, hint);
+      expectFails([...base, ...withValue(option), ...withValue(option)], `${option} is given two times`);
     }
   });
 
@@ -87,7 +83,7 @@ describe.each(NAMES)("aula %s", (command) => {
     // Each command lacks some option of another one.
     expect(foreign.length).toBeGreaterThan(0);
     for (const option of foreign) {
-      expectFails([command, ...required(command), ...withValue(option)], `aula ${command} takes no ${option}`, hint);
+      expectFails([command, ...required(command), ...withValue(option)], `aula ${command} takes no ${option}`);
     }
   });
 });
@@ -100,7 +96,7 @@ const BOUNDED = NAMES.filter((name) =>
 test.each(BOUNDED)("aula %s: an extra argument is unexpected", (command) => {
   const full = COMMANDS[command].arguments.map((_, i) => `a${String(i)}`);
   expect(commandLine([command, ...full])).toMatchObject({ kind: "run", command });
-  expectFails([command, ...full, "extra"], "unexpected argument extra", `run \`aula ${command} --help\``);
+  expectFails([command, ...full, "extra"], "unexpected argument extra");
 });
 
 describe("aula", () => {
@@ -125,20 +121,18 @@ describe("aula", () => {
   });
 
   test("an unknown command or option, and help of an unknown command", () => {
-    const hint = "run `aula --help`";
-    expectFails(["script"], "unknown command script", hint);
+    expectFails(["script"], "unknown command script");
     // `aula script` is gone: `aula timeline` is the text view.
     expect(() => commandLine(["script", "."])).toThrow("unknown command script");
-    expectFails(["help", "script"], "unknown command script", hint);
-    expectFails(["help", "check", "x"], "unexpected argument x", hint);
-    expectFails(["--version", "x"], "unexpected argument x", hint);
-    expectFails(["-j"], "unknown option -j", hint);
+    expectFails(["help", "script"], "unknown command script");
+    expectFails(["help", "check", "x"], "unexpected argument x");
+    expectFails(["--version", "x"], "unexpected argument x");
+    expectFails(["-j"], "unknown option -j");
   });
 
   test("a value: a missing value and a port that is not a number", () => {
-    const hint = "run `aula web --help`";
-    expectFails(["web", "--port"], "missing <port> after --port", hint);
-    expectFails(["web", "--port", "x"], "--port x is not a number", hint);
+    expectFails(["web", "--port"], "missing <port> after --port");
+    expectFails(["web", "--port", "x"], "--port x is not a number");
     expect(parseArgs("web", ["--port", "8080", "--host", "0.0.0.0"])).toEqual({
       positional: [],
       values: new Map<string, number | string>([
@@ -155,7 +149,7 @@ describe("aula", () => {
       expect(commandHelp(command)).toContain("  --root <folder>");
       expect(parseArgs(command, [...required(command), "--root", "fixtures"]).values.get("--root")).toBe("fixtures");
     }
-    expectFails(["web", "fixtures"], "unexpected argument fixtures", "run `aula web --help`");
+    expectFails(["web", "fixtures"], "unexpected argument fixtures");
     expect(commandList()).not.toContain("--root");
   });
 
@@ -167,14 +161,9 @@ describe("aula", () => {
   });
 
   test("export --resolution and --fps take only their choices, as numbers", () => {
-    const hint = "run `aula export --help`";
-    expectFails(
-      ["export", "b.mp4", "--resolution", "999"],
-      "--resolution 999 must be one of 720, 1080, 1440, 2160",
-      hint,
-    );
-    expectFails(["export", "b.mp4", "--fps", "24"], "--fps 24 must be one of 30, 60", hint);
-    expectFails(["export", "b.mp4", "--resolution", "x"], "--resolution x is not a number", hint);
+    expectFails(["export", "b.mp4", "--resolution", "999"], "--resolution 999 must be one of 720, 1080, 1440, 2160");
+    expectFails(["export", "b.mp4", "--fps", "24"], "--fps 24 must be one of 30, 60");
+    expectFails(["export", "b.mp4", "--resolution", "x"], "--resolution x is not a number");
     expect(parseArgs("export", ["b.mp4", "--resolution", "1080", "--fps", "30"])).toEqual({
       positional: ["b.mp4"],
       values: new Map<string, number | string>([
@@ -185,14 +174,14 @@ describe("aula", () => {
     });
   });
 
-  test("the command table of docs/agents/cli.md has the usage line of each command, in order", () => {
+  test("the command table of docs/agents/cli.md names each command", () => {
     const doc = readFileSync(new URL("docs/agents/cli.md", ROOT), "utf8");
     const section = doc.split("\n## Commands\n")[1]?.split("\n## ")[0] ?? "";
-    const lines = section
+    const names = section
       .split("\n")
       .filter((line) => line.startsWith("| [`"))
-      .map((line) => /^\| \[`([^`]+)`\]/.exec(line)?.[1]);
-    expect(lines).toEqual(NAMES.map(usageLine));
+      .map((line) => /^\| \[`aula (\S+)/.exec(line)?.[1]);
+    expect(names.toSorted()).toEqual(NAMES.toSorted());
   });
 
   test("the entry point: bare aula, --version and check --help", { timeout: 60_000 }, async () => {

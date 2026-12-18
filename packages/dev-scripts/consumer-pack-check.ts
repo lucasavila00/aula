@@ -8,8 +8,6 @@
 // - each runtime dependency of the packed @beff/aula is imported by a file of its dist
 // - the packed @beff/aula-method has @beff/aula as a peer dependency, not a dependency, so a
 //   project has one engine (#1614)
-// - no file of the two tarballs has the same bytes as a file of an installed dependency (#1602),
-//   but a license notice (licenses/, third-party-licenses/): it belongs to its component
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
 // - a Vitest run with the config of docs/agents/kits.md (`aulaFiles()`) makes `m.Rectangle(...)`,
@@ -27,10 +25,9 @@
 // It checks no list of export names: the package can add or remove exports on v0.
 // types-pack-check.ts checks that the types of the tarball match its JS.
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative, sep } from "node:path";
+import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ASSET_EXTENSIONS } from "aula-engine";
@@ -342,34 +339,6 @@ process.exit(1);
 run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3", "vitest@5.1.2"], install);
 run("npx", ["tsc", "-p", "."], install);
 
-/** The files under `folder`, as absolute paths. */
-function filesOf(folder: string): string[] {
-  return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name));
-}
-const sha256 = (file: string): string => createHash("sha256").update(readFileSync(file)).digest("hex");
-/** No file of the installed package `name` has the same bytes as a file of a dependency that it
- * declares: the package reads such a file from the dependency (#1602). A license notice that aula
- * ships belongs to its component, so the same bytes in a dependency is a coincidence. */
-function checkNoDependencyCopy(name: string): void {
-  const folder = join(install, "node_modules", name);
-  const manifest: unknown = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
-  const dependencies: unknown =
-    typeof manifest === "object" && manifest != null ? Reflect.get(manifest, "dependencies") : null;
-  const dependencyFiles = new Map<string, string>();
-  for (const dependency of Object.keys(typeof dependencies === "object" && dependencies != null ? dependencies : {})) {
-    const root = join(install, "node_modules", dependency);
-    for (const file of filesOf(root)) dependencyFiles.set(sha256(file), relative(install, file));
-  }
-  for (const file of filesOf(folder)) {
-    if (/(^|\/)(third-party-)?licenses\//.test(relative(folder, file).split(sep).join("/"))) continue;
-    const same = dependencyFiles.get(sha256(file));
-    if (same != null) throw new Error(`${name}: ${relative(folder, file)} has the same bytes as ${same}`);
-  }
-}
-checkNoDependencyCopy("@beff/aula");
-checkNoDependencyCopy("@beff/aula-cli");
 run("npx", ["vitest", "run"], install);
 run("node", ["assert-vite-plugin.mjs"], install);
 

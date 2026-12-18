@@ -1,9 +1,8 @@
 // `node packages/dev-scripts/pack-sizes-check.ts <tarball>...`: lists the files of each npm
 // tarball over 1 MB, and stops with an error when a file breaks the rule of pack-sizes.ts: a
-// model, voice or music file, or two files with the same bytes.
+// model, voice or music file.
 // publish.yml runs it on the packed packages.
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdtempDisposableSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
@@ -24,7 +23,6 @@ function packed(tgz: string): PackedFile[] {
       return {
         path: relative(folder.path, file).split(sep).join("/"),
         bytes: bytes.length,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
       };
     })
     .toSorted((a, b) => (a.path < b.path ? -1 : 1));

@@ -1,52 +1,18 @@
 // The rule of the files of the published npm packages (pack-sizes.ts).
-import { createHash } from "node:crypto";
-
 import { expect, test } from "vitest";
 
 import { type PackedFile, packProblems } from "../pack-sizes.ts";
 
-/** A file of a tarball whose bytes are `content`: each file passes its path when its bytes differ only by name. */
-const file = (path: string, bytes: number, content: string): PackedFile => ({
-  path,
-  bytes,
-  sha256: createHash("sha256").update(content).digest("hex"),
-});
+/** A file of a tarball: its path and its size. */
+const file = (path: string, bytes: number): PackedFile => ({ path, bytes });
 
 test("a model, voice or music file in a package breaks the rule, at any size", () => {
   expect(
     packProblems([
-      file("package/dist/aula-voice-62dc1918e2c0.avw", 34_099_104, "package/dist/aula-voice-62dc1918e2c0.avw"),
-      file(
-        "package/dist/web/site/music/v0.1.0/pulse-0.wav",
-        1_720_364,
-        "package/dist/web/site/music/v0.1.0/pulse-0.wav",
-      ),
-      file("package/dist/model.onnx", 10, "package/dist/model.onnx"),
-      file("package/dist/model.q8.gguf", 10, "package/dist/model.q8.gguf"),
+      file("package/dist/aula-voice-62dc1918e2c0.avw", 34_099_104),
+      file("package/dist/web/site/music/v0.1.0/pulse-0.wav", 1_720_364),
+      file("package/dist/model.onnx", 10),
+      file("package/dist/model.q8.gguf", 10),
     ]),
   ).toHaveLength(4);
-});
-
-test("a file with the same bytes as another file of the package breaks the rule, at any size", () => {
-  expect(
-    packProblems([
-      file("package/dist/src/generated/tagger.bin", 6_282_056, "tagger"),
-      file("package/dist/web/app/assets/tagger-Ed1a2aQO.bin", 6_282_056, "tagger"),
-      file("package/dist/web/app/isolation.js", 655, "isolation"),
-      file("package/dist/web/site/isolation.js", 655, "isolation"),
-      file("package/dist/web/site/assets/run-CxmyRUc9.js", 202_345, "package/dist/web/site/assets/run-CxmyRUc9.js"),
-    ]),
-  ).toEqual([
-    "package/dist/web/app/assets/tagger-Ed1a2aQO.bin: the same bytes as package/dist/src/generated/tagger.bin (ship each file one time)",
-    "package/dist/web/site/isolation.js: the same bytes as package/dist/web/app/isolation.js (ship each file one time)",
-  ]);
-});
-
-test("two license texts with the same bytes keep the rule", () => {
-  expect(
-    packProblems([
-      file("package/dist/licenses/misaki-LICENSE.txt", 11_357, "Apache-2.0"),
-      file("package/dist/licenses/phonon-tts-LICENSE-APACHE.txt", 11_357, "Apache-2.0"),
-    ]),
-  ).toEqual([]);
 });

@@ -25,6 +25,9 @@ import { nodeEngine } from "../src/node.ts";
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
 
+/** The line of the call to `here`, in this file. */
+const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
+
 /** Diagnostics name this file by its base name. */
 const host = {
   frames: (made: Error) => stackFrames(engine, made),
@@ -88,7 +91,8 @@ test("each cue has the text of each word for a text voice, and the first word of
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", async () => {
   await using run = await videoRun(await nodeEngine());
   // The says have 22 words (CHUNK_WORDS), then "Short." and 23 words.
-  const sayLine = 100;
+  const sayLine = here() + 1;
+  const tooLong = say`Short. Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
   const chapter = AulaChapter({
     id: "long",
     heading: say`Long`,
@@ -97,7 +101,7 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
     timeline: () => [
       paragraph({}, {}),
       say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`,
-      say`Short. Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`,
+      tooLong,
       show`a hold``25%`,
     ],
   });
@@ -161,8 +165,8 @@ test("a number counts as its words", async () => {
 test("a title with a sentence over the limit is an error at the line of its say", async () => {
   await using run = await videoRun(await nodeEngine());
   // CHUNK_WORDS + 1 words.
+  const titleLine = here() + 1;
   const title = say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
-  const titleLine = 164;
   const long = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
