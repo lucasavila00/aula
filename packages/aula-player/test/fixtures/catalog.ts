@@ -1,12 +1,15 @@
 // The engine's catalog for the tests of the page: the site bundle gives it to the page, and the
-// page data gives the voices of the site that speak its language.
-import { catalogLanguage, getCatalogMemoized, type NarrationLanguage } from "aula-engine";
-import { nodeEngine } from "@beff/aula/node";
+// page data gives the voices of the site that speak its language. The tests of the page run in
+// happy-dom, with no Node engine: catalog.json is the engine's catalog (test/catalog.test.ts).
+import { catalogLanguage, type NarrationCatalog, type NarrationLanguage } from "aula-engine";
+
+import catalog from "./catalog.json" with { type: "json" };
 
 import { start, type UiState } from "../../src/ui/state.ts";
 
 /** The engine's catalog: the narration languages and the voices. */
-export const CATALOG = await getCatalogMemoized(await nodeEngine());
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- catalog.json is the engine's catalog (test/catalog.test.ts)
+export const CATALOG = catalog as NarrationCatalog;
 
 /** The voices of a site in `language` (`PageData.voices`): aula-voice and the voices of the locales
  * of the language. */

@@ -49,7 +49,8 @@ test("another version of @beff/aula or of @beff/aula-method is version-mismatch,
     {
       code: "version-mismatch",
       hint: "run npx -y @beff/aula-cli@latest install",
-      message: "the aula packages have different versions: @beff/aula 0.33.0, @beff/aula-cli 0.35.0, @beff/aula-method 0.35.0",
+      message:
+        "the aula packages have different versions: @beff/aula 0.33.0, @beff/aula-cli 0.35.0, @beff/aula-method 0.35.0",
     },
   ]);
   await using method = await installed({ "@beff/aula": "0.33.0", "@beff/aula-method": "0.36.0" });
