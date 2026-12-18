@@ -38,7 +38,7 @@ import {
   wrap,
   wrong,
   type Points,
-  type ShapeStyleOptions,
+  type ShapeStyle,
 } from "./engine.ts";
 import { Matrix, type MatrixMobject } from "./tables.ts";
 import { angleOfVector, cross2d, interpolate, normalize, regularVertices, rotateVector } from "./utils.ts";
@@ -150,7 +150,7 @@ export class StealthTipMobject extends ArrowTipMobject {
 }
 
 /** The options of a tip (Manim's keyword arguments). */
-export type TipOptions = ShapeStyleOptions & {
+export type TipOptions = ShapeStyle & {
   length?: number | null | undefined;
   width?: number | null | undefined;
   startAngle?: number | null | undefined;
@@ -175,11 +175,11 @@ function polygonTip(vertices: readonly Point[], o: TipOptions, fill: number, str
 export function ArrowTriangleTip(opts: TipOptions | null | undefined = {}): ArrowTipMobject {
   opts ??= {};
   const {
-    fillOpacity: fillOpacityValue = 0,
-    strokeWidth: strokeWidthValue = 3,
-    length: lengthValue = 0.35,
-    width: widthValue = 0.35,
-    startAngle: startAngleValue = PI,
+    fillOpacity: fillOpacityValue,
+    strokeWidth: strokeWidthValue,
+    length: lengthValue,
+    width: widthValue,
+    startAngle: startAngleValue,
     ...style
   } = opts;
   const fillOpacity = fillOpacityValue ?? 0;
@@ -198,10 +198,10 @@ export function ArrowTriangleFilledTip(opts: TipOptions | null | undefined = {})
 export function ArrowCircleTip(opts: TipOptions | null | undefined = {}): ArrowTipMobject {
   opts ??= {};
   const {
-    fillOpacity: fillOpacityValue = 0,
-    strokeWidth: strokeWidthValue = 3,
-    length: lengthValue = 0.35,
-    startAngle: _Value = PI,
+    fillOpacity: fillOpacityValue,
+    strokeWidth: strokeWidthValue,
+    length: lengthValue,
+    startAngle: _Value,
     ...style
   } = opts;
   const fillOpacity = fillOpacityValue ?? 0;
@@ -219,10 +219,10 @@ export function ArrowCircleFilledTip(opts: TipOptions | null | undefined = {}): 
 export function ArrowSquareTip(opts: TipOptions | null | undefined = {}): ArrowTipMobject {
   opts ??= {};
   const {
-    fillOpacity: fillOpacityValue = 0,
-    strokeWidth: strokeWidthValue = 3,
-    length: lengthValue = 0.35,
-    startAngle: _Value = PI,
+    fillOpacity: fillOpacityValue,
+    strokeWidth: strokeWidthValue,
+    length: lengthValue,
+    startAngle: _Value,
     ...style
   } = opts;
   const fillOpacity = fillOpacityValue ?? 0;
@@ -246,10 +246,10 @@ export function ArrowSquareFilledTip(opts: TipOptions | null | undefined = {}): 
 export function StealthTip(opts: TipOptions | null | undefined = {}): StealthTipMobject {
   opts ??= {};
   const {
-    fillOpacity: fillOpacityValue = 1,
-    strokeWidth: strokeWidthValue = 3,
-    length: lengthValue = 0.35 / 2,
-    startAngle: _Value = PI,
+    fillOpacity: fillOpacityValue,
+    strokeWidth: strokeWidthValue,
+    length: lengthValue,
+    startAngle: _Value,
     ...style
   } = opts;
   const fillOpacity = fillOpacityValue ?? 1;
@@ -280,15 +280,15 @@ export interface AddTipOptions {
 }
 
 /** The options of a TipableVMobject: the default tip length and the style of its tips. */
-export type TipableOptions = ShapeStyleOptions & {
+export type TipableOptions = ShapeStyle & {
   tipLength?: number | null | undefined;
-  tipStyle?: ShapeStyleOptions | null | undefined;
+  tipStyle?: ShapeStyle | null | undefined;
 };
 
 /** A path that can have a tip at each end (Manim `TipableVMobject`). */
 export class TipableVMobjectMobject extends Mobject {
   tipLength = 0.35;
-  tipStyle: ShapeStyleOptions = {};
+  tipStyle: ShapeStyle = {};
   #tip: ArrowTipMobject | undefined | null;
   #startTip: ArrowTipMobject | undefined | null;
 
@@ -323,7 +323,7 @@ export class TipableVMobjectMobject extends Mobject {
    * shortened to end at the base of the tip. A tip at the end of a path of its own makes the
    * Mobject an arrow for the arrow checks. */
   override addTip(opts: AddTipOptions = {}): this {
-    const { tip: given, atStart: atStartValue = false, ...make } = opts;
+    const { tip: given, atStart: atStartValue, ...make } = opts;
     const atStart = atStartValue ?? false;
     const t = given == null ? this.createTip({ ...make, atStart }) : this.positionTip(given, atStart);
     this.resetEndpointsBasedOnTip(t, atStart);
@@ -342,7 +342,7 @@ export class TipableVMobjectMobject extends Mobject {
   }
   /** A new tip, placed at the start or the end (Manim `create_tip`). */
   createTip(opts: Omit<AddTipOptions, "tip"> = {}): ArrowTipMobject {
-    const { atStart: atStartValue = false, ...make } = opts;
+    const { atStart: atStartValue, ...make } = opts;
     const atStart = atStartValue ?? false;
     return this.positionTip(this.getUnpositionedTip(make), atStart);
   }
@@ -440,7 +440,7 @@ export function TipableVMobject(opts: TipableOptions = {}): TipableVMobjectMobje
   return tipable(new TipableVMobjectMobject(pathNode([])), opts);
 }
 function tipable<T extends TipableVMobjectMobject>(m: T, opts: TipableOptions): T {
-  const { tipLength: tipLengthValue = 0.35, tipStyle: tipStyleValue = {}, ...style } = opts;
+  const { tipLength: tipLengthValue, tipStyle: tipStyleValue, ...style } = opts;
   const tipLength = tipLengthValue ?? 0.35;
   const tipStyle = tipStyleValue ?? {};
   m.tipLength = tipLength;
@@ -551,14 +551,7 @@ export class CircleMobject extends ArcMobject {
       bufferFactor?: number | null | undefined;
     } = {},
   ): this {
-    const {
-      dimToMatch: dimToMatchValue = 0,
-      stretch: stretchValue = false,
-      bufferFactor: bufferFactorValue = 1.2,
-    } = opts;
-    const dimToMatch = dimToMatchValue ?? 0;
-    const stretch = stretchValue ?? false;
-    const bufferFactor = bufferFactorValue ?? 1.2;
+    const { dimToMatch, stretch, bufferFactor } = opts;
     engine().surround(raw(this), raw(mobject), dimToMatch, stretch, bufferFactor);
     return this;
   }
@@ -567,7 +560,7 @@ export class CircleMobject extends ArcMobject {
     return engine().pointAtAngle(raw(this), angle);
   }
   /** The circle through three points (Manim `Circle.from_three_points`). */
-  fromThreePoints(p1: Point, p2: Point, p3: Point, opts: ShapeStyleOptions = {}): CircleMobject {
+  fromThreePoints(p1: Point, p2: Point, p3: Point, opts: ShapeStyle = {}): CircleMobject {
     return circleThrough(p1, p2, p3, opts);
   }
 }
@@ -576,39 +569,39 @@ function bisector(a: Point, b: Point): [Point, Point] {
   const m = interpolate(a, b, 0.5);
   return [m, add(m, rotateVector(sub(b, a), TAU / 4))];
 }
-function circleThrough(p1: Point, p2: Point, p3: Point, opts: ShapeStyleOptions): CircleMobject {
+function circleThrough(p1: Point, p2: Point, p3: Point, opts: ShapeStyle): CircleMobject {
   const center = engine().lineIntersection(bisector(p1, p2), bisector(p2, p3));
   if (center == null) return wrong("Circle.fromThreePoints", "the three points are on one line");
   return Circle({ ...opts, radius: norm(sub(p1, center)) }).shift(center);
 }
 
 /** A circle of `radius` (Manim `Circle`). */
-export function Circle(opts: ShapeStyleOptions & { radius?: number | null | undefined } = {}): CircleMobject {
+export function Circle(opts: ShapeStyle & { radius?: number | null | undefined } = {}): CircleMobject {
   const { radius, ...style } = opts;
   return styled(new CircleMobject(engine().circle(radius)), { color: RED, ...style });
 }
 /** The circle through three points (Manim `Circle.from_three_points`). */
-Circle.fromThreePoints = (p1: Point, p2: Point, p3: Point, opts: ShapeStyleOptions = {}): CircleMobject =>
+Circle.fromThreePoints = (p1: Point, p2: Point, p3: Point, opts: ShapeStyle = {}): CircleMobject =>
   circleThrough(p1, p2, p3, opts);
 circleFrames.add(Circle);
 
 /** A filled dot: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
 export function Dot(
   point: Point = ORIGIN,
-  opts: ShapeStyleOptions & { radius?: number | null | undefined } = {},
+  opts: ShapeStyle & { radius?: number | null | undefined } = {},
 ): CircleMobject {
   const { radius, ...style } = opts;
   return styled(new CircleMobject(engine().dot(point, radius, ink())), style);
 }
 /** A dot with a white ring (Manim `AnnotationDot`). */
 export function AnnotationDot(
-  opts: ShapeStyleOptions & { radius?: number | null | undefined; point?: Point | null | undefined } = {},
+  opts: ShapeStyle & { radius?: number | null | undefined; point?: Point | null | undefined } = {},
 ): CircleMobject {
   const {
-    radius: radiusValue = 0.08 * 1.3,
-    strokeWidth: strokeWidthValue = 5,
-    strokeColor: strokeColorValue = ink(),
-    fillColor: fillColorValue = BLUE,
+    radius: radiusValue,
+    strokeWidth: strokeWidthValue,
+    strokeColor: strokeColorValue,
+    fillColor: fillColorValue,
     point,
     ...rest
   } = opts;
@@ -621,13 +614,13 @@ export function AnnotationDot(
 /** A dot with a label in it (Manim `LabeledDot`). A string becomes a black `MathTex`. */
 export function LabeledDot(
   label: string | Mobject,
-  opts: ShapeStyleOptions & {
+  opts: ShapeStyle & {
     radius?: number | null | undefined;
     buff?: number | null | undefined;
     point?: Point | null | undefined;
   } = {},
 ): CircleMobject {
-  const { radius, buff: buffValue = SMALL_BUFF, point, ...style } = opts;
+  const { radius, buff: buffValue, point, ...style } = opts;
   const buff = buffValue ?? SMALL_BUFF;
   const text = typeof label === "string" ? MathTex(label, { color: BLACK }) : label;
   const r = radius ?? buff + Math.hypot(text.width, text.height) / 2;
@@ -636,13 +629,13 @@ export function LabeledDot(
   return d.add(text);
 }
 export function Ellipse(
-  opts: ShapeStyleOptions & { width?: number | null | undefined; height?: number | null | undefined } = {},
+  opts: ShapeStyle & { width?: number | null | undefined; height?: number | null | undefined } = {},
 ): CircleMobject {
   const { width, height, ...style } = opts;
   return styled(new CircleMobject(engine().ellipse(width, height)), { color: RED, ...style });
 }
 /** The options of AnnularSector (Manim's keyword arguments). */
-export type AnnularSectorOptions = ShapeStyleOptions & {
+export type AnnularSectorOptions = ShapeStyle & {
   innerRadius?: number | null | undefined;
   outerRadius?: number | null | undefined;
   angle?: number | null | undefined;
@@ -660,13 +653,13 @@ export function AnnularSector(opts: AnnularSectorOptions = {}): ArcMobject {
 export function Sector(
   opts: Omit<AnnularSectorOptions, "innerRadius" | "outerRadius"> & { radius?: number | null | undefined } = {},
 ): ArcMobject {
-  const { radius: radiusValue = 1, ...rest } = opts;
+  const { radius: radiusValue, ...rest } = opts;
   const radius = radiusValue ?? 1;
   return AnnularSector({ ...rest, innerRadius: 0, outerRadius: radius });
 }
 /** A filled ring (Manim `Annulus`): the outer circle and the inner circle backwards. */
 export function Annulus(
-  opts: ShapeStyleOptions & {
+  opts: ShapeStyle & {
     innerRadius?: number | null | undefined;
     outerRadius?: number | null | undefined;
     arcCenter?: Point | null | undefined;
@@ -696,7 +689,7 @@ export class ArcPolygonMobject extends Mobject {
 }
 
 /** The options of ArcPolygon (Manim's keyword arguments). */
-export type ArcPolygonOptions = ShapeStyleOptions & {
+export type ArcPolygonOptions = ShapeStyle & {
   angle?: number | null | undefined;
   radius?: number | null | undefined;
   /** The options of every arc, or of each arc. */
@@ -706,8 +699,8 @@ export type ArcPolygonOptions = ShapeStyleOptions & {
 /** A closed path of arcs between the vertices (Manim `ArcPolygon`): `ArcPolygon(...vertices, opts)`. */
 export function ArcPolygon(...args: (Points | ArcPolygonOptions)[]): ArcPolygonMobject {
   const [items, o = {}] = split<Points, ArcPolygonOptions>(args);
-  const { angle: angleNullish = PI / 4, radius, arcConfig, ...style } = o ?? {};
-  const angle = angleNullish ?? PI / 4;
+  const { angle: angleValue, radius, arcConfig, ...style } = o ?? {};
+  const angle = angleValue ?? PI / 4;
   const vs = flatPoints(items);
   const n = vs.length;
   const configs = isList(arcConfig) ? arcConfig : undefined;
@@ -725,8 +718,8 @@ export function ArcPolygon(...args: (Points | ArcPolygonOptions)[]): ArcPolygonM
 }
 
 /** A closed path of the arcs, with straight lines between them (Manim `ArcPolygonFromArcs`). */
-export function ArcPolygonFromArcs(...args: (Mobject | ShapeStyleOptions)[]): ArcPolygonMobject {
-  const [arcs, style] = split<Mobject, ShapeStyleOptions>(args);
+export function ArcPolygonFromArcs(...args: (Mobject | ShapeStyle)[]): ArcPolygonMobject {
+  const [arcs, style] = split<Mobject, ShapeStyle>(args);
   if (!arcs.every((a) => a instanceof ArcMobject)) {
     wrong("ArcPolygonFromArcs", "all the arguments must be arcs (m.Arc or m.ArcBetweenPoints)");
   }
@@ -743,9 +736,8 @@ export function TangentialArc(
   radius: number,
   opts: ArcBetweenPointsOptions & { corner?: readonly [number, number] | null | undefined } = {},
 ): ArcMobject {
-  const { corner: cornerValue = [1, 1], ...rest } = opts;
-  const corner = cornerValue ?? [1, 1];
-  const cornerPoint: Point = [corner[0], corner[1]];
+  const { corner, ...rest } = opts;
+  const cornerPoint: Point | null | undefined = corner == null ? undefined : [corner[0], corner[1]];
   const numComponents = Math.max(2, Math.round(opts.numComponents ?? 9));
   const shape = engine().tangentialArc(raw(line1), raw(line2), radius, cornerPoint, numComponents);
   const arc = tipable(new ArcMobject(shape.mobject), rest);
@@ -858,7 +850,7 @@ export function TangentLine(
   alpha: number,
   opts: LineOptions & { length?: number | null | undefined; dAlpha?: number | null | undefined } = {},
 ): LineMobject {
-  const { length: lengthValue = 1, dAlpha: dAlphaValue = 1e-6, ...rest } = opts;
+  const { length: lengthValue, dAlpha: dAlphaValue, ...rest } = opts;
   const length = lengthValue ?? 1;
   const dAlpha = dAlphaValue ?? 1e-6;
   const line = Line(
@@ -871,9 +863,9 @@ export function TangentLine(
 
 /** Two short lines at a right angle (Manim `Elbow`), turned by `angle` about the origin. */
 export function Elbow(
-  opts: ShapeStyleOptions & { width?: number | null | undefined; angle?: number | null | undefined } = {},
+  opts: ShapeStyle & { width?: number | null | undefined; angle?: number | null | undefined } = {},
 ): Mobject {
-  const { width: widthNullish = 0.2, angle: angleNullish = 0, ...style } = opts;
+  const { width: widthNullish, angle: angleNullish, ...style } = opts;
   const width = widthNullish ?? 0.2;
   const angle = angleNullish ?? 0;
   const m = styled(wrap(pathNode(corners([UP, add(UP, RIGHT), RIGHT]))), style);
@@ -920,7 +912,7 @@ export class ArrowMobject extends LineMobject {
       aboutEdge?: Point | null | undefined;
     } = {},
   ): this {
-    const { scaleTips: scaleTipsValue = false, ...about } = opts;
+    const { scaleTips: scaleTipsValue, ...about } = opts;
     const scaleTips = scaleTipsValue ?? false;
     if (this.getLength() === 0) return this;
     if (scaleTips) {
@@ -1045,7 +1037,7 @@ export class VectorMobject extends ArrowMobject {
       color?: Color | null | undefined;
     } = {},
   ): MatrixMobject {
-    const { integerLabels: integerLabelsValue = true, nDim: nDimValue = 2, color } = opts;
+    const { integerLabels: integerLabelsValue, nDim: nDimValue, color } = opts;
     const integerLabels = integerLabelsValue ?? true;
     const nDim = nDimValue ?? 2;
     const end = this.getEnd();
@@ -1093,7 +1085,7 @@ export class AngleMobject extends Mobject {
 }
 
 /** The options of Angle (Manim's keyword arguments). */
-export type AngleShapeOptions = ShapeStyleOptions & {
+export type AngleShapeOptions = ShapeStyle & {
   radius?: number | null | undefined;
   /** The side of each line from the intersection: 1 toward its end, -1 toward its start. */
   quadrant?: readonly [number, number] | null | undefined;
@@ -1107,41 +1099,18 @@ export type AngleShapeOptions = ShapeStyleOptions & {
 
 /** An arc (or with `elbow`, a right-angle mark) between two lines (Manim `Angle`). */
 export function Angle(line1: Mobject, line2: Mobject, opts: AngleShapeOptions = {}): AngleMobject {
-  const {
-    radius,
-    quadrant: quadrantValue = [1, 1],
-    otherAngle: otherAngleValue = false,
-    dot: withDotValue = false,
-    dotRadius,
-    dotDistance: dotDistanceValue = 0.55,
-    dotColor: dotColorValue = ink(),
-    elbow: elbowValue = false,
-    ...style
-  } = opts;
-  const quadrant = quadrantValue ?? [1, 1];
-  const otherAngle = otherAngleValue ?? false;
-  const withDot = withDotValue ?? false;
-  const dotDistance = dotDistanceValue ?? 0.55;
-  const dotColor = dotColorValue ?? ink();
-  const elbow = elbowValue ?? false;
-  const quadrantPoint: Point = [quadrant[0], quadrant[1]];
+  const { radius, quadrant, otherAngle, dot: withDot, dotRadius, dotDistance, dotColor, elbow, ...style } = opts;
+  const quadrantPoint: Point | null | undefined = quadrant == null ? undefined : [quadrant[0], quadrant[1]];
   const shape = engine().angle(raw(line1), raw(line2), {
-    ...(radius == null ? {} : { radius }),
+    radius,
     quadrant: quadrantPoint,
     otherAngle,
     dot: withDot,
-    ...(dotRadius == null ? {} : { dotRadius }),
+    dotRadius,
     dotDistance,
     dotColor,
     elbow,
-    style: {
-      ...(style.color == null ? {} : { color: style.color }),
-      ...(style.fillColor == null ? {} : { fillColor: style.fillColor }),
-      ...(style.fillOpacity == null ? {} : { fillOpacity: style.fillOpacity }),
-      ...(style.strokeColor == null ? {} : { strokeColor: style.strokeColor }),
-      ...(style.strokeWidth == null ? {} : { strokeWidth: style.strokeWidth }),
-      ...(style.strokeOpacity == null ? {} : { strokeOpacity: style.strokeOpacity }),
-    },
+    style,
   });
   const m = new AngleMobject(shape.mobject);
   m.lines = [line1, line2];
@@ -1197,53 +1166,41 @@ export class PolygramMobject extends Mobject {
       componentsPerRoundedCorner?: number | null | undefined;
     } = {},
   ): this {
-    const {
-      radius: radiusValue = 0.5,
-      evenlyDistributeAnchors: evenlyDistributeAnchorsValue = false,
-      componentsPerRoundedCorner: componentsPerRoundedCornerValue = 2,
-    } = opts;
-    const radius = radiusValue ?? 0.5;
-    const evenlyDistributeAnchors = evenlyDistributeAnchorsValue ?? false;
-    const componentsPerRoundedCorner = componentsPerRoundedCornerValue ?? 2;
+    const { radius, evenlyDistributeAnchors, componentsPerRoundedCorner } = opts;
     if (radius === 0) return this;
-    const radii = typeof radius === "number" ? [radius] : [...radius];
-    engine().roundCorners(
-      raw(this),
-      Float64Array.from(radii),
-      evenlyDistributeAnchors,
-      Math.max(2, Math.round(componentsPerRoundedCorner)),
-    );
+    const radii = radius == null ? undefined : Float64Array.from(typeof radius === "number" ? [radius] : [...radius]);
+    const components =
+      componentsPerRoundedCorner == null ? undefined : Math.max(2, Math.round(componentsPerRoundedCorner));
+    engine().roundCorners(raw(this), radii, evenlyDistributeAnchors, components);
     return this;
   }
 }
 
 /** Closed polygons, one for each list of vertices (Manim `Polygram`): `Polygram(group1, group2, opts)`. */
-export function Polygram(...args: (readonly Point[] | ShapeStyleOptions)[]): PolygramMobject {
-  const [groups, style] = split<readonly Point[], ShapeStyleOptions>(args);
+export function Polygram(...args: (readonly Point[] | ShapeStyle)[]): PolygramMobject {
+  const [groups, style] = split<readonly Point[], ShapeStyle>(args);
   return styled(new PolygramMobject(engine().polygram(groups.map((g) => [...g]))), { color: BLUE, ...style });
 }
 /** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
-export function Polygon(...args: (Points | ShapeStyleOptions)[]): PolygramMobject {
-  const [vertices, style] = split<Points, ShapeStyleOptions>(args);
+export function Polygon(...args: (Points | ShapeStyle)[]): PolygramMobject {
+  const [vertices, style] = split<Points, ShapeStyle>(args);
   return styled(new PolygramMobject(engine().polygon(flatPoints(vertices))), { color: BLUE, ...style });
 }
 /** The options of RegularPolygram (Manim's keyword arguments). */
-export type RegularPolygramOptions = ShapeStyleOptions & {
+export type RegularPolygramOptions = ShapeStyle & {
   density?: number | null | undefined;
   radius?: number | null | undefined;
   startAngle?: number | null | undefined;
 };
 /** A regular star polygon {numVertices/density} (Manim `RegularPolygram`). */
 export function RegularPolygram(numVertices: number, opts: RegularPolygramOptions = {}): PolygramMobject {
-  const { density: densityValue = 2, radius: radiusValue = 1, startAngle, ...style } = opts;
-  const density = densityValue ?? 2;
-  const radius = radiusValue ?? 1;
+  const { density, radius, startAngle, ...style } = opts;
   const groups = engine().regularGroups(numVertices, density, radius, startAngle);
   return Polygram(...groups, style);
 }
 export function RegularPolygon(
   n = 6,
-  opts: ShapeStyleOptions & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
+  opts: ShapeStyle & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
 ): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
   return styled(new PolygramMobject(engine().regularPolygon(n, radius, startAngle)), {
@@ -1252,7 +1209,7 @@ export function RegularPolygon(
   });
 }
 export function Triangle(
-  opts: ShapeStyleOptions & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
+  opts: ShapeStyle & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
 ): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
   return styled(new PolygramMobject(engine().triangle(radius, startAngle)), {
@@ -1261,7 +1218,7 @@ export function Triangle(
   });
 }
 /** The options of Star (Manim's keyword arguments). */
-export type StarOptions = ShapeStyleOptions & {
+export type StarOptions = ShapeStyle & {
   outerRadius?: number | null | undefined;
   innerRadius?: number | null | undefined;
   density?: number | null | undefined;
@@ -1276,7 +1233,7 @@ export function Star(n = 5, opts: StarOptions = {}): PolygramMobject {
 }
 
 /** The options of Rectangle (Manim's keyword arguments). */
-export type RectangleOptions = ShapeStyleOptions & {
+export type RectangleOptions = ShapeStyle & {
   width?: number | null | undefined;
   height?: number | null | undefined;
   /** Vertical grid lines this far apart. */
@@ -1344,8 +1301,8 @@ function reversedPath(controlPoints: readonly Point[]): Point[] {
 }
 
 /** `mainShape` with holes in the shapes of `mobjects` (Manim `Cutout`). */
-export function Cutout(mainShape: Mobject, ...args: (Mobject | ShapeStyleOptions)[]): Mobject {
-  const [holes, style] = split<Mobject, ShapeStyleOptions>(args);
+export function Cutout(mainShape: Mobject, ...args: (Mobject | ShapeStyle)[]): Mobject {
+  const [holes, style] = split<Mobject, ShapeStyle>(args);
   const main = mainShape.getPoints();
   const ccw = signedArea(main) > 0;
   const ps = [...main];
@@ -1358,10 +1315,10 @@ export function Cutout(mainShape: Mobject, ...args: (Mobject | ShapeStyleOptions
 
 /** The convex hull of the points, counter-clockwise (Manim `ConvexHull`). */
 export function ConvexHull(
-  ...args: (Points | (ShapeStyleOptions & { tolerance?: number | null | undefined }))[]
+  ...args: (Points | (ShapeStyle & { tolerance?: number | null | undefined }))[]
 ): PolygramMobject {
-  const [items, o = {}] = split<Points, ShapeStyleOptions & { tolerance?: number | null | undefined }>(args);
-  const { tolerance: toleranceValue = 1e-5, ...style } = o ?? {};
+  const [items, o = {}] = split<Points, ShapeStyle & { tolerance?: number | null | undefined }>(args);
+  const { tolerance: toleranceValue, ...style } = o ?? {};
   const tolerance = toleranceValue ?? 1e-5;
   const ps = flatPoints(items).toSorted((a, b) => a[0] - b[0] || a[1] - b[1]);
   const half = (list: readonly Point[]): Point[] => {
@@ -1391,14 +1348,11 @@ function buffPoint(buff: Buff): Point {
 
 /** A box around one or more mobjects (Manim `SurroundingRectangle`): `SurroundingRectangle(a, b, opts)`. */
 export function SurroundingRectangle(
-  ...args: (
-    | Mobject
-    | (ShapeStyleOptions & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined })
-  )[]
+  ...args: (Mobject | (ShapeStyle & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined }))[]
 ): PolygramMobject {
   const [ms, o = {}] = split<
     Mobject,
-    ShapeStyleOptions & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined }
+    ShapeStyle & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined }
   >(args);
   const { color, buff, cornerRadius, ...style } = o ?? {};
   const first = ms[0] ?? wrong("SurroundingRectangle", "give at least one Mobject");
@@ -1430,14 +1384,11 @@ export class BackgroundRectangleMobject extends PolygramMobject {
 }
 /** A filled box behind one or more mobjects (Manim `BackgroundRectangle`), black by default. */
 export function BackgroundRectangle(
-  ...args: (
-    | Mobject
-    | (ShapeStyleOptions & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined })
-  )[]
+  ...args: (Mobject | (ShapeStyle & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined }))[]
 ): BackgroundRectangleMobject {
   const [ms, o = {}] = split<
     Mobject,
-    ShapeStyleOptions & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined }
+    ShapeStyle & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined }
   >(args);
   const { color, fillOpacity, buff, cornerRadius, ...style } = o ?? {};
   const first = ms[0] ?? wrong("BackgroundRectangle", "give at least one Mobject");
@@ -1451,12 +1402,12 @@ export function BackgroundRectangle(
 /** Two crossed lines over `mobject` (Manim `Cross`). */
 export function Cross(
   mobject?: Mobject | null | undefined,
-  opts: ShapeStyleOptions & { scaleFactor?: number | null | undefined } = {},
+  opts: ShapeStyle & { scaleFactor?: number | null | undefined } = {},
 ): Mobject {
   const {
-    strokeColor: strokeColorValue = RED,
-    strokeWidth: strokeWidthValue = 6,
-    scaleFactor: scaleFactorValue = 1,
+    strokeColor: strokeColorValue,
+    strokeWidth: strokeWidthValue,
+    scaleFactor: scaleFactorValue,
     ...style
   } = opts;
   const strokeColor = strokeColorValue ?? RED;
@@ -1470,7 +1421,7 @@ export function Cross(
 
 /** A line under `mobject`, as wide as it (Manim `Underline`). */
 export function Underline(mobject: Mobject, opts: LineOptions = {}): LineMobject {
-  const { buff: buffValue = SMALL_BUFF, ...rest } = opts;
+  const { buff: buffValue, ...rest } = opts;
   const buff = buffValue ?? SMALL_BUFF;
   const line = Line(LEFT, RIGHT, { buff, ...rest });
   line.scaleToFitWidth(mobject.width);
@@ -1482,30 +1433,30 @@ export function Underline(mobject: Mobject, opts: LineOptions = {}): LineMobject
 /** The options of a label's text, box and frame (Manim `label_config`, `box_config`, `frame_config`). */
 export interface LabelOptions {
   labelConfig?: { color?: Color | null | undefined; fontSize?: number | null | undefined } | null | undefined;
-  boxConfig?: (ShapeStyleOptions & { buff?: number | null | undefined }) | null | undefined;
-  frameConfig?: (ShapeStyleOptions & { buff?: number | null | undefined }) | null | undefined;
+  boxConfig?: (ShapeStyle & { buff?: number | null | undefined }) | null | undefined;
+  frameConfig?: (ShapeStyle & { buff?: number | null | undefined }) | null | undefined;
 }
 
 /** A label on a box with a frame (Manim `Label`): a string becomes a `MathTex`. Its
  * submobjects are the box, the label and the frame. */
 export function Label(label: string | Mobject, opts: LabelOptions = {}): Mobject {
-  const { color: colorValue = ink(), fontSize: fontSizeValue = 48 } = opts.labelConfig ?? {};
+  const { color: colorValue, fontSize: fontSizeValue } = opts.labelConfig ?? {};
   const color = colorValue ?? ink();
   const fontSize = fontSizeValue ?? 48;
   const text = typeof label === "string" ? MathTex(label, { color, fontSize }) : label;
   const {
-    buff: boxBuffValue = 0.05,
-    fillOpacity: fillOpacityValue = 1,
-    strokeWidth: strokeWidthValue = 0.5,
+    buff: boxBuffValue,
+    fillOpacity: fillOpacityValue,
+    strokeWidth: strokeWidthValue,
     ...box
   } = opts.boxConfig ?? {};
   const boxBuff = boxBuffValue ?? 0.05;
   const fillOpacity = fillOpacityValue ?? 1;
   const strokeWidth = strokeWidthValue ?? 0.5;
   const {
-    buff: frameBuffValue = 0.05,
-    color: frameColorValue = ink(),
-    strokeWidth: frameWidthValue = 0.5,
+    buff: frameBuffValue,
+    color: frameColorValue,
+    strokeWidth: frameWidthValue,
     ...frame
   } = opts.frameConfig ?? {};
   const frameBuff = frameBuffValue ?? 0.05;
@@ -1542,12 +1493,12 @@ function putLabel<T extends Mobject>(line: T, label: string | Mobject, position:
 /** A line with a label (Manim `LabeledLine`): `LabeledLine("x", { start, end, labelPosition })`. */
 export function LabeledLine(label: string | Mobject, opts: LabeledLineOptions = {}): LineMobject {
   const {
-    labelPosition: labelPositionValue = 0.5,
+    labelPosition: labelPositionValue,
     labelConfig: _l,
     boxConfig: _b,
     frameConfig: _f,
-    start: startValue = LEFT,
-    end: endValue = RIGHT,
+    start: startValue,
+    end: endValue,
     ...rest
   } = opts;
   const labelPosition = labelPositionValue ?? 0.5;
@@ -1558,12 +1509,12 @@ export function LabeledLine(label: string | Mobject, opts: LabeledLineOptions = 
 /** An arrow with a label (Manim `LabeledArrow`). */
 export function LabeledArrow(label: string | Mobject, opts: LabeledLineOptions = {}): ArrowMobject {
   const {
-    labelPosition: labelPositionValue = 0.5,
+    labelPosition: labelPositionValue,
     labelConfig: _l,
     boxConfig: _b,
     frameConfig: _f,
-    start: startValue = LEFT,
-    end: endValue = RIGHT,
+    start: startValue,
+    end: endValue,
     ...rest
   } = opts;
   const labelPosition = labelPositionValue ?? 0.5;
@@ -1577,12 +1528,12 @@ export function LabeledArrow(label: string | Mobject, opts: LabeledLineOptions =
 export function LabeledPolygram(
   ...args: (
     | readonly Point[]
-    | (ShapeStyleOptions & LabelOptions & { label: string | Mobject; precision?: number | null | undefined })
+    | (ShapeStyle & LabelOptions & { label: string | Mobject; precision?: number | null | undefined })
   )[]
 ): PolygramMobject {
   const [groups, o] = split<
     readonly Point[],
-    ShapeStyleOptions & LabelOptions & { label: string | Mobject; precision?: number | null | undefined }
+    ShapeStyle & LabelOptions & { label: string | Mobject; precision?: number | null | undefined }
   >(args);
   if (o == null) return wrong("LabeledPolygram", "the options need a label", "LabeledPolygram(vertices, { label })");
   const { label, precision, labelConfig: _l, boxConfig: _b, frameConfig: _f, ...style } = o;
@@ -1605,7 +1556,7 @@ export function LabeledPolygram(
 function fold(
   label: "Union" | "Intersection" | "Difference" | "Exclusion",
   ms: readonly Mobject[],
-  style: ShapeStyleOptions,
+  style: ShapeStyle,
 ): Mobject {
   if (ms.length < 2) wrong(label, `${label} needs at least 2 Mobjects`);
   const shapes = ms.map((m) =>
@@ -1621,21 +1572,21 @@ function fold(
   return styled(wrap(pathNode(engine().pathBoolean(op, shapes))), style);
 }
 /** The area inside any of the mobjects (Manim `Union`): `Union(a, b, opts)`. */
-export function Union(...args: (Mobject | ShapeStyleOptions)[]): Mobject {
-  const [ms, style] = split<Mobject, ShapeStyleOptions>(args);
+export function Union(...args: (Mobject | ShapeStyle)[]): Mobject {
+  const [ms, style] = split<Mobject, ShapeStyle>(args);
   return fold("Union", ms, style ?? {});
 }
 /** The area inside all the mobjects (Manim `Intersection`). */
-export function Intersection(...args: (Mobject | ShapeStyleOptions)[]): Mobject {
-  const [ms, style] = split<Mobject, ShapeStyleOptions>(args);
+export function Intersection(...args: (Mobject | ShapeStyle)[]): Mobject {
+  const [ms, style] = split<Mobject, ShapeStyle>(args);
   return fold("Intersection", ms, style ?? {});
 }
 /** The area of `subject` outside `clip` (Manim `Difference`). */
-export function Difference(subject: Mobject, clip: Mobject, opts: ShapeStyleOptions = {}): Mobject {
+export function Difference(subject: Mobject, clip: Mobject, opts: ShapeStyle = {}): Mobject {
   return fold("Difference", [subject, clip], opts);
 }
 /** The area inside one of the two, not both (Manim `Exclusion`). */
-export function Exclusion(subject: Mobject, clip: Mobject, opts: ShapeStyleOptions = {}): Mobject {
+export function Exclusion(subject: Mobject, clip: Mobject, opts: ShapeStyle = {}): Mobject {
   return fold("Exclusion", [subject, clip], opts);
 }
 
@@ -1667,7 +1618,7 @@ export class ParametricFunctionMobject extends Mobject {
 }
 
 /** The options of ParametricFunction (Manim's keyword arguments). */
-export type ParametricFunctionOptions = ShapeStyleOptions & {
+export type ParametricFunctionOptions = ShapeStyle & {
   tRange?: TRange | null | undefined;
   scaling?: Scaling | null | undefined;
   dt?: number | null | undefined;
@@ -1687,7 +1638,7 @@ function samplePaths(
   },
 ): Point[] {
   const [min, max, step = 0.01] = range;
-  const { scaling, dt: dtValue = 1e-8, discontinuities, useSmoothing: useSmoothingValue = true } = o;
+  const { scaling, dt: dtValue, discontinuities, useSmoothing: useSmoothingValue } = o;
   const dt = dtValue ?? 1e-8;
   const useSmoothing = useSmoothingValue ?? true;
   const scale = (v: number): number => (scaling == null ? v : scaling.function(v));
@@ -1709,7 +1660,7 @@ export function ParametricFunction(
   fn: (t: number) => Point,
   opts: ParametricFunctionOptions = {},
 ): ParametricFunctionMobject {
-  const { tRange: tRangeValue = [0, 1], scaling, dt, discontinuities, useSmoothing, ...style } = opts;
+  const { tRange: tRangeValue, scaling, dt, discontinuities, useSmoothing, ...style } = opts;
   const tRange = tRangeValue ?? [0, 1];
   const m = new ParametricFunctionMobject(
     pathNode(
@@ -1747,15 +1698,7 @@ export function FunctionGraph(
   fn: (x: number) => number,
   opts: Omit<ParametricFunctionOptions, "tRange"> & { xRange?: TRange | null | undefined } = {},
 ): FunctionGraphMobject {
-  const {
-    xRange: xRangeValue = [-FRAME_WIDTH / 2, FRAME_WIDTH / 2],
-    color: colorValue = PURE_YELLOW,
-    scaling,
-    dt,
-    discontinuities,
-    useSmoothing,
-    ...style
-  } = opts;
+  const { xRange: xRangeValue, color: colorValue, scaling, dt, discontinuities, useSmoothing, ...style } = opts;
   const xRange = xRangeValue ?? [-FRAME_WIDTH / 2, FRAME_WIDTH / 2];
   const color = colorValue ?? PURE_YELLOW;
   const f = (x: number): Point => [x, fn(x)];
@@ -1781,7 +1724,7 @@ const IMPLICIT_Y_RANGE: readonly [number, number] = [-FRAME_HEIGHT / 2, FRAME_HE
  * the values of `func` (and of its cell centres) and returns the control points. */
 export function ImplicitFunction(
   func: (x: number, y: number) => number,
-  opts: ShapeStyleOptions & {
+  opts: ShapeStyle & {
     xRange?: readonly [number, number] | null | undefined;
     yRange?: readonly [number, number] | null | undefined;
     minDepth?: number | null | undefined;
@@ -1790,11 +1733,11 @@ export function ImplicitFunction(
   } = {},
 ): Mobject {
   const {
-    xRange: xRangeValue = IMPLICIT_X_RANGE,
-    yRange: yRangeValue = IMPLICIT_Y_RANGE,
-    minDepth: minDepthValue = 5,
-    maxQuads: maxQuadsValue = 1500,
-    useSmoothing: useSmoothingValue = true,
+    xRange: xRangeValue,
+    yRange: yRangeValue,
+    minDepth: minDepthValue,
+    maxQuads: maxQuadsValue,
+    useSmoothing: useSmoothingValue,
     ...style
   } = opts;
   const xRange = xRangeValue ?? IMPLICIT_X_RANGE;

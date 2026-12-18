@@ -723,7 +723,7 @@ export class Mobject {
       key?: number | null | undefined;
     } = {},
   ): number {
-    const { points: given, dim: dimValue = 0, key: keyValue = 0 } = opts;
+    const { points: given, dim: dimValue, key: keyValue } = opts;
     const dim = dimValue ?? 0;
     const key = keyValue ?? 0;
     if (given == null) {
@@ -1007,7 +1007,7 @@ export class Mobject {
   /** Scales (or with `stretch`, stretches) so that the size along `dim` is `length` (Manim
    * `rescale_to_fit`). A mobject with no size there does not change. */
   rescaleToFit(length: number, dim: number, opts: AboutOptions & { stretch?: boolean | null | undefined } = {}): this {
-    const { stretch: stretchValue = false, ...about } = opts;
+    const { stretch: stretchValue, ...about } = opts;
     const stretch = stretchValue ?? false;
     const old = this.lengthOverDim(dim);
     if (old === 0) return this;
@@ -1059,7 +1059,7 @@ export class Mobject {
     pointOrMobject: Point | Mobject,
     opts: { alignedEdge?: Point | null | undefined; coorMask?: Point | null | undefined } = {},
   ): this {
-    const { alignedEdge: alignedEdgeValue = ORIGIN, coorMask: coorMaskValue = [1, 1] } = opts;
+    const { alignedEdge: alignedEdgeValue, coorMask: coorMaskValue } = opts;
     const alignedEdge = alignedEdgeValue ?? ORIGIN;
     const coorMask = coorMaskValue ?? [1, 1];
     const target = pointOrMobject instanceof Mobject ? pointOrMobject.getCriticalPoint(alignedEdge) : pointOrMobject;
@@ -1082,11 +1082,11 @@ export class Mobject {
     } = {},
   ): this {
     const {
-      buff: buffValue = MED_SMALL_BUFF,
-      alignedEdge: alignedEdgeValue = ORIGIN,
+      buff: buffValue,
+      alignedEdge: alignedEdgeValue,
       submobjectToAlign,
       indexOfSubmobjectToAlign,
-      coorMask: coorMaskValue = [1, 1],
+      coorMask: coorMaskValue,
     } = opts;
     const buff = buffValue ?? MED_SMALL_BUFF;
     const alignedEdge = alignedEdgeValue ?? ORIGIN;
@@ -1147,7 +1147,7 @@ export class Mobject {
       buff?: number | null | undefined;
     } = {},
   ): this {
-    const { dimToMatch: dimToMatchValue = 0, stretch: stretchValue = false, buff: buffValue = MED_SMALL_BUFF } = opts;
+    const { dimToMatch: dimToMatchValue, stretch: stretchValue, buff: buffValue } = opts;
     const dimToMatch = dimToMatchValue ?? 0;
     const stretch = stretchValue ?? false;
     const buff = buffValue ?? MED_SMALL_BUFF;
@@ -1205,14 +1205,7 @@ export class Mobject {
       alignedEdge?: Point | null | undefined;
     } = {},
   ): this {
-    const {
-      buff: buffValue = MED_SMALL_BUFF,
-      center: centerValue = true,
-      alignedEdge: alignedEdgeValue = ORIGIN,
-    } = opts;
-    const buff = buffValue ?? MED_SMALL_BUFF;
-    const center = centerValue ?? true;
-    const alignedEdge = alignedEdgeValue ?? ORIGIN;
+    const { buff, center, alignedEdge } = opts;
     raw(this).arrange(direction, buff, center, alignedEdge);
     return this;
   }
@@ -1287,7 +1280,7 @@ export class Mobject {
   ): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" && color != null ? color : opts;
-    raw(this).setFill(c, o.opacity, o.family ?? true);
+    raw(this).setFill(c, o.opacity, o.family);
     return this;
   }
   /** `setStroke(color, { width, opacity })`; `setStroke({ width })` keeps the colour. */
@@ -1305,7 +1298,7 @@ export class Mobject {
   ): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" && color != null ? color : opts;
-    raw(this).setStroke(c, o.width, o.opacity, o.family ?? true);
+    raw(this).setStroke(c, o.width, o.opacity, o.family);
     return this;
   }
   /** Sets the fill and stroke colour of the family, or of this node only with `family: false`.
@@ -1543,10 +1536,10 @@ export class Mobject {
     } = {},
   ): this {
     const {
-      matchHeight: matchHeightValue = false,
-      matchWidth: matchWidthValue = false,
-      matchCenter: matchCenterValue = false,
-      stretch: stretchValue = false,
+      matchHeight: matchHeightValue,
+      matchWidth: matchWidthValue,
+      matchCenter: matchCenterValue,
+      stretch: stretchValue,
     } = opts;
     const matchHeight = matchHeightValue ?? false;
     const matchWidth = matchWidthValue ?? false;
@@ -1881,11 +1874,11 @@ export class Mobject {
     return ps.slice(1).map((p, i) => norm(sub(p, ps[i] ?? p)));
   }
   /** The length of curve `n` (Manim `get_nth_curve_length`). */
-  getNthCurveLength(n: number, samplePoints = 10): number {
-    return this.getNthCurveLengthPieces(n, samplePoints).reduce((a, b) => a + b, 0);
+  getNthCurveLength(n: number, samplePoints?: number | null | undefined): number {
+    return this.getNthCurveLengthPieces(n, samplePoints ?? 10).reduce((a, b) => a + b, 0);
   }
   /** `[function, length]` of curve `n` (Manim `get_nth_curve_function_with_length`). */
-  getNthCurveFunctionWithLength(n: number, samplePoints = 10): [(t: number) => Point, number] {
+  getNthCurveFunctionWithLength(n: number, samplePoints?: number | null | undefined): [(t: number) => Point, number] {
     return [this.getNthCurveFunction(n), this.getNthCurveLength(n, samplePoints)];
   }
   /** The number of own curves (Manim `get_num_curves`). */
@@ -1901,7 +1894,7 @@ export class Mobject {
     opts: { samplePoints?: number | null | undefined } = {},
   ): [(t: number) => Point, number][] {
     return Array.from({ length: this.getNumCurves() }, (_v, i) =>
-      this.getNthCurveFunctionWithLength(i, opts.samplePoints == null ? undefined : opts.samplePoints),
+      this.getNthCurveFunctionWithLength(i, opts.samplePoints),
     );
   }
   /** `[startAnchors, firstHandles, secondHandles, endAnchors]` (Manim
@@ -1927,7 +1920,7 @@ export class Mobject {
   /** The length of the own path (Manim `get_arc_length`). */
   getArcLength(samplePointsPerCurve?: number | null | undefined): number {
     return Array.from({ length: this.getNumCurves() }, (_v, i) =>
-      this.getNthCurveLength(i, samplePointsPerCurve == null ? undefined : samplePointsPerCurve),
+      this.getNthCurveLength(i, samplePointsPerCurve),
     ).reduce((a, b) => a + b, 0);
   }
   /** Adds `n` curves to the own path: the curves are cut into pieces (Manim
@@ -1971,8 +1964,7 @@ export class Mobject {
   // VMobject: the style
   /** Sets the fill and the stroke, of the family or of this node only (Manim `set_style`). */
   setStyle(opts: StyleSettings & { family?: boolean | null | undefined } = {}): this {
-    const { fillColor, fillOpacity, strokeColor, strokeWidth, strokeOpacity, family: familyValue = true } = opts;
-    const family = familyValue ?? true;
+    const { fillColor, fillOpacity, strokeColor, strokeWidth, strokeOpacity, family } = opts;
     raw(this).setFill(fillColor, fillOpacity, family);
     raw(this).setStroke(strokeColor, strokeWidth, strokeOpacity, family);
     return this;
@@ -2727,7 +2719,7 @@ export function ValueTracker(value = 0): ValueTracker {
 
 /** The style options of every shape (Manim's VMobject keyword arguments). `color` sets the
  * fill and stroke colours; `fillColor` and `strokeColor` then replace one of them. */
-export interface ShapeStyleOptions {
+export interface ShapeStyle {
   color?: Color | null | undefined;
   fillColor?: Color | null | undefined;
   fillOpacity?: number | null | undefined;
@@ -2737,7 +2729,7 @@ export interface ShapeStyleOptions {
 }
 
 /** `m` with the style options applied, in Manim's order. */
-export function styled<T extends Mobject>(m: T, style: ShapeStyleOptions): T {
+export function styled<T extends Mobject>(m: T, style: ShapeStyle): T {
   if (style.color != null) raw(m).setColor(style.color, true);
   raw(m).setFill(style.fillColor, style.fillOpacity, true);
   raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity, true);
@@ -2745,7 +2737,7 @@ export function styled<T extends Mobject>(m: T, style: ShapeStyleOptions): T {
 }
 
 /** A new shape with the style options applied, in Manim's order. */
-function shape(make: () => RawMobject, style: ShapeStyleOptions): Mobject {
+function shape(make: () => RawMobject, style: ShapeStyle): Mobject {
   return styled(wrap(make()), style);
 }
 
@@ -3296,7 +3288,7 @@ export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
 export type Mobjects = Mobject | readonly Mobjects[];
 
 /** The options of `m.VMobject` (Manim's keyword arguments). */
-export interface VMobjectOptions extends ShapeStyleOptions {
+export interface VMobjectOptions extends ShapeStyle {
   jointType?: LineJointType | null | undefined;
   capStyle?: CapStyleType | null | undefined;
   closeNewPoints?: boolean | null | undefined;
@@ -3355,8 +3347,8 @@ export function flatPoints(items: readonly Points[]): Point[] {
 
 /** An open polyline through `points`: the shapes of `m` use it. A chapter writes
  * `m.VMobject().setPointsAsCorners(points)` (Manim). */
-export function polyline(...args: (Points | ShapeStyleOptions)[]): Mobject {
-  const [items, style] = split<Points, ShapeStyleOptions>(args);
+export function polyline(...args: (Points | ShapeStyle)[]): Mobject {
+  const [items, style] = split<Points, ShapeStyle>(args);
   return shape(() => engine().polyline(flatPoints(items)), style ?? {});
 }
 export function CubicBezier(
@@ -3364,7 +3356,7 @@ export function CubicBezier(
   startHandle: Point,
   endHandle: Point,
   endAnchor: Point,
-  opts: ShapeStyleOptions = {},
+  opts: ShapeStyle = {},
 ): Mobject {
   return shape(() => engine().cubicBezier(startAnchor, startHandle, endHandle, endAnchor), opts);
 }

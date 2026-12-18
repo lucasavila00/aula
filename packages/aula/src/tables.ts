@@ -5,18 +5,15 @@ import { engine } from "./run-engine.ts";
 import {
   type Animation,
   type DecimalNumberOptions,
-  type ShapeStyleOptions,
+  type ShapeStyle,
   type TexOptions,
   type TextOptions,
   BLACK,
-  DR,
   DecimalNumber,
   Integer,
   LEFT,
-  MED_SMALL_BUFF,
   MathTex,
   Mobject,
-  ORIGIN,
   RIGHT,
   Tex,
   VGroup,
@@ -71,7 +68,7 @@ export interface GridConfig {
 }
 
 /** The style options as the engine's record. */
-function styleOptionsRecord(style: ShapeStyleOptions) {
+function styleOptionsRecord(style: ShapeStyle) {
   return {
     ...(style.color == null ? {} : { color: style.color }),
     ...(style.fillColor == null ? {} : { fillColor: style.fillColor }),
@@ -98,7 +95,7 @@ export interface TableOptions {
   elementToMobject?: ElementToMobject | null | undefined;
   elementToMobjectConfig?: ElementConfig | null | undefined;
   arrangeInGridConfig?: GridConfig | null | undefined;
-  lineConfig?: ShapeStyleOptions | null | undefined;
+  lineConfig?: ShapeStyle | null | undefined;
 }
 
 /** What Table keeps besides its node. */
@@ -182,7 +179,7 @@ export class TableMobject extends Mobject {
   }
   /** The top-left entry, the column labels and the row labels. */
   getLabels(): Mobject {
-    const { topLeftEntry, colLabels: colLabelsValue = [], rowLabels: rowLabelsValue = [] } = this.#p;
+    const { topLeftEntry, colLabels: colLabelsValue, rowLabels: rowLabelsValue } = this.#p;
     const colLabels = colLabelsValue ?? [];
     const rowLabels = rowLabelsValue ?? [];
     return VGroup(topLeftEntry ?? [], colLabels, rowLabels);
@@ -194,7 +191,7 @@ export class TableMobject extends Mobject {
   }
   /** The rectangle of the cell at `pos` (`[row, column]`, from 1), with half the buffs around the
    * entries, as a Polygon with the style options. */
-  getCell(pos: readonly [number, number] = [1, 1], opts: ShapeStyleOptions = {}): Mobject {
+  getCell(pos: readonly [number, number] = [1, 1], opts: ShapeStyle = {}): Mobject {
     const cells = this.#p.mobTable.flat().map(raw);
     const rowLengths = Uint32Array.from(this.#p.mobTable, (row) => row.length);
     const corners = engine().tableCell(cells, rowLengths, [pos[0], pos[1]], this.hBuff, this.vBuff);
@@ -231,11 +228,11 @@ export class TableMobject extends Mobject {
     } = {},
   ): Animation {
     const {
-      lagRatio: lagRatioValue = 1,
-      lineAnimation: lineAnimationValue = (m: Mobject) => Create(m),
-      labelAnimation: labelAnimationValue = (m: Mobject) => Write(m),
-      elementAnimation: elementAnimationValue = (m: Mobject) => Create(m),
-      entryAnimation: entryAnimationValue = (m: Mobject) => FadeIn(m),
+      lagRatio: lagRatioValue,
+      lineAnimation: lineAnimationValue,
+      labelAnimation: labelAnimationValue,
+      elementAnimation: elementAnimationValue,
+      entryAnimation: entryAnimationValue,
     } = opts;
     const lagRatio = lagRatioValue ?? 1;
     const lineAnimation = lineAnimationValue ?? ((m: Mobject) => Create(m));
@@ -263,7 +260,7 @@ export class TableMobject extends Mobject {
       scaleStroke?: boolean | null | undefined;
     } = {},
   ): this {
-    const { scaleStroke: scaleStrokeValue = false, ...rest } = opts;
+    const { scaleStroke: scaleStrokeValue, ...rest } = opts;
     const scaleStroke = scaleStrokeValue ?? false;
     this.hBuff *= scaleFactor;
     this.vBuff *= scaleFactor;
@@ -300,10 +297,6 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
     arrangeInGridConfig: arrangeInGridConfigValue,
     lineConfig: lineConfigValue,
   } = opts;
-  const vBuff = vBuffValue ?? 0.8;
-  const hBuff = hBuffValue ?? 1.3;
-  const includeOuterLines = includeOuterLinesValue ?? false;
-  const includeInnerLines = includeInnerLinesValue ?? true;
   const addBackgroundRectanglesToEntries = addBackgroundRectanglesToEntriesValue ?? false;
   const entriesBackgroundColor = entriesBackgroundColorValue ?? BLACK;
   const includeBackgroundRectangle = includeBackgroundRectangleValue ?? false;
@@ -321,28 +314,22 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
   if (rows != null) rows.forEach((label, k) => mobTable[k]?.unshift(label));
   if (cols != null) mobTable.unshift(rows == null ? [...cols] : [topLeftEntry ?? VGroup(), ...cols]);
   const mobRowLengths = Uint32Array.from(mobTable, (row) => row.length);
-  const [root, elementsHandle, withoutLabelsHandle, horizontalHandle, verticalHandle] = engine().table(
+  const [root, elementsHandle, withoutLabelsHandle, horizontalHandle, verticalHandle, hBuff, vBuff] = engine().table(
     mobTable.flat().map(raw),
     mobRowLengths,
     originalRowLengths,
     withoutLabels.map(raw),
-    hBuff,
-    vBuff,
+    hBuffValue,
+    vBuffValue,
     {
-      cellAlignment: arrangeInGridConfig.cellAlignment ?? ORIGIN,
+      cellAlignment: arrangeInGridConfig.cellAlignment,
       ...(arrangeInGridConfig.rowAlignments == null ? {} : { rowAlignments: arrangeInGridConfig.rowAlignments }),
       ...(arrangeInGridConfig.colAlignments == null ? {} : { colAlignments: arrangeInGridConfig.colAlignments }),
-      ...(arrangeInGridConfig.rowHeights == null
-        ? {}
-        : { rowHeights: arrangeInGridConfig.rowHeights.map((v) => (v == null ? undefined : v)) }),
-      ...(arrangeInGridConfig.colWidths == null
-        ? {}
-        : { colWidths: arrangeInGridConfig.colWidths.map((v) => (v == null ? undefined : v)) }),
-      hBuff,
-      vBuff,
+      ...(arrangeInGridConfig.rowHeights == null ? {} : { rowHeights: [...arrangeInGridConfig.rowHeights] }),
+      ...(arrangeInGridConfig.colWidths == null ? {} : { colWidths: [...arrangeInGridConfig.colWidths] }),
     },
-    includeOuterLines,
-    includeInnerLines,
+    includeOuterLinesValue,
+    includeInnerLinesValue,
     styleOptionsRecord(lineConfig),
   );
   const elements = wrap(elementsHandle);
@@ -474,27 +461,21 @@ export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOption
     stretchBrackets: stretchBracketsValue,
     bracketConfig: bracketConfigValue,
   } = opts;
-  const vBuff = vBuffValue ?? 0.8;
-  const hBuff = hBuffValue ?? 1.3;
-  const bracketHBuff = bracketHBuffValue ?? MED_SMALL_BUFF;
-  const bracketVBuff = bracketVBuffValue ?? MED_SMALL_BUFF;
   const addBackgroundRectanglesToEntries = addBackgroundRectanglesToEntriesValue ?? false;
   const includeBackgroundRectangle = includeBackgroundRectangleValue ?? false;
   const elementToMobject = elementToMobjectValue ?? entryText((s, c) => MathTex(s, c));
   const elementToMobjectConfig = elementToMobjectConfigValue ?? {};
-  const elementAlignmentCorner = elementAlignmentCornerValue ?? DR;
   const leftBracket = leftBracketValue ?? "[";
   const rightBracket = rightBracketValue ?? "]";
-  const stretchBrackets = stretchBracketsValue ?? true;
   const bracketConfig = bracketConfigValue ?? {};
   const mobMatrix = matrix.map((row) => row.map((item) => elementToMobject(item, elementToMobjectConfig)));
   const rowLengths = Uint32Array.from(mobMatrix, (row) => row.length);
   const [elementsHandle, height, n] = engine().matrixArrange(
     mobMatrix.flat().map(raw),
     rowLengths,
-    hBuff,
-    vBuff,
-    elementAlignmentCorner,
+    hBuffValue,
+    vBuffValue,
+    elementAlignmentCornerValue,
   );
   const elements = wrap(elementsHandle);
   const empty = `\\begin{array}{c}${"\\quad \\\\".repeat(n)}\\end{array}`;
@@ -507,9 +488,9 @@ export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOption
     raw(right),
     raw(brackets),
     height,
-    stretchBrackets,
-    bracketVBuff,
-    bracketHBuff,
+    stretchBracketsValue,
+    bracketVBuffValue,
+    bracketHBuffValue,
   );
   const m = new MatrixMobject(root, mobMatrix, elements, brackets);
   if (addBackgroundRectanglesToEntries) m.addBackgroundToEntries();
@@ -556,11 +537,7 @@ export function getDetText(
     initialScaleFactor?: number | null | undefined;
   } = {},
 ): Mobject {
-  const {
-    determinant,
-    backgroundRect: backgroundRectValue = false,
-    initialScaleFactor: initialScaleFactorValue = 2,
-  } = opts;
+  const { determinant, backgroundRect: backgroundRectValue, initialScaleFactor: initialScaleFactorValue } = opts;
   const backgroundRect = backgroundRectValue ?? false;
   const initialScaleFactor = initialScaleFactorValue ?? 2;
   const parens = MathTex("(", ")").scale(initialScaleFactor);

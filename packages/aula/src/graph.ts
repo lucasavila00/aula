@@ -2,19 +2,7 @@
 // The engine computes the layouts (no networkx): "spring" and "kamada_kawai" start from a
 // circle, so they are the same on every run.
 import { engine } from "./run-engine.ts";
-import {
-  type ShapeStyleOptions,
-  BLACK,
-  MathTex,
-  Mobject,
-  ORIGIN,
-  VGroup,
-  add,
-  mul,
-  norm,
-  sub,
-  wrong,
-} from "./engine.ts";
+import { type ShapeStyle, BLACK, MathTex, Mobject, ORIGIN, VGroup, add, mul, norm, sub, wrong } from "./engine.ts";
 import type { Color, GraphLayout, Point, Mobject as RawMobject } from "aula-engine";
 import { Dot, Line } from "./geometry.ts";
 
@@ -24,12 +12,12 @@ export type Vertex = string | number;
 export type Edge = readonly [Vertex, Vertex];
 
 /** The style of a vertex: the options of `vertexType` (by default those of `m.Dot`). */
-export type VertexConfig = ShapeStyleOptions & {
+export type VertexConfig = ShapeStyle & {
   radius?: number | null | undefined;
   label?: Mobject | null | undefined;
 };
 /** The style of an edge, with `tipConfig` for DiGraph (the options of `addTip`). */
-export type EdgeConfig = ShapeStyleOptions & {
+export type EdgeConfig = ShapeStyle & {
   buff?: number | null | undefined;
   pathArc?: number | null | undefined;
   tipConfig?: { tipLength?: number | null | undefined; tipWidth?: number | null | undefined } | null | undefined;
@@ -143,17 +131,10 @@ const LAYOUTS: Readonly<Record<string, GraphLayout>> = {
 /** The position of each vertex in `layout` (Manim `_determine_graph_layout`). The engine
  * computes the named layouts. */
 function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: GraphLayoutOptions): Map<Vertex, Point> {
-  const {
-    layout: layoutValue = "spring",
-    layoutScale: layoutScaleValue = 2,
-    layoutConfig: layoutConfigValue = {},
-    partitions,
-    rootVertex,
-  } = o;
+  const { layout: layoutValue, layoutScale, layoutConfig: layoutConfigValue, partitions, rootVertex } = o;
   const layout = layoutValue ?? "spring";
-  const layoutScale = layoutScaleValue ?? 2;
   const layoutConfig = layoutConfigValue ?? {};
-  if (typeof layout === "function") return positionsOf(layout(vs, es, { scale: layoutScale, ...layoutConfig }));
+  if (typeof layout === "function") return positionsOf(layout(vs, es, { scale: layoutScale ?? 2, ...layoutConfig }));
   if (typeof layout !== "string") return positionsOf(layout);
   const name =
     LAYOUTS[layout] ??
@@ -163,6 +144,7 @@ function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: GraphLayoutOpti
     sets.map((set) => Uint32Array.from(set.flatMap((v) => index.get(v) ?? [])));
   const root = rootVertex ?? layoutConfig.rootVertex;
   const { rotate, vertexSpacing } = layoutConfig;
+  const chosenPartitions = partitions ?? layoutConfig.partitions;
   const positions = engine().graphPositions(
     vs.length,
     es.flatMap(([u, v]) => {
@@ -172,18 +154,18 @@ function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: GraphLayoutOpti
     name,
     {
       scale: layoutScale,
-      shells: indexes(layoutConfig.nlist ?? [vs]),
+      ...(layoutConfig.nlist == null ? {} : { shells: indexes(layoutConfig.nlist) }),
       ...(rotate == null ? {} : { rotate }),
-      resolution: layoutConfig.resolution ?? 0.35,
+      resolution: layoutConfig.resolution,
       up: layoutConfig.orientation === "up",
       ...(vertexSpacing == null ? {} : { vertexSpacing: [vertexSpacing[0], vertexSpacing[1]] }),
-      partitions: indexes(partitions ?? layoutConfig.partitions ?? []),
+      ...(chosenPartitions == null ? {} : { partitions: indexes(chosenPartitions) }),
       ...(root == null
         ? {}
         : {
             root: index.get(root) ?? wrong("Graph", `the root vertex ${JSON.stringify(root)} is not in the graph`),
           }),
-      iterations: layoutConfig.iterations ?? 50,
+      iterations: layoutConfig.iterations,
     },
   );
   return new Map(vs.map((v, i) => [v, positions[i] ?? ORIGIN]));

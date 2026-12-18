@@ -4,7 +4,7 @@ import { engine } from "./run-engine.ts";
 import {
   type Animation,
   type MathTexMobject,
-  type ShapeStyleOptions,
+  type ShapeStyle,
   DOWN,
   MED_SMALL_BUFF,
   MathTex,
@@ -56,7 +56,7 @@ export class BraceMobject extends Mobject {
   }
   /** Puts `mob` at the tip and returns the brace (Manim `put_at_tip`). */
   putAtTip(mob: Mobject, opts: PutAtTipOptions = {}): this {
-    const { useNextTo: useNextToValue = true, buff: buffValue = MED_SMALL_BUFF, alignedEdge } = opts;
+    const { useNextTo: useNextToValue, buff: buffValue, alignedEdge } = opts;
     const useNextTo = useNextToValue ?? true;
     const buff = buffValue ?? MED_SMALL_BUFF;
     const d = this.getDirection();
@@ -72,14 +72,14 @@ export class BraceMobject extends Mobject {
   getText(...text: (string | PutAtTipOptions)[]): MathTexMobject {
     const [strings, o] = split<string, PutAtTipOptions>(text);
     const label = Tex(...strings);
-    this.putAtTip(label, o == null ? undefined : o);
+    this.putAtTip(label, o ?? {});
     return label;
   }
   /** A `MathTex` of the strings, at the tip (Manim `get_tex`). */
   getTex(...tex: (string | PutAtTipOptions)[]): MathTexMobject {
     const [strings, o] = split<string, PutAtTipOptions>(tex);
     const label = MathTex(...strings);
-    this.putAtTip(label, o == null ? undefined : o);
+    this.putAtTip(label, o ?? {});
     return label;
   }
 }
@@ -88,7 +88,7 @@ export class BraceMobject extends Mobject {
 export type Brace = BraceMobject;
 
 /** The options of Brace (Manim's keyword arguments). */
-export interface BraceOptions extends ShapeStyleOptions {
+export interface BraceOptions extends ShapeStyle {
   buff?: number | null | undefined;
   /** Larger values make the straight parts longer and the curves shorter. */
   sharpness?: number | null | undefined;
@@ -228,11 +228,11 @@ export function BraceLabel(
   opts: BraceLabelOptions = {},
 ): BraceLabelMobject {
   const {
-    braceDirection: braceDirectionValue = DOWN,
-    labelConstructor: labelConstructorValue = (t: string, o: { fontSize?: number | null | undefined }) => MathTex(t, o),
-    fontSize: fontSizeValue = 48,
-    buff: buffValue = 0.2,
-    braceConfig: braceConfigValue = {},
+    braceDirection: braceDirectionValue,
+    labelConstructor: labelConstructorValue,
+    fontSize: fontSizeValue,
+    buff: buffValue,
+    braceConfig: braceConfigValue,
   } = opts;
   const braceDirection = braceDirectionValue ?? DOWN;
   const labelConstructor =

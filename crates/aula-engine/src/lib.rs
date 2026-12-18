@@ -548,15 +548,19 @@ fn wit_line_style(
     })
 }
 
-fn wit_grid_options(o: TableGridOptions) -> aula_mobject::tables::GridOptions {
+fn wit_grid_options(
+    o: TableGridOptions,
+    h_buff: f64,
+    v_buff: f64,
+) -> aula_mobject::tables::GridOptions {
     aula_mobject::tables::GridOptions {
-        cell_alignment: [o.cell_alignment.0, o.cell_alignment.1],
+        cell_alignment: o.cell_alignment.map_or(aula_mobject::ORIGIN, |p| [p.0, p.1]),
         row_alignments: o.row_alignments,
         col_alignments: o.col_alignments,
         row_heights: o.row_heights,
         col_widths: o.col_widths,
-        h_buff: o.h_buff,
-        v_buff: o.v_buff,
+        h_buff,
+        v_buff,
     }
 }
 
@@ -988,20 +992,21 @@ impl Guest for Component {
         starts: Vec<(f64, f64)>,
         ends: Vec<(f64, f64)>,
         alpha: f64,
-        angle: f64,
+        angle: Option<f64>,
     ) -> Vec<(f64, f64)> {
         points(aula_mobject::anim::spiral_path(
             &raw_points(&starts),
             &raw_points(&ends),
             alpha,
-            angle,
+            angle.unwrap_or(std::f64::consts::FRAC_PI_2),
         ))
     }
     fn apply_matrix_point(
         p: (f64, f64),
         matrix: (f64, f64, f64, f64),
-        about: (f64, f64),
+        about: Option<(f64, f64)>,
     ) -> (f64, f64) {
+        let about = about.unwrap_or((0.0, 0.0));
         point(aula_mobject::anim::apply_matrix_point(
             [p.0, p.1],
             [matrix.0, matrix.1, matrix.2, matrix.3],
@@ -1049,20 +1054,24 @@ impl Guest for Component {
         let sets = |s: Vec<Vec<u32>>| -> Vec<Vec<usize>> {
             s.into_iter().map(|v| v.into_iter().map(|x| x as usize).collect()).collect()
         };
+        let n = vertices as usize;
+        let shells = match o.shells {
+            Some(s) => sets(s),
+            None => vec![(0..n).collect()],
+        };
         let options = Options {
-            scale: num(l, "layoutScale", o.scale)?,
-            shells: sets(o.shells),
+            scale: num_or(l, "layoutScale", o.scale, 2.0)?,
+            shells,
             rotate: o.rotate.map(|r| num(l, "rotate", r)).transpose()?,
-            resolution: num(l, "resolution", o.resolution)?,
+            resolution: num_or(l, "resolution", o.resolution, 0.35)?,
             up: o.up,
             vertex_spacing: o.vertex_spacing.map(|p| pt(l, "vertexSpacing", p)).transpose()?,
-            partitions: sets(o.partitions),
+            partitions: sets(o.partitions.unwrap_or_default()),
             root: o.root.map(|r| r as usize),
-            iterations: o.iterations as usize,
+            iterations: o.iterations.unwrap_or(50) as usize,
         };
         let edges: Vec<(usize, usize)> =
             edges.into_iter().map(|(a, b)| (a as usize, b as usize)).collect();
-        let n = vertices as usize;
         let out_of_range = |s: &[Vec<usize>]| s.iter().flatten().any(|&v| v >= n);
         if out_of_range(&options.shells) || out_of_range(&options.partitions) {
             return Err(crate::convert::err_code(
@@ -1466,12 +1475,12 @@ impl Guest for Component {
         line1: mobject::Borrow<'_>,
         line2: mobject::Borrow<'_>,
         radius: f64,
-        corner: (f64, f64),
+        corner: Option<(f64, f64)>,
         num_components: u32,
     ) -> Result<bindings::exports::aula::engine::engine::ArcShape, Diagnostic> {
         let l = "TangentialArc";
         let radius = num("Arc", "radius", radius)?;
-        let corner = pt(l, "corner", corner)?;
+        let corner = pt(l, "corner", corner.unwrap_or((1.0, 1.0)))?;
         let a = mobject::of(&line1);
         let b = mobject::of(&line2);
         if !a.has_points() {
@@ -1489,10 +1498,11 @@ impl Guest for Component {
     fn surround(
         m: mobject::Borrow<'_>,
         other: mobject::Borrow<'_>,
-        dim: u32,
-        stretch: bool,
-        buffer_factor: f64,
+        dim: Option<u32>,
+        stretch: Option<bool>,
+        buffer_factor: Option<f64>,
     ) -> Result<(), Diagnostic> {
+        let dim = dim.unwrap_or(0);
         if dim > 1 {
             return Err(crate::convert::err_code(
                 format!("Mobject.replace: dimToMatch must be 0 (x) or 1 (y); got the number {dim}"),
@@ -1500,10 +1510,16 @@ impl Guest for Component {
                 "mobject-bad-dim",
             ));
         }
-        let buffer_factor = num("Mobject.scale", "scaleFactor", buffer_factor)?;
+        let buffer_factor = num("Mobject.scale", "scaleFactor", buffer_factor.unwrap_or(1.2))?;
         let m = mobject::of(&m);
         let other = mobject::of(&other);
-        aula_mobject::shapes::circle_surround(&m, &other, dim as usize, stretch, buffer_factor);
+        aula_mobject::shapes::circle_surround(
+            &m,
+            &other,
+            dim as usize,
+            stretch.unwrap_or(false),
+            buffer_factor,
+        );
         Ok(())
     }
     fn point_at_angle(m: mobject::Borrow<'_>, angle: f64) -> Result<(f64, f64), Diagnostic> {
@@ -1539,8 +1555,9 @@ impl Guest for Component {
         if !b.has_points() {
             return Err(no_points("Mobject.getStart", &b));
         }
-        let quadrant = pt(l, "quadrant", options.quadrant)?;
-        let dot_color = if options.dot {
+        let quadrant = pt(l, "quadrant", options.quadrant.unwrap_or((1.0, 1.0)))?;
+        let dot = options.dot.unwrap_or(false);
+        let dot_color = if dot {
             options
                 .dot_color
                 .map(|c| color("Mobject.setColor", "color", &c))
@@ -1555,28 +1572,29 @@ impl Guest for Component {
             &b,
             options.radius,
             quadrant,
-            options.other_angle,
-            options.dot,
+            options.other_angle.unwrap_or(false),
+            dot,
             options.dot_radius,
-            num(l, "dotDistance", options.dot_distance)?,
+            num(l, "dotDistance", options.dot_distance.unwrap_or(0.55))?,
             dot_color,
-            options.elbow,
+            options.elbow.unwrap_or(false),
             &style,
         );
         Ok(bindings::exports::aula::engine::engine::AngleShape { mobject: mobject::wrap(m), value })
     }
     fn round_corners(
         m: mobject::Borrow<'_>,
-        radii: Vec<f64>,
-        evenly_distribute_anchors: bool,
-        components_per_rounded_corner: u32,
+        radii: Option<Vec<f64>>,
+        evenly_distribute_anchors: Option<bool>,
+        components_per_rounded_corner: Option<u32>,
     ) -> Result<(), Diagnostic> {
         let m = mobject::of(&m);
+        let radii = radii.unwrap_or_else(|| vec![0.5]);
         let ps = aula_mobject::shapes::round_corners(
             &m,
             &radii,
-            evenly_distribute_anchors,
-            components_per_rounded_corner as usize,
+            evenly_distribute_anchors.unwrap_or(false),
+            components_per_rounded_corner.unwrap_or(2) as usize,
         );
         if m.set_points(&ps).is_none() {
             return Err(crate::convert::err_code(
@@ -1595,16 +1613,16 @@ impl Guest for Component {
     }
     fn regular_groups(
         num_vertices: u32,
-        density: u32,
-        radius: f64,
+        density: Option<u32>,
+        radius: Option<f64>,
         start_angle: Option<f64>,
     ) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
         let l = "RegularPolygram";
-        let radius = num(l, "radius", radius)?;
+        let radius = num_or(l, "radius", radius, 1.0)?;
         let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
         let groups = aula_mobject::geometry::regular_groups(
             num_vertices as usize,
-            density as usize,
+            density.unwrap_or(2) as usize,
             radius,
             start,
         );
@@ -1738,11 +1756,13 @@ impl Guest for Component {
         Ok(())
     }
     fn implicit_grid(
-        min_depth: f64,
-        max_quads: f64,
+        min_depth: Option<f64>,
+        max_quads: Option<f64>,
         x: (f64, f64),
         y: (f64, f64),
     ) -> (u32, Vec<(f64, f64)>) {
+        let min_depth = min_depth.unwrap_or(5.0);
+        let max_quads = max_quads.unwrap_or(1500.0);
         let (side, ps) = aula_mobject::graphing::implicit_grid(min_depth, max_quads, x, y);
         (side as u32, points(ps))
     }
@@ -1796,31 +1816,36 @@ impl Guest for Component {
     }
     fn riemann_sample_positions(
         range: (f64, f64),
-        dx: f64,
-        sample_type: InputSampleType,
-        width_scale_factor: f64,
+        dx: Option<f64>,
+        sample_type: Option<InputSampleType>,
+        width_scale_factor: Option<f64>,
     ) -> RiemannSamples {
-        let sample = match sample_type {
+        let sample = match sample_type.unwrap_or(InputSampleType::Left) {
             InputSampleType::Left => aula_mobject::graphing::RiemannSampleType::Left,
             InputSampleType::Right => aula_mobject::graphing::RiemannSampleType::Right,
             InputSampleType::Center => aula_mobject::graphing::RiemannSampleType::Center,
         };
-        let (lefts, samples, rights) =
-            aula_mobject::graphing::riemann_sample_positions(range, dx, sample, width_scale_factor);
+        let (lefts, samples, rights) = aula_mobject::graphing::riemann_sample_positions(
+            range,
+            dx.unwrap_or(0.1),
+            sample,
+            width_scale_factor.unwrap_or(1.001),
+        );
         RiemannSamples { lefts, samples, rights }
     }
     fn riemann_rectangles(
         rects: Vec<RiemannRectangle>,
-        colors: Vec<String>,
-        stroke_color: String,
-        stroke_width: f64,
-        fill_opacity: f64,
-        blend: bool,
+        colors: Option<Vec<String>>,
+        stroke_color: Option<String>,
+        stroke_width: Option<f64>,
+        fill_opacity: Option<f64>,
+        blend: Option<bool>,
     ) -> Result<mobject::Handle, Diagnostic> {
         let l = "getRiemannRectangles";
+        let colors = colors.unwrap_or_else(|| vec!["#58C4DD".into(), "#83C167".into()]);
         let colors =
             colors.iter().map(|c| parsed("colorGradient", c)).collect::<Result<Vec<_>, _>>()?;
-        let stroke_color = color(l, "strokeColor", &stroke_color)?;
+        let stroke_color = color_or(l, "strokeColor", stroke_color, aula_mobject::color::BLACK)?;
         let rects: Vec<aula_mobject::graphing::RiemannRectangle> = rects
             .into_iter()
             .map(|r| aula_mobject::graphing::RiemannRectangle {
@@ -1834,9 +1859,9 @@ impl Guest for Component {
             &rects,
             &colors,
             stroke_color,
-            num(l, "strokeWidth", stroke_width)?,
-            num(l, "fillOpacity", fill_opacity)?,
-            blend,
+            num_or(l, "strokeWidth", stroke_width, 1.0)?,
+            num_or(l, "fillOpacity", fill_opacity, 1.0)?,
+            blend.unwrap_or(false),
         )
         .map_err(|e| {
             crate::convert::err_code(format!("colorGradient: {e}; got 0"), None, "bad-argument")
@@ -1845,13 +1870,15 @@ impl Guest for Component {
     }
     fn plot_antiderivative(
         x: f64,
-        y_intercept: f64,
-        samples: u32,
+        y_intercept: Option<f64>,
+        samples: Option<u32>,
         f: u32,
     ) -> Result<f64, Diagnostic> {
+        let y_intercept = y_intercept.unwrap_or(0.0);
+        let samples = samples.unwrap_or(50) as usize;
         let cb = Callback(f);
         run(|| {
-            let v = aula_mobject::graphing::antiderivative(x, y_intercept, samples as usize, |t| {
+            let v = aula_mobject::graphing::antiderivative(x, y_intercept, samples, |t| {
                 match bindings::aula::engine::host::call_point(cb.id(), (t, 0.0)) {
                     Some((v, _)) => Some(v),
                     None => {
@@ -1885,11 +1912,21 @@ impl Guest for Component {
         let p1 = pt(l, "p1", p1)?;
         let p2 = pt(l, "p2", p2)?;
         let s = aula_mobject::graphing::SecantSettings {
-            dx_line_color: color(l, "dxLineColor", &settings.dx_line_color)?,
+            dx_line_color: color_or(
+                l,
+                "dxLineColor",
+                settings.dx_line_color,
+                Color::hex("#FFFF00"),
+            )?,
             dy_line_color: color(l, "dyLineColor", &settings.dy_line_color)?,
-            include_secant_line: settings.include_secant_line,
-            secant_line_color: color(l, "secantLineColor", &settings.secant_line_color)?,
-            secant_line_length: num(l, "secantLineLength", settings.secant_line_length)?,
+            include_secant_line: settings.include_secant_line.unwrap_or(true),
+            secant_line_color: color_or(
+                l,
+                "secantLineColor",
+                settings.secant_line_color,
+                Color::hex("#83C167"),
+            )?,
+            secant_line_length: num_or(l, "secantLineLength", settings.secant_line_length, 10.0)?,
         };
         let dx_mob = dx_label.as_ref().map(mobject::of);
         let dy_mob = dy_label.as_ref().map(mobject::of);
@@ -1909,13 +1946,18 @@ impl Guest for Component {
     fn parallel_line_shifts(
         x_range: (f64, f64),
         freq: f64,
-        ratio: f64,
+        ratio: Option<f64>,
         unit: (f64, f64),
     ) -> Vec<((f64, f64), bool)> {
-        aula_mobject::graphing::parallel_line_shifts(x_range, freq, ratio, [unit.0, unit.1])
-            .into_iter()
-            .map(|(p, bright)| ((p[0], p[1]), bright))
-            .collect()
+        aula_mobject::graphing::parallel_line_shifts(
+            x_range,
+            freq,
+            ratio.unwrap_or(1.0),
+            [unit.0, unit.1],
+        )
+        .into_iter()
+        .map(|(p, bright)| ((p[0], p[1]), bright))
+        .collect()
     }
     fn fraction(x: f64, max: u32) -> (f64, f64) {
         aula_mobject::graphing::fraction(x, max)
@@ -1951,7 +1993,7 @@ impl Guest for Component {
             radius_step: num(l, "radiusStep", settings.radius_step)?,
             azimuth_step: num(l, "azimuthStep", settings.azimuth_step)?,
             azimuth_offset: num(l, "azimuthOffset", settings.azimuth_offset)?,
-            faded_line_ratio: num(l, "fadedLineRatio", settings.faded_line_ratio)?,
+            faded_line_ratio: num_or(l, "fadedLineRatio", settings.faded_line_ratio, 1.0)?,
             unit_size: num(l, "unitSize", settings.unit_size)?,
             x_axis_end: pt(l, "axisEnd", settings.x_axis_end)?,
             background_line_style: wit_line_style(l, settings.background_line_style)?,
@@ -1987,30 +2029,40 @@ impl Guest for Component {
         row_lengths: Vec<u32>,
         original_row_lengths: Vec<u32>,
         without_labels: Vec<mobject::Borrow<'_>>,
-        h_buff: f64,
-        v_buff: f64,
+        h_buff: Option<f64>,
+        v_buff: Option<f64>,
         grid: TableGridOptions,
-        include_outer_lines: bool,
-        include_inner_lines: bool,
+        include_outer_lines: Option<bool>,
+        include_inner_lines: Option<bool>,
         line_style: ShapeStyleOptions,
     ) -> Result<
-        (mobject::Handle, mobject::Handle, mobject::Handle, mobject::Handle, mobject::Handle),
+        (
+            mobject::Handle,
+            mobject::Handle,
+            mobject::Handle,
+            mobject::Handle,
+            mobject::Handle,
+            f64,
+            f64,
+        ),
         Diagnostic,
     > {
         let l = "Table";
+        let h_buff = num_or(l, "hBuff", h_buff, 1.3)?;
+        let v_buff = num_or(l, "vBuff", v_buff, 0.8)?;
         let rows = grouped(mob_table, &row_lengths)?;
         let without: Vec<Mob> = without_labels.iter().map(mobject::of).collect();
-        let grid = wit_grid_options(grid);
+        let grid = wit_grid_options(grid, h_buff, v_buff);
         let line_style = wit_style_options(l, line_style)?;
         let result = aula_mobject::tables::table(
             &rows,
             &original_row_lengths,
             &without,
-            num(l, "hBuff", h_buff)?,
-            num(l, "vBuff", v_buff)?,
+            h_buff,
+            v_buff,
             &grid,
-            include_outer_lines,
-            include_inner_lines,
+            include_outer_lines.unwrap_or(false),
+            include_inner_lines.unwrap_or(true),
             &line_style,
         )
         .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
@@ -2020,6 +2072,8 @@ impl Guest for Component {
             mobject::wrap(result.elements_without_labels),
             mobject::wrap(result.horizontal_lines),
             mobject::wrap(result.vertical_lines),
+            h_buff,
+            v_buff,
         ))
     }
     fn table_cell(
@@ -2043,17 +2097,17 @@ impl Guest for Component {
     fn matrix_arrange(
         entries: Vec<mobject::Borrow<'_>>,
         row_lengths: Vec<u32>,
-        h_buff: f64,
-        v_buff: f64,
-        alignment: (f64, f64),
+        h_buff: Option<f64>,
+        v_buff: Option<f64>,
+        alignment: Option<(f64, f64)>,
     ) -> Result<(mobject::Handle, f64, u32), Diagnostic> {
         let l = "Matrix";
         let rows = grouped(entries, &row_lengths)?;
         let (elements, height, n) = aula_mobject::tables::matrix_arrange(
             &rows,
-            num(l, "hBuff", h_buff)?,
-            num(l, "vBuff", v_buff)?,
-            pt(l, "elementAlignmentCorner", alignment)?,
+            num_or(l, "hBuff", h_buff, 1.3)?,
+            num_or(l, "vBuff", v_buff, 0.8)?,
+            pt(l, "elementAlignmentCorner", alignment.unwrap_or((1.0, -1.0)))?,
         );
         Ok((mobject::wrap(elements), height, n))
     }
@@ -2063,9 +2117,9 @@ impl Guest for Component {
         right: mobject::Borrow<'_>,
         brackets: mobject::Borrow<'_>,
         height: f64,
-        stretch: bool,
-        bracket_v_buff: f64,
-        bracket_h_buff: f64,
+        stretch: Option<bool>,
+        bracket_v_buff: Option<f64>,
+        bracket_h_buff: Option<f64>,
     ) -> mobject::Handle {
         let root = aula_mobject::tables::matrix_brackets(
             &mobject::of(&elements),
@@ -2073,9 +2127,9 @@ impl Guest for Component {
             &mobject::of(&right),
             &mobject::of(&brackets),
             height,
-            stretch,
-            bracket_v_buff,
-            bracket_h_buff,
+            stretch.unwrap_or(true),
+            bracket_v_buff.unwrap_or(0.25),
+            bracket_h_buff.unwrap_or(0.25),
         );
         mobject::wrap(root)
     }
@@ -2416,30 +2470,35 @@ impl Guest for Component {
     }
     fn spiral_in(
         shapes: mobject::Borrow<'_>,
-        scale_factor: f64,
-        fade_in_fraction: f64,
+        scale_factor: Option<f64>,
+        fade_in_fraction: Option<f64>,
     ) -> mobject::AnimHandle {
         AnimationRes::handle(aula_mobject::anim::spiral_in(
             &mobject::of(&shapes),
-            scale_factor,
-            fade_in_fraction,
+            scale_factor.unwrap_or(8.0),
+            fade_in_fraction.unwrap_or(0.3),
         ))
     }
     fn apply_wave(
         m: mobject::Borrow<'_>,
-        direction: (f64, f64),
-        amplitude: f64,
-        wave_func: Rate,
-        time_width: f64,
-        ripples: f64,
+        direction: Option<(f64, f64)>,
+        amplitude: Option<f64>,
+        wave_func: Option<Rate>,
+        time_width: Option<f64>,
+        ripples: Option<f64>,
     ) -> mobject::AnimHandle {
+        let direction = direction.unwrap_or((0.0, 1.0));
+        let wave_func = match wave_func {
+            Some(wave_func) => rate_of(wave_func),
+            None => aula_mobject::rate::Rate::Named(aula_mobject::rate::Named::Smooth),
+        };
         AnimationRes::handle(aula_mobject::anim::apply_wave(
             &mobject::of(&m),
             [direction.0, direction.1],
-            amplitude,
-            rate_of(wave_func),
-            time_width,
-            ripples,
+            amplitude.unwrap_or(0.2),
+            wave_func,
+            time_width.unwrap_or(1.0),
+            ripples.unwrap_or(1.0),
         ))
     }
     fn homotopy_point(p: (f64, f64), about: (f64, f64), f: u32) -> Result<(f64, f64), Diagnostic> {
@@ -2580,7 +2639,7 @@ impl Guest for Component {
         start: f64,
         end: f64,
         colors: Vec<String>,
-        opacity: f64,
+        opacity: Option<f64>,
     ) -> Result<Vec<(f64, f64, f64, f64)>, Diagnostic> {
         let l = "VectorField";
         let colors = colors
@@ -2588,10 +2647,14 @@ impl Guest for Component {
             .enumerate()
             .map(|(i, c)| color(l, &format!("colors[{i}]"), c))
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(aula_mobject::motion::vectorized_rgba_gradient(&values, start, end, &colors, opacity)
-            .into_iter()
-            .map(|[r, g, b, a]| (r, g, b, a))
-            .collect())
+        let rgba = aula_mobject::motion::vectorized_rgba_gradient(
+            &values,
+            start,
+            end,
+            &colors,
+            opacity.unwrap_or(1.0),
+        );
+        Ok(rgba.into_iter().map(|[r, g, b, a]| (r, g, b, a)).collect())
     }
     fn stream_lines_lag(lag_ratio: Option<f64>, time: f64, count: f64) -> f64 {
         aula_mobject::motion::stream_lines_lag(lag_ratio, time, count)
@@ -2629,12 +2692,17 @@ impl Guest for Component {
         x_range: Option<FieldRange>,
         y_range: Option<FieldRange>,
         noise_factor: Option<f64>,
-        n_repeats: f64,
-        dt: f64,
-        virtual_time: f64,
-        max_anchors_per_line: f64,
-        padding: f64,
-    ) -> Result<Vec<StreamLineRecord>, Diagnostic> {
+        n_repeats: Option<f64>,
+        dt: Option<f64>,
+        virtual_time: Option<f64>,
+        max_anchors_per_line: Option<f64>,
+        padding: Option<f64>,
+    ) -> Result<(Vec<StreamLineRecord>, f64), Diagnostic> {
+        let n_repeats = n_repeats.unwrap_or(1.0);
+        let dt = dt.unwrap_or(0.05);
+        let virtual_time = virtual_time.unwrap_or(3.0);
+        let max_anchors_per_line = max_anchors_per_line.unwrap_or(100.0);
+        let padding = padding.unwrap_or(3.0);
         let cb = Callback(field_func);
         let range = |r: Option<FieldRange>| r.map(|r| (r.lo, r.hi, r.step));
         run(|| {
@@ -2655,14 +2723,15 @@ impl Guest for Component {
                 max_anchors_per_line,
                 padding,
             );
-            Ok(lines
+            let records: Vec<StreamLineRecord> = lines
                 .into_iter()
                 .map(|l| StreamLineRecord {
                     anchors: l.anchors.into_iter().map(point).collect(),
                     middle: point(l.middle),
                     duration: l.duration,
                 })
-                .collect())
+                .collect();
+            Ok((records, virtual_time))
         })
     }
 
