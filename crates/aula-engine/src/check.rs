@@ -886,6 +886,16 @@ fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
     }
 }
 
+/// The JSON object of a check with no chapters and `findings`, without its last newline.
+fn findings_json(name: &str, findings: Vec<Diagnostic>) -> String {
+    check_json(&findings_model(name, findings)).trim_end().to_string()
+}
+
+/// One JSON object with the finding `findings` of the video `name` (`check-error-json`).
+pub(crate) fn check_error_json(name: String, findings: Vec<Diagnostic>) -> String {
+    findings_json(&name, findings)
+}
+
 /// The text of `d` as the host renders a diagnostic, with its source line when it has one.
 fn render_finding(d: &Diagnostic) -> String {
     crate::convert::from_wit(d.clone()).render()
@@ -896,6 +906,7 @@ struct CheckRun {
     videos: Vec<RunVideo>,
     json: bool,
     warnings_are_errors: bool,
+    site: bool,
     passed: u32,
     failed: u32,
     skipped: u32,
@@ -963,8 +974,7 @@ impl CheckRun {
             return Err(findings);
         }
         let out = if self.json {
-            let model = findings_model(self.label(index), findings);
-            vec![check_json(&model).trim_end().to_string()]
+            vec![findings_json(self.label(index), findings)]
         } else {
             let joined: String = findings
                 .iter()
@@ -1004,12 +1014,19 @@ impl CheckRun {
             self.ok = false;
         }
         let out = if self.json {
-            let model = findings_model(name, findings);
-            vec![check_json(&model).trim_end().to_string()]
+            vec![findings_json(name, findings)]
         } else {
             findings.iter().map(render_finding).collect()
         };
         check_lines(out, vec![])
+    }
+
+    fn thumbnails(&self) -> bool {
+        !self.site
+    }
+
+    fn ok(&self) -> bool {
+        self.ok
     }
 
     fn end(&self, seconds: f64) -> CheckEnd {
@@ -1029,16 +1046,25 @@ impl CheckRun {
 pub(crate) struct CheckRunRes(std::cell::RefCell<CheckRun>);
 
 impl GuestCheckRun for CheckRunRes {
-    fn new(videos: Vec<RunVideo>, json: bool, warnings_are_errors: bool) -> Self {
+    fn new(videos: Vec<RunVideo>, json: bool, warnings_are_errors: bool, site: bool) -> Self {
         CheckRunRes(std::cell::RefCell::new(CheckRun {
             videos,
             json,
             warnings_are_errors,
+            site,
             passed: 0,
             failed: 0,
             skipped: 0,
             ok: true,
         }))
+    }
+
+    fn thumbnails(&self) -> bool {
+        self.0.borrow().thumbnails()
+    }
+
+    fn ok(&self) -> bool {
+        self.0.borrow().ok()
     }
 
     fn started(&self, index: u32) -> CheckLines {

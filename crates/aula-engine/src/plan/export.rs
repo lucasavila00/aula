@@ -4,9 +4,9 @@ use aula_diagnostic as d;
 
 use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{
-    CaptionColors, CaptionSize, CaptionsMode, ExportCaption, ExportChapter, ExportClip,
-    ExportDrawn, ExportEvent, ExportMusic, ExportOptions, ExportSteps, Overlay, TimedVideo,
-    VideoClip, VideoFormat,
+    CaptionColors, CaptionSize, CaptionsMode, CheckEnd, CheckLines, ExportCaption, ExportChapter,
+    ExportClip, ExportDrawn, ExportEvent, ExportMusic, ExportNarrating, ExportOptions, ExportSteps,
+    Overlay, TimedVideo, VideoClip, VideoFormat,
 };
 
 /// The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). A
@@ -64,6 +64,36 @@ fn resolve(cwd: &str, out: &str) -> String {
         }
     }
     format!("/{}", parts.join("/"))
+}
+
+/// The scene files of `chapters` in `work` (`export-scenes`).
+pub(crate) fn export_scenes(work: String, chapters: Vec<String>) -> Vec<String> {
+    chapters.iter().map(|name| format!("{work}/{name}.scene")).collect()
+}
+
+/// The ffmpeg arguments of one chapter video of `aula export`: the raw RGBA frames on its stdin,
+/// encoded to `out` as H.264 with `yuv420p` at CRF 20.
+fn clip_args(format: &VideoFormat, out: &str) -> Vec<String> {
+    let size = format!("{}x{}", format.width, format.height);
+    vec![
+        "-f".into(),
+        "rawvideo".into(),
+        "-pix_fmt".into(),
+        "rgba".into(),
+        "-s".into(),
+        size,
+        "-r".into(),
+        format.fps.to_string(),
+        "-i".into(),
+        "-".into(),
+        "-c:v".into(),
+        "libx264".into(),
+        "-pix_fmt".into(),
+        "yuv420p".into(),
+        "-crf".into(),
+        "20".into(),
+        out.into(),
+    ]
 }
 
 /// The absolute path of the MP4 file `out` written in `cwd` (`export-path`).
@@ -133,11 +163,9 @@ pub(crate) fn export_plan(
             } else {
                 Vec::new()
             };
-            Ok(ExportChapter {
-                video: work(&format!("{name}.mp4")),
-                frames: chapter.frames.clone(),
-                captions,
-            })
+            let video = work(&format!("{name}.mp4"));
+            let ffmpeg = clip_args(&options.format, &video);
+            Ok(ExportChapter { video, frames: chapter.frames.clone(), captions, ffmpeg })
         })
         .collect::<Result<Vec<_>, Diagnostic>>()?;
     let audio = work("narration.wav");
@@ -223,11 +251,50 @@ pub(crate) fn export_sync(
     Ok(line)
 }
 
+/// The result of the check of `aula export` (`export-check`): when `ok` is false the export
+/// stops and prints the stopped line; else it goes on with no line.
+pub(crate) fn export_check(name: String, ok: bool) -> CheckEnd {
+    if ok {
+        return CheckEnd { lines: CheckLines { out: vec![], err: vec![] }, ok: true };
+    }
+    CheckEnd {
+        lines: CheckLines { out: vec![export_line(ExportEvent::Stopped(name))], err: vec![] },
+        ok: false,
+    }
+}
+
+/// Whether `aula export` stops after drawing its chapters: true when any chapter failed.
+pub(crate) fn export_drawn_stop(drawn: Vec<ExportDrawn>) -> bool {
+    drawn.iter().any(|each| !each.ok)
+}
+
+/// The first `units` UTF-16 code units of `text`, as JavaScript's `String.prototype.slice` gives
+/// them. A surrogate pair cut at the end becomes the replacement character that Node writes.
+fn js_slice(text: &str, units: usize) -> String {
+    let mut out = String::new();
+    let mut count = 0;
+    for ch in text.chars() {
+        let len = ch.len_utf16();
+        if count + len > units {
+            if count < units {
+                out.push(char::REPLACEMENT_CHARACTER);
+            }
+            break;
+        }
+        out.push(ch);
+        count += len;
+    }
+    out
+}
+
 /// The line of `aula export` for `event` (`export-line`).
 pub(crate) fn export_line(event: ExportEvent) -> String {
     match event {
         ExportEvent::Stopped(name) => {
             format!("export {name}: stopped at check: fix the errors above")
+        }
+        ExportEvent::Narrating(ExportNarrating { spoken, count, text }) => {
+            format!("[{spoken}/{count}] Narrating: {}", js_slice(&text, 70))
         }
         ExportEvent::Drawn(ExportDrawn { done, total, name, ok }) => {
             format!("[{done}/{total}] {name}: {}", if ok { "drawn" } else { "FAILED" })
@@ -380,6 +447,16 @@ mod tests {
             export_line(ExportEvent::Stopped("demo".into())),
             "export demo: stopped at check: fix the errors above"
         );
+        let narrating = |text: &str| {
+            export_line(ExportEvent::Narrating(ExportNarrating {
+                spoken: 2,
+                count: 5,
+                text: text.into(),
+            }))
+        };
+        assert_eq!(narrating("Hello there."), "[2/5] Narrating: Hello there.");
+        let long = "a".repeat(80);
+        assert_eq!(narrating(&long), format!("[2/5] Narrating: {}", "a".repeat(70)));
         let drawn = |ok| ExportDrawn { done: 2, total: 5, name: "intro".into(), ok };
         assert_eq!(export_line(ExportEvent::Drawn(drawn(true))), "[2/5] intro: drawn");
         assert_eq!(export_line(ExportEvent::Drawn(drawn(false))), "[2/5] intro: FAILED");
@@ -390,6 +467,51 @@ mod tests {
             export_line(ExportEvent::Music(music)),
             "Music: major-125: pulse-2 (seed \"a\\\"b\")"
         );
+    }
+
+    #[test]
+    fn the_scene_files_and_clip_arguments_of_an_export() {
+        assert_eq!(
+            export_scenes("/w".into(), vec!["title".into(), "intro".into()]),
+            ["/w/title.scene", "/w/intro.scene"]
+        );
+        let steps =
+            export_plan(video(Vec::new()), options(CaptionsMode::Picture, Vec::new())).unwrap();
+        assert_eq!(
+            steps.chapters[0].ffmpeg,
+            [
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgba",
+                "-s",
+                "1280x720",
+                "-r",
+                "60",
+                "-i",
+                "-",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-crf",
+                "20",
+                "/w/00-title.mp4",
+            ]
+        );
+    }
+
+    #[test]
+    fn the_export_stops_at_a_failed_check_or_chapter() {
+        let passed = export_check("demo".into(), true);
+        assert!(passed.ok);
+        assert!(passed.lines.out.is_empty());
+        let failed = export_check("demo".into(), false);
+        assert!(!failed.ok);
+        assert_eq!(failed.lines.out, ["export demo: stopped at check: fix the errors above"]);
+        let chapter = |name: &str, ok| ExportDrawn { done: 1, total: 1, name: name.into(), ok };
+        assert!(!export_drawn_stop(vec![chapter("intro", true)]));
+        assert!(export_drawn_stop(vec![chapter("intro", true), chapter("end", false)]));
     }
     use crate::bindings::exports::aula::engine::engine::{CaptionBlock, Time, VideoChapter};
 
