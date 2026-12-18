@@ -362,21 +362,30 @@ const notice: FieldCheck = (at, value) => {
   if (text.trim() === "" || /[\r\n]/.test(text)) fault(`${at}: the text must be one line that is not empty`, usage);
 };
 
-const narrator: FieldCheck = (at, value, call) => {
+/** A narrator is a voice id: a theme is checked where it is written, with no run, so the id is
+ * checked against the engine's catalog when the video is resolved in a run (`checkNarrator`). */
+const narrator: FieldCheck = (at, value) => {
+  if (typeof value !== "string") fault(`${at} must be a voice id`, 'narration: { narrator: "phonon/maeve" }');
+};
+
+/** The narrator of `complete`, the theme of a video, is a voice of the engine's catalog: else
+ * `voice-unknown` at `call`. */
+export function checkNarrator(name: string, complete: Theme, call: Error): void {
+  const value = complete.narration.narrator;
   const { voices } = runEngine().site.catalog();
   if (voices.some((voice) => voice.id === value)) return;
   throw new AulaError(
     {
       severity: "error",
       code: "voice-unknown",
-      message: `${at}: ${JSON.stringify(value)} is not a voice of aula`,
+      message: `${name}: theme.narration.narrator: ${JSON.stringify(value)} is not a voice of aula`,
       hint: `give one of the voices: ${voices.map((v) => JSON.stringify(v.id)).join(", ")}; or leave it out for "${DEFAULT_VOICE}"`,
       stack: [],
       related: [],
     },
     call,
   );
-};
+}
 
 /** The tracks, for a hint: `"minor-94", "major-107", "major-125"`. */
 const trackList = TRACKS.map((t) => JSON.stringify(t)).join(", ");
