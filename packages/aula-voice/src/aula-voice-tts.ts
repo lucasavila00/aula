@@ -7,7 +7,7 @@
 import type { NarrationLanguage } from "@beff/aula";
 import type { Either, EngineClient } from "aula-engine";
 
-import type { KeptTiming, NoSpokenKind } from "./aula-voice.ts";
+import type { SpeechTiming, NoSpokenKind } from "./aula-voice.ts";
 import { cueText, type SentencePace, type Speech } from "./narrator.ts";
 
 /** A loaded aula-voice model. */
@@ -52,7 +52,7 @@ export function timeCue(
   language: NarrationLanguage,
   words: readonly string[],
   pace: SentencePace,
-): KeptTiming {
+): SpeechTiming {
   const timed = model.timeCue(cueText(words, pace), language, []);
   if (timed.tag === "err") return { tag: "no-speech", val: timed.val };
   const { clock, phonemes } = timed.val;

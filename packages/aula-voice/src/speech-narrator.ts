@@ -19,7 +19,7 @@ import {
   textEngine,
 } from "aula-engine";
 
-import type { KeptTiming, NoSpokenKind, Timing } from "./aula-voice.ts";
+import type { SpeechTiming, NoSpokenKind, Timing } from "./aula-voice.ts";
 import type * as AulaVoiceTts from "./aula-voice-tts.ts";
 import type { Narrator, Speech, TextCue } from "./narrator.ts";
 
@@ -80,7 +80,7 @@ export function speechNarrator(
       return { ...said, samples: said.samples.slice() };
     },
     time: async (words, text) => timingOf(await spoken(words, text)),
-    tryTime: async (words, text): Promise<KeptTiming> => {
+    tryTime: async (words, text): Promise<SpeechTiming> => {
       const made = await speech(words, text);
       return made._tag === "Left" ? { tag: "no-speech", val: made.left } : { tag: "timing", val: timingOf(made.right) };
     },

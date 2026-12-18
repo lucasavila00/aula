@@ -37,7 +37,7 @@ import {
 } from "aula-engine";
 import { CORE, type HttpCapability, type LogCapability } from "aula-engine/capability";
 
-import type { KeptTiming } from "./aula-voice.ts";
+import type { SpeechTiming } from "./aula-voice.ts";
 import type { TextCue, VoiceDownload } from "./narrator.ts";
 import type { PhononRuntime } from "./phonon.ts";
 
@@ -351,8 +351,8 @@ function getCueTimeMemoized(
   capabilities: CueCapabilities,
   cues: string,
   key: CueKey,
-  make: () => Promise<KeptTiming>,
-): Promise<KeptTiming> {
+  make: () => Promise<SpeechTiming>,
+): Promise<SpeechTiming> {
   return once(capabilities, cueKey(key), async () => {
     const build = await getCueBuildMemoized(capabilities);
     const { tts } = await getEngineMemoized(capabilities);
@@ -378,8 +378,8 @@ export function keptTryTime(
   language: NarrationLanguage,
   words: readonly string[],
   text: TextCue,
-  make: () => Promise<KeptTiming>,
-): Promise<KeptTiming> {
+  make: () => Promise<SpeechTiming>,
+): Promise<SpeechTiming> {
   const result = getCueTimeMemoized(capabilities, cues, cueKeyOf(voice, language, words, text), make);
   if (voice === DEFAULT_VOICE) return result;
   const referenceKey = cueKeyOf(DEFAULT_VOICE, language, words, text);
@@ -404,7 +404,7 @@ export function keptPredict(
   language: NarrationLanguage,
   words: readonly string[],
   text: TextCue,
-  make: () => Promise<KeptTiming>,
-): Promise<KeptTiming> {
+  make: () => Promise<SpeechTiming>,
+): Promise<SpeechTiming> {
   return getCueTimeMemoized(capabilities, cues, cueKeyOf(null, language, words, text), make);
 }
