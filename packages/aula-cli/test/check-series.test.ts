@@ -576,12 +576,14 @@ test("a chapter that an import statement brings in is chapter-static-import, at 
 
 test("multi list: --include-drafts keeps draft projects in the list", async () => {
   await using run = await videoRun(await nodeEngine());
-  const { ok: resolved } = await withCaps(
+  const { ok: res } = await withCaps(
     (capabilities) => resolveRootProjects(capabilities, SERIES, true),
     () => 0,
     4,
   );
-  expect(resolved.projects.map((p) => p.id)).toEqual(["start-here", "next-steps", "wip"]);
+  expect(res._tag).toBe("Right");
+  if (res._tag !== "Right") throw new Error("the series did not resolve");
+  expect(res.right.projects.map((p) => p.id)).toEqual(["start-here", "next-steps", "wip"]);
 });
 
 test("a theme from a package specifier loads in aula check and its rules run (#1444)", async () => {
@@ -601,11 +603,14 @@ test("a theme from a package specifier loads in aula check and its rules run (#1
 test("a theme from a package specifier bundles (site/web) from the declared root and applies (#1444)", async () => {
   await using run = await videoRun(await nodeEngine());
   await using temp = await kitSpecifierRoot();
-  const { ok: resolved } = await withCaps(
+  const { ok: res } = await withCaps(
     (capabilities) => resolveRootProjects(capabilities, temp.path, false),
     () => 0,
     4,
   );
+  expect(res._tag).toBe("Right");
+  if (res._tag !== "Right") throw new Error("the root did not resolve");
+  const resolved = res.right;
   expect(resolved.projects.map((p) => p.id)).toEqual(["kit-video"]);
   // The kit theme is in the bundle (the synthetic entry imports the specifier from the root)
   // and laid under the video: its background is the project's.
@@ -935,11 +940,14 @@ test("--video <id> loads no part of another video, and <chapter> loads no other 
 
 test("the videos of aula web load when a chapter of one of them does not load: the error is that video's", async () => {
   await using run = await videoRun(await nodeEngine());
-  const { ok: resolved } = await withCaps(
+  const { ok: res } = await withCaps(
     (capabilities) => resolveRootProjects(capabilities, ISOLATED, false),
     () => 0,
     4,
   );
+  expect(res._tag).toBe("Right");
+  if (res._tag !== "Right") throw new Error("the root did not resolve");
+  const resolved = res.right;
   expect(resolved.projects.map((p) => p.id)).toEqual(["alpha", "beta"]);
   const texts = resolved.projects.map((p) => p.texts());
   expect(texts.map((t) => (t._tag === "Left" ? t.left.map((d) => d.message) : []))).toEqual([
@@ -1015,11 +1023,14 @@ test("a chapter module that does not parse is an error of that chapter: the othe
 test("the videos of aula web load when a chapter module of one of them does not parse: the error is that chapter's", async () => {
   await using run = await videoRun(await nodeEngine());
   await using folder = await syntaxErrorRoot();
-  const { ok: resolved } = await withCaps(
+  const { ok: res } = await withCaps(
     (capabilities) => resolveRootProjects(capabilities, folder.path, false),
     () => 0,
     4,
   );
+  expect(res._tag).toBe("Right");
+  if (res._tag !== "Right") throw new Error("the root did not resolve");
+  const resolved = res.right;
   expect(resolved.projects.map((p) => p.id)).toEqual(["alpha", "beta"]);
   const texts = resolved.projects.map((p) => p.texts());
   expect(texts[0]?._tag).toBe("Right");

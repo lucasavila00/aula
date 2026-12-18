@@ -49,8 +49,8 @@ export async function run(
   const exited = new Promise<{ ran: Ran } | { error: Error }>((resolve) => {
     child.on("error", (e) => {
       if ("code" in e && e.code === "ENOENT")
-        resolve({ error: aulaError(`${command} is not on the PATH`, `install ${command}`) });
-      else resolve({ error: new Error(`cannot run ${command}: ${e.message}`) });
+        resolve({ error: aulaError(`${command} is not on the PATH`, `install ${command}`, e) });
+      else resolve({ error: new Error(`cannot run ${command}: ${e.message}`, { cause: e }) });
     });
     child.on("close", (code, signal) => resolve({ ran: { code, signal, stdout, stderr } }));
   });
