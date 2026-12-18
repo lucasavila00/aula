@@ -1,4 +1,3 @@
-import type { Voice } from "@beff/aula";
 import { beforeEach, expect, test } from "vitest";
 
 import { uiStrings } from "aula-site";
@@ -8,7 +7,8 @@ import type { KeptCaptions } from "../../src/parsers.ts";
 import { type Choices, VIDEO, viewer } from "../../src/settings.ts";
 import { Writes } from "../../src/writes.ts";
 import { listen, render, type UiDom, uiDom } from "../../src/ui/render.ts";
-import { start, type UiEvent, type UiState } from "../../src/ui/state.ts";
+import type { UiEvent, UiState } from "../../src/ui/state.ts";
+import { started as start } from "../fixtures/catalog.ts";
 
 // The hand-written render of the player island (render.ts): the bar, the captions button and
 // line, the banner, the toast, the context menu and the controls. The settings menu, the dialog
@@ -36,7 +36,7 @@ const captioned = (captions: KeptCaptions): UiState => choosing({ captions: view
 
 /** An isolated page on a video that recommends Maeve, with the voice `picked` (null: "Use
  * recommended"). */
-const onMaeve = (picked: Voice | null | undefined, change: Partial<UiState>): UiState => {
+const onMaeve = (picked: string | null | undefined, change: Partial<UiState>): UiState => {
   const theme = {
     narrator: "phonon/maeve",
     captions: { on: true, size: "medium", colors: "white-on-dark" },

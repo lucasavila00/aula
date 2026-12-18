@@ -46,8 +46,8 @@ export async function findingsJson(
     titleCard: { read: [], rules: [], timing: [], unspoken: [] },
     targets: [],
     script: [],
-    language: "",
-    wordData: true,
+    // No video: no note reads the language.
+    language: "en",
     warningsAreErrors: false,
     openMovesAreErrors: false,
   });

@@ -46,11 +46,7 @@ import {
   AULA_VOICE_FILES_PT,
   AULA_VOICE_RELEASE_ES,
   AULA_VOICE_RELEASE_PT,
-  AULA_VOICE_WEIGHTS,
-  AULA_VOICE_WEIGHTS_ES,
-  AULA_VOICE_WEIGHTS_PT,
   AULA_VOICE_RELEASE,
-  aulaVoiceOf,
   type ModelFile,
   speakCue,
 } from "aula-voice";
@@ -64,7 +60,7 @@ import { ASSETS, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getG2pMemoized, memoryStorage } from "aula-engine";
+import { catalogLanguage, getCatalogMemoized, getG2pMemoized, memoryStorage } from "aula-engine";
 
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
@@ -208,7 +204,6 @@ test(
       {
         name: "en",
         files: AULA_VOICE_FILES,
-        weights: AULA_VOICE_WEIGHTS,
         f32: "3fb9624486fb11a2d82b89f322bece3c34ec4a396f8e3301921a5e8f88652332",
         language: "en" as const,
         cues: CUES,
@@ -219,9 +214,8 @@ test(
       {
         name: "pt-BR",
         files: AULA_VOICE_FILES_PT,
-        weights: AULA_VOICE_WEIGHTS_PT,
         f32: "a44219224b64a994b82d50a2a52fc164b0177648866bca0abc0518f11f172903",
-        language: "pt-BR" as const,
+        language: "pt-br" as const,
         cues: CUES_PT,
         onnxFile: AULA_VOICE_ONNX_PT,
         release: AULA_VOICE_RELEASE_PT,
@@ -230,7 +224,6 @@ test(
       {
         name: "es",
         files: AULA_VOICE_FILES_ES,
-        weights: AULA_VOICE_WEIGHTS_ES,
         f32: "d784fbcb9692087bf0520c19f40791dcb1e3a6e30ef498e7140c99717d38f5a2",
         language: "es" as const,
         cues: CUES_ES,
@@ -239,9 +232,11 @@ test(
         full: false,
       },
     ];
+    const catalog = await getCatalogMemoized(capabilities);
     for (const kase of cases) {
-      const avw = await capabilities.assets.hosted(aulaVoiceOf(kase.language));
-      expect(hex(avw)).toBe(kase.weights.sha256);
+      const weights = catalogLanguage(catalog, kase.language).aulaVoice;
+      const avw = await capabilities.assets.hosted(weights);
+      expect(hex(avw)).toBe(weights.sha256);
       // The conversion is deterministic: the raw files of the release give the float32 file's bytes.
       const rawModel = await releaseBytes(kase.files.model, kase.release);
       const rawConfig = await releaseBytes(kase.files.config, kase.release);
@@ -262,13 +257,11 @@ test(
           );
         concurrent.push(
           ...(await Promise.all(
-            Array.from({ length: 6 }, () =>
-              hostedBytes({ ...capabilities, http: localFetch }, cold, aulaVoiceOf(kase.language)),
-            ),
+            Array.from({ length: 6 }, () => hostedBytes({ ...capabilities, http: localFetch }, cold, weights)),
           )),
         );
       }
-      for (const built of concurrent) expect(hex(built)).toBe(kase.weights.sha256);
+      for (const built of concurrent) expect(hex(built)).toBe(weights.sha256);
 
       const calls = kase.cues.flatMap((text) =>
         engine.tts.tokenBatches(text, kase.language, []).map(({ ids }) => [0, ...ids, 0]),
@@ -345,7 +338,7 @@ test(
         // by one 10 ms frame: its last sound ends at a level threshold (`sound_span` of
         // aula-script), and the quiet decay of the last sound can cross it.
         const clock = (m: typeof model) => {
-          const spoken = speakCue(m, kase.language, words, pace);
+          const spoken = speakCue(m, RATE, kase.language, words, pace);
           if (spoken._tag === "Left") throw new Error(`no speech for "${text}": ${spoken.left}`);
           const { words: times, sentences, sounds } = spoken.right;
           return { words: times, sentences, sounds };

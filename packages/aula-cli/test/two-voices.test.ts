@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { m, DEFAULT_VOICE, videoRun } from "@beff/aula";
-import type { ResolvedVideo, Voice } from "@beff/aula";
+import type { ResolvedVideo } from "@beff/aula";
 import type { Narrator, Narrators, Timing, NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { fakeThreads, renderReply } from "./fixtures/test-pool.ts";
@@ -70,7 +70,7 @@ type Draw =
  * each `speak`, each clock of the sound (`time`/`tryTime`) and each predicted clock. The predicted
  * clock answers from the length of the words; the others fail, so a command that used them stops. */
 function counting() {
-  const state = { asked: [] as Voice[], spoken: 0, sound: 0, predicted: 0 };
+  const state = { asked: [] as string[], spoken: 0, sound: 0, predicted: 0 };
   const narrator: Narrator = {
     speak: () => {
       state.spoken += 1;
@@ -90,11 +90,11 @@ function counting() {
     },
   };
   const narrators: Narrators = {
-    files: (voice: Voice) => {
+    files: (voice: string) => {
       state.asked.push(voice);
       return Promise.resolve({ _tag: "Right" as const, right: undefined });
     },
-    of: (voice: Voice) => {
+    of: (voice: string) => {
       state.asked.push(voice);
       return narrator;
     },

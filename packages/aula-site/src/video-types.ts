@@ -3,11 +3,11 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { Either, Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
-import type { NarrationLanguage, Theme, Voice } from "@beff/aula";
+import type { Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
+import type { NarrationLanguage, Provider, Theme } from "@beff/aula";
 import type { ViewName } from "./views.ts";
 import type { Speech } from "aula-voice";
-import type { MusicMix, StemFile } from "aula-music";
+import type { MusicMix } from "aula-music";
 
 /** One video the page lists: a project. */
 export interface Video {
@@ -131,7 +131,7 @@ export interface BuildState {
   stems: { done: number; total: number } | null | undefined;
   /** The voice that speaks the video (`VoiceLike.effective`): the build tag of the player names
    * it. */
-  voice: Voice;
+  voice: string;
   /** The speed of the player that the build mixes the sound at (`localVideos`, #1151): each sound
    * of `chapters` is at it. */
   speed: number;
@@ -166,7 +166,7 @@ export type Pauses = Pick<Theme["narration"], "paragraphPauseSeconds" | "sentenc
  * (`theme.picture.background`), and the text of the notice of the video
  * (`theme.picture.notice`), null for none: the page shows it, and a clip stops above its band. */
 export interface PlayerTheme {
-  narrator: Voice;
+  narrator: string;
   /** The language of the narration of the video (#1429): the root's `aula.json` language. */
   language: NarrationLanguage;
   captions: Theme["captions"];
@@ -219,18 +219,9 @@ type VoiceCue = Pick<ScriptCue, "words" | "plain" | "sentences" | "sentencePause
  * The clock of a cue is its speech: the length and the word times of its samples. */
 export interface VoiceLike {
   /** The audio and the word times of `cue` with `voice`. */
-  speak(cue: VoiceCue, voice: Voice): Promise<Speech>;
-  /** The number of workers that speak `voice` at the same time: the build has at most this many
-   * requests in work. */
-  workers(voice: Voice): number;
+  speak(cue: VoiceCue, voice: string): Promise<Speech>;
+  /** The number of workers that speak a voice of `provider` at the same time: the build has at
+   * most this many requests in work. */
+  workers(provider: Provider): number;
 }
 export type VoiceCapability = Capability<"voice", VoiceLike>;
-
-/** The stems of the music library for the build: the samples of each file (`stemSamples` of
- * aula-music), fetched from the server or the site. A Left is why a file is not there
- * (for example an HTTP status): the build shows it as an error. `loaded` gets the count of the
- * files that are loaded, after each one. */
-export type MusicCapability = Capability<
-  "musicStems",
-  (files: readonly StemFile[], loaded: (done: number) => void) => Promise<Either<string, Int16Array[]>>
->;

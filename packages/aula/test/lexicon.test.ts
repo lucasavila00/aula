@@ -374,6 +374,6 @@ test("two lexicon calls for one video give the same lexicon: the passes borrow o
   const video = { language: "en" as const, theme: { narration: { lexicon: LEXICON } } };
   const first = getLexiconMemoized(bag, video);
   expect(getLexiconMemoized(bag, { ...video, theme: { narration: { lexicon: { ...LEXICON } } } })).toBe(first);
-  expect(getLexiconMemoized(bag, { ...video, language: "pt-BR" })).not.toBe(first);
+  expect(getLexiconMemoized(bag, { ...video, language: "es" })).not.toBe(first);
   expect(getLexiconMemoized(bag, { ...video, theme: { narration: { lexicon: {} } } })).not.toBe(first);
 });

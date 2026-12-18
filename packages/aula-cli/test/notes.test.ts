@@ -169,7 +169,7 @@ test("check of a pt-BR video gives the missing-data note and the provider notes 
     }),
     chapters: [lazy(ptChapter)],
   });
-  const { ok, out } = await checkNotes([], false, ptVideo, { ...EN, language: "pt-BR" });
+  const { ok, out } = await checkNotes([], false, ptVideo, { ...EN, language: "pt-br" });
   expect(ok).toBe(true);
   expect(out).toContain(
     'note: "pt-BR": aula has no ambiguous list and no dictionary to miss for pt-BR, so a word whose reading the context decides gets no note here (3 uses, the first at the title)',

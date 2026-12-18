@@ -102,7 +102,7 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
   if (text == null) throw new Error("the chapter did not read");
   for (const [language, frames] of [
     ["en", 92],
-    ["pt-BR", 115],
+    ["pt-br", 115],
     ["es", 115],
   ] as const) {
     const chapters = narrationScript(engine, { titleParts: [{ text: "Banks" }], theme: m.theme, language }, [text]);

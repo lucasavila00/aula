@@ -17,7 +17,6 @@ export type {
   BuiltChapter,
   Cue,
   Listing,
-  MusicCapability,
   Pauses,
   Place,
   PlayedVideo,

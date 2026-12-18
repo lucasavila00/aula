@@ -11,12 +11,17 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { type AssetsCapability, memoryStorage, type PinnedFile, type RunStorageCapability } from "aula-engine";
+import {
+  type AssetsCapability,
+  getEngineMemoized,
+  memoryStorage,
+  type PinnedFile,
+  type RunStorageCapability,
+} from "aula-engine";
 import type { Http, HttpCapability, LogCapability } from "aula-engine/capability";
 import { nodeEngine } from "@beff/aula/node";
 
 import { type FsCapability, cachedAsset, checkVoiceFiles, hostedBytes, placed } from "../src/node.ts";
-import { voiceFiles } from "../src/voices.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -100,7 +105,8 @@ test("checkVoiceFiles: the files at their places are not read and not downloaded
   await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
   const bag = { ...bagOf(got.fetch, []), runStorage };
-  for (const file of await placed(bag, voiceFiles("aula/aula", "en"))) {
+  const { site } = await getEngineMemoized(bag);
+  for (const file of await placed(bag, site.voiceFiles("aula/aula", "en").files)) {
     const at = cachedAsset(cacheFolder.path, file);
     await fs.mkdir(path.dirname(at), { recursive: true });
     await fs.writeFile(at, "");

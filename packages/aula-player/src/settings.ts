@@ -8,11 +8,11 @@
 // speed, the mark of the spoken word, the mix of the music) has its hard-wired default as the video's value. The app reads each key once, before the
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
 // ("Auto: the video's value") removes it. A kept value that is not valid here (bad JSON, a shape
-// that its Beff parser rejects, for example from a newer version, or a voice id that is not in
-// `NARRATORS` or that does not speak the language of the root) is ignored: the setting is the video's value, and the key stays, so a newer player
+// that its Beff parser rejects, for example from a newer version, or a voice id that is not a voice
+// of the page: a voice of the site that speaks the language of the root) is ignored: the setting is the video's value, and the key stays, so a newer player
 // still finds its value. An error of the storage goes up: nothing here catches it.
 
-import { isVoice, type Mode, speaks, type NarrationLanguage, type Theme, type Voice } from "@beff/aula";
+import type { Mode, NarrationLanguage, Theme } from "@beff/aula";
 import { MUSIC_MIX, type MusicMix } from "aula-music";
 import { uiStrings, type Pauses } from "aula-site";
 
@@ -55,9 +55,10 @@ export interface Setting<T> {
   default: T;
   /** The kept shape of the viewer's value `value`. */
   keep(value: T): unknown;
-  /** The choice of a kept value on a root in `language`: the viewer's value, the video's value (a
-   * kept shape that says so, as `{ _tag: "recommended" }` of the narrator), or not valid here. */
-  parse(value: unknown, language: NarrationLanguage): { success: true; data: Choice<T> } | { success: false };
+  /** The choice of a kept value on a page whose voices are `voices` (`PageData.voices`): the
+   * viewer's value, the video's value (a kept shape that says so, as `{ _tag: "recommended" }` of
+   * the narrator), or not valid here. */
+  parse(value: unknown, voices: readonly string[]): { success: true; data: Choice<T> } | { success: false };
 }
 
 /** The speeds of the player, in the order of the menu (#1151): the video plays this many times
@@ -71,7 +72,7 @@ const isSpeed = (speed: number): speed is Speed => SPEEDS.some((known) => known 
 
 /** The value of each setting. */
 export interface SettingValues {
-  narrator: Voice;
+  narrator: string;
   captions: KeptCaptions;
   /** The colours of the captions (#1159). */
   captionColors: CaptionColors;
@@ -96,7 +97,7 @@ export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
  * mode (`theme.mode`): a forced mode wins over the mode setting, and the colours of the page
  * (#1157): its accent (`theme.page`) and the colour of the player box (`theme.picture.background`). */
 export interface VideoTheme {
-  narrator: Voice;
+  narrator: string;
   /** The language of the narration of the video (#1429), when the theme gives it. */
   language?: NarrationLanguage | null | undefined;
   captions: Theme["captions"];
@@ -141,8 +142,8 @@ const times =
  * `/aula/en/`. The keys with no path before them (before #1528) are not read.
  *
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
- *   that is not in `NARRATORS`, or that does not speak the language of the root (another root
- *   that `aula web` served at the same origin and path), is not valid here. `{ "_tag": "recommended" }` is the video's value.
+ *   that is not a voice of the page (`PageData.voices`: a voice of another root that `aula web`
+ *   served at the same origin and path, of another language), is not valid here. `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
  * - `aula.captions.position` is no longer read (#1356): a stored value is ignored, and the
@@ -161,15 +162,13 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     key: "aula.narrator",
     default: "aula/aula",
     keep: (narrator) => ({ _tag: "picked", narrator }),
-    parse: (value, language) => {
+    parse: (value, voices) => {
       const parsed = Parsers.NarratorSetting.safeParse(value);
       if (!parsed.success) return { success: false };
       const kept = parsed.data;
       if (kept._tag === "recommended") return { success: true, data: VIDEO };
       const { narrator } = kept;
-      return isVoice(narrator) && speaks(narrator, language)
-        ? { success: true, data: viewer(narrator) }
-        : { success: false };
+      return voices.includes(narrator) ? { success: true, data: viewer(narrator) } : { success: false };
     },
   },
   captions: {
@@ -408,25 +407,25 @@ function json(text: string): unknown {
   }
 }
 
-/** The kept choice of `setting` on a root in `language`: the video's value when it has no key, or
- * when its kept value is not valid here (and then its key stays). */
-export function readSetting<T>(store: SettingStore, setting: Setting<T>, language: NarrationLanguage): Choice<T> {
+/** The kept choice of `setting` on a page whose voices are `voices`: the video's value when it has
+ * no key, or when its kept value is not valid here (and then its key stays). */
+export function readSetting<T>(store: SettingStore, setting: Setting<T>, voices: readonly string[]): Choice<T> {
   const text = store.getItem(setting.key);
   if (text == null) return VIDEO;
-  const parsed = setting.parse(json(text), language);
+  const parsed = setting.parse(json(text), voices);
   return parsed.success ? parsed.data : VIDEO;
 }
 
-/** The kept choice of each setting on a root in `language`. */
-export const readSettings = (store: SettingStore, language: NarrationLanguage): Choices => ({
-  narrator: readSetting(store, SETTINGS.narrator, language),
-  captions: readSetting(store, SETTINGS.captions, language),
-  captionColors: readSetting(store, SETTINGS.captionColors, language),
-  captionWords: readSetting(store, SETTINGS.captionWords, language),
-  speed: readSetting(store, SETTINGS.speed, language),
-  pauses: readSetting(store, SETTINGS.pauses, language),
-  mix: readSetting(store, SETTINGS.mix, language),
-  mode: readSetting(store, SETTINGS.mode, language),
+/** The kept choice of each setting on a page whose voices are `voices`. */
+export const readSettings = (store: SettingStore, voices: readonly string[]): Choices => ({
+  narrator: readSetting(store, SETTINGS.narrator, voices),
+  captions: readSetting(store, SETTINGS.captions, voices),
+  captionColors: readSetting(store, SETTINGS.captionColors, voices),
+  captionWords: readSetting(store, SETTINGS.captionWords, voices),
+  speed: readSetting(store, SETTINGS.speed, voices),
+  pauses: readSetting(store, SETTINGS.pauses, voices),
+  mix: readSetting(store, SETTINGS.mix, voices),
+  mode: readSetting(store, SETTINGS.mode, voices),
 });
 
 /** Keeps `choice` for `setting`: the video's value removes the key, and the viewer's value writes

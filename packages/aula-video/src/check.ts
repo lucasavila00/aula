@@ -272,7 +272,9 @@ export async function checkTimed<T>(
   const cues = narrationScript(engine, project, all);
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
   let timing: Promise<Either<unknown, T>> | undefined | null;
-  if (![...passes.values()].some((f) => [...f.read, ...f.rules].some(isError))) {
+  // A chapter that did not load is not run: its error does not stop the order pass of the others.
+  const loaded = [...passes].filter(([index]) => !unloaded.has(index)).map(([, f]) => f);
+  if (!loaded.some((f) => [...f.read, ...f.rules].some(isError))) {
     // The narrator never gets a text with an error of the read (a paragraph that is too long).
     timing = settled(time(cues));
     for (const index of targets) {

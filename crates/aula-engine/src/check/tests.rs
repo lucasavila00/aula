@@ -339,8 +339,7 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
         script: vec![],
         scope: None,
         unclear: Some(vec![]),
-        language: "en".into(),
-        word_data: true,
+        language: crate::bindings::aula::engine::types::NarrationLanguage::En,
         warnings_are_errors: false,
         open_moves_are_errors,
     }

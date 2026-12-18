@@ -31,7 +31,7 @@ pub(crate) fn export_plan(
     video: TimedVideo,
     options: ExportOptions,
 ) -> Result<ExportSteps, Diagnostic> {
-    let language = crate::Component::subtitle_language(options.language.clone())?;
+    let language = crate::Component::subtitle_language(options.language);
     let burn = options.captions == CaptionsMode::Picture && options.captions_on;
     let track = options.captions == CaptionsMode::Track
         || (options.captions == CaptionsMode::Picture && !options.captions_on);
@@ -344,7 +344,7 @@ mod tests {
             notice_band: 0.05,
             background: "#112233".into(),
             notice: Some("CC BY".into()),
-            language: "en-GB".into(),
+            language: crate::bindings::aula::engine::types::NarrationLanguage::En,
             clips,
         }
     }
@@ -494,13 +494,6 @@ mod tests {
             "/o/v.mp4",
         ];
         assert_eq!(steps.ffmpeg, expected);
-    }
-
-    #[test]
-    fn a_language_with_no_code_is_an_error() {
-        let mut opts = options(CaptionsMode::Off, Vec::new());
-        opts.language = "xx".into();
-        assert!(export_plan(video(Vec::new()), opts).is_err());
     }
 
     #[test]

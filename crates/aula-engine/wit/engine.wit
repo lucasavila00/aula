@@ -39,6 +39,10 @@ interface types {
   record say { place: location, text: string, spoken: string, plain: list<string>, readers: list<providers> }
   /// The providers of voices (#1071): `aula` reads phonemes, `phonon` reads text.
   flags providers { aula, phonon }
+  /// A narration language (the registry of crates/aula-site): `en` (British and American
+  /// English), `pt-br` (Brazilian Portuguese) and `es` (Spanish). Every call that reads a `say`
+  /// or a cue takes it.
+  enum narration-language { en, pt-br, es }
   /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
   record move { place: location, note: string, timing: string, done: bool, say: u32 }
   /// What a prepared clip is: a video (with its sound), or a sound.
@@ -98,7 +102,7 @@ interface host {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, providers};
+  use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, providers, narration-language};
 
   /// A box (a rectangle) in scene units: its lower-left and upper-right corners.
   record rect { low: point, high: point }
@@ -428,9 +432,8 @@ interface engine {
   slide-layout: func(paragraphs: list<string>, face: face-style) -> result<slide-text, diagnostic>;
   /// The SRT file of `blocks` (UTF-8, with no BOM).
   srt-text: func(blocks: list<caption-block>) -> string;
-  /// The ISO 639-2 code of the language of the BCP 47 tag `tag`, for the subtitle track of an
-  /// MP4: `en-GB` is `eng`. A language with no code is an error.
-  subtitle-language: func(tag: string) -> result<string, diagnostic>;
+  /// The ISO 639-2 code of `language`, for the subtitle track of an MP4: `en` is `eng`.
+  subtitle-language: func(language: narration-language) -> string;
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
   /// `path` is the name of the file in messages, and `bytes` the file (PNG, JPEG, WebP, GIF or
@@ -917,9 +920,9 @@ interface engine {
   /// The project lexicon of a video (`theme.narration.lexicon`) in the engine's form, made one
   /// time for a run: each pass of each chapter borrows it.
   resource lexicon {
-    /// The lexicon of `entries` for a narration in `language` (`"en"`, `"pt-BR"` or `"es"`). An
+    /// The lexicon of `entries` for a narration in `language`. An
     /// entry with a problem (`problems`) is left out.
-    of: static func(language: string, entries: list<lexicon-entry>) -> lexicon;
+    of: static func(language: narration-language, entries: list<lexicon-entry>) -> lexicon;
     /// The problems of the entries, at `place` (the `AulaVideo` call): a key that is not one
     /// word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token table, or
     /// a reading with no phonemes for `aula`, in the language of the lexicon.
@@ -928,23 +931,23 @@ interface engine {
 
   /// One narration chapter being built: the items of the chapter format.
   resource chapter {
-    /// Each pass takes `language`, the language of the narration (`"en"`, `"pt-BR"` or `"es"`):
-    /// the rules that read a `say` follow it. With `lexicon` (a lexicon of the same language),
-    /// each `say` speaks each word of the lexicon as a `pronounce` word, unless the word is a
-    /// `pronounce` word already. The title card and a Manim construct have none.
+    /// Each pass takes `language`, the language of the narration: the rules that read a `say`
+    /// follow it. With `lexicon` (a lexicon of the same language), each `say` speaks each word
+    /// of the lexicon as a `pronounce` word, unless the word is a `pronounce` word already. The
+    /// title card and a Manim construct have none.
     /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
-    text-pass: static func(chapter: u32, count: u32, language: string, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
+    text-pass: static func(chapter: u32, count: u32, language: narration-language, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
     /// The order pass of chapter `chapter` of `count` (`aula check`): the moves with no clock
     /// and no frames, and the checks of the picture after each animation. The picture is on
     /// frames of colour `background` (the theme's `picture.background`).
-    order-pass: static func(chapter: u32, count: u32, background: color, language: string, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
+    order-pass: static func(chapter: u32, count: u32, background: color, language: narration-language, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` of `count` against the narration of this chapter, on
     /// frames of colour `background`. The narration has a cue for the heading (or the title) and
     /// for each paragraph. Each move runs once. The scene leaves out the linear keys that the
     /// sampler interpolates to within a small error (`prune`); only a test of that rule turns it
     /// off. With `oracle`, the recording takes no description of an animation: it keeps every
     /// look and every key (only the tests that compare the frames against it use it).
-    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, prune: bool, oracle: bool, language: string, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, prune: bool, oracle: bool, language: narration-language, lexicon: option<borrow<lexicon>>) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
     /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
     /// leaves of each frame. The scene keeps every key.
@@ -1115,9 +1118,9 @@ interface engine {
   /// of each heading are the words of the `heading-spoken` of its chapter text.
   /// `paragraph-pause` and `sentence-pause` are the seconds between two paragraphs and between
   /// two sentences (`paragraphPauseSeconds` and `sentencePauseSeconds` of the theme of the
-  /// project). The rules that read a `say` follow `language`, the language of the narration
-  /// (`"en"`, `"pt-BR"` or `"es"`): the lexicon of the language and the plain text of a text voice.
-  narration-script: func(language: string, title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> result<list<list<script-cue>>, diagnostic>;
+  /// project). The rules that read a `say` follow `language`, the language of the narration: the
+  /// lexicon of the language and the plain text of a text voice.
+  narration-script: func(language: narration-language, title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> result<list<list<script-cue>>, diagnostic>;
   /// The clock of the speech of one cue, in samples from its start: its length, the start of
   /// each word of the cue's `words` (none for a clock with no word times: an estimate), the start
   /// of the samples of each sentence (before its first sound, with its margin), the first sound
@@ -1129,7 +1132,7 @@ interface engine {
   /// at the rate of the first drawn chapter, and has the video frames from the frame of its start
   /// to the frame of the next start. The captions break their lines with the grammar of
   /// `language`, the language of the narration. A font error of the captions is an error.
-  video-timeline: func(chapters: list<chapter-source>, fps: f64, language: string) -> result<timed-video, diagnostic>;
+  video-timeline: func(chapters: list<chapter-source>, fps: f64, language: narration-language) -> result<timed-video, diagnostic>;
   /// The motion stills of the scene frames `from` to `to` of a chapter: one each half second, at
   /// the first frame of that half second, with its second.
   motion-frames: func(%from: u32, to: u32) -> list<tuple<u32, f64>>;
@@ -1201,7 +1204,7 @@ interface engine {
     notice-band: f64,
     background: string,
     notice: option<string>,
-    language: string,
+    language: narration-language,
     clips: list<export-clip>,
   }
   /// One chapter video of `aula export` from the scene that the host drew: its MP4 file, the
@@ -1248,7 +1251,7 @@ interface engine {
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
   /// The engine errors on the text of a chapter: a heading or a paragraph with no spoken words
   /// in the G2P of `language`, the language of the narration.
-  check: func(language: string, text: chapter-text) -> list<diagnostic>;
+  check: func(language: narration-language, text: chapter-text) -> list<diagnostic>;
   /// The kind of an item of the timeline: a paragraph, a `say`, a move with its function, an
   /// open move, or an `embed`.
   enum item-kind { paragraph, say, show, open, embed }
@@ -1285,7 +1288,7 @@ interface engine {
   video-pace: func(chapters: list<pace>) -> pace;
   /// The narration of a chapter estimated from its script cues, at the rate of `language`, the
   /// language of the narration.
-  estimate-narration: func(language: string, cues: list<script-cue>) -> narration;
+  estimate-narration: func(language: narration-language, cues: list<script-cue>) -> narration;
   /// The words of a narration text: its runs with no space, with misaki's inline form as a part
   /// of one word. The engine's one word splitter (`narration-script` gives the words of each
   /// cue); for a text that is not a cue of a script.
@@ -1362,8 +1365,8 @@ interface engine {
   /// parts), and `title-card` what the passes of the title card gave: both are the video's.
   /// `script` is the narration script (the title card first) and `scope` its chapters
   /// (all when none); `unclear` the unclear words of each cue that the clock found (none: the
-  /// engine finds them). `word-data` is false for a language with no data for the word notes.
-  /// `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
+  /// engine finds them). A language with no data for the word notes gets one `missing-data`
+  /// note. `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
   /// (`aula export`: a video has no hold for a move that is not written) adds a `show-open-move`
   /// error for each open move.
   record check-options {
@@ -1377,8 +1380,7 @@ interface engine {
     script: list<list<script-cue>>,
     scope: option<list<u32>>,
     unclear: option<list<list<list<unclear-word>>>>,
-    language: string,
-    word-data: bool,
+    language: narration-language,
     warnings-are-errors: bool,
     open-moves-are-errors: bool,
   }
@@ -1494,26 +1496,26 @@ interface engine {
   load-g2p-data: func(
     gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
   ) -> result<_, diagnostic>;
-  /// The data of the part-of-speech tagger of `language` (`"pt-BR"`, spaCy's `pt_core_news_sm`,
-  /// or `"es"`, spaCy's `es_core_news_sm`): `spacy_pt.bin` or `spacy_es.bin` and `symbols.bin` of
+  /// The data of the part-of-speech tagger of `language` (`pt-br`, spaCy's `pt_core_news_sm`,
+  /// or `es`, spaCy's `es_core_news_sm`): `spacy_pt.bin` or `spacy_es.bin` and `symbols.bin` of
   /// the G2P data, and the weights and the labels of the asset host (`tagger_pt.bin` and
   /// `labels_pt.txt`, or `tagger_es.bin` and `labels_es.txt`). The host gives it when the engine
   /// first needs the tags of the language. Without this call, the tags of a text of the language
   /// are an error. Another language is an error.
-  load-tagger: func(language: string, spacy: list<u8>, tagger: list<u8>, labels: list<u8>, symbols: list<u8>) -> result<_, diagnostic>;
+  load-tagger: func(language: narration-language, spacy: list<u8>, tagger: list<u8>, labels: list<u8>, symbols: list<u8>) -> result<_, diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` item with the same parts gives in `language`, the language of the
   /// narration.
-  check-title: func(language: string, place: location, parts: list<say-part>) -> list<diagnostic>;
+  check-title: func(language: narration-language, place: location, parts: list<say-part>) -> list<diagnostic>;
   /// The words of one narration text whose reading is not clear, in the order of the text:
   /// each use. `words` is the words of a script cue (`script-cue.words`). A word that
   /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
   /// for each word. `language` is the language of the narration.
-  unclear-words: func(language: string, words: list<string>) -> result<list<unclear-word>, diagnostic>;
+  unclear-words: func(language: narration-language, words: list<string>) -> result<list<unclear-word>, diagnostic>;
   /// Like `unclear-words`, but the caller already has the eSpeak fallback parts of the spoken cue
   /// and the alone-phonemes of each word (same order as `words`). No new G2P pass.
   unclear-words-from: func(
-    language: string,
+    language: narration-language,
     words: list<string>,
     unknowns: list<string>,
     alone-phonemes: list<string>,
@@ -1525,9 +1527,9 @@ interface engine {
 
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a cue,
 /// 24,000 samples a second. One thread; the same bytes on every run and on every machine. The
-/// language of a cue is the `language` of each call (`"en"`, `"pt-BR"` or `"es"`).
+/// language of a cue is the `language` of each call.
 interface tts {
-  use types.{diagnostic};
+  use types.{diagnostic, narration-language};
   use engine.{spoken-cue, lexicon-entry};
 
   /// The options of one call. The model always speaks at its normal speed: no option changes it.
@@ -1577,10 +1579,10 @@ interface tts {
     /// G2P of the language), cut into calls of at most 250 phonemes, spoken, its words timed from
     /// the frames of their tokens, and paced (the sound of each sentence with its margins, and
     /// the pause between two sentences). Each word starts at a sample.
-    speak-cue: func(cue: cue-text, language: string, lexicon: list<lexicon-entry>) -> result<result<cue-speech, no-speech>, diagnostic>;
+    speak-cue: func(cue: cue-text, language: narration-language, lexicon: list<lexicon-entry>) -> result<result<cue-speech, no-speech>, diagnostic>;
     /// The same with the duration predictor only: no sound. The sound of a sentence is from its
     /// first sound token to its last one.
-    time-cue: func(cue: cue-text, language: string, lexicon: list<lexicon-entry>) -> result<result<cue-timing, no-speech>, diagnostic>;
+    time-cue: func(cue: cue-text, language: narration-language, lexicon: list<lexicon-entry>) -> result<result<cue-timing, no-speech>, diagnostic>;
   }
 
   /// The speech of a voice with no durations: `sounds` is the sound of each sentence of `cue`
@@ -1593,7 +1595,7 @@ interface tts {
   sentence-texts: func(cue: cue-text) -> result<list<string>, diagnostic>;
   /// `aula tokens`: the phonemes and the token ids of each model call of `text` (the project
   /// lexicon `lexicon`, then the G2P of the language), with batches of at most 510 phonemes.
-  token-batches: func(text: string, language: string, lexicon: list<lexicon-entry>) -> result<list<token-batch>, diagnostic>;
+  token-batches: func(text: string, language: narration-language, lexicon: list<lexicon-entry>) -> result<list<token-batch>, diagnostic>;
   /// The engine's weight file from the raw files of a release: `model.safetensors` and
   /// `config.json`. The same bytes on every machine.
   weight-file: func(model: list<u8>, config: list<u8>) -> result<list<u8>, diagnostic>;
@@ -1679,7 +1681,7 @@ interface music {
 /// serves the files, and writes the paths into the site bundle; the page reads them and never
 /// calls this interface.
 interface site {
-  use types.{diagnostic};
+  use types.{diagnostic, narration-language};
   /// A file that aula loads from a host, as it is pinned: its host (a base URL that ends with
   /// `/`), its name on the host, its size and its SHA-256.
   record pinned-file { host: string, name: string, bytes: u32, sha256: string }
@@ -1712,9 +1714,7 @@ interface site {
   /// A series of a library, which has a page: its id and its title.
   record site-series { id: string, title: string }
   /// The hosted files of a language.
-  record language-files { language: string, files: list<pinned-file> }
-  /// A voice that a site can have: its id and its files in each language.
-  record site-voice { id: string, files: list<language-files> }
+  record language-files { language: narration-language, files: list<pinned-file> }
   /// A video of a site with what its pages say and what it loads: its paths (as `site-paths`
   /// takes them), its title, the first paragraph of its text (the description of its pages), the
   /// label of each view (in the order of `site-video.views`, in the language of the video), the
@@ -1725,7 +1725,7 @@ interface site {
     title: string,
     description: option<string>,
     labels: list<string>,
-    language: string,
+    language: narration-language,
     voice: string,
     narrator: string,
     stems: list<pinned-file>,
@@ -1736,20 +1736,19 @@ interface site {
   /// root and the splash strings in that language (by their keys in the UI strings, and
   /// `isolationError`), its base path (none: each page has its own), whether its root plays its
   /// one video, the series of a library, the code of its root (none: a site of diagnostics), the
-  /// imported files of its scenes, every voice (the first is the voice of every site: its file in
-  /// the language of the root is the page's weight file), the voices of `bundle.voices` of
-  /// `aula.json` (none: every voice), the files of the tagger of each language, and whether the
-  /// page loads the hosted files from the site's copies.
+  /// imported files of its scenes, the voices of `bundle.voices` of `aula.json` (none: every
+  /// voice of the catalog; `aula/aula` is in every site, and its file in the language of the root
+  /// is the page's weight file), the files of the tagger of each language, and whether the page
+  /// loads the hosted files from the site's copies.
   record site-files-options {
     title: string,
-    language: string,
+    language: narration-language,
     splash: list<tuple<string, string>>,
     base: option<string>,
     video-root: bool,
     series: list<site-series>,
     code: option<site-code>,
     media: list<string>,
-    voices: list<site-voice>,
     bundled: option<list<string>>,
     taggers: list<language-files>,
     local-assets: bool,
@@ -1761,9 +1760,9 @@ interface site {
   /// A file of the code: its path in the bundle, and the folder of the page's build from its
   /// folder (`../…/assets/<build>/`), where it imports the packages that the page provides.
   record code-file { path: string, assets: string }
-  /// The paths of the site, and the path of the entry file of its code (none: a site of
-  /// diagnostics).
-  record bundle-paths { paths: paths, code: option<string> }
+  /// The paths of the site, the path of the entry file of its code (none: a site of
+  /// diagnostics), and the path of every file of the site, the site bundle too.
+  record bundle-paths { paths: paths, code: option<string>, files: list<string> }
   /// A file that the shell makes from the root's bundle: the site bundle, a file of the code, the
   /// source map of the file of the code at a path, the Markdown file of a video (by its id), and
   /// `llms.txt`.
@@ -1780,9 +1779,59 @@ interface site {
   /// the template of this version, when a splash string is missing, or when a video needs a voice
   /// that the site does not bundle.
   site-files: func(videos: list<page-video>, page: string, page-files: list<string>, options: site-files-options) -> result<list<site-file>, diagnostic>;
+  /// The files that an earlier `aula site` wrote in a folder, read from its site bundle (the text
+  /// of its `bundle-<build>.json`): the path of each from the folder, the site bundle too. An
+  /// error when it is not a site bundle of this version or names a file out of the folder.
+  earlier-files: func(bundle: string) -> result<list<string>, diagnostic>;
   /// The headers of a cross-origin isolated page: `aula web` sends them, and the service worker
   /// of a static site adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;
+
+  /// The provider of a voice: the narrator code that runs it, and the first part of its id.
+  enum provider { aula, phonon }
+  /// The gender of a voice, for the dialog of the voices.
+  enum gender { female, male }
+  /// A narration language: its tag (BCP 47, as the `language` of `aula.json` gives it), the
+  /// locales of the Phonon voices that speak it (in the order of the dialog of the voices), and
+  /// the weight file of its aula-voice.
+  record language-info { language: narration-language, tag: string, locales: list<string>, aula-voice: pinned-file }
+  /// A voice: its id (`<provider>/<voice>`, the value of `--voice` and of
+  /// `theme.narration.narrator`), its provider, the locale of its speech (BCP 47), its name, its
+  /// gender, a description of one line, the license of its model (a `CC-BY-NC-4.0` voice is
+  /// non-commercial) and its files (of `aula/aula`, the weight file of each language).
+  record voice {
+    id: string,
+    provider: provider,
+    locale: string,
+    name: string,
+    gender: gender,
+    description: string,
+    license: string,
+    files: list<pinned-file>,
+  }
+  /// The registry of the narration languages and of the voices (crates/aula-site), and the
+  /// numbers that the TypeScript side shares with the engine: the samples a second of each voice
+  /// and of the mix, the frames a second of a chapter, and the most words of one sentence of a
+  /// voice that reads text. The site bundle has it for the page.
+  record narration-catalog {
+    languages: list<language-info>,
+    voices: list<voice>,
+    sample-rate: u32,
+    fps: u32,
+    chunk-words: u32,
+  }
+  /// The files of a voice that speaks a language, and its key in the key of a kept clock or
+  /// speech: its id and the first 12 hex digits of the SHA-256 of each file.
+  record voice-pins { files: list<pinned-file>, key: string }
+
+  /// The catalog.
+  catalog: func() -> narration-catalog;
+  /// The files of a voice that speaks a language, and its key for a kept speech. `voice-unknown`
+  /// when `voice` is not a voice, `voice-language` when it does not speak `language`.
+  voice-files: func(voice: string, language: narration-language) -> result<voice-pins, diagnostic>;
+  /// The voice of a run: `--voice` (`given`), or the voice of the theme (`recommended`).
+  /// `voice-unknown` or `voice-language` on a wrong value.
+  run-voice: func(given: option<string>, recommended: string, language: narration-language) -> result<voice, diagnostic>;
 }
 
 world aula {

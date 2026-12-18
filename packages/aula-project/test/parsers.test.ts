@@ -34,27 +34,24 @@ test("present package.json fields pass through; an absent exports is no exports"
   expect(nulled.data.exports ?? "absent").toBe("absent");
 });
 
-test("the data of a page parses with its voices absent, null or undefined, and needs its language", () => {
-  // `language` is required declared data (#1459 follow-up): only the optional `voices` varies.
-  const required = {
-    bundle: "bundle-0a1b2c3d.json",
-    weights: "aula-assets/ab/aula-voice.avw",
-    language: "en" as const,
+test("the data of a page needs its language, its weight file and the voices of its site", () => {
+  const weights = {
+    url: "aula-assets/ab/aula-voice.avw",
+    host: "https://v.example/",
+    name: "aula-voice.avw",
+    bytes: 3,
+    sha256: "ab",
   };
-  for (const value of [undefined, null] as const) {
-    const parsed = Parsers.PageData.safeParse({ ...required, voices: value });
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) throw new Error("the absent-spelled page data parses");
-    expect(parsed.data.voices ?? "absent").toBe("absent");
-    expect(parsed.data.language).toBe("en");
-  }
-  expect(Parsers.PageData.safeParse(required).success).toBe(true);
+  const required = { bundle: "bundle-0a1b2c3d.json", weights, language: "pt-br", voices: ["aula/aula"] };
+  const parsed = Parsers.PageData.safeParse(required);
+  expect(parsed.success).toBe(true);
+  if (!parsed.success) throw new Error("the page data parses");
+  expect(parsed.data.voices).toEqual(["aula/aula"]);
+  expect(parsed.data.language).toBe("pt-br");
   const { language: _language, ...withoutLanguage } = required;
   expect(Parsers.PageData.safeParse(withoutLanguage).success).toBe(false);
   expect(Parsers.PageData.safeParse({ ...required, language: null }).success).toBe(false);
-  const present = Parsers.PageData.safeParse({ ...required, voices: ["aula/aula"], language: "pt-BR" });
-  expect(present.success).toBe(true);
-  if (!present.success) throw new Error("the present page data parses");
-  expect(present.data.voices).toEqual(["aula/aula"]);
-  expect(present.data.language).toBe("pt-BR");
+  expect(Parsers.PageData.safeParse({ ...required, language: "pt-BR" }).success).toBe(false);
+  expect(Parsers.PageData.safeParse({ ...required, voices: null }).success).toBe(false);
+  expect(Parsers.PageData.safeParse({ ...required, weights: weights.url }).success).toBe(false);
 });

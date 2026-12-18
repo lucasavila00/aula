@@ -654,27 +654,31 @@ thread_local! {
     static TAGGERS: RefCell<Vec<(PosLanguage, aula_voice_g2p::PosTagger)>> = const { RefCell::new(Vec::new()) };
 }
 
+use aula_site::catalog::NarrationLanguage;
 use aula_voice_g2p::PosLanguage;
 
-/// The language of a tagger of the narration tag `language` (`"pt-BR"` or `"es"`); another tag
-/// is an error.
-fn tagger_language(language: &str) -> Result<PosLanguage, Diagnostic> {
-    PosLanguage::from_tag(language).ok_or_else(|| {
-        crate::convert::err_code(
+/// The language of the tagger of the narration language `language` (pt-BR or es); another
+/// language is an error.
+fn tagger_language(language: NarrationLanguage) -> Result<PosLanguage, Diagnostic> {
+    match language {
+        NarrationLanguage::PtBr => Ok(PosLanguage::Portuguese),
+        NarrationLanguage::Es => Ok(PosLanguage::Spanish),
+        NarrationLanguage::En => Err(crate::convert::err_code(
             format!(
-                "no part-of-speech tagger for the language \"{language}\": pt-BR and es have one"
+                "no part-of-speech tagger for the language \"{}\": pt-BR and es have one",
+                language.tag()
             ),
             None,
             "tagger-language-error",
-        )
-    })
+        )),
+    }
 }
 
 /// The data of the tagger of `language` (`load-tagger` of the WIT): the host gives it once, when
 /// the engine first needs its tags. The buffers are leaked into `&'static [u8]`, as for
 /// [`load_g2p_data`].
 pub(crate) fn load_tagger(
-    language: &str,
+    language: NarrationLanguage,
     spacy: Vec<u8>,
     tagger: Vec<u8>,
     labels: Vec<u8>,
@@ -1073,10 +1077,21 @@ mod tests {
     #[test]
     fn each_front_end_answers_its_own_rows() {
         use super::{ES_CHARS_PER_SECOND, PT_CHARS_PER_SECOND};
-        // The tag registry: exact tags, and English is British.
-        assert!(matches!(FrontEnd::of("pt-BR"), FrontEnd::Portuguese));
-        assert!(matches!(FrontEnd::of("es"), FrontEnd::Spanish));
-        assert!(matches!(FrontEnd::of("en"), FrontEnd::British));
+        // Each narration language has its front end, and English is British.
+        assert!(matches!(
+            FrontEnd::of(aula_site::catalog::NarrationLanguage::PtBr),
+            FrontEnd::Portuguese
+        ));
+        assert!(matches!(
+            FrontEnd::of(aula_site::catalog::NarrationLanguage::Es),
+            FrontEnd::Spanish
+        ));
+        assert!(matches!(
+            FrontEnd::of(aula_site::catalog::NarrationLanguage::En),
+            FrontEnd::British
+        ));
+        assert!(FrontEnd::British.has_word_data());
+        assert!(!FrontEnd::Portuguese.has_word_data());
         // The tagger limit and the dictionary misses are the British pass's alone.
         assert!(FrontEnd::British.has_tagger_limit());
         assert!(FrontEnd::British.has_dictionary_misses());
@@ -1176,7 +1191,14 @@ mod tests {
     /// A language with no tagger is an error.
     #[test]
     fn load_tagger_of_another_language_is_an_error() {
-        let error = super::load_tagger("en-GB", vec![], vec![], vec![], vec![]).unwrap_err();
+        let error = super::load_tagger(
+            aula_site::catalog::NarrationLanguage::En,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+        )
+        .unwrap_err();
         assert_eq!(error.code.as_deref(), Some("tagger-language-error"));
     }
 }

@@ -111,7 +111,7 @@
 // handler.
 
 import type { Capabilities } from "@beff/diy";
-import type { Voice } from "@beff/aula";
+import { DEFAULT_VOICE } from "@beff/aula";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -119,7 +119,6 @@ import type { BuildState, BuiltChapter, Place, PlayedVideo, TimelineChapter, UiS
 import { type CaptionBlock, captionAt, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "aula-project";
-import { VOICES } from "aula-voice";
 
 import type {
   AudioCapability,
@@ -264,7 +263,7 @@ export interface Moment {
   wait: Wait | null | undefined;
   /** The voice that is too slow on this device (slow-voice.ts) while the indicator shows a wait
    * for its speech, else null: the button "Use aula-voice" shows under the indicator. */
-  slow: Voice | null | undefined;
+  slow: string | null | undefined;
   /** The error of the build while playback waits on it (the state `failed`), else null: the
    * indicator shows it in place of a wait. */
   error: string | null | undefined;
@@ -318,12 +317,12 @@ interface Video {
    * build's `stems`); null when every one is loaded. */
   stems: Progress | null | undefined;
   /** The voice of the build's last state, or null before its first state. */
-  voice: Voice | null | undefined;
+  voice: string | null | undefined;
   /** The speed of the sound of the build's last state, or null before its first state. */
   speed: number | null | undefined;
   /** The voice that the viewer picked while the build's state has another one (`Player.expect`),
    * else null. Until the build's state has it, no chapter is ready: they have the old voice. */
-  expected: Voice | null | undefined;
+  expected: string | null | undefined;
   /** The build's `speeches`: for each chapter that is not drawn, the cues that have their speech,
    * for a voice whose clock is its speech. */
   speeches: (Progress | null | undefined)[];
@@ -371,7 +370,7 @@ export interface Player {
   /** The viewer picked a voice, and the video is spoken with `voice` from now (null: with the
    * voice of the build, after a pick that stopped). Until the build's state has that voice, the
    * player waits at the position: the sound of the old voice stops at once. */
-  expect(voice: Voice | null | undefined): void;
+  expect(voice: string | null | undefined): void;
   /** The video plays at `speed` from now (#1151), 1 at the start: the build mixes the sound at it.
    * Until the build's state has that speed, the player waits at the position: the sound at the old
    * speed stops at once. */
@@ -414,8 +413,8 @@ function waitAt(current: Video, from: number, voice: VoiceLoad | null | undefine
   if (current.chapters.length === 0) return { kind: "build" };
   if (voice)
     return voice.step === "start"
-      ? { kind: "start", voice: voice.voice }
-      : { kind: "voice", voice: voice.voice, received: voice.received, total: voice.total };
+      ? { kind: "start", name: voice.name }
+      : { kind: "voice", name: voice.name, received: voice.received, total: voice.total };
   if (current.stems) return { kind: "music", ...current.stems };
   // The ready part ends where the first step blocks it: in the chapter there.
   const end = readyAt(current, from);
@@ -531,9 +530,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
 
   /** The voice of `current` while the indicator `show` waits for its speech and the video waited
    * too long for speech (slow-voice.ts); else null. aula-voice is the voice that the button gives. */
-  const slowAt = (current: Video, show: Look): Voice | null | undefined => {
+  const slowAt = (current: Video, show: Look): string | null | undefined => {
     const { voice } = current;
-    if (voice == null || VOICES[voice].provider === "aula" || voiceLoad != null) return null;
+    if (voice == null || voice === DEFAULT_VOICE || voiceLoad != null) return null;
     return show.loading && show.wait?.kind === "speak" && slowIn(watching, current.name) ? voice : null;
   };
 

@@ -7,7 +7,6 @@
 
 import { Capabilities } from "@beff/diy";
 import { type FileUrl, getEngineModulesMemoized, memoryStorage, once } from "aula-engine";
-import { aulaVoiceOf } from "aula-voice";
 
 import { type App, pageApp } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";
@@ -109,13 +108,13 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
    * the HTML, in parallel with the engine. The page reads that request here (and starts it on
    * another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
    * (src/asset-cache.ts), and gives them to the workers of the cues. The splash shows the
-   * download. The weights of the language of the root: the page's data has their URL, and the
-   * narration tables give their length and SHA-256 (`aulaVoiceOf`). */
-  const pageWeights = aulaVoiceOf(data.language);
+   * download. The weights of the language of the root: the page's data has their URL, their
+   * length and their SHA-256. */
+  const pageWeights = data.weights;
   const readWeights = async (): Promise<Uint8Array<ArrayBuffer>> => {
     const request = platform.aulaVoice;
     if (!request) throw new Error("the page has no request for aula-voice's weight file");
-    const url = data.weights;
+    const { url } = pageWeights;
     const splash = getSplashMemoized(capabilities);
     splash.voice("download", 0, null);
     // One try, with no retry: a failure is the error screen, with the URL of the file.

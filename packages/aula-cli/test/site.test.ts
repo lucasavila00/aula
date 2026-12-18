@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,7 +10,6 @@ import { Window } from "happy-dom";
 import { afterAll, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
-import { AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
 import { pickBed } from "aula-music";
 import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
 import { texts } from "aula-video";
@@ -28,7 +27,15 @@ import {
   type RunStorageCapability,
   getG2pMemoized,
 } from "aula-engine";
-import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices, videoRun } from "@beff/aula";
+import {
+  catalogLanguage,
+  catalogVoice,
+  resolveChapters,
+  recommendedVoice,
+  renderChapter,
+  resolveVideos,
+  videoRun,
+} from "@beff/aula";
 import type { HostedFilesCapability } from "../src/capabilities.ts";
 import type { LogCapability } from "aula-engine/capability";
 
@@ -46,6 +53,14 @@ const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts t
 const tested = await nodeEngine();
 
 const engine = await getG2pMemoized(tested);
+/** The engine's catalog, aula-voice's English weight file, and the voices of an English site. */
+const CATALOG = engine.site.catalog();
+const AULA_VOICE_WEIGHTS = catalogLanguage(CATALOG, "en").aulaVoice;
+const ENGLISH_VOICES = CATALOG.voices
+  .filter((voice) => voice.provider === "aula" || catalogLanguage(CATALOG, "en").locales.includes(voice.locale))
+  .map((voice) => voice.id);
+/** The `weights` of the page data, with the weight file at `url`. */
+const weightsAt = (url: string | undefined | null) => ({ ...AULA_VOICE_WEIGHTS, url });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");
@@ -281,24 +296,22 @@ test(
     // A chapter is a lazy part: a file of its own, not in the entry file.
     expect(map).not.toContain('"tree:01-start-here/a-dot-appears.ts"');
     expect(media).toEqual([]);
-    expect(existsSync(path.join(out, "tree"))).toBe(false);
-    expect(existsSync(path.join(out, "tree.json"))).toBe(false);
     // The page loads the weight file from its host: the site has no copy.
     expect(await weightFiles(out)).toEqual([]);
     const html = await fs.readFile(path.join(out, "index.html"), "utf8");
     expect(html).toContain("<title>Series</title>");
     expect(pageDataOf(html)).toEqual({
       bundle: await bundleFile(out),
-      weights: placeOf(AULA_VOICE_WEIGHTS)?.url,
+      weights: weightsAt(placeOf(AULA_VOICE_WEIGHTS)?.url),
       language: "en",
+      voices: ENGLISH_VOICES,
     });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
-    // The site bundle at the build's name (#1314): `bundle-<id>.json`, `<id>` the folder of the
-    // entry chunk the page names, and no bundle at the fixed name.
+    // The site bundle at the build's name: `bundle-<id>.json`, `<id>` the folder of the entry
+    // chunk the page names.
     expect(await bundleFile(out)).toBe(`bundle-${entryId(html)}.json`);
-    expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
     expect(lines).toContain(WIP_SKIPPED);
     expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 videos, \d+ files, \d+ kB$/));
   },
@@ -523,7 +536,15 @@ test(
       views: ["video", "article", "slides"],
     });
     // The page of each series of the library (#1642), with the title of the series.
-    expect(series.map((one) => one.id)).toEqual(["basics", "short", "layouts", "text-and-voice", "series", "kit-logo"]);
+    expect(series.map((one) => one.id)).toEqual([
+      "basics",
+      "short",
+      "layouts",
+      "text-and-voice",
+      "m",
+      "series",
+      "kit-logo",
+    ]);
     for (const one of series) {
       const page = await fs.readFile(path.join(out, one.id, "index.html"), "utf8");
       expect(page).toContain(`<title>${one.title}</title>`);
@@ -641,8 +662,6 @@ test("a library: the order of the code, a series page for each series, nested pa
   // Only the files that the code imports.
   expect(media).toEqual(["02-basics/01-first/pictures/fig.png"]);
   expect(existsSync(path.join(out, "media/02-basics/01-first/notes.md"))).toBe(false);
-  expect(existsSync(path.join(out, "tree"))).toBe(false);
-  expect(existsSync(path.join(out, "tree.json"))).toBe(false);
   const html = await fs.readFile(path.join(out, "index.html"), "utf8");
   expect(html).toContain('<base href="/aula/" />');
   expect(html).toContain("<title>My videos</title>");
@@ -824,7 +843,6 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   await write(root, { ...ROOT_FILES, "index.ts": emptyProject("wip", "WIP", true) });
   expect(await site(capabilities(lines), { folder: root, out, base: null })).toBe(true);
   expect(lines).toEqual([WIP_SKIPPED]);
-  expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
   expect((await fs.readdir(out)).filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name))).toEqual([]);
   const kept: string[] = [];
   expect(await site(capabilities(kept), { folder: root, out, base: null, includeDrafts: true })).toBe(true);
@@ -862,33 +880,65 @@ test("a second run replaces the files of the first", async () => {
   expect(existsSync(path.join(out, "b"))).toBe(false);
 });
 
-// The site bundle at the build's name (#1314): same app build, same name on each run (the id is
-// a hash of the app build's files, vite.ts); a run removes a bundle at the fixed name of an older
-// version and one at another build's name, with the pages of the videos it listed.
-test("the site bundle is named from the entry chunk, the same on each run, and older bundles go", async () => {
+/** `name` with `/` between its parts. */
+const slash = (name: string): string => name.split(path.sep).join("/");
+
+/** Each file under `out`, as a path from it with `/`, and each folder that is empty. */
+async function filesIn(out: string): Promise<{ files: string[]; empty: string[] }> {
+  const entries = await fs.readdir(out, { recursive: true });
+  const at = (name: string) => path.join(out, name);
+  return {
+    files: entries
+      .filter((name) => statSync(at(name)).isFile())
+      .map(slash)
+      .toSorted(),
+    empty: entries.filter((name) => statSync(at(name)).isDirectory() && readdirSync(at(name)).length === 0).map(slash),
+  };
+}
+
+test("a second run into the same folder leaves only the files that it wrote, and no empty folder", async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  await write(root, {
+    ...ROOT_FILES,
+    "index.ts": seriesModule("s", "T", ["a", "b"], ""),
+    "a/index.ts": emptyProject("a", "A", false),
+    "b/index.ts": `import old from "./pictures/old.png";\nexport const picture = old;\n${emptyProject("b", "B", false)}`,
+    "b/pictures/old.png": "old",
+  });
+  await site(capabilities([]), { folder: root, out, base: null });
+  const first = await filesIn(out);
+  expect(first.files).toEqual((await bundleJson(out)).files.toSorted());
+  expect(first.files).toContain("b/index.html");
+  expect(first.files).toContain("media/b/pictures/old.png");
+  await fs.rm(path.join(root, "b"), { recursive: true });
+  await write(root, { ...ROOT_FILES, "index.ts": seriesModule("s", "T", ["a"], "") });
+  await site(capabilities([]), { folder: root, out, base: null });
+  const second = await filesIn(out);
+  expect(second.files).toEqual((await bundleJson(out)).files.toSorted());
+  expect(second.empty).toEqual([]);
+  expect(first.files.filter((file) => !second.files.includes(file))).toContain("b/index.html");
+});
+
+test("the site bundle is named from the entry chunk, the same on each run", async () => {
   await using run = await videoRun(await nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
   await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
-  await write(out, {
-    "bundle.json": JSON.stringify({ videos: [{ id: "old-one" }] }),
-    "bundle-deadbeef.json": JSON.stringify({ _tag: "Right", right: { videos: [{ id: "old-two" }] } }),
-    "old-one/index.html": "old page",
-  });
   await site(capabilities([]), { folder: root, out, base: null });
   const html = await fs.readFile(path.join(out, "index.html"), "utf8");
   expect(await bundleFile(out)).toBe(`bundle-${entryId(html)}.json`);
-  expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
-  expect(existsSync(path.join(out, "bundle-deadbeef.json"))).toBe(false);
-  expect(existsSync(path.join(out, "old-one"))).toBe(false);
   await using againFolder = await temp();
   await site(capabilities([]), { folder: root, out: againFolder.path, base: null });
   expect(await bundleFile(againFolder.path)).toBe(await bundleFile(out));
 });
 
-test("an older site bundle that gives no videos is an error naming it, before the old site goes", async () => {
+test("a site bundle in the output folder that lists no files is an error, before the old site goes", async () => {
   await using run = await videoRun(await nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
@@ -896,28 +946,11 @@ test("an older site bundle that gives no videos is an error naming it, before th
   const out = outFolder.path;
   await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
   await write(out, {
-    "bundle.json": JSON.stringify({ _tag: "Left", left: [] }),
+    "bundle-deadbeef.json": JSON.stringify({ _tag: "Right", right: { videos: [{ id: "old-one" }] } }),
     "old-one/index.html": "old page",
   });
-  await expect(site(capabilities([]), { folder: root, out, base: null })).rejects.toThrow(
-    /bundle\.json: Failed to decode one of \(\(right\) expected object \| \(videos\) expected array\)/,
-  );
+  await expect(site(capabilities([]), { folder: root, out, base: null })).rejects.toThrow(/does not list its files/);
   expect(existsSync(path.join(out, "old-one/index.html"))).toBe(true);
-});
-
-test("a run removes the weight files and the stems of an older version, and writes none", async () => {
-  await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
-  await using outFolder = await temp();
-  const out = outFolder.path;
-  await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
-  await fs.writeFile(path.join(out, "aula-voice.avw"), "stale");
-  await fs.writeFile(path.join(out, "aula-voice-deadbeefcafe.avw"), "stale-hash");
-  await write(out, { "music/v0.1.0/pulse-0.wav": "stale stem" });
-  await site(capabilities([]), { folder: root, out, base: null });
-  expect(await weightFiles(out)).toEqual([]);
-  expect(existsSync(path.join(out, "music"))).toBe(false);
 });
 
 test(
@@ -955,7 +988,7 @@ test(
     for (const page of ["index.html", "a/index.html"]) {
       expect(pageDataOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
         bundle: BUNDLE,
-        weights: copyOf(AULA_VOICE_WEIGHTS),
+        weights: weightsAt(copyOf(AULA_VOICE_WEIGHTS)),
         language: "en",
         voices: ["aula/aula"],
       });
@@ -967,8 +1000,9 @@ test(
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
       bundle: BUNDLE,
-      weights: placeOf(AULA_VOICE_WEIGHTS)?.url,
+      weights: weightsAt(placeOf(AULA_VOICE_WEIGHTS)?.url),
       language: "en",
+      voices: ENGLISH_VOICES,
     });
   },
 );
@@ -989,15 +1023,19 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
     "b/index.ts": emptyProject("b", "B", false),
   });
   await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
-  const files = [AULA_VOICE_WEIGHTS, ...VOICES["phonon/maeve"].files, ...VOICES["phonon/hugh"].files].map(copyOf);
+  const files = [
+    AULA_VOICE_WEIGHTS,
+    ...catalogVoice(CATALOG, "phonon/maeve").files,
+    ...catalogVoice(CATALOG, "phonon/hugh").files,
+  ].map(copyOf);
   for (const file of files) expect(existsSync(path.join(out, file))).toBe(true);
   expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
-    voices: voices.filter((voice) => ["aula/aula", "phonon/maeve", "phonon/hugh"].includes(voice)),
+    voices: ENGLISH_VOICES.filter((voice) => ["aula/aula", "phonon/maeve", "phonon/hugh"].includes(voice)),
   });
   // `"all"` bundles every voice.
   await write(root, aulaJson({ voices: "all" }));
   await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
-  const freya = VOICES["phonon/freya"].files[0];
+  const freya = catalogVoice(CATALOG, "phonon/freya").files[0];
   if (freya == null) throw new Error("phonon/freya has no file");
   expect(existsSync(path.join(out, copyOf(freya)))).toBe(true);
 });
@@ -1027,7 +1065,7 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
   );
   await site(capabilities([]), { folder: root, out, base: null });
   expect(existsSync(path.join(out, COPIES))).toBe(false);
-  expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).not.toHaveProperty("voices");
+  expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({ voices: ENGLISH_VOICES });
 });
 
 test("a folder with no aula.json, a missing folder and an output inside the folder stop the command", async () => {
@@ -1276,7 +1314,6 @@ test("each file of the built page, and each kind of media file, has a content ty
     videoRoot: false,
     series: [],
     media: [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"],
-    voices: [{ id: "aula/aula", files: [{ language: "en", files: [AULA_VOICE_WEIGHTS] }] }],
     taggers: [],
     localAssets: false,
   });

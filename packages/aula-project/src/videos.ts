@@ -104,17 +104,20 @@ import {
   soundStart,
   videoTimeline,
   getTaggerMemoized,
+  getEngineMemoized,
+  Lazy,
+  once,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import {
+  catalogVoice,
   DEFAULT_VOICE,
   type NarrationLanguage,
   type ResolvedMusic,
   type Track,
-  type Voice,
   videoRun,
 } from "@beff/aula";
 import {
@@ -125,11 +128,19 @@ import {
   MUSIC_MIX,
   type MusicMix,
   pickBed,
+  type StemFile,
+  stemSamples,
 } from "aula-music";
-import { type Speech, timeChapter, type Timing, voiceKey } from "aula-voice";
+import { type Speech, timeChapter, type Timing, type VoiceChoice } from "aula-voice";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 
+import {
+  listedWorkspace,
+  type ModulesCapability,
+  type StageCapability,
+  type WorkspaceCapability,
+} from "./built-workspace.ts";
 import { attempt } from "./pool.ts";
 import { type Due, workersNeeded } from "./schedule.ts";
 import {
@@ -137,7 +148,6 @@ import {
   type BuildState,
   type BuildWatcher,
   type BuiltChapter,
-  type MusicCapability,
   type Place,
   type PlayedVideo,
   type PlayerTheme,
@@ -162,18 +172,27 @@ export interface ListedWorkspace {
   project(id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined;
 }
 
-/** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
- * the workspace's code. */
-export type LoadProjects = () => Promise<Either<Diagnostic[], ListedWorkspace>>;
+/** The workspace's projects, loaded from the files now on each call, each video resolved for the
+ * voice that speaks it with the player's setting `voices`; a Left has the diagnostics of the
+ * workspace's code. */
+export type LoadProjects = (voices: VoiceChoice) => Promise<Either<Diagnostic[], ListedWorkspace>>;
 
 export type BuildCapabilities = Capabilities<
-  AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
+  AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability
 >;
+
+/** The samples of the stems `files` of a music bed: a Left is why a file is not there (for
+ * example an HTTP status), which the build shows as an error. `loaded` gets the count of the files
+ * that are loaded, after each one. */
+export type LoadStems = (
+  files: readonly StemFile[],
+  loaded: (done: number) => void,
+) => Promise<Either<string, Int16Array[]>>;
 
 /** The answer of the narrator to a request that the build no longer needs: the voice of the
  * request is not the voice of the build now (the viewer chose another voice). The build drops it. */
 export class DroppedCue extends Error {
-  constructor(voice: Voice) {
+  constructor(voice: string) {
     super(`the cue of the voice ${voice} was dropped`);
     this.name = "DroppedCue";
   }
@@ -187,11 +206,10 @@ async function unlessDropped<T>(request: Promise<T>) {
   throw result.left;
 }
 
-/** The key of a cue with the voice `voice`: the voice key (its id and its pins, `voiceKey`), the
- * words and the pause between sentences. A change of the voice makes each cue again, and a new pin
- * never uses an old sound. */
-const keyOf = (cue: ScriptCue, voice: Voice, language: NarrationLanguage): string =>
-  JSON.stringify([voiceKey(voice, language), cue.words, cue.sentencePause]);
+/** The key of a cue with the voice whose key is `voiceKey` (its id and its pins in the language of
+ * the video, `voice-files` of the engine): the voice key, the words and the pause between
+ * sentences. A change of the voice makes each cue again, and a new pin never uses an old sound. */
+const keyOf = (cue: ScriptCue, voiceKey: string): string => JSON.stringify([voiceKey, cue.words, cue.sentencePause]);
 
 /** The lead of the build: a chapter is due this many seconds before the player gets to it. It holds
  * what the estimate of the work does not count: the drawing and the mix of the chapter, a long cue
@@ -327,7 +345,10 @@ class Build {
     return this.client ?? fault("the engine of a video that has not loaded", "report it");
   }
   /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
-  voice: Voice = DEFAULT_VOICE;
+  voice: string = DEFAULT_VOICE;
+  /** The key of the voice in the language of the video (`voice-files` of the engine), set at each
+   * load: the key of each kept cue has it. */
+  voiceKey = "";
   /** The language of the loaded video (#1429): the root's `aula.json` language. */
   language(): NarrationLanguage {
     if (this.project == null) return fault("the language of a video that has not loaded", "report it");
@@ -516,9 +537,7 @@ class Build {
   /** The keys of the cues of the chapters of the kept part. */
   keptKeys(): Set<string> {
     return new Set(
-      [...this.keptPart()].flatMap((index) =>
-        (this.script[index] ?? []).map((cue) => keyOf(cue, this.voice, this.language())),
-      ),
+      [...this.keptPart()].flatMap((index) => (this.script[index] ?? []).map((cue) => keyOf(cue, this.voiceKey))),
     );
   }
 
@@ -540,13 +559,13 @@ class Build {
 
   /** True when cue `cue` has a speech, or one in progress. */
   said(cue: ScriptCue): boolean {
-    const key = keyOf(cue, this.voice, this.language());
+    const key = keyOf(cue, this.voiceKey);
     return this.kept.has(key) || this.speaking.has(key);
   }
 
   /** True when each cue of chapter `chapter` has its clock. */
   clocked(chapter: number): boolean {
-    return (this.script[chapter] ?? []).every((cue) => this.kept.has(keyOf(cue, this.voice, this.language())));
+    return (this.script[chapter] ?? []).every((cue) => this.kept.has(keyOf(cue, this.voiceKey)));
   }
 
   /** The cues that the window needs, nearest to the position first: the cue at the position to the
@@ -585,7 +604,7 @@ class Build {
       let unmade = 0;
       (this.script[index] ?? []).forEach((cue, i) => {
         const place = span.cues[i];
-        if (place && !this.kept.has(keyOf(cue, this.voice, this.language()))) unmade += place.end - place.start;
+        if (place && !this.kept.has(keyOf(cue, this.voiceKey))) unmade += place.end - place.start;
       });
       const left = measured ? (span.start - at) / this.speed - FILL_SECONDS : 0;
       return [{ work: unmade * rate, left }];
@@ -635,8 +654,8 @@ class Build {
   narration(index: number): Narration {
     const cues = this.script[index] ?? [];
     const timings = cues.map((cue) => {
-      const kept = this.kept.get(keyOf(cue, this.voice, this.language()));
-      if (!kept) throw new Error(`no clock of the cue ${keyOf(cue, this.voice, this.language())}`);
+      const kept = this.kept.get(keyOf(cue, this.voiceKey));
+      if (!kept) throw new Error(`no clock of the cue ${keyOf(cue, this.voiceKey)}`);
       return kept.timing;
     });
     return timeChapter(this.engine(), cues, timings);
@@ -645,7 +664,7 @@ class Build {
   /** Draws chapter `index` of `project` on the clocks of its cues, and publishes the drawing when
    * it differs from the published one. A Left has the diagnostics of the drawing. */
   draw(project: LocalVideo, index: number): Either<Diagnostic[], void> {
-    const keys = (this.script[index] ?? []).map((cue) => keyOf(cue, this.voice, this.language()));
+    const keys = (this.script[index] ?? []).map((cue) => keyOf(cue, this.voiceKey));
     const narration = this.narration(index);
     const drawn = project.render(index, narration);
     if (drawn._tag === "Left") return drawn;
@@ -824,7 +843,7 @@ class Build {
 
   /** Drops the cues that the script no longer has. */
   forget(): void {
-    const live = new Set(this.script.flat().map((cue) => keyOf(cue, this.voice, this.language())));
+    const live = new Set(this.script.flat().map((cue) => keyOf(cue, this.voiceKey)));
     for (const key of this.kept.keys()) if (!live.has(key)) this.kept.delete(key);
   }
 
@@ -851,20 +870,92 @@ class Build {
       speeches: this.script.map((cues, index) => {
         const drawing = this.drawings[index];
         if (drawing && !drawing.stale) return null;
-        const done = cues.filter((cue) => this.kept.has(keyOf(cue, this.voice, this.language()))).length;
+        const done = cues.filter((cue) => this.kept.has(keyOf(cue, this.voiceKey))).length;
         return { done, total: cues.length };
       }),
     };
   }
 }
 
-/** The build over the projects that `loadProjects` loads. It mixes the sound of each chapter at
- * the rate of the player's sound (`rate`, #1110): the chapters have no sound before it. */
+/** The stems of a bed from aula's hosted files (`assets.hosted`), each read and checked one time
+ * for the run, all at the same time: the wait is the slowest stem. A stem that fails is kept too:
+ * there is no retry. */
+async function hostedStems(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  files: readonly StemFile[],
+  loaded: (done: number) => void,
+): Promise<Either<string, Int16Array[]>> {
+  let done = 0;
+  const got = await Promise.all(
+    files.map(async (file) => {
+      const one = await once(capabilities, `music-stem:${file.sha256}/${file.name}`, async () => {
+        const read = await attempt(capabilities.assets.hosted(file));
+        if (read._tag === "Left") return { _tag: "Left" as const, left: read.left.message };
+        return {
+          _tag: "Right" as const,
+          right: stemSamples(await getEngineMemoized(capabilities), read.right, file.name),
+        };
+      });
+      if (one._tag === "Right") loaded(++done);
+      return one;
+    }),
+  );
+  const stems: Int16Array[] = [];
+  for (const one of got) {
+    if (one._tag === "Left") return one;
+    stems.push(one.right);
+  }
+  return { _tag: "Right", right: stems };
+}
+
+/** The build over the listed projects of the page's files (`listedWorkspace`), with the player's
+ * setting of the voice `voices` at the start, and the stems of the music from aula's hosted
+ * files. A new load makes new lazies, then closes the ones of the load before (ADR 17). */
 export function localVideos(
+  capabilities: Capabilities<
+    | AssetsCapability
+    | ClockCapability
+    | ModulesCapability
+    | RunStorageCapability
+    | StageCapability
+    | TexCapability
+    | VoiceCapability
+    | WorkspaceCapability
+  >,
+  voices: VoiceChoice,
+): ReturnType<typeof videoBuild> {
+  let scope: ReturnType<typeof Lazy.scope> | null | undefined = null;
+  return videoBuild(
+    capabilities,
+    voices,
+    async (choice) => {
+      const lazies = Lazy.scope();
+      const before = scope;
+      scope = lazies;
+      await before?.[Symbol.asyncDispose]();
+      return listedWorkspace(capabilities, choice, lazies);
+    },
+    (files, loaded) => hostedStems(capabilities, files, loaded),
+  );
+}
+
+/** The build over the projects that `loadProjects` loads, with the player's setting of the voice
+ * `voices` at the start, and the stems of the music that `loadStems` loads. It mixes the sound of
+ * each chapter at the rate of the player's sound (`rate`): the chapters have no sound before it. */
+export function videoBuild(
   capabilities: BuildCapabilities,
+  voices: VoiceChoice,
   loadProjects: LoadProjects,
+  loadStems: LoadStems,
 ): {
   build: BuildLike;
+  /** The projects of the last load, or a load when there is none: the stills and the slides read
+   * them. */
+  projects(): Promise<Either<Diagnostic[], ListedWorkspace>>;
+  /** The player's setting of the voice is now `value`, with the player at `place` of its
+   * timeline: the build loads the projects again, so each video is resolved for the voice that
+   * speaks it. */
+  voices(value: VoiceChoice, place: Place): void;
   /** The rate of the player's sound, in samples per second: the player gives it at its first play,
    * when it makes its audio context. A page makes no audio context before a click: the build
    * mixes no sound before. Another rate after it is an error. */
@@ -902,10 +993,12 @@ export function localVideos(
   let playing = false;
   /** True after `stop`: no build runs again. */
   let stopped = false;
+  /** The player's setting of the voice now. */
+  let choice = voices;
   /** The projects of the last load: `list` loads them again, `refresh` drops them. */
   let loaded: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
   const loadVideos = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
-    loaded = loadProjects();
+    loaded = loadProjects(choice);
     return loaded;
   };
 
@@ -1020,9 +1113,13 @@ export function localVideos(
     if (voice !== build.voice || tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
     if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
     build.voice = voice;
+    build.voiceKey = build.engine().site.voiceFiles(voice, project.language).key;
     build.tuned = tuned;
     build.mix = tuning.mix;
-    build.workers = Math.max(1, capabilities.voice.workers(voice));
+    build.workers = Math.max(
+      1,
+      capabilities.voice.workers(catalogVoice(build.engine().site.catalog(), voice).provider),
+    );
     build.titles = project.titles;
     build.script = script;
     build.estimates = script.map((cues) => estimateNarration(build.engine(), cues, project.language));
@@ -1089,7 +1186,7 @@ export function localVideos(
     }
     const { voice } = build;
     const { cue } = made;
-    const key = keyOf(cue, voice, build.language());
+    const key = keyOf(cue, build.voiceKey);
     // The clock of a cue is its speech. The build keeps both until the video or the voice changes,
     // also when the cue is no longer in the kept part: a seek back needs them (#1106).
     const asked = capabilities.clock.now();
@@ -1153,40 +1250,45 @@ export function localVideos(
     build.loading = key;
     const files = pickBed(build.engine(), track, seed);
     build.stems = { done: 0, total: files.length };
-    void capabilities
-      .musicStems(files, (done) => {
-        build.stems = { done, total: files.length };
-        if (build.loading === key) build.changed();
-      })
-      .then(async (stems) => {
-        if (build.loading !== key) return;
-        build.loading = null;
-        if (stems._tag === "Left") {
-          build.musicError = error(`The music could not load: ${stems.left}`, { code: "music-load" });
-          build.changed();
-          return;
-        }
-        build.bed = {
-          key,
-          stems: stems.right,
-          mix: build.mix,
-          bed: loadMusicBed(build.engine(), track, stems.right, build.mix),
-        };
-        // The build of a video that the page left (a click on another video) mixes nothing more:
-        // its drawings go, and its mixes would delay the build of the new video.
-        await build.scored();
-      });
+    void loadStems(files, (done) => {
+      build.stems = { done, total: files.length };
+      if (build.loading === key) build.changed();
+    }).then(async (stems) => {
+      if (build.loading !== key) return;
+      build.loading = null;
+      if (stems._tag === "Left") {
+        build.musicError = error(`The music could not load: ${stems.left}`, { code: "music-load" });
+        build.changed();
+        return;
+      }
+      build.bed = {
+        key,
+        stems: stems.right,
+        mix: build.mix,
+        bed: loadMusicBed(build.engine(), track, stems.right, build.mix),
+      };
+      // The build of a video that the page left (a click on another video) mixes nothing more:
+      // its drawings go, and its mixes would delay the build of the new video.
+      await build.scored();
+    });
+  };
+
+  const refresh = (place: Place): void => {
+    loaded = null;
+    const build = current;
+    if (stopped || !build) return;
+    build.place = place;
+    // An edit tries the stems again.
+    build.musicError = null;
+    send(build, { type: "refresh" });
   };
 
   return {
-    refresh: (place) => {
-      loaded = null;
-      const build = current;
-      if (stopped || !build) return;
-      build.place = place;
-      // An edit tries the stems again.
-      build.musicError = null;
-      send(build, { type: "refresh" });
+    projects: () => loaded ?? loadVideos(),
+    refresh,
+    voices: (value, place) => {
+      choice = value;
+      refresh(place);
     },
     halt: () => {
       loaded = null;

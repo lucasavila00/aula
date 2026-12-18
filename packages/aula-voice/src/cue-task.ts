@@ -6,7 +6,7 @@
 // size. It uses no Node API: the player runs it in a Web Worker of its pool too (#939).
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
+import { DEFAULT_VOICE, type NarrationLanguage } from "@beff/aula";
 import type { Either } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
@@ -22,7 +22,7 @@ type CueTaskCapabilities = Capabilities<NarratorCapability>;
  * `sentences` and `sentencePause`). */
 export interface Cue {
   words: readonly string[];
-  voice: Voice;
+  voice: string;
   language: NarrationLanguage;
   text: TextCue;
 }

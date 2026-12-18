@@ -19,7 +19,6 @@ import {
   propertyOf,
   type SayPart,
   type NarrationLanguage,
-  type Voice,
 } from "aula-engine";
 import {
   type AulaChapter,
@@ -370,13 +369,13 @@ export interface VideoInputs {
   readonly warningsAreErrors: boolean;
   /** The voice that speaks a video that recommends `recommended` (its theme's narrator) in
    * `language`: the viewer's pick in the player, `--voice` in the CLI, else `recommended`. */
-  readonly voice: (recommended: Voice, language: NarrationLanguage) => Voice;
+  readonly voice: (recommended: string, language: NarrationLanguage) => string;
   /** The notice of the run in place of the theme's (`--notice` of `aula export`), or undefined. */
   readonly notice: string | undefined | null;
 }
 
 /** The voice of a run that gives none: the voice that the video recommends. */
-export const recommendedVoice = (recommended: Voice): Voice => recommended;
+export const recommendedVoice = (recommended: string): string => recommended;
 
 /** One video of a run, derived from what its author wrote and the inputs (`resolveVideos`), with
  * its chapters not loaded: `resolveChapters` gives the `ResolvedVideo`. */
@@ -391,7 +390,7 @@ export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
    * when the theme gives none). */
   readonly music: ResolvedMusic;
   /** The voice that the video's theme recommends: the narrator before the run's voice. */
-  readonly recommended: Voice;
+  readonly recommended: string;
   /** The language of the narration: the root's. */
   readonly language: NarrationLanguage;
   /** The warnings-are-errors mode of the root's `aula.json`. */

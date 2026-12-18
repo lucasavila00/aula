@@ -1,4 +1,4 @@
-// The render task (render-task.ts) in Node, with plain fakes for its worker globals: a picture
+// The render task (render-task.ts) in Node, with plain fake capabilities: a picture
 // that does not decode must fail the texture task and the slide task with the decode message
 // (#1326), so the pool's error path shows it — not a frame or slide with the picture missing.
 
@@ -31,6 +31,7 @@ import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { scenePort, slide, slidePort, take } from "../../src/render/render-task.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -45,6 +46,13 @@ let samplerMakes = 0;
 const taskCapabilities = {
   ...tested,
   runStorage: memoryStorage(),
+  clock: {
+    now: () => 0,
+    wall: () => 0,
+    timeout: () => new AbortController().signal,
+    pause: () => Promise.resolve(),
+    after: () => ({ [Symbol.dispose]: () => undefined }),
+  },
   assets: {
     ...tested.assets,
     wasm: (url: FileUrl) => {
@@ -53,12 +61,6 @@ const taskCapabilities = {
     },
   },
 };
-
-// render-task.ts is a worker task module: it sets `aulaPaintTimes` on its `self` at import, and
-// Node has no `self`. Give it the worker scope's self (this realm) before importing it.
-// oxlint-disable-next-line no-restricted-globals -- the test is the worker scope of render-task.ts, a task module that touches its globals (oxlint.config.ts)
-Reflect.set(globalThis, "self", globalThis);
-const { scenePort, slide, slidePort, take } = await import("../../src/render/render-task.ts");
 
 /** The photo of the image-scene example, as the one file of `photoHost` (as in still.test.ts). */
 const PHOTO = new Uint8Array(
@@ -135,7 +137,7 @@ test("the player's texture task fails with the decode message, and fails again i
   await using run = await videoRun(await nodeEngine());
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
-  await scenePort(null, { port: channel.port2 });
+  await scenePort(taskCapabilities, { port: channel.port2 });
   await take(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
   channel.port1.postMessage({ id: 1, scene: bad.slice() });
   await take(taskCapabilities, { kind: "add", index: 0, id: 1, captions: [] });
@@ -155,7 +157,7 @@ test("a slide show before any canvas is given paints nothing instead of failing 
   await using run = await videoRun(await nodeEngine());
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
-  await slidePort(null, { port: channel.port2 });
+  await slidePort(taskCapabilities, { port: channel.port2 });
   channel.port1.postMessage({ kind: "chapter", key: "chapter-early", scene: bad.slice(), texts: [] });
   await expect(
     slide(taskCapabilities, { kind: "show", key: "chapter-early", frame: 0, camera: 0, chrome: false, textKey: null }),
@@ -169,7 +171,7 @@ test("a slide whose picture does not decode fails the slide task with the decode
   await using run = await videoRun(await nodeEngine());
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
-  await slidePort(null, { port: channel.port2 });
+  await slidePort(taskCapabilities, { port: channel.port2 });
   await slide(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
   channel.port1.postMessage({ kind: "chapter", key: "chapter-1", scene: bad.slice(), texts: [] });
   await expect(

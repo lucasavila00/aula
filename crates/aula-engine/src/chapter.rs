@@ -38,10 +38,10 @@ pub(crate) struct LexiconRes {
 
 impl GuestLexicon for LexiconRes {
     fn of(
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         entries: Vec<LexiconEntry>,
     ) -> crate::bindings::exports::aula::engine::engine::Lexicon {
-        let (project, problems) = crate::lexicon::project(entries, FrontEnd::of(&language));
+        let (project, problems) = crate::lexicon::project(entries, FrontEnd::of(language.into()));
         crate::bindings::exports::aula::engine::engine::Lexicon::new(LexiconRes {
             project: Rc::new(project),
             problems,
@@ -174,7 +174,7 @@ impl GuestChapter for ChapterRes {
     fn text_pass(
         chapter: u32,
         count: u32,
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         lexicon: Option<LexiconBorrow<'_>>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
@@ -182,7 +182,7 @@ impl GuestChapter for ChapterRes {
             recording: Rc::default(),
             trace: Rc::default(),
             lexicon: words(lexicon),
-            front_end: FrontEnd::of(&language),
+            front_end: FrontEnd::of(language.into()),
         }))
     }
 
@@ -190,7 +190,7 @@ impl GuestChapter for ChapterRes {
         chapter: u32,
         count: u32,
         background: crate::bindings::aula::engine::types::Color,
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         lexicon: Option<LexiconBorrow<'_>>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
@@ -202,7 +202,7 @@ impl GuestChapter for ChapterRes {
             recording: Rc::default(),
             trace: Rc::default(),
             lexicon: words(lexicon),
-            front_end: FrontEnd::of(&language),
+            front_end: FrontEnd::of(language.into()),
         }))
     }
 
@@ -214,7 +214,7 @@ impl GuestChapter for ChapterRes {
         lint: bool,
         prune: bool,
         oracle: bool,
-        language: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
         lexicon: Option<LexiconBorrow<'_>>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
@@ -235,7 +235,7 @@ impl GuestChapter for ChapterRes {
             recording,
             trace: Rc::default(),
             lexicon: words(lexicon),
-            front_end: FrontEnd::of(&language),
+            front_end: FrontEnd::of(language.into()),
         }))
     }
 

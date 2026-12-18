@@ -22,33 +22,44 @@
 
 import { createStore, type Readable } from "@tanstack/store";
 
-import { Lazy } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import { Lazy, once, type RunStorageCapability } from "aula-engine";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "aula-site";
 
+import { getBuildClientMemoized } from "./build/page-build.ts";
 import { type ChapterSlidesMeta, slideChapterKey } from "./build/protocol.ts";
+import type {
+  DocumentCapability,
+  FilesCapability,
+  PageAssetsCapability,
+  PageCapability,
+  PageNarratorCapability,
+  SettingsCapability,
+  ThreadCapability,
+} from "./capabilities.ts";
+import { getSideMemoized } from "./page-views.ts";
 import { DELAY } from "./playback.ts";
+import { paintSlide } from "./render/client.ts";
 import type { ToSlide } from "./render/protocol.ts";
 import type { Place } from "./route.ts";
-import type { SideState } from "./shell.ts";
+import { getSplashMemoized } from "./splash/splash.ts";
 
-/** What the slides need of the app: the build, the slide task of the render worker, the loaded
- * video and the splash. */
-export interface SlidesEnv {
-  /** What the slides page shows of timeline chapter `chapter` of the video `name`, under
-   * `key` in the render worker (build/client.ts). */
-  ask(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null | undefined>;
-  /** Gives `message` to the slide task (render/protocol.ts): it paints the slide frame and
-   * says which frame it painted. */
-  paint(message: ToSlide): Promise<{ frame: number }>;
-  /** The next animation frame (`requestAnimationFrame`): its time, in milliseconds. A move
-   * between slides is timed by it (#1350). */
-  frame(): Promise<number>;
-  /** What the side column shows (view.ts): the slides are the `slideRefs` of its `paragraphs`. */
-  side: Readable<SideState>;
-  /** A slide settled: the view shows its content, and the loading splash goes. */
-  settled(): void;
-}
+/** What the slides use: the build of the videos and the render worker. */
+type SlidesCapabilities = Capabilities<
+  | ClockCapability
+  | DocumentCapability
+  | FilesCapability
+  | HttpCapability
+  | LogCapability
+  | PageAssetsCapability
+  | PageCapability
+  | PageNarratorCapability
+  | RunStorageCapability
+  | SettingsCapability
+  | ThreadCapability
+>;
 
 /** What the slides view shows of the navigation. */
 interface SlidesState {
@@ -144,7 +155,24 @@ function inTextField(target: EventTarget | null | undefined): boolean {
 /** The slide last painted on the canvas (its chapter's key included). */
 type Shown = { slide: SlideRef; frame: number; key: string; textKey: string | null | undefined };
 
-export function videoSlides(env: SlidesEnv): Slides {
+/** The slides of the videos, made on their first use: the build draws a chapter's slides
+ * on demand (build/client.ts), and the slide task of the render worker paints the current slide
+ * live. The slides are the `slideRefs` of the `paragraphs` of the side column (view.ts). A move
+ * between slides is timed by the animation frames (`page.frame`). A slide that settled
+ * ends the loading splash. */
+export function getSlidesMemoized(capabilities: SlidesCapabilities): Slides {
+  return once(capabilities, "slides", () => videoSlides(capabilities));
+}
+
+function videoSlides(capabilities: SlidesCapabilities): Slides {
+  /** Gives `message` to the slide task: it paints the slide frame and says which frame it
+   * painted. */
+  const slideTask = (message: ToSlide): Promise<{ frame: number }> => paintSlide(capabilities, message);
+  /** The next animation frame: its time, in milliseconds. */
+  const nextFrame = (): Promise<number> =>
+    new Promise((resolve) => {
+      capabilities.page.frame(resolve);
+    });
   const revision = createStore(0);
   /** The chapters of the files as they are now: a change of the files makes new ones (a lazy does
    * not forget). A key is `<chapter>/<name>`: the name is last, so it may have a `/`. */
@@ -153,7 +181,11 @@ export function videoSlides(env: SlidesEnv): Slides {
     const chapters = lazies.keyed((key: string) => {
       const [at = "", ...name] = key.split("/");
       const video = name.join("/");
-      return env.ask(video, Number(at), slideChapterKey(revision.state, video, Number(at)));
+      return getBuildClientMemoized(capabilities).slides(
+        video,
+        Number(at),
+        slideChapterKey(revision.state, video, Number(at)),
+      );
     });
     return { lazies, chapters };
   };
@@ -187,7 +219,7 @@ export function videoSlides(env: SlidesEnv): Slides {
   const view = (): Window | null | undefined => canvasNow?.ownerDocument.defaultView;
   /** The video of the URL, when the side column has it loaded, and its slides. */
   const loaded = (video: string | null | undefined): { video: string; slides: SlideRef[] } | null | undefined => {
-    const { chapters: titles, paragraphs, chosen } = env.side.get();
+    const { chapters: titles, paragraphs, chosen } = getSideMemoized(capabilities).get();
     if (video == null || chosen !== video || titles.length === 0 || paragraphs.length !== titles.length) return null;
     return { video, slides: slideRefs(paragraphs.map((paragraph) => paragraph.length)) };
   };
@@ -218,7 +250,7 @@ export function videoSlides(env: SlidesEnv): Slides {
     if (!element || given === element) return;
     given = element;
     if (typeof element.transferControlToOffscreen !== "function") return;
-    await env.paint({ kind: "canvas", canvas: element.transferControlToOffscreen(), ...backingSize(element) });
+    await slideTask({ kind: "canvas", canvas: element.transferControlToOffscreen(), ...backingSize(element) });
   };
 
   /** Asks for the chapters before and after `at` ahead of time (#1324), fire-and-forget: a
@@ -256,7 +288,7 @@ export function videoSlides(env: SlidesEnv): Slides {
       slide.paragraph == null ? data.cardFrame : (data.frames[slide.paragraph] ?? 0);
     const send = async (frame: number, paragraph: number | null | undefined): Promise<void> => {
       const textKey = paragraph == null ? null : data.textKeys[paragraph];
-      await env.paint({
+      await slideTask({
         kind: "show",
         key: data.key,
         frame,
@@ -282,7 +314,7 @@ export function videoSlides(env: SlidesEnv): Slides {
       let start: number | null | undefined = null;
       let painted = fromFrame;
       for (;;) {
-        const now = await env.frame();
+        const now = await nextFrame();
         if (gone()) return;
         start ??= now;
         const seconds = (now - start) / 1000;
@@ -303,7 +335,7 @@ export function videoSlides(env: SlidesEnv): Slides {
     if (gone()) return;
     set({ settled: dest.id, info: { chapter: dest.chapter, alts: data.alts, embeds: data.embeds } });
     endWaiting(seq);
-    env.settled();
+    getSplashMemoized(capabilities).end();
     // The slide has settled: ask for the chapters before and after it ahead of time (#1324).
     prefetch(video, slides, dest.chapter);
   };
@@ -372,8 +404,8 @@ export function videoSlides(env: SlidesEnv): Slides {
   return {
     revision,
     chapter,
-    show: (message) => env.paint(message),
-    frame: () => env.frame(),
+    show: slideTask,
+    frame: nextFrame,
     forget: () => {
       const before = files;
       revision.setState((count) => count + 1);
@@ -381,7 +413,7 @@ export function videoSlides(env: SlidesEnv): Slides {
       void before.lazies[Symbol.asyncDispose]();
       // The render worker drops the kept chapter bytes with them (#1324).
       // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- dropping kept bytes on a files change is housekeeping; a dead render worker stops the app by itself
-      void env.paint({ kind: "forget" }).catch(() => undefined);
+      void slideTask({ kind: "forget" }).catch(() => undefined);
     },
     state,
     canvas: (element) => {
@@ -393,7 +425,7 @@ export function videoSlides(env: SlidesEnv): Slides {
           ? null
           : new Observer(() => {
               if (given !== element || typeof element.transferControlToOffscreen !== "function") return;
-              void env.paint({ kind: "size", ...backingSize(element) });
+              void slideTask({ kind: "size", ...backingSize(element) });
             });
       observer?.observe(element);
       follow();

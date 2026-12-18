@@ -3,7 +3,7 @@
 
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
-import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
+import { DEFAULT_VOICE, type NarrationLanguage } from "@beff/aula";
 import { attempt, type TaskRef } from "aula-project";
 import { type AssetsCapability, type Either, fault, once, type RunStorageCapability } from "aula-engine";
 import type { TextCue, Narrators } from "aula-voice";
@@ -58,7 +58,7 @@ function getVoiceStartMemoized(
  * once), so the workers only read them. `files` also starts the voice of the language. `tryTime`
  * and `predict` keep their results in `cues`: a kept cue is not timed again. */
 export function pooledNarrators(capabilities: PooledCapabilities, cache: string, cues: string): Narrators {
-  const files = async (voice: Voice, language: NarrationLanguage): Promise<void> => {
+  const files = async (voice: string, language: NarrationLanguage): Promise<void> => {
     const result = await checkVoiceFiles(capabilities, cache, voice, language);
     if (result._tag === "Left") {
       const { url, reason } = result.left;
@@ -67,7 +67,7 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string,
   };
   const run = async <R>(
     task: TaskRef<cue.Cue, R>,
-    voice: Voice,
+    voice: string,
     language: NarrationLanguage,
     words: readonly string[],
     text: TextCue,

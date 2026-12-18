@@ -3,11 +3,14 @@
 
 use crate::Component;
 use crate::bindings::aula::engine::types::Diagnostic;
+use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    BundleFile, BundlePaths, CodeFile, CopyFile, FileRoot, Guest, HostedFile, LanguageFiles,
-    PagePath, PageVideo, Paths, PinnedFile, SeriesPaths, SiteContent, SiteFile, SiteFilesOptions,
-    SiteOptions, SiteVideo, VideoPaths,
+    BundleFile, BundlePaths, CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile,
+    LanguageFiles, LanguageInfo, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile,
+    Provider, SeriesPaths, SiteContent, SiteFile, SiteFilesOptions, SiteOptions, SiteVideo,
+    VideoPaths, Voice, VoicePins,
 };
+use aula_site::catalog;
 
 fn pinned(file: PinnedFile) -> aula_site::PinnedFile {
     aula_site::PinnedFile {
@@ -15,6 +18,29 @@ fn pinned(file: PinnedFile) -> aula_site::PinnedFile {
         name: file.name,
         bytes: file.bytes,
         sha256: file.sha256,
+    }
+}
+
+fn wit_pinned(file: aula_site::PinnedFile) -> PinnedFile {
+    PinnedFile { host: file.host, name: file.name, bytes: file.bytes, sha256: file.sha256 }
+}
+
+fn voice(voice: &catalog::Voice) -> Voice {
+    Voice {
+        id: voice.id.to_string(),
+        provider: match voice.provider {
+            catalog::Provider::Aula => Provider::Aula,
+            catalog::Provider::Phonon => Provider::Phonon,
+        },
+        locale: voice.locale.to_string(),
+        name: voice.name.to_string(),
+        gender: match voice.gender {
+            catalog::Gender::Female => Gender::Female,
+            catalog::Gender::Male => Gender::Male,
+        },
+        description: voice.description.to_string(),
+        license: voice.license.to_string(),
+        files: voice.all_files().into_iter().map(wit_pinned).collect(),
     }
 }
 
@@ -53,7 +79,7 @@ fn paths(paths: aula_site::SitePaths) -> Paths {
 
 fn language_files(files: LanguageFiles) -> aula_site::LanguageFiles {
     aula_site::LanguageFiles {
-        language: files.language,
+        language: files.language.into(),
         files: files.files.into_iter().map(pinned).collect(),
     }
 }
@@ -64,7 +90,7 @@ fn page_video(one: PageVideo) -> aula_site::PageVideo {
         title: one.title,
         description: one.description,
         labels: one.labels,
-        language: one.language,
+        language: one.language.into(),
         voice: one.voice,
         narrator: one.narrator,
         stems: one.stems.into_iter().map(pinned).collect(),
@@ -74,7 +100,7 @@ fn page_video(one: PageVideo) -> aula_site::PageVideo {
 fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
     aula_site::SiteFilesOptions {
         title: options.title,
-        language: options.language,
+        language: options.language.into(),
         splash: options.splash,
         base: options.base,
         video_root: options.video_root,
@@ -85,14 +111,6 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
             .collect(),
         code: options.code.map(|code| aula_site::SiteCode { entry: code.entry, files: code.files }),
         media: options.media,
-        voices: options
-            .voices
-            .into_iter()
-            .map(|voice| aula_site::SiteVoice {
-                id: voice.id,
-                files: voice.files.into_iter().map(language_files).collect(),
-            })
-            .collect(),
         bundled: options.bundled,
         taggers: options.taggers.into_iter().map(language_files).collect(),
         local_assets: options.local_assets,
@@ -114,6 +132,7 @@ fn content(content: aula_site::SiteContent) -> SiteContent {
             aula_site::BundleFile::SiteBundle(bundle) => BundleFile::SiteBundle(BundlePaths {
                 paths: paths(bundle.paths),
                 code: bundle.code,
+                files: bundle.files,
             }),
             aula_site::BundleFile::Code(code) => {
                 BundleFile::Code(CodeFile { path: code.path, assets: code.assets })
@@ -160,7 +179,45 @@ impl Guest for Component {
         files.into_iter().map(|file| hosted(aula_site::hosted_file(&pinned(file)))).collect()
     }
 
+    fn earlier_files(bundle: String) -> Result<Vec<String>, Diagnostic> {
+        aula_site::earlier_files(&bundle).map_err(|error| crate::convert::diagnostic(&error))
+    }
+
     fn isolation_headers() -> Vec<(String, String)> {
         aula_site::isolation_headers()
+    }
+
+    fn catalog() -> NarrationCatalog {
+        NarrationCatalog {
+            languages: catalog::languages()
+                .iter()
+                .map(|language| LanguageInfo {
+                    language: language.language.into(),
+                    tag: language.tag.to_string(),
+                    locales: language.locales.iter().map(|locale| locale.to_string()).collect(),
+                    aula_voice: wit_pinned(language.aula_voice.file()),
+                })
+                .collect(),
+            voices: catalog::voices().iter().map(voice).collect(),
+            sample_rate: aula_voice_tts::SAMPLE_RATE,
+            fps: aula_stage::chapter::FPS as u32,
+            chunk_words: crate::sentences::CHUNK_WORDS as u32,
+        }
+    }
+
+    fn voice_files(voice: String, language: NarrationLanguage) -> Result<VoicePins, Diagnostic> {
+        let files = catalog::voice_files(&voice, language.into())
+            .map_err(|error| crate::convert::diagnostic(&error))?;
+        Ok(VoicePins { files: files.files.into_iter().map(wit_pinned).collect(), key: files.key })
+    }
+
+    fn run_voice(
+        given: Option<String>,
+        recommended: String,
+        language: NarrationLanguage,
+    ) -> Result<Voice, Diagnostic> {
+        catalog::run_voice(given.as_deref(), &recommended, language.into())
+            .map(voice)
+            .map_err(|error| crate::convert::diagnostic(&error))
     }
 }

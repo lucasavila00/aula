@@ -6,8 +6,8 @@
 // narrator stops the app: the port's listener throws it to the error handler of the build's
 // worker, which gives it to the page.
 
-import type { NarrationLanguage, Voice } from "@beff/aula";
-import { type TextCue, VOICES } from "aula-voice";
+import type { NarrationLanguage } from "@beff/aula";
+import type { TextCue } from "aula-voice";
 import { DroppedCue } from "aula-project";
 import type { VoiceLike } from "aula-site";
 
@@ -52,7 +52,7 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
     }: { words: readonly string[] } & TextCue & {
         language: NarrationLanguage;
       },
-    voice: Voice,
+    voice: string,
   ): Promise<NarratorAnswer> =>
     new Promise((resolve) => {
       const id = next++;
@@ -62,7 +62,7 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       port.postMessage({ id, words, voice, language, text } satisfies SpeakRequest);
     });
   return {
-    workers: (voice) => (VOICES[voice].provider === "aula" ? workers.aulaVoice : workers.phonon),
+    workers: (provider) => (provider === "aula" ? workers.aulaVoice : workers.phonon),
     speak: async (cue, voice): Promise<Speech> => {
       const answer = await ask(cue, voice);
       if (answer.kind === "dropped") throw new DroppedCue(voice);

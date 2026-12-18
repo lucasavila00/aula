@@ -11,7 +11,7 @@
 // The limits come from the measured values (#1109): 69.3 dB SNR, -64.6 dB peak and -74 dB in the
 // loudest 1 kHz band of the residual, each with a margin.
 
-import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, aulaVoiceOf, speakCue } from "aula-voice";
+import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
 import { hostedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
@@ -21,7 +21,7 @@ import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { fit } from "../src/residual.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getG2pMemoized, memoryStorage } from "aula-engine";
+import { catalogLanguage, getCatalogMemoized, getG2pMemoized, memoryStorage } from "aula-engine";
 
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
@@ -55,7 +55,8 @@ test(
     ]);
     if (!rawModel || !rawConfig) throw new Error("no raw release files");
     const float32 = load(engine, engine.tts.weightFile(rawModel, rawConfig));
-    const model = load(engine, await capabilities.assets.hosted(aulaVoiceOf("en")));
+    const english = catalogLanguage(await getCatalogMemoized(capabilities), "en").aulaVoice;
+    const model = load(engine, await capabilities.assets.hosted(english));
     const batches = engine.tts.tokenBatches(TEXT, "en", []);
     expect(batches).toHaveLength(1);
     const ids = [0, ...(batches[0]?.ids ?? []), 0];
@@ -90,7 +91,7 @@ test(
     // (c) The paced speech of the hosted file: its model output from its place, with the fades
     // at the outer 10 ms only.
     const b = Float32Array.from(model.speak(Uint32Array.from(ids), options({})).audio);
-    const laid = speakCue(model, "en", TEXT.split(" "), { sentences: [0], sentencePause: 0.5 });
+    const laid = speakCue(model, RATE, "en", TEXT.split(" "), { sentences: [0], sentencePause: 0.5 });
     if (laid._tag === "Left") throw new Error("no speech");
     const speech = laid.right;
     const c = speech.samples;

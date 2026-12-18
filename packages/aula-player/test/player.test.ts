@@ -1,7 +1,7 @@
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import { type BuildState, type BuiltChapter, PAGE_DATA_ID, type Place, uiStrings } from "aula-site";
+import { type BuildState, type BuiltChapter, type Place, uiStrings } from "aula-site";
 import { type CaptionBlock, type Diagnostic, memoryStorage, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { NOT_LISTED_CODE } from "aula-project";
@@ -20,29 +20,7 @@ import { type Clip, createPlayer, type Moment, type View } from "../src/player.t
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "../src/worklet.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-
-/** A part of the page that the player does not use. */
-const unused = (): never => {
-  throw new Error("the player used a part of the page that it does not use");
-};
-
-/** A message channel whose ports give each message to the other port at once. */
-function syncChannel(): MessageChannel {
-  const listeners: ((event: MessageEvent) => void)[][] = [[], []];
-  const port = (mine: 0 | 1) => ({
-    postMessage: (data: unknown): void => {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listeners read only `data`
-      for (const listener of listeners[1 - mine] ?? []) listener({ data } as MessageEvent);
-    },
-    addEventListener: (_type: "message", listener: (event: MessageEvent) => void): void => {
-      listeners[mine]?.push(listener);
-    },
-    start: () => undefined,
-    close: () => undefined,
-  });
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page uses only these members of the ports
-  return { port1: port(0), port2: port(1) } as unknown as MessageChannel;
-}
+import { dataDocument, syncChannel, unused } from "./fixtures/page-bag.ts";
 
 /** A worker thread that never answers: the build of the test answers on its port instead. */
 const silentWorker = (): Worker =>
@@ -52,15 +30,6 @@ const silentWorker = (): Worker =>
     addEventListener: () => undefined,
     terminate: () => undefined,
   }) as unknown as Worker;
-
-/** A document with only the page's data of an English site. */
-const pageDocument = {
-  baseURI: "https://host.example/site/",
-  getElementById: (id: string) =>
-    id === PAGE_DATA_ID
-      ? { textContent: JSON.stringify({ bundle: "bundle.json", weights: "aula-voice.avw", language: "en" }) }
-      : null,
-};
 
 /** The output rate of the fake audio: 1000 samples a second. */
 const OUT = 1000;
@@ -412,8 +381,7 @@ function setup() {
     | ThreadCapability
   >({
     runStorage: memoryStorage(),
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page reads only its data and its splash, which it has not
-    document: pageDocument as unknown as Document,
+    document: dataDocument("en"),
     files: { files: () => null },
     settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
     thread: { start: silentWorker, folder: "https://host.example/site/assets/test/", cores: 2, memory: null },
@@ -1326,13 +1294,13 @@ describe("the player with cues", () => {
     audio.advance(0.2);
     expect(player.tick()).toMatchObject({ loading: true, chapter: 1, wait: { kind: "draw", chapter: 1 } });
     // A voice loads: the drawing waits for it.
-    player.voice({ voice: "phonon/maeve", step: "download", received: 30, total: 120 });
+    player.voice({ voice: "phonon/maeve", name: "Maeve", step: "download", received: 30, total: 120 });
     expect(player.tick()).toMatchObject({
-      wait: { kind: "voice", voice: "phonon/maeve", received: 30, total: 120 },
+      wait: { kind: "voice", name: "Maeve", received: 30, total: 120 },
     });
     // Its files are here: a worker starts it.
-    player.voice({ voice: "phonon/maeve", step: "start" });
-    expect(player.tick()).toMatchObject({ wait: { kind: "start", voice: "phonon/maeve" } });
+    player.voice({ voice: "phonon/maeve", name: "Maeve", step: "start" });
+    expect(player.tick()).toMatchObject({ wait: { kind: "start", name: "Maeve" } });
     player.voice(null);
     // Chapter 1 is drawn: the start at 5 s needs its two cues to 6 s, of 2 and 3 sentences. The
     // first one is spoken.
@@ -1390,12 +1358,12 @@ describe("the player with cues", () => {
     expect(at).toBeGreaterThan(0.5);
     // The pick: the files of the voice download. The build still has the old voice.
     player.expect("phonon/hugh");
-    player.voice({ voice: "phonon/hugh", step: "download", received: 10, total: 100 });
+    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "download", received: 10, total: 100 });
     audio.advance(0.5);
     expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "voice" } });
     // A new state of the build with the old voice: its chapters are not ready.
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
-    player.voice({ voice: "phonon/hugh", step: "start" });
+    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "start" });
     audio.advance(0.5);
     expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "start" } });
     // The build has the new voice: the drawings of the old voice keep their picture.
@@ -1443,11 +1411,11 @@ describe("the player with cues", () => {
       speeches,
     });
     player.expect("phonon/hugh");
-    player.voice({ voice: "phonon/hugh", step: "download", received: 0, total: 100 });
+    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "download", received: 0, total: 100 });
     run(0.3);
-    player.voice({ voice: "phonon/hugh", step: "download", received: 60, total: 100 });
+    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "download", received: 60, total: 100 });
     run(0.3);
-    player.voice({ voice: "phonon/hugh", step: "start" });
+    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "start" });
     run(0.3);
     // The build has the new voice: the cues of chapter 0 get their speech, then it is drawn.
     player.voice(null);
@@ -1546,7 +1514,7 @@ describe("the player with cues", () => {
     player.choose("a", false);
     publish(timeline([4], [done(4, 0)], true, null, 1));
     player.expect("phonon/hugh");
-    player.voice({ voice: "phonon/hugh", step: "download", received: 10, total: 100 });
+    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "download", received: 10, total: 100 });
     // Another video, while the files of the voice download: the build speaks it with the old voice.
     player.choose("b", true);
     publish(timeline([4], [done(4, 0)], true, null, 1));

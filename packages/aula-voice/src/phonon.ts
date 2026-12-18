@@ -14,12 +14,13 @@
 // - The predicted clock (`predict`, #1362) is the clock of the reference, aula-voice: Phonon does
 //   not run for it.
 
-import type { NarrationLanguage, Voice } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
+  catalogVoice,
+  getCatalogMemoized,
   getEngineMemoized,
-  type EngineClient,
   fault,
   inStep,
   type RunStorageCapability,
@@ -30,7 +31,6 @@ import type * as Raw from "phonon-tts/raw";
 
 import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
 import { getAulaVoiceNarratorMemoized, speechNarrator } from "./speech-narrator.ts";
-import { VOICES } from "./voices.ts";
 
 /** The runtime: the raw module of `phonon-tts`, loaded. */
 export type PhononRuntime = Pick<typeof Raw, "Model">;
@@ -50,9 +50,6 @@ const QUANT = "q8";
 const REWRITES = "codes,emails,urls,abbreviations,elongations";
 const TEMPERATURE = 0.3;
 const SEED = 4_242_424_242_424_242n;
-/** The samples a second of the speech. */
-const RATE = 24_000;
-
 /** Runs the step `what` for the voice `name`. */
 const step = <T>(name: string, what: string, run: () => T | Promise<T>): Promise<T> => inStep(`${name}: ${what}`, run);
 
@@ -78,9 +75,9 @@ export type PhononLanguage = "en" | "pt" | "es";
  * to the terminal `"en"` (the `uiStrings` pattern): no voice declares one today. */
 const PHONON_LANGUAGES: Readonly<Record<string, PhononLanguage>> = { en: "en", pt: "pt", es: "es" };
 
-/** The language of the runtime for a voice whose speech is `language`. */
-export const phononLanguage = (language: "en-GB" | "en-US" | "pt-BR" | "es-MX" | "es-ES"): PhononLanguage =>
-  PHONON_LANGUAGES[language.split("-")[0]?.toLowerCase() ?? ""] ?? "en";
+/** The language of the runtime for a voice whose speech is `locale` (`Voice.locale`). */
+export const phononLanguage = (locale: string): PhononLanguage =>
+  PHONON_LANGUAGES[locale.split("-")[0]?.toLowerCase() ?? ""] ?? "en";
 
 /** The runtime of the Phonon voices, loaded one time in the run. */
 const getPhononRuntimeMemoized = (
@@ -91,7 +88,8 @@ const getPhononRuntimeMemoized = (
 const download = (capabilities: Capabilities<AssetsCapability>, name: string, file: PinnedFile): Promise<Uint8Array> =>
   step(name, `file ${file.name} download`, () => capabilities.assets.hosted(file));
 
-/** The model whose files are `files`: the weights, the tokenizer and the config (`VOICES`), read
+/** The model whose files are `files`: the weights, the tokenizer and the config (the first three
+ * files of a Phonon voice of the catalog), read
  * in `language`, kept in `runStorage` by its weights. Nothing loads before the first voice. The
  * steps: `runtime load`, `file <name> download`, `model load`, `voice add` and `speech`. */
 export function getPhononModelMemoized(
@@ -156,22 +154,30 @@ export function getPhononModelMemoized(
  * reference's, as it is. */
 export function getPhononNarratorMemoized(
   capabilities: PhononCapabilities,
-  voice: Voice,
+  voice: string,
   language: NarrationLanguage,
 ): Narrator {
   return once(capabilities, `phonon-narrator:${voice}:${language}`, (): Narrator => {
-    const entry = VOICES[voice];
-    const voiceFile = entry.files[3] ?? fault(`the voice ${voice} has no voice file`, "report it");
-    const model = getPhononModelMemoized(capabilities, entry.files.slice(0, 3), phononLanguage(entry.language));
+    /** The model of the voice and the file of the voice, from the catalog. */
+    const phonon = (): Promise<{ model: PhononModel; voiceFile: PinnedFile }> =>
+      once(capabilities, `phonon-voice-files:${voice}`, async () => {
+        const entry = catalogVoice(await getCatalogMemoized(capabilities), voice);
+        const voiceFile = entry.files[3] ?? fault(`the voice ${voice} has no voice file`, "report it");
+        const model = getPhononModelMemoized(capabilities, entry.files.slice(0, 3), phononLanguage(entry.locale));
+        return { model, voiceFile };
+      });
     const reference = getAulaVoiceNarratorMemoized(capabilities, language);
     /** The index of the voice in the model: the voice is added one time. */
-    const index = (): Promise<number> =>
-      once(capabilities, `phonon-voice:${voiceFile.sha256}`, () => model.voice(voiceFile, voice));
-    const sound = async (text: string): Promise<Float32Array> => model.sound(await index(), text, voice);
+    const index = async (): Promise<number> => {
+      const { model, voiceFile } = await phonon();
+      return once(capabilities, `phonon-voice:${voiceFile.sha256}`, () => model.voice(voiceFile, voice));
+    };
+    const sound = async (text: string): Promise<Float32Array> =>
+      (await phonon()).model.sound(await index(), text, voice);
     const base = speechNarrator(
       async (words, text) => ({
         _tag: "Right" as const,
-        right: await speech(await getEngineMemoized(capabilities), words, text, sound, reference),
+        right: await speech(capabilities, words, text, sound, reference),
       }),
       // The predicted clock is aula-voice's, whatever the voice: Phonon does not run.
       (words, text) => reference.predict(words, text),
@@ -203,13 +209,15 @@ function join(frames: readonly Float32Array[]): Float32Array {
 /** The speech of a cue: each sentence by `sound`, paced, and the start of each word from the
  * speech of the reference by the warp (`warpedSpeech` of the engine). */
 async function speech(
-  { tts }: EngineClient,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   words: readonly string[],
   text: TextCue,
   sound: (text: string) => Promise<Float32Array>,
   reference: Narrator,
 ): Promise<Speech> {
   // The engine has the sentences and paces the speech.
+  const { tts } = await getEngineMemoized(capabilities);
+  const { sampleRate } = await getCatalogMemoized(capabilities);
   const cue = cueText(text.plain, text);
   const sounds = await Promise.all(tts.sentenceTexts(cue).map((sentence) => sound(sentence)));
   const said = await reference.speak(words, text);
@@ -224,7 +232,7 @@ async function speech(
   });
   return {
     samples,
-    sampleRate: RATE,
+    sampleRate,
     sentences: [...(clock.sentences ?? [])],
     sounds: [...(clock.sounds ?? [])],
     words: [...(clock.words ?? [])],

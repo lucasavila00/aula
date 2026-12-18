@@ -1,4 +1,4 @@
-import { speaks, type Voice, voices as allVoices } from "@beff/aula";
+import { pageVoices } from "../fixtures/catalog.ts";
 import type { VoiceChoice } from "aula-voice";
 import { afterEach, expect, test } from "vitest";
 
@@ -42,7 +42,7 @@ const memory = (): SettingStore & { entries: Map<string, string> } => {
  * and the speed are recorded, and a download of a voice is one the test ends. */
 const fakeOutside = (settings: SettingStore) => {
   const calls: string[] = [];
-  const downloads: { voice: Voice; done(): void }[] = [];
+  const downloads: { voice: string; done(): void }[] = [];
   const outside: Outside = {
     settings,
     prepare: (voice) => {
@@ -72,15 +72,17 @@ const fakeOutside = (settings: SettingStore) => {
 };
 type Fake = ReturnType<typeof fakeOutside>;
 
-/** The page at intro, with the kept settings of `store`, and its fake outside. */
+/** The page at intro of an English site, with the kept settings of `store`, and its fake outside.
+ * `voices` are the voices of its site (`PageData.voices`). */
 async function settingsPage(
   store: SettingStore & { entries: Map<string, string> },
+  voices: readonly string[],
 ): Promise<{ page: TestPage["page"]; fake: Fake; store: SettingStore & { entries: Map<string, string> } }> {
   const fake = fakeOutside(store);
-  current = await openPage("intro/", {}, fake.outside, [], "en");
+  current = await openPage("intro/", {}, fake.outside, [], "en", undefined, voices);
   const page = current.page;
   shown(() => {
-    page.send({ type: "kept", settings: readSettings(store, "en") });
+    page.send({ type: "kept", settings: readSettings(store, voices) });
   });
   return { page, fake, store };
 }
@@ -183,7 +185,7 @@ const settled = async (): Promise<void> => {
 };
 
 test("the menu and its dialogs are in the player box (their portal), and each row of the table has one row in its panel, with its label", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   expect(menu().closest(".player")).toBe(page.box);
   expect(dialog("voices").closest(".player")).toBe(page.box);
   expect(dialog("info").closest(".player")).toBe(page.box);
@@ -198,7 +200,7 @@ test("the menu and its dialogs are in the player box (their portal), and each ro
 });
 
 test("the captions off, small: 'Off' and 'Small' are checked, and the row says 'Off'; on, large: checked, and 'On · Large'", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   shown(() => {
     page.send({
       type: "kept",
@@ -221,7 +223,7 @@ test("the captions off, small: 'Off' and 'Small' are checked, and the row says '
 });
 
 test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   shown(() => {
     page.send({
       type: "kept",
@@ -234,7 +236,7 @@ test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", async
 });
 
 test("each row shows 'Auto · <value>' for the video's value, and the viewer's value alone with a mark; each submenu has 'Auto: the video's value'", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
   shown(() => {
     page.send({
@@ -273,7 +275,7 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
 });
 
 test("the menu closed, open on its main panel, open on the Captions submenu, closed again", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   const shows = () => ({
     expanded: settingsButton().getAttribute("aria-expanded"),
     label: menu().getAttribute("aria-label"),
@@ -300,7 +302,7 @@ test("the menu closed, open on its main panel, open on the Captions submenu, clo
 });
 
 test("each row that opens a submenu is described by the note at the top of its submenu (#1266); the Narrator row has none", async () => {
-  await settingsPage(memory());
+  await settingsPage(memory(), pageVoices("en"));
   const submenus = ["captions", "speed", "advanced", "words", "colors", "pauses", "mix", "mode"] as const;
   // The list is each row of the table with a note.
   expect(submenus).toHaveLength(Object.values(MENU_ROWS).filter((entry) => "note" in entry).length);
@@ -322,7 +324,7 @@ test("each row that opens a submenu is described by the note at the top of its s
 });
 
 test("the open menu is described by the note of the panel that shows (#1266); the main panel has none", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   const showing = (panelId: Panel): string | null | undefined => {
     shown(() => {
       if (page.ui.state.menu.open) page.send({ type: "settings click" });
@@ -342,7 +344,7 @@ test("the open menu is described by the note of the panel that shows (#1266); th
 });
 
 test("the 'Highlight spoken word' row opens the submenu with that name (#1266)", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   click(settingsButton());
   click(item("advanced"));
   click(item("words"));
@@ -357,7 +359,7 @@ test("the 'Highlight spoken word' row opens the submenu with that name (#1266)",
 });
 
 test("the Narrator row always shows; the radio items only have aria-checked", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   expect(item("narrator").hidden).toBe(false);
   shown(() => {
     page.send({ type: "kept", settings: page.ui.state.settings });
@@ -368,7 +370,7 @@ test("the Narrator row always shows; the radio items only have aria-checked", as
 });
 
 test("a key in the menu is an event with the item that has the focus; Tab keeps its default action; other keys are none", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   click(settingsButton());
   click(item("captions"));
   shown(() => {
@@ -406,7 +408,7 @@ test("a key in the menu is an event with the item that has the focus; Tab keeps 
 });
 
 test("the keyboard alone: Down from the Captions row is the Narrator row, Right opens a submenu, Left goes back, Escape gives the focus back", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   shown(() => {
     settingsButton().focus();
   });
@@ -429,7 +431,7 @@ test("the keyboard alone: Down from the Captions row is the Narrator row, Right 
 });
 
 test("a pick in a submenu checks it, keeps it, and the reset removes its key", async () => {
-  const { page, fake, store } = await settingsPage(memory());
+  const { page, fake, store } = await settingsPage(memory(), pageVoices("en"));
   click(settingsButton());
   click(item("captions"));
   click(item("size:large"));
@@ -449,7 +451,7 @@ test("a pick in a submenu checks it, keeps it, and the reset removes its key", a
 });
 
 test("the Narrator row shows the setting: 'Auto · <recommended>', or the name of the picked voice", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
   expect(item("narrator").hidden).toBe(false);
   expect(item("narrator").querySelector(".value")?.textContent).toBe("Auto · Maeve");
@@ -482,7 +484,7 @@ test("the Narrator row shows the setting: 'Auto · <recommended>', or the name o
 });
 
 test("the dialog lists 'Use recommended', then British English with aula-voice first, then American English", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
   const list = dialog("voices").querySelector(".voices-list");
   if (list == null) throw new Error("the dialog has no list");
@@ -502,7 +504,7 @@ test("the dialog lists 'Use recommended', then British English with aula-voice f
   expect(voiceRow("aula-voice (female)").querySelector(".voice-id")?.textContent).toBe(" aula/aula");
   expect(voiceRows()[0]?.querySelector(".voice-id")).toBeNull();
   // Each voice of English has its row, after "Use recommended" (#1438: the pt-BR voices are not).
-  const english = allVoices.filter((voice) => speaks(voice, "en"));
+  const english = pageVoices("en");
   expect(
     voiceRows()
       .slice(1)
@@ -512,9 +514,10 @@ test("the dialog lists 'Use recommended', then British English with aula-voice f
 });
 
 test("a pt-BR video lists aula-voice and the Phonon 40M voices, each marked non-commercial (#1438)", async () => {
-  const { page } = await settingsPage(memory());
+  // The voices of a pt-BR site, with the strings of the English page.
+  const { page } = await settingsPage(memory(), pageVoices("pt-br"));
   shown(() => {
-    page.send({ type: "video", name: "pt", theme: { ...maeveTheme, narrator: "aula/aula", language: "pt-BR" } });
+    page.send({ type: "video", name: "pt", theme: { ...maeveTheme, narrator: "aula/aula", language: "pt-br" } });
   });
   const list = dialog("voices").querySelector(".voices-list");
   if (list == null) throw new Error("the dialog has no list");
@@ -526,7 +529,8 @@ test("a pt-BR video lists aula-voice and the Phonon 40M voices, each marked non-
 });
 
 test("an es video lists aula-voice and the Phonon 40M es voices, Latin America first, each marked non-commercial (#1440)", async () => {
-  const { page } = await settingsPage(memory());
+  // The voices of an es site, with the strings of the English page.
+  const { page } = await settingsPage(memory(), pageVoices("es"));
   shown(() => {
     page.send({ type: "video", name: "es", theme: { ...maeveTheme, narrator: "aula/aula", language: "es" } });
   });
@@ -541,7 +545,7 @@ test("an es video lists aula-voice and the Phonon 40M es voices, Latin America f
 });
 
 test("the row of the setting is the current one", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
   expect(currentVoices()).toEqual(["Use recommended (Maeve)"]);
   shown(() => {
@@ -563,7 +567,7 @@ test("the row of the setting is the current one", async () => {
 test("the Narrator row closes the menu and opens the dialog on the voice of the setting; Escape, Close and the backdrop close it, each giving the focus back", async () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
-  const { page } = await settingsPage(store);
+  const { page } = await settingsPage(store, pageVoices("en"));
   const voices = dialog("voices");
   click(settingsButton());
   click(item("narrator"));
@@ -596,7 +600,7 @@ test("the Narrator row closes the menu and opens the dialog on the voice of the 
 });
 
 test("a pick of a voice closes the dialog, keeps it, and gives the focus back; 'Use recommended' removes its key", async () => {
-  const { page, fake, store } = await settingsPage(memory());
+  const { page, fake, store } = await settingsPage(memory(), pageVoices("en"));
   onMaeve(page);
   click(settingsButton());
   click(item("narrator"));
@@ -623,7 +627,7 @@ test("a pick of a voice closes the dialog, keeps it, and gives the focus back; '
 });
 
 test("the Appearance row says 'Auto · <mode>', picks keep the viewer's mode, and hides when the video forces a mode", async () => {
-  const { page, store } = await settingsPage(memory());
+  const { page, store } = await settingsPage(memory(), pageVoices("en"));
   shown(() => {
     page.send({ type: "scheme", mode: "dark" });
   });
@@ -649,7 +653,7 @@ test("the Appearance row says 'Auto · <mode>', picks keep the viewer's mode, an
 });
 
 test("the Pauses and Music panels: each field has its number, its lowest value and its step, and is not a radio item", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   shown(() => {
     page.send({
       type: "video",
@@ -678,7 +682,7 @@ test("the Pauses and Music panels: each field has its number, its lowest value a
 });
 
 test("the Info row of the menu and Info of the context menu open the Info dialog, with the made-with line, no link, and the build tag; Close, Escape and the backdrop close it, each giving the focus back", async () => {
-  const { page } = await settingsPage(memory());
+  const { page } = await settingsPage(memory(), pageVoices("en"));
   const info = dialog("info");
   click(settingsButton());
   expect(item("info").textContent.trim()).toBe("Info");

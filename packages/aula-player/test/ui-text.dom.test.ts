@@ -29,9 +29,14 @@ const documentOf = (data: string) => ({
 });
 
 test("the language of the page's data picks the text: pt-BR gets Portuguese, en gets English, absent is an error", () => {
-  const base = { bundle: "bundle-ab.json", weights: "https://voice.example/sha/aula-voice.avw" };
-  expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" })))).toMatchObject({ language: "pt-BR" });
-  expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" }))).language)).toEqual(PORTUGUESE);
+  const weights = {
+    url: "https://voice.example/sha/aula-voice.avw",
+    host: "https://voice.example/",
+    name: "aula-voice.avw",
+  };
+  const base = { bundle: "bundle-ab.json", weights: { ...weights, bytes: 3, sha256: "sha" }, voices: ["aula/aula"] };
+  expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-br" })))).toMatchObject({ language: "pt-br" });
+  expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "pt-br" }))).language)).toEqual(PORTUGUESE);
   expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "en" }))).language)).toEqual(ENGLISH);
   // No declared language, no page: the parse error of the page's data, not a silent English assumption.
   expect(() => pageData(documentOf(JSON.stringify(base)))).toThrow(/\(language\) expected one of/);
@@ -43,11 +48,11 @@ const COURSE = seriesListing("Curso", [
 ]);
 
 test("a pt-BR page: Portuguese controls, settings, side column and view labels", async () => {
-  open = await openPage("intro/", {}, undefined, [], "pt-BR");
+  open = await openPage("intro/", {}, undefined, [], "pt-br");
   const page = open.page;
   const theme: VideoTheme = {
     narrator: "aula/aula",
-    language: "pt-BR",
+    language: "pt-br",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",
@@ -92,7 +97,7 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
 });
 
 test("a pt-BR page: the stale and error screens in Portuguese", async () => {
-  open = await openPage("intro/", {}, undefined, [], "pt-BR");
+  open = await openPage("intro/", {}, undefined, [], "pt-br");
   showStale(document, { reload: () => undefined }, PORTUGUESE);
   expect(document.querySelector(".crash h1")?.textContent).toBe("Esta página mudou.");
   expect(document.querySelector(".crash .reload")?.textContent).toBe("Recarregar");

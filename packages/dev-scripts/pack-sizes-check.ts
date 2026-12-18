@@ -1,6 +1,6 @@
 // `node packages/dev-scripts/pack-sizes-check.ts <tarball>...`: lists the files of each npm
-// tarball over 1 MB, and stops with an error when a file breaks the size rule (pack-sizes.ts):
-// also when two files have the same bytes.
+// tarball over 1 MB, and stops with an error when a file breaks the rule of pack-sizes.ts: a
+// model, voice or music file, or two files with the same bytes.
 // publish.yml runs it on the packed packages.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";

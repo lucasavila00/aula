@@ -106,7 +106,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
   // samples are generic (same-times.test.ts runs two model instances of English against each
   // other), so they are not repeated per language.
   for (const { language, text } of [
-    { language: "pt-BR" as const, text: "Por que o backend demora 50 ms para responder?" },
+    { language: "pt-br" as const, text: "Por que o backend demora 50 ms para responder?" },
     {
       language: "es" as const,
       text: "¿Por qué el backend tarda 50 ms en responder? ¡La lluvia cae sobre el cerro!",

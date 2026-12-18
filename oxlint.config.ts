@@ -201,6 +201,11 @@ export default defineConfig({
         message:
           "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it.",
       },
+      {
+        name: "fetch",
+        message:
+          "Take it as the http capability from the entry point; only the entry files touch it.",
+      },
     ],
     "no-empty": "error",
     "typescript/no-floating-promises": "error",
@@ -285,92 +290,92 @@ export default defineConfig({
           {
             name: "process",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "globalThis",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "Date",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "performance",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "window",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "document",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "fetch",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "requestAnimationFrame",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "setTimeout",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "setInterval",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "AudioContext",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "navigator",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "location",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "localStorage",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "Worker",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "indexedDB",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "crypto",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
           {
             name: "self",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool touch the browser's globals.",
           },
         ],
       },
@@ -494,13 +499,13 @@ export default defineConfig({
         "packages/web-tests/playwright.config.ts",
         "packages/web-tests/build-sites.ts",
         "packages/web-tests/tests/pool.spec.ts",
+        "packages/web-tests/tests/isolation.spec.ts",
+        "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
         "packages/aula-homepage/build.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-player/src/pool/pool-worker-main.ts",
         "packages/aula-player/src/pool/pool-worker.ts",
-        "packages/aula-player/src/build/build-task.ts",
-        "packages/aula-player/src/render/render-task.ts",
         "packages/aula-player/src/isolation/isolation-worker.ts",
       ],
       rules: {

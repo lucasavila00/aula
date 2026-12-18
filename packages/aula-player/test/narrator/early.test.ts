@@ -69,19 +69,33 @@ async function fetchedUrl(script: string, data: Record<string, unknown>): Promis
   return fetched[0]!;
 }
 
-const BASE = { bundle: "bundle-ab.json", weights: "https://en.example/voice/ensha/aula-voice.avw", language: "en" };
+/** The weight file of the page's data at `url`. */
+const weightsAt = (url: string) => ({
+  url,
+  host: "https://en.example/voice/",
+  name: "aula-voice.avw",
+  bytes: 3,
+  sha256: "ensha",
+});
+
+const BASE = {
+  bundle: "bundle-ab.json",
+  weights: weightsAt("https://en.example/voice/ensha/aula-voice.avw"),
+  language: "en",
+  voices: ["aula/aula"],
+};
 
 test("a page downloads the weight file at the URL of its data", async () => {
   const url = await fetchedUrl(SCRIPT, {
     ...BASE,
-    weights: "https://pt.example/voice/ptsha/aula-voice.avw",
-    language: "pt-BR",
+    weights: weightsAt("https://pt.example/voice/ptsha/aula-voice.avw"),
+    language: "pt-br",
   });
   expect(url).toBe("https://pt.example/voice/ptsha/aula-voice.avw");
 });
 
 test("a relative weights URL resolves against the page's base", async () => {
-  const url = await fetchedUrl(SCRIPT, { ...BASE, weights: "aula-assets/ensha/aula-voice.avw" });
+  const url = await fetchedUrl(SCRIPT, { ...BASE, weights: weightsAt("aula-assets/ensha/aula-voice.avw") });
   expect(url).toBe("https://site.example/any/page/aula-assets/ensha/aula-voice.avw");
 });
 

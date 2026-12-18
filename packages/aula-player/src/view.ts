@@ -18,7 +18,7 @@ import { type CaptionBlock, Lazy, type SitePaths } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
-import { NARRATORS, NOTICE_BAND_SHARE, type NarrationLanguage, type Voice } from "@beff/aula";
+import { DEFAULT_VOICE, NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from "@beff/aula";
 import {
   type BuildState,
   type BuiltChapter,
@@ -42,7 +42,15 @@ import type { PageView } from "./workspace.ts";
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
 import { find, listen, uiDom } from "./ui/render.ts";
-import { controlsShown, type FocusTarget, level, setting, start as startState, type UiEvent } from "./ui/state.ts";
+import {
+  controlsShown,
+  type FocusTarget,
+  level,
+  setting,
+  start as startState,
+  type UiEvent,
+  voiceName,
+} from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Focuses `element`, the element of the focus target `target`; none is an error. */
@@ -127,9 +135,9 @@ export function waitText(wait: Wait, strings: UiStrings): string {
   if (wait.kind === "build") return waits.build;
   if (wait.kind === "voice") {
     const share = wait.total > 0 ? Math.floor((100 * wait.received) / wait.total) : 0;
-    return fill(waits.voice, { name: NARRATORS[wait.voice].name, percent: share });
+    return fill(waits.voice, { name: wait.name, percent: share });
   }
-  if (wait.kind === "start") return fill(waits.voiceStart, { name: NARRATORS[wait.voice].name });
+  if (wait.kind === "start") return fill(waits.voiceStart, { name: wait.name });
   if (wait.kind === "music") return fill(waits.music, { count: count(wait, "") });
   if (wait.kind === "speak") {
     const part = count(wait, plural(waits.cue, wait.total, strings.language));
@@ -247,7 +255,7 @@ export class Page implements View {
   readonly ui: Ui;
   /** The voice that speaks the video, in the build tag of the Info dialog (pages/settings.tsx):
    * null before its first build. */
-  readonly voiceInUse = createStore<Voice | null | undefined>(null);
+  readonly voiceInUse = createStore<string | null | undefined>(null);
   /** The chapters of the transcript, with their caption blocks. */
   private transcribed: readonly Transcribed[] = [];
   /** The share of the height of the picture that the notice band of the video takes, at its
@@ -390,7 +398,7 @@ export class Page implements View {
   }
 
   /** Names the voice that speaks the video in the build tag of the Info dialog. */
-  playingVoice(voice: Voice): void {
+  playingVoice(voice: string): void {
     if (this.voiceInUse.state !== voice) this.voiceInUse.setState(() => voice);
   }
 
@@ -408,7 +416,7 @@ export class Page implements View {
     renderer: (() => RenderLike) | undefined | null,
     strings: UiStrings,
     language: NarrationLanguage,
-    voices?: readonly Voice[] | null | undefined,
+    voices: readonly string[],
   ) {
     this.strings = strings;
     this.document = document;
@@ -884,6 +892,11 @@ export class Page implements View {
     this.publish({ paths });
   }
 
+  /** Keeps the engine's catalog (`SiteBundle.catalog`): the names and the groups of the voices. */
+  catalog(catalog: NarrationCatalog): void {
+    this.send({ type: "catalog", catalog });
+  }
+
   /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */
   private shareAt(x: number): number | null | undefined {
     const box = this.seekBar.getBoundingClientRect();
@@ -964,12 +977,12 @@ export class Page implements View {
     const slow = error == null ? moment?.slow : null;
     this.writes.hidden(this.voiceSlow, slow == null);
     if (slow != null) {
-      const aula = NARRATORS["aula/aula"].name;
+      const aula = voiceName(this.ui.state, DEFAULT_VOICE);
       this.writes.text(this.voiceSlow, fill(this.strings.banner.use, { name: aula }));
       this.writes.attribute(
         this.voiceSlow,
         "title",
-        fill(this.strings.slow.text, { name: NARRATORS[slow].name, aula }),
+        fill(this.strings.slow.text, { name: voiceName(this.ui.state, slow), aula }),
       );
     }
     // The center buttons hide while the indicator shows (app.css).

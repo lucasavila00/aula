@@ -23,15 +23,22 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type WorkspaceBundle } from "aula-project";
+import {
+  bundleWorkspace,
+  declaredEntryTree,
+  ROOT_ENTRY,
+  type Tree,
+  type WorkspaceBundle,
+  type WorkspaceFiles,
+} from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo, writtenBundle } from "aula-project/node";
 
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
-import { buildHost } from "../../src/build/host.ts";
-import type { FilesAnswer, FilesQuestion, ToBuild } from "../../src/build/protocol.ts";
+import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
+import { portNarrator } from "../../src/narrator/port.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
@@ -92,15 +99,16 @@ const tree = declaredEntryTree(files, {
   warningsAreErrors: false,
 });
 
-/** The page's answer to a question of the build worker: the prebuilt bundle of the example (as
- * `aula web` serves it), or the bytes of a file from the disk. */
-async function answer(question: FilesQuestion, bundle: WorkspaceBundle, asked: string[]): Promise<FilesAnswer> {
-  if (question.kind === "bundle") return { kind: "bundle", result: { _tag: "Right", right: bundle } };
-  if (question.kind === "hosted") throw new Error(`the example hosts no file ${question.name}`);
-  asked.push(question.path);
-  const full = diskPath(question.path);
-  return { kind: "bytes", bytes: isFile(full) ? new Uint8Array(await fs.readFile(full)) : null };
-}
+/** The page's files: the prebuilt bundle of the example (as `aula web` serves it), and the bytes
+ * of a file from the disk. `asked` gets the path of each file read. */
+const pageFiles = (bundle: WorkspaceBundle, asked: string[]): WorkspaceFiles => ({
+  bundle: () => Promise.resolve({ _tag: "Right", right: bundle }),
+  bytes: async (file) => {
+    asked.push(file);
+    const full = diskPath(file);
+    return isFile(full) ? new Uint8Array(await fs.readFile(full)) : null;
+  },
+});
 
 /** The fake narrator's clock of a cue: 0.25 seconds for each word. */
 const RATE = 24_000;
@@ -149,30 +157,13 @@ test(
     const bundle = bundled.right.bundle;
 
     const send = buildHost(
-      { ...tested, clock: stillClock },
-      {
-        post: (message) => {
-          switch (message.kind) {
-            case "files":
-              void answer(message.question, bundle, asked).then((given) => {
-                const reply: ToBuild = { kind: "files", id: message.id, answer: given };
-                send(reply);
-              });
-              return;
-            case "state":
-              building = message.state.building;
-              count = message.count;
-              errors.push(...message.state.errors.map((e) => e.message));
-              for (const [index, chapter] of message.chapters) {
-                if (chapter?.scene) scenes.set(index, new Uint8Array(chapter.scene));
-              }
-              return;
-            default:
-              return;
-          }
-        },
+      Capabilities.create<BuildWorkerIo>({
+        ...tested,
+        clock: stillClock,
+        workspace: { open: () => pageFiles(bundle, asked) },
+        stage: () => undefined,
         // The files of the bundle, written with the provided packages, as `aula site` writes them.
-        load: await writtenBundle(
+        modules: await writtenBundle(
           Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
             ...tested,
             fs: { ...fs, existsSync, statSync, readFileSync },
@@ -185,12 +176,19 @@ test(
           },
           (url) => import(/* @vite-ignore */ url),
         ),
-        musicStems: () => () => Promise.reject(new Error("the example has no music")),
-        narrator: channel.port1,
-        voices: { picked: null },
-        workers: { aulaVoice: 4, phonon: 1 },
-        sendSlides: () => undefined,
+        voice: portNarrator(channel.port1, { aulaVoice: 4, phonon: 1 }),
+      }),
+      (message) => {
+        if (message.kind !== "state") return;
+        building = message.state.building;
+        count = message.count;
+        errors.push(...message.state.errors.map((e) => e.message));
+        for (const [index, chapter] of message.chapters) {
+          if (chapter?.scene) scenes.set(index, new Uint8Array(chapter.scene));
+        }
       },
+      () => undefined,
+      { picked: null },
     );
 
     // The build draws the chapter at the place and the next one; a seek draws the last one.

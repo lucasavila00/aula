@@ -20,12 +20,11 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Lexicon, NarrationLanguage, Voice } from "@beff/aula";
+import { DEFAULT_VOICE, type Lexicon, type NarrationLanguage } from "@beff/aula";
 import {
   type Either,
   fault,
   inStep,
-  isNarrationLanguage,
   type RunStorageCapability,
   lexiconEntries,
   type TokenBatch,
@@ -33,16 +32,16 @@ import {
   type PinnedFile,
   textEngine,
   type AssetsCapability,
+  getCatalogMemoized,
   getEngineMemoized,
   once,
 } from "aula-engine";
 import { CORE, type HttpCapability, type LogCapability } from "aula-engine/capability";
 
-import { AULA_VOICE_WEIGHT_FILES, LANGUAGE_PIPES, type NoSpokenKind, type Timing } from "./aula-voice.ts";
+import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 import type { TextCue, VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
 import type { PhononRuntime } from "./phonon.ts";
-import { VOICES, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
 
@@ -253,27 +252,15 @@ export async function requirePhonon(): Promise<PhononRuntime> {
   return runtime;
 }
 
-/** Every pinned file of a voice, by its SHA-256: aula-voice's weight file of each language, and
- * the files of each voice. */
-const PINNED_FILES = new Map(
-  [
-    ...Object.keys(LANGUAGE_PIPES)
-      .filter(isNarrationLanguage)
-      .flatMap((language) => pinnedVoiceFiles("aula/aula", language)),
-    ...Object.values(VOICES).flatMap((entry) => entry.files),
-  ].map((file) => [file.sha256, file]),
-);
-
-/** The pinned file with the SHA-256 `key` in the asset cache `cache`, kept in `runStorage`: a file
- * at its place is there with no read (it got its place only after its SHA-256 was checked), and a
- * missing file is downloaded. A Left is the file that could not be had. */
+/** The pinned file `pinned` in the asset cache `cache`, kept in `runStorage`: a file at its place
+ * is there with no read (it got its place only after its SHA-256 was checked), and a missing file
+ * is downloaded. A Left is the file that could not be had. */
 function getVoiceFileMemoized(
   capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
   cache: string,
-  key: string,
+  pinned: PinnedFile,
 ): Promise<Either<VoiceDownload, void>> {
-  return once(capabilities, `voiceFile:${key}`, async (): Promise<Either<VoiceDownload, void>> => {
-    const pinned = PINNED_FILES.get(key) ?? fault(`no pinned file ${key}`, "report it");
+  return once(capabilities, `voiceFile:${pinned.sha256}`, async (): Promise<Either<VoiceDownload, void>> => {
     const [file] = await placed(capabilities, [pinned]);
     const hosted = file ?? fault(`no place of ${pinned.name}`);
     if (capabilities.fs.existsSync(cachedAsset(cache, hosted))) return { _tag: "Right", right: undefined };
@@ -289,13 +276,19 @@ function getVoiceFileMemoized(
 export async function checkVoiceFiles(
   capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
   cache: string,
-  voice: Voice,
+  voice: string,
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, void>> {
-  const files = new Set(
-    [...pinnedVoiceFiles("aula/aula", language), ...pinnedVoiceFiles(voice, language)].map((file) => file.sha256),
+  const { site } = await getEngineMemoized(capabilities);
+  const files = new Map(
+    [...site.voiceFiles(DEFAULT_VOICE, language).files, ...site.voiceFiles(voice, language).files].map((file) => [
+      file.sha256,
+      file,
+    ]),
   );
-  for (const got of await Promise.all([...files].map((key) => getVoiceFileMemoized(capabilities, cache, key)))) {
+  for (const got of await Promise.all(
+    [...files.values()].map((file) => getVoiceFileMemoized(capabilities, cache, file)),
+  )) {
     if (got._tag === "Left") return got;
   }
   return { _tag: "Right", right: undefined };
@@ -316,7 +309,7 @@ export function getCueBuildMemoized(
     for (const bytes of await Promise.all(Object.values(CORE).map((url) => capabilities.assets.packaged(url)))) {
       hash.update(bytes);
     }
-    for (const file of AULA_VOICE_WEIGHT_FILES) hash.update(file.sha256);
+    for (const row of (await getCatalogMemoized(capabilities)).languages) hash.update(row.aulaVoice.sha256);
     return hash.digest("hex");
   });
 }
@@ -371,18 +364,18 @@ function getCueTimeMemoized(
 export function keptTryTime(
   capabilities: CueCapabilities,
   cues: string,
-  voice: Voice,
+  voice: string,
   language: NarrationLanguage,
   words: readonly string[],
   text: TextCue,
   make: () => Promise<Either<NoSpokenKind, Timing>>,
 ): Promise<Either<NoSpokenKind, Timing>> {
   const { plain, sentences, sentencePause } = text;
-  const keyOf = (each: Voice): string =>
+  const keyOf = (each: string): string =>
     JSON.stringify({ voice: each, language, words, plain, sentences: Array.from(sentences), sentencePause });
   const result = getCueTimeMemoized(capabilities, cues, keyOf(voice), make);
-  if (voice === "aula/aula") return result;
-  void once(capabilities, cueKey(keyOf("aula/aula")), () =>
+  if (voice === DEFAULT_VOICE) return result;
+  void once(capabilities, cueKey(keyOf(DEFAULT_VOICE)), () =>
     result.then((timed) => {
       if (timed._tag === "Left") return timed;
       const reference = timed.right.reference;

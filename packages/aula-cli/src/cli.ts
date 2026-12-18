@@ -14,7 +14,7 @@ import { basename, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
-import type { LazyVideo } from "@beff/aula";
+import type { LazyVideo, NarrationLanguage } from "@beff/aula";
 import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Narrators, PhononCapability, NarratorCapability } from "aula-voice";
@@ -48,7 +48,7 @@ const { LOW_PRIORITY, physicalCores } = await import("./pool-node.ts");
 // process that already runs at a lower priority keeps it.
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 const { pooledNarrators } = await import("./aula-voice.ts");
-const { refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
+const { languageOption, refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
 // finishes and writes its files. Its later output goes nowhere.
@@ -78,7 +78,8 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, getEngineMemoized, Lazy, memoryStorage, once, planned } = await import("aula-engine");
+const { diagnosticsOf, getCatalogMemoized, getEngineMemoized, Lazy, memoryStorage, once, planned } =
+  await import("aula-engine");
 const { packagedFiles, requireTex } = await import("aula-engine/node");
 const { importUserModule } = await import("./load-user.ts");
 
@@ -296,9 +297,13 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     // With --video, the texts are read with the lexicon of that video, in its language: a test of a
     // reading. With no --video, --language gives the language, with no lexicon.
     const given = args.values.get("--language");
+    const catalog = await getCatalogMemoized(capabilities);
+    const language = languageOption(catalog, given);
     refuseLanguageVideo(args.values.get("--video"), given);
-    if (!args.values.has("--video"))
-      return (await tokens(capabilities, tokensFor(capabilities, requiredLanguage(given), {}), readLines())) ? 0 : 1;
+    if (!args.values.has("--video")) {
+      const read = tokensFor(capabilities, requiredLanguage(catalog, language), {});
+      return (await tokens(capabilities, read, readLines())) ? 0 : 1;
+    }
     // The lexicon and the language of the video only: no chapter loads.
     const video = await pickVideo(args, command, rootOf(cwd, args));
     const read = tokensFor(capabilities, video.language, video.theme.narration.lexicon);
@@ -321,15 +326,18 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
 /** The one video of a command: the video of the root `root`, or `--video <id>` of its series,
  * resolved for the run's `--voice` and `--notice` (#1461). Its chapters are not loaded. */
 async function pickVideo(args: Args, command: string, root: string): Promise<LazyVideo> {
-  const { isAulaVideo, recommendedVoice, resolveVideos, videoRun } = await import("@beff/aula");
+  const { isAulaVideo, resolveVideos, videoRun } = await import("@beff/aula");
   const { inputsOf } = await import("aula-project/node");
   const loaded = await loadEntry(capabilities, cwd, root);
   const given = voiceOption(args.values);
-  const voice = given == null ? recommendedVoice : () => given;
+  const engine = await getEngineMemoized(capabilities);
+  // The engine checks the voice of the run: `voice-unknown`, and `voice-language` for a voice that
+  // cannot speak the language of the video.
+  const voice = (recommended: string, language: NarrationLanguage): string =>
+    planned(engine, () => engine.site.runVoice(given == null ? undefined : given, recommended, language)).id;
   await using opened = await videoRun(capabilities);
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
-  const engine = await getEngineMemoized(capabilities);
   const [picked] = planned(engine, () =>
     engine.engine.runVideos(
       {

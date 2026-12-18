@@ -11,12 +11,11 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "@playwright/test";
 import type * as cue from "aula-voice/cue-task";
 import { CUE_TASK } from "aula-voice/node";
-import { AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
-import { siteUrl } from "../hosts.ts";
+import { CATALOG, ENGLISH_WEIGHTS, siteUrl } from "../hosts.ts";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
-import { type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
+import { type AssetsCapability, catalogVoice, type RunStorageCapability, memoryStorage } from "aula-engine";
 import type { EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { getPoolMemoized } from "../../aula-cli/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
@@ -30,7 +29,7 @@ import { packagedFiles } from "aula-engine/node";
 declare global {
   interface Window {
     poolHarness: {
-      cue(url: string, weights: string, words: string[]): Promise<Hashed>;
+      cue(url: string, files: Record<string, string>, words: string[]): Promise<Hashed>;
       nested(url: string): Promise<string>;
       dies(
         url: string,
@@ -38,7 +37,6 @@ declare global {
       ): Promise<{ died: string; next: number; workers: number; crashes: string[] }>;
       phonon(
         url: string,
-        weights: string,
         files: Record<string, string>,
         voice: string,
         words: string[],
@@ -130,7 +128,9 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
   await page.goto("/pool-harness/index.html");
   await waitForPage(page, () => "poolHarness" in window, undefined);
   const voice = "phonon/maeve";
-  const files = Object.fromEntries(VOICES[voice].files.map((file) => [hostedFileName(file), `/${siteUrl(file)}`]));
+  const files = Object.fromEntries(
+    [ENGLISH_WEIGHTS, ...catalogVoice(CATALOG, voice).files].map((file) => [hostedFileName(file), `/${siteUrl(file)}`]),
+  );
   // Each request for a WebAssembly file of Phonon, by the page or by a worker.
   const wasm: string[] = [];
   page.on("request", (request) => {
@@ -139,10 +139,12 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
   });
   const [inNode, inBrowser] = await Promise.all([
     nodeSpeech(voice),
-    page.evaluate(
-      async (given) => window.poolHarness.phonon(given.url, given.weights, given.files, given.voice, given.words),
-      { url: appWorker(), weights: `/${siteUrl(AULA_VOICE_WEIGHTS)}`, files, voice, words: WORDS },
-    ),
+    page.evaluate(async (given) => window.poolHarness.phonon(given.url, given.files, given.voice, given.words), {
+      url: appWorker(),
+      files,
+      voice,
+      words: WORDS,
+    }),
   ]);
   expect(inBrowser.isolated).toBe(true);
   expect(inNode.count).toBeGreaterThan(24_000);
