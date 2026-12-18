@@ -143,11 +143,13 @@ function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
   });
 }
 
-/** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of the engine). */
+/** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of the engine).
+ * A chapter that does not read has no text: the bundle manifest hashes this file, so a broken
+ * chapter in `aula web` must not stop the page from loading the bundle's code (which reports the
+ * error of that chapter). */
 function markdownOf(project: LocalVideo): string {
   const texts = project.texts();
-  if (texts._tag === "Left") throw new Problems(texts.left);
-  return videoMarkdown(project.title, texts.right, project.notice);
+  return videoMarkdown(project.title, texts._tag === "Left" ? [] : texts.right, project.notice);
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
