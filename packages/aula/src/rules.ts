@@ -24,6 +24,7 @@ import type {
   ChapterText as RawChapterText,
   Diagnostic,
   Location,
+  NarrationLanguage,
   ParagraphText as RawParagraphText,
 } from "aula-engine";
 import { Lazy, runUserCode } from "aula-engine";
@@ -141,12 +142,16 @@ export interface Hooks {
 }
 
 /** One style rule. `id` is its code in the findings (`warning[layout-tiny]: …`). `options` are
- * its numbers, with their defaults, and `create` gets them. */
+ * its numbers, with their defaults; `languages` gives the defaults of a narration language, which
+ * replace `options` for that language; `create` gets them. */
 export interface Rule<Options extends object = object> {
   readonly id: string;
   /** The severity of its findings: `"warning"` (the default) or `"error"` (`aula check` fails). */
   readonly severity?: "error" | "warning" | null | undefined;
   readonly options: Options;
+  /** The option defaults for a narration language: the language of the root's `aula.json` picks
+   * one. An option given in the theme wins for every language. */
+  readonly languages?: Partial<Record<NarrationLanguage, Partial<Options>>> | null | undefined;
   /** aula calls it one time for each pass of a chapter (the order pass, the clock) and one time for
    * the series hook. A rule that remembers something between two hooks keeps it in the closure. */
   create(options: Options): Hooks;
@@ -198,9 +203,10 @@ class Run {
   readonly findings = new Findings();
   readonly #rules: { rule: Rule; hooks: Hooks }[] = [];
 
-  constructor(ruleSet: RuleSet, place: Location | undefined | null) {
+  constructor(ruleSet: RuleSet, place: Location | undefined | null, language: NarrationLanguage) {
     for (const rule of ruleSet) {
-      const made = runUserCode(() => rule.create(rule.options));
+      const options: object = { ...rule.options, ...rule.languages?.[language] };
+      const made = runUserCode(() => rule.create(options));
       if (made._tag === "Left") this.findings.threw(rule, "create", made.left, place);
       else this.#rules.push({ rule, hooks: made.right });
     }
@@ -297,8 +303,8 @@ export class OrderRules {
   readonly #plays: boolean;
 
   /** @internal */
-  constructor(ruleSet: RuleSet, handle: RawChapter, place: Location | undefined | null) {
-    this.#run = new Run(ruleSet, place);
+  constructor(ruleSet: RuleSet, handle: RawChapter, place: Location | undefined | null, language: NarrationLanguage) {
+    this.#run = new Run(ruleSet, place, language);
     this.#handle = handle;
     this.#plays = this.#run.has("play");
   }
@@ -340,8 +346,9 @@ export function timedFindings(
   ruleSet: RuleSet,
   moves: readonly TimedMove[],
   chapter: TimedChapter | undefined | null,
+  language: NarrationLanguage,
 ): Diagnostic[] {
-  const run = new Run(ruleSet, chapter?.place);
+  const run = new Run(ruleSet, chapter?.place, language);
   for (const move of moves) {
     run.call("timedMove", move.place, (hooks, report) => hooks.timedMove?.(move, report));
   }
@@ -351,10 +358,14 @@ export function timedFindings(
   return run.findings.list;
 }
 
-/** The findings of the `series` hooks of the rules of `ruleSet` on the videos of a checked folder.
- * Each finding gives its place (`at`). */
-export function seriesFindings(ruleSet: RuleSet, videos: readonly VideoFacts[]): Diagnostic[] {
-  const run = new Run(ruleSet, undefined);
+/** The findings of the `series` hooks of the rules of `ruleSet` on the videos of a checked folder,
+ * in the narration `language` of the root. Each finding gives its place (`at`). */
+export function seriesFindings(
+  ruleSet: RuleSet,
+  videos: readonly VideoFacts[],
+  language: NarrationLanguage,
+): Diagnostic[] {
+  const run = new Run(ruleSet, undefined, language);
   run.call("series", videos[0]?.place, (hooks, report) => hooks.series?.(videos, report));
   return run.findings.list;
 }

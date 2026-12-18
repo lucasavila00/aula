@@ -171,6 +171,22 @@ function checkOptions(rule: Rule, given: unknown): Readonly<Record<string, unkno
   return given;
 }
 
+/** The language defaults of `rule`, without the options that `given` sets: an option given to
+ * `method({ rules })` wins for every language. */
+function languageDefaults(rule: Rule, given: Readonly<Record<string, unknown>>): Rule["languages"] {
+  if (rule.languages == null) return rule.languages;
+  const keys = Object.keys(given);
+  if (keys.length === 0) return rule.languages;
+  return Object.fromEntries(
+    Object.entries(rule.languages).map(([language, options]) => {
+      if (options == null) return [language, options];
+      const rest: Record<string, unknown> = { ...options };
+      for (const key of keys) Reflect.deleteProperty(rest, key);
+      return [language, rest];
+    }),
+  );
+}
+
 /** `method(config?)`: the base theme of the method. It gives each field of `m.theme` that has a
  * value (all but `picture.fonts`, `picture.notice` and `narration.lexicon`, which are content),
  * with the same values as the core today, and `ruleSet`: the rules of the method, configured
@@ -201,11 +217,13 @@ export function method(config?: MethodConfig | null | undefined): ThemePart {
     const settingOf = configured.get(rule.id);
     if (settingOf === "off") return [];
     if (settingOf == null || typeof settingOf === "string") return [rule];
+    const defaults = settingOf.options == null ? rule.languages : languageDefaults(rule, settingOf.options);
     return [
       {
         ...rule,
         ...(settingOf.severity == null ? {} : { severity: settingOf.severity }),
         ...(settingOf.options == null ? {} : { options: { ...rule.options, ...settingOf.options } }),
+        ...(defaults == null ? {} : { languages: defaults }),
       },
     ];
   });

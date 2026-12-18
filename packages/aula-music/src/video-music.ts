@@ -6,7 +6,7 @@ import { definedAt, type Host, type Diagnostic } from "aula-engine";
 import { pickBed } from "./music.ts";
 
 /** What the series hook reads of a video: no chapter. */
-type SeriesVideo = Pick<LazyVideo, "id" | "theme" | "music" | "call">;
+type SeriesVideo = Pick<LazyVideo, "id" | "theme" | "music" | "call" | "language">;
 
 /** The facts of `video` for the series hook: its id, the line of its `AulaVideo` call, and its
  * music (the seed, and the bed that the seed picks in the track of its theme: the name starts with
@@ -34,9 +34,11 @@ export function seriesChecks(videos: readonly SeriesVideo[], host: Host): Diagno
   for (const video of videos) {
     for (const rule of video.theme.ruleSet) if (!rules.has(rule.id)) rules.set(rule.id, rule);
   }
-  if (rules.size === 0) return [];
+  const first = videos[0];
+  if (rules.size === 0 || first == null) return [];
   return seriesFindings(
     [...rules.values()],
     videos.map((video) => factsOf(video, host)),
+    first.language,
   );
 }

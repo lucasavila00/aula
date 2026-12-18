@@ -4446,7 +4446,7 @@ export function checkTimeline(
   const handle = ofRun(
     engine().Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background, slot.language, slot.lexicon),
   );
-  const rules = new OrderRules(theme.ruleSet, handle, text.place);
+  const rules = new OrderRules(theme.ruleSet, handle, text.place, slot.language);
   const scene = Scene.of(handle, slot, undefined, rules);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   const facts = chapterFacts(text, slot, exists);
@@ -4491,7 +4491,7 @@ export function checkTitleCard(
   const handle = ofRun(
     engine().Chapter.orderPass(0, slot.count + 1, theme.picture.background, slot.language, undefined),
   );
-  const rules = new OrderRules(theme.ruleSet, handle, at);
+  const rules = new OrderRules(theme.ruleSet, handle, at, slot.language);
   const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, rules);
   handle.finish();
   return { diagnostics: [...reportOf(handle, theme.page.slides), ...scene.warnings, ...rules.findings] };
@@ -4538,6 +4538,7 @@ function finished(
   handle: RawChapter,
   theme: Pick<Theme, "page" | "ruleSet">,
   files: readonly Diagnostic[],
+  language: NarrationLanguage,
   chapter?: ChapterFacts | null | undefined,
 ): ChapterRun {
   handle.finish();
@@ -4549,6 +4550,7 @@ function finished(
           theme.ruleSet,
           handle.timedMoves(),
           chapter == null ? undefined : { ...chapter, pace, timed: handle.timedParagraphs() },
+          language,
         );
   return {
     diagnostics: [...files, ...handle.problems(), ...reportOf(handle, theme.page.slides), ...timed],
@@ -4587,6 +4589,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
     handle,
     theme,
     files,
+    slot.language,
     chapterFacts(handle.text(), slot, () => true),
   );
 }
@@ -4609,7 +4612,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
-  return finished(handle, theme, [], undefined);
+  return finished(handle, theme, [], slot.language, undefined);
 }
 
 /** One leaf of one frame of a scene, in frame units, y up. */

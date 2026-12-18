@@ -82,6 +82,34 @@ test("method() as the theme of a root applies under a video's theme part (#1433)
   expect(video.theme.picture.background).toBe(m.theme.picture.background);
 });
 
+test("the method gives the limits of pt-BR and es in the rule definitions, and a configured option wins for every language", async () => {
+  await using run = await videoRun(await nodeEngine());
+  const defaults = method().ruleSet ?? [];
+  expect(ruleOf(defaults, "fast-chapter").languages).toEqual({
+    "pt-br": { maxWordsAMinute: 165 },
+    es: { maxWordsAMinute: 165 },
+  });
+  expect(ruleOf(defaults, "long-paragraph").languages).toEqual({
+    "pt-br": { maxWords: 40 },
+    es: { maxWords: 40 },
+  });
+  const configured =
+    method({
+      rules: {
+        "fast-chapter": ["warn", { maxWordsAMinute: 180 }],
+        "long-paragraph": "warn",
+      },
+    }).ruleSet ?? [];
+  const fast = ruleOf(configured, "fast-chapter");
+  expect(fast.options).toEqual({ maxWordsAMinute: 180 });
+  expect(fast.languages?.["pt-br"]).toEqual({});
+  expect(fast.languages?.es).toEqual({});
+  expect(ruleOf(configured, "long-paragraph").languages).toEqual({
+    "pt-br": { maxWords: 40 },
+    es: { maxWords: 40 },
+  });
+});
+
 test('method({ rules }): "off" removes a rule, "warn"/"error" set the severity, an option changes one limit', async () => {
   await using run = await videoRun(await nodeEngine());
   const part = method({
