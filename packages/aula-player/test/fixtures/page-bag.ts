@@ -123,7 +123,7 @@ function taskWorker(render: FakeRender): Worker {
 /** The JSON of the page's data of a site in `language` whose voices are `voices`. */
 export const pageDataJson = (language: NarrationLanguage, voices: readonly string[]): string =>
   JSON.stringify({
-    bundle: "bundle.json",
+    list: "site.json",
     weights: { url: "aula-voice.avw", host: "https://host.example/", name: "aula-voice.avw", bytes: 0, sha256: "" },
     language,
     voices,
