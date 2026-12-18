@@ -80,4 +80,3 @@ test("the last series has no next series", async () => {
   expect(texts(".series-page h1", null)).toEqual(["Embeds"]);
   expect(document.querySelector(".series-page .next-series")).toBeNull();
 });
-

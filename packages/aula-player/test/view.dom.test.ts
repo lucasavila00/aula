@@ -891,12 +891,6 @@ test("the list (#1642): only the videos of the series of the chosen video, numbe
   expect(series().closest<HTMLElement>(".playlist")?.hidden).toBe(true);
 });
 
-/** The ids of the marked videos of the list. */
-const on = (): string[] =>
-  nav().buttons.flatMap((button) =>
-    button.getAttribute("aria-current") === "true" ? [button.dataset["id"] ?? ""] : [],
-  );
-
 test("the title block names the chosen video, with its number in its series, and the header of the playlist box above it names its series and its place in it; the tabs have no counts", () => {
   shown(() => {
     page.siteTitle("Fixtures");

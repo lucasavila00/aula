@@ -73,6 +73,9 @@ const host: Host = {
 
 /** What `aula check` says of a one-chapter project whose move makes the picture `given`, as
  * `severity line: message`. The `m.Image` call is at `IMAGE_LINE`. */
+/** The error of the Image of `check` with `message` (a pattern). */
+const imageError = (message: string) =>
+  new RegExp(`^error ${String(IMAGE_LINE)}: video pictures, chapter 1: Image: ${message}`);
 const IMAGE_LINE = here() + 6;
 async function check(given: string): Promise<string[]> {
   const timeline = (): TimelineItem[] => [
@@ -156,12 +159,10 @@ describe("aula check", () => {
 
   test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", async () => {
     await using run = await videoRun(await nodeEngine());
-    const error = (message: string) =>
-      new RegExp(`^error ${String(IMAGE_LINE)}: video pictures, chapter 1: Image: ${message}`);
     const [broken] = await check("broken.svg");
-    expect(broken).toMatch(error('"broken\\.svg" does not parse as SVG: '));
+    expect(broken).toMatch(imageError('"broken\\.svg" does not parse as SVG: '));
     const [empty] = await check("empty.svg");
-    expect(empty).toMatch(error('"empty\\.svg" draws nothing: '));
+    expect(empty).toMatch(imageError('"empty\\.svg" draws nothing: '));
   });
 
   test("a missing file, a file that is not a picture and a file that is too large are errors at the call", async () => {
