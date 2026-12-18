@@ -8,7 +8,9 @@ Code grows in steps. Each step can leave a boundary, a copy or a layer that has 
 
 ### The rule
 
-aula's structure follows its design, not its history.
+Every boundary is one that we chose. aula's structure follows its design, not its history.
+
+A reason says what the boundary gives today. "It was written there first" is history, not a reason.
 
 - **Each concept has one owner**, in the layer that owns it.
 - **Each boundary has a reason that we can state.** This applies to every boundary: Rust and TypeScript, engine and kit, I/O and logic, core and shell, package and package.
@@ -20,31 +22,30 @@ Fewer concepts, each with one owner, give less to read and nothing to disagree. 
 
 | Rule | An accident looks like |
 | --- | --- |
-| Logic is in Rust. TypeScript is the web app, userspace (the method, the kits, the `@beff/aula` binding) and a thin Node I/O shell. | Maths or option defaults of `m` in TypeScript, only because they were written there first. |
-| Each thing has one copy. | Two resolvers of package exports, one for the bundler and one for the theme. Two values for the memory of a worker. A stub of the method in the CLI. |
-| Each thing is in the layer that owns it. | Names of products and tools in the engine lexicon. Objects of one video outside the kit. Pool policy in a shell. |
+| Logic is in Rust. TypeScript keeps the web app, userspace (the method, the kits), `@beff/aula` as the API and binding of the engine, and the Node I/O shell. | A default or a computation of `m` in TypeScript, only because it was written there first. |
+| Each thing has one copy: one implementation, one value, one check. | Two resolvers of one format. One constant with two values. The same check written in two places. |
+| Each thing is in the layer that owns it. | A domain name in the engine. Objects of one video outside its kit. Policy in a shell. |
 | A capability is only I/O, made once at the entry ([ADR 19](19-capabilities-are-io.md)). | A built value, such as the engine or the pool, given as a capability or a parameter. |
-| A value is checked once. | The same text pass or voice check run in several places. |
 | An error that code reacts to is a value. | Control flow by `try` / `catch`. |
-| Data is generated, not written by hand. | A palette kept by hand next to `manim-ce.json`. Defaults copied from Rust into TypeScript. |
-| Tests are at the top layer. | A unit test of what a fixture, a still or a Playwright test already covers. |
+| A copy across a boundary is generated, not written by hand. | A TypeScript type of a WIT type. Defaults copied from Rust into TypeScript. A palette kept by hand next to `manim-ce.json`. |
+| A test is at the highest layer that shows the behaviour. | A unit test of what a fixture, a still or a Playwright test already covers. |
 | A doc or an ADR says only what holds today ([ADR 20](20-docs-by-reader.md)). | A superseded ADR. A doc for one reader in the place of another. |
 | What is not used is deleted. | Dead code, a dead export, a dead WIT function. |
 
 ### An example
 
-An error that the caller reacts to is a value, not a `catch`:
+The engine owns the WIT type `caption-block` (`crates/aula-engine/wit/engine.wit`). The build generates its TypeScript type with jco.
 
 ```ts
-// An accident: the caller must know that the call can throw.
-try {
-  config = await readConfig(capabilities, root);
-} catch {
-  config = undefined;
+// An accident: a TypeScript copy of the WIT type. It drifts when the WIT changes.
+interface CaptionBlock {
+  start: number;
+  end: number;
+  lines: string[];
 }
 
-// Chosen: the result says what happened.
-const config = await readConfig(capabilities, root); // Config | null
+// Chosen: import the generated type. The WIT is the one copy.
+import type { CaptionBlock } from "./generated/interfaces/aula-engine-engine.js";
 ```
 
 ## How to apply
@@ -56,5 +57,6 @@ const config = await readConfig(capabilities, root); // Config | null
 
 ## Consequences
 
-- Changes that move or delete code are normal work. They need no other reason than this ADR.
-- No lint rule and no test checks this rule as a whole. The rules in the table have their own checks where they exist (`boundary.test.ts`, `oxlint.config.ts`, `knip.jsonc`).
+- A change that moves or deletes an accident is normal work. Its description names the owner, or says that no reason was found. It needs no feature and no bug to justify it.
+- A boundary with a reason stays, even when it costs. If the reason is true but not written, write it; do not delete the boundary.
+- No lint rule and no test checks this rule as a whole. The rules in the table have their own checks where they exist (`boundary.test.ts`, `oxlint.config.ts`, `knip.jsonc`, `cargo shear`, rustc's `dead_code`).
