@@ -2,19 +2,7 @@
 // The engine computes the layouts (no networkx): "spring" and "kamada_kawai" start from a
 // circle, so they are the same on every run.
 import { engine } from "./run-engine.ts";
-import {
-  type ShapeStyleOptions,
-  BLACK,
-  MathTex,
-  Mobject,
-  ORIGIN,
-  VGroup,
-  add,
-  mul,
-  norm,
-  sub,
-  wrong,
-} from "./engine.ts";
+import { type ShapeStyle, BLACK, MathTex, Mobject, ORIGIN, VGroup, add, mul, norm, sub, wrong } from "./engine.ts";
 import type { Color, GraphLayout, Point, Mobject as RawMobject } from "aula-engine";
 import { Dot, Line } from "./geometry.ts";
 
@@ -24,12 +12,12 @@ export type Vertex = string | number;
 export type Edge = readonly [Vertex, Vertex];
 
 /** The style of a vertex: the options of `vertexType` (by default those of `m.Dot`). */
-export type VertexConfig = ShapeStyleOptions & {
+export type VertexConfig = ShapeStyle & {
   radius?: number | null | undefined;
   label?: Mobject | null | undefined;
 };
 /** The style of an edge, with `tipConfig` for DiGraph (the options of `addTip`). */
-export type EdgeConfig = ShapeStyleOptions & {
+export type EdgeConfig = ShapeStyle & {
   buff?: number | null | undefined;
   pathArc?: number | null | undefined;
   tipConfig?: { tipLength?: number | null | undefined; tipWidth?: number | null | undefined } | null | undefined;
