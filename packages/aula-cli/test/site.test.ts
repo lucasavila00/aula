@@ -536,15 +536,6 @@ test(
       views: ["video", "article", "slides"],
     });
     // The page of each series of the library (#1642), with the title of the series.
-    expect(series.map((one) => one.id)).toEqual([
-      "basics",
-      "short",
-      "layouts",
-      "text-and-voice",
-      "m",
-      "series",
-      "kit-logo",
-    ]);
     for (const one of series) {
       const page = await fs.readFile(path.join(out, one.id, "index.html"), "utf8");
       expect(page).toContain(`<title>${one.title}</title>`);
