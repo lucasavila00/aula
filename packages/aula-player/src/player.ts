@@ -111,7 +111,6 @@
 // handler.
 
 import type { Capabilities } from "@beff/diy";
-import { DEFAULT_VOICE } from "@beff/aula";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -207,6 +206,8 @@ export interface View {
   /** The build of the video `name` is at `state`: the page names its voice in the build tag, and
    * shows its theme and its notice. */
   watched(name: string, state: BuildState): void;
+  /** The default voice of the catalog, or null before the page reads it. */
+  defaultVoice?: (() => string | null | undefined) | null | undefined;
 }
 
 /** A chapter in the transcript: its title, its start in video seconds, and its caption blocks
@@ -532,7 +533,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
    * too long for speech (slow-voice.ts); else null. aula-voice is the voice that the button gives. */
   const slowAt = (current: Video, show: Look): string | null | undefined => {
     const { voice } = current;
-    if (voice == null || voice === DEFAULT_VOICE || voiceLoad != null) return null;
+    const default_voice = view.defaultVoice?.();
+    if (voice == null || default_voice == null || voice === default_voice || voiceLoad != null) return null;
     return show.loading && show.wait?.kind === "speak" && slowIn(watching, current.name) ? voice : null;
   };
 

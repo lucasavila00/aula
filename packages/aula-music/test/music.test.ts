@@ -4,17 +4,7 @@ import { TRACKS } from "@beff/aula";
 import { beforeAll, expect, test } from "vitest";
 
 import type { Timing } from "aula-voice";
-import {
-  bedName,
-  type ChapterMixer,
-  chapterMixer,
-  joinChapters,
-  loadMusicBed,
-  MUSIC_LIBRARY,
-  MUSIC_MIX,
-  pickBed,
-  stemSamples,
-} from "../src/music.ts";
+import { type ChapterMixer, chapterMixer, joinChapters, loadMusicBed, pickBed, stemSamples } from "../src/music.ts";
 import { timeChapter } from "aula-voice";
 import type { DrawnTimeline, Narration, ScriptCue } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
@@ -25,7 +15,16 @@ const engine = await getG2pMemoized(await nodeEngine());
 
 beforeAll(async () => {});
 
-const RATE = MUSIC_LIBRARY.sampleRate;
+const catalog = engine.site.catalog();
+const RATE = catalog.sampleRate;
+const MIX = catalog.mix;
+
+/** The row of `track` in the catalog. */
+function trackOf(track: string) {
+  const found = catalog.tracks.find((one) => one.id === track);
+  if (found == null) throw new Error(`the catalog has no track ${track}`);
+  return found;
+}
 
 /** The SHA-256 of the bytes of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
@@ -95,8 +94,8 @@ function wavFile(samples: Int16Array, rate: number): Uint8Array {
   return bytes;
 }
 
-/** The loop length of the default track. */
-const LOOP = MUSIC_LIBRARY.tracks["major-125"].loopSamples;
+/** The loop length of the default track (crates/aula-stage/src/music.rs). */
+const LOOP = 737_280;
 
 /** A stem of the default track's length: a slow ramp, so that each sample is different. */
 const stem = (offset: number): Int16Array =>
@@ -106,18 +105,16 @@ test("the stems of a bed load from their WAV files, with the loop length of thei
   // The engine reads the file and checks it (crates/aula-media): this checks the rate and the
   // loop length that each stem gets.
   const samples = stem(0);
-  const [file] = pickBed(engine, "major-125", "x");
+  const [file] = pickBed(engine, "major-125", "x").files;
   const name = file?.name ?? "";
   expect(stemSamples(engine, wavFile(samples, RATE), name)).toEqual(samples);
   expect(() => stemSamples(engine, new Uint8Array(10), name)).toThrow(
     `the stem ${name} is not a stem of the music library: not a WAV file`,
   );
   for (const track of TRACKS.filter((t) => t !== "major-125")) {
-    const [other] = pickBed(engine, track, "x");
-    const otherLoop = MUSIC_LIBRARY.tracks[track].loopSamples;
-    expect(otherLoop).not.toBe(LOOP);
+    const [other] = pickBed(engine, track, "x").files;
     expect(() => stemSamples(engine, wavFile(samples, RATE), other?.name ?? "")).toThrow(
-      `${String(LOOP)} samples, not ${String(otherLoop)}`,
+      `${String(LOOP)} samples, not `,
     );
   }
   expect(() => stemSamples(engine, wavFile(samples, RATE), "x.wav")).toThrow("no track of the library has it");
@@ -125,15 +122,17 @@ test("the stems of a bed load from their WAV files, with the loop length of thei
 
 test("a seed picks one take of each instrument of the track, the same each time", () => {
   for (const track of TRACKS) {
-    const { instruments } = MUSIC_LIBRARY.tracks[track];
-    const files = pickBed(engine, track, "my-video");
-    expect(files).toHaveLength(instruments.length);
-    files.forEach((file, i) => expect(instruments[i]?.takes).toContain(file));
-    expect(pickBed(engine, track, "my-video")).toEqual(files);
-    expect(bedName(track, files)).toMatch(new RegExp(`^${track}: pulse-\\d piano-\\d pad-\\d bass-\\d$`));
+    const { instruments } = trackOf(track);
+    const picked = pickBed(engine, track, "my-video");
+    expect(picked.files).toHaveLength(instruments.length);
+    picked.files.forEach((file, i) =>
+      expect(instruments[i]?.takes.some((take) => take.sha256 === file.sha256)).toBe(true),
+    );
+    expect(pickBed(engine, track, "my-video")).toEqual(picked);
+    expect(picked.name).toMatch(new RegExp(`^${track}: pulse-\\d piano-\\d pad-\\d bass-\\d$`));
   }
   // The tracks have no stem in common, by content or by name.
-  const files = TRACKS.flatMap((track) => MUSIC_LIBRARY.tracks[track].instruments.flatMap((i) => i.takes));
+  const files = TRACKS.flatMap((track) => trackOf(track).instruments.flatMap((i) => i.takes));
   expect(files).toHaveLength(TRACKS.length * 16);
   expect(new Set(files.map((file) => file.sha256)).size).toBe(files.length);
   expect(new Set(files.map((file) => file.name)).size).toBe(files.length);
@@ -165,41 +164,37 @@ const oneCue = (at: number, samples: number): DrawnTimeline => ({
 });
 
 test("the music of a chapter is the same bytes on each run, and the last chapter has no tail", () => {
-  const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => stem(i * 1000));
+  const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = plain(narration);
-  const a = loadMusicBed(engine, "major-125", stems, MUSIC_MIX).chapter(timeline, 1, 3);
-  const b = loadMusicBed(engine, "major-125", stems, MUSIC_MIX).chapter(timeline, 1, 3);
+  const a = loadMusicBed(engine, "major-125", stems, MIX).chapter(timeline, 1, 3);
+  const b = loadMusicBed(engine, "major-125", stems, MIX).chapter(timeline, 1, 3);
   expect(hash(a)).toBe(hash(b));
   expect(a.length).toBe(narration.endFrame + 2 * RATE);
-  expect(loadMusicBed(engine, "major-125", stems, MUSIC_MIX).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
+  expect(loadMusicBed(engine, "major-125", stems, MIX).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
 });
 
 test("the mix of the bed is aula's mix by default, and another mix gives other music", () => {
-  const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => stem(i * 1000));
+  const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = plain(narration);
   const of = (bed: ReturnType<typeof loadMusicBed>): string => hash(bed.chapter(timeline, 1, 3));
-  const aula = of(loadMusicBed(engine, "major-125", stems, MUSIC_MIX));
-  expect(of(loadMusicBed(engine, "major-125", stems, MUSIC_MIX))).toBe(aula);
+  const aula = of(loadMusicBed(engine, "major-125", stems, MIX));
+  expect(of(loadMusicBed(engine, "major-125", stems, MIX))).toBe(aula);
   // The level of the bed: every sample 6 dB up.
-  const level = loadMusicBed(engine, "major-125", stems, { ...MUSIC_MIX, levelDb: MUSIC_MIX.levelDb + 6 }).chapter(
-    timeline,
-    1,
-    3,
-  );
-  const base = loadMusicBed(engine, "major-125", stems, MUSIC_MIX).chapter(timeline, 1, 3);
+  const level = loadMusicBed(engine, "major-125", stems, { ...MIX, levelDb: MIX.levelDb + 6 }).chapter(timeline, 1, 3);
+  const base = loadMusicBed(engine, "major-125", stems, MIX).chapter(timeline, 1, 3);
   const at = 3 * RATE;
   expect((level[at] ?? 0) / (base[at] ?? 1)).toBeCloseTo(10 ** (6 / 20), 5);
   // The duck of one instrument, and each time of the duck.
   for (const mix of [
-    { ...MUSIC_MIX, ducksDb: { ...MUSIC_MIX.ducksDb, piano: -20 } },
-    { ...MUSIC_MIX, holdSeconds: 1 },
-    { ...MUSIC_MIX, releaseDelaySeconds: 2 },
-    { ...MUSIC_MIX, duckReleaseSeconds: 1 },
+    { ...MIX, ducksDb: { ...MIX.ducksDb, piano: -20 } },
+    { ...MIX, holdSeconds: 1 },
+    { ...MIX, releaseDelaySeconds: 2 },
+    { ...MIX, duckReleaseSeconds: 1 },
   ])
     expect({ mix, music: of(loadMusicBed(engine, "major-125", stems, mix)) }).not.toEqual({ mix, music: aula });
   // The card duck and the lead: under the heading, and before the speech after it, when the pause
   // after the heading does not join them.
-  const alone = { ...MUSIC_MIX, holdSeconds: 1 };
+  const alone = { ...MIX, holdSeconds: 1 };
   for (const mix of [
     { ...alone, cardDuckDb: -1 },
     { ...alone, duckLeadSeconds: 0.25 },
@@ -211,14 +206,14 @@ test("the mix of the bed is aula's mix by default, and another mix gives other m
 });
 
 test("the heading joins its paragraph, and the music goes up only in a long pause", () => {
-  const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => stem(i * 1000));
+  const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   // A pause of 8 s after the second cue: the music is at its full level 6 to 7 s after it.
   const long = timeChapter(
     engine,
     CUES.map((cue, i) => (i === 1 ? { ...cue, pause: 8 } : cue)),
     timings,
   );
-  const a = loadMusicBed(engine, "major-125", stems, MUSIC_MIX).chapter(plain(long), 1, 3);
+  const a = loadMusicBed(engine, "major-125", stems, MIX).chapter(plain(long), 1, 3);
   const level = (from: number, to: number): number =>
     Math.sqrt(a.subarray(from, to).reduce((sum, x) => sum + x * x, 0) / (to - from));
   const heading = long.cues[0];
@@ -233,9 +228,9 @@ test("the heading joins its paragraph, and the music goes up only in a long paus
 });
 
 test("the mix of a chapter is its music with each sound at its place", () => {
-  const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => stem(i * 1000));
+  const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = oneCue(RATE, RATE);
-  const bed = loadMusicBed(engine, "major-125", stems, MUSIC_MIX);
+  const bed = loadMusicBed(engine, "major-125", stems, MIX);
   const music = bed.chapter(timeline, 1, 3);
   using mixer = chapterMixer(engine, bed, timeline, 1, 3, 24_000);
   const sound = new Float32Array(RATE).fill(0.25);
@@ -265,10 +260,10 @@ test("a video is its chapters one after the other, each tail on the next chapter
 });
 
 test("an error in the scope of a mixer frees its music in the engine", () => {
-  const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => stem(i * 1000));
+  const stems = trackOf("major-125").instruments.map((_, i) => stem(i * 1000));
   const timeline = oneCue(0, 1);
   const sound = [new Float32Array([0.5])];
-  for (const bed of [loadMusicBed(engine, "major-125", stems, MUSIC_MIX), null]) {
+  for (const bed of [loadMusicBed(engine, "major-125", stems, MIX), null]) {
     let kept: ChapterMixer | undefined | null;
     expect(() => {
       using mixer = chapterMixer(engine, bed, timeline, 1, 3, 24_000);

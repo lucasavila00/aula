@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { m, DEFAULT_VOICE, videoRun } from "@beff/aula";
+import { m, videoRun } from "@beff/aula";
 import type { ResolvedVideo } from "@beff/aula";
 import type { Narrator, Narrators, Timing, NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -115,7 +115,7 @@ function capabilities(state: ReturnType<typeof counting>, out: string[], temp: s
 
 /** Only aula-voice was asked for, its durations timed the cues, and no sound was made. */
 function expectPredictorOnly(state: ReturnType<typeof counting>): void {
-  expect(state.asked).toEqual([DEFAULT_VOICE, DEFAULT_VOICE]);
+  expect(state.asked).toEqual(["aula/aula", "aula/aula"]);
   expect(state.spoken).toBe(0);
   expect(state.sound).toBe(0);
   expect(state.predicted).toBeGreaterThan(0);

@@ -38,6 +38,10 @@ interface OpenRun {
 
 let run: OpenRun | undefined | null;
 
+/** The default voice of the open run's catalog, once a run has opened: the narrator of `m.theme`
+ * before a run lives in its getter it has no catalog to read. */
+let defaultVoice: string | null | undefined;
+
 const OUTSIDE_HINT =
   "open a run first: await using run = await videoRun(capabilities); a test takes await nodeEngine() of @beff/aula/node";
 
@@ -63,6 +67,7 @@ export async function videoRun(
     open: 0,
     random: seededRandom(0),
   };
+  defaultVoice = given.site.catalog().defaultVoice;
   const opened = run;
   opened.open += 1;
   let closed = false;
@@ -104,6 +109,9 @@ const openRun = (): OpenRun => run ?? fault("the authoring API (m.*) ran outside
 
 /** The engine client of the open run. */
 export const runEngine = (): EngineClient => openRun().engine;
+
+/** The default voice of the catalog of the last run opened, or undefined before one. */
+export const runDefaultVoice = (): string | null | undefined => defaultVoice;
 
 /** The project lexicon of `video` in the open run (`getLexiconMemoized`). */
 export const runLexicon = (video: LexiconOf): ProjectLexicon => openRun().lexicon(video);

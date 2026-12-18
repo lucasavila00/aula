@@ -7,9 +7,10 @@ use aula_stage::timeline::{CuePlace, sounds};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::music::{
-    BedMix, ChapterMix as ChapterMixHandle, DrawnTimeline, Guest, GuestChapterMix, GuestMusicBed,
-    MixPart, MusicBed, MusicStem,
+    BedMix, BedPick, ChapterMix as ChapterMixHandle, DrawnTimeline, Guest, GuestChapterMix,
+    GuestMusicBed, MixPart, MusicBed,
 };
+use crate::bindings::exports::aula::engine::site::PinnedFile;
 use crate::{Component, run};
 
 /// A loaded bed.
@@ -26,17 +27,34 @@ impl Guest for Component {
     type MusicBed = MusicBedRes;
     type ChapterMix = ChapterMixRes;
 
-    fn pick(seed: String, takes: Vec<u32>) -> Vec<u32> {
-        aula_stage::music::pick(&seed, &takes)
+    fn pick_bed(track_id: String, seed: String) -> Result<BedPick, Diagnostic> {
+        let track = aula_site::stems::track(&track_id)
+            .ok_or_else(|| fail(format!("the music library has no track {track_id}")))?;
+        let takes: Vec<u32> = track.instruments.iter().map(|i| i.takes.len() as u32).collect();
+        let picks = aula_stage::music::pick(&seed, &takes);
+        let mut files = Vec::with_capacity(track.instruments.len());
+        let mut names = Vec::with_capacity(track.instruments.len());
+        for (instrument, pick) in track.instruments.iter().zip(picks) {
+            let file = instrument.takes.get(pick as usize).ok_or_else(|| {
+                fail(format!("the music library has no take of {} in {track_id}", instrument.name))
+            })?;
+            files.push(PinnedFile {
+                host: file.host.to_string(),
+                name: file.name.to_string(),
+                bytes: file.bytes,
+                sha256: file.sha256.to_string(),
+            });
+            names.push(format!("{}-{pick}", instrument.name));
+        }
+        Ok(BedPick { name: format!("{track_id}: {}", names.join(" ")), files })
     }
 
-    fn stem_samples(
-        wav: Vec<u8>,
-        name: String,
-        sample_rate: u32,
-        loop_samples: Option<u32>,
-    ) -> Result<Vec<i16>, Diagnostic> {
-        aula_media::stem_samples(&wav, &name, sample_rate, loop_samples).map_err(fail)
+    fn stem_samples(wav: Vec<u8>, name: String) -> Result<Vec<i16>, Diagnostic> {
+        let loop_samples = aula_site::stems::stem_track(&name)
+            .and_then(|track| aula_stage::music::track(track.id))
+            .map(|track| track.loop_samples);
+        aula_media::stem_samples(&wav, &name, aula_stage::music::RATE as u32, loop_samples)
+            .map_err(fail)
     }
 
     fn wav_file(samples: Vec<f32>, rate: u32) -> Vec<u8> {
@@ -101,17 +119,36 @@ impl GuestChapterMix for ChapterMixRes {
 }
 
 impl GuestMusicBed for MusicBedRes {
-    fn load(stems: Vec<MusicStem>, sample_rate: f64, mix: BedMix) -> Result<MusicBed, Diagnostic> {
+    fn load(track_id: String, stems: Vec<Vec<i16>>, mix: BedMix) -> Result<MusicBed, Diagnostic> {
         run(|| {
+            let track = aula_stage::music::track(&track_id)
+                .ok_or_else(|| fail(format!("the music library has no track {track_id}")))?;
+            if stems.len() != track.instruments.len() {
+                return Err(fail("a music bed has one stem for each instrument".into()));
+            }
             let stems = stems
                 .into_iter()
-                .map(|s| Stem {
-                    samples: s.samples,
-                    gain_db: s.gain_db,
-                    duck_db: s.duck_db,
-                    enter: s.enter,
+                .zip(track.instruments)
+                .map(|(samples, instrument)| {
+                    let duck_db = match instrument.name {
+                        "pulse" => mix.ducks_db.pulse,
+                        "piano" => mix.ducks_db.piano,
+                        "pad" => mix.ducks_db.pad,
+                        "bass" => mix.ducks_db.bass,
+                        other => {
+                            return Err(fail(format!(
+                                "the music library has no instrument {other}"
+                            )));
+                        }
+                    };
+                    Ok(Stem {
+                        samples,
+                        gain_db: instrument.gain_db,
+                        duck_db,
+                        enter: instrument.enter,
+                    })
                 })
-                .collect();
+                .collect::<Result<Vec<_>, Diagnostic>>()?;
             let mix = Mix {
                 level: mix.level_db,
                 hold: mix.hold_seconds,
@@ -120,7 +157,7 @@ impl GuestMusicBed for MusicBedRes {
                 duck_release: mix.duck_release_seconds,
                 card_duck: mix.card_duck_db,
             };
-            let bed = Bed::new(stems, sample_rate, mix).map_err(fail)?;
+            let bed = Bed::new(stems, aula_stage::music::RATE, mix).map_err(fail)?;
             Ok(MusicBed::new(MusicBedRes(bed)))
         })
     }

@@ -963,7 +963,11 @@ test(
     });
     const lines: string[] = [];
     await site(capabilities(lines), { folder: root, out, base: "/videos/", copyAssets: true });
-    const pinned = [AULA_VOICE_WEIGHTS, ...pickBed(engine, "major-125", "a"), ...pickBed(engine, "major-125", "b")];
+    const pinned = [
+      AULA_VOICE_WEIGHTS,
+      ...pickBed(engine, "major-125", "a").files,
+      ...pickBed(engine, "major-125", "b").files,
+    ];
     const files = pinned.map(copyOf);
     const kept = (await fs.readdir(path.join(out, COPIES), { recursive: true }))
       .filter((name) => statSync(path.join(out, COPIES, name)).isFile())
@@ -974,7 +978,7 @@ test(
       expect(await fs.readFile(path.join(out, copyOf(file)), "utf8")).toBe(placeOf(file)?.path);
     }
     // The draft's bed is not in the site.
-    for (const stem of pickBed(engine, "major-125", "d").filter((file) => !files.includes(copyOf(file))))
+    for (const stem of pickBed(engine, "major-125", "d").files.filter((file) => !files.includes(copyOf(file))))
       expect(existsSync(path.join(out, copyOf(stem)))).toBe(false);
     for (const page of ["index.html", "a/index.html"]) {
       expect(pageDataOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
@@ -1305,7 +1309,6 @@ test("each file of the built page, and each kind of media file, has a content ty
     videoRoot: false,
     series: [],
     media: [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"],
-    taggers: [],
     localAssets: false,
   });
   // A weight file of the page (`.bin`) is plain bytes; every other file has its type.
