@@ -1,0 +1,52 @@
+// The bindings and the settings of the Worker (wrangler.jsonc of the project, and .dev.vars).
+
+export interface Env {
+  readonly APP_URL?: string | null | undefined;
+  readonly MEDIA_URL?: string | null | undefined;
+  readonly OIDC_ISSUER?: string | null | undefined;
+  readonly UPLOAD_SECRET?: string | null | undefined;
+  readonly MAX_UPLOAD_BYTES?: string | null | undefined;
+  /** The players: public/ of the project. */
+  readonly ASSETS: Fetcher;
+  /** The uploads. */
+  readonly BUNDLES: R2Bucket;
+  /** The source of the roots: one git repository for each. */
+  readonly ARTIFACTS: Artifacts;
+}
+
+/** The settings that the Worker reads. */
+export interface Settings {
+  readonly app: URL;
+  readonly media: URL;
+  readonly issuer: string;
+  readonly secret: string;
+  readonly maxBytes: number;
+}
+
+function setting(
+  env: Env,
+  name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "UPLOAD_SECRET" | "MAX_UPLOAD_BYTES",
+): string {
+  const value = env[name];
+  if (value == null || value === "") {
+    throw new Error(`${name} is not set: set it in wrangler.jsonc (a secret: npx wrangler secret put ${name})`);
+  }
+  return value;
+}
+
+export function settings(env: Env): Settings {
+  const app = new URL(setting(env, "APP_URL"));
+  const media = new URL(setting(env, "MEDIA_URL"));
+  if (app.origin === media.origin) throw new Error("APP_URL and MEDIA_URL must be two origins");
+  return {
+    app,
+    media,
+    issuer: setting(env, "OIDC_ISSUER"),
+    secret: setting(env, "UPLOAD_SECRET"),
+    maxBytes: Number(setting(env, "MAX_UPLOAD_BYTES")),
+  };
+}
+
+/** A plain text answer. */
+export const text = (status: number, message: string): Response =>
+  new Response(`${message}\n`, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });

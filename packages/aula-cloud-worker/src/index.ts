@@ -1,0 +1,100 @@
+// The Worker of aula-cloud (`npx @beff/aula-cloud init` writes a project that runs it). See the
+// README of @beff/aula-cloud.
+//
+// The Worker has two origins. The app (APP_URL) serves the MCP server (`/mcp`), the upload URL,
+// the git URLs of the roots (`/git/<root>.git`), the links (`/v/<id>/`) and the players. The
+// media origin (MEDIA_URL) serves each upload at `/s/<id>/`: the files of `aula site` from R2,
+// and the files of the player of its aula version from the static assets. The page that runs the
+// code of a bundle is on the media origin, so that code cannot act as the app.
+
+import { createMcpHandler } from "agents/mcp/server";
+
+import { signedIn, unauthorized } from "./auth.ts";
+import { type Env, type Settings, settings, text } from "./env.ts";
+import { guard } from "./guard.ts";
+import { mcpServer } from "./mcp.ts";
+import { PLAYER_FILES, receive, type Site } from "./upload.ts";
+
+// The headers of a cross-origin isolated page (isolation-headers of aula's engine).
+const ISOLATION = [
+  ["Cross-Origin-Opener-Policy", "same-origin"],
+  ["Cross-Origin-Embedder-Policy", "require-corp"],
+  ["Cross-Origin-Resource-Policy", "same-origin"],
+] as const;
+
+export default {
+  async fetch(request, env, ctx) {
+    const config = settings(env);
+    const url = new URL(request.url);
+    if (url.host === config.media.host) return media(request, url, env, config);
+    if (
+      url.pathname === "/.well-known/oauth-protected-resource" ||
+      url.pathname === "/.well-known/oauth-protected-resource/mcp"
+    ) {
+      return Response.json({
+        resource: config.app.origin,
+        authorization_servers: [config.issuer],
+        bearer_methods_supported: ["header"],
+      });
+    }
+    if (url.pathname === "/mcp") {
+      if (!(await signedIn(request, config))) return unauthorized(config);
+      return createMcpHandler(() => mcpServer(env, config), { route: "/mcp" })(request, env, ctx);
+    }
+    const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
+    if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
+    const upload = /^\/upload\/([^/]+)$/.exec(url.pathname)?.[1];
+    if (upload != null) {
+      if (request.method !== "POST") return text(405, "send the folder of aula site with POST");
+      return receive(request, env, config, upload);
+    }
+    const link = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
+    if (link != null) {
+      const site = await env.BUNDLES.get(`sites/${link}.json`);
+      if (site == null) return text(404, "no video at this link");
+      const { open } = await site.json<Site>();
+      return Response.redirect(`${config.media.origin}/s/${link}/${open}`, 302);
+    }
+    return isolated(await env.ASSETS.fetch(request));
+  },
+} satisfies ExportedHandler<Env>;
+
+/** The media origin: /s/<id>/<path>, the files of an upload, and the player of its aula version. */
+async function media(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
+  const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
+  const id = match?.[1];
+  if (id == null) return text(404, "not found");
+  const site = await env.BUNDLES.get(`sites/${id}.json`);
+  if (site == null) return text(404, "no video at this link");
+  const { aula } = await site.json<Site>();
+  let path = decodePath(match?.[2] ?? "");
+  if (path == null) return text(404, "not found");
+  if (path === "" || path.endsWith("/")) path += "index.html";
+  if (PLAYER_FILES.test(path)) {
+    return isolated(await env.ASSETS.fetch(new Request(`${config.app.origin}/players/${aula}/${path}`, request)));
+  }
+  const object = await env.BUNDLES.get(`sites/${id}/${path}`);
+  if (object == null) return text(404, "not found");
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("ETag", object.httpEtag);
+  // A link never changes what it plays.
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  for (const [name, value] of ISOLATION) headers.set(name, value);
+  return new Response(request.method === "HEAD" ? null : object.body, { headers });
+}
+
+/** The path of a URL, or null when it is not valid percent-encoding. */
+function decodePath(path: string): string | null | undefined {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return null;
+  }
+}
+
+function isolated(asset: Response): Response {
+  const response = new Response(asset.body, asset);
+  for (const [name, value] of ISOLATION) response.headers.set(name, value);
+  return response;
+}

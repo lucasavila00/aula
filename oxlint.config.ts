@@ -297,6 +297,15 @@ export default defineConfig({
           "packages/aula-player/src/narrator/voice-request.ts#startVoiceRequest",
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",
+          // The Worker of aula-cloud: Cloudflare's and jose's errors that a caller handles, and the
+          // refusal of an upload, which becomes its answer.
+          "packages/aula-cloud-worker/src/auth.ts#signedIn",
+          "packages/aula-cloud-worker/src/index.ts#decodePath",
+          "packages/aula-cloud-worker/src/repos.ts#repository",
+          "packages/aula-cloud-worker/src/repos.ts#makeRepository",
+          "packages/aula-cloud-worker/src/upload.ts#receive",
+          "packages/aula-cloud-worker/src/upload.ts#store",
+          "packages/aula-cloud-worker/src/upload.ts#parseManifest",
         ],
       },
     ],
@@ -561,6 +570,9 @@ export default defineConfig({
         "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
         "packages/aula-cloud/src/cli.ts",
+        // The Worker of aula-cloud runs in workerd, which gives each request the globals: every
+        // file of it is its entry.
+        "packages/aula-cloud-worker/src/*.ts",
         "packages/aula-homepage/build.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-player/src/pool/pool-worker-main.ts",
@@ -608,6 +620,8 @@ export default defineConfig({
         "packages/aula-engine/src/errors.ts",
         // aula-cloud ships with no dependency but the players: it cannot import aula-engine.
         "packages/aula-cloud/src/*.ts",
+        "packages/aula-cloud/template/*.js",
+        "packages/aula-cloud-worker/src/*.ts",
         "packages/aula-player/src/splash/markup.ts",
       ],
       rules: {
