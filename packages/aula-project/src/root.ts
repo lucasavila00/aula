@@ -95,9 +95,7 @@ export async function declaredRoot(
   const shown = path.relative(root, file) || file;
   const text = await read(capabilities, file, "utf8");
   const engine = await getEngineMemoized(capabilities);
-  const parsed = engineCall(engine, () =>
-    engine.site.aulaJson(shown, text._tag === "Right" ? text.right : undefined),
-  );
+  const parsed = engineCall(engine, () => engine.site.aulaJson(shown, text._tag === "Right" ? text.right : undefined));
   if (parsed._tag === "Left") throw new Problems([parsed.left]);
   const { entry, theme: themeWritten, themeIsPackage, language, bundleVoices, warningsAreErrors } = parsed.right;
   const themeSpecifier = themeIsPackage ? themeWritten : undefined;
@@ -114,7 +112,7 @@ export async function declaredRoot(
     }
     theme = path.isAbsolute(resolved.right) ? resolved.right : path.resolve(dir, resolved.right);
   }
-  let bundle: { voices: "all" | string[] } | undefined;
+  let bundle: { voices: "all" | string[] } | null | undefined;
   if (bundleVoices == null) bundle = undefined;
   else if (bundleVoices.tag === "all") bundle = { voices: "all" };
   else bundle = { voices: bundleVoices.val };

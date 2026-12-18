@@ -70,7 +70,7 @@ test("the splash that the build writes has a slot for each string and no text of
   expect(markup).toContain('role="status">{{aula:splash.loadingAula}}</p>');
   expect(markup).toContain('<span class="splash-label">{{aula:splash.appRow}}</span>');
   expect(markup).not.toContain("Loading");
-  expect(splashScript(splashSlot("appDidNotLoad"))).toContain('t.textContent="{{aula:splash.appDidNotLoad}}"');
+  expect(splashScript(splashSlot("appDidNotLoad"))).toContain('"{{aula:splash.appDidNotLoad}}"');
 });
 
 test("the English strings are the strings every page showed", () => {

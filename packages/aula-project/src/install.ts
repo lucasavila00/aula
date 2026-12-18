@@ -19,7 +19,7 @@ import {
   describe,
   type Effect,
   type Outcome,
-  read,
+  readDir,
   shown,
   type SpawnCapability,
   type Step,
@@ -108,7 +108,7 @@ export async function* plan(
       [{ kind: "write", file: tsconfig, text: `${JSON.stringify(TSCONFIG, null, 2)}\n` }],
       `ask the person to allow writes to ${folder}`,
     );
-  const listed = await read(capabilities, path.join(folder, SKILLS), { withFileTypes: true });
+  const listed = await readDir(capabilities, path.join(folder, SKILLS));
   if (listed._tag === "Left") {
     yield {
       kind: "wait",

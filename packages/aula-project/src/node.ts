@@ -105,7 +105,7 @@ async function exportsFallback(
   capabilities: Capabilities<FsCapability>,
   folder: string,
   specifier: string,
-): Promise<string | undefined> {
+): Promise<string | null | undefined> {
   const base = path.parse(path.resolve(folder)).root;
   const tree: Tree = {
     read: async (file) =>
@@ -119,11 +119,11 @@ async function exportsFallback(
 
 /** The `code` of an error that Node threw (`catch` binds `unknown`), or undefined when it has
  * none. */
-const errorCode = (error: unknown): unknown =>
-  typeof error === "object" && error != null ? Reflect.get(error, "code") : undefined;
+const errorCode = (cause: unknown): unknown =>
+  typeof cause === "object" && cause != null ? Reflect.get(cause, "code") : undefined;
 
 /** The message of an error, or the text of anything else that was thrown. */
-const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const errorMessage = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
 
 /** The resolver of a `theme` specifier (#1444) of the host of Node: Node resolution anchored
  * at the folder of `aula.json` (`createRequire` of that file, its `exports` field included),
@@ -133,15 +133,15 @@ function nodeResolveSpecifier(capabilities: Capabilities<FsCapability>): Resolve
   return async (folder, specifier) => {
     try {
       return { _tag: "Right", right: createRequire(path.join(folder, "aula.json")).resolve(specifier) };
-    } catch (error) {
-      if (errorCode(error) !== "ERR_PACKAGE_PATH_NOT_EXPORTED") {
-        return { _tag: "Left", left: errorMessage(error) };
+    } catch (cause) {
+      if (errorCode(cause) !== "ERR_PACKAGE_PATH_NOT_EXPORTED") {
+        return { _tag: "Left", left: errorMessage(cause) };
       }
       try {
         const fallback = await exportsFallback(capabilities, folder, specifier);
-        return fallback == null ? { _tag: "Left", left: errorMessage(error) } : { _tag: "Right", right: fallback };
-      } catch (fallbackError) {
-        return { _tag: "Left", left: errorMessage(fallbackError) };
+        return fallback == null ? { _tag: "Left", left: errorMessage(cause) } : { _tag: "Right", right: fallback };
+      } catch (fallbackCause) {
+        return { _tag: "Left", left: errorMessage(fallbackCause) };
       }
     }
   };
@@ -293,11 +293,11 @@ export async function loadEntry(
   resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<LoadedEntry> {
   const shown = (at: string): string => path.relative(root, at) || ".";
+  const named = (at: string): string => path.relative(root, at) || at;
   const declared = await getDeclaredRootMemoized(capabilities, root, folder, resolveSpecifier);
   if (declared == null) throw new Problems([noAulaJson(shown(folder))]);
   const engine = await getEngineMemoized(capabilities);
   const missing = (kind: "entry" | "theme"): Problems => {
-    const named = (at: string): string => path.relative(root, at) || at;
     const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
     const module = kind === "entry" ? declared.entry : declared.theme;
     const shownModule = kind === "theme" && declared.themeSpecifier != null ? undefined : named(module);

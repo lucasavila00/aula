@@ -103,7 +103,7 @@ function splashScriptRun(
   reloadMark: string,
   siteKeyOf: (baseURI: string, key: string) => string,
 ): void {
-  let mode: string | undefined;
+  let mode: string | null | undefined;
   try {
     const kept = page.localStorage.getItem(siteKeyOf(page.document.baseURI, modeKey));
     const parsed: unknown = kept == null ? null : JSON.parse(kept);
