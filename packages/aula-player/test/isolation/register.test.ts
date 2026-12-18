@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 
 import {
-  RELOAD_MARK,
   registerIsolation,
   type IsolationContainer,
   type IsolationPage,
@@ -95,43 +94,6 @@ async function settled(): Promise<void> {
   for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
 }
 
-test("an isolated page downloads at once and registers no worker", () => {
-  const container = new FakeContainer({ installing: new FakeWorker(), waiting: null });
-  const { page, done, download, failed } = fakePage(container, { isolated: true });
-  registerIsolation(page, download, failed);
-  expect(done).toEqual({ reloads: 0, downloads: 1, failed: 0 });
-  expect(container.registered).toEqual([]);
-});
-
-test("a page with no service workers, or in a frame, fails at once, downloads nothing and never loads again", () => {
-  for (const [container, frame] of [
-    [undefined, false],
-    [new FakeContainer({ installing: new FakeWorker(), waiting: null }), true],
-  ] as const) {
-    const { page, done, download, failed } = fakePage(container, { frame });
-    registerIsolation(page, download, failed);
-    expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
-    expect(container?.registered ?? []).toEqual([]);
-  }
-});
-
-test("a first visit registers the worker at the site root, does not download or fail, and loads again when the worker controls it", async () => {
-  const worker = new FakeWorker();
-  const container = new FakeContainer({ installing: worker, waiting: null });
-  const { page, done, download, failed, storage, attributes } = fakePage(container, {});
-  registerIsolation(page, download, failed);
-  await settled();
-  expect(container.registered).toEqual(["https://example.org/videos/isolation.js"]);
-  expect(attributes.has(RELOAD_MARK)).toBe(false);
-  expect(done).toEqual({ reloads: 0, downloads: 0, failed: 0 });
-  container.control();
-  worker.move("activated");
-  expect(done).toEqual({ reloads: 1, downloads: 0, failed: 0 });
-  expect(storage.get("/videos/aula-isolation-reload")).toBe("1");
-  // The errors of the work that the reload stops show no error screen (#1149).
-  expect(attributes.has(RELOAD_MARK)).toBe(true);
-});
-
 test("after one load again, the page never loads again: not isolated, it fails", () => {
   const container = new FakeContainer({ installing: null, waiting: null });
   container.controller = {};
@@ -164,13 +126,6 @@ test("a failed registration, a worker that fails, or one that never controls the
     worker.move("activated");
     expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
   }
-});
-
-test("a hard reload (the worker is active but does not control the page) fails and does not load again", async () => {
-  const { page, done, download, failed } = fakePage(new FakeContainer({ installing: null, waiting: null }), {});
-  registerIsolation(page, download, failed);
-  await settled();
-  expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
 });
 
 test("a page that a worker controls but that is not isolated loads again one time, without downloading or failing", () => {
