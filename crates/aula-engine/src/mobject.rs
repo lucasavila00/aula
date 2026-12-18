@@ -9,8 +9,8 @@ use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
-    FaceStyle, FontDefaults, Glyph, GuestMobject, GuestTracker, JointType, LoadedFont, Mobject,
-    MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, TextRole, TextSettings,
+    FaceStyle, FontDefaults, Glyph, GridOptions, GuestMobject, GuestTracker, JointType, LoadedFont,
+    Mobject, MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, TextRole, TextSettings,
     TextSlant,
 };
 use crate::point;
@@ -569,6 +569,108 @@ impl GuestMobject for MobjectRes {
             pt(l, "alignedEdge", edge)?,
         );
         Ok(())
+    }
+    fn proportion_from_point(&self, point: (f64, f64)) -> Result<f64, Diagnostic> {
+        let l = label!("proportionFromPoint");
+        let p = pt(l, "point", point)?;
+        self.m().proportion_from_point(p).ok_or_else(|| {
+            crate::convert::err_code(
+                format!(
+                    "{l}: the point [{}, {}] is not on the path",
+                    crate::js_number(p[0]),
+                    crate::js_number(p[1])
+                ),
+                None,
+                "mobject-not-on-path",
+            )
+        })
+    }
+    fn flip(&self, axis: (f64, f64), about: (f64, f64)) -> Result<(), Diagnostic> {
+        let l = label!("flip");
+        let axis = pt(l, "axis", axis)?;
+        let about = pt(l, "aboutPoint", about)?;
+        self.m().flip(axis, about).map(|_| ()).ok_or_else(|| {
+            crate::convert::err_code(
+                format!("{l}: axis must not be [0, 0]"),
+                None,
+                "mobject-zero-axis",
+            )
+        })
+    }
+    fn align_on_border(&self, direction: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
+        let l = label!("alignOnBorder");
+        let direction = pt(l, "direction", direction)?;
+        let buff = num(l, "buff", buff)?;
+        self.m().align_on_border(direction, buff);
+        Ok(())
+    }
+    fn shift_onto_screen(&self, buff: f64) -> Result<(), Diagnostic> {
+        let l = label!("shiftOntoScreen");
+        let buff = num(l, "buff", buff)?;
+        self.m().shift_onto_screen(buff);
+        Ok(())
+    }
+    fn arrange_in_grid(&self, o: GridOptions) -> Result<(), Diagnostic> {
+        let l = label!("arrangeInGrid");
+        let buff = [num(l, "buff[0]", o.buff.0)?, num(l, "buff[1]", o.buff.1)?];
+        let cell_alignment = pt(l, "cellAlignment", o.cell_alignment)?;
+        let check_sizes = |name: &str,
+                           values: Option<Vec<Option<f64>>>|
+         -> Result<Option<Vec<Option<f64>>>, Diagnostic> {
+            values
+                .map(|xs| {
+                    xs.into_iter()
+                        .enumerate()
+                        .map(|(i, x)| x.map(|x| num(l, &format!("{name}[{i}]"), x)).transpose())
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .transpose()
+        };
+        let row_heights = check_sizes("rowHeights", o.row_heights)?;
+        let col_widths = check_sizes("colWidths", o.col_widths)?;
+        let options = aula_mobject::mobject::GridOptions {
+            rows: o.rows.map(|x| x as usize),
+            cols: o.cols.map(|x| x as usize),
+            buff,
+            cell_alignment,
+            row_alignments: o.row_alignments,
+            col_alignments: o.col_alignments,
+            row_heights,
+            col_widths,
+            flow_order: o.flow_order,
+        };
+        self.m()
+            .arrange_in_grid(&options)
+            .map(|_| ())
+            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "arrange-in-grid"))
+    }
+    fn align_points(&self, other: Borrow<'_>) -> Result<(), Diagnostic> {
+        let other = of(&other);
+        self.m().align_points(&other);
+        aula_mobject::limits::curves(self.m(), self.m().class_name())
+            .map_err(crate::convert::breach)?;
+        aula_mobject::limits::curves(&other, other.class_name()).map_err(crate::convert::breach)?;
+        Ok(())
+    }
+    fn add_n_more_submobjects(&self, n: u32) -> Result<(), Diagnostic> {
+        self.m().add_n_more_submobjects(n as usize);
+        Ok(())
+    }
+    fn get_subpath_split_indices_from_points(
+        &self,
+        points: Vec<(f64, f64)>,
+        tolerance: f64,
+    ) -> Result<Vec<(u32, u32)>, Diagnostic> {
+        let l = label!("getSubpathSplitIndicesFromPoints");
+        let ps = pts(l, "points", &points)?;
+        let tolerance = num(l, "tolerance", tolerance)?;
+        Ok(aula_mobject::mobject::subpath_split_indices_from_points(&ps, tolerance)
+            .into_iter()
+            .map(|(a, b)| (a as u32, b as u32))
+            .collect())
+    }
+    fn match_style(&self, other: Borrow<'_>, family: bool) {
+        self.m().match_style(&of(&other), family);
     }
     fn set_fill(
         &self,
