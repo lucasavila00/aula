@@ -1787,6 +1787,37 @@ interface site {
   /// of a static site adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;
 
+  /// The voices that `bundle.voices` of `aula.json` bundles (#1560): every voice, or the ids it
+  /// names.
+  variant bundled-voices { all, ids(list<string>) }
+  /// The fields of an `aula.json`, as its text gives them. `language` is the tag of the file as
+  /// a narration language of the catalog; `theme-is-package` is true when `theme` is a package
+  /// specifier (#1444), not a relative path; `bundle-voices` is the field `bundle.voices`, none
+  /// when the file has no `bundle`; `warnings-are-errors` is false when the file has no value.
+  record aula-json {
+    entry: string,
+    theme: string,
+    theme-is-package: bool,
+    language: narration-language,
+    bundle-voices: option<bundled-voices>,
+    warnings-are-errors: bool,
+  }
+  /// The module that an `aula.json` names: its entry module or its theme module.
+  enum module-kind { entry, theme }
+
+  /// The `aula.json` `shown` from its text (`text` is none when the file cannot be read): its
+  /// fields, or the `bad-aula-json` diagnostic of the first problem in this order: the text is
+  /// JSON, it has the five fields with their types, `language` is a tag of the catalog, each id
+  /// of `bundle.voices` is a voice of the catalog.
+  aula-json: func(shown: string, text: option<string>) -> result<aula-json, diagnostic>;
+  /// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
+  /// it does not exist. `module` is the display path of the module, none for a `theme` package
+  /// specifier.
+  missing-module: func(shown: string, kind: module-kind, written: string, module: option<string>) -> diagnostic;
+  /// The `bad-entry` diagnostic of a `theme` package specifier (#1444) that no resolver resolves
+  /// from `folder`; both paths are display paths.
+  unresolved-theme: func(shown: string, folder: string, specifier: string) -> diagnostic;
+
   /// The provider of a voice: the narrator code that runs it, and the first part of its id.
   enum provider { aula, phonon }
   /// The gender of a voice, for the dialog of the voices.
