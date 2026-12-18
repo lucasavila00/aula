@@ -264,7 +264,9 @@ interface engine {
     align-to: func(other: borrow<mobject>, direction: point) -> result<_, diagnostic>;
     align-to-point: func(p: point, direction: point) -> result<_, diagnostic>;
     replace: func(other: borrow<mobject>, dim: u32, stretch: bool) -> result<_, diagnostic>;
-    arrange: func(direction: point, buff: f64, center: bool, aligned-edge: point) -> result<_, diagnostic>;
+    /// Places the children in a row; `buff` defaults to 0.25, `center` to true and
+    /// `aligned-edge` to [0, 0] (Manim `arrange`).
+    arrange: func(direction: point, buff: option<f64>, center: option<bool>, aligned-edge: option<point>) -> result<_, diagnostic>;
     /// The proportion of the arc length of the node's own path at `point` (Manim
     /// `proportion-from-point`); a point that is not on the path is an error.
     proportion-from-point: func(point: point) -> result<f64, diagnostic>;
@@ -294,8 +296,8 @@ interface engine {
     /// evenly (Manim `match-style`).
     match-style: func(other: borrow<mobject>, family: bool);
     /// The style setters change the family, or the node only (Manim's `family`).
-    set-fill: func(color: option<color>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
-    set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
+    set-fill: func(color: option<color>, opacity: option<f64>, family: option<bool>) -> result<_, diagnostic>;
+    set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>, family: option<bool>) -> result<_, diagnostic>;
     set-color: func(color: color, family: bool) -> result<_, diagnostic>;
     set-opacity: func(opacity: f64, family: bool) -> result<_, diagnostic>;
     fade: func(darkness: f64, family: bool) -> result<_, diagnostic>;
@@ -586,10 +588,11 @@ interface engine {
   /// each point turns by `arc` about `center` while it moves (Manim `path_along_circles`).
   path-along-circles: func(starts: list<point>, ends: list<point>, alpha: f64, arc: f64, center: point) -> list<point>;
   /// The points at progress `alpha` between `starts` and `ends`, each turning by
-  /// `(alpha - 1) * angle` about its start (Manim `spiral_path`).
-  spiral-path: func(starts: list<point>, ends: list<point>, alpha: f64, angle: f64) -> list<point>;
+  /// `(alpha - 1) * angle` about its start (Manim `spiral_path`). `angle` is π/2 by default.
+  spiral-path: func(starts: list<point>, ends: list<point>, alpha: f64, angle: option<f64>) -> list<point>;
   /// `p` mapped by the 2x2 `matrix` `[a, b, c, d]` about `about` (Manim `apply_matrix`).
-  apply-matrix-point: func(p: point, matrix: tuple<f64, f64, f64, f64>, about: point) -> point;
+  /// `about` is the origin by default.
+  apply-matrix-point: func(p: point, matrix: tuple<f64, f64, f64, f64>, about: option<point>) -> point;
   /// Manim's `TransformMatchingShapes` key of the points of `m`: the own points, centred,
   /// at height 1, rounded to 3 decimals.
   shape-key: func(m: borrow<mobject>) -> string;
@@ -734,16 +737,17 @@ interface engine {
   record angle-shape { mobject: mobject, value: f64 }
   /// A brace and the index of its tip control point.
   record brace-shape { mobject: mobject, tip: u32 }
-  /// The options of `angle` (Manim `Angle`'s keyword arguments, with their defaults filled).
+  /// The options of `angle` (Manim `Angle`'s keyword arguments). `quadrant` defaults to
+  /// [1, 1], `other-angle`, `dot` and `elbow` to false, `dot-distance` to 0.55.
   record angle-options {
     radius: option<f64>,
-    quadrant: point,
-    other-angle: bool,
-    dot: bool,
+    quadrant: option<point>,
+    other-angle: option<bool>,
+    dot: option<bool>,
     dot-radius: option<f64>,
-    dot-distance: f64,
+    dot-distance: option<f64>,
     dot-color: option<color>,
-    elbow: bool,
+    elbow: option<bool>,
     style: style-options,
   }
   /// The centres of the point squares of `points` (16 points for each square, four curves
@@ -783,20 +787,22 @@ interface engine {
   /// Manim `ArcBetweenPoints`: an arc from `start` to `end` that turns by `angle`, or on a
   /// circle of `radius`, and the angle it turns by.
   arc-between-points: func(start: point, end: point, radius: option<f64>, angle: f64, num-components: u32) -> result<arc-shape, diagnostic>;
-  /// Manim `TangentialArc`: an arc that touches both lines.
-  tangential-arc: func(line1: borrow<mobject>, line2: borrow<mobject>, radius: f64, corner: point, num-components: u32) -> result<arc-shape, diagnostic>;
-  /// Manim `Circle.surround`: scales and places the circle `m` around `other`.
-  surround: func(m: borrow<mobject>, other: borrow<mobject>, dim-to-match: u32, stretch: bool, buffer-factor: f64) -> result<_, diagnostic>;
+  /// Manim `TangentialArc`: an arc that touches both lines. `corner` defaults to [1, 1].
+  tangential-arc: func(line1: borrow<mobject>, line2: borrow<mobject>, radius: f64, corner: option<point>, num-components: u32) -> result<arc-shape, diagnostic>;
+  /// Manim `Circle.surround`: scales and places the circle `m` around `other`. `dim-to-match`
+  /// defaults to 0, `stretch` to false and `buffer-factor` to 1.2.
+  surround: func(m: borrow<mobject>, other: borrow<mobject>, dim-to-match: option<u32>, stretch: option<bool>, buffer-factor: option<f64>) -> result<_, diagnostic>;
   /// Manim `Circle.point_at_angle`: the point of `m` at `angle` around its circle.
   point-at-angle: func(m: borrow<mobject>, angle: f64) -> result<point, diagnostic>;
   /// Manim `ArcPolygonFromArcs`: the closed path between the ends of the arcs.
   arc-polygon-from-arcs: func(arcs: list<borrow<mobject>>) -> result<mobject, diagnostic>;
   /// Manim `Angle`: an arc or elbow between two lines.
   angle: func(line1: borrow<mobject>, line2: borrow<mobject>, options: angle-options) -> result<angle-shape, diagnostic>;
-  /// Manim `round_corners`: replaces the path of `m` with rounded corners.
-  round-corners: func(m: borrow<mobject>, radii: list<f64>, evenly-distribute-anchors: bool, components-per-rounded-corner: u32) -> result<_, diagnostic>;
-  /// Manim `RegularPolygram`'s vertex groups.
-  regular-groups: func(num-vertices: u32, density: u32, radius: f64, start-angle: option<f64>) -> result<list<list<point>>, diagnostic>;
+  /// Manim `round_corners`: replaces the path of `m` with rounded corners. `radii` defaults to
+  /// [0.5], `evenly-distribute-anchors` to false and `components-per-rounded-corner` to 2.
+  round-corners: func(m: borrow<mobject>, radii: option<list<f64>>, evenly-distribute-anchors: option<bool>, components-per-rounded-corner: option<u32>) -> result<_, diagnostic>;
+  /// Manim `RegularPolygram`'s vertex groups. `density` defaults to 2 and `radius` to 1.
+  regular-groups: func(num-vertices: u32, density: option<u32>, radius: option<f64>, start-angle: option<f64>) -> result<list<list<point>>, diagnostic>;
   /// Adds the grid lines of a rectangle to `m` (`grid_xstep` and `grid_ystep`).
   add-grid: func(m: borrow<mobject>, width: f64, height: f64, grid-xstep: option<f64>, grid-ystep: option<f64>, color: option<color>) -> result<_, diagnostic>;
   /// The control points of a box around `mobjects`, `buff` out, with rounded corners.
@@ -1074,13 +1080,14 @@ interface engine {
   /// Manim `Wait()`: changes nothing for its run time.
   wait: func() -> animation;
   /// Manim `SpiralIn(shapes)`: the submobjects of `shapes` fly in on a spiral from
-  /// `scale-factor` times their distance to its center, and fade in during the first
-  /// `fade-in-fraction`.
-  spiral-in: func(shapes: borrow<mobject>, scale-factor: f64, fade-in-fraction: f64) -> animation;
+  /// `scale-factor` (8 by default) times their distance to its center, and fade in during
+  /// the first `fade-in-fraction` (0.3 by default).
+  spiral-in: func(shapes: borrow<mobject>, scale-factor: option<f64>, fade-in-fraction: option<f64>) -> animation;
   /// Manim `ApplyWave(m)`: a wave passes along `m` from left to right and moves its points in
-  /// `direction` by up to `amplitude`; `wave-func` shapes it, `time-width` is its width and
-  /// `ripples` its number of ripples.
-  apply-wave: func(m: borrow<mobject>, direction: point, amplitude: f64, wave-func: rate, time-width: f64, ripples: f64) -> animation;
+  /// `direction` (UP by default) by up to `amplitude` (0.2 by default); `wave-func` (smooth
+  /// by default) shapes it, `time-width` (1 by default) is its width and `ripples` (1 by
+  /// default) its number of ripples.
+  apply-wave: func(m: borrow<mobject>, direction: option<point>, amplitude: option<f64>, wave-func: option<rate>, time-width: option<f64>, ripples: option<f64>) -> animation;
   /// The point of a homotopy: JS function `f` takes the point relative to `about` and its
   /// result is moved back by `about`.
   homotopy-point: func(p: point, about: point, f: u32) -> result<point, diagnostic>;

@@ -988,20 +988,21 @@ impl Guest for Component {
         starts: Vec<(f64, f64)>,
         ends: Vec<(f64, f64)>,
         alpha: f64,
-        angle: f64,
+        angle: Option<f64>,
     ) -> Vec<(f64, f64)> {
         points(aula_mobject::anim::spiral_path(
             &raw_points(&starts),
             &raw_points(&ends),
             alpha,
-            angle,
+            angle.unwrap_or(std::f64::consts::FRAC_PI_2),
         ))
     }
     fn apply_matrix_point(
         p: (f64, f64),
         matrix: (f64, f64, f64, f64),
-        about: (f64, f64),
+        about: Option<(f64, f64)>,
     ) -> (f64, f64) {
+        let about = about.unwrap_or((0.0, 0.0));
         point(aula_mobject::anim::apply_matrix_point(
             [p.0, p.1],
             [matrix.0, matrix.1, matrix.2, matrix.3],
@@ -1451,12 +1452,12 @@ impl Guest for Component {
         line1: mobject::Borrow<'_>,
         line2: mobject::Borrow<'_>,
         radius: f64,
-        corner: (f64, f64),
+        corner: Option<(f64, f64)>,
         num_components: u32,
     ) -> Result<bindings::exports::aula::engine::engine::ArcShape, Diagnostic> {
         let l = "TangentialArc";
         let radius = num("Arc", "radius", radius)?;
-        let corner = pt(l, "corner", corner)?;
+        let corner = pt(l, "corner", corner.unwrap_or((1.0, 1.0)))?;
         let a = mobject::of(&line1);
         let b = mobject::of(&line2);
         if !a.has_points() {
@@ -1474,10 +1475,11 @@ impl Guest for Component {
     fn surround(
         m: mobject::Borrow<'_>,
         other: mobject::Borrow<'_>,
-        dim: u32,
-        stretch: bool,
-        buffer_factor: f64,
+        dim: Option<u32>,
+        stretch: Option<bool>,
+        buffer_factor: Option<f64>,
     ) -> Result<(), Diagnostic> {
+        let dim = dim.unwrap_or(0);
         if dim > 1 {
             return Err(crate::convert::err_code(
                 format!("Mobject.replace: dimToMatch must be 0 (x) or 1 (y); got the number {dim}"),
@@ -1485,10 +1487,16 @@ impl Guest for Component {
                 "mobject-bad-dim",
             ));
         }
-        let buffer_factor = num("Mobject.scale", "scaleFactor", buffer_factor)?;
+        let buffer_factor = num("Mobject.scale", "scaleFactor", buffer_factor.unwrap_or(1.2))?;
         let m = mobject::of(&m);
         let other = mobject::of(&other);
-        aula_mobject::shapes::circle_surround(&m, &other, dim as usize, stretch, buffer_factor);
+        aula_mobject::shapes::circle_surround(
+            &m,
+            &other,
+            dim as usize,
+            stretch.unwrap_or(false),
+            buffer_factor,
+        );
         Ok(())
     }
     fn point_at_angle(m: mobject::Borrow<'_>, angle: f64) -> Result<(f64, f64), Diagnostic> {
@@ -1524,8 +1532,9 @@ impl Guest for Component {
         if !b.has_points() {
             return Err(no_points("Mobject.getStart", &b));
         }
-        let quadrant = pt(l, "quadrant", options.quadrant)?;
-        let dot_color = if options.dot {
+        let quadrant = pt(l, "quadrant", options.quadrant.unwrap_or((1.0, 1.0)))?;
+        let dot = options.dot.unwrap_or(false);
+        let dot_color = if dot {
             options
                 .dot_color
                 .map(|c| color("Mobject.setColor", "color", &c))
@@ -1540,28 +1549,29 @@ impl Guest for Component {
             &b,
             options.radius,
             quadrant,
-            options.other_angle,
-            options.dot,
+            options.other_angle.unwrap_or(false),
+            dot,
             options.dot_radius,
-            num(l, "dotDistance", options.dot_distance)?,
+            num(l, "dotDistance", options.dot_distance.unwrap_or(0.55))?,
             dot_color,
-            options.elbow,
+            options.elbow.unwrap_or(false),
             &style,
         );
         Ok(bindings::exports::aula::engine::engine::AngleShape { mobject: mobject::wrap(m), value })
     }
     fn round_corners(
         m: mobject::Borrow<'_>,
-        radii: Vec<f64>,
-        evenly_distribute_anchors: bool,
-        components_per_rounded_corner: u32,
+        radii: Option<Vec<f64>>,
+        evenly_distribute_anchors: Option<bool>,
+        components_per_rounded_corner: Option<u32>,
     ) -> Result<(), Diagnostic> {
         let m = mobject::of(&m);
+        let radii = radii.unwrap_or_else(|| vec![0.5]);
         let ps = aula_mobject::shapes::round_corners(
             &m,
             &radii,
-            evenly_distribute_anchors,
-            components_per_rounded_corner as usize,
+            evenly_distribute_anchors.unwrap_or(false),
+            components_per_rounded_corner.unwrap_or(2) as usize,
         );
         if m.set_points(&ps).is_none() {
             return Err(crate::convert::err_code(
@@ -1580,16 +1590,16 @@ impl Guest for Component {
     }
     fn regular_groups(
         num_vertices: u32,
-        density: u32,
-        radius: f64,
+        density: Option<u32>,
+        radius: Option<f64>,
         start_angle: Option<f64>,
     ) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
         let l = "RegularPolygram";
-        let radius = num(l, "radius", radius)?;
+        let radius = num_or(l, "radius", radius, 1.0)?;
         let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
         let groups = aula_mobject::geometry::regular_groups(
             num_vertices as usize,
-            density as usize,
+            density.unwrap_or(2) as usize,
             radius,
             start,
         );
@@ -2391,30 +2401,35 @@ impl Guest for Component {
     }
     fn spiral_in(
         shapes: mobject::Borrow<'_>,
-        scale_factor: f64,
-        fade_in_fraction: f64,
+        scale_factor: Option<f64>,
+        fade_in_fraction: Option<f64>,
     ) -> mobject::AnimHandle {
         AnimationRes::handle(aula_mobject::anim::spiral_in(
             &mobject::of(&shapes),
-            scale_factor,
-            fade_in_fraction,
+            scale_factor.unwrap_or(8.0),
+            fade_in_fraction.unwrap_or(0.3),
         ))
     }
     fn apply_wave(
         m: mobject::Borrow<'_>,
-        direction: (f64, f64),
-        amplitude: f64,
-        wave_func: Rate,
-        time_width: f64,
-        ripples: f64,
+        direction: Option<(f64, f64)>,
+        amplitude: Option<f64>,
+        wave_func: Option<Rate>,
+        time_width: Option<f64>,
+        ripples: Option<f64>,
     ) -> mobject::AnimHandle {
+        let direction = direction.unwrap_or((0.0, 1.0));
+        let wave_func = match wave_func {
+            Some(wave_func) => rate_of(wave_func),
+            None => aula_mobject::rate::Rate::Named(aula_mobject::rate::Named::Smooth),
+        };
         AnimationRes::handle(aula_mobject::anim::apply_wave(
             &mobject::of(&m),
             [direction.0, direction.1],
-            amplitude,
-            rate_of(wave_func),
-            time_width,
-            ripples,
+            amplitude.unwrap_or(0.2),
+            wave_func,
+            time_width.unwrap_or(1.0),
+            ripples.unwrap_or(1.0),
         ))
     }
     fn homotopy_point(p: (f64, f64), about: (f64, f64), f: u32) -> Result<(f64, f64), Diagnostic> {

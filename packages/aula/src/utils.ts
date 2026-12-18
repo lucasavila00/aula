@@ -249,7 +249,7 @@ export function regularVertices(
   n: number,
   opts: { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
 ): [Point[], number] {
-  const { radius: radiusValue = 1, startAngle: startAngleValue = n % 2 === 0 ? 0 : TAU / 4 } = opts;
+  const { radius: radiusValue, startAngle: startAngleValue } = opts;
   const radius = radiusValue ?? 1;
   const startAngle = startAngleValue ?? (n % 2 === 0 ? 0 : TAU / 4);
   return [compassDirections(n, rotateVector([radius, 0], startAngle)), startAngle];
