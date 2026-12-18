@@ -300,6 +300,7 @@ test("the rules type each id and option of the method; another id, severity or o
   const good = typed({
     rules: {
       "slow-move": ["warn", { factor: 4 }],
+      "layout-arrow": ["warn", { margin: 0.05, seenOpacity: 0.1 }],
       "layout-overlap": "error",
       "music-same-bed": "off",
     },
@@ -307,6 +308,7 @@ test("the rules type each id and option of the method; another id, severity or o
   expect(good).toEqual({
     rules: {
       "slow-move": ["warn", { factor: 4 }],
+      "layout-arrow": ["warn", { margin: 0.05, seenOpacity: 0.1 }],
       "layout-overlap": "error",
       "music-same-bed": "off",
     },

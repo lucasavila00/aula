@@ -4,7 +4,10 @@ import { expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, checkChapter, m, paragraph, say, show, videoRun } from "@beff/aula";
 
+import { method } from "../../src/index.ts";
 import { rules } from "../../src/rules/index.ts";
+import fixtureChapter from "../fixture/chapter.ts";
+import fixtureTheme from "../fixture/theme.ts";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -92,6 +95,50 @@ test("two texts that overlap, and an arrow that crosses a text", async () => {
   ).toEqual([
     'warning layout-arrow: arrow crosses text: "bonds"',
     'warning layout-overlap: text overlap: "cash" / "debt"',
+  ]);
+});
+
+/** An arrow near a text whose bottom is 0.035 above its shaft. */
+const arrowNear = () => {
+  const text = label("bonds", 28);
+  return [m.Arrow([-3, -2], [3, -2]), text.moveTo([0, -2 + text.height / 2 + 0.035])];
+};
+
+/** The `layout-arrow` codes of the fixture chapter with the theme part `part`. */
+async function arrowCodes(part: m.ThemePart): Promise<(string | null | undefined)[]> {
+  return checkChapter(
+    await resolvedVideo(
+      AulaVideo({
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+        id: "arrow",
+        music: false,
+        title: say`Arrow`,
+        theme: part,
+        chapters: [lazy(fixtureChapter)],
+      }),
+    ),
+    1,
+    {},
+  )
+    .diagnostics.map((d) => d.code)
+    .filter((code) => code === "layout-arrow");
+}
+
+test("the theme changes the margin of layout-arrow, and a fixture root sets it", async () => {
+  await using run = await videoRun(await nodeEngine());
+  expect(await shown(arrowNear)).toEqual([]);
+  const sharp = m.mergeTheme(method, { rules: { "layout-arrow": ["warn", { margin: 0.05 }] } });
+  expect(await shown(arrowNear, { rules: sharp.rules })).toEqual(['warning layout-arrow: arrow crosses text: "bonds"']);
+  expect(await arrowCodes(method)).toEqual([]);
+  expect(await arrowCodes(fixtureTheme)).toEqual(["layout-arrow"]);
+});
+
+test("each layout rule that reads what is on screen takes seenOpacity as an option", async () => {
+  await using run = await videoRun(await nodeEngine());
+  expect(await shown(() => [label("faint", 10).setOpacity(0.1)])).toEqual([]);
+  const dim = m.mergeTheme(method, { rules: { "layout-tiny": ["warn", { seenOpacity: 0.05 }] } });
+  expect(await shown(() => [label("faint", 10).setOpacity(0.1)], { rules: dim.rules })).toEqual([
+    'warning layout-tiny: tiny text (10): "faint"',
   ]);
 });
 
