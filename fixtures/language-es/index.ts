@@ -2,8 +2,8 @@ import { AulaVideo, m, say } from "@beff/aula";
 import { theme } from "example-kit";
 
 // Un video de ejemplo en español latinoamericano (#1418): la raíz propia de este ejemplo declara
-// `"language": "es"` en su `aula.json`, y narra con la voz aula-voice de es. El tema de
-// la raíz (`theme.ts`) da los límites del método para el español; el tema del video es el del
+// `"language": "es"` en su `aula.json`, y narra con la voz aula-voice de es. El idioma de
+// la raíz da los límites del método para el español; el tema del video es el del
 // kit, con la lectura de una palabra técnica en inglés en el léxico del proyecto.
 export default AulaVideo({
   id: "language-es",

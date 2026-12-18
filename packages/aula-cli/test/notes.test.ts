@@ -99,9 +99,9 @@ test("check prints one note for each unclear word, after the findings, and it st
     out: [
       // "Vello" in the title and "vello" are one word. The project lexicon decides "Lottie",
       // in the heading too, but its reading has phonemes and no say, so it also gets a note for
-      // phonon (#1385), in each run.
+      // text (#1385), in each run.
       `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (3 uses, the first at the title)`,
-      `note: "Lottie": it has no reading for phonon, so the voices of phonon say it as written. Give its reading a say: { say: "…", phonemes: … } (2 uses, the first at ${FIXTURE}/words.ts:6)`,
+      `note: "Lottie": it has no say, so a voice that reads text says it as written (2 uses, the first at ${FIXTURE}/words.ts:6)`,
       `note: "Manim": no dictionary has it, and eSpeak NG says /mˈanɪm/ (2 uses, the first at ${FIXTURE}/words.ts:10)`,
       `note: "sin": the context decides its reading, and the lexicon says "sine" (1 use, at ${FIXTURE}/words.ts:10)`,
       `note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at ${FIXTURE}/words.ts:16)`,
@@ -136,7 +136,7 @@ test("check --json prints one JSON object with the counts, the findings and the 
     findings: [],
     notes: [
       { word: "vello", kind: "unknown", reading: "vˈɛlQ", uses: 3, place: null },
-      { word: "Lottie", kind: "provider", reading: "phonon", uses: 2, place: `${FIXTURE}/words.ts:6` },
+      { word: "Lottie", kind: "reader", reading: "text", uses: 2, place: `${FIXTURE}/words.ts:6` },
       { word: "Manim", kind: "unknown", reading: "mˈanɪm", uses: 2, place: `${FIXTURE}/words.ts:10` },
       { word: "sin", kind: "ambiguous", reading: "sine", uses: 1, place: `${FIXTURE}/words.ts:10` },
       { word: "GB", kind: "ambiguous", reading: "gigabytes", uses: 1, place: `${FIXTURE}/words.ts:16` },
@@ -144,7 +144,7 @@ test("check --json prints one JSON object with the counts, the findings and the 
   });
 });
 
-test("check of a pt-BR video gives the missing-data note and the provider notes (#1462)", async () => {
+test("check of a pt-BR video gives the missing-data note and the reader notes (#1462)", async () => {
   await using run = await videoRun(await nodeEngine());
   const ptChapter = AulaChapter({
     id: "casa",
@@ -174,7 +174,9 @@ test("check of a pt-BR video gives the missing-data note and the provider notes 
   expect(out).toContain(
     'note: "pt-BR": aula has no ambiguous list and no dictionary to miss for pt-BR, so a word whose reading the context decides gets no note here (3 uses, the first at the title)',
   );
-  expect(out.some((line) => line.startsWith('note: "Docker": it has no reading for phonon'))).toBe(true);
+  expect(
+    out.some((line) => line.startsWith('note: "Docker": it has no say, so a voice that reads text says it as written')),
+  ).toBe(true);
   expect(out).toContain(
     "2 notes: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
   );
@@ -185,7 +187,7 @@ test("check gives the same notes whatever narrator the theme recommends (#1385, 
   await using run = await videoRun(await nodeEngine());
   // `check` has no voice of the run (#1384): the two runs are the fixture as written (the errors
   // theme, aula-voice) and the same project with `phonon/maeve` in its theme. The notes are the
-  // provider notes of the two providers in each run (#1385), so both runs give them.
+  // reader notes of the two readers in each run (#1385), so both runs give them.
   const phononTheme: AulaVideo = {
     ...notes,
     theme: m.mergeTheme(notes.theme, { narration: { narrator: "phonon/maeve" } }),
@@ -194,7 +196,7 @@ test("check gives the same notes whatever narrator the theme recommends (#1385, 
   const phonon = await checkNotes([], false, phononTheme, EN);
   expect(phonon).toEqual(aula);
   expect(aula.out).toContain(
-    `note: "Lottie": it has no reading for phonon, so the voices of phonon say it as written. Give its reading a say: { say: "…", phonemes: … } (2 uses, the first at ${FIXTURE}/words.ts:6)`,
+    `note: "Lottie": it has no say, so a voice that reads text says it as written (2 uses, the first at ${FIXTURE}/words.ts:6)`,
   );
 });
 

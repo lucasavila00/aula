@@ -15,23 +15,23 @@ A voice id is `<provider>/<voice>`.
 
 - The voice is a setting of the run, not of the video. `export --voice` or the player's voice setting gives it. Else `theme.narration.narrator` gives it.
 - `check`, `timeline` and `preview` take no `--voice`. They make no audio. They time the narration with the duration predictor of aula-voice (the predicted clock). It is close to the clock of the speech, not exact: a finding near a limit can move.
-- A voice of another language than the root is the error `voice-language`.
+- A voice of another language than the root is the error `voice-language`. `aula check` finds it for the recommended narrator; `aula export --voice` finds it for the voice of the run.
 - A Phonon 40M voice is non-commercial: its notice (`voice.notice` of the catalog) shows on every frame, in the pages and in the MP4 metadata. The notice comes before the notice of the video (`theme.picture.notice`); `false` removes only the notice of the video. There is no option that removes the voice notice.
 - Phonon reads text, not phonemes. It gets the `say` of each reading, else the written word.
-- A sentence for a Phonon voice has at most 22 spoken words. A longer one is the error `sentence-too-long`.
+- A sentence has at most 22 spoken words for every voice. A longer one is the error `sentence-too-long`.
 - Phonon gives no word times. aula-voice speaks the same cue, and a time warp maps its word starts to the Phonon sound.
 
 ## Languages
 
 The required `language` of the root's `aula.json` sets the language of every video: `"en"`, `"pt-BR"` or `"es"`. It picks the aula-voice weight file, the G2P and the text of the web app.
 
-| Language | G2P | Pace limit (`fast-chapter`) | `long-paragraph` | Estimate (chars/s) |
-| --- | --- | --- | --- | --- |
-| en | misaki (British) | 185 words/min | 45 words | 19.5 |
-| pt-BR | eSpeak NG `pt-br` | 165 | 40 | 15.7 |
-| es | eSpeak NG `es-419` | 165 | 40 | 15.6 |
+| Language | G2P | Estimate (chars/s) |
+| --- | --- | --- |
+| en | misaki (British) | 19.5 |
+| pt-BR | eSpeak NG `pt-br` | 15.7 |
+| es | eSpeak NG `es-419` | 15.6 |
 
-The root's `theme.ts` sets the limits in `method({ rules })`. A number counts as its spoken words.
+A number counts as its spoken words.
 
 pt-BR has a part-of-speech tagger: spaCy's [`pt_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/pt_core_news_sm-3.8.0), CC BY-SA 4.0. The engine loads it when it first needs pt-BR tags, in Node and in the browser workers. The asset host serves its weights with their license files. No package has them. A failed download stops the work.
 
@@ -136,7 +136,7 @@ Compare the `phonemes` with the reading that you want. Change the lexicon or `pr
 
 - **Unknown:** eSpeak NG guesses it (`Kolmogorov`, `Lottie`).
 - **Ambiguous:** aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
-- **No reading for phonon:** a reading has `phonemes` but no `say`.
+- **No `say`:** a reading has `phonemes` but no `say`.
 - **Missing data:** pt-BR and es have no dictionary, so they give one note for the language.
 
 To remove a note, give the word its reading in the video lexicon or with `pronounce`.

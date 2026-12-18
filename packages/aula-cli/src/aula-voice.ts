@@ -22,7 +22,7 @@ import { getPoolMemoized, nodeTask } from "./pool-node.ts";
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
 const TIME = nodeTask<typeof cue.time>(CUE_TASK, "time");
-const TRY_TIME = nodeTask<typeof cue.tryTime>(CUE_TASK, "tryTime");
+const SOUND_TIME = nodeTask<typeof cue.soundTime>(CUE_TASK, "soundTime");
 const PREDICT = nodeTask<typeof cue.predict>(CUE_TASK, "predict");
 const PREPARE = nodeTask<typeof cue.prepare>(CUE_TASK, "prepare");
 
@@ -107,7 +107,7 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string,
       time: (words, text) => run(TIME, voice, language, words, text),
       tryTime: (words, text) =>
         keptTryTime(capabilities, cues, voice, language, words, text, () =>
-          run(TRY_TIME, voice, language, words, text),
+          run(SOUND_TIME, voice, language, words, text),
         ),
       // The predicted clock is aula-voice's, whatever the voice of the run: the task needs only
       // aula-voice's weight file, of the language of the video.

@@ -13,7 +13,6 @@ import {
   fault,
   PAGE_TOKENS,
   runDefaultVoice,
-  runEngine,
   runUserCode,
 } from "aula-engine";
 import { card } from "./card.ts";
@@ -133,7 +132,8 @@ export interface Theme {
   narration: {
     /** The voice that the video recommends: one of `voices`, and the voice of "Use recommended".
      * It is only a recommendation (ADR 22): the run chooses the voice that speaks (`aula export
-     * --voice`, the player's settings). */
+     * --voice`, the player's settings), and `aula check` checks it against the catalog and the
+     * language of the video. */
     narrator: string;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
      * the chapter: 0 or more. The pause is longer only when the narration waits for a move. */
@@ -366,30 +366,12 @@ const notice: FieldCheck = (at, value) => {
   if (text.trim() === "" || /[\r\n]/.test(text)) fault(`${at}: the text must be one line that is not empty`, usage);
 };
 
-/** A narrator is a voice id: a theme is checked where it is written, with no run, so the id is
- * checked against the engine's catalog when the video is resolved in a run (`checkNarrator`). */
+/** A narrator is a voice id: a theme is checked where it is written, with no run. The
+ * recommendation is data of the video; `aula check` checks it against the catalog and the
+ * language of the video (`checkNarrator`). */
 const narrator: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a voice id`, 'narration: { narrator: "phonon/maeve" }');
 };
-
-/** `value`, the narrator of the theme of a library, a series or a video, is a voice of the
- * engine's catalog when the theme gives one: else `voice-unknown` at `call`, the call of `name`. */
-export function checkNarrator(name: string, value: string | null | undefined, call: Error): void {
-  if (value == null) return;
-  const { voices, defaultVoice } = runEngine().site.catalog();
-  if (voices.some((voice) => voice.id === value)) return;
-  throw new AulaError(
-    {
-      severity: "error",
-      code: "voice-unknown",
-      message: `${name}: theme.narration.narrator: ${JSON.stringify(value)} is not a voice of aula`,
-      hint: `give one of the voices: ${voices.map((v) => JSON.stringify(v.id)).join(", ")}; or leave it out for "${defaultVoice}"`,
-      stack: [],
-      related: [],
-    },
-    call,
-  );
-}
 
 /** The tracks, for a hint: `"minor-94", "major-107", "major-125"`. */
 const trackList = TRACKS.map((t) => JSON.stringify(t)).join(", ");

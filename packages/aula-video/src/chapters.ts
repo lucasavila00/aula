@@ -12,7 +12,11 @@ export function targetChapters(
   preview: boolean,
 ): number[] | null | undefined {
   const names = Array.from({ length: video.chapters.length + 1 }, (_, i) => String(i));
-  const wanted = planned(() => runEngine().engine.runTargets(names, [...given], preview)).chapters;
+  const wanted = planned(() =>
+    preview
+      ? runEngine().engine.previewTargets(names, [...given]).chapters
+      : runEngine().engine.runTargets(names, [...given]).chapters,
+  );
   return wanted == null ? null : [...wanted];
 }
 

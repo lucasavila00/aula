@@ -21,7 +21,7 @@ const DAY = 24 * 60 * 60 * 1000;
 /** The notice of the cache file `file` for the running CLI `installed` (the engine's
  * `update-notice`). */
 async function notice(file: string, installed: string): Promise<string | null | undefined> {
-  return runEngine().engine.updateNotice(file, installed);
+  return runEngine().engine.updateNotice("check", file, installed);
 }
 
 const NOW = 1_800_000_000_000;

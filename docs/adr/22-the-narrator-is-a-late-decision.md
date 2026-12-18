@@ -27,7 +27,7 @@ A run can change its voice with no change to the video and no change to a check 
 
 A limit that differs between voices is one fixed value: the smallest that all the voices of aula support. No voice has its own limit, and no check reads the voice of the run.
 
-`CHUNK_WORDS` (`crates/aula-engine/src/sentences.rs`) is the most words of one sentence. It is the smallest of the limits of all the voices; today the Phonon models set it. A longer sentence is the error `sentence-too-long` for every voice, and `aula check` finds it with no voice loaded.
+`SENTENCE_WORDS` (`crates/aula-engine/src/sentences.rs`) is the most words of one sentence. It is the smallest of the limits of all the voices; today the Phonon models set it. A longer sentence is the error `sentence-too-long` for every voice, and `aula check` finds it with no voice loaded.
 
 ### A check that needs a time
 

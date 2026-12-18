@@ -21,7 +21,7 @@ pub struct Say {
     /// (#934): the words of its `say`, else the written word. aula's lexicon rules
     /// come later (`narrationScript`).
     pub plain: Vec<String>,
-    /// The providers that have a reading for each word of `spoken` (#1071).
+    /// The readers that have a reading for each word of `spoken` (#1071).
     pub readers: Vec<Readers>,
 }
 
@@ -35,18 +35,18 @@ impl Say {
     }
 }
 
-/// The providers of voices that have a reading for one word (#1071): `aula` (its voices read
-/// phonemes) and `phonon` (its voices read text).
+/// The readers that have a reading for one word (#1071): a voice that reads phonemes and a
+/// voice that reads text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Readers {
-    /// A reading for the voices of `aula`.
-    pub aula: bool,
-    /// A reading for the voices of Phonon.
-    pub phonon: bool,
+    /// A reading for a voice that reads phonemes.
+    pub phonemes: bool,
+    /// A reading for a voice that reads text.
+    pub text: bool,
 }
 
 /// One part of a `say` text: plain text, or one written word with its readings for each
-/// provider (`pronounce`, or a word of the project lexicon).
+/// reader (`pronounce`, or a word of the project lexicon).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SayPart {
     /// Text that is spoken as it is written.
@@ -55,8 +55,8 @@ pub enum SayPart {
     Pronounce {
         /// The word on the screen and in the word times.
         written: String,
-        /// The phonemes that the voices of `aula` speak, in Kokoro's token table. None when
-        /// the word has no reading for `aula`: those voices read the written word, in its context.
+        /// The phonemes that a voice that reads phonemes speaks, in Kokoro's token table. None
+        /// when the word has no phonemes: that voice reads the written word, in its context.
         phonemes: Option<String>,
         /// The words that a voice that reads text speaks (#934): the `say`. None
         /// when the word has no `say`: that voice says the written word.
@@ -75,7 +75,7 @@ pub struct SayTexts {
     /// The text that a voice that reads text speaks for each word of `spoken` (see
     /// `Say::plain`).
     pub plain: Vec<String>,
-    /// The providers that have a reading for each word of `spoken`.
+    /// The readers that have a reading for each word of `spoken`.
     pub readers: Vec<Readers>,
     /// The problems of the `pronounce` words: a code, a message and a hint each.
     pub problems: Vec<(&'static str, String, &'static str)>,
@@ -88,7 +88,7 @@ pub struct SayTexts {
 pub fn say_texts(parts: &[SayPart]) -> SayTexts {
     let mut out = SayTexts::default();
     // Each `pronounce` part in the spoken text: its byte range, its text for a voice that reads
-    // text, and the providers with a reading.
+    // text, and the readers with a reading.
     let mut readings: Vec<(std::ops::Range<usize>, String, Readers)> = Vec::new();
     for (i, part) in parts.iter().enumerate() {
         match part {
@@ -115,7 +115,7 @@ pub fn say_texts(parts: &[SayPart]) -> SayTexts {
                     Some(p) => out.spoken.push_str(&format!("[{written}](/{p}/)")),
                     None => out.spoken.push_str(written),
                 }
-                let readers = Readers { aula: phonemes.is_some(), phonon: said.is_some() };
+                let readers = Readers { phonemes: phonemes.is_some(), text: said.is_some() };
                 let plain = said.clone().unwrap_or_else(|| written.clone());
                 readings.push((start..out.spoken.len(), plain, readers));
             }
@@ -125,9 +125,9 @@ pub fn say_texts(parts: &[SayPart]) -> SayTexts {
     out
 }
 
-/// For each word of `spoken`, the text that a voice that reads text speaks and the providers
+/// For each word of `spoken`, the text that a voice that reads text speaks and the readers
 /// with a reading: the word, with each `pronounce` part in it (`readings`: its byte range in
-/// `spoken`, its text and its providers) replaced by its text. The marks around the word stay.
+/// `spoken`, its text and its readers) replaced by its text. The marks around the word stay.
 fn plain_words(
     spoken: &str,
     readings: &[(std::ops::Range<usize>, String, Readers)],
@@ -145,8 +145,8 @@ fn plain_words(
                 out.push_str(&spoken[at..range.start]);
                 out.push_str(plain);
                 at = range.end;
-                readers.aula |= r.aula;
-                readers.phonon |= r.phonon;
+                readers.phonemes |= r.phonemes;
+                readers.text |= r.text;
             }
             out.push_str(&spoken[at..end]);
             (out, readers)
@@ -176,7 +176,7 @@ fn pronounce_problems(
             "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
         ));
     }
-    // A word with no reading for `aula` is read as written: it has no phonemes to check.
+    // A word with no phonemes is read as written by a voice that reads phonemes: it has nothing to check.
     let Some(phonemes) = phonemes else { return out };
     let mut unknown = String::new();
     for c in phonemes.chars().filter(|&c| !aula_voice_tts::tokens::is_phoneme(c)) {
@@ -345,7 +345,7 @@ impl ParagraphText {
         self.says.iter().flat_map(|s| s.plain.iter().cloned()).collect()
     }
 
-    /// The providers that have a reading for each of [`ParagraphText::spoken_words`].
+    /// The readers that have a reading for each of [`ParagraphText::spoken_words`].
     pub fn readers(&self) -> Vec<Readers> {
         self.says.iter().flat_map(|s| s.readers.iter().copied()).collect()
     }
@@ -370,7 +370,7 @@ pub struct ChapterText {
     /// The text that a voice that reads text speaks for each word of `heading_spoken` (see
     /// `Say::plain`).
     pub heading_plain: Vec<String>,
-    /// The providers that have a reading for each word of `heading_spoken`.
+    /// The readers that have a reading for each word of `heading_spoken`.
     pub heading_readers: Vec<Readers>,
     /// The one recurring picture of the chapter.
     pub metaphor: String,
@@ -462,9 +462,9 @@ mod tests {
         ];
         let t = say_texts(&parts);
         assert_eq!(t.plain, ["Its", "Gee Bee,", "not", "lead."]);
-        let both = Readers { aula: true, phonon: true };
-        let aula = Readers { aula: true, phonon: false };
-        assert_eq!(t.readers, [Readers::default(), both, Readers::default(), aula]);
+        let both = Readers { phonemes: true, text: true };
+        let phonemes = Readers { phonemes: true, text: false };
+        assert_eq!(t.readers, [Readers::default(), both, Readers::default(), phonemes]);
     }
 
     #[test]
@@ -481,8 +481,8 @@ mod tests {
         let t = say_texts(&parts);
         assert_eq!(t.spoken, "Hi Felix, Felix.");
         assert_eq!(t.plain, ["Hi", "fee-lix,", "Felix."]);
-        let phonon = Readers { aula: false, phonon: true };
-        assert_eq!(t.readers, [Readers::default(), phonon, Readers::default()]);
+        let text = Readers { phonemes: false, text: true };
+        assert_eq!(t.readers, [Readers::default(), text, Readers::default()]);
         assert!(t.problems.is_empty());
     }
 

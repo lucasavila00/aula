@@ -12,6 +12,7 @@ import {
   renderChapter,
   say,
   show,
+  type NarrationLanguage,
   type Report,
   type TimelineItem,
   type TimedChapter,
@@ -23,7 +24,7 @@ import { chapterNarration, narrationScript, type ScriptCue } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";
-import { lazy, resolvedVideo } from "../test-inputs.ts";
+import { EN, lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 const theme: m.ThemePart = {
@@ -37,12 +38,17 @@ function narrate(cues: readonly ScriptCue[]) {
   const spoken = cues.map((cue) => ({
     samples: cue.words.length * 300,
     words: Uint32Array.from(cue.words, (_, i) => i * 300),
+    spoken: cue.words.length,
   }));
   return chapterNarration(cues, spoken, 1000);
 }
 
-/** The messages of a draw of a one-chapter video with this timeline on the fake narration. */
-async function drawn(timeline: () => TimelineItem[]): Promise<string[]> {
+/** The messages of a draw of a one-chapter video with this timeline on the fake narration, in
+ * the root `language`. */
+async function drawn(
+  timeline: () => TimelineItem[],
+  language?: NarrationLanguage | null | undefined,
+): Promise<string[]> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -52,6 +58,7 @@ async function drawn(timeline: () => TimelineItem[]): Promise<string[]> {
       theme,
       chapters: [lazy(AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", timeline }))],
     }),
+    { ...EN, language: language ?? "en" },
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
@@ -163,6 +170,28 @@ test("a paragraph of more than 45 spoken words; an estimate has no count and no 
   expect(findings(longParagraph, counted(46))).toEqual(["3: this paragraph speaks 46 words (14 s) with no pause"]);
   expect(findings(longParagraph, counted(45))).toEqual([]);
   expect(findings(longParagraph, counted(undefined))).toEqual([]);
+});
+
+/** The `long-paragraph` code of the clock draw of a 42-word paragraph in `language`. */
+async function longParagraphCodes(language: NarrationLanguage): Promise<string[]> {
+  return (
+    await drawn(
+      () => [
+        paragraph({}, {}),
+        say`The square grows on the left and the circle grows on the right while the line joins both shapes and a label moves above the pair so every viewer sees the whole picture and its two parts clearly in one clear frame.`,
+      ],
+      language,
+    )
+  )
+    .map((finding) => finding.split(":")[0])
+    .filter((code) => code === "long-paragraph");
+}
+
+test("the language of the root gives the long-paragraph limit: 42 words is long for pt-BR and es, not for en", async () => {
+  await using run = await videoRun(await nodeEngine());
+  expect(await longParagraphCodes("en")).toEqual([]);
+  expect(await longParagraphCodes("pt-br")).toEqual(["long-paragraph"]);
+  expect(await longParagraphCodes("es")).toEqual(["long-paragraph"]);
 });
 
 test("a chapter of more than 185 words a minute", async () => {

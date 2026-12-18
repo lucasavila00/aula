@@ -6,8 +6,8 @@ use aula_stage::text as t;
 use aula_stage::timeline as tl;
 
 use crate::bindings::aula::engine::types::{
-    ChapterText, Diagnostic, Embed, EmbedKind, Frame, Location, Move, Note, ParagraphText,
-    Providers, Related, Say, Severity,
+    ChapterText, Diagnostic, Embed, EmbedKind, Frame, Location, Move, Note, ParagraphText, Readers,
+    Related, Say, Severity,
 };
 use crate::bindings::exports::aula::engine::engine as w;
 use crate::bindings::exports::aula::engine::engine::{
@@ -15,17 +15,17 @@ use crate::bindings::exports::aula::engine::engine::{
     Rect as BoxRecord, RegionFact, StageFacts, TextFact,
 };
 
-/// The WIT form of the providers with a reading for one word.
-pub(crate) fn providers(r: &t::Readers) -> Providers {
-    let mut out = Providers::empty();
-    out.set(Providers::AULA, r.aula);
-    out.set(Providers::PHONON, r.phonon);
+/// The WIT form of the readers with a reading for one word.
+pub(crate) fn readers_wit(r: &t::Readers) -> Readers {
+    let mut out = Readers::empty();
+    out.set(Readers::PHONEMES, r.phonemes);
+    out.set(Readers::TEXT, r.text);
     out
 }
 
-/// The engine's form of the providers with a reading for one word.
-pub(crate) fn readers(p: Providers) -> t::Readers {
-    t::Readers { aula: p.contains(Providers::AULA), phonon: p.contains(Providers::PHONON) }
+/// The engine's form of the readers with a reading for one word.
+pub(crate) fn readers(p: Readers) -> t::Readers {
+    t::Readers { phonemes: p.contains(Readers::PHONEMES), text: p.contains(Readers::TEXT) }
 }
 
 /// An error with `message`, `hint` and a stable `code`.
@@ -190,7 +190,7 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
         heading: x.heading.clone(),
         heading_spoken: x.heading_spoken.clone(),
         heading_plain: x.heading_plain.clone(),
-        heading_readers: x.heading_readers.iter().map(providers).collect(),
+        heading_readers: x.heading_readers.iter().map(readers_wit).collect(),
         metaphor: x.metaphor.clone(),
         paragraphs: x
             .paragraphs
@@ -210,7 +210,7 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
                         text: s.text.clone(),
                         spoken: s.spoken.clone(),
                         plain: s.plain.clone(),
-                        readers: s.readers.iter().map(providers).collect(),
+                        readers: s.readers.iter().map(readers_wit).collect(),
                     })
                     .collect(),
                 moves: p

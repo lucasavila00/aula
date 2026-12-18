@@ -22,7 +22,7 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
   expect(catalogLanguage(catalog, "es").locales).toEqual(["es-MX", "es-ES"]);
   expect(catalog.voices[0]?.id).toBe("aula/aula");
   expect(catalog.voices.map((voice) => voice.id)).toContain("phonon/hugh");
-  expect({ rate: catalog.sampleRate, fps: catalog.fps, words: catalog.chunkWords }).toEqual({
+  expect({ rate: catalog.sampleRate, fps: catalog.fps, words: catalog.sentenceWords }).toEqual({
     rate: 24_000,
     fps: 60,
     words: 22,

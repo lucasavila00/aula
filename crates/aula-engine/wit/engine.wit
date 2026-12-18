@@ -36,10 +36,11 @@ interface types {
   /// in misaki's inline form `[word](/phonemes/)`.
   /// `plain` is the text that a voice that reads text speaks for each word of `spoken` (#934):
   /// the words of its `say`, else the written word. `readers` is, for each word of
-  /// `spoken`, the providers that have a reading for it (`pronounce` or the project lexicon).
-  record say { place: location, text: string, spoken: string, plain: list<string>, readers: list<providers> }
-  /// The providers of voices (#1071): `aula` reads phonemes, `phonon` reads text.
-  flags providers { aula, phonon }
+  /// `spoken`, the readers that have a reading for it (`pronounce` or the project lexicon).
+  record say { place: location, text: string, spoken: string, plain: list<string>, readers: list<readers> }
+  /// The readers of a word (#1071): `phonemes` for a voice that reads phonemes, `text` for a
+  /// voice that reads text.
+  flags readers { phonemes, text }
   /// A narration language (the registry of crates/aula-site): `en` (British and American
   /// English), `pt-br` (Brazilian Portuguese) and `es` (Spanish). Every call that reads a `say`
   /// or a cue takes it.
@@ -72,8 +73,8 @@ interface types {
     heading-spoken: string,
     /// The text that a voice that reads text speaks for each word of `heading-spoken`.
     heading-plain: list<string>,
-    /// The providers that have a reading for each word of `heading-spoken`.
-    heading-readers: list<providers>,
+    /// The readers that have a reading for each word of `heading-spoken`.
+    heading-readers: list<readers>,
     metaphor: string,
     paragraphs: list<paragraph-text>,
   }
@@ -124,7 +125,7 @@ interface files {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, providers, narration-language};
+  use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, readers, narration-language};
 
   /// A box (a rectangle) in scene units: its lower-left and upper-right corners.
   record rect { low: point, high: point }
@@ -1174,46 +1175,6 @@ interface engine {
   /// `padding` to 3. The second value is the resolved virtual time.
   stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: option<f64>, dt: option<f64>, virtual-time: option<f64>, max-anchors-per-line: option<f64>, padding: option<f64>) -> result<tuple<list<stream-line>, f64>, diagnostic>;
 
-  // constants
-  /// The ops of the commands of a frame.
-  record engine-ops { clear: u32, fill: u32, stroke: u32, picture: u32 }
-  /// The words of each command of a frame, the op word included.
-  record engine-op-words { clear: u32, fill: u32, stroke: u32, picture: u32 }
-  /// The tracks of a raw segment, by their place in its data.
-  record engine-slots {
-    outline: u32, position: u32, scale: u32,
-    fill-color: u32, rotation: u32, fill-opacity: u32, opacity: u32,
-    stroke-color: u32, stroke-opacity: u32, stroke-width: u32,
-    morph: u32,
-  }
-  /// The kinds of the segments of a layer.
-  record engine-kinds {
-    hold: u32, transform: u32, morph: u32, raw: u32, partial: u32,
-    border-fill: u32, along: u32,
-  }
-  /// The flags of a layer (`chrome`, `picture`, `notice`) and of a raw segment (`fill`, `stroke`).
-  record engine-layers { chrome: u32, picture: u32, fill: u32, stroke: u32, notice: u32 }
-  /// The constants of the engine and of the scene format that TypeScript reads.
-  record engine-constants {
-    origin: point, up: point, down: point, left: point, right: point,
-    ul: point, ur: point, dl: point, dr: point,
-    frame-width: f64, frame-height: f64,
-    /// The height of the notice band at the bottom of the frame, always reserved.
-    notice-band: f64,
-    /// The width of a frame in pixels.
-    pixel-width: u32,
-    white: color, black: color,
-    /// Frames per second of a chapter run and of its scene.
-    fps: f64,
-    ops: engine-ops,
-    op-words: engine-op-words,
-    slots: engine-slots,
-    kinds: engine-kinds,
-    layers: engine-layers,
-    /// The attribute of the root element of a page that plays a video.
-    video-page-mark: string,
-  }
-  constants: func() -> engine-constants;
 
   /// One spoken word of a cue and the audio sample where it starts. Word i of a cue is word i
   /// of its text (`words`).
@@ -1367,9 +1328,10 @@ interface engine {
   /// The timeline of a video: the rate of its samples, its end and its chapters.
   record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter> }
 
-  /// The reading of one word (#1132). `say`: the words that every provider of voices says.
-  /// `phonemes`: the phonemes of Kokoro's token table that the voices of `aula` say (Phonon
-  /// reads only text). A provider says its phonemes, else the `say`, else the word as written.
+  /// The reading of one word (#1132). `say`: the words that every voice says.
+  /// `phonemes`: the phonemes of Kokoro's token table for a voice that reads phonemes; a voice
+  /// that reads text says only the `say`. A voice says its phonemes, else the `say`, else the
+  /// word as written.
   record word-reading { say: option<string>, phonemes: option<string> }
   /// One part of a `say` text: plain text (no reading), or one written word and its reading
   /// (`pronounce`).
@@ -1572,12 +1534,12 @@ interface engine {
   /// from the last sound of each sentence to the first sound of the next.
   ///
   /// A voice that reads text (not phonemes, #934) speaks `plain`: for word i, the words of its
-  /// `phonon` reading, else the written word, after the rules of aula's lexicon (a unit, a
+  /// `say` reading, else the written word, after the rules of aula's lexicon (a unit, a
   /// symbol, a file name). `sentences` is the first word of each sentence of the cue: such a
-  /// voice speaks each sentence in its own call. `readers` is, for word i, the providers that
-  /// have a reading for it (`pronounce` or the project lexicon): `aula check` names a word with
-  /// no reading for the provider of the voice of the run.
-  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, readers: list<providers>, sentences: list<u32>, sentence-pause: f64 }
+  /// voice speaks each sentence in its own call. `readers` is, for word i, the readers that
+  /// have a reading for it (`pronounce` or the project lexicon): `aula check` names each
+  /// reader that has no reading for a word.
+  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, readers: list<readers>, sentences: list<u32>, sentence-pause: f64 }
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project
@@ -1619,16 +1581,33 @@ interface engine {
   /// `only`, the video of a root that is not a series. A draft is skipped with its line, and a
   /// draft that the run names is an error. An id that is not there is an error with the ids.
   run-videos: func(run: video-run, videos: list<listed-video>) -> result<list<run-video>, diagnostic>;
-  /// One target of `timeline` and `preview`: a chapter (0 the title card), the line of a paragraph
-  /// in it, and the folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
+  /// One target of `timeline`: a chapter (0 the title card), the line of a paragraph in it, and
+  /// the folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
   record run-target { chapter: u32, name: string, line: option<u32>, folder: string }
-  /// The targets of a command: each chapter target, the chapters that they need (none: every
-  /// chapter), and, for `preview`, whether it draws the thumbnail.
-  record run-plan { targets: list<run-target>, chapters: option<list<u32>>, thumbnail: bool }
-  /// The targets `given` (`<chapter>`, `<chapter>:<line>`, and with `preview` `thumbnail`) of a
-  /// video whose chapters are named `names` (the title card first): every chapter when no chapter
-  /// is given. A chapter that is not a number of the video is an error.
-  run-targets: func(names: list<string>, given: list<string>, preview: bool) -> result<run-plan, diagnostic>;
+  /// The targets of a command: each chapter target, and the chapters that they need (none: every
+  /// chapter).
+  record run-plan { targets: list<run-target>, chapters: option<list<u32>> }
+  /// The targets `given` (`<chapter>`, `<chapter>:<line>`) of a video whose chapters are named
+  /// `names` (the title card first): every chapter when no chapter is given. A chapter that is
+  /// not a number of the video is an error.
+  run-targets: func(names: list<string>, given: list<string>) -> result<run-plan, diagnostic>;
+  /// One job of `aula preview`: a chapter (0 the title card), the folder of its pictures, and
+  /// the local cue (1 is the first paragraph) of the paragraph to draw (none: the whole chapter).
+  record preview-job { chapter: u32, folder: string, cue: option<u32> }
+  /// The jobs of `aula preview`, the chapters that they need (none: every chapter), and whether
+  /// it draws the thumbnail.
+  record preview-run { jobs: list<preview-job>, chapters: option<list<u32>>, thumbnail: bool }
+  /// The targets `given` (`<chapter>`, `<chapter>:<line>`, and `thumbnail`) of `aula preview`:
+  /// the chapters that they need (none: every chapter), whether it draws the thumbnail, and the
+  /// number of jobs, before the text of each chapter is read.
+  record preview-target-plan { jobs: u32, chapters: option<list<u32>>, thumbnail: bool }
+  /// The targets of `aula preview` for a video whose chapters are named `names` (the title card
+  /// first). A chapter that is not a number of the video is an error.
+  preview-targets: func(names: list<string>, given: list<string>) -> result<preview-target-plan, diagnostic>;
+  /// The jobs of `aula preview` with the cue of each paragraph target from `texts` (the text of
+  /// each chapter, the title card first): a target `<chapter>:<line>` has the cue of its
+  /// paragraph. A line in no paragraph is an error that lists where the paragraphs start.
+  preview-jobs: func(names: list<string>, given: list<string>, texts: list<chapter-text>) -> result<preview-run, diagnostic>;
   /// The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds line
   /// `line`; a line in no paragraph is an error that lists where the paragraphs start.
   paragraph-cue: func(text: chapter-text, name: string, line: u32) -> result<u32, diagnostic>;
@@ -1644,6 +1623,23 @@ interface engine {
   /// `motion/`, a still each half second, 4 by 4; each `cols × rows` tiles make one sheet
   /// `sheet-NN.png`. A folder with no tiles has no sheet.
   preview-plan: func(timeline: drawn-timeline, paragraph: option<u32>) -> list<sheet>;
+  /// The findings of the drawing of one chapter of a preview: the chapter (0 is the title card)
+  /// and the findings of its drawing.
+  record preview-timing { chapter: u32, findings: list<diagnostic> }
+  /// One checked chapter of a preview: its index and its checked chapter.
+  record preview-chapter { index: u32, chapter: checked-chapter }
+  /// What a preview checked before its end: its name, whether a chapter stopped it, the findings
+  /// of the video and of the title card, and its checked chapters.
+  record preview-check {
+    name: string,
+    stopped: bool,
+    video: list<diagnostic>,
+    title-card: chapter-findings,
+    chapters: list<preview-chapter>,
+  }
+  /// The lines at the end of a preview, and whether it found no error: the errors and the count
+  /// line when a chapter stopped it, or the paths of the pictures and the count line.
+  preview-end: func(checked: preview-check, timing: list<preview-timing>, written: list<string>) -> check-end;
   /// The picture and rate of `aula export`: its width and height in pixels, and its frames a
   /// second.
   record video-format { width: u32, height: u32, fps: u32 }
@@ -1657,23 +1653,29 @@ interface engine {
   /// and the file of its picture on the disk, and whether ffmpeg finds sound in it.
   record export-clip { file: string, picture: option<string>, heard: bool }
   /// What `aula export` writes: the work folder, the MP4 file, the names of the chapters, the
-  /// captions (`captions-on` is `theme.captions.on`), the background of the picture (`#RRGGBB`),
-  /// the notice of the file, the language of the narration and the clips.
+  /// captions (`none`: `picture`; `captions-on` is `theme.captions.on`), the caption size and
+  /// colours (`theme.captions`), the background of the picture (`#RRGGBB`), the notice of the
+  /// file, the language of the narration and the clips.
   record export-options {
     work: string,
     out: string,
     chapters: list<string>,
     format: video-format,
-    captions: captions-mode,
+    captions: option<captions-mode>,
     captions-on: bool,
+    caption-size: caption-size,
+    caption-colors: caption-colors,
     background: string,
     notice: option<string>,
     language: narration-language,
     clips: list<export-clip>,
   }
+  /// One caption of a chapter video of `aula export`: the frames `from..to` of the chapter and
+  /// the draw commands over them.
+  record export-caption { %from: u32, to: u32, over: overlay }
   /// One chapter video of `aula export` from the scene that the host drew: its MP4 file, the
-  /// scene frame of each video frame, and the caption blocks to draw over it.
-  record export-chapter { video: string, frames: list<u32>, captions: list<caption-block> }
+  /// scene frame of each video frame, and the caption overlays to draw over it.
+  record export-chapter { video: string, frames: list<u32>, captions: list<export-caption> }
   /// The steps of `aula export` after the chapters are drawn: render each chapter video, write
   /// the narration to `audio`, write `concat` (the list of the chapter videos) and `captions`
   /// (the SRT text) with their text, run ffmpeg with `ffmpeg`, check the sync (`export-sync`),
@@ -1686,7 +1688,10 @@ interface engine {
     ffmpeg: list<string>,
     srt: option<string>,
   }
-  /// The plan of `aula export` of `video`.
+  /// The absolute path of the MP4 file `out` written in the working folder `cwd`: an error
+  /// (`wrong-argument`) when it does not end with `.mp4`.
+  export-path: func(cwd: string, out: string) -> result<string, diagnostic>;
+  /// The plan of `aula export` of `video`. An error when `options.out` does not end with `.mp4`.
   export-plan: func(video: timed-video, options: export-options) -> result<export-steps, diagnostic>;
   /// The line of the sync check of `aula export`: the video `out` is `video` seconds long and the
   /// narration `narration` seconds; more than one frame at `fps` apart is an error.
@@ -1791,11 +1796,11 @@ interface engine {
 
   /// One note of a check: a word of the narration whose reading is not clear. `ambiguous`: the
   /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: no
-  /// dictionary has it, so eSpeak NG guesses it. `provider`: it has a reading for one provider of
-  /// voices, but none for the other (`reading` names it). `missing-data`: the language has no
-  /// data for the word notes, so `word` is the language and `reading` names what is missing.
-  enum note-kind { ambiguous, unknown, provider, missing-data }
-  /// `reading` is the reading now (words, phonemes, the provider with no reading, or the missing
+  /// dictionary has it, so eSpeak NG guesses it. `reader`: it has a reading for one reader, but
+  /// none for the other (`reading` names the reader). `missing-data`: the language has no data
+  /// for the word notes, so `word` is the language and `reading` names what is missing.
+  enum note-kind { ambiguous, unknown, reader, missing-data }
+  /// `reading` is the reading now (words, phonemes, the reader with no reading, or the missing
   /// data); `uses` the number of times the narration has the word (for `missing-data`, its cues);
   /// `place` the first use (`file:line`), none for the title.
   record word-note { word: string, kind: note-kind, reading: string, uses: u32, place: option<string> }
@@ -2000,10 +2005,10 @@ interface engine {
   misaki: func(text: string) -> result<string, diagnostic>;
 
   // the update check of the CLI (#1755)
-  /// The line that says that aula is out of date: when the cache file `file` has a latest version
-  /// higher than `installed`, the version of the running CLI. Else nothing. An error when the
-  /// file is not JSON (with its path).
-  update-notice: func(file: string, installed: string) -> result<option<string>, diagnostic>;
+  /// The line that says that aula is out of date: when the command `command` prints a notice,
+  /// the cache file `file` has a latest version higher than `installed`, the version of the
+  /// running CLI. Else nothing. An error when the file is not JSON (with its path).
+  update-notice: func(command: string, file: string, installed: string) -> result<option<string>, diagnostic>;
   /// True when the cache file `file` is missing, has the shape of another aula, or was checked
   /// more than 24 hours before `now` (milliseconds since 1970).
   update-due: func(file: string, now: f64) -> bool;
@@ -2035,17 +2040,19 @@ interface install {
   record apply { effects: list<shown-effect>, hint: string }
   /// A step that the plan cannot do before the steps above it are applied.
   record wait { does: string, failed: diagnostic }
-  /// One step of the plan: the effects to apply, a refused link, or a step after the packages.
-  variant install-step { apply(apply), refuse(diagnostic), wait(wait) }
+  /// One step of the plan: the effects to apply, a refused link, a step after the packages, or
+  /// the lines of a dry run.
+  variant install-step { apply(apply), refuse(diagnostic), wait(wait), lines(list<string>) }
 
   /// The steps that install the three aula packages at `version` in `folder`, and write
   /// `tsconfig.json` when there is none. It reads the lockfiles from `folder` up and
-  /// `tsconfig.json` through `files` (`kind`).
-  install-packages: func(folder: string, version: string) -> list<install-step>;
+  /// `tsconfig.json` through `files` (`kind`). With `dry-run`, each step has its lines.
+  install-packages: func(folder: string, version: string, dry-run: bool) -> list<install-step>;
   /// The steps that link each skill of `node_modules/@beff/aula-method/skills` into
   /// `.claude/skills` and `.agents/skills`. It reads the skills folder (`list` and `kind`) and
   /// each link path (`kind`). Call it after `install-packages`, when the skills are installed.
-  install-skills: func(folder: string) -> list<install-step>;
+  /// With `dry-run`, each step has its lines.
+  install-skills: func(folder: string, dry-run: bool) -> list<install-step>;
 }
 
 /// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a cue,
@@ -2508,14 +2515,14 @@ interface site {
   /// The registry of the narration languages and of the voices (crates/aula-site), the tagger
   /// files and the music library (the tracks and their files, and the mix), and the numbers that
   /// the TypeScript side shares with the engine: the samples a second of each voice and of the
-  /// mix, the frames a second of a chapter, and the most words of one sentence of a voice that
-  /// reads text. The site bundle has it for the page.
+  /// mix, the frames a second of a chapter, and the most words of one sentence. The site
+  /// bundle has it for the page.
   record narration-catalog {
     languages: list<language-info>,
     voices: list<voice>,
     sample-rate: u32,
     fps: u32,
-    chunk-words: u32,
+    sentence-words: u32,
     default-voice: string,
     taggers: list<language-files>,
     tracks: list<music-track>,

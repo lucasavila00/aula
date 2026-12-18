@@ -5,7 +5,15 @@
 // `check`, `timeline` and `preview` time the cues only on the predicted clock (#1362, #1384,
 // `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
 
-import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type ResolvedVideo } from "@beff/aula";
+import {
+  checkChapter,
+  checkFonts,
+  checkLexicon,
+  checkNarrator,
+  checkTitle,
+  readChapter,
+  type ResolvedVideo,
+} from "@beff/aula";
 import {
   type Either,
   runEngine,
@@ -263,6 +271,7 @@ export async function checkTimed<T>(
   // The lazy parts are checked with the whole video, not with a chapter alone: the caller ran them
   // (`parts`, ADR 16).
   const video = [
+    ...checkNarrator(project, { host }),
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
     ...checkTitle(project, { host }),

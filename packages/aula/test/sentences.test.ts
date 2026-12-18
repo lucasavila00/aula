@@ -32,8 +32,8 @@ const host = {
   exists: () => true,
 };
 
-/** The most words of one sentence (`CHUNK_WORDS` of the engine). */
-const CHUNK_WORDS = 22;
+/** The most words of one sentence (`SENTENCE_WORDS` of the engine). */
+const SENTENCE_WORDS = 22;
 
 /** The project of one chapter. */
 const project = async (chapter: AulaChapter, title: SayTimelineItem) =>
@@ -87,7 +87,7 @@ test("each cue has the text of each word for a text voice, and the first word of
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", async () => {
   await using run = await videoRun(await nodeEngine());
-  // The says have 22 words (CHUNK_WORDS), then "Short." and 23 words.
+  // The says have 22 words (SENTENCE_WORDS), then "Short." and 23 words.
   const sayLine = here() + 1;
   const tooLong = say`Short. Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
   const chapter = AulaChapter({
@@ -107,7 +107,7 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
     ["sentence-too-long", "sentences.test.ts", sayLine],
   ]);
   expect(read.diagnostics[0]?.message).toBe(
-    `this sentence is too long to narrate: "Word Word Word Word Word Word Word Word…" has ${CHUNK_WORDS + 1} spoken words; a sentence has at most ${CHUNK_WORDS} spoken words`,
+    `this sentence is too long to narrate: "Word Word Word Word Word Word Word Word…" has ${SENTENCE_WORDS + 1} spoken words; a sentence has at most ${SENTENCE_WORDS} spoken words`,
   );
 });
 
@@ -137,7 +137,7 @@ test("a word of the lexicon counts as its spoken words, and the error names it",
   );
   const read = readChapter(video, 1, { host });
   expect(read.diagnostics.map((d) => d.message)).toEqual([
-    `this sentence is too long to narrate: "Word Word Word Word Word Word Word Word…" has ${CHUNK_WORDS + 1} spoken words ("CPM" is 3); a sentence has at most ${CHUNK_WORDS} spoken words`,
+    `this sentence is too long to narrate: "Word Word Word Word Word Word Word Word…" has ${SENTENCE_WORDS + 1} spoken words ("CPM" is 3); a sentence has at most ${SENTENCE_WORDS} spoken words`,
   ]);
 });
 
@@ -161,7 +161,7 @@ test("a number counts as its words", async () => {
 
 test("a title with a sentence over the limit is an error at the line of its say", async () => {
   await using run = await videoRun(await nodeEngine());
-  // CHUNK_WORDS + 1 words.
+  // SENTENCE_WORDS + 1 words.
   const titleLine = here() + 1;
   const title = say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
   const long = await resolvedVideo(

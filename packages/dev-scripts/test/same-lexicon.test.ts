@@ -134,7 +134,7 @@ const notes = (script: ScriptCue[][]): string[] =>
       warningsAreErrors: false,
       openMovesAreErrors: false,
     })
-    .notes.filter((n) => n.kind !== "provider")
+    .notes.filter((n) => n.kind !== "reader")
     .map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
 
 /** The script with no reading from `pronounce` or the video lexicon. */

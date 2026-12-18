@@ -126,9 +126,7 @@ export async function videoTimeline(
   warningsAreErrors: boolean,
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
-  const { targets, chapters: wanted } = planned(() =>
-    runEngine().engine.runTargets(chapterNames(project), [...given], false),
-  );
+  const { targets, chapters: wanted } = planned(() => runEngine().engine.runTargets(chapterNames(project), [...given]));
   const only = wanted == null ? null : [...wanted];
   const {
     checked,

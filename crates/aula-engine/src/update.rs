@@ -10,6 +10,9 @@ use crate::bindings::aula::engine::types::Diagnostic;
 /// The age of the cache file at which a run asks the registry again: 24 hours, in milliseconds.
 const CHECK_EVERY: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
 
+/// The commands that print the out-of-date notice (#1651).
+const NOTICES: [&str; 6] = ["check", "timeline", "preview", "export", "site", "web"];
+
 /// The error of a cache file with no stable code.
 fn failure(message: String) -> Diagnostic {
     crate::convert::diagnostic(&d::Diagnostic::error(message))
@@ -66,8 +69,16 @@ fn newer(a: &str, b: &str) -> bool {
     }
 }
 
-/// The notice of `file` for the running CLI `installed`, when the file's latest version is higher.
-pub(crate) fn notice(file: &str, installed: &str) -> Result<Option<String>, Diagnostic> {
+/// The notice of `file` for `command` and the running CLI `installed`, when the command prints
+/// a notice and the file's latest version is higher.
+pub(crate) fn notice(
+    command: &str,
+    file: &str,
+    installed: &str,
+) -> Result<Option<String>, Diagnostic> {
+    if !NOTICES.contains(&command) {
+        return Ok(None);
+    }
     let Some(check) = kept(file)? else {
         return Ok(None);
     };

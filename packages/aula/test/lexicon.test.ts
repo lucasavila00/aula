@@ -186,7 +186,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   expect(checkLexicon(project, { host }).map((d) => [d.severity, d.message, ...at(d)])).toEqual(
     [
       'lexicon: the reading of "bad": "words" is not a key of a reading (say or phonemes)',
-      'lexicon: the reading of "Lottie": phonon reads text, not phonemes: its voices say the say of the reading',
+      'lexicon: the reading of "Lottie": "phonon" is not a provider of voices that reads phonemes (aula)',
       'lexicon: the reading of "Kolmogorov": "espeak" is not a provider of voices that reads phonemes (aula)',
       'lexicon: the reading of "Manim": it has no say and no phonemes',
       'lexicon: the reading of "Vite": it has no say and no phonemes',
@@ -299,7 +299,7 @@ const bad = (reading: unknown) => () => Reflect.apply(pronounce, undefined, ["Fe
 test("pronounce takes a say, phonemes for the providers that read phonemes, or both", async () => {
   await using run = await videoRun(await nodeEngine());
   expect(bad({ phonemes: { phonon: "fˈilɪks" } })).toThrow(
-    'pronounce: the reading of "Felix": phonon reads text, not phonemes: its voices say the say of the reading',
+    'pronounce: the reading of "Felix": "phonon" is not a provider of voices that reads phonemes (aula)',
   );
   expect(bad({ aula: { say: "fee-lix" } })).toThrow(
     'pronounce: the reading of "Felix": "aula" is not a key of a reading (say or phonemes)',
@@ -332,17 +332,17 @@ test("each provider says its phonemes, else the say, else the word as written (#
     "[lead](/lˈɛd/)",
     `[read](/${phonemize("red", {})}/).`,
   ]);
-  // phonon: the say; a word with no say is the written word.
+  // The voice that reads text says the say; a word with no say is the written word.
   expect(c.plain).toEqual(["fee-lix's", "Great Britain,", "Lottie", "and", "lead", "red."]);
   expect(c.readers).toEqual([
-    { aula: true, phonon: true },
-    { aula: true, phonon: true },
-    { aula: true, phonon: false },
-    { aula: false, phonon: false },
-    { aula: true, phonon: false },
-    { aula: true, phonon: true },
+    { phonemes: true, text: true },
+    { phonemes: true, text: true },
+    { phonemes: true, text: false },
+    { phonemes: false, text: false },
+    { phonemes: true, text: false },
+    { phonemes: true, text: true },
   ]);
-  // The say of a word with phonemes does not change the phonemes of the aula voices.
+  // The say of a word with phonemes does not change the phonemes of the voices that read phonemes.
   expect(phonemize("Lottie and Felix", lexicon)).toBe(phonemize("[Lottie](/lˈɒti/) and [Felix](/fˈilɪks/)", {}));
 });
 

@@ -56,15 +56,19 @@ fn step(step: aula_install::InstallStep) -> InstallStep {
             does: wait.does,
             failed: crate::convert::diagnostic(&wait.failed),
         }),
+        aula_install::InstallStep::Lines(lines) => InstallStep::Lines(lines),
     }
 }
 
 impl Guest for Component {
-    fn install_packages(folder: String, version: String) -> Vec<InstallStep> {
-        aula_install::install_packages(&Host, &folder, &version).into_iter().map(step).collect()
+    fn install_packages(folder: String, version: String, dry_run: bool) -> Vec<InstallStep> {
+        aula_install::install_packages(&Host, &folder, &version, dry_run)
+            .into_iter()
+            .map(step)
+            .collect()
     }
 
-    fn install_skills(folder: String) -> Vec<InstallStep> {
-        aula_install::install_skills(&Host, &folder).into_iter().map(step).collect()
+    fn install_skills(folder: String, dry_run: bool) -> Vec<InstallStep> {
+        aula_install::install_skills(&Host, &folder, dry_run).into_iter().map(step).collect()
     }
 }

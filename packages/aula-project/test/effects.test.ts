@@ -6,9 +6,9 @@ import * as nodeFs from "node:fs/promises";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { error, type InstallStep, type ShownEffect } from "aula-engine";
+import { type InstallStep, type ShownEffect } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
-import { apply, shown, type SpawnCapability } from "../src/effects.ts";
+import { apply, type SpawnCapability } from "../src/effects.ts";
 import { fakeSpawn } from "./fake-spawn.ts";
 
 const FOLDER = "/work";
@@ -103,21 +103,4 @@ test("a run that exits with 2 fails with its exit code", async () => {
   const outcome = await apply(capabilities, STEPS[0] ?? step([]));
   expect(outcome.lines).toEqual([]);
   expect(outcome.failed.map(({ message }) => message)).toEqual(["cannot run npm install: it stopped with exit code 2"]);
-});
-
-test("shown gives the same steps as text and changes nothing", () => {
-  expect(STEPS.flatMap((one) => shown(one).lines)).toEqual([
-    "would run npm install",
-    "would write a/b.json",
-    "would remove .claude/skills/x",
-    "would link .claude/skills/x to node_modules/m/skills/x",
-    "would write after.txt",
-    "would link .agents/skills/x to node_modules/m/skills/x",
-  ]);
-  const failed = error("no", { code: "test-failed" });
-  expect(shown({ tag: "refuse", val: failed })).toEqual({ lines: [], failed: [failed] });
-  expect(shown({ tag: "wait", val: { does: "link the skills", failed } })).toEqual({
-    lines: ["would link the skills, after the steps above"],
-    failed: [],
-  });
 });

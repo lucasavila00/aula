@@ -4,8 +4,9 @@ use aula_diagnostic as d;
 
 use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{
-    CaptionsMode, ExportChapter, ExportClip, ExportDrawn, ExportEvent, ExportMusic, ExportOptions,
-    ExportSteps, TimedVideo, VideoClip, VideoFormat,
+    CaptionColors, CaptionSize, CaptionsMode, ExportCaption, ExportChapter, ExportClip,
+    ExportDrawn, ExportEvent, ExportMusic, ExportOptions, ExportSteps, Overlay, TimedVideo,
+    VideoClip, VideoFormat,
 };
 
 /// The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). A
@@ -30,6 +31,65 @@ fn subtitle_language(language: NarrationLanguage) -> String {
     aula_site::catalog::NarrationLanguage::from(language).info().subtitle.to_string()
 }
 
+/// The error of an output path that is not an MP4 file (`wrong-argument`).
+fn check_out(out: &str) -> Result<(), Diagnostic> {
+    if out.ends_with(".mp4") {
+        return Ok(());
+    }
+    Err(crate::convert::err_code(
+        "the video path must end with .mp4".into(),
+        Some(&format!("the path is {out}")),
+        "wrong-argument",
+    ))
+}
+
+/// The absolute path of `out` in `cwd` (as `path.resolve`, for `/` paths).
+fn resolve(cwd: &str, out: &str) -> String {
+    let absolute = out.starts_with('/');
+    let raw = if absolute {
+        out.to_string()
+    } else if cwd.starts_with('/') {
+        format!("{}/{}", cwd.trim_end_matches('/'), out)
+    } else {
+        format!("/{cwd}/{out}")
+    };
+    let mut parts: Vec<&str> = Vec::new();
+    for part in raw.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+    format!("/{}", parts.join("/"))
+}
+
+/// The absolute path of the MP4 file `out` written in `cwd` (`export-path`).
+pub(crate) fn export_path(cwd: &str, out: &str) -> Result<String, Diagnostic> {
+    let file = resolve(cwd, out);
+    check_out(&file)?;
+    Ok(file)
+}
+
+/// The caption size of the theme (`theme.captions.size`).
+fn caption_size(size: CaptionSize) -> crate::caption::Size {
+    match size {
+        CaptionSize::Small => crate::caption::Size::Small,
+        CaptionSize::Medium => crate::caption::Size::Medium,
+        CaptionSize::Large => crate::caption::Size::Large,
+    }
+}
+
+/// The caption colours of the theme (`theme.captions.colors`).
+fn caption_colors(colors: CaptionColors) -> crate::caption::Colors {
+    match colors {
+        CaptionColors::WhiteOnDark => crate::caption::Colors::WhiteOnDark,
+        CaptionColors::YellowOnDark => crate::caption::Colors::YellowOnDark,
+    }
+}
+
 /// The plan of the export (`export-plan`). The chapter videos are joined, the narration is muxed
 /// (AAC-LC at 48 kHz, 256 kb/s, mono, resampled once), and the captions are a `mov_text` track
 /// in the language of the video with the `default` disposition when `track`. The clips go over
@@ -39,24 +99,47 @@ pub(crate) fn export_plan(
     video: TimedVideo,
     options: ExportOptions,
 ) -> Result<ExportSteps, Diagnostic> {
+    check_out(&options.out)?;
     let language = subtitle_language(options.language);
-    let burn = options.captions == CaptionsMode::Picture && options.captions_on;
-    let track = options.captions == CaptionsMode::Track
-        || (options.captions == CaptionsMode::Picture && !options.captions_on);
-    let srt = (options.captions == CaptionsMode::Srt).then(|| {
+    let captions_mode = options.captions.unwrap_or(CaptionsMode::Picture);
+    let burn = captions_mode == CaptionsMode::Picture && options.captions_on;
+    let track = captions_mode == CaptionsMode::Track
+        || (captions_mode == CaptionsMode::Picture && !options.captions_on);
+    let srt = (captions_mode == CaptionsMode::Srt).then(|| {
         options.out.strip_suffix(".mp4").map_or(options.out.clone(), |base| format!("{base}.srt"))
     });
     let work = |file: &str| format!("{}/{file}", options.work);
+    let size = caption_size(options.caption_size);
+    let colors = caption_colors(options.caption_colors);
     let chapters: Vec<ExportChapter> = options
         .chapters
         .iter()
         .zip(&video.chapters)
-        .map(|(name, chapter)| ExportChapter {
-            video: work(&format!("{name}.mp4")),
-            frames: chapter.frames.clone(),
-            captions: if burn { chapter.captions.clone() } else { Vec::new() },
+        .map(|(name, chapter)| {
+            let captions = if burn {
+                chapter
+                    .captions
+                    .iter()
+                    .map(|block| {
+                        let drawn = crate::caption::picture(&block.lines, size, colors, None)
+                            .map_err(crate::caption_error)?;
+                        Ok(ExportCaption {
+                            from: block.from,
+                            to: block.to,
+                            over: Overlay { commands: drawn.commands, geometry: drawn.geometry },
+                        })
+                    })
+                    .collect::<Result<Vec<_>, Diagnostic>>()?
+            } else {
+                Vec::new()
+            };
+            Ok(ExportChapter {
+                video: work(&format!("{name}.mp4")),
+                frames: chapter.frames.clone(),
+                captions,
+            })
         })
-        .collect();
+        .collect::<Result<Vec<_>, Diagnostic>>()?;
     let audio = work("narration.wav");
     let concat = (
         work("concat.txt"),
@@ -347,13 +430,38 @@ mod tests {
             out: "/o/v.mp4".into(),
             chapters: vec!["00-title".into(), "01-one".into()],
             format: export_format(None, None),
-            captions,
+            captions: Some(captions),
             captions_on: true,
+            caption_size: CaptionSize::Medium,
+            caption_colors: CaptionColors::WhiteOnDark,
             background: "#112233".into(),
             notice: Some("CC BY".into()),
             language: crate::bindings::aula::engine::types::NarrationLanguage::En,
             clips,
         }
+    }
+
+    #[test]
+    fn a_video_path_must_end_with_mp4() {
+        assert_eq!(export_path("/work", "out/video.mp4").unwrap(), "/work/out/video.mp4");
+        assert_eq!(export_path("/work", "/abs/clip.mp4").unwrap(), "/abs/clip.mp4");
+        let bad = export_path("/work", "out/video.mov").unwrap_err();
+        assert_eq!(bad.code.as_deref(), Some("wrong-argument"));
+        assert_eq!(bad.message, "the video path must end with .mp4");
+        assert_eq!(bad.hint.as_deref(), Some("the path is /work/out/video.mov"));
+        let mut off = options(CaptionsMode::Picture, Vec::new());
+        off.out = "/o/v.mov".into();
+        assert_eq!(export_plan(video(Vec::new()), off).unwrap_err().message, bad.message);
+    }
+
+    #[test]
+    fn captions_in_the_picture_are_draw_commands() {
+        let steps =
+            export_plan(video(Vec::new()), options(CaptionsMode::Picture, Vec::new())).unwrap();
+        let captions = &steps.chapters[0].captions;
+        assert_eq!(captions.len(), 1);
+        assert_eq!((captions[0].from, captions[0].to), (0, 89));
+        assert!(!captions[0].over.commands.is_empty());
     }
 
     #[test]

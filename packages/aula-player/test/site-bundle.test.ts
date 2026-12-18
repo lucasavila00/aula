@@ -49,7 +49,7 @@ const CATALOG: NarrationCatalog = {
   voices: [],
   sampleRate: 24_000,
   fps: 60,
-  chunkWords: 22,
+  sentenceWords: 22,
   defaultVoice: "",
   taggers: [],
   tracks: [],

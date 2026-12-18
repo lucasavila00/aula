@@ -34,7 +34,6 @@ import {
 import type { AulaThumbnail, Lazy } from "./thumbnail.ts";
 import {
   checkAccent,
-  checkNarrator,
   checkThemePart,
   theme as defaultTheme,
   mergeTheme,
@@ -500,7 +499,6 @@ export interface ResolvedRoot {
 function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
   const theme = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme);
   checkAccent("AulaVideo", theme, video.call);
-  checkNarrator("AulaVideo", theme.narration.narrator, video.call);
   return {
     ...video,
     _tag: "LazyVideo",
@@ -551,7 +549,6 @@ export function resolveVideos(root: AulaVideo | AulaSeries | AulaLibrary, inputs
   }
   const library = isAulaLibrary(root) ? root : null;
   const all = isAulaLibrary(root) ? root.series : [root];
-  if (library != null) checkNarrator("AulaLibrary", library.theme?.narration?.narrator, library.call);
   const above = library?.theme == null ? [] : [library.theme];
   const videos: LazyVideo[] = [];
   const seen = new Map<string, AulaVideo | AulaSeries>();
@@ -562,7 +559,6 @@ export function resolveVideos(root: AulaVideo | AulaSeries | AulaLibrary, inputs
   };
   const series = all.map((group): ResolvedSeries => {
     if (library != null) see(group);
-    checkNarrator("AulaSeries", group.theme?.narration?.narrator, group.call);
     const parts = group.theme == null ? above : [...above, group.theme];
     for (const video of group.videos) {
       see(video);

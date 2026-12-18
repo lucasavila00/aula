@@ -7,8 +7,8 @@
 //! of the model.
 //!
 //! The predicted clock (`time`) is the same path with the duration predictor alone: no sound. A
-//! voice with no durations (Phonon) gets its word starts from the speech of aula-voice
-//! (`warped`). The engine keeps the readings of a run: a text is read once for each language and
+//! voice that reads text has no durations, so it gets its word starts from the speech of
+//! aula-voice (`warped`). The engine keeps the readings of a run: a text is read once for each language and
 //! lexicon.
 
 use std::cell::RefCell;

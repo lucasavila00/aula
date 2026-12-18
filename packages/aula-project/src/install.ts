@@ -10,10 +10,10 @@
 // tells the person.
 
 import type { Capabilities } from "@beff/diy";
-import { type Diagnostic, runEngine } from "aula-engine";
+import { type Diagnostic, type InstallStep, runEngine } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
-import { apply, type Outcome, shown, type SpawnCapability } from "./effects.ts";
+import { apply, type Outcome, type SpawnCapability } from "./effects.ts";
 
 /** The command that installs and updates aula. */
 export const INSTALL_COMMAND = "npx -y @beff/aula-cli@latest install";
@@ -29,17 +29,17 @@ export async function install(
   version: string,
   dryRun: boolean,
 ): Promise<Outcome> {
-  const lines: string[] = [];
-  const failed: Diagnostic[] = [];
-  for (const step of runEngine().install.installPackages(folder, version)) {
-    const outcome = dryRun ? shown(step) : await apply(capabilities, step);
-    lines.push(...outcome.lines);
-    failed.push(...outcome.failed);
-  }
-  for (const step of runEngine().install.installSkills(folder)) {
-    const outcome = dryRun ? shown(step) : await apply(capabilities, step);
-    lines.push(...outcome.lines);
-    failed.push(...outcome.failed);
-  }
-  return { lines, failed };
+  const runSteps = async (steps: readonly InstallStep[]): Promise<Outcome> => {
+    const lines: string[] = [];
+    const failed: Diagnostic[] = [];
+    for (const step of steps) {
+      const outcome = await apply(capabilities, step);
+      lines.push(...outcome.lines);
+      failed.push(...outcome.failed);
+    }
+    return { lines, failed };
+  };
+  const packages = await runSteps(runEngine().install.installPackages(folder, version, dryRun));
+  const skills = await runSteps(runEngine().install.installSkills(folder, dryRun));
+  return { lines: [...packages.lines, ...skills.lines], failed: [...packages.failed, ...skills.failed] };
 }

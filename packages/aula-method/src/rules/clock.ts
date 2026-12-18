@@ -40,6 +40,7 @@ export const narrationWaits: Rule<{ seconds: number }> = {
 export const longParagraph: Rule<{ maxWords: number }> = {
   id: "long-paragraph",
   options: { maxWords: 45 },
+  languages: { "pt-br": { maxWords: 40 }, es: { maxWords: 40 } },
   create: ({ maxWords }) => ({
     timedChapter(chapter, report) {
       chapter.timed.forEach((p, i) => {
@@ -92,6 +93,7 @@ export const heldPictureSpeech: Rule<{ seconds: number }> = {
 export const fastChapter: Rule<{ maxWordsAMinute: number }> = {
   id: "fast-chapter",
   options: { maxWordsAMinute: 185 },
+  languages: { "pt-br": { maxWordsAMinute: 165 }, es: { maxWordsAMinute: 165 } },
   create: ({ maxWordsAMinute }) => ({
     timedChapter(chapter, report) {
       const pace = chapter.pace;

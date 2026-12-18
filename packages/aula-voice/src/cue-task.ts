@@ -35,8 +35,9 @@ export function time(capabilities: CueTaskCapabilities, cue: Cue): Promise<Timin
   return capabilities.narrator.of(cue.voice, cue.language).time(cue.words, cue.text);
 }
 
-/** The clock of a cue for `aula check`: `no-speech` when it has no spoken sound. */
-export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<SpeechTiming> {
+/** The clock of the sound of a cue, by its narrator: `no-speech` when it has no spoken sound.
+ * Only the narrators use it; `aula check` times its cues with the predicted clock. */
+export function soundTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<SpeechTiming> {
   return capabilities.narrator.of(cue.voice, cue.language).tryTime(cue.words, cue.text);
 }
 

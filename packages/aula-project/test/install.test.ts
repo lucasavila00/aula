@@ -30,12 +30,15 @@ const tested = await nodeEngine();
 
 /** The engine's plan of `aula install`, with the skills after the packages. */
 async function plan(folder: string, version: string): Promise<InstallStep[]> {
-  return [...runEngine().install.installPackages(folder, version), ...runEngine().install.installSkills(folder)];
+  return [
+    ...runEngine().install.installPackages(folder, version, false),
+    ...runEngine().install.installSkills(folder, false),
+  ];
 }
 
 /** The package manager of the first run step of `folder`. */
 async function packageManager(folder: string): Promise<string> {
-  const step = runEngine().install.installPackages(folder, "0.40.0")[0];
+  const step = runEngine().install.installPackages(folder, "0.40.0", false)[0];
   if (step?.tag !== "apply") throw new Error("the plan has no package step");
   const effect = step.val.effects[0]?.effect;
   if (effect?.tag !== "run") throw new Error("the package step is not a run");

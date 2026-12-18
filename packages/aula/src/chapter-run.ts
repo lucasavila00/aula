@@ -24,8 +24,10 @@ import type { ResolvedVideo } from "./video.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
   runUserCode,
+  runEngine,
   runLexicon,
   badReadings,
+  catalogLanguage,
   assetName,
   type AssetPlace,
   isDiagnostic as isUnresolved,
@@ -46,7 +48,6 @@ import {
   type FontDefaults,
   type LoadedFont,
   type RoleFont,
-  runEngine,
 } from "aula-engine";
 
 // The frames of this module are never the line of a use of a file.
@@ -365,6 +366,47 @@ export function checkTitle(
   const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
   return engine().checkTitle(project.language, location, [...project.titleParts]);
+}
+
+/** The problems of the recommended narrator of `project`: a voice that is not in the catalog
+ * (`voice-unknown`) or one that does not speak `project.language` (`voice-language`), at the
+ * `AulaVideo` call. `aula check` gives it once for the project, with no voice loaded: the
+ * recommendation is data of the video (ADR 22). */
+export function checkNarrator(
+  project: Pick<ResolvedVideo, "theme" | "language" | "call">,
+  options: ReadOptions,
+): Diagnostic[] {
+  const host = options.host ?? nodeHost();
+  const location = placeOf(project, host);
+  const catalog = runEngine().site.catalog();
+  const { voices, defaultVoice } = catalog;
+  const value = project.theme.narration.narrator;
+  const voice = voices.find((each) => each.id === value);
+  if (voice == null) {
+    return [
+      error(`AulaVideo: theme.narration.narrator: ${JSON.stringify(value)} is not a voice of aula`, {
+        code: "voice-unknown",
+        location,
+        hint: `give one of the voices: ${voices.map((each) => JSON.stringify(each.id)).join(", ")}; or leave it out for ${JSON.stringify(defaultVoice)}`,
+      }),
+    ];
+  }
+  const language = catalogLanguage(catalog, project.language);
+  if (voice.provider !== "aula" && !language.locales.includes(voice.locale)) {
+    const tag = language.tag;
+    const fitting = voices
+      .filter((each) => each.provider === "aula" || language.locales.includes(each.locale))
+      .map((each) => JSON.stringify(each.id))
+      .join(", ");
+    return [
+      error(`AulaVideo: theme.narration.narrator: ${JSON.stringify(value)} cannot speak a ${tag} video`, {
+        code: "voice-language",
+        location,
+        hint: `give a voice of ${tag}: ${fitting}`,
+      }),
+    ];
+  }
+  return [];
 }
 
 /** Draws the thumbnail of a video: `module` is the module that its `thumbnail` imports (its
