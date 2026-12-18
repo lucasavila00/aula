@@ -127,7 +127,8 @@ function plugInto(socket: Uint8Array, plug: string): Uint8Array {
 /** Builds one component and its JS bindings. */
 async function build(component: Component): Promise<void> {
   // jco is a development dependency: only a checkout builds the components.
-  const { componentNew, transpile } = await import("@bytecodealliance/jco");
+  const { componentNew } = await import("@bytecodealliance/jco");
+  const { transpileBytes } = await import("@bytecodealliance/jco-transpile");
   // The G2P's data files (#600): `build.rs` copies them where the env says, and the copies
   // reach `generated/` with the components (below).
   const dataDir = join(ROOT, "target", "aula-voice-g2p-data");
@@ -150,13 +151,12 @@ async function build(component: Component): Promise<void> {
   const wasm = join(ROOT, "target/wasm32-unknown-unknown/release", `${component.crate.replace("-", "_")}.wasm`);
   let built = await componentNew(readFileSync(wasm));
   for (const plug of component.plugs ?? []) built = plugInto(built, plug);
-  const { files } = await transpile(built, {
+  const { files } = await transpileBytes(built, {
     name: component.name,
     ...(component.lazy === true ? { instantiation: "async" as const } : {}),
     // The runtime with no diagnostics: the glue of the debug profile calls `debugLog` (it reads
     // `process.env.JCO_DEBUG`) on each call into the engine.
     runtimeProfile: "checked",
-    quiet: true,
   });
   rmSync(component.out, { recursive: true, force: true });
   for (const [name, bytes] of Object.entries(files)) {
