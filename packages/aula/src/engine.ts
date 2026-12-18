@@ -1442,7 +1442,7 @@ export class Mobject {
   ): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" && color != null ? color : opts;
-    raw(this).setFill(c, o.opacity == null ? undefined : o.opacity, o.family ?? true);
+    raw(this).setFill(c, o.opacity, o.family ?? true);
     return this;
   }
   /** `setStroke(color, { width, opacity })`; `setStroke({ width })` keeps the colour. */
@@ -1460,12 +1460,7 @@ export class Mobject {
   ): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" && color != null ? color : opts;
-    raw(this).setStroke(
-      c,
-      o.width == null ? undefined : o.width,
-      o.opacity == null ? undefined : o.opacity,
-      o.family ?? true,
-    );
+    raw(this).setStroke(c, o.width, o.opacity, o.family ?? true);
     return this;
   }
   /** Sets the fill and stroke colour of the family, or of this node only with `family: false`.
@@ -2179,13 +2174,8 @@ export class Mobject {
   setStyle(opts: StyleSettings & { family?: boolean | null | undefined } = {}): this {
     const { fillColor, fillOpacity, strokeColor, strokeWidth, strokeOpacity, family: familyValue = true } = opts;
     const family = familyValue ?? true;
-    raw(this).setFill(fillColor == null ? undefined : fillColor, fillOpacity == null ? undefined : fillOpacity, family);
-    raw(this).setStroke(
-      strokeColor == null ? undefined : strokeColor,
-      strokeWidth == null ? undefined : strokeWidth,
-      strokeOpacity == null ? undefined : strokeOpacity,
-      family,
-    );
+    raw(this).setFill(fillColor, fillOpacity, family);
+    raw(this).setStroke(strokeColor, strokeWidth, strokeOpacity, family);
     return this;
   }
   /** The fill and the stroke (Manim `get_style`). `simple` has no effect: a mobject has one
@@ -2252,9 +2242,8 @@ export class Mobject {
     color?: Color | null | undefined,
     opacity?: number | null | undefined,
   ): this {
-    if (arrayName === "fill_rgbas")
-      raw(this).setFill(color == null ? undefined : color, opacity == null ? undefined : opacity, true);
-    else raw(this).setStroke(color == null ? undefined : color, undefined, opacity == null ? undefined : opacity, true);
+    if (arrayName === "fill_rgbas") raw(this).setFill(color, opacity, true);
+    else raw(this).setStroke(color, undefined, opacity, true);
     return this;
   }
   /** `[fill colour]` (Manim `get_fill_colors`: one colour each here). */
@@ -2964,17 +2953,8 @@ export interface StyleOptions {
 /** `m` with the style options applied, in Manim's order. */
 export function styled<T extends Mobject>(m: T, style: StyleOptions): T {
   if (style.color != null) raw(m).setColor(style.color, true);
-  raw(m).setFill(
-    style.fillColor == null ? undefined : style.fillColor,
-    style.fillOpacity == null ? undefined : style.fillOpacity,
-    true,
-  );
-  raw(m).setStroke(
-    style.strokeColor == null ? undefined : style.strokeColor,
-    style.strokeWidth == null ? undefined : style.strokeWidth,
-    style.strokeOpacity == null ? undefined : style.strokeOpacity,
-    true,
-  );
+  raw(m).setFill(style.fillColor, style.fillOpacity, true);
+  raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity, true);
   return m;
 }
 
@@ -4330,7 +4310,7 @@ export class Scene {
     }
     const list = animations("s.play", items);
     this.#part();
-    this.#raw.play(at, list, o?.runTime == null ? undefined : o?.runTime);
+    this.#raw.play(at, list, o?.runTime);
     this.#rules?.play(at);
   }
   add(...items: Mobjects[]): void {
@@ -4359,13 +4339,13 @@ export class Scene {
   wait(duration?: number | null | undefined, _opts: { frozenFrame?: boolean | null | undefined } = {}): void {
     const at = this.#place();
     this.#part();
-    this.#raw.wait(at, duration == null ? undefined : duration);
+    this.#raw.wait(at, duration);
   }
   /** `wait(duration)` (Manim `pause`). */
   pause(duration?: number | null | undefined): void {
     const at = this.#place();
     this.#part();
-    this.#raw.wait(at, duration == null ? undefined : duration);
+    this.#raw.wait(at, duration);
   }
   /** The objects on the stage, without the docked heading, that no other object on the stage
    * holds (Manim `get_top_level_mobjects`). */
@@ -4575,12 +4555,7 @@ function write(
   // says so, with the list of the modes.
   const camera: unknown = chapter.camera;
   const cameraText = camera == null || typeof camera === "string" ? camera : JSON.stringify(camera);
-  handle.header(
-    placeIn(chapter.headingCall, slot),
-    [...chapter.headingParts],
-    chapter.metaphor,
-    cameraText == null ? undefined : cameraText,
-  );
+  handle.header(placeIn(chapter.headingCall, slot), [...chapter.headingParts], chapter.metaphor, cameraText);
   card?.();
   let paragraphs = 0;
   for (const r of items) {
@@ -4594,11 +4569,11 @@ function write(
     } else if (r.kind === "embed") {
       const clip = clipFile(slot, r.call, r.path, r.image);
       problems.push(...clip.problems);
-      handle.embed(at, r.note, clip.path, clip.image == null ? undefined : clip.image, clip.file);
+      handle.embed(at, r.note, clip.path, clip.image, clip.file);
     } else if (r.move == null) {
-      handle.open(at, r.note, r.timing == null ? undefined : r.timing);
+      handle.open(at, r.note, r.timing);
     } else {
-      handle.show(at, r.note, r.timing == null ? undefined : r.timing);
+      handle.show(at, r.note, r.timing);
       if (scene != null) {
         using move = inMove();
         r.move(scene);
@@ -4671,14 +4646,7 @@ function textOf(
   items: readonly TimelineItemData[],
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = ofRun(
-    engine().Chapter.textPass(
-      slot.number,
-      slot.count + 1,
-      slot.language,
-      slot.lexicon == null ? undefined : slot.lexicon,
-    ),
-  );
+  const handle = ofRun(engine().Chapter.textPass(slot.number, slot.count + 1, slot.language, slot.lexicon));
   const files = write(handle, chapter, items, slot);
   handle.finish();
   return { text: handle.text(), problems: [...files, ...handle.problems()] };
@@ -4712,13 +4680,7 @@ export function checkTimeline(
   const items = timelineOf(chapter, slot);
   const text = read ?? textOf(chapter, items, slot).text;
   const handle = ofRun(
-    engine().Chapter.orderPass(
-      slot.number,
-      slot.count + 1,
-      theme.picture.background,
-      slot.language,
-      slot.lexicon == null ? undefined : slot.lexicon,
-    ),
+    engine().Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background, slot.language, slot.lexicon),
   );
   const rules = new OrderRules(theme.ruleSet, handle, text.place);
   const scene = Scene.of(handle, slot, undefined, rules);
@@ -4849,7 +4811,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
       drawing.prune,
       drawing.oracle,
       slot.language,
-      slot.lexicon == null ? undefined : slot.lexicon,
+      slot.lexicon,
     ),
   );
   const scene = Scene.of(handle, slot);
@@ -4879,7 +4841,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
       drawing.prune,
       drawing.oracle,
       slot.language,
-      slot.lexicon == null ? undefined : slot.lexicon,
+      slot.lexicon,
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });

@@ -6,9 +6,10 @@
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
 # aula-media (what a picture or a clip file is, from its header).
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
-# aula-highlight (syntax highlighting of m.Code), aula-kernels (the shared float kernels of the
-# narrator and the tagger), aula-voice-g2p (text -> phonemes), aula-voice-tts (the narrator's
-# inference engine: tokens -> audio), aula-engine (the engine component).
+# aula-highlight (syntax highlighting of m.Code), aula-install (the plan of `aula install`),
+# aula-kernels (the shared float kernels of the narrator and the tagger), aula-voice-g2p
+# (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
+# aula-engine (the engine component).
 [workspace]
 resolver = "3"
 members = ["crates/*"]
@@ -27,6 +28,7 @@ aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-stage = { path = "crates/aula-stage" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
 aula-highlight = { path = "crates/aula-highlight" }
+aula-install = { path = "crates/aula-install" }
 aula-kernels = { path = "crates/aula-kernels" }
 aula-media = { path = "crates/aula-media" }
 aula-script = { path = "crates/aula-script" }

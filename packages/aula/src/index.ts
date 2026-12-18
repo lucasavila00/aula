@@ -72,6 +72,7 @@ export {
 } from "./chapter-run.ts";
 export { videoRun } from "./run-engine.ts";
 export type {
+  Either,
   Assets,
   AssetsCapability,
   CoreModule,

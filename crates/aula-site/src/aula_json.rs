@@ -343,11 +343,8 @@ fn report_voices(input: &Input, base: &[String]) -> Vec<BeffError> {
 /// The errors of `warningsAreErrors` where it may be absent, null or a boolean (Beff's any-of).
 fn report_warnings_optional(input: &Input, base: &[String]) -> Vec<BeffError> {
     let nullish = vec![regular(&[], "expected nullish value", input)];
-    let boolean = if input.is_bool() {
-        Vec::new()
-    } else {
-        vec![regular(&[], "expected boolean", input)]
-    };
+    let boolean =
+        if input.is_bool() { Vec::new() } else { vec![regular(&[], "expected boolean", input)] };
     union_error(base, input, vec![nullish, boolean])
 }
 
@@ -380,10 +377,8 @@ fn report_root(input: &Input, base: &[String]) -> Vec<BeffError> {
                     errors.push(regular(&path, "expected string", &value));
                 }
             }
-            "warningsAreErrors" => {
-                if !valid_optional_bool(&value) {
-                    errors.extend(report_warnings_optional(&value, &path));
-                }
+            "warningsAreErrors" if !valid_optional_bool(&value) => {
+                errors.extend(report_warnings_optional(&value, &path));
             }
             _ => {}
         }

@@ -144,10 +144,8 @@ async function withRoot<T>(
     const shownModule = kind === "theme" && declared.themeSpecifier != null ? undefined : named(module);
     return new Problems([engine.site.missingModule(named(declared.file), kind, written, shownModule)]);
   };
-  if (!capabilities.fs.existsSync(declared.entry))
-    return { _tag: "Left", left: missing("entry").diagnostics };
-  if (!capabilities.fs.existsSync(declared.theme))
-    return { _tag: "Left", left: missing("theme").diagnostics };
+  if (!capabilities.fs.existsSync(declared.entry)) return { _tag: "Left", left: missing("entry").diagnostics };
+  if (!capabilities.fs.existsSync(declared.theme)) return { _tag: "Left", left: missing("theme").diagnostics };
   const tree = nodeTree(capabilities, root);
   const modules = {
     file: "aula.json",

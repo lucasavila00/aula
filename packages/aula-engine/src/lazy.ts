@@ -52,14 +52,13 @@ function scope(): LazyScope {
   }
 
   /** Keeps the value of `promise` to close it. The caller gets a rejection; it closes nothing. */
-  const keepWhenMade = (promise: Promise<unknown>): Promise<void> =>
-    // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- the caller of the lazy gets the rejection; here it only closes nothing
-    promise.then(
-      (value) => {
-        made.push(value);
-      },
-      () => undefined,
-    );
+  const keepWhenMade = async (promise: Promise<unknown>): Promise<void> => {
+    try {
+      made.push(await promise);
+    } catch {
+      return;
+    }
+  };
 
   function keyed<Key extends PropertyKey, T>(make: (key: Key) => Promise<T>): (key: Key) => Promise<T> {
     const promises = cache<Key, Promise<T>>();
@@ -85,7 +84,6 @@ function scope(): LazyScope {
           const value = make();
           made.push(value);
           result = { ok: true, value };
-          // oxlint-disable-next-line aula/no-catch -- the error of `make` is kept, and each call throws it again
         } catch (error) {
           result = { ok: false, error };
         }
@@ -107,7 +105,6 @@ function scope(): LazyScope {
     for (const value of values.toReversed()) {
       try {
         await closeValue(value);
-        // oxlint-disable-next-line aula/no-catch -- a close that fails does not stop the others; the close throws its errors at the end
       } catch (error) {
         errors.push(error);
       }

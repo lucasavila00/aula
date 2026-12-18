@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 
-import type { State, Wait } from "../src/playback.ts";
+import type { State, WaitReason } from "../src/playback.ts";
 import { WATCH, type Watch, slowIn, watch } from "../src/slow-voice.ts";
 
 const ASKED = { at: 0, chapter: 0 };
 
 /** The player waits for `wait`. */
-const waiting = (wait: Wait): State => ({ kind: "waiting", at: 60, asked: ASKED, sounded: true, since: 0, wait });
+const waiting = (wait: WaitReason): State => ({ kind: "waiting", at: 60, asked: ASKED, sounded: true, since: 0, wait });
 
 const SPEAK = waiting({ kind: "speak", chapter: 1, done: 2, total: 6 });
 const PLAYING: State = { kind: "playing", at: 60, asked: ASKED };

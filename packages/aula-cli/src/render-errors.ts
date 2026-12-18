@@ -13,28 +13,32 @@ function isResource(value: Function): value is Function & { prototype: object } 
   return Object.getPrototypeOf(value) == null;
 }
 
-/** The renderer's calls, each wrapped: the wrapped call throws a ComponentError (`isPayloadError`)
- * as an Error with its payload as the message and the component error as its cause. A function of
- * the interface is wrapped in a new object; the methods and the static functions of a resource are
- * wrapped in its class, which is this instance's own. Any other throw goes up as it is. */
-function componentErrors<T extends object>(exports: T): T {
-  const wrapped = (call: Function) =>
-    function (this: unknown, ...args: unknown[]): unknown {
-      try {
-        return Reflect.apply(call, this, args);
-      } catch (error: unknown) {
-        if (!isPayloadError(error)) throw error;
-        throw new Error(error.payload, { cause: error });
-      }
-    };
-  const wrapOwn = (target: object): void => {
-    for (const key of Object.getOwnPropertyNames(target)) {
-      const value: unknown = Reflect.get(target, key);
-      if (key !== "constructor" && typeof value === "function" && !isResource(value)) {
-        Reflect.set(target, key, wrapped(value));
-      }
+/** Wraps one call so it throws a ComponentError (`isPayloadError`) as an Error with its payload
+ * as the message and the component error as its cause. Any other throw goes up as it is. */
+const wrapped = (call: Function) =>
+  function (this: unknown, ...args: unknown[]): unknown {
+    try {
+      return Reflect.apply(call, this, args);
+    } catch (error: unknown) {
+      if (!isPayloadError(error)) throw error;
+      throw new Error(error.payload, { cause: error });
     }
   };
+
+/** Wraps each method and static function of a resource class. */
+const wrapOwn = (target: object): void => {
+  for (const key of Object.getOwnPropertyNames(target)) {
+    const value: unknown = Reflect.get(target, key);
+    if (key !== "constructor" && typeof value === "function" && !isResource(value)) {
+      Reflect.set(target, key, wrapped(value));
+    }
+  }
+};
+
+/** The renderer's calls, each wrapped: a function of the interface is wrapped in a new object;
+ * the methods and the static functions of a resource are wrapped in its class, which is this
+ * instance's own. */
+function componentErrors<T extends object>(exports: T): T {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(exports)) {
     if (typeof value !== "function") out[key] = value;

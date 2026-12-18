@@ -44,11 +44,11 @@ async function closeValue(value: unknown): Promise<void> {
 /** A kept value, settled: a rejected promise closes nothing (its caller got the rejection). */
 async function settled(value: unknown): Promise<unknown> {
   if (!(value instanceof Promise)) return value;
-  // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- the caller of the value gets the rejection; here it only closes nothing
-  return value.then(
-    (made: unknown) => made,
-    () => undefined,
-  );
+  try {
+    return await value;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Opens the store of a run, in memory. Close it with `await using`. */
@@ -63,7 +63,6 @@ export function memoryStorage(): RunStorage {
     for (const value of made.toReversed()) {
       try {
         await closeValue(value);
-        // oxlint-disable-next-line aula/no-catch -- a close that fails does not stop the others; the close throws its errors at the end
       } catch (error) {
         errors.push(error);
       }
