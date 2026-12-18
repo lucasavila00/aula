@@ -3,9 +3,9 @@
 
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
-import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import { type AssetsCapability, fault, type RunStorageCapability } from "aula-engine";
-import { AULA_VOICE_WEIGHT_FILES, type TextCue, type Narrators } from "aula-voice";
+import { DEFAULT_VOICE, type NarrationLanguage } from "@beff/aula";
+import { type AssetsCapability, fault, getCatalogMemoized, type RunStorageCapability } from "aula-engine";
+import type { TextCue, Narrators } from "aula-voice";
 import {
   checkVoiceFiles,
   CUE_TASK,
@@ -48,7 +48,7 @@ type PooledCapabilities = Capabilities<
  * before the first cue (it downloads them once), so the workers only read them. `tryTime` and
  * `predict` keep their results in `cueTimes`: a kept cue is not timed again. */
 export function pooledNarrators(capabilities: PooledCapabilities, cache: string): Narrators {
-  const files = async (voice: Voice, language: NarrationLanguage): Promise<void> => {
+  const files = async (voice: string, language: NarrationLanguage): Promise<void> => {
     const result = await checkVoiceFiles(capabilities, cache, voice, language);
     if (result._tag === "Left") {
       const { url, reason } = result.left;
@@ -57,7 +57,7 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string)
   };
   const run = async <R>(
     task: TaskRef<cue.Cue, R>,
-    voice: Voice,
+    voice: string,
     language: NarrationLanguage,
     words: readonly string[],
     text: TextCue,
@@ -107,7 +107,11 @@ export async function warmNarrator(
   >,
   cache: string,
 ): Promise<void> {
-  const weights = await placed(capabilities, AULA_VOICE_WEIGHT_FILES);
+  const { languages } = await getCatalogMemoized(capabilities);
+  const weights = await placed(
+    capabilities,
+    languages.map((row) => row.aulaVoice),
+  );
   if (weights.some((file) => capabilities.fs.existsSync(cachedAsset(cache, file)))) {
     getPoolMemoized(capabilities).warm(1, PREPARE);
   }

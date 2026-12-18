@@ -150,8 +150,6 @@ export type {
   VideoPaths,
 } from "./generated/interfaces/aula-engine-site.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
-export { NARRATORS } from "./narrators.ts";
-export type { Narrator } from "./narrators.ts";
 export { PAGE_STYLE, PAGE_STYLE_MEDIA, PAGE_TOKENS } from "./page-tokens.ts";
 export {
   FPS,
@@ -197,15 +195,20 @@ export {
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export {
-  DEFAULT_NARRATION_LANGUAGE,
   DEFAULT_VOICE,
-  NARRATION_LANGUAGES,
   VOICE_NOTICE,
-  isNarrationLanguage,
-  isVoice,
-  narrationLanguageInfo,
+  catalogLanguage,
+  catalogVoice,
+  getCatalogMemoized,
   nonCommercial,
-  speaks,
-  voices,
+  taggedLanguage,
 } from "./voices.ts";
-export type { NarrationLanguage, NarrationLanguageInfo, NarratorInfo, Provider, Voice } from "./voices.ts";
+export type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
+export type {
+  Gender,
+  LanguageInfo,
+  NarrationCatalog,
+  Provider,
+  Voice,
+  VoicePins,
+} from "./generated/interfaces/aula-engine-site.js";

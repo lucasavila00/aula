@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { SitePaths } from "aula-engine";
+import type { NarrationCatalog, SitePaths } from "aula-engine";
 import type { Listing, SiteBundle, SiteBundleJson, Video } from "aula-site";
 
 import type { BuiltWorkspace } from "../src/capabilities.ts";
@@ -43,12 +43,16 @@ const LISTING: Listing = {
   ],
 };
 
+/** The engine's catalog of the bundle: no language and no voice here. */
+const CATALOG: NarrationCatalog = { languages: [], voices: [], sampleRate: 24_000, fps: 60, chunkWords: 22 };
+
 const SITE: SiteBundle = {
   name: BUNDLE.name,
   ...LISTING,
   code: CODE_URL,
   media: ["01-a/clips/demo.mp4", "02-s/03-b/my photo.png"],
   paths: PATHS,
+  catalog: CATALOG,
   files: [],
 };
 
@@ -58,7 +62,7 @@ const RIGHT: SiteBundleJson = { _tag: "Right", right: SITE };
 const shaped = (right: Record<string, unknown>): string =>
   JSON.stringify({
     _tag: "Right",
-    right: { name: BUNDLE.name, code: CODE_URL, media: [], paths: PATHS, files: [], ...right },
+    right: { name: BUNDLE.name, code: CODE_URL, media: [], paths: PATHS, catalog: CATALOG, files: [], ...right },
   });
 
 /** A listing of one series with the video `video`, as `right` of a bundle. */

@@ -43,7 +43,6 @@
 // (a hold could not come), the sound still stalls at the end of the ready part, with its fade, and
 // it waits.
 
-import type { Voice } from "@beff/aula";
 import type { TimelineChapter } from "aula-site";
 import { chapterAt } from "./timeline.ts";
 
@@ -74,9 +73,9 @@ export interface Progress {
 /** The step that a wait is for: the first one that blocks the sound.
  *
  * - `build`: the build has no timeline yet (it loads the project).
- * - `voice`: the page loads the files of `voice` (a voice that is not aula-voice): `received` of
- *   `total` bytes.
- * - `start`: the files of `voice` are here, and a worker starts it: it loads the runtime and the
+ * - `voice`: the page loads the files of the voice named `name` (a voice that is not aula-voice):
+ *   `received` of `total` bytes.
+ * - `start`: the files of the voice named `name` are here, and a worker starts it: it loads the runtime and the
  *   model, and makes the first answer.
  * - `music`: the stems of the music load.
  * - `speak`: chapter `chapter` has no drawing, and the narrator makes the speech of its cues,
@@ -87,8 +86,8 @@ export interface Progress {
  *   sentences. */
 export type Wait =
   | { kind: "build" }
-  | { kind: "voice"; voice: Voice; received: number; total: number }
-  | { kind: "start"; voice: Voice }
+  | { kind: "voice"; name: string; received: number; total: number }
+  | { kind: "start"; name: string }
   | ({ kind: "music" } & Progress)
   | ({ kind: "speak"; chapter: number } & Progress)
   | { kind: "draw"; chapter: number }

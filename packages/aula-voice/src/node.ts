@@ -19,12 +19,11 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Lexicon, NarrationLanguage, Voice } from "@beff/aula";
+import { DEFAULT_VOICE, type Lexicon, type NarrationLanguage } from "@beff/aula";
 import {
   type Either,
   fault,
   inStep,
-  isNarrationLanguage,
   type RunStorageCapability,
   lexiconEntries,
   type TokenBatch,
@@ -37,11 +36,10 @@ import {
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
-import { LANGUAGE_PIPES, type NoSpokenKind, type Timing } from "./aula-voice.ts";
+import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 import type { TextCue, VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
 import type { PhononRuntime } from "./phonon.ts";
-import { VOICES, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
 
@@ -253,17 +251,6 @@ export async function requirePhonon(): Promise<PhononRuntime> {
   return runtime;
 }
 
-/** Every pinned file of a voice, by its SHA-256: aula-voice's weight file of each language, and
- * the files of each voice. */
-const PINNED_FILES = new Map(
-  [
-    ...Object.keys(LANGUAGE_PIPES)
-      .filter(isNarrationLanguage)
-      .flatMap((language) => pinnedVoiceFiles("aula/aula", language)),
-    ...Object.values(VOICES).flatMap((entry) => entry.files),
-  ].map((file) => [file.sha256, file]),
-);
-
 /** The check of the files of `voice` speaking `language` and of aula-voice in the asset cache
  * `cache` (`Narrators.files`). Each file is checked one time in the run (`once`), not each voice:
  * aula-voice's weight file and the files that voices share are checked and downloaded once. A call
@@ -272,20 +259,23 @@ const PINNED_FILES = new Map(
 export async function checkVoiceFiles(
   capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
   cache: string,
-  voice: Voice,
+  voice: string,
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, void>> {
-  const check = (key: string): Promise<Either<VoiceDownload, void>> =>
-    once(capabilities, `voice-file:${key}`, async (): Promise<Either<VoiceDownload, void>> => {
-      const pinned = PINNED_FILES.get(key) ?? fault(`no pinned file ${key}`, "report it");
+  const check = (pinned: PinnedFile): Promise<Either<VoiceDownload, void>> =>
+    once(capabilities, `voice-file:${pinned.sha256}`, async (): Promise<Either<VoiceDownload, void>> => {
       const [file] = await placed(capabilities, [pinned]);
       const got = await hostedFile(capabilities, cache, file ?? fault(`no place of ${pinned.name}`));
       return got._tag === "Right" ? { _tag: "Right", right: undefined } : got;
     });
-  const files = new Set(
-    [...pinnedVoiceFiles("aula/aula", language), ...pinnedVoiceFiles(voice, language)].map((file) => file.sha256),
+  const { site } = await getEngineMemoized(capabilities);
+  const files = new Map(
+    [...site.voiceFiles(DEFAULT_VOICE, language).files, ...site.voiceFiles(voice, language).files].map((file) => [
+      file.sha256,
+      file,
+    ]),
   );
-  for (const got of await Promise.all([...files].map(check))) {
+  for (const got of await Promise.all([...files.values()].map(check))) {
     if (got._tag === "Left") return got;
   }
   return { _tag: "Right", right: undefined };
@@ -353,21 +343,21 @@ const getAulaClocksMemoized = (
  * which stores the `reference` too. */
 export function keptTryTime(
   capabilities: Capabilities<CueTimesCapability | RunStorageCapability>,
-  voice: Voice,
+  voice: string,
   language: NarrationLanguage,
   words: readonly string[],
   text: TextCue,
   make: () => Promise<Either<NoSpokenKind, Timing>>,
 ): Promise<Either<NoSpokenKind, Timing>> {
   const { plain, sentences, sentencePause } = text;
-  const keyOf = (each: Voice): string =>
+  const keyOf = (each: string): string =>
     JSON.stringify({ voice: each, language, words, plain, sentences: Array.from(sentences), sentencePause });
   const key = keyOf(voice);
   const aulaClocks = getAulaClocksMemoized(capabilities);
-  if (voice === "aula/aula") return aulaClocks.get(key) ?? capabilities.cueTimes(key, make);
+  if (voice === DEFAULT_VOICE) return aulaClocks.get(key) ?? capabilities.cueTimes(key, make);
   const result = capabilities.cueTimes(key, make);
   aulaClocks.set(
-    keyOf("aula/aula"),
+    keyOf(DEFAULT_VOICE),
     result.then((timed) => {
       if (timed._tag === "Left") return timed;
       const reference = timed.right.reference;

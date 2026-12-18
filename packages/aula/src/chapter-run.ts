@@ -43,7 +43,6 @@ import {
   type Location,
   type ChapterText,
   type Narration,
-  DEFAULT_NARRATION_LANGUAGE,
   type FontDefaults,
   type LoadedFont,
   type RoleFont,
@@ -276,7 +275,7 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions): Sce
     file: "scene",
     frames: (e) => host.frames(e),
     // A Manim construct has no narration: no `say` reads the language.
-    language: DEFAULT_NARRATION_LANGUAGE,
+    language: "en",
     lexicon: [],
     asset: (file, used, use) => resolveAsset(runEngine(), place, file, used, use),
     assetName: (file) => assetName(host, file),

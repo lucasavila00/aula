@@ -4,8 +4,7 @@
 
 import type { EngineClient } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
-import { type NarrationLanguage } from "./voices.ts";
-import type { ChapterText, Diagnostic } from "./generated/interfaces/aula-engine-types.js";
+import type { ChapterText, Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import type {
   LlmsSection,
   Narration,

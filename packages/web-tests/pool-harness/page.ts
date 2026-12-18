@@ -3,12 +3,11 @@
 // `page.evaluate`.
 
 import { PACKAGED_FILES, WASM_FILES } from "aula-engine/capability";
-import { hostedFileName, packagedName, wasmName } from "../../aula-player/src/pool/voice-files.ts";
+import { packagedName, wasmName } from "../../aula-player/src/pool/voice-files.ts";
 import { browserPool } from "../../aula-player/src/pool/pool-browser.ts";
 import { compileWasm, PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import type { TaskRef } from "aula-project";
 import type { Cue } from "aula-voice/cue-task";
-import { AULA_VOICE_WEIGHTS } from "aula-voice";
 
 /** The hex SHA-256 of `bytes`. */
 async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -43,7 +42,7 @@ const PHONON_FILES = {
 
 /** A pool of `size` workers of `url`, and the workers that it started, the crashes, and the
  * compiles of each build of Phonon by the page. */
-function pool(url: string, size: number, weights: string | null | undefined, files: Record<string, string>) {
+function pool(url: string, size: number, files: Record<string, string>) {
   const started: Worker[] = [];
   const crashes: string[] = [];
   const compiles: Record<string, number> = {};
@@ -68,12 +67,6 @@ function pool(url: string, size: number, weights: string | null | undefined, fil
           },
         ]),
       ),
-      // aula-voice's English weight file, by its shared name.
-      [hostedFileName(AULA_VOICE_WEIGHTS)]: async () => {
-        if (weights == null) throw new Error("no weight file in this test");
-        const response = await fetch(weights);
-        return response.arrayBuffer();
-      },
       // Each build of Phonon's runtime, compiled by the page, as the player's page does.
       ...Object.fromEntries(
         Object.entries(PHONON_FILES).map(([name, at]) => [
@@ -84,7 +77,8 @@ function pool(url: string, size: number, weights: string | null | undefined, fil
           },
         ]),
       ),
-      // The files of a Phonon voice, by their shared name (aula-player's `hostedFileName`).
+      // The hosted files (aula-voice's weight file, the files of a Phonon voice), by their shared
+      // name (aula-player's `hostedFileName`).
       ...Object.fromEntries(
         Object.entries(files).map(([name, at]) => [name, async () => (await fetch(at)).arrayBuffer()]),
       ),
@@ -98,8 +92,8 @@ function pool(url: string, size: number, weights: string | null | undefined, fil
 const harness = {
   /** The speech of `words` by the cue task of the player's pool (the worker at `url`): the hash of
    * its samples, their count, the rate and the word times. */
-  async cue(url: string, weights: string, words: string[]) {
-    await using made = pool(url, 1, weights, {}).pool;
+  async cue(url: string, files: Record<string, string>, words: string[]) {
+    await using made = pool(url, 1, files).pool;
     const task: TaskRef<Cue, { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }> = {
       module: "cue",
       name: "speak",
@@ -118,10 +112,10 @@ const harness = {
   /** The speech of one sentence of a Phonon voice, by the cue task of the player's pool with the
    * one-thread build (`cue`, on two workers at the same time) and with the thread build
    * (`cue-threads`, on its own worker). Each worker has its affinity, as the Phonon workers of the
-   * player's page have. `files` gives the URL of each file of the voice by its
-   * shared name. With it: the workers that started, and the compiles of each build by the page. */
-  async phonon(url: string, weights: string, files: Record<string, string>, voice: Cue["voice"], words: string[]) {
-    const { pool: workers, started, compiles } = pool(url, 1, weights, files);
+   * player's page have. `files` gives the URL of each hosted file (aula-voice's weight file and
+   * the files of the voice) by its shared name. With it: the workers that started, and the compiles of each build by the page. */
+  async phonon(url: string, files: Record<string, string>, voice: Cue["voice"], words: string[]) {
+    const { pool: workers, started, compiles } = pool(url, 1, files);
     await using made = workers;
     type Run = TaskRef<Cue, { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }>;
     const cue: Cue = { words, voice, language: "en", text: { plain: words, sentences: [0], sentencePause: 1 } };
@@ -135,13 +129,13 @@ const harness = {
   },
   /** The answer of a task that puts a task on the pool. */
   async nested(url: string) {
-    await using made = pool(url, 1, undefined, {}).pool;
+    await using made = pool(url, 1, {}).pool;
     return await made.run(NESTED, undefined, {});
   },
   /** A task whose worker dies (`task`), then a task: the error of the first, the result of the
    * second, the workers that started and the crashes. */
   async dies(url: string, task: keyof typeof DIE) {
-    const { pool: workers, started, crashes } = pool(url, 1, undefined, {});
+    const { pool: workers, started, crashes } = pool(url, 1, {});
     await using made = workers;
     const died = await made.run(DIE[task], undefined, {}).then(
       () => "no error",

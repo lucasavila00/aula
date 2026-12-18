@@ -186,7 +186,7 @@ test("a localized cue takes the same path, with its own data (#1462)", async () 
   // pt-BR and es have no ambiguous list (the list is English) and no dictionary in their
   // pipe for a word to miss: eSpeak NG reads each word by its rules. So the English list does
   // not read their words — no `GB`/`sin`/`3:00` notes — and `unclearWords` finds none.
-  for (const language of ["pt-BR", "es"] as const) {
+  for (const language of ["pt-br", "es"] as const) {
     expect(lines("Em GB, sin, às 3:00.", language)).toEqual([]);
     // A caller that supplies the parts and the alone-phonemes of its language gets the
     // unknown notes of that language, as English does.

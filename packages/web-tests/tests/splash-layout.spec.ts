@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
 import { SPLASH_STYLE, splashMarkup } from "../../aula-player/src/splash/markup.ts";
-import { AULA_VOICE_WEIGHTS } from "aula-voice";
 import { fill, megabytes, uiStrings } from "aula-site";
+import { ENGLISH_WEIGHTS } from "../hosts.ts";
 
 /** The source of aula's mark, which the splash shows before its name (#1532). */
 const MARK = readFileSync(new URL("../../aula-engine/src/mark.svg", import.meta.url), "utf8");
@@ -29,7 +29,7 @@ for (const language of LANGUAGES) {
       );
       // The longest detail that the rows show, in every row: the download of the voice's real
       // weight file, with three digits of each number (as model.ts writes it).
-      const total = AULA_VOICE_WEIGHTS.bytes;
+      const total = ENGLISH_WEIGHTS.bytes;
       const longest = fill(uiStrings(language).splash.downloadingOf, {
         received: megabytes(total - 0.1 * 1024 * 1024),
         total: megabytes(total),

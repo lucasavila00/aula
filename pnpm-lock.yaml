@@ -327,9 +327,6 @@ importers:
       aula-site:
         specifier: workspace:*
         version: link:../aula-site
-      aula-voice:
-        specifier: workspace:*
-        version: link:../aula-voice
     devDependencies:
       '@storybook/react-vite':
         specifier: ^11.0.5

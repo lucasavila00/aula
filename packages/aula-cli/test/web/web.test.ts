@@ -1,4 +1,6 @@
 import {
+  catalogLanguage,
+  catalogVoice,
   getG2pMemoized,
   TAGGER_FILES,
   type TexCapability,
@@ -18,7 +20,6 @@ import { Capabilities } from "@beff/diy";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
-import { AULA_VOICE_WEIGHTS, aulaVoiceOf, VOICES } from "aula-voice";
 import { assetCache, hostedFiles } from "aula-voice/node";
 import { PAGE_DATA_ID, type SiteBundle, type SiteBundleJson, VIEWS } from "aula-site";
 import type { HostedFilesCapability, WatchCapability } from "../../src/capabilities.ts";
@@ -34,8 +35,10 @@ import { nodeEngine } from "@beff/aula/node";
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-/** The engine of the tests. */
+/** The engine of the tests, its catalog and aula-voice's English weight file. */
 const engine = await getG2pMemoized(await nodeEngine());
+const CATALOG = engine.site.catalog();
+const AULA_VOICE_WEIGHTS = catalogLanguage(CATALOG, "en").aulaVoice;
 
 /** The URL path of the copy of `file` on `aula web` (`site-paths` of the engine). */
 function servedAt(file: PinnedFile): string {
@@ -201,16 +204,16 @@ describe("aula web", () => {
       expect(await weightsRes.text()).toBe(`voice ${weights?.path ?? ""}`);
       expect((await fetch(`${url}/aula-assets/${"0".repeat(64)}/${AULA_VOICE_WEIGHTS.name}`)).status).toBe(404);
       // An en root: the weight files of the other languages are not in the site.
-      for (const language of ["pt-BR", "es"] as const) {
-        expect((await fetch(`${url}${servedAt(aulaVoiceOf(language))}`)).status).toBe(404);
+      for (const language of ["pt-br", "es"] as const) {
+        expect((await fetch(`${url}${servedAt(catalogLanguage(CATALOG, language).aulaVoice)}`)).status).toBe(404);
       }
       // A file of another voice (#934): each voice of the table.
-      const [maeve] = VOICES["phonon/maeve"].files;
+      const [maeve] = catalogVoice(CATALOG, "phonon/maeve").files;
       if (!maeve) throw new Error("no file");
       expect((await fetch(`${url}${servedAt(maeve)}`)).status).toBe(200);
 
       // An en root: no file of a tagger, and the server asks the asset cache for none.
-      const taggerFiles = [...Object.values(TAGGER_FILES["pt-BR"]), ...Object.values(TAGGER_FILES.es)];
+      const taggerFiles = [...Object.values(TAGGER_FILES["pt-br"]), ...Object.values(TAGGER_FILES.es)];
       for (const file of taggerFiles) expect((await fetch(`${url}${servedAt(file)}`)).status).toBe(404);
       expect(hosted.filter((file) => taggerFiles.some((tagger) => file.endsWith(`/${tagger.name}`)))).toEqual([]);
 

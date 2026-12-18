@@ -15,7 +15,7 @@ import { PAGE_DATA_ID } from "aula-site";
 import type { DocumentCapability, PageCapability, Site } from "./capabilities.ts";
 import { ISOLATION_FAIL_MARK } from "./isolation/register.ts";
 
-/** The data of the page `document`, with `weights` as an absolute URL: a relative URL is resolved
+/** The data of the page `document`, with the URL of `weights` absolute: a relative URL is resolved
  * against the page's base, so a worker can use it too. Call it when the page opens: its base is
  * the site root then (`siteRoot` in route.ts), and a later move to a video's URL changes it. */
 export function pageData(document: {
@@ -28,12 +28,8 @@ export function pageData(document: {
   if (!parsed.success) {
     throw new Error(`the page's data (#${PAGE_DATA_ID}): ${printErrors(parsed.errors)}`);
   }
-  const { voices, ...data } = parsed.data;
-  return {
-    ...data,
-    weights: new URL(data.weights, document.baseURI).href,
-    ...(voices == null ? {} : { voices }),
-  };
+  const data = parsed.data;
+  return { ...data, weights: { ...data.weights, url: new URL(data.weights.url, document.baseURI).href } };
 }
 
 /** The language of the root, from the page's data. */
@@ -50,6 +46,7 @@ export function readSite(capabilities: Capabilities<DocumentCapability | PageCap
   return {
     language: data.language,
     voices: data.voices,
+    weights: data.weights,
     isolationFailed:
       !capabilities.page.isolated && capabilities.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),
     browser: capabilities.page.userAgent,

@@ -4,7 +4,7 @@ The narration is the clock of the chapters. The design is in [ADR 03: Voices](..
 
 ## Voices
 
-A voice id is `<provider>/<voice>`. All voices are in `VOICES` of `aula-voice`.
+A voice id is `<provider>/<voice>`. The languages and the voices are one registry in Rust: `crates/aula-site/src/voices.rs` (written by `packages/dev-scripts/phonon-voices.ts`). The engine gives it as `site.catalog()`, `site.voiceFiles` and `site.runVoice`; Node reads it with `getCatalogMemoized`, and the page reads it from the site bundle.
 
 | Voice | Model | Language | License |
 | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ A voice id is `<provider>/<voice>`. All voices are in `VOICES` of `aula-voice`.
 - A voice of another language than the root is the error `voice-language`.
 - A Phonon 40M voice adds the notice `VOICE_NOTICE` (non-commercial) to every frame and to the MP4 metadata. No theme part and no `--notice` removes it.
 - Phonon reads text, not phonemes. It gets the `say` of each reading, else the written word.
-- aula gives Phonon one sentence per call. A sentence has at most 22 spoken words (`CHUNK_WORDS`). A longer one is the error `sentence-too-long`.
+- aula gives Phonon one sentence per call. A sentence has at most 22 spoken words (`chunkWords` of the catalog). A longer one is the error `sentence-too-long`.
 - Phonon gives no word times. aula-voice speaks the same cue, and a time warp maps its word starts to the Phonon sound.
 - `fixtures/voice-phonon/` uses `phonon/maeve`.
 

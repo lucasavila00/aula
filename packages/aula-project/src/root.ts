@@ -10,11 +10,19 @@ import path from "node:path";
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
-import { type NarrationLanguage, voices } from "@beff/aula";
+import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
 import type { FsCapability } from "aula-voice/node";
 
-import { Problems, error } from "aula-engine";
+import {
+  type AssetsCapability,
+  error,
+  getCatalogMemoized,
+  Problems,
+  type RunStorageCapability,
+  taggedLanguage,
+} from "aula-engine";
 import { type AulaJsonBundle, Parsers } from "./parsers.ts";
+import { notALanguage } from "./bundle.ts";
 import { attempt } from "./pool.ts";
 import { isThemeSpecifier } from "./workspace.ts";
 
@@ -56,14 +64,23 @@ export interface DeclaredRoot {
   warningsAreErrors: boolean;
 }
 
+/** What the capabilities of a read of `aula.json` have: the files, and the catalog of the engine. */
+type RootCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
+
+/** The tags of the languages of `catalog`, as a hint lists them: `"en", "pt-BR" or "es"`. */
+function tagList(catalog: NarrationCatalog): string {
+  const tags = catalog.languages.map((row) => JSON.stringify(row.tag));
+  return tags.length < 2 ? tags.join("") : `${tags.slice(0, -1).join(", ")} or ${tags.at(-1) ?? ""}`;
+}
+
 /** The `bad-aula-json` error of an `aula.json` that is not
- * `{"entry": "<module>", "theme": "<module>", "language": "en" | "pt-BR" | "es"}`. */
-function badAULAJson(shown: string, reason: string): Problems {
+ * `{"entry": "<module>", "theme": "<module>", "language": "<tag>"}` (a tag of `catalog`). */
+function badAULAJson(shown: string, reason: string, catalog: NarrationCatalog): Problems {
   return new Problems([
     error(`${shown}: ${reason}`, {
       code: "bad-aula-json",
       location: { file: shown, line: 1, col: 0 },
-      hint: `aula.json has the fields {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en", "pt-BR" or "es"`,
+      hint: `aula.json has the fields {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}; "language" is ${tagList(catalog)}`,
     }),
   ]);
 }
@@ -85,23 +102,31 @@ function unresolvedTheme(shown: string, folderShown: string, specifier: string):
  * `theme` (both strings) and `language` (`"en"`, `"pt-BR"` or `"es"`), and `bad-entry` when a
  * `theme` specifier does not resolve. */
 async function declared(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: RootCapabilities,
   root: string,
   folder: string,
   file: string,
   resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<DeclaredRoot> {
   const shown = path.relative(root, file) || file;
+  const catalog = await getCatalogMemoized(capabilities);
   const read = await attempt(Promise.resolve().then(() => capabilities.fs.readFileSync(file, "utf8")));
-  if (read._tag === "Left") throw badAULAJson(shown, "cannot be read");
+  if (read._tag === "Left") throw badAULAJson(shown, "cannot be read", catalog);
   const json = await attempt(Promise.resolve().then(() => JSON.parse(read.right) as unknown));
-  if (json._tag === "Left") throw badAULAJson(shown, "invalid JSON");
+  if (json._tag === "Left") throw badAULAJson(shown, "invalid JSON", catalog);
   const parsed = Parsers.AulaJson.safeParse(json.right, { disallowExtraProperties: true });
-  if (!parsed.success) {
-    // A wrong id of `bundle.voices` (#1560): the error lists every known id, not the first few.
-    const badVoice = parsed.errors.some((one) => one.path[0] === "bundle" && one.path[1] === "voices");
-    const known = badVoice ? `; bundle.voices is "all" or a list of these voice ids: ${voices.join(", ")}` : "";
-    throw badAULAJson(shown, printErrors(parsed.errors) + known);
+  if (!parsed.success) throw badAULAJson(shown, printErrors(parsed.errors), catalog);
+  const language = taggedLanguage(catalog, parsed.data.language);
+  if (language == null) throw badAULAJson(shown, notALanguage(catalog, parsed.data.language), catalog);
+  // A wrong id of `bundle.voices`: the error lists every known id, not the first few.
+  const voices = parsed.data.bundle?.voices;
+  const listed = voices === "all" ? [] : (voices ?? []);
+  const ids = catalog.voices.map((voice) => voice.id);
+  const unknown = listed.findIndex((id) => !ids.includes(id));
+  if (unknown >= 0) {
+    const at = `(bundle.voices[${String(unknown)}]) expected a voice id, received: ${JSON.stringify(listed[unknown])}`;
+    const known = `bundle.voices is "all" or a list of these voice ids: ${ids.join(", ")}`;
+    throw badAULAJson(shown, `${at}; ${known}`, catalog);
   }
   const themeWritten = parsed.data.theme;
   const themeSpecifier = isThemeSpecifier(themeWritten) ? themeWritten : undefined;
@@ -128,7 +153,7 @@ async function declared(
     theme,
     themeWritten,
     themeSpecifier,
-    language: parsed.data.language,
+    language,
     bundle: parsed.data.bundle,
     warningsAreErrors: parsed.data.warningsAreErrors ?? false,
   };
@@ -157,7 +182,7 @@ export function missingModuleError(root: string, found: DeclaredRoot, kind: "ent
  * `bad-aula-json` for a malformed file and `bad-entry` for a `theme` specifier that
  * `resolveSpecifier` (the host resolver of `./node` by default there) cannot resolve. */
 export async function declaredRoot(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: RootCapabilities,
   root: string,
   folder: string,
   resolveSpecifier?: ResolveSpecifier | null | undefined,

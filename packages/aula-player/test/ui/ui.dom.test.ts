@@ -1,5 +1,4 @@
 import { createStore } from "@tanstack/store";
-import type { Voice } from "@beff/aula";
 import { MUSIC_MIX } from "aula-music";
 import type { VoiceChoice } from "aula-voice";
 import { createElement } from "react";
@@ -16,7 +15,8 @@ import type { LockWindow } from "../../src/fill-screen.ts";
 import { uiStrings } from "aula-site";
 import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
-import { AWAKE_MS, setting, start, TURN_MS, type UiEvent, voiceChoice } from "../../src/ui/state.ts";
+import { AWAKE_MS, setting, TURN_MS, type UiEvent, voiceChoice } from "../../src/ui/state.ts";
+import { pageVoices, started } from "../fixtures/catalog.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
 
 const ENGLISH = uiStrings("en");
@@ -41,7 +41,7 @@ const memory = (): SettingStore & { entries: Map<string, string> } => {
 };
 
 /** The fields of the theme of a video that recommends `narrator`, with the default captions. */
-const themeOf = (narrator: Voice): VideoTheme => ({
+const themeOf = (narrator: string): VideoTheme => ({
   narrator,
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -52,7 +52,7 @@ const themeOf = (narrator: Voice): VideoTheme => ({
 
 /** A download of the files of a voice that the test ends: `done` or `fail`. */
 interface Download {
-  voice: Voice;
+  voice: string;
   signal: AbortSignal;
   done(): void;
   fail(message: string): void;
@@ -154,7 +154,7 @@ const mountDialogs = (props: Parameters<typeof PlayerDialogs>[0]): void => {
 
 /** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time. The
  * edge is the browser's on happy-dom, with the fakes. `full` is the element in full screen. */
-const open = (fake: Fake, full: Element | null | undefined, bundled?: readonly Voice[] | null | undefined): Ui => {
+const open = (fake: Fake, full: Element | null | undefined, voices?: readonly string[] | null | undefined): Ui => {
   unmountDialogs();
   document.body.innerHTML = markup(ENGLISH);
   const dom = uiDom(document.body);
@@ -188,7 +188,7 @@ const open = (fake: Fake, full: Element | null | undefined, bundled?: readonly V
       focusPlayer(dom.player, target);
     },
   });
-  const ui = createUi(dom, edge, start("en", bundled), ENGLISH);
+  const ui = createUi(dom, edge, { ...started("en"), ...(voices == null ? {} : { voices }) }, ENGLISH);
   // Each event shows its new state at once, as the hand-written render did: React shows the menu
   // and its dialogs from the same store, in a flush.
   const send = (event: UiEvent): void => {
@@ -203,14 +203,14 @@ const open = (fake: Fake, full: Element | null | undefined, bundled?: readonly V
     shell: {
       mounts: { main, player: dom.player },
       strings: uiStrings("en"),
-      build: { tag: "test-tag", commit: "", voice: createStore<Voice | null | undefined>(null) },
+      build: { tag: "test-tag", commit: "", voice: createStore<string | null | undefined>(null) },
       ui: { state: ui.store, send },
     },
   });
   const { settings } = fake.outside;
   send({
     type: "kept",
-    settings: readSettings(settings, "en"),
+    settings: readSettings(settings, pageVoices("en")),
   });
   return {
     store: ui.store,
@@ -573,7 +573,7 @@ test("the keys: Down from the Captions row is the Narrator row; it opens the dia
   const page = pageOn(store);
   page.send({
     type: "kept",
-    settings: readSettings(store, "en"),
+    settings: readSettings(store, pageVoices("en")),
   });
   page.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   // Enter on the settings button is a click on it: the menu opens on the Captions row.
@@ -613,7 +613,7 @@ test("the live region of the caption says nothing while the captions are off, an
   const page = pageOn(store);
   page.send({
     type: "kept",
-    settings: readSettings(store, "en"),
+    settings: readSettings(store, pageVoices("en")),
   });
   page.transcript([
     {
@@ -658,10 +658,10 @@ test("the indicator names the load of a voice, with its share, and 'Cancel' show
   } as const;
   const busy = document.body.querySelector(".waits .busy");
   const cancel = document.body.querySelector<HTMLElement>(".voice-cancel");
-  page.render({ ...moment, wait: { kind: "voice", voice: "phonon/maeve", received: 50, total: 200 } });
+  page.render({ ...moment, wait: { kind: "voice", name: "Maeve", received: 50, total: 200 } });
   expect(busy?.textContent).toBe("Loading the voice Maeve… 25%");
   expect(cancel?.hidden).toBe(false);
-  page.render({ ...moment, wait: { kind: "start", voice: "phonon/maeve" } });
+  page.render({ ...moment, wait: { kind: "start", name: "Maeve" } });
   expect(busy?.textContent).toBe("Starting the voice Maeve…");
   expect(cancel?.hidden).toBe(false);
   page.render({ ...moment, wait: { kind: "build" } });

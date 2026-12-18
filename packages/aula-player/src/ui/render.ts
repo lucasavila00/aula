@@ -6,8 +6,6 @@
 // captions button, the banner, the toast, the context menu and the controls
 // over the picture.
 
-import { NARRATORS } from "@beff/aula";
-
 import type { Writes } from "../writes.ts";
 import { fill, type UiStrings } from "aula-site";
 import {
@@ -21,6 +19,7 @@ import {
   setting,
   type UiEvent,
   type UiState,
+  voiceName,
 } from "./state.ts";
 
 /** The elements of the page that the UI writes and listens to. */
@@ -104,14 +103,20 @@ export function uiDom(root: ParentNode): UiDom {
 const bannered = new WeakMap<HTMLElement, string>();
 
 /** The banner with the names of both voices; null hides it. */
-function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typeof banner>, strings: UiStrings): void {
+function paintBanner(
+  writes: Writes,
+  dom: UiDom["banner"],
+  shown: ReturnType<typeof banner>,
+  strings: UiStrings,
+  state: UiState,
+): void {
   writes.hidden(dom.box, shown == null);
   if (shown == null) return;
   const key = `${shown.recommended} ${shown.picked}`;
   if (bannered.get(dom.box) === key) return;
   bannered.set(dom.box, key);
-  const recommended = NARRATORS[shown.recommended].name;
-  const picked = NARRATORS[shown.picked].name;
+  const recommended = voiceName(state, shown.recommended);
+  const picked = voiceName(state, shown.picked);
   const name = (word: string): HTMLElement => {
     const strong = dom.box.ownerDocument.createElement("strong");
     strong.textContent = word;
@@ -152,7 +157,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiSt
     writes.style(dom.context, "--aula-context-x", `${String(state.context.x)}px`);
     writes.style(dom.context, "--aula-context-y", `${String(state.context.y)}px`);
   }
-  paintBanner(writes, dom.banner, banner(state), strings);
+  paintBanner(writes, dom.banner, banner(state), strings, state);
   writes.text(dom.toast, state.toast?.text ?? "");
   paintControls(dom, state, writes);
 }

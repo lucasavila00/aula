@@ -141,7 +141,6 @@ const notes = (script: ScriptCue[][]): string[] =>
       targets: [],
       script,
       language: "en",
-      wordData: true,
       warningsAreErrors: false,
       openMovesAreErrors: false,
     })

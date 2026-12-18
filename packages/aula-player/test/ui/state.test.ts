@@ -1,7 +1,6 @@
 import { MUSIC_MIX } from "aula-music";
 import { expect, test } from "vitest";
 
-import type { Voice } from "@beff/aula";
 import { uiStrings } from "aula-site";
 
 import { type Choice, type Speed, VIDEO, type VideoTheme, viewer } from "../../src/settings.ts";
@@ -19,7 +18,6 @@ import {
   reduce,
   rowShown,
   setting,
-  start,
   type Step,
   type TabKey,
   TURN_MS,
@@ -28,6 +26,7 @@ import {
   type UiState,
   voiceChoice,
 } from "../../src/ui/state.ts";
+import { CATALOG, pageVoices, started as start } from "../fixtures/catalog.ts";
 
 const TURN_TEXT = uiStrings("en").toast.turnDevice;
 
@@ -74,7 +73,7 @@ const twoVoices = (): UiState =>
 
 /** The kept settings: the captions at the video's value, the narrator `narrator` and the speed
  * `speed`. */
-const kept = (narrator: Choice<Voice>, speed: Choice<Speed>): UiEvent => ({
+const kept = (narrator: Choice<string>, speed: Choice<Speed>): UiEvent => ({
   type: "kept",
   settings: {
     narrator,
@@ -90,7 +89,7 @@ const kept = (narrator: Choice<Voice>, speed: Choice<Speed>): UiEvent => ({
 
 /** The fields of the theme of a video that recommends `narrator`, with the default captions; null
  * for a video that the build has not loaded. */
-const themeOf = (narrator: Voice | null | undefined): VideoTheme | null | undefined =>
+const themeOf = (narrator: string | null | undefined): VideoTheme | null | undefined =>
   narrator == null
     ? null
     : {
@@ -104,7 +103,7 @@ const themeOf = (narrator: Voice | null | undefined): VideoTheme | null | undefi
 
 /** The state of an isolated page on fixtures/voice-phonon (it recommends Maeve), with the kept
  * narrator `narrator`. */
-const onMaeve = (narrator?: Choice<Voice> | null | undefined): UiState =>
+const onMaeve = (narrator?: Choice<string> | null | undefined): UiState =>
   after(start("en"), kept(narrator == null ? VIDEO : narrator, VIDEO), {
     type: "video",
     name: "voice-phonon",
@@ -131,6 +130,8 @@ test("the start state: the menu closed, each setting at the video's value (the c
       mode: VIDEO,
     },
     language: "en",
+    voices: pageVoices("en"),
+    catalog: CATALOG,
     videoValues: {
       narrator: "aula/aula",
       captions: { on: true, size: "medium" },

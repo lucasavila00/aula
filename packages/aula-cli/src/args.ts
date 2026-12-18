@@ -3,7 +3,6 @@
 // so no command parses its own arguments. Each argument error has one form and one hint
 // (`run \`aula <command> --help\``). This module does no I/O: cli.ts prints what it returns.
 
-import { NARRATION_LANGUAGES } from "@beff/aula";
 import { wrongArgument } from "aula-engine";
 
 /** An argument of a command, in its place on the command line. */
@@ -82,10 +81,8 @@ export const OPTIONS = {
       "put the voice files and the music stems that the videos use in the site, so it needs no host of aula (default: the page loads them from aula's hosts)",
   },
   "--language": {
+    // The tag of a language of the engine's catalog: `languageOption` of tokens.ts checks it.
     value: "<language>",
-    // The declared narration languages, from the one registry (`NARRATION_LANGUAGES` of
-    // `aula-engine`): a new language joins the flag by its row.
-    choices: Object.keys(NARRATION_LANGUAGES),
     about: "the language of the phonemes, needed with no --video: en (British English), pt-BR or es",
   },
 } as const satisfies Readonly<Record<`--${string}`, Option>>;
