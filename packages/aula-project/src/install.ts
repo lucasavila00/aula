@@ -3,161 +3,48 @@
 // there is none, and links the skills of `@beff/aula-method` into `.claude/skills/` and
 // `.agents/skills/`. npm is the only source of the skills: a link changes with the package.
 //
-// `plan` gives the steps as effects (effects.ts) and writes nothing. Each step runs, also after a
-// step that failed. The result has the steps that were done (or would be done, in a dry run) and
-// an error for each step that failed, with what to do next: an agent in a sandbox that cannot
-// write `.claude/` reads it and tells the person.
-
-import path from "node:path";
+// The engine plans the steps (`install-packages`, then `install-skills` after the packages) as
+// effects (effects.ts) and writes nothing. Each step runs, also after a step that failed. The
+// result has the steps that were done (or would be done, in a dry run) and an error for each step
+// that failed, with what to do next: an agent in a sandbox that cannot write `.claude/` reads it and
+// tells the person.
 
 import type { Capabilities } from "@beff/diy";
-import { type Diagnostic, error } from "aula-engine";
+import {
+  type AssetsCapability,
+  type Diagnostic,
+  getEngineMemoized,
+  type RunStorageCapability,
+} from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
-import {
-  apply,
-  describe,
-  type Effect,
-  type Outcome,
-  readDir,
-  shown,
-  type SpawnCapability,
-  type Step,
-  stat,
-} from "./effects.ts";
+import { apply, type Outcome, shown, type SpawnCapability } from "./effects.ts";
 
 /** The command that installs and updates aula. */
 export const INSTALL_COMMAND = "npx -y @beff/aula-cli@latest install";
 
-/** The package managers, by the name of their lockfile. */
-const LOCKFILES = [
-  ["pnpm-lock.yaml", "pnpm"],
-  ["yarn.lock", "yarn"],
-  ["bun.lock", "bun"],
-  ["bun.lockb", "bun"],
-  ["package-lock.json", "npm"],
-] as const;
-
-type PackageManager = (typeof LOCKFILES)[number][1];
-
-/** The folders that get a link to each skill. */
-const SKILL_FOLDERS = [".claude/skills", ".agents/skills"] as const;
-
-/** The folder of the skills, from the folder of the install. */
-const SKILLS = "node_modules/@beff/aula-method/skills";
-
-/** The tsconfig.json of a new folder. */
-const TSCONFIG = {
-  compilerOptions: {
-    module: "nodenext",
-    target: "es2024",
-    strict: true,
-    noEmit: true,
-    allowImportingTsExtensions: true,
-    types: ["node"],
-  },
-};
-
-/** The package manager of the first lockfile from `folder` upwards: npm when there is none. */
-export function packageManager(capabilities: Capabilities<FsCapability>, folder: string): PackageManager {
-  for (let dir = path.resolve(folder); ;) {
-    const found = LOCKFILES.find(([file]) => capabilities.fs.existsSync(path.join(dir, file)));
-    if (found != null) return found[1];
-    const parent = path.dirname(dir);
-    if (parent === dir) return "npm";
-    dir = parent;
-  }
-}
-
-/** The flag that saves the exact version, for each package manager. */
-const EXACT: Readonly<Record<PackageManager, string>> = {
-  npm: "--save-exact",
-  pnpm: "--save-exact",
-  yarn: "--exact",
-  bun: "--exact",
-};
-
-const CODE = "install-failed";
-
-const failure = (message: string, hint: string): Diagnostic => error(message, { code: CODE, hint });
-
-const applied = (effects: readonly Effect[], hint: string): Step => ({ kind: "apply", effects, code: CODE, hint });
-
-/** The steps that install aula at `version` in `folder`. It writes nothing. It reads just before
- * each step, so in a real run it reads the skills after the packages are there. */
-export async function* plan(
-  capabilities: Capabilities<FsCapability>,
-  folder: string,
-  version: string,
-): AsyncGenerator<Step> {
-  const manager = packageManager(capabilities, folder);
-  const verb = manager === "npm" ? "install" : "add";
-  const again = `fix it and run ${INSTALL_COMMAND} again`;
-  for (const args of [
-    [
-      verb,
-      EXACT[manager],
-      ...["@beff/aula", "@beff/aula-cli", "@beff/aula-method"].map((name) => `${name}@${version}`),
-    ],
-    [verb, "-D", "typescript", "@types/node"],
-  ])
-    yield applied([{ kind: "run", command: manager, args, cwd: folder }], again);
-  const tsconfig = path.join(folder, "tsconfig.json");
-  if (!capabilities.fs.existsSync(tsconfig))
-    yield applied(
-      [{ kind: "write", file: tsconfig, text: `${JSON.stringify(TSCONFIG, null, 2)}\n` }],
-      `ask the person to allow writes to ${folder}`,
-    );
-  const listed = await readDir(capabilities, path.join(folder, SKILLS));
-  if (listed._tag === "Left") {
-    yield {
-      kind: "wait",
-      does: `link each skill of ${SKILLS} into ${SKILL_FOLDERS.join(" and ")}`,
-      failed: failure(
-        `cannot read the skills in ${SKILLS}: ${listed.left.message}`,
-        `@beff/aula-method is not installed: fix the errors above and run ${INSTALL_COMMAND} again`,
-      ),
-    };
-    return;
-  }
-  for (const skill of listed.right.filter((entry) => entry.isDirectory()).map((entry) => entry.name)) {
-    for (const skillFolder of SKILL_FOLDERS) {
-      const name = `${skillFolder}/${skill}`;
-      const at = path.join(folder, skillFolder, skill);
-      const link: Effect = { kind: "link", at, target: path.join(folder, SKILLS, skill) };
-      // A file or a folder of the person is never removed: only a link is replaced.
-      const there = await stat(capabilities, at);
-      if (there._tag === "Right" && !there.right.isSymbolicLink()) {
-        const kind = there.right.isDirectory() ? "a folder" : "a file";
-        yield {
-          kind: "refuse",
-          failed: failure(
-            `cannot ${describe(link, folder)}: ${name} is ${kind}, not a link`,
-            `remove or rename ${name}, then run ${INSTALL_COMMAND} again`,
-          ),
-        };
-        continue;
-      }
-      yield applied(
-        there._tag === "Right" ? [{ kind: "remove", path: at }, link] : [link],
-        `read the skill at ${SKILLS}/${skill}/SKILL.md, or ask the person to allow writes to ${skillFolder} and run ${INSTALL_COMMAND} again`,
-      );
-    }
-  }
-}
+/** What `install` uses: the files, the package manager (`spawn`), the engine and the values of the
+ * run. */
+type InstallCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability | SpawnCapability>;
 
 /** Installs aula at `version` (the version of the running CLI) in `folder`. With `dryRun`, it
  * changes nothing and gives what it would do. */
 export async function install(
-  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  capabilities: InstallCapabilities,
   folder: string,
   version: string,
   dryRun: boolean,
 ): Promise<Outcome> {
+  const engine = await getEngineMemoized(capabilities);
   const lines: string[] = [];
   const failed: Diagnostic[] = [];
-  for await (const step of plan(capabilities, folder, version)) {
-    const outcome = dryRun ? shown(step, folder) : await apply(capabilities, step, folder);
+  for (const step of engine.install.installPackages(folder, version)) {
+    const outcome = dryRun ? shown(step) : await apply(capabilities, step);
+    lines.push(...outcome.lines);
+    failed.push(...outcome.failed);
+  }
+  for (const step of engine.install.installSkills(folder)) {
+    const outcome = dryRun ? shown(step) : await apply(capabilities, step);
     lines.push(...outcome.lines);
     failed.push(...outcome.failed);
   }

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { type CaptionBlock, captionAt, type Either } from "aula-engine";
 import { library, series as seriesOf, seriesListing, sitePathsOf, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
-import type { Wait } from "../src/playback.ts";
+import type { WaitReason } from "../src/playback.ts";
 import type { Clip, Moment, Transcribed } from "../src/player.ts";
 import { focusPlayer, focusSide, type Page } from "../src/view.ts";
 
@@ -55,7 +55,7 @@ const moment = (changes: Partial<Moment>): Moment => ({
 });
 
 /** A moment that shows the indicator for `wait`, at chapter `chapter`. */
-const waiting = (wait: Wait, chapter: number): Moment => moment({ waiting: true, loading: true, wait, chapter });
+const waiting = (wait: WaitReason, chapter: number): Moment => moment({ waiting: true, loading: true, wait, chapter });
 
 /** The four chapters of the video: the title card and chapters 1 to 3, 10 s each. */
 const CHAPTERS = [

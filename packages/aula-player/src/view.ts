@@ -33,7 +33,7 @@ import {
 import { readyEnd, type Span } from "aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
-import type { Wait } from "./playback.ts";
+import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import { type SideFocus, type SideState, type Shell } from "./shell.ts";
@@ -130,7 +130,7 @@ const count = ({ done, total }: { done: number; total: number }, unit: string): 
 /** The text of the loading indicator for `wait`: the step that the player waits for, with its
  * progress when the player knows it. The slides page uses it for its own indicator (#1324):
  * the same words, "Drawing chapter <n>…", when it waits for a chapter to draw. */
-export function waitText(wait: Wait, strings: UiStrings): string {
+export function waitText(wait: WaitReason, strings: UiStrings): string {
   const waits = strings.waits;
   if (wait.kind === "build") return waits.build;
   if (wait.kind === "voice") {

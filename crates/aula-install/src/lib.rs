@@ -1,0 +1,365 @@
+//! The plan of `aula install` (#1758): the lockfile of the package manager, the `tsconfig.json` of
+//! a new folder, and the links of the skills of `@beff/aula-method`. It reads through the engine's
+//! `files` import (`Files`) and writes nothing: the TypeScript side applies each effect.
+//!
+//! It is a separate crate because the plan is logic, not I/O: TypeScript keeps the child process
+//! of a package manager and the file changes (`effects.ts`), and the engine gives the plan as
+//! `install-packages` and `install-skills`.
+
+use aula_diagnostic::Diagnostic;
+
+/// The command that installs and updates aula.
+const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
+
+/// The package managers, by the name of their lockfile.
+const LOCKFILES: [(&str, &str); 5] = [
+    ("pnpm-lock.yaml", "pnpm"),
+    ("yarn.lock", "yarn"),
+    ("bun.lock", "bun"),
+    ("bun.lockb", "bun"),
+    ("package-lock.json", "npm"),
+];
+
+/// The folders that get a link to each skill.
+const SKILL_FOLDERS: [&str; 2] = [".claude/skills", ".agents/skills"];
+
+/// The folder of the skills, from the folder of the install.
+const SKILLS: &str = "node_modules/@beff/aula-method/skills";
+
+/// The `tsconfig.json` of a new folder, as `JSON.stringify(TSCONFIG, null, 2)` and a newline.
+const TSCONFIG: &str = concat!(
+    "{\n",
+    "  \"compilerOptions\": {\n",
+    "    \"module\": \"nodenext\",\n",
+    "    \"target\": \"es2024\",\n",
+    "    \"strict\": true,\n",
+    "    \"noEmit\": true,\n",
+    "    \"allowImportingTsExtensions\": true,\n",
+    "    \"types\": [\n",
+    "      \"node\"\n",
+    "    ]\n",
+    "  }\n",
+    "}\n",
+);
+
+/// The code of an error of an install step.
+const CODE: &str = "install-failed";
+
+/// The kind of a path, as the `files` import's `kind` gives it (lstat: a link is not followed).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PathKind {
+    /// A regular file.
+    File,
+    /// A folder.
+    Folder,
+    /// A symbolic link.
+    Link,
+    /// No such path.
+    Nothing,
+}
+
+/// The reads of the `files` import that the plan uses: the kind of a path and the entries of a
+/// folder.
+pub trait Files {
+    /// The kind of `path` (lstat: a link is not followed).
+    fn kind(&self, path: &str) -> Result<PathKind, String>;
+    /// The names of the entries of `folder`, or none when there is no such folder.
+    fn list(&self, folder: &str) -> Result<Option<Vec<String>>, String>;
+}
+
+/// A command of a package manager, in `cwd`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Run {
+    /// The program to start.
+    pub command: String,
+    /// Its arguments.
+    pub args: Vec<String>,
+    /// Its working folder.
+    pub cwd: String,
+}
+
+/// One change to the files or to a process.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Effect {
+    /// Start `run`.
+    Run(Run),
+    /// Write `text` to `file`, after making its parent folder.
+    Write(String, String),
+    /// Remove `path` and, when it is a folder, what it holds.
+    Remove(String),
+    /// Write a relative link at `at` to `target`, after making the parent folder of `at`.
+    Link(String, String),
+}
+
+/// An effect and the text that describes it from the folder of the install.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShownEffect {
+    /// The effect to apply.
+    pub effect: Effect,
+    /// The text of the effect: `link .claude/skills/x to node_modules/…/x`.
+    pub text: String,
+}
+
+/// Effects to apply in order, and the hint for the error when one of them fails.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Apply {
+    /// The effects, in order.
+    pub effects: Vec<ShownEffect>,
+    /// What to do when an effect fails.
+    pub hint: String,
+}
+
+/// A step that the plan cannot do before the steps above it are applied.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wait {
+    /// What the step does, for the dry run.
+    pub does: String,
+    /// The error of the step.
+    pub failed: Diagnostic,
+}
+
+/// One step of the plan: the effects to apply, a refused link, or a step after the packages.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InstallStep {
+    /// Effects to apply in order.
+    Apply(Apply),
+    /// A file or a folder of the person is at the path of a link.
+    Refuse(Diagnostic),
+    /// A step that needs the packages first.
+    Wait(Wait),
+}
+
+/// The steps that install the three aula packages at `version` in `folder`, and write
+/// `tsconfig.json` when there is none. It writes nothing.
+pub fn install_packages(files: &dyn Files, folder: &str, version: &str) -> Vec<InstallStep> {
+    let manager = package_manager(files, folder);
+    let verb = if manager == "npm" { "install" } else { "add" };
+    let exact = match manager {
+        "npm" | "pnpm" => "--save-exact",
+        _ => "--exact",
+    };
+    let again = format!("fix it and run {INSTALL_COMMAND} again");
+    let mut steps = Vec::new();
+    for args in [
+        vec![
+            verb.to_string(),
+            exact.to_string(),
+            format!("@beff/aula@{version}"),
+            format!("@beff/aula-cli@{version}"),
+            format!("@beff/aula-method@{version}"),
+        ],
+        vec![
+            verb.to_string(),
+            "-D".to_string(),
+            "typescript".to_string(),
+            "@types/node".to_string(),
+        ],
+    ] {
+        let effect =
+            Effect::Run(Run { command: manager.to_string(), args, cwd: folder.to_string() });
+        steps.push(applied(vec![shown(effect, folder)], again.clone()));
+    }
+    let tsconfig = join(&[folder, "tsconfig.json"]);
+    if !exists(files, &tsconfig) {
+        let effect = Effect::Write(tsconfig, TSCONFIG.to_string());
+        steps.push(applied(
+            vec![shown(effect, folder)],
+            format!("ask the person to allow writes to {folder}"),
+        ));
+    }
+    steps
+}
+
+/// The steps that link each skill of `node_modules/@beff/aula-method/skills` in `folder` into
+/// `.claude/skills` and `.agents/skills`. It reads the skills folder and each link path. Run it
+/// after `install_packages`, when the packages are installed.
+pub fn install_skills(files: &dyn Files, folder: &str) -> Vec<InstallStep> {
+    let skills_path = join(&[folder, SKILLS]);
+    let names = match files.list(&skills_path) {
+        Ok(Some(names)) => names,
+        Ok(None) => {
+            let reason = format!("ENOENT: no such file or directory, scandir '{skills_path}'");
+            return vec![wait_step(reason)];
+        }
+        Err(reason) => return vec![wait_step(reason)],
+    };
+    let skills: Vec<String> = names
+        .into_iter()
+        .filter(|name| {
+            matches!(
+                files.kind(&join(&[skills_path.as_str(), name.as_str()])),
+                Ok(PathKind::Folder)
+            )
+        })
+        .collect();
+    let mut steps = Vec::new();
+    for skill in skills {
+        for skill_folder in SKILL_FOLDERS {
+            let name = format!("{skill_folder}/{skill}");
+            let at = join(&[folder, skill_folder, skill.as_str()]);
+            let target = join(&[folder, SKILLS, skill.as_str()]);
+            let link = shown(Effect::Link(at.clone(), target), folder);
+            let hint = format!(
+                "read the skill at {SKILLS}/{skill}/SKILL.md, or ask the person to allow writes to {skill_folder} and run {INSTALL_COMMAND} again"
+            );
+            match files.kind(&at) {
+                Ok(PathKind::Folder) => steps.push(refused(&link.text, &name, "a folder")),
+                Ok(PathKind::File) => steps.push(refused(&link.text, &name, "a file")),
+                Ok(PathKind::Link) => {
+                    steps.push(applied(vec![shown(Effect::Remove(at), folder), link], hint));
+                }
+                Ok(PathKind::Nothing) | Err(_) => steps.push(applied(vec![link], hint)),
+            }
+        }
+    }
+    steps
+}
+
+/// The package manager of the first lockfile from `folder` upwards: npm when there is none.
+fn package_manager(files: &dyn Files, folder: &str) -> &'static str {
+    let mut dir = resolve(folder);
+    loop {
+        for (file, manager) in LOCKFILES {
+            if exists(files, &join(&[dir.as_str(), file])) {
+                return manager;
+            }
+        }
+        let parent = dirname(&dir);
+        if parent == dir {
+            return "npm";
+        }
+        dir = parent;
+    }
+}
+
+/// True when `path` is a file, a folder or a link (`existsSync` of Node, through `kind`).
+fn exists(files: &dyn Files, path: &str) -> bool {
+    matches!(files.kind(path), Ok(PathKind::File | PathKind::Folder | PathKind::Link))
+}
+
+/// The error of a step with its hint.
+fn failure(message: String, hint: String) -> Diagnostic {
+    Diagnostic::error(message).code(CODE).hint(hint)
+}
+
+/// The step that links each skill, after the packages.
+fn wait_step(reason: String) -> InstallStep {
+    InstallStep::Wait(Wait {
+        does: format!("link each skill of {SKILLS} into {}", SKILL_FOLDERS.join(" and ")),
+        failed: failure(
+            format!("cannot read the skills in {SKILLS}: {reason}"),
+            format!(
+                "@beff/aula-method is not installed: fix the errors above and run {INSTALL_COMMAND} again"
+            ),
+        ),
+    })
+}
+
+/// The step that refuses to replace `name`, of kind `kind`, with `text`.
+fn refused(text: &str, name: &str, kind: &str) -> InstallStep {
+    InstallStep::Refuse(failure(
+        format!("cannot {text}: {name} is {kind}, not a link"),
+        format!("remove or rename {name}, then run {INSTALL_COMMAND} again"),
+    ))
+}
+
+/// A step that applies `effects` with `hint`.
+fn applied(effects: Vec<ShownEffect>, hint: String) -> InstallStep {
+    InstallStep::Apply(Apply { effects, hint })
+}
+
+/// `effect` with its text, described from `folder`.
+fn shown(effect: Effect, folder: &str) -> ShownEffect {
+    let text = describe(&effect, folder);
+    ShownEffect { effect, text }
+}
+
+/// The text of `effect`, with its paths from `folder`:
+/// `link .claude/skills/x to node_modules/…/x`.
+fn describe(effect: &Effect, folder: &str) -> String {
+    match effect {
+        Effect::Run(run) => {
+            let where_ = if resolve(&run.cwd) == resolve(folder) {
+                String::new()
+            } else {
+                format!(" in {}", relative(folder, &run.cwd))
+            };
+            let command = std::iter::once(run.command.as_str())
+                .chain(run.args.iter().map(String::as_str))
+                .collect::<Vec<_>>()
+                .join(" ");
+            format!("run {command}{where_}")
+        }
+        Effect::Write(file, _) => format!("write {}", relative(folder, file)),
+        Effect::Remove(path) => format!("remove {}", relative(folder, path)),
+        Effect::Link(at, target) => {
+            format!("link {} to {}", relative(folder, at), relative(folder, target))
+        }
+    }
+}
+
+/// The path `parts` joined and normalized (`path.join` of Node, for absolute paths).
+fn join(parts: &[&str]) -> String {
+    resolve(&parts.join("/"))
+}
+
+/// `path` normalized (`path.resolve` of Node, for an absolute path; a relative path stays
+/// relative).
+fn resolve(path: &str) -> String {
+    let absolute = path.starts_with('/');
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => match parts.last() {
+                Some(last) if *last != ".." => {
+                    parts.pop();
+                }
+                _ if !absolute => parts.push(".."),
+                _ => {}
+            },
+            other => parts.push(other),
+        }
+    }
+    if absolute {
+        format!("/{}", parts.join("/"))
+    } else if parts.is_empty() {
+        ".".to_string()
+    } else {
+        parts.join("/")
+    }
+}
+
+/// The parent folder of normalized `path` (`path.dirname` of Node).
+fn dirname(path: &str) -> String {
+    let trimmed = path.trim_end_matches('/');
+    if trimmed.is_empty() {
+        return if path.starts_with('/') { "/".to_string() } else { ".".to_string() };
+    }
+    match trimmed.rfind('/') {
+        None => ".".to_string(),
+        Some(0) => "/".to_string(),
+        Some(at) => trimmed[..at].to_string(),
+    }
+}
+
+/// `to` from `from` (`path.relative` of Node, with `/`).
+fn relative(from: &str, to: &str) -> String {
+    let from = resolve(from);
+    let to = resolve(to);
+    let from_parts: Vec<&str> = from.split('/').filter(|part| !part.is_empty()).collect();
+    let to_parts: Vec<&str> = to.split('/').filter(|part| !part.is_empty()).collect();
+    let mut common = 0;
+    while common < from_parts.len()
+        && common < to_parts.len()
+        && from_parts[common] == to_parts[common]
+    {
+        common += 1;
+    }
+    let mut parts: Vec<&str> = Vec::new();
+    for _ in common..from_parts.len() {
+        parts.push("..");
+    }
+    parts.extend_from_slice(&to_parts[common..]);
+    parts.join("/")
+}

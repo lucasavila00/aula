@@ -6,9 +6,9 @@ import * as nodeFs from "node:fs/promises";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { error } from "aula-engine";
+import { error, type InstallStep, type ShownEffect } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
-import { apply, describe, shown, type SpawnCapability, type Step } from "../src/effects.ts";
+import { apply, shown, type SpawnCapability } from "../src/effects.ts";
 import { fakeSpawn } from "./fake-spawn.ts";
 
 const FOLDER = "/work";
@@ -43,28 +43,34 @@ function recording(refused: string, exitCode: number) {
   return { calls, capabilities };
 }
 
-const step = (effects: Extract<Step, { kind: "apply" }>["effects"]): Step => ({
-  kind: "apply",
-  effects,
-  code: "test-failed",
-  hint: "the hint",
+const step = (effects: ShownEffect[]): InstallStep => ({
+  tag: "apply",
+  val: { effects, hint: "the hint" },
 });
 
-const STEPS: Step[] = [
-  step([{ kind: "run", command: "npm", args: ["install"], cwd: FOLDER }]),
-  step([{ kind: "write", file: "/work/a/b.json", text: "{}" }]),
+const STEPS: InstallStep[] = [
+  step([{ effect: { tag: "run", val: { command: "npm", args: ["install"], cwd: FOLDER } }, text: "run npm install" }]),
+  step([{ effect: { tag: "write", val: ["/work/a/b.json", "{}"] }, text: "write a/b.json" }]),
   step([
-    { kind: "remove", path: "/work/.claude/skills/x" },
-    { kind: "link", at: "/work/.claude/skills/x", target: "/work/node_modules/m/skills/x" },
-    { kind: "write", file: "/work/after.txt", text: "never" },
+    { effect: { tag: "remove", val: "/work/.claude/skills/x" }, text: "remove .claude/skills/x" },
+    {
+      effect: { tag: "link", val: ["/work/.claude/skills/x", "/work/node_modules/m/skills/x"] },
+      text: "link .claude/skills/x to node_modules/m/skills/x",
+    },
+    { effect: { tag: "write", val: ["/work/after.txt", "never"] }, text: "write after.txt" },
   ]),
-  step([{ kind: "link", at: "/work/.agents/skills/x", target: "/work/node_modules/m/skills/x" }]),
+  step([
+    {
+      effect: { tag: "link", val: ["/work/.agents/skills/x", "/work/node_modules/m/skills/x"] },
+      text: "link .agents/skills/x to node_modules/m/skills/x",
+    },
+  ]),
 ];
 
 test("apply does the effects in order; a failed effect skips the rest of its step only", async () => {
   const { calls, capabilities } = recording("/work/.claude", 0);
   const outcomes = [];
-  for (const one of STEPS) outcomes.push(await apply(capabilities, one, FOLDER));
+  for (const one of STEPS) outcomes.push(await apply(capabilities, one));
   expect(calls).toEqual([
     "run npm install in /work",
     "mkdir /work/a",
@@ -84,7 +90,7 @@ test("apply does the effects in order; a failed effect skips the rest of its ste
     outcomes.flatMap((outcome) => outcome.failed).map(({ code, message, hint }) => ({ code, message, hint })),
   ).toEqual([
     {
-      code: "test-failed",
+      code: "install-failed",
       message:
         "cannot link .claude/skills/x to node_modules/m/skills/x: EACCES: permission denied, symlink '/work/.claude/skills/x'",
       hint: "the hint",
@@ -94,13 +100,13 @@ test("apply does the effects in order; a failed effect skips the rest of its ste
 
 test("a run that exits with 2 fails with its exit code", async () => {
   const { capabilities } = recording("/none", 2);
-  const outcome = await apply(capabilities, STEPS[0] ?? step([]), FOLDER);
+  const outcome = await apply(capabilities, STEPS[0] ?? step([]));
   expect(outcome.lines).toEqual([]);
   expect(outcome.failed.map(({ message }) => message)).toEqual(["cannot run npm install: it stopped with exit code 2"]);
 });
 
 test("shown gives the same steps as text and changes nothing", () => {
-  expect(STEPS.flatMap((one) => shown(one, FOLDER).lines)).toEqual([
+  expect(STEPS.flatMap((one) => shown(one).lines)).toEqual([
     "would run npm install",
     "would write a/b.json",
     "would remove .claude/skills/x",
@@ -109,10 +115,9 @@ test("shown gives the same steps as text and changes nothing", () => {
     "would link .agents/skills/x to node_modules/m/skills/x",
   ]);
   const failed = error("no", { code: "test-failed" });
-  expect(shown({ kind: "refuse", failed }, FOLDER)).toEqual({ lines: [], failed: [failed] });
-  expect(shown({ kind: "wait", does: "link the skills", failed }, FOLDER)).toEqual({
+  expect(shown({ tag: "refuse", val: failed })).toEqual({ lines: [], failed: [failed] });
+  expect(shown({ tag: "wait", val: { does: "link the skills", failed } })).toEqual({
     lines: ["would link the skills, after the steps above"],
     failed: [],
   });
-  expect(describe({ kind: "run", command: "npm", args: ["ci"], cwd: "/work/sub" }, FOLDER)).toBe("run npm ci in sub");
 });

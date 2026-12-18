@@ -1,18 +1,21 @@
-// Effects: the changes of a command to the files and the processes, as plain data. A planner gives
-// a series of steps. `apply` (the executor) is the only code that writes or runs a process, and
-// `shown` (the printer) gives the same steps as text: a dry run uses `shown` in place of `apply`.
-// The two give the same diagnostics, so a dry run has the same message and exit code.
+// Effects: the changes of a command to the files and the processes, as plain data. The engine
+// plans the steps of `aula install` (`install-packages` and `install-skills`); `apply` (the
+// executor) is the only code that writes or runs a process, and `shown` (the printer) gives the
+// same steps as text: a dry run uses `shown` in place of `apply`. The two give the same
+// diagnostics, so a dry run has the same message and exit code.
 
 import type { spawn } from "node:child_process";
-import type { Dirent, Stats } from "node:fs";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { aulaError, type Diagnostic, type Either, error } from "aula-engine";
+import { aulaError, type Diagnostic, type Effect, type Either, error, type InstallStep } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 /** Child processes: `node:child_process` `spawn`. */
 export type SpawnCapability = Capability<"spawn", typeof spawn>;
+
+/** The code of an error of an effect of `aula install`. */
+const CODE = "install-failed";
 
 /** Runs `command` with `args` in the folder `cwd`, with its output on the output of this process:
  * its exit code (1 after a signal). It rejects when the command cannot start. */
@@ -32,49 +35,18 @@ export function runShown(
   });
 }
 
-/** One change. The paths are absolute. */
-export type Effect =
-  | { kind: "run"; command: string; args: readonly string[]; cwd: string }
-  /** Makes the parent folder. */
-  | { kind: "write"; file: string; text: string }
-  | { kind: "remove"; path: string }
-  /** Makes the parent folder, and writes a relative link. */
-  | { kind: "link"; at: string; target: string };
-
-export type Step =
-  /** Effects to apply in order. `code` and `hint` are for the error when one of them fails. */
-  | { kind: "apply"; effects: readonly Effect[]; code: string; hint: string }
-  /** The planner saw that the step cannot be done (a folder at a link path). */
-  | { kind: "refuse"; failed: Diagnostic }
-  /** The planner cannot plan the step before the steps above are applied. */
-  | { kind: "wait"; does: string; failed: Diagnostic };
-
 /** The lines to print, and an error for each step that failed. */
 export interface Outcome {
   readonly lines: readonly string[];
   readonly failed: readonly Diagnostic[];
 }
 
-/** `file` from `folder`, with `/`. */
-const relative = (folder: string, file: string): string => path.relative(folder, file).split(path.sep).join("/");
-
-/** The text of `effect`, with its paths from `folder`: `link .claude/skills/x to node_modules/…/x`. */
-export function describe(effect: Effect, folder: string): string {
-  if (effect.kind === "run") {
-    const where = path.resolve(effect.cwd) === path.resolve(folder) ? "" : ` in ${relative(folder, effect.cwd)}`;
-    return `run ${[effect.command, ...effect.args].join(" ")}${where}`;
-  }
-  if (effect.kind === "write") return `write ${relative(folder, effect.file)}`;
-  if (effect.kind === "remove") return `remove ${relative(folder, effect.path)}`;
-  return `link ${relative(folder, effect.at)} to ${relative(folder, effect.target)}`;
-}
-
 /** The printer: what `apply` would do with `step`, and the error of a step that cannot be done. */
-export function shown(step: Step, folder: string): Outcome {
-  if (step.kind === "apply")
-    return { lines: step.effects.map((effect) => `would ${describe(effect, folder)}`), failed: [] };
-  if (step.kind === "refuse") return { lines: [], failed: [step.failed] };
-  return { lines: [`would ${step.does}, after the steps above`], failed: [] };
+export function shown(step: InstallStep): Outcome {
+  if (step.tag === "apply")
+    return { lines: step.val.effects.map((effect) => `would ${effect.text}`), failed: [] };
+  if (step.tag === "refuse") return { lines: [], failed: [step.val] };
+  return { lines: [`would ${step.val.does}, after the steps above`], failed: [] };
 }
 
 /** `cause` as an Error. */
@@ -86,23 +58,28 @@ async function perform(
   effect: Effect,
 ): Promise<Either<Error, void>> {
   try {
-    switch (effect.kind) {
+    switch (effect.tag) {
       case "run": {
-        const code = await runShown(capabilities, effect.command, effect.args, effect.cwd);
+        const { command, args, cwd } = effect.val;
+        const code = await runShown(capabilities, command, args, cwd);
         if (code !== 0) throw new Error(`it stopped with exit code ${code}`);
         break;
       }
-      case "write":
-        await capabilities.fs.mkdir(path.dirname(effect.file), { recursive: true });
-        await capabilities.fs.writeFile(effect.file, effect.text);
+      case "write": {
+        const [file, text] = effect.val;
+        await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
+        await capabilities.fs.writeFile(file, text);
         break;
+      }
       case "remove":
-        await capabilities.fs.rm(effect.path, { recursive: true });
+        await capabilities.fs.rm(effect.val, { recursive: true });
         break;
-      case "link":
-        await capabilities.fs.mkdir(path.dirname(effect.at), { recursive: true });
-        await capabilities.fs.symlink(path.relative(path.dirname(effect.at), effect.target), effect.at);
+      case "link": {
+        const [at, target] = effect.val;
+        await capabilities.fs.mkdir(path.dirname(at), { recursive: true });
+        await capabilities.fs.symlink(path.relative(path.dirname(at), target), at);
         break;
+      }
     }
     return { _tag: "Right", right: undefined };
   } catch (cause: unknown) {
@@ -123,44 +100,23 @@ export async function read(
   }
 }
 
-/** Lists `folder`: a Left when it cannot be read. */
-export async function readDir(
-  capabilities: Capabilities<FsCapability>,
-  folder: string,
-): Promise<Either<Error, Dirent[]>> {
-  try {
-    return { _tag: "Right", right: await capabilities.fs.readdir(folder, { withFileTypes: true }) };
-  } catch (cause: unknown) {
-    return { _tag: "Left", left: asError(cause) };
-  }
-}
-
-/** The stat of `at`, without following a link (`lstat`): a Left when it cannot be read. */
-export async function stat(capabilities: Capabilities<FsCapability>, at: string): Promise<Either<Error, Stats>> {
-  try {
-    return { _tag: "Right", right: await capabilities.fs.lstat(at) };
-  } catch (cause: unknown) {
-    return { _tag: "Left", left: asError(cause) };
-  }
-}
-
 /** The executor: applies the effects of `step` in order. After an effect fails, the other effects
  * of the step do not run. A step that was refused or waits is its error: in a real run the steps
  * above were applied. */
 export async function apply(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
-  step: Step,
-  folder: string,
+  step: InstallStep,
 ): Promise<Outcome> {
-  if (step.kind !== "apply") return { lines: [], failed: [step.failed] };
+  if (step.tag === "refuse") return { lines: [], failed: [step.val] };
+  if (step.tag === "wait") return { lines: [], failed: [step.val.failed] };
   const lines: string[] = [];
-  for (const effect of step.effects) {
-    const done = await perform(capabilities, effect);
+  for (const effect of step.val.effects) {
+    const done = await perform(capabilities, effect.effect);
     if (done._tag === "Left") {
-      const message = `cannot ${describe(effect, folder)}: ${done.left.message}`;
-      return { lines, failed: [error(message, { code: step.code, hint: step.hint })] };
+      const message = `cannot ${effect.text}: ${done.left.message}`;
+      return { lines, failed: [error(message, { code: CODE, hint: step.val.hint })] };
     }
-    lines.push(`done: ${describe(effect, folder)}`);
+    lines.push(`done: ${effect.text}`);
   }
   return { lines, failed: [] };
 }

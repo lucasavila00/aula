@@ -145,7 +145,7 @@ import {
   type Progress,
   shown,
   type State,
-  type Wait,
+  type WaitReason,
   wants,
 } from "./playback.ts";
 import { WATCH, type Watch, slowIn, watch } from "./slow-voice.ts";
@@ -260,7 +260,7 @@ export interface Moment {
   /** True when the page shows the loading indicator: a wait longer than `DELAY` (playback.ts). */
   loading: boolean;
   /** What the player waits for while `waiting`, else null: the indicator names it. */
-  wait: Wait | null | undefined;
+  wait: WaitReason | null | undefined;
   /** The voice that is too slow on this device (slow-voice.ts) while the indicator shows a wait
    * for its speech, else null: the button "Use aula-voice" shows under the indicator. */
   slow: string | null | undefined;
@@ -281,7 +281,7 @@ export interface Moment {
 /** The part that the build makes now (`makingAt` from the position), and the first step that it
  * waits for there: the same words as the loading indicator. */
 interface Making extends Span {
-  wait: Wait;
+  wait: WaitReason;
 }
 
 /** A drawn chapter that the player holds. */
@@ -409,7 +409,7 @@ function needed(current: Video, from: number): Progress {
  * first (no timeline), then the load of the voice (`voice`) and the stems of the music, which the
  * drawings and the sounds need, then the end of the ready part: a chapter with no drawing, or a
  * cue with no sound. */
-function waitAt(current: Video, from: number, voice: VoiceLoad | null | undefined): Wait {
+function waitAt(current: Video, from: number, voice: VoiceLoad | null | undefined): WaitReason {
   if (current.chapters.length === 0) return { kind: "build" };
   if (voice)
     return voice.step === "start"

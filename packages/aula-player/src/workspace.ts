@@ -84,7 +84,7 @@ export type WorkspaceEvent =
   | { type: "stale" };
 
 /** What app.ts does after an event. */
-export type Effect =
+export type WorkspaceEffect =
   /** The build makes its chapters again, from the chapter that plays. */
   | { kind: "refresh" }
   /** The page shows the list that came. */
@@ -108,7 +108,7 @@ export type Effect =
 /** The new state and the effects of an event. */
 interface Step {
   state: Workspace;
-  effects: readonly Effect[];
+  effects: readonly WorkspaceEffect[];
 }
 
 /** What the page shows: a view of a video, or a page of the list (the landing page or the page
@@ -160,17 +160,17 @@ const choice = (listing: Listing, url: string | null | undefined): Chosen => {
 };
 
 /** The effect that sets the title of `state`, when it is known. */
-const retitle = (state: Workspace, labelOf: ViewLabel): Effect[] => {
+const retitle = (state: Workspace, labelOf: ViewLabel): WorkspaceEffect[] => {
   const text = title(state, labelOf);
   return text == null ? [] : [{ kind: "title", text }];
 };
 
 /** The effect that makes the player watch the chosen video of `state`, when one is chosen. */
-const watch = (chosen: Chosen): Effect[] =>
+const watch = (chosen: Chosen): WorkspaceEffect[] =>
   chosen.kind === "chosen" ? [{ kind: "choose", name: chosen.name, play: chosen.play }] : [];
 
 /** The effect that shows what the URL of `after` shows, when it is not what `before` showed. */
-const reshow = (before: Open, after: Open): Effect[] => {
+const reshow = (before: Open, after: Open): WorkspaceEffect[] => {
   const view = pageView(after);
   return view === pageView(before) ? [] : [{ kind: "view", view }];
 };
@@ -207,7 +207,7 @@ export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel
       const { name } = event;
       const again = state.chosen.kind === "chosen" && state.chosen.name === name;
       const after: Open = { ...state, chosen: { kind: "chosen", name, play: true }, url: name, view: "video" };
-      const play: Effect[] = again ? [{ kind: "play" }] : watch(after.chosen);
+      const play: WorkspaceEffect[] = again ? [{ kind: "play" }] : watch(after.chosen);
       return { state: after, effects: [...reshow(state, after), ...retitle(after, labelOf), ...play] };
     }
     default: {

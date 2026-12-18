@@ -117,10 +117,10 @@ const harness = {
   async phonon(url: string, files: Record<string, string>, voice: Cue["voice"], words: string[]) {
     const { pool: workers, started, compiles } = pool(url, 1, files);
     await using made = workers;
-    type Run = TaskRef<Cue, { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }>;
+    type CueRun = TaskRef<Cue, { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }>;
     const cue: Cue = { words, voice, language: "en", text: { plain: words, sentences: [0], sentencePause: 1 } };
-    const one: Run = { module: "cue", name: "speak" };
-    const threads: Run = { module: "cue-threads", name: "speak" };
+    const one: CueRun = { module: "cue", name: "speak" };
+    const threads: CueRun = { module: "cue-threads", name: "speak" };
     const [single, second] = await Promise.all(
       ["phonon-1", "phonon-2"].map(async (affinity) => hash(await made.run(one, cue, { affinity }))),
     );
