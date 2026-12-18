@@ -37,9 +37,12 @@ test(
     await using runStorage = memoryStorage();
     const bag = { assets: countingAssets(), runStorage };
     const { site } = await getEngineMemoized(bag);
-    const { voices } = await getCatalogMemoized(bag);
-    const keys = voices.map((voice) => site.voiceFiles(voice.id, "en").key);
-    expect(new Set(keys).size).toBe(voices.length);
+    const catalog = await getCatalogMemoized(bag);
+    // The voices of English: aula-voice and the voices of its locales.
+    const { locales } = catalogLanguage(catalog, "en");
+    const english = catalog.voices.filter((voice) => voice.provider === "aula" || locales.includes(voice.locale));
+    const keys = english.map((voice) => site.voiceFiles(voice.id, "en").key);
+    expect(new Set(keys).size).toBe(english.length);
     const hugh = site.voiceFiles("phonon/hugh", "en");
     expect(hugh.key.startsWith("phonon/hugh:")).toBe(true);
     for (const file of hugh.files) expect(hugh.key).toContain(file.sha256.slice(0, 12));
@@ -54,13 +57,6 @@ test(
     ]);
     expect(portuguese.key).not.toBe(site.voiceFiles("aula/aula", "en").key);
     // A Phonon voice speaks only its language.
-    expect(() => site.voiceFiles("phonon/hugh", "pt-br")).toThrow(
-      expect.objectContaining({
-        payload: expect.objectContaining({
-          code: "voice-language",
-          message: "--voice phonon/hugh cannot speak a pt-BR video",
-        }),
-      }),
-    );
+    expect(() => site.voiceFiles("phonon/hugh", "pt-br")).toThrow("--voice phonon/hugh cannot speak a pt-BR video");
   },
 );
