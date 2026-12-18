@@ -108,8 +108,8 @@ const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 test("the bundle (the path of its entry file) and the media come from the site bundle and media/", async () => {
   const { files, asked } = site(RIGHT);
   expect(await files.bundle()).toEqual({ _tag: "Right", right: BUNDLE });
-  expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("mp4-bytes"));
-  expect(await files.bytes("02-s/03-b/my photo.png")).toEqual(bytes("png-bytes"));
+  expect(await files.bytes("01-a/clips/demo.mp4")).toEqual({ _tag: "Right", right: bytes("mp4-bytes") });
+  expect(await files.bytes("02-s/03-b/my photo.png")).toEqual({ _tag: "Right", right: bytes("png-bytes") });
   // The code is not downloaded here: the build worker imports its files.
   expect(asked).toEqual([BUNDLE_URL, "media/01-a/clips/demo.mp4", "media/02-s/03-b/my%20photo.png"]);
 });
@@ -130,7 +130,7 @@ test("repeated and concurrent reads download each file one time", async () => {
 
 test("a path that is not in the media list is null, with no request", async () => {
   const { files, asked } = site(RIGHT);
-  expect(await files.bytes("01-a/missing.mp4")).toBeNull();
+  expect(await files.bytes("01-a/missing.mp4")).toEqual({ _tag: "Right", right: null });
   expect(asked).toEqual([BUNDLE_URL]);
 });
 
@@ -145,7 +145,7 @@ test("diagnostics: the bundle and the listing are the Left, with no media and no
   const { files } = site(left);
   expect(await files.bundle()).toEqual(left);
   expect(await files.listing()).toEqual(left);
-  expect(await files.bytes("01-a/clips/demo.mp4")).toBeNull();
+  expect(await files.bytes("01-a/clips/demo.mp4")).toEqual({ _tag: "Right", right: null });
   await expect(files.paths()).rejects.toThrow("the site bundle has diagnostics: it has no paths");
   await expect(files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).rejects.toThrow(
     "the site has no hosted file voice.bin (aaa)",
@@ -172,11 +172,11 @@ test("after a change event, the files download again", async () => {
   files.watch(() => {
     changes += 1;
   });
-  expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("mp4-bytes"));
+  expect(await files.bytes("01-a/clips/demo.mp4")).toEqual({ _tag: "Right", right: bytes("mp4-bytes") });
   served["media/01-a/clips/demo.mp4"] = "new-bytes";
   await change();
   expect(changes).toBe(1);
-  expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("new-bytes"));
+  expect(await files.bytes("01-a/clips/demo.mp4")).toEqual({ _tag: "Right", right: bytes("new-bytes") });
   expect(asked).toEqual([BUNDLE_URL, "media/01-a/clips/demo.mp4", BUNDLE_URL, "media/01-a/clips/demo.mp4"]);
 });
 
@@ -202,7 +202,9 @@ test("an old bundle with videos and no series is stale, for the bundle, the list
   const { files } = site(old);
   await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
   await expect(files.bundle()).rejects.toBeInstanceOf(StaleBundleError);
-  await expect(files.bytes("01-a/clips/demo.mp4")).rejects.toBeInstanceOf(StaleBundleError);
+  const read = await files.bytes("01-a/clips/demo.mp4");
+  expect(read._tag).toBe("Left");
+  expect(read._tag === "Left" ? read.left : undefined).toBeInstanceOf(StaleBundleError);
 });
 
 test("a bundle that is not JSON, or not the shape of a site bundle, is stale", async () => {

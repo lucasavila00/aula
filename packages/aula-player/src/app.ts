@@ -138,7 +138,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   page.onSettled = () => {
     splash.end();
   };
-  page.reads(async (path) => await current()?.bytes(path));
+  page.reads(async (path) => {
+    const files = current();
+    return files == null ? { _tag: "Right", right: null } : await files.bytes(path);
+  });
   const player = createPlayer(capabilities, page, strings);
   /** The player and the build play at `speed` (#1151): the player waits at its place until the
    * build's sound is at it. */
