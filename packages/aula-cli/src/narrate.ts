@@ -7,20 +7,21 @@
 import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 import { type NarratedChapter, type Narrator, narrateScript } from "aula-voice";
-import type { RunStorageCapability, ScriptCue } from "aula-engine";
+import { type AssetsCapability, getEngineMemoized, type RunStorageCapability, type ScriptCue } from "aula-engine";
 
 /** Narrates the script `chapters` with `narrator`: the audio and the narration of each chapter. */
-export function narrate(
-  capabilities: Capabilities<LogCapability | RunStorageCapability>,
+export async function narrate(
+  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
   narrator: Narrator,
   chapters: readonly (readonly ScriptCue[])[],
 ): Promise<NarratedChapter[]> {
-  return narrateScript(
+  const engine = await getEngineMemoized(capabilities);
+  return await narrateScript(
     capabilities,
     (words, text) => narrator.speak(words, text),
     chapters,
     (spoken, count, cue) => {
-      capabilities.log.out(`[${String(spoken)}/${String(count)}] Narrating: ${cue.text.slice(0, 70)}`);
+      capabilities.log.out(engine.engine.exportLine({ tag: "narrating", val: { spoken, count, text: cue.text } }));
     },
   );
 }

@@ -1598,9 +1598,10 @@ interface engine {
   /// it draws the thumbnail.
   record preview-run { jobs: list<preview-job>, chapters: option<list<u32>>, thumbnail: bool }
   /// The targets `given` (`<chapter>`, `<chapter>:<line>`, and `thumbnail`) of `aula preview`:
-  /// the chapters that they need (none: every chapter), whether it draws the thumbnail, and the
-  /// number of jobs, before the text of each chapter is read.
-  record preview-target-plan { jobs: u32, chapters: option<list<u32>>, thumbnail: bool }
+  /// the chapters that they need (none: every chapter), whether it draws the thumbnail, whether
+  /// there are no chapter jobs (the thumbnail alone), and the number of jobs, before the text of
+  /// each chapter is read.
+  record preview-target-plan { jobs: u32, chapters: option<list<u32>>, thumbnail: bool, thumbnail-only: bool }
   /// The targets of `aula preview` for a video whose chapters are named `names` (the title card
   /// first). A chapter that is not a number of the video is an error.
   preview-targets: func(names: list<string>, given: list<string>) -> result<preview-target-plan, diagnostic>;
@@ -1628,17 +1629,19 @@ interface engine {
   record preview-timing { chapter: u32, findings: list<diagnostic> }
   /// One checked chapter of a preview: its index and its checked chapter.
   record preview-chapter { index: u32, chapter: checked-chapter }
-  /// What a preview checked before its end: its name, whether a chapter stopped it, the findings
-  /// of the video and of the title card, and its checked chapters.
+  /// What a preview checked before its end: its name, the findings of the video, and its checked
+  /// chapters in any order (the title card is index 0).
   record preview-check {
     name: string,
-    stopped: bool,
     video: list<diagnostic>,
-    title-card: chapter-findings,
     chapters: list<preview-chapter>,
   }
+  /// The path of the thumbnail picture of `aula preview` in the output folder `out`:
+  /// `<out>/thumbnail.png`.
+  preview-thumbnail-file: func(out: string) -> string;
   /// The lines at the end of a preview, and whether it found no error: the errors and the count
-  /// line when a chapter stopped it, or the paths of the pictures and the count line.
+  /// line when a finding is an error (a chapter stopped it), or the paths of the pictures and
+  /// the count line. The chapters are put in their index order, with the title card separate.
   preview-end: func(checked: preview-check, timing: list<preview-timing>, written: list<string>) -> check-end;
   /// The picture and rate of `aula export`: its width and height in pixels, and its frames a
   /// second.
@@ -1674,8 +1677,9 @@ interface engine {
   /// the draw commands over them.
   record export-caption { %from: u32, to: u32, over: overlay }
   /// One chapter video of `aula export` from the scene that the host drew: its MP4 file, the
-  /// scene frame of each video frame, and the caption overlays to draw over it.
-  record export-chapter { video: string, frames: list<u32>, captions: list<export-caption> }
+  /// scene frame of each video frame, the caption overlays to draw over it, and the arguments of
+  /// ffmpeg that encode the frames (raw RGBA frames on its stdin) to that MP4 file.
+  record export-chapter { video: string, frames: list<u32>, captions: list<export-caption>, ffmpeg: list<string> }
   /// The steps of `aula export` after the chapters are drawn: render each chapter video, write
   /// the narration to `audio`, write `concat` (the list of the chapter videos) and `captions`
   /// (the SRT text) with their text, run ffmpeg with `ffmpeg`, check the sync (`export-sync`),
@@ -1688,6 +1692,10 @@ interface engine {
     ffmpeg: list<string>,
     srt: option<string>,
   }
+  /// The scene files of the chapters `chapters` in the work folder `work`, in that order: each
+  /// is `<work>/<chapter>.scene`, where the host writes the scene of a chapter before it draws
+  /// its video.
+  export-scenes: func(work: string, chapters: list<string>) -> list<string>;
   /// The absolute path of the MP4 file `out` written in the working folder `cwd`: an error
   /// (`wrong-argument`) when it does not end with `.mp4`.
   export-path: func(cwd: string, out: string) -> result<string, diagnostic>;
@@ -1696,15 +1704,23 @@ interface engine {
   /// The line of the sync check of `aula export`: the video `out` is `video` seconds long and the
   /// narration `narration` seconds; more than one frame at `fps` apart is an error.
   export-sync: func(out: string, video: f64, narration: f64, fps: u32) -> result<string, diagnostic>;
+  /// The result of the check of the video `name` before `aula export`: when `ok` is false the
+  /// export stops (ADR 10) and the stopped line is in `lines`; else it goes on with no line.
+  export-check: func(name: string, ok: bool) -> check-end;
+  /// Whether `aula export` stops after drawing its chapters: true when any chapter failed.
+  export-drawn-stop: func(drawn: list<export-drawn>) -> bool;
   /// A chapter of `aula export` that was drawn (`ok`) or failed: the `done`th of `total`.
   record export-drawn { done: u32, total: u32, name: string, ok: bool }
   /// The music bed of `aula export`: its name (the track and the take of each instrument) and
   /// its seed.
   record export-music { bed: string, seed: string }
+  /// One cue of `aula export` being narrated: cue `spoken` (from 1) of `count`, with its text.
+  record export-narrating { spoken: u32, count: u32, text: string }
   /// A step of `aula export` that it prints.
   variant export-event {
     /// The check of video `name` found errors: the export stops.
     stopped(string),
+    narrating(export-narrating),
     drawn(export-drawn),
     /// The narration is this many seconds long.
     narrated(f64),
@@ -1910,8 +1926,13 @@ interface engine {
   resource check-run {
     /// A check of `videos` (the result of `run-videos`): their ids, in order, and the skip line of
     /// each draft. With `json`, each result is one JSON object; with `warnings-are-errors`, each
-    /// warning of the series checks becomes an error.
-    constructor(videos: list<run-video>, json: bool, warnings-are-errors: bool);
+    /// warning of the series checks becomes an error. With `site`, these are the checks of `aula
+    /// site`: they draw no thumbnail.
+    constructor(videos: list<run-video>, json: bool, warnings-are-errors: bool, site: bool);
+    /// True when the run draws the thumbnail of each video: false for `aula site`.
+    thumbnails: func() -> bool;
+    /// True when the run found no error so far.
+    ok: func() -> bool;
     /// The progress line of video `index`. None when the run has one video.
     started: func(index: u32) -> check-lines;
     /// `findings` are `check-findings` of `v`, each with its source line.
@@ -1957,6 +1978,9 @@ interface engine {
   check-text: func(v: checked-video) -> string;
   /// `aula check --json`: the counts, the findings and the notes.
   check-json: func(v: checked-video) -> string;
+  /// `aula check --json` for an error that stops the command: one JSON object with the finding
+  /// `findings` of the video `name`, as a check with no chapters prints it.
+  check-error-json: func(name: string, findings: list<diagnostic>) -> string;
   /// `aula timeline`: the storyboard, each chapter with its items and the findings and notes
   /// under them, the pace, the notes and the count line.
   timeline-text: func(v: checked-video) -> string;
