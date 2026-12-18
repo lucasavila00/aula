@@ -19,6 +19,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
+import { BY_NAME, edges, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const WIT = path.join(ROOT, "crates/aula-engine/wit/engine.wit");
 
@@ -55,111 +57,6 @@ const MAY_IMPORT: Readonly<Record<Layer, readonly Layer[]>> = {
   userspace: ["core", "userspace"],
   tooling: ["shell", "core", "userspace", "tooling"],
 };
-
-/** The workspace package folders (pnpm-workspace.yaml: packages/*, examples/*, projects/*, fixtures). */
-function workspaceFolders(): string[] {
-  return execFileSync(
-    "git",
-    [
-      "ls-files",
-      "--",
-      "packages/*/package.json",
-      "examples/*/package.json",
-      "projects/*/package.json",
-      "fixtures/package.json",
-    ],
-    {
-      cwd: ROOT,
-      encoding: "utf8",
-    },
-  )
-    .split("\n")
-    .filter((f) => f !== "")
-    .map((f) => path.dirname(f));
-}
-
-const FOLDERS = workspaceFolders();
-
-/** The folder of each workspace package, by its name in package.json. */
-const BY_NAME = new Map<string, string>(
-  FOLDERS.map((folder) => {
-    const manifest: unknown = JSON.parse(readFileSync(path.join(ROOT, folder, "package.json"), "utf8"));
-    const name: unknown = typeof manifest === "object" && manifest != null ? Reflect.get(manifest, "name") : undefined;
-    return [String(name), folder];
-  }),
-);
-
-/** The workspace dependencies of a package's package.json, as folders. */
-function manifestDependencies(folder: string): string[] {
-  const manifest: unknown = JSON.parse(readFileSync(path.join(ROOT, folder, "package.json"), "utf8"));
-  const names = ["dependencies", "devDependencies", "peerDependencies"].flatMap((key) => {
-    const table: unknown = typeof manifest === "object" && manifest != null ? Reflect.get(manifest, key) : undefined;
-    return typeof table === "object" && table != null ? Object.keys(table) : [];
-  });
-  return names.flatMap((name) => BY_NAME.get(name) ?? []);
-}
-
-/** Only the source files in Git: no node_modules, build output or Python environments. */
-function sources(folder: string): string[] {
-  return execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", "*.mts", "*.js", "*.mjs"], {
-    cwd: path.join(ROOT, folder),
-    encoding: "utf8",
-  })
-    .split("\0")
-    .filter((f) => f !== "")
-    .map((f) => path.join(folder, f))
-    .filter((f) => !["generated", "dist"].some((skip) => f.includes(`${path.sep}${skip}${path.sep}`)));
-}
-
-/** The module specifiers of the import lines of a source: static imports and re-exports at the
- * start of a line, and dynamic imports. Import lines in template strings (fixtures) start with
- * a backtick or a quote, so they do not count. */
-function specifiers(text: string): string[] {
-  const statics = text.matchAll(/^\s*(?:import|export)\b[^;"'`]*?\bfrom\s*["']([^"']+)["']/gm);
-  const bare = text.matchAll(/^\s*import\s*["']([^"']+)["']/gm);
-  const dynamic = text.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g);
-  return [...statics, ...bare, ...dynamic].map((m) => m[1] ?? "");
-}
-
-/** The target of a relative import that leaves every workspace package. */
-const OUTSIDE = "(no package)";
-
-/** The workspace package folder that a specifier of `file` names, or null for an npm package,
- * a Node module or a file of the same package. */
-function target(file: string, spec: string, own: string): string | null | undefined {
-  if (spec.startsWith(".")) {
-    const resolved = path.relative(ROOT, path.resolve(ROOT, path.dirname(file), spec));
-    // The vitest.config.ts of a package folder takes the root's Vitest config (`testsIn`): tool
-    // config, not code of the package.
-    if (resolved === "vitest.config.ts") return null;
-    const found = FOLDERS.filter((f) => resolved === f || resolved.startsWith(`${f}${path.sep}`)).toSorted(
-      (a, b) => b.length - a.length,
-    )[0];
-    if (found == null) return OUTSIDE;
-    return found === own ? null : found;
-  }
-  const parts = spec.split("/");
-  const name = spec.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? "");
-  const found = BY_NAME.get(name);
-  return found == null || found === own ? null : found;
-}
-
-/** Each import of one workspace package by another: `from -> to (where)`. */
-function edges(): { from: string; to: string; where: string }[] {
-  const out: { from: string; to: string; where: string }[] = [];
-  for (const from of FOLDERS) {
-    for (const to of manifestDependencies(from)) {
-      if (to !== from) out.push({ from, to, where: `${from}/package.json` });
-    }
-    for (const file of sources(from)) {
-      for (const spec of specifiers(readFileSync(path.join(ROOT, file), "utf8"))) {
-        const to = target(file, spec, from);
-        if (to != null) out.push({ from, to, where: `${file}: ${spec}` });
-      }
-    }
-  }
-  return out;
-}
 
 /** The top-level folders that may hold JS and TS code: aula's code, the examples for users, the
  * test fixture videos and the real videos. The root keeps only the config files of its tools. */
