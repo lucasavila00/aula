@@ -287,9 +287,10 @@ export async function loadBuiltVideos(
   await getEngineMemoized(capabilities);
   engineLoaded?.();
   const loaded = await entryVideos(capabilities, bundled, host, load, voice);
-  if (loaded._tag === "Right")
-    await Promise.all([...new Set(loaded.right.videos.map((v) => v.language))].map((l) => textEngine(capabilities, l)));
-  return loaded;
+  if (loaded._tag === "Left") return loaded;
+  const videos = loaded.right.videos.map((video) => ({ ...video, theme: { ...video.theme, ruleSet: [] } }));
+  await Promise.all([...new Set(videos.map((v) => v.language))].map((l) => textEngine(capabilities, l)));
+  return { _tag: "Right", right: { ...loaded.right, videos } };
 }
 
 /** The videos of the entry file of an already-built `WorkspaceBundle`: it imports the file through
