@@ -10,9 +10,10 @@
 use crate::bindings::aula::engine::types::{ChapterText, Move};
 use crate::bindings::aula::engine::types::{Diagnostic, Location, Severity};
 use crate::bindings::exports::aula::engine::engine::{
-    ChapterCheck, ChapterFindings, ChapterSource, CheckOptions, CheckedChapter, CheckedItem,
-    CheckedVideo, CueKind, DrawnTimeline, ItemKind, NoteKind, OrderChecked, Pace, PaceStretch,
-    ScriptCue, TimelineEntry, UnclearKind, UnclearWord, WordNote,
+    ChapterCheck, ChapterFindings, ChapterSource, CheckEnd, CheckLines, CheckOptions,
+    CheckedChapter, CheckedItem, CheckedVideo, CueKind, DrawnTimeline, GuestCheckRun, ItemKind,
+    NoteKind, OrderChecked, Pace, PaceStretch, RunVideo, ScriptCue, TimelineEntry, UnclearKind,
+    UnclearWord, WordNote,
 };
 use aula_diagnostic as d;
 
@@ -838,29 +839,241 @@ pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
 }
 
 /// The line of a series check before a video starts.
-pub(crate) fn check_progress_line(index: u32, total: u32, label: &str) -> String {
+fn check_progress_line(index: u32, total: u32, label: &str) -> String {
     format!("checking {index}/{total} {label}")
 }
 
 /// The line when a video of a series check ends. A skipped draft ends at once, so it reads
 /// `skipped`, not `checked`.
-pub(crate) fn check_done_line(
-    index: u32,
-    total: u32,
-    label: &str,
-    skipped: bool,
-    seconds: f64,
-) -> String {
+fn check_done_line(index: u32, total: u32, label: &str, skipped: bool, seconds: f64) -> String {
     let verb = if skipped { "skipped" } else { "checked" };
     format!("{verb} {index}/{total} {label}, {}", duration_text(seconds.max(0.0)))
 }
 
 /// The short summary after a series check.
-pub(crate) fn check_summary_line(passed: u32, failed: u32, skipped: u32, seconds: f64) -> String {
+fn check_summary_line(passed: u32, failed: u32, skipped: u32, seconds: f64) -> String {
     format!(
         "{passed} passed, {failed} failed, {skipped} skipped, {}",
         duration_text(seconds.max(0.0))
     )
+}
+
+// --- the result of a check run --------------------------------------------------------------
+
+/// The lines of a step of a check.
+fn check_lines(out: Vec<String>, err: Vec<String>) -> CheckLines {
+    CheckLines { out, err }
+}
+
+/// The synthetic model of a check with no chapters (`aula check --json` of the series checks or
+/// of a failure that stopped a video).
+fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
+    let errors = findings.iter().filter(|d| matches!(d.severity, Severity::Error)).count() as u32;
+    let warnings = findings.len() as u32 - errors;
+    CheckedVideo {
+        name: name.to_string(),
+        title: String::new(),
+        storyboard: String::new(),
+        voice: String::new(),
+        errors,
+        warnings,
+        open_moves: 0,
+        findings,
+        notes: vec![],
+        chapters: vec![],
+        video: None,
+    }
+}
+
+/// The text of `d` as the host renders a diagnostic, with its source line when it has one.
+fn render_finding(d: &Diagnostic) -> String {
+    crate::convert::from_wit(d.clone()).render()
+}
+
+/// The result of a `check-run`: the videos of the run, the counts and the exit sense.
+struct CheckRun {
+    videos: Vec<RunVideo>,
+    json: bool,
+    warnings_are_errors: bool,
+    passed: u32,
+    failed: u32,
+    skipped: u32,
+    ok: bool,
+}
+
+impl CheckRun {
+    fn total(&self) -> u32 {
+        self.videos.len() as u32
+    }
+
+    fn label(&self, index: u32) -> &str {
+        self.videos.get(index as usize).map_or("", |video| video.id.as_str())
+    }
+
+    fn done_lines(&self, index: u32, skipped: bool, seconds: f64) -> Vec<String> {
+        if self.videos.len() > 1 {
+            vec![check_done_line(index + 1, self.total(), self.label(index), skipped, seconds)]
+        } else {
+            vec![]
+        }
+    }
+
+    fn started(&self, index: u32) -> CheckLines {
+        let err = if self.videos.len() > 1 {
+            vec![check_progress_line(index + 1, self.total(), self.label(index))]
+        } else {
+            vec![]
+        };
+        check_lines(vec![], err)
+    }
+
+    fn checked(
+        &mut self,
+        index: u32,
+        v: CheckedVideo,
+        findings: Vec<Diagnostic>,
+        seconds: f64,
+    ) -> CheckLines {
+        let out = if self.json {
+            vec![check_json(&v).trim_end().to_string()]
+        } else {
+            let mut out: Vec<String> = findings.iter().map(render_finding).collect();
+            let text = check_text(&v);
+            out.extend(text.trim_end().split('\n').map(str::to_string));
+            out
+        };
+        let err = self.done_lines(index, false, seconds);
+        if v.errors == 0 {
+            self.passed += 1;
+        } else {
+            self.failed += 1;
+            self.ok = false;
+        }
+        check_lines(out, err)
+    }
+
+    fn failed(
+        &mut self,
+        index: u32,
+        findings: Vec<Diagnostic>,
+        seconds: f64,
+    ) -> Result<CheckLines, Vec<Diagnostic>> {
+        if self.videos.len() == 1 {
+            return Err(findings);
+        }
+        let out = if self.json {
+            let model = findings_model(self.label(index), findings);
+            vec![check_json(&model).trim_end().to_string()]
+        } else {
+            let joined: String = findings
+                .iter()
+                .map(|d| render_finding(d).trim_end().to_string())
+                .collect::<Vec<_>>()
+                .join("\n");
+            joined.split('\n').map(str::to_string).collect()
+        };
+        let err = self.done_lines(index, false, seconds);
+        self.failed += 1;
+        self.ok = false;
+        Ok(check_lines(out, err))
+    }
+
+    fn skipped(&mut self, index: u32, seconds: f64) -> CheckLines {
+        let out = self
+            .videos
+            .get(index as usize)
+            .and_then(|video| video.skip.clone())
+            .into_iter()
+            .collect();
+        let err = self.done_lines(index, true, seconds);
+        self.skipped += 1;
+        check_lines(out, err)
+    }
+
+    fn series(&mut self, name: &str, findings: Vec<Diagnostic>) -> CheckLines {
+        if findings.is_empty() {
+            return check_lines(vec![], vec![]);
+        }
+        let findings: Vec<Diagnostic> = if self.warnings_are_errors {
+            findings.into_iter().map(as_error).collect()
+        } else {
+            findings
+        };
+        if findings.iter().any(|d| matches!(d.severity, Severity::Error)) {
+            self.ok = false;
+        }
+        let out = if self.json {
+            let model = findings_model(name, findings);
+            vec![check_json(&model).trim_end().to_string()]
+        } else {
+            findings.iter().map(render_finding).collect()
+        };
+        check_lines(out, vec![])
+    }
+
+    fn end(&self, seconds: f64) -> CheckEnd {
+        let lines = if self.videos.len() > 1 {
+            check_lines(
+                vec![],
+                vec![check_summary_line(self.passed, self.failed, self.skipped, seconds)],
+            )
+        } else {
+            check_lines(vec![], vec![])
+        };
+        CheckEnd { lines, ok: self.ok }
+    }
+}
+
+/// The `check-run` resource: the result of a check run.
+pub(crate) struct CheckRunRes(std::cell::RefCell<CheckRun>);
+
+impl GuestCheckRun for CheckRunRes {
+    fn new(videos: Vec<RunVideo>, json: bool, warnings_are_errors: bool) -> Self {
+        CheckRunRes(std::cell::RefCell::new(CheckRun {
+            videos,
+            json,
+            warnings_are_errors,
+            passed: 0,
+            failed: 0,
+            skipped: 0,
+            ok: true,
+        }))
+    }
+
+    fn started(&self, index: u32) -> CheckLines {
+        self.0.borrow().started(index)
+    }
+
+    fn checked(
+        &self,
+        index: u32,
+        v: CheckedVideo,
+        findings: Vec<Diagnostic>,
+        seconds: f64,
+    ) -> CheckLines {
+        self.0.borrow_mut().checked(index, v, findings, seconds)
+    }
+
+    fn failed(
+        &self,
+        index: u32,
+        findings: Vec<Diagnostic>,
+        seconds: f64,
+    ) -> Result<CheckLines, Vec<Diagnostic>> {
+        self.0.borrow_mut().failed(index, findings, seconds)
+    }
+
+    fn skipped(&self, index: u32, seconds: f64) -> CheckLines {
+        self.0.borrow_mut().skipped(index, seconds)
+    }
+
+    fn series(&self, name: String, findings: Vec<Diagnostic>) -> CheckLines {
+        self.0.borrow_mut().series(&name, findings)
+    }
+
+    fn end(&self, seconds: f64) -> CheckEnd {
+        self.0.borrow().end(seconds)
+    }
 }
 
 // --- the JSON -------------------------------------------------------------------------------
