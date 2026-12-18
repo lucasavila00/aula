@@ -91,7 +91,7 @@ export default AulaChapter({
     const server = box("server", HOST, { width: 1.4, height: 3.0 });
     server.frame.moveTo([-5.7, -0.4]);
     server.name.nextTo(server.frame, m.UP, { buff: 0.12 });
-    const browser = browserWindow(9.4, 5.8, [1.8, -0.6]);
+    const browser = browserWindow(9.4, 5.8, [1.8, -0.45]);
     const lanes = [0.6, -0.4, -1.4];
     const feeds = lanes.map((y) => arrow([-5.0, y], [-2.9, y], HOST));
     const feedNames = ["files", "changes", "model"].map((t, i) => label(t).moveTo([-3.95, (lanes[i] ?? 0) + 0.32]));
