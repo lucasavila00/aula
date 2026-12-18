@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import { fileAsset, isAsset } from "aula-engine";
+import { fileAsset, isAsset, runEngine } from "aula-engine";
 
 import {
   type Bundle,
@@ -13,7 +13,6 @@ import {
   bundleGraph,
   bundleWorkspace,
   lazyOutputs,
-  linkBundle,
   loadedInputs,
   PROVIDED_IMPORTS,
   resolvePackage,
@@ -349,10 +348,10 @@ describe("bundleWorkspace & linkBundle", () => {
     expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     expect(out.right.inputs).toContain("01-demo/index.ts");
 
-    const linked = linkBundle(code, {
-      "@beff/aula": "https://pages.test/assets/1234abcd/aula.js",
-      "@beff/aula-method": "https://pages.test/assets/1234abcd/aula-method.js",
-    });
+    const linked = runEngine().site.linkBundle(code, [
+      ["@beff/aula", "https://pages.test/assets/1234abcd/aula.js"],
+      ["@beff/aula-method", "https://pages.test/assets/1234abcd/aula-method.js"],
+    ]);
     expect(linked).toContain(`from "https://pages.test/assets/1234abcd/aula.js"`);
     expect(linked).not.toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     // User string literal mentioning "@beff/aula" stays untouched.

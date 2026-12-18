@@ -6,11 +6,11 @@ use crate::bindings::aula::engine::files::PathKind as WitPathKind;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleFile,
+    AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleBytes, BundleFile, BundleRead,
     BundledVoices as WitBundledVoices, CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile,
-    LanguageFiles, LanguageInfo, ModuleKind as WitModuleKind, MusicInstrument, MusicTrack,
-    NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, Provider, SeriesPaths, SiteContent,
-    SiteFile, SiteFilesOptions, SiteListedVideo as WitSiteListedVideo,
+    LanguageFiles, LanguageInfo, ManifestFile, ModuleKind as WitModuleKind, MusicInstrument,
+    MusicTrack, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, Provider, SeriesPaths,
+    SiteContent, SiteFile, SiteFilesOptions, SiteListedVideo as WitSiteListedVideo,
     SiteListing as WitSiteListing, SiteOptions, SiteRemoval as WitSiteRemoval,
     SiteRoot as WitSiteRoot, SiteSeries as WitSiteSeries, SiteVideo, VideoPaths, ViewName, Voice,
     VoicePins,
@@ -64,7 +64,7 @@ fn video(video: SiteVideo) -> aula_site::SiteVideo {
 
 fn paths(paths: aula_site::SitePaths) -> Paths {
     Paths {
-        bundle: paths.bundle,
+        list: paths.list,
         series: paths
             .series
             .into_iter()
@@ -76,6 +76,7 @@ fn paths(paths: aula_site::SitePaths) -> Paths {
             .map(|video| VideoPaths {
                 id: video.id,
                 views: video.views.into_iter().map(page).collect(),
+                bundle: video.bundle,
                 markdown: video.markdown.map(page),
             })
             .collect(),
@@ -112,7 +113,7 @@ fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<aula_site::PinnedFile>
 }
 
 fn page_video(one: PageVideo) -> Result<aula_site::PageVideo, Diagnostic> {
-    let stems = match one.music {
+    let stems = match &one.music {
         None => Vec::new(),
         Some(music) => picked_stems(&music.track, &music.seed)?,
     };
@@ -123,7 +124,10 @@ fn page_video(one: PageVideo) -> Result<aula_site::PageVideo, Diagnostic> {
         labels: one.labels,
         language: one.language.into(),
         narrator: one.narrator,
+        music: one.music.map(|music| (music.track, music.seed)),
         stems,
+        file: one.file,
+        chapters: one.chapters,
     })
 }
 
@@ -228,23 +232,30 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
         Some(listing) => self::listing(listing.clone()),
         None => legacy_listing(&options),
     };
-    let inputs = match &options.inputs {
-        Some(inputs) => inputs.clone(),
-        None => options.media.clone().unwrap_or_default(),
-    };
     let bundled = match options.bundled {
         None | Some(WitBundledVoices::All) => None,
         Some(WitBundledVoices::Ids(ids)) => Some(ids),
     };
     aula_site::SiteFilesOptions {
         listing,
-        name: options.name.unwrap_or_default(),
-        include_drafts: options.include_drafts,
+        aula: options.aula,
         language: options.language.into(),
         splash: options.splash,
         base: options.base,
-        code: options.code.map(|code| aula_site::SiteCode { entry: code.entry, files: code.files }),
-        inputs,
+        code: options.code.map(|code| aula_site::SiteCode {
+            entry: code.entry,
+            files: code
+                .files
+                .into_iter()
+                .map(|one| aula_site::CodeOutput {
+                    path: one.path,
+                    module: one.module,
+                    imports: one.imports,
+                    inputs: one.inputs,
+                })
+                .collect(),
+            lazy: code.lazy.into_iter().map(|one| (one.module, one.imports)).collect(),
+        }),
         bundled,
         local_assets: options.local_assets,
         diagnostics: options
@@ -273,6 +284,9 @@ fn content(content: aula_site::SiteContent) -> SiteContent {
             }
             aula_site::BundleFile::SourceMap(path) => BundleFile::SourceMap(path),
             aula_site::BundleFile::Markdown(id) => BundleFile::Markdown(id),
+            aula_site::BundleFile::Manifest(manifest) => {
+                BundleFile::Manifest(ManifestFile { head: manifest.head, files: manifest.files })
+            }
         }),
     }
 }
@@ -307,6 +321,22 @@ impl Guest for Component {
                 content: content(file.content),
             })
             .collect())
+    }
+
+    fn bundle_manifest(head: String, files: Vec<BundleBytes>) -> String {
+        let files: Vec<(String, Vec<u8>)> =
+            files.into_iter().map(|file| (file.path, file.bytes)).collect();
+        aula_site::bundle_manifest(&head, &files)
+    }
+
+    fn read_bundle(id: String, manifest: String, aula: String) -> Result<BundleRead, Diagnostic> {
+        let read = aula_site::read_bundle(&id, &manifest, &aula)
+            .map_err(|error| crate::convert::diagnostic(&error))?;
+        Ok(BundleRead { entry: read.entry, files: read.files })
+    }
+
+    fn link_bundle(code: String, player: Vec<(String, String)>) -> String {
+        aula_site::link_bundle(&code, &player)
     }
 
     fn hosted_files(files: Vec<PinnedFile>) -> Vec<HostedFile> {

@@ -34,7 +34,7 @@ When the agent has no tool to search or to fetch, stop. Tell the person, and ask
 
 ## The steps
 
-1. Write the questions that the video must answer. A video is four to six minutes (Scripts 8), so the list is short: the central object, how it works, and the numbers and names that the pictures need.
+1. Write the questions that the video must answer. The length target is in [Scripts 8](../../RULES.md#scripts), so the list is short: the central object, how it works, and the numbers and names that the pictures need.
 2. For each question, search, and open each source with the fetch tool of the agent. Use the web tools that the agent has. Prefer the primary source (the paper, the specification, the report) to a page that tells about it.
 3. Write one file for each source that answers a question. Copy only the passages that the video can use, not the full page.
 4. Stop when each question has a source. When two searches find no source for a question, the question is a gap. Do not search more.

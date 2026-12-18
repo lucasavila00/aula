@@ -2,8 +2,8 @@
 // aula-video (`localVideos`) over the page's workspace and the narrator, with its state
 // posted to the page.
 //
-// `aula site` and `aula web` supply a prebuilt `WorkspaceBundle`: the build worker loads the
-// engine and runs the bundle. The browser never bundles code.
+// `aula site` and `aula web` supply a prebuilt bundle for each video: the build worker loads the
+// engine and runs the bundle of the video. The browser never bundles code.
 //
 // The page gets a state after each change of the build, with only what changed: the animation of
 // a chapter goes to the page one time, and each audio of a chapter (the engine's mix) one time.
@@ -30,6 +30,7 @@ import {
   type LocalVideo,
   localVideos,
   type ModulesCapability,
+  openBundle,
   type StageCapability,
   thumbnailModule,
   thumbnailScene,
@@ -124,23 +125,25 @@ export function buildHost(
     if (paragraphs.length === 0) return null;
     return { scene, frames: paragraphs.map((p) => p.still), alts: paragraphs.map((p) => p.alt) };
   };
-  /** The thumbnail of the video `name` (ADR 16): the video of the entry file of the bundle, its
+  /** The thumbnail of the video `name` (ADR 16): the video of the entry file of its bundle, its
    * thunk called, drawn with the theme and the language of the video: the scene of one frame, or
    * the message of its first error. It waits for the engine and MathJax only: it loads no chapter.
    * It reads the files that it asks for (the font files of the theme, the pictures of `m.Image`). */
   const thumbnail = async (name: string): Promise<Thumbnailed> => {
     await wordsReady(capabilities);
     const files = capabilities.workspace.open();
-    const prebuilt = await files.bundle();
+    const site = await files.videos();
     const failed = (problems: readonly Diagnostic[]): Thumbnailed => ({
       scene: null,
       problem: problems[0]?.message ?? `the thumbnail of the video ${name} has an error`,
     });
-    if (prebuilt == null) return failed([]);
-    if (prebuilt._tag === "Left") return failed(prebuilt.left);
-    const { media, read } = fileReader(files);
+    if (site == null) return failed([]);
+    if (site._tag === "Left") return failed(site.left);
+    const bundle = await openBundle(files, site.right, name);
+    if (bundle._tag === "Left") return failed(bundle.left);
+    const { media, read } = fileReader(bundle.right);
     const host = workspaceHost(await plainFrames(), media);
-    const entry = await entryVideos(prebuilt.right, host, capabilities.modules);
+    const entry = await entryVideos(bundle.right, host, capabilities.modules);
     if (entry._tag === "Left") return failed(entry.left);
     const video = entry.right.videos.find((one) => one.id === name);
     if (video == null) return failed([]);

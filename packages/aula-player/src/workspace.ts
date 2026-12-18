@@ -24,7 +24,7 @@
 //   its player.
 // - The title of the page follows its URL (`title`), as each page of a site has its own.
 // - The first error stops the app. No event changes the state after it.
-// - A stale site bundle (#1314) stops the app the same way, with the reload screen in place of
+// - A stale site list (#1314) stops the app the same way, with the reload screen in place of
 //   the error screen: the bundle did not decode as this build reads it, so a reload (a fresh
 //   `index.html`) is the recovery. No event changes the state after it either, so the errors of
 //   the stopped work (a closed pool, a question of the build that gets no answer) show nothing.
@@ -54,7 +54,7 @@ export interface Open {
   url: string | null | undefined;
   /** The view of the page's URL: the player, or another view of the video of the URL. */
   view: ViewName;
-  /** The site's title, from the site bundle: null while it is not known, or with no bundle. */
+  /** The site's title, from the site list: null while it is not known, or with no list. */
   site: string | null | undefined;
 }
 
@@ -62,7 +62,7 @@ export type Workspace =
   | Open
   /** An error stopped the app: no event changes the state. */
   | { kind: "crashed" }
-  /** A stale site bundle stopped the app (#1314): no event changes the state, and a later error
+  /** A stale site list stopped the app (#1314): no event changes the state, and a later error
    * shows nothing (the reload screen has no bug report to add it to). */
   | { kind: "stale" };
 
@@ -79,7 +79,7 @@ export type WorkspaceEvent =
   | { type: "url changed"; name: string | null | undefined; view: ViewName }
   /** An error stopped the app: the page shows `crash`. */
   | { type: "crashed"; crash: Crash }
-  /** The site bundle did not decode as this build reads it (#1314): the page shows the reload
+  /** The site list did not decode as this build reads it (#1314): the page shows the reload
    * screen. */
   | { type: "stale" };
 
@@ -100,7 +100,7 @@ export type WorkspaceEffect =
   | { kind: "view"; view: PageView }
   /** The first error: the app stops, and the error screen shows `crash`. */
   | { kind: "stop"; crash: Crash }
-  /** The site bundle is stale: the app stops, and the reload screen shows (#1314). */
+  /** The site list is stale: the app stops, and the reload screen shows (#1314). */
   | { kind: "stale" }
   /** An error after the first one: the bug report gets `crash`. */
   | { kind: "later"; crash: Crash };

@@ -1,0 +1,58 @@
+// A real HTTP server of the test that serves a built site from its folder, with the headers of
+// `aula web`, and lets the test answer some paths itself (downloads.spec.ts, bundles.spec.ts).
+import { once } from "node:events";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createServer, type ServerResponse } from "node:http";
+import { extname, join, normalize } from "node:path";
+
+/** The content types of the files of the site. */
+const TYPES: Readonly<Record<string, string>> = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+};
+
+/** The headers of a file of the site: its type, and the headers of cross-origin isolation. */
+export const fileHeaders = (file: string): Record<string, string> => ({
+  "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
+  "Cache-Control": "no-cache",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "require-corp",
+  "Cross-Origin-Resource-Policy": "same-origin",
+});
+
+/** Answers `response` with the file `file`, or with 404 when it is not a file. */
+export function sendFile(response: ServerResponse, file: string): void {
+  if (!existsSync(file) || !statSync(file).isFile()) {
+    response.writeHead(404);
+    response.end();
+    return;
+  }
+  response.writeHead(200, fileHeaders(file));
+  response.end(readFileSync(file));
+}
+
+/** A server of the site in `folder` on a free port. `answer` answers a path (decoded, from `/`)
+ * and gives true, or gives false for the file of the site. Its disposal closes it. */
+export async function siteServer(folder: string, answer: (path: string, response: ServerResponse) => boolean) {
+  const server = createServer((request, response) => {
+    const path = decodeURIComponent(new URL(request.url ?? "/", "http://site").pathname);
+    if (answer(path, response)) return;
+    sendFile(response, normalize(join(folder, path.endsWith("/") ? `${path}index.html` : path)));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (address == null || typeof address === "string") throw new Error("the server of the site has no port");
+  return {
+    url: `http://127.0.0.1:${String(address.port)}/`,
+    [Symbol.asyncDispose]: async () => {
+      server.closeAllConnections();
+      server.close();
+      await once(server, "close");
+    },
+  };
+}

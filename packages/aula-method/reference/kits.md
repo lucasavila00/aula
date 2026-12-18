@@ -111,11 +111,7 @@ A notice is a short text on every frame that says who can see the video: `theme.
 
 ## Lexicon
 
-A kit gives the words of its domain in `narration.lexicon` of its part. Refer to [The video lexicon](./narration.md#the-video-lexicon).
-
-- Give a `say` to each reading. A reading with `phonemes` also needs a `say`.
-- A plural is its own key.
-- Put only words that have one reading in each video of the kit.
+A kit gives the words of its domain in `narration.lexicon` of its part. Refer to [Pronunciation](./narration.md#pronunciation).
 
 ## Files of a kit
 

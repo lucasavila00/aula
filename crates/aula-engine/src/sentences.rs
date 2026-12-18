@@ -3,7 +3,7 @@
 //! [`SENTENCE_WORDS`] words is the error `sentence-too-long`, so `aula check` finds it with no
 //! voice.
 
-/// The most words of one sentence (owned by `aula-site`'s catalog, which the site bundle carries).
+/// The most words of one sentence (owned by `aula-site`'s catalog, which the site list carries).
 pub(crate) const SENTENCE_WORDS: usize = aula_site::catalog::SENTENCE_WORDS;
 
 /// The number of words of `plain` (the text of one word for a text voice): a number is its

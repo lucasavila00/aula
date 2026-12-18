@@ -9,8 +9,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import { type Host, type Diagnostic, once, type RunStorageCapability, stackFrames } from "aula-engine";
-import { type BundleOutput, type ImportMap, linkBundle } from "./bundle.ts";
+import { type Host, type Diagnostic, once, runEngine, type RunStorageCapability, stackFrames } from "aula-engine";
+import type { BundleOutput, ImportMap } from "./bundle.ts";
 import type { LoadFile } from "./workspace.ts";
 import type { FsCapability } from "aula-voice/node";
 
@@ -45,7 +45,9 @@ export async function writtenBundle(
   const at = (file: string): string => path.join(folder, ...file.split("/"));
   for (const file of files) {
     await capabilities.fs.mkdir(path.dirname(at(file.path)), { recursive: true });
-    const code = linkBundle(file.code, player).replace(/^\/\/# sourceMappingURL=.*$/m, "");
+    const code = runEngine()
+      .site.linkBundle(file.code, Object.entries(player))
+      .replace(/^\/\/# sourceMappingURL=.*$/m, "");
     await capabilities.fs.writeFile(at(file.path), code);
     written?.(at(file.path), file.map);
   }

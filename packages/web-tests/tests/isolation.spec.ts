@@ -137,7 +137,7 @@ test("the load again of the first visit shows no error screen, also when it stop
   page,
 }) => {
   const crashes = await crashScreens(page);
-  // On the first load, the reload of the worker waits until the app fetches the site bundle, and then
+  // On the first load, the reload of the worker waits until the app fetches the site list, and then
   // comes at once after the fetch starts: the reload stops it. Firefox and WebKit fail the fetch
   // at once, while the page still shows, and the app gets the error.
   await page.addInitScript(() => {
@@ -169,7 +169,7 @@ test("the load again of the first visit shows no error screen, also when it stop
     const original = window.fetch.bind(window);
     window.fetch = (input: RequestInfo | URL, init?: RequestInit | null | undefined): Promise<Response> => {
       const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
-      if (!/\/bundle-[0-9a-f]+\.json$/.test(url)) return original(input, init == null ? undefined : init);
+      if (!/\/site-[0-9a-f]+\.json$/.test(url)) return original(input, init == null ? undefined : init);
       return change.promise.then(() => {
         const answer = original(input, init == null ? undefined : init);
         if (reload == null) throw new Error("the page has no listener of controllerchange");
@@ -268,7 +268,7 @@ test("while videos with an embed clip and an m.Image play, each request of the p
   await openIsolated(page, "embed-clip/");
   await plays(page);
   await test.step("a range request for a media file through the worker gives 206 and the asked bytes", async () => {
-    const file = "media/embed-clip/clips/demo.mp4";
+    const file = "embed-clip/media/embed-clip/clips/demo.mp4";
     expect(await page.evaluate(() => navigator.serviceWorker.controller != null)).toBe(true);
     const answer = await page.evaluate(async (path) => {
       const response = await fetch(new URL(path, document.baseURI), { headers: { Range: "bytes=100-199" } });

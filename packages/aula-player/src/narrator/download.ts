@@ -76,7 +76,7 @@ export function share(
 }
 
 /** The hosted file `file` (a file of a Phonon voice or of a tagger) for the workers: the copy in the
- * page's Cache Storage, or a download from `url` (its hosted file in the site bundle) that is
+ * page's Cache Storage, or a download from `url` (its hosted file in the site list) that is
  * checked and then kept (src/asset-cache.ts). `progress` gets the bytes that arrived. The page's
  * pool asks for each file one time (its `shared` values are lazies of its scope), and keeps a
  * failure. There is no retry. Its Left is what failed: the file's URL and the cause

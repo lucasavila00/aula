@@ -20,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
 import { assetCache, hostedFiles } from "aula-voice/node";
-import { PAGE_DATA_ID, type SiteBundle, type SiteBundleJson, VIEWS } from "aula-site";
+import { PAGE_DATA_ID, type SiteList, type SiteListJson, VIEWS } from "aula-site";
 import type { HostedFilesCapability, WatchCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
@@ -44,9 +44,9 @@ function servedAt(file: PinnedFile): string {
   return `/${runEngine().site.sitePaths([], options).hosted[0]?.url ?? ""}`;
 }
 
-/** The site of a site bundle that has no diagnostics. */
-function rightOf(json: SiteBundleJson): SiteBundle {
-  if (json._tag === "Left") throw new Error("the site bundle has diagnostics");
+/** The site of a site list that has no diagnostics. */
+function rightOf(json: SiteListJson): SiteList {
+  if (json._tag === "Left") throw new Error("the site list has diagnostics");
   return json.right;
 }
 
@@ -62,20 +62,26 @@ async function loopbackUrl(lines: string[], start: number): Promise<string> {
   }
 }
 
-/** The name of the site bundle served at `url`: `bundle-<id>.json`, `<id>` the folder of the
- * entry chunk the list page names (#1314). */
-async function bundleNameAt(url: string): Promise<string> {
+/** The manifest of a video bundle (`aula-bundle.json`): its entry file and its files. */
+interface Manifest {
+  entry: string;
+  files: { path: string }[];
+}
+
+/** The name of the site list served at `url`: `site-<id>.json`, `<id>` the folder of the entry
+ * chunk the list page names (#1314). */
+async function listNameAt(url: string): Promise<string> {
   const html = await (await fetch(`${url}/`)).text();
   const id = /<script type="module"[^>]*src="[^"]*assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
   if (id == null) throw new Error("the list page has no entry chunk under assets/<id>/");
-  return `bundle-${id}.json`;
+  return `site-${id}.json`;
 }
 
-/** The name of the site bundle written in `folder`: its one `bundle-<id>.json` (#1314). */
-async function bundleFileIn(folder: string): Promise<string> {
-  const names = (await fs.readdir(folder)).filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name));
+/** The name of the site list written in `folder`: its one `site-<id>.json` (#1314). */
+async function listFileIn(folder: string): Promise<string> {
+  const names = (await fs.readdir(folder)).filter((name) => /^site-[0-9a-f]+\.json$/.test(name));
   const [name] = names;
-  if (name == null || names.length !== 1) throw new Error(`no single site bundle in ${folder}`);
+  if (name == null || names.length !== 1) throw new Error(`no single site list in ${folder}`);
   return name;
 }
 
@@ -90,8 +96,8 @@ describe("aula web", () => {
     await using run = await videoRun(await nodeEngine());
     expect(sitePath("/")).toBe("index.html");
     expect(sitePath("/demo/")).toBe("demo/index.html");
-    expect(sitePath("/media/a%20b/c.png")).toBe("media/a b/c.png");
-    expect(sitePath("/media/%E0%A4%A")).toBeNull();
+    expect(sitePath("/demo/media/a%20b/c.png")).toBe("demo/media/a b/c.png");
+    expect(sitePath("/demo/media/%E0%A4%A")).toBeNull();
   });
 
   test("openHost maps all-interfaces binds to a loopback URL host", async () => {
@@ -104,7 +110,7 @@ describe("aula web", () => {
     expect(openHost("192.168.1.5")).toBe("192.168.1.5");
   });
 
-  test("serves the files of the site: the pages, the site bundle and the media files, and 404 for each other path", async () => {
+  test("serves the files of the site: the pages, the site list and the bundle of each video, and 404 for each other path", async () => {
     await using run = await videoRun(await nodeEngine());
     await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-"));
     const root = rootFolder.path;
@@ -114,7 +120,7 @@ describe("aula web", () => {
       'import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.png";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
     );
     await fs.writeFile(path.join(root, "01-demo", "thumbnail.ts"), THUMBNAIL_MODULE);
-    // The imported picture is a media file of the site.
+    // The imported picture is a media file of the bundle of the video.
     await fs.writeFile(path.join(root, "01-demo", "pictures", "a.png"), "png-bytes");
     await writeRoot(root, "./index.ts");
     await fs.writeFile(
@@ -154,28 +160,34 @@ describe("aula web", () => {
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
     const url = await loopbackUrl(lines, 0);
     try {
-      const bundleRes = await fetch(`${url}/${await bundleNameAt(url)}`);
-      expect(bundleRes.status).toBe(200);
-      expect(bundleRes.headers.get("content-type")).toBe("application/json");
-      const bundled: SiteBundleJson = JSON.parse(await bundleRes.text());
+      const listRes = await fetch(`${url}/${await listNameAt(url)}`);
+      expect(listRes.status).toBe(200);
+      expect(listRes.headers.get("content-type")).toBe("application/json");
+      const bundled: SiteListJson = JSON.parse(await listRes.text());
       expect(bundled).toMatchObject({
         _tag: "Right",
         right: {
           root: "series",
           title: "Site",
-          code: expect.stringMatching(/^code\//),
           series: [
             { id: "site", title: "Site", videos: [{ id: "demo", title: "Demo", description: null, chapters: 0 }] },
           ],
-          media: ["01-demo/pictures/a.png"],
         },
       });
+      expect(rightOf(bundled).paths.videos.map((video) => video.bundle)).toEqual(["demo/"]);
       expect(watched).toContain(path.join(root, "01-demo"));
+      // The manifest of the bundle of the video: its entry file and its media file.
+      const manifestRes = await fetch(`${url}/demo/aula-bundle.json`);
+      expect(manifestRes.headers.get("content-type")).toBe("application/json");
+      const manifest: Manifest = JSON.parse(await manifestRes.text());
+      const { entry } = manifest;
+      const listed = manifest.files.map((file) => file.path);
+      expect(listed).toContain("media/01-demo/pictures/a.png");
       // The entry file of the code, which imports the packages of this build.
-      const code = await fetch(`${url}/${String(Reflect.get(Object(Reflect.get(Object(bundled), "right")), "code"))}`);
+      const code = await fetch(`${url}/demo/${entry}`);
       expect(code.headers.get("content-type")).toBe("text/javascript");
       const text = await code.text();
-      expect(text).toMatch(/from "\.\.\/assets\/[^/]+\/aula\.js"/);
+      expect(text).toMatch(/from "\.\.\/\.\.\/assets\/[^/]+\/aula\.js"/);
       expect(text).not.toContain(PROVIDED_IMPORTS["@beff/aula"]);
 
       // The pages: the list and the video, each with its title.
@@ -186,22 +198,23 @@ describe("aula web", () => {
       // A root series has no page of a series.
       expect((await fetch(`${url}/site/`)).status).toBe(404);
 
-      // The media files of the list, and no other file of the folder.
-      const mediaRes = await fetch(`${url}/media/01-demo/pictures/a.png`);
+      // The media files of the bundle, and no other file of the folder.
+      const mediaRes = await fetch(`${url}/demo/media/01-demo/pictures/a.png`);
       expect(mediaRes.status).toBe(200);
       expect(mediaRes.headers.get("content-type")).toBe("image/png");
       expect(await mediaRes.text()).toBe("png-bytes");
       for (const other of [
-        "/media/01-demo/index.ts",
-        "/media/.git/config",
-        "/media/..%2Fsecret",
+        "/media/01-demo/pictures/a.png",
+        "/demo/media/01-demo/index.ts",
+        "/demo/media/.git/config",
+        "/demo/media/..%2Fsecret",
         "/nothing/",
         "/x.png",
       ]) {
         expect((await fetch(`${url}${other}`)).status).toBe(404);
       }
 
-      // Each hosted file of the site (`paths` of its bundle), from the asset cache, at
+      // Each hosted file of the site (`paths` of its list), from the asset cache, at
       // `/aula-assets/<sha256>/<file>`; no other path there.
       const { hosted: files } = rightOf(bundled).paths;
       const weights = files.find((file) => file.sha256 === aulaVoiceWeights().sha256);
@@ -270,7 +283,7 @@ describe("aula web", () => {
       /open http:\/\/127\.0\.0\.1:\d+\/ in a browser \(listening on 0\.0\.0\.0\)/,
     );
     try {
-      expect((await fetch(`${url}/${await bundleNameAt(url)}`)).status).toBe(200);
+      expect((await fetch(`${url}/${await listNameAt(url)}`)).status).toBe(200);
     } finally {
       stop.abort();
       await running;
@@ -338,7 +351,7 @@ describe("aula web", () => {
 
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
     const url = await loopbackUrl(lines, 0);
-    const bundle = await bundleNameAt(url);
+    const bundle = await listNameAt(url);
     /** The files `files` change, the quiet time passes, and the server makes its files again: the
      * lines that it printed. */
     const change = async (...files: string[]): Promise<string[]> => {
@@ -449,8 +462,8 @@ describe("aula web in fixtures", () => {
     const start = lines.length;
     url = await loopbackUrl(lines, start);
     // The server makes its files once, at its start: the tests wait for them here.
-    const bundle = await fetch(`${url}/${await bundleNameAt(url)}`, { method: "HEAD" });
-    if (!bundle.ok) throw new Error(`aula web: the site bundle is HTTP ${String(bundle.status)}: ${lines.join("\n")}`);
+    const bundle = await fetch(`${url}/${await listNameAt(url)}`, { method: "HEAD" });
+    if (!bundle.ok) throw new Error(`aula web: the site list is HTTP ${String(bundle.status)}: ${lines.join("\n")}`);
   }, 60_000);
 
   afterAll(async () => {
@@ -466,15 +479,17 @@ describe("aula web in fixtures", () => {
       .filter((file) => statSync(path.join(out(), file)).isFile())
       .map((file) => file.split(path.sep).join("/"));
     expect(paths).toContain("index.html");
-    expect(paths.filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name))).toEqual([await bundleFileIn(out())]);
+    expect(paths.filter((name) => /^site-[0-9a-f]+\.json$/.test(name))).toEqual([await listFileIn(out())]);
+    // The bundle of each video, in its folder.
+    expect(paths).toContain("two-columns/aula-bundle.json");
     /** How the served file compares with the written file. */
     const compare = async (file: string): Promise<string> => {
       const response = await fetch(`${url}${urlOf(file)}`);
       if (response.status !== 200) return `HTTP ${String(response.status)}`;
       const served = Buffer.from(await response.arrayBuffer());
       const own = await fs.readFile(path.join(out(), ...file.split("/")));
-      // The site bundle: the same, apart from where the page loads the hosted files.
-      if (/^bundle-[0-9a-f]+\.json$/.test(file)) {
+      // The site list: the same, apart from where the page loads the hosted files.
+      if (/^site-[0-9a-f]+\.json$/.test(file)) {
         const sameSite = (bytes: Buffer): unknown => {
           const right = rightOf(JSON.parse(bytes.toString("utf8")));
           return {
@@ -513,25 +528,30 @@ describe("aula web in fixtures", () => {
     expect((await fetch(`${url}/next-steps/index.md`)).status).toBe(404);
   });
 
-  test("the site bundle is JSON with the workspace; each media file of its list is served, and no other file of the folder", async () => {
+  test("the site list is JSON with the site; each file of the manifest of a bundle is served, and no other file of the folder", async () => {
     await using run = await videoRun(await nodeEngine());
-    const response = await fetch(`${url}/${await bundleNameAt(url)}`);
+    const response = await fetch(`${url}/${await listNameAt(url)}`);
     expect(response.headers.get("content-type")).toBe("application/json");
-    const json: SiteBundleJson = JSON.parse(await response.text());
-    if (json._tag === "Left") throw new Error("the site bundle of fixtures has diagnostics");
-    const { name, title, media } = json.right;
-    expect({ name, title }).toEqual({ name: "fixtures", title: "Aula fixtures" });
-    expect(media).toContain("embed-clip/clips/demo.mp4");
-    expect(media).toContain("kit-logo/logo-kit/brand/logo.svg");
-    const listed = media.map((file) => urlOf(`media/${file}`));
+    const json: SiteListJson = JSON.parse(await response.text());
+    if (json._tag === "Left") throw new Error("the site list of fixtures has diagnostics");
+    expect(json.right.title).toBe("Aula fixtures");
+    const manifest: Manifest = JSON.parse(await (await fetch(`${url}/embed-clip/aula-bundle.json`)).text());
+    const files = manifest.files.map((file) => file.path);
+    expect(files).toContain("media/embed-clip/clips/demo.mp4");
+    const listed = files.map((file) => urlOf(`embed-clip/${file}`));
     expect(await statuses(listed, "HEAD")).toEqual(Object.fromEntries(listed.map((route) => [route, 200])));
-    const others = ["/media/embed-clip/index.ts", "/media/.git/config", "/media/..%2Fexamples%2Fpackage.json"];
+    const others = [
+      "/embed-clip/media/embed-clip/index.ts",
+      "/embed-clip/media/.git/config",
+      "/embed-clip/media/..%2Fexamples%2Fpackage.json",
+      "/media/embed-clip/clips/demo.mp4",
+    ];
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
   });
 
-  test("the app pages of the site are the pages of its paths (`paths` of its bundle), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
+  test("the app pages of the site are the pages of its paths (`paths` of its list), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
     await using run = await videoRun(await nodeEngine());
-    const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out(), await bundleFileIn(out())), "utf8"));
+    const json: SiteListJson = JSON.parse(await fs.readFile(path.join(out(), await listFileIn(out())), "utf8"));
     const right = rightOf(json);
     const pages = [
       "",
@@ -570,8 +590,8 @@ describe("aula web in fixtures", () => {
       "/assets/00000000/index.js",
       "/isolation.jsx",
       "/a/b/c",
-      // The site bundle has no fixed name (#1314): only `bundle-<id>.json`, from the entry chunk.
-      "/bundle.json",
+      // The site list has no fixed name (#1314): only `site-<id>.json`, from the entry chunk.
+      "/site.json",
     ];
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
   });
