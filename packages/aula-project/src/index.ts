@@ -49,7 +49,6 @@ export {
   declaredEntryTree,
   entryVideos,
   firstParagraph,
-  listedProjects,
   listedVideo,
   loadBuiltVideos,
   loadedVideo,

@@ -570,6 +570,7 @@ impl Guest for Component {
     type Tracker = mobject::TrackerRes;
     type Chapter = chapter::ChapterRes;
     type ProjectLexicon = chapter::LexiconRes;
+    type CheckRun = check::CheckRunRes;
 
     // shapes, animations and constants: see mobject.rs; text rules: text.rs
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
@@ -590,9 +591,6 @@ impl Guest for Component {
     }
     fn ink() -> String {
         hex(aula_mobject::color::ink())
-    }
-    fn set_notice_band(height: f64) {
-        aula_mobject::set_notice_band(height);
     }
     fn caption_picture(
         lines: Vec<String>,
@@ -2909,21 +2907,6 @@ impl Guest for Component {
     }
     fn count_line(name: String, errors: u32, warnings: u32, open_moves: u32) -> String {
         check::count_line(&name, errors, warnings, open_moves)
-    }
-    fn check_progress_line(index: u32, total: u32, label: String) -> String {
-        check::check_progress_line(index, total, &label)
-    }
-    fn check_done_line(
-        index: u32,
-        total: u32,
-        label: String,
-        skipped: bool,
-        seconds: f64,
-    ) -> String {
-        check::check_done_line(index, total, &label, skipped, seconds)
-    }
-    fn check_summary_line(passed: u32, failed: u32, skipped: u32, seconds: f64) -> String {
-        check::check_summary_line(passed, failed, skipped, seconds)
     }
     fn phonemize(
         text: String,

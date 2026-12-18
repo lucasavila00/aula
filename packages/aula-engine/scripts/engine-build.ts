@@ -232,6 +232,7 @@ interface GeneratedConstants {
   dr: [number, number];
   frameWidth: number;
   frameHeight: number;
+  noticeBand: number;
   pixelWidth: number;
   white: string;
   black: string;
@@ -295,6 +296,7 @@ function constantsSource(c: GeneratedConstants): string {
     `export const DR: [number, number] = ${pointText(c.dr)};`,
     `export const FRAME_HEIGHT = ${numberText(c.frameHeight)};`,
     `export const FRAME_WIDTH = ${numberText(c.frameWidth)};`,
+    `export const NOTICE_BAND = ${numberText(c.noticeBand)};`,
     `export const PIXEL_WIDTH = ${numberText(c.pixelWidth)};`,
     `export const WHITE = ${JSON.stringify(c.white)};`,
     `export const BLACK = ${JSON.stringify(c.black)};`,

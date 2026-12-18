@@ -19,7 +19,7 @@ export {
 } from "./asset.ts";
 export type { Asset, AssetPlace, AssetUse, ImportProblem, ResolvedAsset } from "./asset.ts";
 export { captionAt } from "./caption.ts";
-export { Problems, asErrors, diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
+export { Problems, diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
 export { AulaError, aulaError, fault, inStep, parseJson, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
 export type {
@@ -38,6 +38,8 @@ export type {
   ChapterClip,
   ChapterSource,
   ChapterFindings,
+  CheckEnd,
+  CheckLines,
   CheckedChapter,
   OrderChecked,
   BundleGraph,
@@ -195,6 +197,7 @@ export {
   KIND,
   LAYER,
   LEFT,
+  NOTICE_BAND,
   OP_WORDS,
   ORIGIN,
   PIXEL_WIDTH,

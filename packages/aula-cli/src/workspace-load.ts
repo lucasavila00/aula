@@ -7,7 +7,7 @@
 // The host reads the files of the root for `exists` and `media`, and names each file of the
 // bundle from the working directory, as Node's own host did; its stack frames map back to the
 // files of the tree through the source map of the bundle. One resolver turns a root folder into
-// the list of videos; draft filtering is shared.
+// the list of videos; the engine's `run-videos` filters drafts.
 
 import type { LogCapability } from "aula-engine/capability";
 import { existsSync } from "node:fs";
@@ -28,7 +28,6 @@ import {
   SOURCE_PREFIX,
   type WorkspaceBundle,
   type DeclaredModules,
-  listedProjects,
   loadBuiltVideos,
   type LoadedWorkspace,
   type LoadFile,
@@ -360,7 +359,20 @@ export async function withRoot<T>(
     return loaded;
   }
   await using lazies = Lazy.scope();
-  const listed = listedProjects(loaded.right.videos, { includeDrafts });
+  const listed = planned(engine, () =>
+    engine.engine.runVideos(
+      {
+        command: "site",
+        entry: bundle.name,
+        series: loaded.right.root !== "video",
+        includeDrafts,
+        one: false,
+      },
+      loaded.right.videos.map((video) => ({ id: video.id, draft: video.draft ?? false })),
+    ),
+  )
+    .filter((video) => video.skip == null)
+    .map(({ id }) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
   const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
     const opened = await loadProject(
       engine,

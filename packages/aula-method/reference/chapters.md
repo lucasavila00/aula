@@ -83,7 +83,7 @@ Mix the modes across chapters.
 Keep the content in the safe area: x from −6.83 to 6.83, y from −3.84 to 3.84, and clear of the docked heading (top left, above about y 3.3) by 0.15 units. No camera mode can then move it out of the frame. The frame is about 14.2 × 8 units, origin at the centre.
 
 - `aula check` warns on content outside it (`layout-frame`).
-- With a [notice](./kits.md#the-notice), the safe area ends at y −3.45 (`notice-overlap`). `toEdge(m.DOWN)` and `toCorner` then stop above the notice.
+- The notice band at the bottom of the frame is always reserved, with or without a [notice](./kits.md#the-notice): the safe area ends at y −3.45 (`notice-overlap`). `toEdge(m.DOWN)` and `toCorner` stop above it.
 - `aula preview` draws the safe area (blue) and the caption band (amber).
 
 ### Caption band

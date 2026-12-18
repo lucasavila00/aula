@@ -13,6 +13,7 @@ import {
   getEngineMemoized,
   Lazy,
   type MediaSource,
+  planned,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
@@ -22,14 +23,7 @@ import { effectiveVoice, type VoiceChoice } from "aula-voice";
 
 import type { WorkspaceBundle } from "./bundle.ts";
 import type { ListedWorkspace } from "./videos.ts";
-import {
-  type LoadFile,
-  type LocalVideo,
-  listedProjects,
-  loadBuiltVideos,
-  loadProject,
-  workspaceHost,
-} from "./workspace.ts";
+import { type LoadFile, type LocalVideo, loadBuiltVideos, loadProject, workspaceHost } from "./workspace.ts";
 
 /** One snapshot of the files of the page: its prebuilt bundle (null when the page has no files),
  * and the bytes of a file (a clip of an `embed`, a picture of `m.Image`, a font file). */
@@ -123,7 +117,20 @@ export async function listedWorkspace(
   );
   capabilities.stage("project");
   if (loaded._tag === "Left") return loaded;
-  const listed = listedProjects(loaded.right.videos, { includeDrafts });
+  const listed = planned(engine, () =>
+    engine.engine.runVideos(
+      {
+        command: "site",
+        entry: prebuilt.right.entry,
+        series: loaded.right.root !== "video",
+        includeDrafts,
+        one: false,
+      },
+      loaded.right.videos.map((video) => ({ id: video.id, draft: video.draft ?? false })),
+    ),
+  )
+    .filter((video) => video.skip == null)
+    .map(({ id }) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
   // The script comes first, so the first request to the narrator goes at once: `readScript` runs
   // it, reads the clips that the `embed` items asked for, and runs it again only while a clip is
   // missing. A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn

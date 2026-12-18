@@ -6,6 +6,6 @@ import { render } from "./render-errors.ts";
 /** The PNG of the first frame of `scene`, at the size of a still of `aula preview`. */
 export function stillPng(scene: Uint8Array): Uint8Array {
   using player = render.Player.load(scene);
-  using picture = player.still(0, false, 0);
+  using picture = player.still(0, false);
   return picture.png();
 }
