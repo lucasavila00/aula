@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
-import { type Narrator, speechNarrator, timingOf } from "aula-voice";
+import { type Narrator, type Narrators, speechNarrator, timingOf } from "aula-voice";
 
 /** The files of a test (`FsCapability`): Node's promises, with the sync reads the capability
  * takes. */
@@ -82,4 +82,9 @@ export function fakeNarrator(samplesPerWord: number): Narrator {
     const made = await make(words, text);
     return made._tag === "Left" ? made : { _tag: "Right", right: timingOf(made.right) };
   });
+}
+
+/** The narrators of the one narrator `given`, for each voice: for tests with a fake narrator. */
+export function oneNarrator(given: Narrator): Narrators {
+  return { of: () => given, files: () => Promise.resolve({ _tag: "Right", right: undefined }) };
 }

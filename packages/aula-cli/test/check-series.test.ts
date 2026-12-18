@@ -16,14 +16,13 @@ import type { EnvCapability, LoadUserModuleCapability } from "../src/capabilitie
 import type { NarratorCapability } from "aula-voice";
 import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "./fixtures/thumbnail-module.ts";
 import { checkRoot } from "../src/commands.ts";
 import { runJson } from "../src/problems.ts";
 import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
-import { oneNarrator } from "aula-voice";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";

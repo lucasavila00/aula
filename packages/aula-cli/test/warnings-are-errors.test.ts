@@ -30,12 +30,11 @@ import { expect, test } from "vitest";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { theme as errorsTheme } from "./fixtures/errors/theme.ts";
 import notes from "./fixtures/notes/index.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { check, timeline } from "../src/commands.ts";
-import { oneNarrator } from "aula-voice";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
 

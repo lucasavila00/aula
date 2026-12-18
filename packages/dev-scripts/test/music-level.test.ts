@@ -44,7 +44,7 @@ import { type FsCapability } from "aula-voice/node";
 import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
-import { bandLevels, loudness, truePeak } from "../loudness.ts";
+import { bandLevels, loudness, truePeak } from "./loudness.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */

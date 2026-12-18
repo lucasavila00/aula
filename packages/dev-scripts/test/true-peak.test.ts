@@ -31,7 +31,7 @@ import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
 import { host, loadVideo } from "aula-project/node";
-import { loudness, truePeak } from "../loudness.ts";
+import { loudness, truePeak } from "./loudness.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */

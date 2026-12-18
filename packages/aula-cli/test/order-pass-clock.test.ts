@@ -6,12 +6,12 @@ import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
-import { oneNarrator, type Timing, type NarratorCapability } from "aula-voice";
+import { type Timing, type NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
-import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "../src/commands.ts";
 import errors from "./fixtures/errors/index.ts";
 import notes from "./fixtures/notes/index.ts";

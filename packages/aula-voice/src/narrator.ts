@@ -102,11 +102,6 @@ export interface Narrators {
   files(voice: string, language: NarrationLanguage): Promise<Either<VoiceDownload, void>>;
 }
 
-/** The narrators of the one narrator `given`, for each voice: for tests with a fake narrator. */
-export function oneNarrator(given: Narrator): Narrators {
-  return { of: () => given, files: () => Promise.resolve({ _tag: "Right", right: undefined }) };
-}
-
 /** The narrator of `voice` speaking `language` in this thread, kept in `runStorage`: aula-voice,
  * or a Phonon voice. The Phonon voices share one runtime, and the voices of one model share that
  * model: the runtime loads one time in a thread, and the weights of each model are in its memory
