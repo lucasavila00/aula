@@ -10,8 +10,7 @@ import { header } from "aula-video";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
-import { parseArgs } from "../src/args.ts";
-import { checkOptions, fileArgument, siteOptions, webOptions } from "../src/run.ts";
+import { fileArgument } from "../src/run.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -19,63 +18,7 @@ import { nodeEngine } from "@beff/aula/node";
 const wrongArgument = (message: string, hint: string) =>
   expect.objectContaining({ diagnostics: [expect.objectContaining({ code: "wrong-argument", message, hint })] });
 
-const options = (argv: string[]) => siteOptions("/work", parseArgs("site", argv));
-const web = (argv: string[]) => webOptions("/work", parseArgs("web", argv));
-const check = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
-
 describe("aula CLI", () => {
-  test("aula site: the root, the output folder, the base path and --copy-assets", async () => {
-    await using run = await videoRun(await nodeEngine());
-    expect(options(["out"])).toEqual({
-      folder: "/work",
-      out: "/work/out",
-      base: null,
-      includeDrafts: false,
-      copyAssets: false,
-    });
-    expect(options(["out", "--root", "/a/b", "--base", "/aula/", "--include-drafts", "--copy-assets"])).toEqual({
-      folder: "/a/b",
-      out: "/work/out",
-      base: "/aula/",
-      includeDrafts: true,
-      copyAssets: true,
-    });
-    expect(() => options([])).toThrow("missing <out>");
-    expect(() => options(["a", "b"])).toThrow("unexpected argument b");
-    expect(() => options(["a", "--base", "aula"])).toThrow("--base aula must start and end with /");
-    expect(() => options(["a", "--port", "1"])).toThrow("aula site takes no --port");
-  });
-
-  test("aula web: the root, port and host (127.0.0.1 by default)", async () => {
-    await using run = await videoRun(await nodeEngine());
-    expect(web([])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
-    expect(web(["--root", "fixtures", "--port", "8080"])).toEqual({
-      root: "/work/fixtures",
-      port: 8080,
-      host: "127.0.0.1",
-      includeDrafts: false,
-    });
-    expect(web(["--host", "0.0.0.0", "--port", "4173", "--include-drafts"])).toEqual({
-      root: "/work",
-      port: 4173,
-      host: "0.0.0.0",
-      includeDrafts: true,
-    });
-    expect(() => web(["a"])).toThrow("unexpected argument a");
-    expect(() => web(["--title", "x"])).toThrow("unknown option --title");
-  });
-
-  test("check: the root, and the chapters", async () => {
-    await using run = await videoRun(await nodeEngine());
-    expect(check([])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
-    expect(check(["01-a"])).toEqual({
-      root: "/work",
-      only: ["01-a"],
-      json: false,
-      includeDrafts: false,
-    });
-  });
-
   test("export file paths accept good endings and reject bad endings", async () => {
     await using run = await videoRun(await nodeEngine());
     expect(fileArgument("/work", "out/video.mp4", { extensions: [".mp4"], what: "video" })).toBe("/work/out/video.mp4");

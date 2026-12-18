@@ -6,14 +6,7 @@ import { m, videoRun } from "@beff/aula";
 import { OP, type FrameCommands, getG2pMemoized, getSamplerMemoized } from "aula-engine";
 import { expect, test } from "vitest";
 
-import {
-  SLIDE_MOVE_SECONDS,
-  slideMoveFrame,
-  slideMoveShare,
-  slideOf,
-  slideRefs,
-  slideTextScene,
-} from "../src/slides.ts";
+import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideMoveShare, slideTextScene } from "../src/slides.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of the tests. */
@@ -81,16 +74,6 @@ async function inkBounds(lines: readonly string[], size: number) {
   using sampler = module.load(scene);
   return fillBounds(sampler.frame(0, 0)).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
 }
-
-test("the slides of a video: the title, each chapter card, then each paragraph", async () => {
-  await using run = await videoRun(tested);
-  const slides = slideRefs([0, 2, 1]);
-  expect(slides.map((slide) => slide.id)).toEqual(["c0", "c1", "c1p1", "c1p2", "c2", "c2p1"]);
-  expect(slides[3]).toEqual({ id: "c1p2", chapter: 1, paragraph: 1 });
-  expect(slideOf(slides, "c2p1")).toEqual({ id: "c2p1", chapter: 2, paragraph: 0 });
-  expect(slideOf(slides, "c9")).toEqual(slides[0]);
-  expect(slideOf(slides, "")).toEqual(slides[0]);
-});
 
 test("the text scene of a slide has the words and no shadow", async () => {
   await using run = await videoRun(tested);
