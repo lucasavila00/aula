@@ -5,7 +5,7 @@ import { engine } from "./run-engine.ts";
 import {
   type Animation,
   type DecimalNumberOptions,
-  type StyleOptions,
+  type ShapeStyleOptions,
   type TexOptions,
   type TextOptions,
   BLACK,
@@ -71,7 +71,7 @@ export interface GridConfig {
 }
 
 /** The style options as the engine's record. */
-function styleOptionsRecord(style: StyleOptions) {
+function styleOptionsRecord(style: ShapeStyleOptions) {
   return {
     ...(style.color == null ? {} : { color: style.color }),
     ...(style.fillColor == null ? {} : { fillColor: style.fillColor }),
@@ -98,7 +98,7 @@ export interface TableOptions {
   elementToMobject?: ElementToMobject | null | undefined;
   elementToMobjectConfig?: ElementConfig | null | undefined;
   arrangeInGridConfig?: GridConfig | null | undefined;
-  lineConfig?: StyleOptions | null | undefined;
+  lineConfig?: ShapeStyleOptions | null | undefined;
 }
 
 /** What Table keeps besides its node. */
@@ -194,7 +194,7 @@ export class TableMobject extends Mobject {
   }
   /** The rectangle of the cell at `pos` (`[row, column]`, from 1), with half the buffs around the
    * entries, as a Polygon with the style options. */
-  getCell(pos: readonly [number, number] = [1, 1], opts: StyleOptions = {}): Mobject {
+  getCell(pos: readonly [number, number] = [1, 1], opts: ShapeStyleOptions = {}): Mobject {
     const cells = this.#p.mobTable.flat().map(raw);
     const rowLengths = Uint32Array.from(this.#p.mobTable, (row) => row.length);
     const corners = engine().tableCell(cells, rowLengths, [pos[0], pos[1]], this.hBuff, this.vBuff);
@@ -287,18 +287,18 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
     rowLabels,
     colLabels,
     topLeftEntry,
-    vBuff: vBuffValue = 0.8,
-    hBuff: hBuffValue = 1.3,
-    includeOuterLines: includeOuterLinesValue = false,
-    includeInnerLines: includeInnerLinesValue = true,
-    addBackgroundRectanglesToEntries: addBackgroundRectanglesToEntriesValue = false,
-    entriesBackgroundColor: entriesBackgroundColorValue = BLACK,
-    includeBackgroundRectangle: includeBackgroundRectangleValue = false,
-    backgroundRectangleColor: backgroundRectangleColorValue = BLACK,
-    elementToMobject: elementToMobjectValue = entryText((s, c) => Paragraph(s, c)),
-    elementToMobjectConfig: elementToMobjectConfigValue = {},
-    arrangeInGridConfig: arrangeInGridConfigValue = {},
-    lineConfig: lineConfigValue = {},
+    vBuff: vBuffValue,
+    hBuff: hBuffValue,
+    includeOuterLines: includeOuterLinesValue,
+    includeInnerLines: includeInnerLinesValue,
+    addBackgroundRectanglesToEntries: addBackgroundRectanglesToEntriesValue,
+    entriesBackgroundColor: entriesBackgroundColorValue,
+    includeBackgroundRectangle: includeBackgroundRectangleValue,
+    backgroundRectangleColor: backgroundRectangleColorValue,
+    elementToMobject: elementToMobjectValue,
+    elementToMobjectConfig: elementToMobjectConfigValue,
+    arrangeInGridConfig: arrangeInGridConfigValue,
+    lineConfig: lineConfigValue,
   } = opts;
   const vBuff = vBuffValue ?? 0.8;
   const hBuff = hBuffValue ?? 1.3;
@@ -460,19 +460,19 @@ export class MatrixMobject extends Mobject {
  * (a `MathTex` by default), between brackets that `\\left` and `\\right` draw. */
 export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOptions = {}): MatrixMobject {
   const {
-    vBuff: vBuffValue = 0.8,
-    hBuff: hBuffValue = 1.3,
-    bracketHBuff: bracketHBuffValue = MED_SMALL_BUFF,
-    bracketVBuff: bracketVBuffValue = MED_SMALL_BUFF,
-    addBackgroundRectanglesToEntries: addBackgroundRectanglesToEntriesValue = false,
-    includeBackgroundRectangle: includeBackgroundRectangleValue = false,
-    elementToMobject: elementToMobjectValue = entryText((s, c) => MathTex(s, c)),
-    elementToMobjectConfig: elementToMobjectConfigValue = {},
-    elementAlignmentCorner: elementAlignmentCornerValue = DR,
-    leftBracket: leftBracketValue = "[",
-    rightBracket: rightBracketValue = "]",
-    stretchBrackets: stretchBracketsValue = true,
-    bracketConfig: bracketConfigValue = {},
+    vBuff: vBuffValue,
+    hBuff: hBuffValue,
+    bracketHBuff: bracketHBuffValue,
+    bracketVBuff: bracketVBuffValue,
+    addBackgroundRectanglesToEntries: addBackgroundRectanglesToEntriesValue,
+    includeBackgroundRectangle: includeBackgroundRectangleValue,
+    elementToMobject: elementToMobjectValue,
+    elementToMobjectConfig: elementToMobjectConfigValue,
+    elementAlignmentCorner: elementAlignmentCornerValue,
+    leftBracket: leftBracketValue,
+    rightBracket: rightBracketValue,
+    stretchBrackets: stretchBracketsValue,
+    bracketConfig: bracketConfigValue,
   } = opts;
   const vBuff = vBuffValue ?? 0.8;
   const hBuff = hBuffValue ?? 1.3;

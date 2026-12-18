@@ -7,7 +7,7 @@ import {
   type DecimalNumberMobject,
   type Mobjects,
   type MobjectAttributes,
-  type StyleOptions,
+  type ShapeStyleOptions,
   Animation,
   BLACK,
   DecimalNumber,
@@ -158,7 +158,7 @@ export class VectorizedPointMobject extends Mobject {
 }
 
 /** The options of VectorizedPoint (Manim's keyword arguments). */
-export interface VectorizedPointOptions extends StyleOptions {
+export interface VectorizedPointOptions extends ShapeStyleOptions {
   artificialWidth?: number | null | undefined;
   artificialHeight?: number | null | undefined;
 }
@@ -242,7 +242,7 @@ export class ScreenRectangleMobject extends Mobject {
 
 /** Manim's `ScreenRectangle({ aspectRatio, height })`: 16:9 and 4 high by default. */
 export function ScreenRectangle(
-  opts: StyleOptions & { aspectRatio?: number | null | undefined; height?: number | null | undefined } = {},
+  opts: ShapeStyleOptions & { aspectRatio?: number | null | undefined; height?: number | null | undefined } = {},
 ): ScreenRectangleMobject {
   const { aspectRatio: aspectRatioValue = 16 / 9, height: heightValue = 4, ...style } = opts;
   const aspectRatio = aspectRatioValue ?? 16 / 9;
@@ -252,7 +252,7 @@ export function ScreenRectangle(
 
 /** A ScreenRectangle as high as the frame: Manim's `FullScreenRectangle`. */
 export function FullScreenRectangle(
-  opts: StyleOptions & { aspectRatio?: number | null | undefined } = {},
+  opts: ShapeStyleOptions & { aspectRatio?: number | null | undefined } = {},
 ): ScreenRectangleMobject {
   const r = ScreenRectangle(opts);
   r.height = FRAME_HEIGHT;

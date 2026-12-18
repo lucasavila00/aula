@@ -2,26 +2,23 @@
 // letter M), with its animations `create` and `expand`. The letters are Manim's own SVG paths.
 import { engine } from "./run-engine.ts";
 import {
-  type Animation,
+  Animation,
   DOWN,
   LEFT,
   ORIGIN,
   RIGHT,
-  TAU,
   UP,
   Mobject,
-  polyline,
   VGroup,
   add,
-  easeInOutCubic,
+  engineAnimation,
   mul,
+  polyline,
   raw,
-  smooth,
-  sub,
   wrong,
 } from "./engine.ts";
 import type { Point } from "aula-engine";
-import { AnimationGroup, FadeIn, Succession, UpdateFromAlphaFunc } from "./animations.ts";
+import { AnimationGroup, FadeIn } from "./animations.ts";
 
 import { Circle, Square, Triangle } from "./geometry.ts";
 
@@ -41,13 +38,6 @@ function letter(d: string): Mobject {
     .flat()
     .map(([x, y]): Point => [x, -y]);
   return polyline(ORIGIN, ORIGIN).setPoints(points).setStroke({ width: 0 }).center();
-}
-
-/** Moves the children of `parent` so that `first` is the first one (Manim `add_to_back`). */
-function toBack(parent: Mobject, first: Mobject): void {
-  const rest = parent.submobjects.filter((s) => s !== first);
-  parent.remove(...parent.submobjects);
-  parent.add(first, ...rest);
 }
 
 /** Manim's banner: `ManimBanner({ darkTheme })`. Its submobjects are `shapes` and `M`;
@@ -109,87 +99,29 @@ export class ManimBannerMobject extends Mobject {
     if (!["left", "right", "center"].includes(direction)) {
       wrong("expand", `direction must be "left", "right" or "center"; got ${JSON.stringify(direction)}`);
     }
-    const offset = 6.25 * this.scaleFactor;
-    const overshoot = this.scaleFactor * 0.8;
-    this.anim.nextTo(this.M, RIGHT, { buff: 0.06 }).alignTo(this.M, DOWN);
-    this.anim.setOpacity(0);
-    this.shapes.saveState();
-    const clone = (this.anim.submobjects.at(-1) ?? this.anim).copy();
-    this.add(clone);
-    clone.moveTo(this.shapes);
-    const savedLeft = this.M.getLeft()[0];
-    const left = [this.M, this.anim, clone];
-    const shift = (vector: Point): void => {
-      this.shapes.restore();
-      const now = Math.min(...left.map((m) => m.getLeft()[0]));
-      for (const m of left) m.shift([savedLeft - now, 0]);
-      if (direction === "right") this.shapes.shift(vector);
-      else if (direction === "center") {
-        this.shapes.shift(mul(vector, 0.5));
-        for (const m of left) m.shift(mul(vector, -0.5));
-      } else for (const m of left) m.shift(mul(vector, -1));
-    };
-    const slide = UpdateFromAlphaFunc(
-      this,
-      (_mob, alpha) => {
-        shift(mul(RIGHT, alpha * (offset + overshoot)));
-        for (const l of this.anim.submobjects) {
-          if (this.square.getCenter()[0] > l.getCenter()[0]) l.setOpacity(1);
-        }
-        if (alpha === 1) {
-          if (!this.submobjects.includes(this.anim)) this.add(this.anim);
-          toBack(this, this.anim);
-          this.shapes.saveState();
-        }
-      },
-      { runTime: (runTime * 2) / 3, rateFunc: easeInOutCubic },
+    return engineAnimation(
+      Animation,
+      engine().bannerExpand(
+        raw(this),
+        raw(this.M),
+        raw(this.anim),
+        raw(this.shapes),
+        raw(this.square),
+        this.scaleFactor,
+        runTime,
+        direction,
+      ),
+      undefined,
+      {},
+      {},
     );
-    const back = UpdateFromAlphaFunc(
-      this,
-      (_mob, alpha) => {
-        if (alpha === 0) {
-          clone.setOpacity(1);
-          clone.moveTo(this.anim.submobjects.at(-1) ?? this.anim);
-          this.anim.setOpacity(1);
-        }
-        shift(mul(LEFT, alpha * overshoot));
-        if (alpha === 1) {
-          this.remove(clone);
-          toBack(this, this.shapes);
-        }
-      },
-      { runTime: runTime / 3, rateFunc: smooth },
-    );
-    return Succession(slide, back);
   }
 }
 
 /** Manim's `SpiralIn`: each shape flies in on a spiral from 8 times its distance to the
  * centre, and fades in during the first 0.3 of the time. */
 function spiralIn(shapes: Mobject, runTime: number): Animation {
-  const centre = shapes.getCenter();
-  const originals = shapes.submobjects.map((s) => s.copy());
-  const finals = shapes.submobjects.map((s) => s.getCenter());
-  const starts = finals.map((f) => add(f, mul(sub(f, centre), 8)));
-  return UpdateFromAlphaFunc(
-    shapes,
-    (mob, alpha) => {
-      mob.submobjects.forEach((shape, i) => {
-        const original = originals[i];
-        const [start, final] = [starts[i] ?? ORIGIN, finals[i] ?? ORIGIN];
-        if (original == null) return;
-        shape.become(original).moveTo(start);
-        shape.shift(mul(sub(final, start), alpha));
-        shape.rotate(TAU * alpha, { aboutPoint: centre });
-        shape.rotate(-TAU * alpha, { aboutPoint: shape.getCenter() });
-        shape.setFill({ opacity: Math.min(original.getFillOpacity(), (alpha * original.getFillOpacity()) / 0.3) });
-        shape.setStroke({
-          opacity: Math.min(original.getStrokeOpacity(), (alpha * original.getStrokeOpacity()) / 0.3),
-        });
-      });
-    },
-    { runTime },
-  );
+  return engineAnimation(Animation, engine().bannerSpiralIn(raw(shapes), runTime), shapes, {}, {});
 }
 
 function banner(darkTheme: boolean): ManimBannerMobject {

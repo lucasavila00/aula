@@ -6,8 +6,6 @@ import {
   type Animation,
   type AnimationOptions,
   type RateFunc,
-  FRAME_HEIGHT,
-  FRAME_WIDTH,
   Mobject,
   polyline,
   add,
@@ -19,10 +17,10 @@ import {
   wrong,
   YELLOW,
 } from "./engine.ts";
-import type { Color, Point, Mobject as RawMobject } from "aula-engine";
+import { register, type Color, type Point, type Mobject as RawMobject } from "aula-engine";
 import { AnimationGroup, Create, Succession, UpdateFromAlphaFunc } from "./animations.ts";
 import { BLUE_E, GREEN, RED } from "./generated/colors-palette.ts";
-import { type ParsableManimColor, colorToRgb, colorToRgba, interpolateColor, rgbToColor } from "./colors.ts";
+import { type ParsableManimColor, colorToRgb, rgbToColor } from "./colors.ts";
 
 import { type ArrowSettings, Vector } from "./geometry.ts";
 import { sigmoid } from "./utils.ts";
@@ -113,12 +111,7 @@ export class VectorFieldMobject extends Mobject {
   posToColor(pos: Point): Color {
     const { single, scheme, min, max, colors } = this.#c;
     if (single != null) return single;
-    const value = Math.min(Math.max(scheme(this.#c.func(pos)), min), max);
-    let alpha = max === min ? 0 : ((value - min) / (max - min)) * (colors.length - 1);
-    const c1 = colors[Math.floor(alpha)] ?? YELLOW;
-    const c2 = colors[Math.min(Math.floor(alpha + 1), colors.length - 1)] ?? c1;
-    alpha %= 1;
-    return interpolateColor(c1, c2, alpha);
+    return engine().vectorFieldColor(scheme(this.#c.func(pos)), min, max, colors);
   }
   /** `func` moved by `shiftVector` (Manim `shift_func`). Also `m.VectorField.shiftFunc`. */
   shiftFunc(func: VectorFunction, shiftVector: Point): VectorFunction {
@@ -186,14 +179,7 @@ export class VectorFieldMobject extends Mobject {
   ): (values: readonly number[], opacity?: number | null | undefined) => [number, number, number, number][] {
     const list = colors.map((c) => rgbToColor(colorToRgb(c)));
     return (values, opacity = 1) =>
-      values.map((v) => {
-        const alpha = Math.min(Math.max(end === start ? 0 : (v - start) / (end - start), 0), 1);
-        const scaled = alpha * (list.length - 1);
-        const i = Math.floor(scaled);
-        const c = interpolateColor(list[i] ?? YELLOW, list[Math.min(i + 1, list.length - 1)] ?? YELLOW, scaled % 1);
-        const [r, g, b] = colorToRgba(c);
-        return [r, g, b, opacity ?? 1];
-      });
+      engine().vectorizedRgbaGradient(Float64Array.from(values), start, end, list, opacity ?? 1);
   }
 }
 
@@ -213,17 +199,19 @@ export const VectorField = Object.assign(
 /** `[min, max]` or `[min, max, step]` of a field (the step defaults to 0.5). */
 export type FieldRange = readonly [number, number] | readonly [number, number, number];
 
+/** The engine's field range of a range of the options, or undefined when left out. */
+function rangeOption(r: FieldRange | null | undefined) {
+  if (r == null) return undefined;
+  const [lo, hi, step] = r;
+  return { lo, hi, step };
+}
+
 /** Manim's field ranges: the frame by default, the step 0.5, and the end included. */
 function fieldRanges(
   xRange: FieldRange | undefined | null,
   yRange: FieldRange | undefined | null,
-): [number[], number[]] {
-  const full = (r: FieldRange | undefined | null, half: number): number[] => {
-    const [lo, hi, d = 0.5] = r ?? [Math.floor(-half), Math.ceil(half)];
-    const n = Math.max(0, Math.ceil((hi + d - lo) / d));
-    return Array.from({ length: n }, (_, i) => lo + i * d);
-  };
-  return [full(xRange, FRAME_WIDTH / 2), full(yRange, FRAME_HEIGHT / 2)];
+): [Float64Array, Float64Array] {
+  return engine().fieldRanges(rangeOption(xRange), rangeOption(yRange));
 }
 
 /** The options of ArrowVectorField (Manim's keyword arguments). */
@@ -285,11 +273,6 @@ export function ArrowVectorField(func: VectorFunction, opts: ArrowVectorFieldOpt
   return f.setOpacity(opacity);
 }
 
-/** The step of a field range (default 0.5). */
-function step(r: FieldRange | undefined | null): number {
-  return r?.[2] ?? 0.5;
-}
-
 /** The options of StreamLines (Manim's keyword arguments). */
 export interface StreamLinesOptions extends VectorFieldOptions {
   xRange?: FieldRange | null | undefined;
@@ -324,12 +307,6 @@ interface Flow {
   flowSpeed: number;
   timeWidth: number;
   rateFunc: RateFunc;
-}
-
-/** The part of a passing flash at `alpha` (Manim `ShowPassingFlash`). */
-function flash(alpha: number, timeWidth: number): [number, number] {
-  const upper = alpha * (1 + timeWidth);
-  return [Math.max(upper - timeWidth, 0), Math.min(upper, 1)];
 }
 
 /** The traces of agents in a field: Manim's `StreamLines`. Its submobjects are the lines. */
@@ -370,12 +347,9 @@ export class StreamLinesMobject extends VectorFieldMobject {
   ): Animation {
     const time =
       runTime == null ? this.virtualTime : typeof runTime === "function" ? runTime(this.virtualTime) : runTime;
-    const lag = lagRatio ?? time / 2 / Math.max(1, this.submobjects.length);
-    const order = this.#lines.map((_, i) => i);
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(this.#random() * (i + 1));
-      [order[i], order[j]] = [order[j] ?? j, order[i] ?? i];
-    }
+    const lag = engine().streamLinesLag(lagRatio, time, this.submobjects.length);
+    const randoms = Float64Array.from(this.#lines.slice(1), () => this.#random());
+    const order = Array.from(engine().streamLinesOrder(this.#lines.length, randoms));
     const animations = order.map((i) => Create(this.#lines[i]?.mob ?? this, { ...opts, runTime: time }));
     return AnimationGroup(...animations, { lagRatio: lag });
   }
@@ -401,18 +375,17 @@ export class StreamLinesMobject extends VectorFieldMobject {
     const rateFunc = rateFuncValue ?? linear;
     if (this.#flow != null) this.removeUpdater(this.#flow.updater);
     for (const line of this.#lines) {
-      line.time = this.#random() * this.virtualTime * (warmUp ? -1 : 1);
+      line.time = engine().streamLineStartTime(this.#random(), this.virtualTime, warmUp);
     }
     const show = (line: Line, time: number): void => {
-      const runTime = line.duration / flowSpeed;
-      const alpha = rateFunc(Math.min(Math.max(time / runTime, 0), 1));
-      const [lo, hi] = flash(alpha, timeWidth);
+      const ratio = engine().streamLinesFlowRatio(time, line.duration, flowSpeed);
+      const alpha = rateFunc(ratio);
+      const [lo, hi] = engine().passingFlashBounds(alpha, timeWidth);
       line.mob.setPoints(engine().pathPart(line.points, lo, hi));
     };
     const updater = (_m: Mobject, dt: number): void => {
       for (const line of this.#lines) {
-        line.time += dt * flowSpeed;
-        if (line.time >= this.virtualTime) line.time -= this.virtualTime;
+        line.time = engine().streamLinesAdvance(line.time, dt, flowSpeed, this.virtualTime);
         show(line, line.time);
       }
     };
@@ -429,8 +402,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
     }
     this.removeUpdater(flow.updater);
     this.#flow = undefined;
-    const maxRunTime = this.virtualTime / flow.flowSpeed;
-    const creationRunTime = (maxRunTime / (1 + flow.timeWidth)) * easeOutSine(0.001) * 1000;
+    const creationRunTime = engine().streamLinesEndSettings(this.virtualTime, flow.flowSpeed, flow.timeWidth);
     const animations = this.#lines.map((line) => {
       const draw = UpdateFromAlphaFunc(
         line.mob,
@@ -440,6 +412,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
         { runTime: creationRunTime, rateFunc: easeOutSine },
       );
       const t0 = line.time;
+      const [firstRunTime, flowRunTime] = engine().streamLinesEndTimes(t0, this.virtualTime, flow.flowSpeed);
       const first =
         t0 <= 0
           ? UpdateFromAlphaFunc(
@@ -447,17 +420,17 @@ export class StreamLinesMobject extends VectorFieldMobject {
               (mob, alpha) => {
                 if (alpha === 0) mob.setStroke({ opacity: 0 });
               },
-              { runTime: Math.max(-t0 / flow.flowSpeed, 1e-3), rateFunc: linear },
+              { runTime: firstRunTime, rateFunc: linear },
             )
           : UpdateFromAlphaFunc(
               line.mob,
               (mob, alpha) => {
-                const time = t0 + alpha * (this.virtualTime - t0);
-                const flashAlpha = flow.rateFunc(Math.min(time / (line.duration / flow.flowSpeed), 1));
-                const [lo, hi] = flash(flashAlpha, flow.timeWidth);
+                const time = engine().streamLinesEndTime(t0, alpha, this.virtualTime);
+                const flashAlpha = flow.rateFunc(engine().streamLinesEndRatio(time, line.duration, flow.flowSpeed));
+                const [lo, hi] = engine().passingFlashBounds(flashAlpha, flow.timeWidth);
                 mob.setPoints(engine().pathPart(line.points, lo, hi));
               },
-              { runTime: Math.max(maxRunTime - t0 / flow.flowSpeed, 1e-3), rateFunc: linear },
+              { runTime: flowRunTime, rateFunc: linear },
             );
       return Succession(first, draw);
     });
@@ -472,13 +445,13 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
     xRange,
     yRange,
     noiseFactor,
-    nRepeats: nRepeatsValue = 1,
-    dt: dtValue = 0.05,
-    virtualTime: virtualTimeValue = 3,
-    maxAnchorsPerLine: maxAnchorsPerLineValue = 100,
-    padding: paddingValue = 3,
-    strokeWidth: strokeWidthValue = 1,
-    opacity: opacityValue = 1,
+    nRepeats: nRepeatsValue,
+    dt: dtValue,
+    virtualTime: virtualTimeValue,
+    maxAnchorsPerLine: maxAnchorsPerLineValue,
+    padding: paddingValue,
+    strokeWidth: strokeWidthValue,
+    opacity: opacityValue,
     ...field
   } = opts;
   const nRepeats = nRepeatsValue ?? 1;
@@ -490,42 +463,21 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
   const opacity = opacityValue ?? 1;
   const s = new StreamLinesMobject(engine().vGroup([]), func, field);
   s.virtualTime = virtualTime;
-  const [xs, ys] = fieldRanges(xRange, yRange);
-  const noise = noiseFactor ?? step(yRange) / 2;
-  const random = seededRandom(0);
-  const [xMin, xMax] = [xs[0] ?? 0, (xs.at(-1) ?? 0) + step(xRange)];
-  const [yMin, yMax] = [ys[0] ?? 0, (ys.at(-1) ?? 0) + step(yRange)];
-  const outside = (p: Point): boolean =>
-    p[0] < xMin - padding ||
-    p[0] > xMax + padding - step(xRange) ||
-    p[1] < yMin - padding ||
-    p[1] > yMax + padding - step(yRange);
-  const maxSteps = Math.ceil(virtualTime / dt) + 1;
-  for (let n = 0; n < nRepeats; n++) {
-    for (const x of xs) {
-      for (const y of ys) {
-        const start: Point = [x - noise / 2 + noise * random(), y - noise / 2 + noise * random()];
-        const points = [start];
-        let steps = maxSteps;
-        for (let k = 0; k < maxSteps; k++) {
-          const last = points.at(-1) ?? start;
-          const next = add(last, mul(func(last), dt));
-          if (outside(next)) {
-            steps = k;
-            break;
-          }
-          points.push(next);
-        }
-        if (steps === 0) continue;
-        const every = Math.max(1, Math.floor(points.length / maxAnchorsPerLine));
-        const anchors = points.filter((_, i) => i % every === 0);
-        if (anchors.length < 2) continue;
-        const line = polyline(anchors).setPointsSmoothly(anchors);
-        const middle = anchors[Math.floor(anchors.length / 2)] ?? start;
-        line.setStroke(s.posToColor(middle), { width: strokeWidth, opacity });
-        s.addLine(line, steps * dt);
-      }
-    }
+  const lines = engine().streamLines(
+    register(func),
+    rangeOption(xRange),
+    rangeOption(yRange),
+    noiseFactor,
+    nRepeats,
+    dt,
+    virtualTime,
+    maxAnchorsPerLine,
+    padding,
+  );
+  for (const line of lines) {
+    const mob = polyline(line.anchors).setPointsSmoothly(line.anchors);
+    mob.setStroke(s.posToColor(line.middle), { width: strokeWidth, opacity });
+    s.addLine(mob, line.duration);
   }
   return s;
 }

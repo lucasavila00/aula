@@ -67,6 +67,9 @@ for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
     at,
     body
       .replaceAll('from "aula-engine"', `from "${specifier}"`)
+      // tsc keeps the `.ts` of a relative import in a declaration; NodeNext and the package
+      // checks load the `.js` next to it. Only a declaration's `from` lines, not its comments.
+      .replace(/^(\s*(?:(?:import|export)\b[^\n]*?|\})\s+from\s+["'])(\.{1,2}\/[^"']+)\.ts(["'])/gm, "$1$2.js$3")
       // tsc names the reference of src/index.ts from dist/: the copy is next to it.
       .replace('/// <reference path="../src/files.d.ts"', '/// <reference path="./files.d.ts"'),
   );

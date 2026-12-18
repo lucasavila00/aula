@@ -11,7 +11,6 @@ import {
   ORIGIN,
   PIXEL_WIDTH,
   PURE_YELLOW,
-  TAU,
   WHITE,
   ink,
   Mobject,
@@ -32,18 +31,9 @@ export type Point = EnginePoint;
 /** Frame units of one pixel of the frame. */
 const PIXEL = FRAME_WIDTH / PIXEL_WIDTH;
 
-/** The points of a node of squares (the centres of its square subpaths), and their side. */
-function squareCentres(node: Mobject): { points: Point[]; side: number } {
-  const p = node.getPoints();
-  const points: Point[] = [];
-  let side = 0;
-  for (let i = 0; i + 15 < p.length; i += 16) {
-    const a = p[i] ?? ORIGIN;
-    const c = p[i + 8] ?? ORIGIN;
-    points.push([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]);
-    side = norm(sub(p[i + 4] ?? a, a));
-  }
-  return { points, side };
+/** The points of a node of squares (the centres of its square subpaths). */
+function squareCentres(node: Mobject): Point[] {
+  return engine().squareCentres(node.getPoints());
 }
 
 function sameRgba(a: Rgba, b: Rgba): boolean {
@@ -57,8 +47,7 @@ function lerpRgba(a: Rgba, b: Rgba, t: number): Rgba {
 
 /** NumPy's `arange(start, stop, step)`. */
 function arange(start: number, stop: number, step: number): number[] {
-  const n = Math.max(0, Math.ceil((stop - start) / step));
-  return Array.from({ length: n }, (_, i) => start + i * step);
+  return Array.from(engine().arange(start, stop, step));
 }
 
 /** A cloud of points: Manim's `PMobject`. Its submobjects are the colour runs of its own
@@ -80,13 +69,13 @@ export class PMobjectMobject extends Mobject {
 
   /** The own points, in order. */
   #points(): Point[] {
-    return this.#runs().flatMap((r) => squareCentres(r).points);
+    return this.#runs().flatMap((r) => squareCentres(r));
   }
   /** The own colour of each own point. */
   #rgbas(): Rgba[] {
     return this.#runs().flatMap((r) => {
       const rgba = colorToRgba(r.getFillColor(), r.getFillOpacity());
-      return squareCentres(r).points.map(() => rgba);
+      return squareCentres(r).map(() => rgba);
     });
   }
   /** The nodes of the own points: the submobjects with points and no submobjects. */
@@ -429,14 +418,7 @@ export class PointCloudDotMobject extends Mobject1DMobject {
   }
   /** Adds the rings of points about the centre (Manim `generate_points`). */
   generatePoints(): this {
-    const e = this.epsilon;
-    const points = arange(e, this.radius, e).flatMap((r) => {
-      const n = Math.floor((TAU * (r + e)) / e);
-      return Array.from({ length: n }, (_, k): Point => {
-        const theta = n === 1 ? 0 : (TAU * k) / (n - 1);
-        return [r * Math.cos(theta), r * Math.sin(theta)];
-      });
-    });
+    const points = engine().pointCloudDotPoints(this.epsilon, this.radius);
     return this.addPoints(points);
   }
 }
