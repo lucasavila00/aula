@@ -97,6 +97,22 @@ pnpm test:web         # Playwright
 - Write issues and PR descriptions for a reader who does not know the conversation.
 - Do not force push to `main` or rewrite its history.
 
+### Worktrees
+
+A new worktree needs a long `pnpm install` and a cold Rust build. Reuse one instead.
+
+1. The coordinator gives each agent a worktree in its brief. A worktree is free when its agent is done.
+2. The agent starts its branch in that worktree, then installs:
+
+   ```sh
+   git fetch origin main && git switch -c <branch> origin/main
+   pnpm install
+   ```
+
+   `pnpm install` is fast in a used worktree, and it makes the generated files again. Cargo reuses `target/`.
+3. The agent works only in its worktree, and pushes all of its work.
+4. Make a new worktree only when every worktree has an agent.
+
 ## Known issues
 
 Open limits that we keep. Do not report them again. If one causes a real problem, open a new issue that links to the old one.
