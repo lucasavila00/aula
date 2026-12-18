@@ -4,8 +4,17 @@
 // between catches it; a failure that a caller handles is an `Either` (docs/agents/development.md#errors).
 // Only the files of the rule's `files` option may catch: the top-level handler of each process,
 // `user-code.ts` (chapter and kit code) and the adapters of platform APIs that report a handled
-// failure only by a throw. A new catch needs a change to that list, not a comment. The rule also
+// failure only by a throw. An entry can name one function (`<file>#<function>`), so the rest of
+// that file still holds no catch. A new catch needs a change to that list, not a comment: the
+// rule reports any `oxlint-disable` of `aula/no-catch` or `aula/no-swallow`. The rule also
 // reports the catches that are not a `catch`: `.then(onDone, onFail)` and `Promise.allSettled`.
+//
+// `aula/no-own-error-check`: checking aula's own errors (`Problems`, `StaleBundleError` and
+// `PoolFailure`) with `instanceof` turns a thrown failure into a value somewhere other than the
+// top handler that reports it. Only the files of the rule's `files` option may check them.
+//
+// `aula/keep-cause`: a `new Error(…)` in a catch clause or a rejection handler wraps an error that
+// a caller may show; pass `{ cause }` so the original error and its stack stay.
 //
 // `aula/no-swallow`: in every file, also in the files that may catch, a rejection handler that
 // does nothing hides the error: `.catch(() => undefined)`, `.catch(() => {})`,
@@ -88,6 +97,10 @@ interface Node {
   operator?: string | null | undefined;
   value: unknown;
   optional?: boolean | null | undefined;
+  start?: number | null | undefined;
+  end?: number | null | undefined;
+  range?: readonly [number, number] | null | undefined;
+  comments?: readonly Node[] | null | undefined;
   left?: Node | null | undefined;
   right?: Node | null | undefined;
   types?: readonly Node[] | null | undefined;
@@ -136,10 +149,16 @@ interface Node {
   typeParameters?: Node | null | undefined;
 }
 
+interface SourceCode {
+  getAllComments?: (() => readonly Node[] | null | undefined) | null | undefined;
+  getText?: (() => string) | null | undefined;
+}
+
 interface Context {
   readonly cwd: string;
   readonly filename: string;
   readonly options: readonly unknown[];
+  readonly sourceCode?: SourceCode | null | undefined;
   report(problem: { node: Node; message: string }): void;
 }
 
@@ -153,8 +172,163 @@ function allowed(context: Context): readonly string[] {
   return Array.isArray(files) ? files.filter((f): f is string => typeof f === "string") : [];
 }
 
+interface AllowedEntry {
+  readonly file: string;
+  readonly name?: string | null | undefined;
+}
+
+/** The `files` entries, each a file or `<file>#<function>`. */
+function allowedEntries(context: Context): readonly AllowedEntry[] {
+  return allowed(context).map((entry) => {
+    const hash = entry.indexOf("#");
+    return hash < 0 ? { file: entry } : { file: entry.slice(0, hash), name: entry.slice(hash + 1) };
+  });
+}
+
+/** The name of a key node (`embed`, `serveTasks`, `"name"`). */
+function keyName(key: Node | null | undefined): string | null | undefined {
+  if (key == null) return null;
+  if (key.type === "Identifier" || key.type === "PrivateIdentifier") return key.name;
+  if (key.type === "Literal" && typeof key.value === "string") return key.value;
+  return null;
+}
+
+/** The name a function node declares or is bound to, including a class or object method. */
+function functionNameOf(node: Node): string | null | undefined {
+  if (node.type === "FunctionDeclaration") return node.id?.name;
+  if (node.type === "FunctionExpression" || node.type === "ArrowFunctionExpression") {
+    const parent = node.parent;
+    if (parent == null) return null;
+    if (parent.type === "VariableDeclarator" && parent.id?.type === "Identifier") return parent.id.name;
+    if (parent.type === "MethodDefinition" || parent.type === "PropertyDefinition" || parent.type === "Property") {
+      return keyName(parent.key);
+    }
+    if (parent.type === "AssignmentExpression") {
+      if (parent.left?.type === "Identifier") return parent.left.name;
+      if (parent.left?.type === "MemberExpression") return keyName(parent.left.property);
+    }
+    return null;
+  }
+  if (node.type === "MethodDefinition" || node.type === "PropertyDefinition" || node.type === "Property") {
+    return keyName(node.key);
+  }
+  return null;
+}
+
+/** True when `name` names an enclosing function of `node`. */
+function inFunction(node: Node, name: string): boolean {
+  let current: Node | null | undefined = node;
+  while (current != null) {
+    if (functionNameOf(current) === name) return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+/** True when `node` is in a file or a function that the `files` option allows. */
+function allowedNode(context: Context, entries: readonly AllowedEntry[], node: Node): boolean {
+  const file = fromRoot(context);
+  for (const entry of entries) {
+    if (entry.file !== file) continue;
+    if (entry.name == null || inFunction(node, entry.name)) return true;
+  }
+  return false;
+}
+
+/** True when `comment` disables `aula/no-catch` or `aula/no-swallow`. */
+function disablesCatchRule(value: string): boolean {
+  const trimmed = value.trim();
+  const directive = /^(?:oxlint|eslint)-disable(?:-(?:next-)?line)?(?=\s|$)/u.exec(trimmed);
+  if (directive == null) return false;
+  const rest = trimmed.slice(directive[0].length);
+  const rules = rest.split(/\s-{2,}\s/u)[0] ?? "";
+  return /(?:^|[\s,])aula\/(?:no-catch|no-swallow)(?=$|[\s,])/u.test(rules);
+}
+
+/** The comments of a file: the source code's when oxlint gives it, else the program's. */
+function commentsOf(context: Context, program: Node): readonly Node[] {
+  const fromSource = context.sourceCode?.getAllComments?.();
+  if (Array.isArray(fromSource)) return fromSource;
+  const text = context.sourceCode?.getText?.();
+  if (typeof text === "string") return commentsInText(text);
+  return Array.isArray(program.comments) ? program.comments : [];
+}
+
+/** Comments of `text`, for a caller that gives source text and no comments. */
+function commentsInText(text: string): readonly Node[] {
+  const comments: Node[] = [];
+  let index = 0;
+  while (index < text.length) {
+    const line = text.indexOf("//", index);
+    const block = text.indexOf("/*", index);
+    const starts = [line, block].filter((at) => at >= 0);
+    if (starts.length === 0) break;
+    const start = Math.min(...starts);
+    if (start === line) {
+      const endOfLine = text.indexOf("\n", start);
+      const end = endOfLine < 0 ? text.length : endOfLine;
+      comments.push({ type: "Line", value: text.slice(start + 2, end), start, end, range: [start, end] });
+      index = end;
+    } else {
+      const close = text.indexOf("*/", start + 2);
+      const end = close < 0 ? text.length : close + 2;
+      comments.push({
+        type: "Block",
+        value: text.slice(start + 2, close < 0 ? text.length : close),
+        start,
+        end,
+        range: [start, end],
+      });
+      index = end;
+    }
+  }
+  return comments;
+}
+
+/** True when `node`'s `arguments[1]` is an object with a `cause` property. */
+function hasCauseArgument(node: Node): boolean {
+  const argument = node.arguments?.[1];
+  if (argument?.type !== "ObjectExpression") return false;
+  return (argument.properties ?? []).some((property) => {
+    if (property.type !== "Property" && property.type !== "ObjectProperty") return false;
+    const key = property.key;
+    return key?.name === "cause" || key?.value === "cause";
+  });
+}
+
+/** True when `node` sits in a catch clause or a rejection handler of `.catch` or `.then`. */
+function inCatchOrRejectionHandler(node: Node): boolean {
+  let current: Node | null | undefined = node.parent;
+  while (current != null) {
+    if (current.type === "CatchClause") return true;
+    if (current.type === "ArrowFunctionExpression" || current.type === "FunctionExpression") {
+      const call = current.parent;
+      if (call?.type === "CallExpression") {
+        const callee = call.callee;
+        const property = callee?.type === "MemberExpression" ? callee.property : undefined;
+        const args = call.arguments ?? [];
+        if (property?.name === "catch" && args[0] === current) return true;
+        if (property?.name === "then" && args[1] === current) return true;
+      }
+    }
+    current = current.parent;
+  }
+  return false;
+}
+
 const SWALLOW =
   "do not swallow an error: handle it, or let it go up to the top-level handler (docs/agents/development.md#errors)";
+
+const DISABLE_COMMENT =
+  "do not disable aula/no-catch or aula/no-swallow: add the file or function to the files option of aula/no-catch instead (docs/agents/development.md#errors)";
+
+const OWN_ERRORS = new Set(["Problems", "StaleBundleError", "PoolFailure"]);
+
+const OWN_ERROR_CHECK =
+  "do not check aula's own errors with instanceof outside the top handler files: let the error go up, or return an Either (docs/agents/development.md#errors)";
+
+const KEEP_CAUSE =
+  "keep the cause: pass `{ cause }` to `new Error` in a catch clause or rejection handler (docs/agents/development.md#errors)";
 
 const INLINE_IMPORT_TYPE =
   "use a module-level import type instead of an inline import type member expression: import the type at the top and name it there";
@@ -497,26 +671,68 @@ const plugin = {
         ],
       },
       create: (context: Context) => {
-        if (allowed(context).includes(fromRoot(context))) return {};
+        const entries = allowedEntries(context);
+        const check = (node: Node, at: Node) => {
+          if (!allowedNode(context, entries, node)) context.report({ node: at, message: MESSAGE });
+        };
         return {
+          Program: (node: Node) => {
+            for (const comment of commentsOf(context, node)) {
+              if (typeof comment.value === "string" && disablesCatchRule(comment.value)) {
+                context.report({ node: comment, message: DISABLE_COMMENT });
+              }
+            }
+          },
           CatchClause: (node: Node) => {
-            context.report({ node, message: MESSAGE });
+            check(node, node);
           },
           CallExpression: (node: Node) => {
             const callee = node.callee;
             const property = callee?.type === "MemberExpression" ? callee.property : undefined;
             if (property == null) return;
             // At the name: the place of the `.catch(` or `.then(` of a chain.
-            if (property.name === "catch") context.report({ node: property, message: MESSAGE });
+            if (property.name === "catch") check(node, property);
             if (property.name === "then" && (node.arguments?.length ?? 0) >= 2) {
-              context.report({ node: property, message: MESSAGE });
+              check(node, property);
             }
             if (property.name === "allSettled" && callee?.object?.name === "Promise") {
-              context.report({ node: property, message: MESSAGE });
+              check(node, property);
             }
           },
         };
       },
+    },
+    "no-own-error-check": {
+      meta: {
+        schema: [
+          {
+            type: "object",
+            properties: { files: { type: "array", items: { type: "string" } } },
+            additionalProperties: false,
+          },
+        ],
+      },
+      create: (context: Context) => {
+        const entries = allowedEntries(context);
+        return {
+          BinaryExpression: (node: Node) => {
+            if (node.operator !== "instanceof") return;
+            const right = node.right;
+            if (right?.type !== "Identifier" || typeof right.name !== "string" || !OWN_ERRORS.has(right.name)) return;
+            if (allowedNode(context, entries, node)) return;
+            context.report({ node, message: OWN_ERROR_CHECK });
+          },
+        };
+      },
+    },
+    "keep-cause": {
+      create: (context: Context) => ({
+        NewExpression: (node: Node) => {
+          if (node.callee?.type !== "Identifier" || node.callee.name !== "Error") return;
+          if (hasCauseArgument(node) || !inCatchOrRejectionHandler(node)) return;
+          context.report({ node, message: KEEP_CAUSE });
+        },
+      }),
     },
     "no-swallow": {
       create: (context: Context) => ({

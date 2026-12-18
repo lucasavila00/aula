@@ -23,7 +23,6 @@ export async function fillScreen(window: LockWindow): Promise<boolean> {
   try {
     await orientation.lock("landscape");
     return false;
-    // oxlint-disable-next-line aula/no-catch -- a refused lock is not an error of the page: full screen works, and the toast says what to do
   } catch {
     return true;
   }
