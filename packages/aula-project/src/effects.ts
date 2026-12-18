@@ -1,8 +1,7 @@
 // Effects: the changes of a command to the files and the processes, as plain data. The engine
-// plans the steps of `aula install` (`install-packages` and `install-skills`); `apply` (the
-// executor) is the only code that writes or runs a process, and `shown` (the printer) gives the
-// same steps as text: a dry run uses `shown` in place of `apply`. The two give the same
-// diagnostics, so a dry run has the same message and exit code.
+// plans the steps of `aula install` (`install-packages` and `install-skills`), and gives the
+// lines of a dry run as steps too; `apply` (the executor) is the only code that writes or runs a
+// process. A dry run has the same diagnostics and lines as the real run.
 
 import type { spawn } from "node:child_process";
 import path from "node:path";
@@ -39,13 +38,6 @@ export function runShown(
 export interface Outcome {
   readonly lines: readonly string[];
   readonly failed: readonly Diagnostic[];
-}
-
-/** The printer: what `apply` would do with `step`, and the error of a step that cannot be done. */
-export function shown(step: InstallStep): Outcome {
-  if (step.tag === "apply") return { lines: step.val.effects.map((effect) => `would ${effect.text}`), failed: [] };
-  if (step.tag === "refuse") return { lines: [], failed: [step.val] };
-  return { lines: [`would ${step.val.does}, after the steps above`], failed: [] };
 }
 
 /** `cause` as an Error. */
@@ -106,6 +98,7 @@ export async function apply(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
   step: InstallStep,
 ): Promise<Outcome> {
+  if (step.tag === "lines") return { lines: step.val, failed: [] };
   if (step.tag === "refuse") return { lines: [], failed: [step.val] };
   if (step.tag === "wait") return { lines: [], failed: [step.val.failed] };
   const lines: string[] = [];

@@ -2,9 +2,9 @@
 
 use aula_stage::timeline::motion_frames;
 
-use crate::bindings::aula::engine::types::EmbedKind;
+use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, Severity};
 use crate::bindings::exports::aula::engine::engine::{
-    DrawnTimeline, Sheet, Still, Tile, TileEmbed,
+    CheckEnd, CheckLines, DrawnTimeline, PreviewCheck, PreviewTiming, Sheet, Still, Tile, TileEmbed,
 };
 
 /// The sheets of a chapter or of one of its paragraphs (`preview-plan`).
@@ -60,6 +60,48 @@ fn tile_embed(still: &Still) -> Option<TileEmbed> {
             ],
         },
     })
+}
+
+/// The lines at the end of `aula preview` (`preview-end`): the errors and the count line when a
+/// chapter stopped it, or the paths of the pictures and the count line.
+pub(crate) fn preview_end(
+    checked: PreviewCheck,
+    timing: Vec<PreviewTiming>,
+    written: Vec<String>,
+) -> CheckEnd {
+    let timing_for = |chapter: u32| -> Vec<Diagnostic> {
+        timing
+            .iter()
+            .find(|each| each.chapter == chapter)
+            .map(|each| each.findings.clone())
+            .unwrap_or_default()
+    };
+    let mut title_card = checked.title_card;
+    title_card.timing = timing_for(0);
+    let chapters = checked
+        .chapters
+        .into_iter()
+        .map(|each| {
+            let mut chapter = each.chapter;
+            chapter.findings.timing = timing_for(each.index);
+            chapter
+        })
+        .collect();
+    let found = crate::check::order_check(checked.video, title_card, chapters);
+    let count =
+        crate::check::count_line(&checked.name, found.errors, found.warnings, found.open_moves);
+    let mut out = if checked.stopped {
+        found
+            .findings
+            .iter()
+            .filter(|d| matches!(d.severity, Severity::Error))
+            .map(|d| crate::convert::from_wit(d.clone()).render())
+            .collect::<Vec<_>>()
+    } else {
+        written
+    };
+    out.push(count);
+    CheckEnd { lines: CheckLines { out, err: vec![] }, ok: !checked.stopped }
 }
 
 #[cfg(test)]

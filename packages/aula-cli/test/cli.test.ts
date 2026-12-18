@@ -5,11 +5,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, AulaChapter, say, videoRun } from "@beff/aula";
-import { chapterNames } from "aula-engine";
+import { chapterNames, planned, runEngine } from "aula-engine";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
-import { fileArgument } from "../src/run.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -17,24 +16,18 @@ import { nodeEngine } from "@beff/aula/node";
 const wrongArgument = (message: string, hint: string) =>
   expect.objectContaining({ diagnostics: [expect.objectContaining({ code: "wrong-argument", message, hint })] });
 
+/** The engine's absolute path of an export output `out` in `cwd`. */
+const exportPath = (cwd: string, out: string): string => planned(() => runEngine().engine.exportPath(cwd, out));
+
 describe("aula CLI", () => {
   test("export file paths accept good endings and reject bad endings", async () => {
     await using run = await videoRun(await nodeEngine());
-    expect(fileArgument("/work", "out/video.mp4", { extensions: [".mp4"], what: "video" })).toBe("/work/out/video.mp4");
-    expect(fileArgument("/work", "/abs/clip.mp4", { extensions: [".mp4"], what: "video" })).toBe("/abs/clip.mp4");
-    expect(() => fileArgument("/work", "out/video.mov", { extensions: [".mp4"], what: "video" })).toThrow(
+    expect(exportPath("/work", "out/video.mp4")).toBe("/work/out/video.mp4");
+    expect(exportPath("/work", "/abs/clip.mp4")).toBe("/abs/clip.mp4");
+    expect(() => exportPath("/work", "out/video.mov")).toThrow(
       wrongArgument("the video path must end with .mp4", "the path is /work/out/video.mov"),
     );
-    expect(fileArgument("/work", "captions.srt", { extensions: [".srt"], what: "SRT" })).toBe("/work/captions.srt");
-    expect(() => fileArgument("/work", "captions.txt", { extensions: [".srt"], what: "SRT" })).toThrow(
-      wrongArgument("the SRT path must end with .srt", "the path is /work/captions.txt"),
-    );
-    expect(() => fileArgument("/work", "a.mp4", { extensions: [".srt"], what: "SRT" })).toThrow(
-      "the SRT path must end with .srt",
-    );
-    expect(() => fileArgument("/work", "a.srt", { extensions: [".mp4"], what: "video" })).toThrow(
-      "the video path must end with .mp4",
-    );
+    expect(() => exportPath("/work", "a.srt")).toThrow("the video path must end with .mp4");
   });
 
   test("a project: its id and its chapter names", async () => {

@@ -206,9 +206,6 @@ const { checkOptions, noticeOption, rootOf, run, siteOptions, voiceOption, webOp
 /** The commands that narrate (or time the narration): their first tasks are cues. */
 const NARRATES = new Set(["check", "site", "preview", "export", "timeline"]);
 
-/** The commands that print the out-of-date notice (#1651). */
-const NOTICES = new Set(["check", "timeline", "preview", "export", "site", "web"]);
-
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
 
@@ -237,17 +234,15 @@ async function main(argv: readonly string[]): Promise<number> {
 async function start(command: CommandName, args: Args): Promise<number> {
   const version = await cliVersion(capabilities, PACKAGE);
   const { oneVersion, refreshLatest } = await import("aula-project/node");
+  // `install` puts the three aula packages at one version: it runs on any versions.
+  if (command === "install") return installAula(rootOf(cwd, args), version, args.flags.has("--dry-run"));
   // The cache file of the latest version. A source checkout of aula has no install: it has no
   // cache file, and it asks nothing.
   const latest =
-    install < 0 || !NOTICES.has(command)
-      ? undefined
-      : join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
+    install < 0 ? undefined : join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
   // The out-of-date notice is held before the command starts: it prints last, also after an error.
-  const outdated = latest == null ? undefined : runEngine().engine.updateNotice(latest, version);
+  const outdated = latest == null ? undefined : runEngine().engine.updateNotice(command, latest, version);
   if (outdated != null) output.notice(outdated);
-  // `install` puts the three aula packages at one version: it runs on any versions.
-  if (command === "install") return installAula(rootOf(cwd, args), version, args.flags.has("--dry-run"));
   // The three aula packages have one version, or the command does not run (ADR 15).
   await oneVersion(capabilities, rootOf(cwd, args), version);
   // A command that narrates starts the voice of the language of its root at once: its load
