@@ -10,7 +10,9 @@ import { CATALOG } from "../hosts.ts";
 // The notice of a non-commercial voice in the player, on the Spanish fixture of `aula web`:
 // picking a Phonon 40M voice shows its notice on the picture (the reserved band at the bottom)
 // and in the side column; picking aula/aula removes both. The video has no notice of its own.
-// A fake narrator answers each speech at once, so CI downloads no model.
+// A fake narrator answers each speech at once, so the model never runs. A pick still prepares
+// the voice's files through `aula web`'s server and rebuilds the video, so a cold asset cache
+// needs time: the waits allow a minute.
 
 const SITE = "http://127.0.0.1:8771/";
 const VOICE = "phonon/noa";
@@ -115,14 +117,14 @@ test("the notice of a non-commercial voice shows in the picture and in the side 
   const notice = catalogVoice(CATALOG, VOICE).notice;
   if (notice == null) throw new Error(`${VOICE} has no notice`);
   await pick(page, VOICE);
-  await expect(side).toHaveText(notice);
+  await expect(side).toHaveText(notice, { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await settled(page);
-  await expect.poll(() => bandColours(page)).toBeGreaterThan(1);
+  await expect.poll(() => bandColours(page), { timeout: 60_000 }).toBeGreaterThan(1);
 
   await pick(page, "aula/aula");
-  await expect(side).toHaveCount(0);
+  await expect(side).toHaveCount(0, { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await settled(page);
-  await expect.poll(() => bandColours(page)).toBe(1);
+  await expect.poll(() => bandColours(page), { timeout: 60_000 }).toBe(1);
 });
