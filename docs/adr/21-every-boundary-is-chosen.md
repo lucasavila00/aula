@@ -41,7 +41,7 @@ These tools are not requirements. No API, data format or design depends on esbui
 | Logic is in Rust. TypeScript keeps only what [Why Rust and TypeScript](#why-rust-and-typescript) gives it. | A default or a computation of `m` in TypeScript, only because it was written there first. |
 | Each thing has one copy: one implementation, one value, one check. | Two resolvers of one format. One constant with two values. The same check written in two places. |
 | Each thing is in the layer that owns it. | A domain name in the engine. Objects of one video outside its kit. Policy in a shell. |
-| A capability is only I/O, made once at the entry ([ADR 19](19-capabilities-are-io.md)). | A built value, such as the engine or the pool, given as a capability or a parameter. |
+| A capability is only I/O, made once at the entry ([ADR 19](19-capabilities-are-io.md)). | A built value, such as the pool, given as a capability or a parameter. The engine of sync code is the exception of [ADR 18](18-local-video-run.md). |
 | An error that code reacts to is a value. | Control flow by `try` / `catch`. |
 | A copy across a boundary is generated, not written by hand. | A TypeScript type of a WIT type. Defaults copied from Rust into TypeScript. A palette kept by hand next to `manim-ce.json`. |
 | A test is at the highest layer that shows the behaviour. | A unit test of what a fixture, a still or a Playwright test already covers. |
