@@ -3,7 +3,8 @@
 export { chapterCount, listedVideos, nextOf, nextSeries, shownAt, titleOf } from "./library.ts";
 export type { Shown } from "./library.ts";
 export { PAGE_DATA_ID } from "./site.ts";
-export type { SiteBundle, SiteBundleJson } from "./site.ts";
+export type { SiteBundleJson } from "./site.ts";
+export type { SiteBundle } from "aula-engine";
 export { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, slideTextScene } from "./slides.ts";
 export type { SlideRef } from "./slides.ts";
 export { START, megabytes, progress, rows, status, withEngine, withVideos, withVoice } from "./splash.ts";
@@ -29,4 +30,4 @@ export type {
   VoiceLike,
 } from "./video-types.ts";
 export { VIEWS, chapterLabel, chapterNumber, VIDEO_PAGE_MARK, viewLabel, viewOf, viewTitle, viewsOf } from "./views.ts";
-export type { ViewName } from "./views.ts";
+export type { ViewName } from "aula-engine";

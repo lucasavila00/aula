@@ -8,6 +8,7 @@
 
 import type { Theme } from "@beff/aula";
 import * as engineConstants from "aula-engine";
+import type { ViewName } from "aula-engine";
 
 import type { Video } from "./video-types.ts";
 
@@ -33,9 +34,6 @@ export const VIEWS = [
   { name: "article", label: "Article", path: "article/", flag: "article" },
   { name: "slides", label: "Slides", path: "slides/", flag: "slides" },
 ] as const satisfies readonly ViewSpec[];
-
-/** The name of a view of a video. */
-export type ViewName = (typeof VIEWS)[number]["name"];
 
 /** The label of the view `view` for display, as the caller resolved it in the language of its
  * root (#1459). Display only: no bundle, page or route names a view by its label, and the name

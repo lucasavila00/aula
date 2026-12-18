@@ -50,6 +50,18 @@ function rightOf(json: SiteBundleJson): SiteBundle {
   return json.right;
 }
 
+/** Waits for a line from `start` that prints the loopback URL of the server, and gives it. */
+async function loopbackUrl(lines: string[], start: number): Promise<string> {
+  for (;;) {
+    const url = lines
+      .slice(start)
+      .map((line) => /http:\/\/127\.0\.0\.1:\d+/.exec(line)?.[0])
+      .find((found) => found != null);
+    if (url != null) return url;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 /** The name of the site bundle served at `url`: `bundle-<id>.json`, `<id>` the folder of the
  * entry chunk the list page names (#1314). */
 async function bundleNameAt(url: string): Promise<string> {
@@ -140,12 +152,9 @@ describe("aula web", () => {
     });
 
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
-    // Wait until server prints its URL.
-    while (lines.length === 0) await new Promise((r) => setTimeout(r, 10));
-    const url = /http:\/\/127\.0\.0\.1:\d+/.exec(lines[0] ?? "")?.[0];
-    expect(url).toBeDefined();
+    const url = await loopbackUrl(lines, 0);
     try {
-      const bundleRes = await fetch(`${url}/${await bundleNameAt(url ?? "")}`);
+      const bundleRes = await fetch(`${url}/${await bundleNameAt(url)}`);
       expect(bundleRes.status).toBe(200);
       expect(bundleRes.headers.get("content-type")).toBe("application/json");
       const bundled: SiteBundleJson = JSON.parse(await bundleRes.text());
@@ -256,12 +265,12 @@ describe("aula web", () => {
     });
 
     const running = serve(capabilities, { root, port: 0, host: "0.0.0.0", stop: stop.signal });
-    while (lines.length === 0) await new Promise((r) => setTimeout(r, 10));
-    expect(lines[0]).toMatch(/open http:\/\/127\.0\.0\.1:\d+\/ in a browser \(listening on 0\.0\.0\.0\)/);
-    const url = /http:\/\/127\.0\.0\.1:\d+/.exec(lines[0] ?? "")?.[0];
-    expect(url).toBeDefined();
+    const url = await loopbackUrl(lines, 0);
+    expect(lines.find((line) => line.includes("in a browser")) ?? "").toMatch(
+      /open http:\/\/127\.0\.0\.1:\d+\/ in a browser \(listening on 0\.0\.0\.0\)/,
+    );
     try {
-      expect((await fetch(`${url}/${await bundleNameAt(url ?? "")}`)).status).toBe(200);
+      expect((await fetch(`${url}/${await bundleNameAt(url)}`)).status).toBe(200);
     } finally {
       stop.abort();
       await running;
@@ -328,9 +337,7 @@ describe("aula web", () => {
     });
 
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
-    while (lines.length === 0) await new Promise((r) => setTimeout(r, 10));
-    const url = /http:\/\/127\.0\.0\.1:\d+/.exec(lines[0] ?? "")?.[0];
-    if (url == null) throw new Error(`aula web printed no URL: ${lines.join("\n")}`);
+    const url = await loopbackUrl(lines, 0);
     const bundle = await bundleNameAt(url);
     /** The files `files` change, the quiet time passes, and the server makes its files again: the
      * lines that it printed. */
@@ -440,10 +447,7 @@ describe("aula web in fixtures", () => {
     }
     running = serve(capabilities, { root: FIXTURES, port: 0, stop: stop.signal });
     const start = lines.length;
-    while (lines.length === start) await new Promise((r) => setTimeout(r, 10));
-    const open = /http:\/\/127\.0\.0\.1:\d+/.exec(lines.at(-1) ?? "")?.[0];
-    if (open == null) throw new Error(`aula web printed no URL: ${lines.join("\n")}`);
-    url = open;
+    url = await loopbackUrl(lines, start);
     // The server makes its files once, at its start: the tests wait for them here.
     const bundle = await fetch(`${url}/${await bundleNameAt(url)}`, { method: "HEAD" });
     if (!bundle.ok) throw new Error(`aula web: the site bundle is HTTP ${String(bundle.status)}: ${lines.join("\n")}`);
