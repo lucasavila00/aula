@@ -123,14 +123,19 @@ A Phonon voice needs a cross-origin isolated page. A static host cannot send the
 
 ## The model file
 
-The narrator's weight file and the music stems are not in the site or in an npm package. Each has one host, which serves `<host><sha256>/<file>`:
+The weight files of the narrators, the taggers and the music stems are not in the site. A page gets each file from its host, which serves `<host><sha256>/<file>`. The CLI gets each file from an npm package on the npm registry, which has the file at `<sha256>/<file>`. The CLI connects to no other host for them.
 
-| File | Host |
-| --- | --- |
-| aula-voice ([release v0.2.13](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.13), about 17 MB, Apache-2.0) | `https://aula.lucasavila.com/aula-voice/models/aula-voice/` |
-| The music stems | `https://aula.lucasavila.com/aula-ost/stems/` |
+| Files | Host of the page | npm package of the CLI |
+| --- | --- | --- |
+| aula-voice, English ([release v0.2.13](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.13), about 17 MB, Apache-2.0) | `https://aula.lucasavila.com/aula-voice/models/aula-voice/` | `@beff/aula-voice-en` |
+| aula-voice, Brazilian Portuguese | `https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/` | `@beff/aula-voice-pt-br` |
+| aula-voice, Spanish | `https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/` | `@beff/aula-voice-es-419` |
+| The Phonon models and voices | `https://aula.lucasavila.com/aula-models/phonon/` | `@beff/aula-phonon` (about 230 MB) |
+| The tagger of pt-BR | `https://aula.lucasavila.com/aula-models/spacy/pt_core_news_sm-3.8.0/` | `@beff/aula-tagger-pt-br` |
+| The tagger of es | `https://aula.lucasavila.com/aula-models/spacy/es_core_news_sm-3.8.0/` | `@beff/aula-tagger-es` |
+| The music stems | `https://aula.lucasavila.com/aula-ost/stems/` | `@beff/aula-ost` (about 83 MB) |
 
-- The CLI downloads them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
+- The CLI downloads the whole package of a missing file into the asset cache ([Files](./cli.md#files)), and checks the SHA-256 of each file. A failed download stops the command.
 - `aula web` serves them from the asset cache, so it works offline after the first download.
 - `aula site --copy-assets` copies them into `aula-assets/`: aula-voice, the voices in `bundle.voices` of `aula.json`, the files of the tagger of a pt-BR or es video, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the build.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.

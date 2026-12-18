@@ -1,0 +1,17 @@
+{
+  "name": "@beff/aula-tagger-es",
+  "version": "1.0.0",
+  "description": "The part-of-speech tagger of aula for Spanish, from spaCy's es_core_news_sm 3.8.0, with its license files. The aula command downloads these files from the npm registry; each file is at <sha256>/<name>.",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "aula"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/assets/aula-tagger-es"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

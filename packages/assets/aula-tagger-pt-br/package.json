@@ -1,0 +1,17 @@
+{
+  "name": "@beff/aula-tagger-pt-br",
+  "version": "1.0.0",
+  "description": "The part-of-speech tagger of aula for Brazilian Portuguese, from spaCy's pt_core_news_sm 3.8.0, with its license files. The aula command downloads these files from the npm registry; each file is at <sha256>/<name>.",
+  "license": "CC-BY-SA-4.0",
+  "keywords": [
+    "aula"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/assets/aula-tagger-pt-br"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

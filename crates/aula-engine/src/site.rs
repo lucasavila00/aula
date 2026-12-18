@@ -9,11 +9,11 @@ use crate::bindings::exports::aula::engine::site::{
     AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleBytes, BundleFile, BundleRead,
     BundledVoices as WitBundledVoices, CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile,
     LanguageFiles, LanguageInfo, ManifestFile, ModuleKind as WitModuleKind, MusicInstrument,
-    MusicTrack, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, Provider, SeriesPaths,
-    SiteContent, SiteFile, SiteFilesOptions, SiteListedVideo as WitSiteListedVideo,
-    SiteListing as WitSiteListing, SiteOptions, SiteRemoval as WitSiteRemoval,
-    SiteRoot as WitSiteRoot, SiteSeries as WitSiteSeries, SiteVideo, VideoPaths, ViewName, Voice,
-    VoicePins,
+    MusicTrack, NarrationCatalog, NpmFile, PackageFile, PagePath, PageVideo, Paths, PinnedFile,
+    Provider, SeriesPaths, SiteContent, SiteFile, SiteFilesOptions,
+    SiteListedVideo as WitSiteListedVideo, SiteListing as WitSiteListing, SiteOptions,
+    SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSeries as WitSiteSeries, SiteVideo,
+    TarEntry, VideoPaths, ViewName, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -51,7 +51,17 @@ fn voice(voice: &catalog::Voice) -> Voice {
 }
 
 fn hosted(file: aula_site::HostedFile) -> HostedFile {
-    HostedFile { path: file.path, url: file.url, bytes: file.bytes, sha256: file.sha256 }
+    HostedFile {
+        path: file.path,
+        url: file.url,
+        bytes: file.bytes,
+        sha256: file.sha256,
+        npm: file.npm.map(|npm| NpmFile {
+            name: npm.name,
+            version: npm.version,
+            tarball: npm.tarball,
+        }),
+    }
 }
 
 fn page(page: aula_site::PagePath) -> PagePath {
@@ -342,6 +352,14 @@ impl Guest for Component {
 
     fn hosted_files(files: Vec<PinnedFile>) -> Vec<HostedFile> {
         files.into_iter().map(|file| hosted(aula_site::hosted_file(&pinned(file)))).collect()
+    }
+
+    fn tar_header(header: Vec<u8>) -> Option<TarEntry> {
+        aula_site::packages::tar_entry(&header).map(|entry| TarEntry {
+            size: entry.size,
+            next: entry.next,
+            file: entry.file.map(|file| PackageFile { path: file.path, sha256: file.sha256 }),
+        })
     }
 
     fn earlier_files(out: String) -> Result<WitSiteRemoval, Diagnostic> {

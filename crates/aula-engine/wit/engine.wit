@@ -2277,9 +2277,13 @@ interface site {
   record music-instrument { name: string, takes: list<pinned-file> }
   /// One track of the stem library: its id and its instruments, in the order of a bed.
   record music-track { id: string, instruments: list<music-instrument> }
-  /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place on its host
-  /// and in the asset cache), `url` its host and its path.
-  record hosted-file { path: string, url: string, bytes: u32, sha256: string }
+  /// The npm package of a hosted file: its name (`@beff/<name>`), its version and the URL of the
+  /// tarball of that version on the npm registry, which has the file at `package/<path>`.
+  record npm-file { name: string, version: string, tarball: string }
+  /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place on its host,
+  /// in its npm package and in the asset cache), `url` its host and its path (a page loads it
+  /// from there), and `npm` its package (Node loads it from there), when a package has it.
+  record hosted-file { path: string, url: string, bytes: u32, sha256: string, npm: option<npm-file> }
   /// A video of a site: its id, the path of each of its views below its folder (`""` for the
   /// player, `"article/"`), and whether the site writes its Markdown file.
   record site-video { id: string, views: list<string>, markdown: bool }
@@ -2302,8 +2306,16 @@ interface site {
 
   /// The paths of the site of `videos`.
   site-paths: func(videos: list<site-video>, options: site-options) -> paths;
-  /// Each of `files` at its place on its host (`<host><sha256>/<name>`).
+  /// Each of `files` at its place on its host (`<host><sha256>/<name>`) and in its npm package.
   hosted-files: func(files: list<pinned-file>) -> list<hosted-file>;
+  /// A hosted file in the tarball of an npm package: its place (`<sha256>/<name>`) and its SHA-256.
+  record package-file { path: string, sha256: string }
+  /// One entry of a tar archive: the size of its content, the bytes from the start of its header
+  /// to the next header, and the hosted file when it is one (`package/<sha256>/<name>`).
+  record tar-entry { size: u32, next: u32, file: option<package-file> }
+  /// The entry of `header`, a header of 512 bytes of the (unzipped) tarball of an npm package:
+  /// none at the end of the archive. Node reads a tarball one header at a time with it.
+  tar-header: func(header: list<u8>) -> option<tar-entry>;
   /// A series of a library, which has a page: its id and its title.
   record site-series { id: string, title: string }
   /// A view of a video: the player, the article or the slides.

@@ -1,0 +1,30 @@
+{
+  "files": [
+    {
+      "bytes": 20138,
+      "name": "LICENSE",
+      "sha256": "3b2890eacd851373001c4a14623458e3adaf1b1967939aa9c38a318e28d61c00"
+    },
+    {
+      "bytes": 630,
+      "name": "NOTICE",
+      "sha256": "7014b5fb5ed8111a0b09568e7c38e5f40706f282ffda0652bc0896b760437cf4"
+    },
+    {
+      "bytes": 30448,
+      "name": "labels_pt.txt",
+      "sha256": "7dcbb1d034ec9782c9d8bbb387ed7cd43134cb8457e774410ba0cd6fbf45ed30"
+    },
+    {
+      "bytes": 33559,
+      "name": "LICENSES_SOURCES",
+      "sha256": "82336ba25d09650b7eace42bf0da2ee7376f61f2e6470fc5a0abb9b41e14e801"
+    },
+    {
+      "bytes": 6476056,
+      "name": "tagger_pt.bin",
+      "sha256": "b98f34ac3628d66a9079f7c01032907b4b3f4690fa12bbb70d60f87f67299528"
+    }
+  ],
+  "host": "https://aula.lucasavila.com/aula-models/spacy/pt_core_news_sm-3.8.0/"
+}

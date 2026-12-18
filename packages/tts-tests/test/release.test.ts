@@ -32,7 +32,7 @@
 //
 // The inputs are the token batches of real cues (the engine's `tokenBatches`: the G2P of the
 // language and Kokoro's token table).
-// It gets the release files (about 70 MB) with the product's download (`hostedFiles`): from the
+// It gets the release files (about 70 MB) with the download of aula-voice/node (`urlFiles`): from the
 // asset cache, downloaded there on first use (#1530).
 
 import { createHash } from "node:crypto";
@@ -50,7 +50,7 @@ import {
   type ModelFile,
   speakCue,
 } from "aula-voice";
-import { hostedBytes, hostedFiles } from "aula-voice/node";
+import { placed, urlFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
@@ -186,10 +186,10 @@ const capabilities = voiceBag(memoryStorage());
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-/** `file` of the release `release`, from the asset cache (`hostedFiles`: downloaded on first
+/** `file` of the release `release`, from the asset cache (`urlFiles`: downloaded on first
  * use and checked by its SHA-256). */
 async function releaseBytes(file: ModelFile, release: string): Promise<Uint8Array> {
-  const [bytes] = await hostedFiles(capabilities, ASSETS, [releaseFile(file, release)]);
+  const [bytes] = await urlFiles(capabilities, ASSETS, [releaseFile(file, release)]);
   if (!bytes) throw new Error(`no bytes for ${file.name} of ${release}`);
   return bytes;
 }
@@ -256,11 +256,12 @@ test(
           Promise.resolve(
             new Response(new Uint8Array(avw), { status: 200, headers: { "Content-Length": String(avw.byteLength) } }),
           );
-        for (const got of await Promise.all(
-          Array.from({ length: 6 }, () => hostedBytes({ ...capabilities, http: localFetch }, cold, weights)),
+        const hosted = await placed([weights]);
+        for (const [got] of await Promise.all(
+          Array.from({ length: 6 }, () => urlFiles({ ...capabilities, http: localFetch }, cold, hosted)),
         )) {
-          if (got._tag === "Left") throw new Error(got.left);
-          concurrent.push(got.right);
+          if (got == null) throw new Error("no bytes");
+          concurrent.push(got);
         }
       }
       for (const built of concurrent) expect(hex(built)).toBe(weights.sha256);

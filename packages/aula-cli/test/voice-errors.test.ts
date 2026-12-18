@@ -1,6 +1,6 @@
 // The errors of the voice of a run (#934): a voice that is not in the table is `voice-unknown`
 // where it was given, and a file of the voice that cannot be had is `voice-download` at the
-// project's AulaVideo call, with the URL and the HTTP status.
+// project's AulaVideo call, with the URL (of the npm registry) and the HTTP status.
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -106,6 +106,8 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
   });
   await expect(checked).rejects.toThrow(/HTTP 404/);
   expect(asked.length).toBeGreaterThan(0);
+  // The CLI asks only the npm registry for the files of a voice, never the asset host of the pages.
+  expect(asked.every((url) => url.startsWith("https://registry.npmjs.org/@beff/"))).toBe(true);
   await expect(checked).rejects.toThrow(asked[0] ?? "no URL");
   await fs.rm(cache, { recursive: true, force: true });
 });

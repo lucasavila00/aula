@@ -27,6 +27,7 @@ pub mod aula_json;
 pub mod catalog;
 mod files;
 pub mod out;
+pub mod packages;
 pub mod stems;
 pub mod taggers;
 mod voices;
@@ -57,8 +58,9 @@ pub struct PinnedFile {
     pub sha256: String,
 }
 
-/// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place on its host and
-/// in the asset cache), and `url` is its host and its path.
+/// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place on its host, in
+/// its npm package and in the asset cache), `url` is its host and its path (a page loads it
+/// from there), and `npm` is its package (Node loads it from there).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostedFile {
     /// `<sha256>/<name>`.
@@ -69,9 +71,23 @@ pub struct HostedFile {
     pub bytes: u32,
     /// Its SHA-256, in hex.
     pub sha256: String,
+    /// Its npm package, when a package has the files of its host.
+    pub npm: Option<NpmFile>,
 }
 
-/// `file` at its place on its host: `<host><sha256>/<name>`.
+/// The npm package of a hosted file ([`packages`]): its name, its version and the URL of its
+/// tarball on the npm registry. The tarball has the file at `package/<path>`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NpmFile {
+    /// `@beff/<name>`.
+    pub name: String,
+    /// The version of the package.
+    pub version: String,
+    /// The URL of the tarball of that version.
+    pub tarball: String,
+}
+
+/// `file` at its place on its host (`<host><sha256>/<name>`) and in its npm package.
 pub fn hosted_file(file: &PinnedFile) -> HostedFile {
     let path = format!("{}/{}", file.sha256, file.name);
     HostedFile {
@@ -79,6 +95,11 @@ pub fn hosted_file(file: &PinnedFile) -> HostedFile {
         path,
         bytes: file.bytes,
         sha256: file.sha256.clone(),
+        npm: packages::package_of(&file.host).map(|package| NpmFile {
+            name: package.full_name(),
+            version: package.version.to_string(),
+            tarball: package.tarball(),
+        }),
     }
 }
 

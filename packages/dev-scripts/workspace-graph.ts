@@ -16,10 +16,14 @@ function gitFiles(patterns: readonly string[], folder: string): string[] {
     .filter((f) => f !== "");
 }
 
-/** The workspace package folders (pnpm-workspace.yaml: packages/*, examples/*, projects/*, fixtures). */
+/** The workspace package folders (pnpm-workspace.yaml: packages/*, examples/*, projects/*, fixtures).
+ * `:(glob)`: a `*` stays in one folder, as in pnpm, so the npm packages of the hosted files
+ * (packages/assets/<name>/) are not workspace packages. */
 function workspaceFolders(): string[] {
   return gitFiles(
-    ["packages/*/package.json", "examples/*/package.json", "projects/*/package.json", "fixtures/package.json"],
+    ["packages/*/package.json", "examples/*/package.json", "projects/*/package.json", "fixtures/package.json"].map(
+      (pattern) => `:(glob)${pattern}`,
+    ),
     "",
   ).map((f) => path.dirname(f));
 }

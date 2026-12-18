@@ -1,8 +1,9 @@
 // aula-voice in Node, for the aula command, with the parts that need Node:
-// - The asset cache: the first use downloads each pinned file from its host into the cache
-//   (`<cache>/<sha256>/<file>`, the layout of the hosts) and checks its SHA-256. A file gets its
-//   place only after that check, so a file at its place is not hashed again. `hostedBytes` is the
-//   `assets.hosted` of each Node entry.
+// - The asset cache: the first use of a pinned file downloads the tarball of its npm package
+//   from the npm registry (never from the asset host of the pages), and puts each file of the
+//   package in the cache (`<cache>/<sha256>/<file>`, the layout of the hosts and of the packages)
+//   after a check of its SHA-256. A file gets its place only after that check, so a file at its
+//   place is not hashed again. `hostedBytes` is the `assets.hosted` of each Node entry.
 // - The token path of `aula tokens` (`tokenBatches` of the engine).
 // - `requirePhonon`: the `phonon` of each Node entry, the one-thread build of the Phonon runtime.
 // - The checks of the files of a voice (`checkVoiceFiles`): `aula` reports a file that cannot be had
@@ -29,6 +30,7 @@ import {
   lexiconEntries,
   type TokenBatch,
   type HostedFile,
+  type NpmFile,
   type PinnedFile,
   runEngine,
   textEngine,
@@ -66,8 +68,9 @@ type FsLike = Pick<
 } & Partial<Omit<EngineFs, "readFileSync">>;
 export type FsCapability = Capability<"fs", FsLike>;
 
-/** What a download into the asset cache uses: the files, the network and the log. */
-type DownloadCapabilities = Capabilities<FsCapability | HttpCapability | LogCapability>;
+/** What a download into the asset cache uses: the files, the network, the log, and the run
+ * storage, which keeps the download of each npm package of the run. */
+type DownloadCapabilities = Capabilities<FsCapability | HttpCapability | LogCapability | RunStorageCapability>;
 /** Why a download failed in transport: the code of its cause (`ECONNRESET`), or the message of
  * the cause, or the message of the error. A rejected `fetch` arrives as `fetch failed`, whose
  * cause alone says what failed; without the cause the reason would name nothing. */
@@ -109,34 +112,23 @@ export async function writeAtomic(
   await capabilities.fs.rename(staged, destination);
 }
 
-/** The bytes of the file at `url`, kept at `destination`: downloaded on first use. A kept file is
- * read with no check: it got its place only after its SHA-256 `hash` was checked. A download logs
- * one line with the file name first.
+/** The body of `url`, with one log line that names `name` first.
  *
  * One try, with no retry and no fallback (#1530): a download that fails in transport, with an
- * HTTP error, short or with another SHA-256 is a Left that names the URL and the reason. Only a
- * whole file with the pinned SHA-256 is kept, written to a temporary file in the same folder and
- * renamed into place (`writeAtomic`): several processes (the workers of the CLI's pool, the test
- * workers) can ask for the same file at once, and each sees a whole file or none. */
-async function download(
-  capabilities: DownloadCapabilities,
-  destination: string,
+ * HTTP error or short is a Left that names the URL and the reason. */
+async function fetched(
+  capabilities: Capabilities<HttpCapability | LogCapability>,
+  name: string,
   url: string,
-  hash: string,
-): Promise<Either<VoiceDownload, Uint8Array>> {
-  if (capabilities.fs.existsSync(destination)) {
-    // One synchronous read: a read in parts takes one turn of the event loop for each part, and
-    // the main thread of `check` gives few turns while its order pass runs (#1167).
-    return { _tag: "Right", right: new Uint8Array(capabilities.fs.readFileSync(destination)) };
-  }
-  capabilities.log.err(`Downloading ${path.basename(destination)}`);
+): Promise<Either<VoiceDownload, Uint8Array<ArrayBuffer>>> {
+  capabilities.log.err(`Downloading ${name}`);
   let body: Uint8Array<ArrayBuffer>;
   let plain: boolean;
   let expected: number | null | undefined;
   try {
     // Identity, not gzip: the host serves an empty body to a gzip-accepting request for some
-    // pinned files (the en and pt-BR weight files, seen 2026-12-14), and the SHA-256 below
-    // gates the exact bytes either way, so compression would buy nothing here.
+    // pinned files (the en and pt-BR weight files, seen 2026-12-14), and the SHA-256 gates the
+    // exact bytes either way, so compression would buy nothing here.
     // `Connection: close`: each download has a connection of its own. A kept-alive connection
     // that the host closed while the event loop was busy (a model run, the order pass of
     // `check`) is still in the pool, and a download that reuses it fails at once with
@@ -151,8 +143,8 @@ async function download(
     // compressed bytes: only a plain body is checked by its length. The SHA-256 checks each file.
     plain = response.headers.get("Content-Encoding") == null;
     // Content-Length is optional in HTTP: a server may omit it, and a value that is not a number
-    // names no length. Either way this length check is skipped; the pinned SHA-256 below still
-    // gates every accepted body.
+    // names no length. Either way this length check is skipped; the pinned SHA-256 still gates
+    // every accepted file.
     const lengthHeader = response.headers.get("Content-Length");
     expected = lengthHeader == null ? null : Number(lengthHeader);
   } catch (error) {
@@ -161,10 +153,79 @@ async function download(
   if (plain && expected != null && !Number.isNaN(expected) && expected !== 0 && body.byteLength !== expected) {
     return { _tag: "Left", left: { url, status: null, reason: "the download is not complete" } };
   }
-  if ((await digestHex(body)) !== hash)
-    return { _tag: "Left", left: { url, status: null, reason: "the download has the wrong SHA-256" } };
-  await writeAtomic(capabilities, destination, body);
   return { _tag: "Right", right: body };
+}
+
+/** The bytes of the file at `destination`: a kept file, read with no check (it got its place only
+ * after its SHA-256 was checked), or none. */
+function keptBytes(capabilities: Capabilities<FsCapability>, destination: string): Uint8Array | null | undefined {
+  // One synchronous read: a read in parts takes one turn of the event loop for each part, and
+  // the main thread of `check` gives few turns while its order pass runs (#1167).
+  return capabilities.fs.existsSync(destination) ? new Uint8Array(capabilities.fs.readFileSync(destination)) : null;
+}
+
+/** The bytes of the file at `url`, kept at `destination`: downloaded on first use (`fetched`)
+ * and kept only with the SHA-256 `hash`.
+ *
+ * Only a whole file with the pinned SHA-256 is kept, written to a temporary file in the same
+ * folder and renamed into place (`writeAtomic`): several processes (the workers of the CLI's
+ * pool, the test workers) can ask for the same file at once, and each sees a whole file or none. */
+async function download(
+  capabilities: Capabilities<FsCapability | HttpCapability | LogCapability>,
+  destination: string,
+  url: string,
+  hash: string,
+): Promise<Either<VoiceDownload, Uint8Array>> {
+  const old = keptBytes(capabilities, destination);
+  if (old != null) return { _tag: "Right", right: old };
+  const got = await fetched(capabilities, path.basename(destination), url);
+  if (got._tag === "Left") return got;
+  if ((await digestHex(got.right)) !== hash)
+    return { _tag: "Left", left: { url, status: null, reason: "the download has the wrong SHA-256" } };
+  await writeAtomic(capabilities, destination, got.right);
+  return got;
+}
+
+/** The bytes of the gzip file `zipped`, or why they do not unzip. */
+async function gunzip(zipped: Uint8Array<ArrayBuffer>): Promise<Either<string, Uint8Array>> {
+  try {
+    const stream = new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return { _tag: "Right", right: new Uint8Array(await new Response(stream).arrayBuffer()) };
+  } catch (error) {
+    return { _tag: "Left", left: `the tarball does not unzip: ${transportReason(error)}` };
+  }
+}
+
+/** Puts each hosted file of the npm package `npm` in the asset cache `cache`: one download of its
+ * tarball from the registry in a run, kept in `runStorage`. Each file of the tarball at
+ * `package/<sha256>/<name>` (`tar-header` of the engine) is checked by the SHA-256 of its folder,
+ * and written to its place unless it is there. A Left names the tarball and the reason. */
+function getPackageMemoized(
+  capabilities: DownloadCapabilities,
+  cache: string,
+  npm: NpmFile,
+): Promise<Either<VoiceDownload, void>> {
+  return once(capabilities, `npmPackage:${npm.tarball}`, async (): Promise<Either<VoiceDownload, void>> => {
+    const url = npm.tarball;
+    const got = await fetched(capabilities, `${npm.name}@${npm.version}`, url);
+    if (got._tag === "Left") return got;
+    const unzipped = await gunzip(got.right);
+    if (unzipped._tag === "Left") return { _tag: "Left", left: { url, status: null, reason: unzipped.left } };
+    const tar = unzipped.right;
+    const { site } = runEngine();
+    for (let at = 0, entry = site.tarHeader(tar.subarray(at, at + 512)); entry != null;) {
+      if (entry.file != null) {
+        const bytes = tar.slice(at + 512, at + 512 + entry.size);
+        if ((await digestHex(bytes)) !== entry.file.sha256)
+          return { _tag: "Left", left: { url, status: null, reason: `${entry.file.path} has the wrong SHA-256` } };
+        const destination = path.join(cache, entry.file.path);
+        if (!capabilities.fs.existsSync(destination)) await writeAtomic(capabilities, destination, bytes);
+      }
+      at += entry.next;
+      entry = site.tarHeader(tar.subarray(at, at + 512));
+    }
+    return { _tag: "Right", right: undefined };
+  });
 }
 
 /** The bytes of `got`, or the error of its failed download. */
@@ -181,17 +242,27 @@ export const assetCache = (env: Readonly<Record<string, string | undefined | nul
   env["AULA_CACHE"] ?? path.join(home, ".cache/aula/assets");
 
 /** The place of `file` in the asset cache `cache`: `<cache>/<sha256>/<file>`, the path of the file
- * on its host (`hostedFiles` of the engine's `site`). */
+ * on its host and in its npm package (`hostedFiles` of the engine's `site`). */
 export const cachedAsset = (cache: string, file: HostedFile): string => path.join(cache, file.path);
 
-/** The bytes of `file`, kept in the asset cache `cache`: downloaded from its URL only when it is
- * missing there, and checked by its SHA-256. */
-export function hostedFile(
+/** The bytes of `file`, kept in the asset cache `cache`: when it is missing there, its npm
+ * package is downloaded from the registry (`getPackageMemoized`), never its URL. A file of no
+ * package is an error. */
+export async function hostedFile(
   capabilities: DownloadCapabilities,
   cache: string,
   file: HostedFile,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
-  return download(capabilities, cachedAsset(cache, file), file.url, file.sha256);
+  const destination = cachedAsset(cache, file);
+  const old = keptBytes(capabilities, destination);
+  if (old != null) return { _tag: "Right", right: old };
+  const npm = file.npm ?? fault(`${file.url} is in no npm package of aula`, "report it");
+  const got = await getPackageMemoized(capabilities, cache, npm);
+  if (got._tag === "Left") return got;
+  const bytes = keptBytes(capabilities, destination);
+  if (bytes == null)
+    return { _tag: "Left", left: { url: npm.tarball, status: null, reason: `the package has no ${file.path}` } };
+  return { _tag: "Right", right: bytes };
 }
 
 /** The bytes of each of the hosted files `files`, in the asset cache `cache` (`hostedFile`). A
@@ -206,17 +277,31 @@ export async function hostedFiles(
   return bytes;
 }
 
+/** The bytes of each of `files` in the asset cache `cache`, downloaded from its `url` when it is
+ * missing there and checked by its SHA-256: the files of a release that no npm package has (the
+ * tests of aula-voice). A file that cannot be had is an error. */
+export async function urlFiles(
+  capabilities: Capabilities<FsCapability | HttpCapability | LogCapability>,
+  cache: string,
+  files: readonly HostedFile[],
+): Promise<Uint8Array[]> {
+  const bytes: Uint8Array[] = [];
+  for (const file of files)
+    bytes.push(bytesOf(await download(capabilities, cachedAsset(cache, file), file.url, file.sha256)));
+  return bytes;
+}
+
 /** Each of the pinned files `files` at its place on its host (`hostedFiles` of the engine's
  * `site`). */
 export async function placed(files: readonly PinnedFile[]): Promise<HostedFile[]> {
   return runEngine().site.hostedFiles([...files]);
 }
 
-/** The bytes of the pinned file `file` in the asset cache `cache`: a missing file is downloaded
- * from its host and checked by its SHA-256. A file that cannot be had is a Left that names the
- * URL and the reason. Each Node entry gives it as `assets.hosted`. */
+/** The bytes of the pinned file `file` in the asset cache `cache`: a missing file comes from its
+ * npm package (`hostedFile`). A file that cannot be had is a Left that names the URL and the
+ * reason. Each Node entry gives it as `assets.hosted`. */
 export async function hostedBytes(
-  capabilities: Capabilities<FsCapability | HttpCapability | LogCapability>,
+  capabilities: DownloadCapabilities,
   cache: string,
   file: PinnedFile,
 ): Promise<Either<string, Uint8Array>> {

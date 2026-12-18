@@ -1,0 +1,17 @@
+{
+  "name": "@beff/aula-voice-pt-br",
+  "version": "1.0.0",
+  "description": "The weight file of aula-voice, aula's own voice, for Brazilian Portuguese. The aula command downloads these files from the npm registry; each file is at <sha256>/<name>.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "aula"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/assets/aula-voice-pt-br"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

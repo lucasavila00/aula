@@ -3,10 +3,10 @@
 // `student_config` of the model's config.json when it loads a model. This test loads a weight file
 // with the pinned release's `student_config`, so CI fails at once when the pin of a new release and
 // a constant of the engine do not agree. It gets config.json with the product's download
-// (`hostedFiles`: the asset cache, downloaded on first use and checked by its SHA-256).
+// (`urlFiles`: the asset cache, downloaded on first use and checked by its SHA-256).
 
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE } from "aula-voice";
-import { hostedFiles } from "aula-voice/node";
+import { urlFiles } from "aula-voice/node";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
@@ -23,7 +23,7 @@ const capabilities = voiceBag(memoryStorage());
 
 /** The pinned release's config.json, from the asset cache. Its SHA-256 is the pinned one. */
 async function pinnedConfig(): Promise<Uint8Array> {
-  const [bytes] = await hostedFiles(capabilities, ASSETS, [releaseFile(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE)]);
+  const [bytes] = await urlFiles(capabilities, ASSETS, [releaseFile(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE)]);
   if (!bytes) throw new Error("no config.json");
   return bytes;
 }

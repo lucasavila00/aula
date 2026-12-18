@@ -147,4 +147,4 @@ AulaVideo({ title, music: false, chapters }); // no music
 - A video has no other music settings. The levels, the ducks and the arc are aula's.
 - The instruments enter across the chapters (an arc): pad and bass always, the pulse from 0.25, the piano from 0.5 of the video.
 - The music ducks under speech and rises in pauses of 4 s or more.
-- A bed is 4 stems, about 6 to 8 MB. They download into the asset cache ([The model file](./site.md#the-model-file)).
+- A bed is 4 stems, about 6 to 8 MB. The CLI downloads all the stems one time (about 83 MB) into the asset cache ([The model file](./site.md#the-model-file)).

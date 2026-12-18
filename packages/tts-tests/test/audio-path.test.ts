@@ -12,7 +12,7 @@
 // loudest 1 kHz band of the residual, each with a margin.
 
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
-import { hostedFiles } from "aula-voice/node";
+import { urlFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
@@ -48,7 +48,7 @@ test(
   { timeout: 120_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    const [rawModel, rawConfig] = await hostedFiles(capabilities, ASSETS, [
+    const [rawModel, rawConfig] = await urlFiles(capabilities, ASSETS, [
       releaseFile(AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
       releaseFile(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
     ]);
@@ -64,7 +64,7 @@ test(
 
     // (a) The reference: ONNX Runtime Web.
     ort.env.wasm.numThreads = 1;
-    const [onnx] = await hostedFiles(capabilities, ASSETS, [releaseFile(AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
+    const [onnx] = await urlFiles(capabilities, ASSETS, [releaseFile(AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
     if (!onnx) throw new Error("no ONNX export");
     const session = await ort.InferenceSession.create(onnx, {
       executionProviders: ["wasm"],

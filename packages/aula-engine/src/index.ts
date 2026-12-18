@@ -164,6 +164,7 @@ export type {
   ManifestFile,
   MusicInstrument,
   MusicTrack,
+  NpmFile,
   PageMusic,
   PagePath,
   PageVideo,

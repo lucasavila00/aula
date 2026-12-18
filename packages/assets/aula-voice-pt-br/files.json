@@ -1,0 +1,10 @@
+{
+  "files": [
+    {
+      "bytes": 17204864,
+      "name": "aula-voice.avw",
+      "sha256": "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e"
+    }
+  ],
+  "host": "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/"
+}

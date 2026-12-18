@@ -1,0 +1,17 @@
+{
+  "name": "@beff/aula-phonon",
+  "version": "1.0.0",
+  "description": "The Phonon models (31M English, 40M Portuguese and Spanish) and the files of the Phonon voices of aula. The 40M models are CC BY-NC 4.0: not for commercial use. The aula command downloads these files from the npm registry; each file is at <sha256>/<name>.",
+  "license": "Apache-2.0 AND CC-BY-NC-4.0",
+  "keywords": [
+    "aula"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/assets/aula-phonon"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

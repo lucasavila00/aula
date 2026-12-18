@@ -1,0 +1,17 @@
+{
+  "name": "@beff/aula-ost",
+  "version": "1.0.0",
+  "description": "The music stems of aula-ost, the music library of aula. The aula command downloads these files from the npm registry; each file is at <sha256>/<name>.",
+  "license": "MIT",
+  "keywords": [
+    "aula"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/assets/aula-ost"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
