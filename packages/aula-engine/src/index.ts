@@ -88,7 +88,6 @@ export type {
   TextSlant,
   TimedMove,
   TimedParagraph,
-  TimedText,
   TimedVideo,
   Time,
   TimelineEntry,

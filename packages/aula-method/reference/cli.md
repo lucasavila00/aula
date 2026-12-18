@@ -141,7 +141,7 @@ A code that is not in this list comes from a kit or a rule of the theme.
 | Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
 | Method: picture | `layout-frame`, `notice-overlap`, `caption-overlap`, `layout-overlap`, `layout-shape`, `layout-arrow`, `layout-tiny`, `layout-contrast`, `layout-glyph` (error), `layout-brief`, `picture-too-large`, `shared-object-play` |
 | Method: storyboard | `no-metaphor`, `paragraph-no-move`, `sparse-pictures`, `held-picture-says`, `embed-no-sentence` |
-| Method: clock | `narration-waits`, `slow-move`, `text-brief`, `long-paragraph`, `fast-chapter`, `held-picture-speech` |
+| Method: clock | `narration-waits`, `slow-move`, `long-paragraph`, `fast-chapter`, `held-picture-speech` |
 | Method: root | `music-same-seed`, `music-same-bed` |
 | Method: paragraph notes | `method-no-mechanism`, `method-missing-source` |
 

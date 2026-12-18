@@ -1,5 +1,6 @@
 import { AulaLibrary, AulaSeries } from "@beff/aula";
 import bankFunding from "./bank-funding-and-solvency/index.ts";
+import counter from "./counter/index.ts";
 import embedClip from "./embed-clip/index.ts";
 import embedTopBand from "./embed-top-band/index.ts";
 import equityFormula from "./equity-formula/index.ts";
@@ -37,7 +38,16 @@ export default AulaLibrary({
       id: "layouts",
       title: "Layouts and clips",
       description: "Two columns, pictures, one-frame moves and the clips of embed items.",
-      videos: [twoColumns, twoColumnsShort, twoColumnsDraft, imageScene, oneFrameStreak, embedClip, embedTopBand],
+      videos: [
+        twoColumns,
+        twoColumnsShort,
+        twoColumnsDraft,
+        imageScene,
+        oneFrameStreak,
+        counter,
+        embedClip,
+        embedTopBand,
+      ],
     }),
     AulaSeries({
       id: "text-and-voice",

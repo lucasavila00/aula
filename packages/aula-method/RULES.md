@@ -91,7 +91,7 @@ The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboa
 
 1. **Quantities move.** Levels rise and fall, blocks grow and shrink, dots flow. Show a comparison by size, position or count, not by a sentence.
 2. **Cause, then effect, on screen and in order.** If A causes B, animate A, then B as it reacts. A loop loops: the thing that drains comes back and drains more. No state comes from nowhere. A reset is visible: the picture rewinds.
-3. **An element appears on the `say` that names it,** and stays long enough to be read: 2 seconds and 0.2 seconds for each word, and until a later move. [check: `text-brief`, `layout-brief`]
+3. **An element appears on the `say` that names it,** and stays until a later move. [check: `layout-brief`]
 4. **Labels name things.** A label is not a conclusion. A label is inside its object or directly next to it, nearer to it than to any other object. Do not use a legend, a key in a corner, or a label at the end of a long line. [check: a text that crosses a text (`layout-overlap`), the edge of a shape (`layout-shape`) or an arrow (`layout-arrow`)]
 5. **The picture obeys its own arithmetic.** Sizes agree with the spoken numbers. Proportions stay the same from move to move. Countable groups match the stated counts. A part that the narration says does not change does not change in the geometry. [project: the invariants of its subject, in its kit]
 6. **Every number on screen is data.** Show a number, a scale step or a ruler only when it is true and the narration speaks it. When the sizes of a picture are not data, show no numbers and no scale: let the shapes compare. Do not label a picture as schematic, illustrative or fictional.

@@ -19,7 +19,7 @@ export {
   pictureTooLarge,
   sharedObjectPlay,
 } from "./rules/layout.ts";
-export { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove, textBrief } from "./rules/clock.ts";
+export { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./rules/clock.ts";
 export { methodMissingSource, methodNoMechanism } from "./rules/method.ts";
 export { musicSameBed, musicSameSeed } from "./rules/series.ts";
 export { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./rules/story.ts";

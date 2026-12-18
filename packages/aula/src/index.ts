@@ -169,7 +169,6 @@ export type {
   Severity,
   Still,
   StillEmbed,
-  TimedText,
   WordReading,
 } from "aula-engine";
 export type { ChapterCheckOptions, FontProject, ReadOptions, RenderOptions } from "./chapter-run.ts";

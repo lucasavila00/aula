@@ -196,6 +196,15 @@ test("a text that leaves in the move that shows it", async () => {
       s.play(m.FadeOut(note));
     }, {}),
   ).toEqual(['warning layout-brief: brief: "cash note" leaves in the move that shows it']);
+  // A number that counts is one text, quoted with the value it leaves with.
+  expect(
+    await findings((s) => {
+      const count = m.DecimalNumber(1, { numDecimalPlaces: 0, fontSize: 48 });
+      s.play(m.FadeIn(count));
+      s.play(m.ChangeDecimalToValue(count, 9));
+      s.play(m.FadeOut(count));
+    }, {}),
+  ).toEqual(['warning layout-brief: brief: "9" leaves in the move that shows it']);
 });
 
 test("a finding quotes a text as written, with its spaces (#1400)", async () => {
