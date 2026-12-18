@@ -730,30 +730,31 @@ interface engine {
   }
   /// A number in its face, one glyph child per character.
   decimal-number: func(value: f64, settings: number-settings) -> result<mobject, diagnostic>;
-  /// The settings of `number-line` (Manim `NumberLine`'s keyword arguments).
+  /// The settings of `number-line` (Manim `NumberLine`'s keyword arguments). An option that is
+  /// none takes Manim's default.
   record number-line-settings {
     x-range: tuple<f64, f64, f64>,
     length: option<f64>,
-    unit-size: f64,
-    include-ticks: bool,
-    tick-size: f64,
-    numbers-with-elongated-ticks: list<f64>,
-    longer-tick-multiple: f64,
-    exclude-origin-tick: bool,
-    rotation: f64,
-    stroke-width: f64,
-    color: color,
-    include-tip: bool,
-    tip-width: f64,
-    tip-height: f64,
+    unit-size: option<f64>,
+    include-ticks: option<bool>,
+    tick-size: option<f64>,
+    numbers-with-elongated-ticks: option<list<f64>>,
+    longer-tick-multiple: option<f64>,
+    exclude-origin-tick: option<bool>,
+    rotation: option<f64>,
+    stroke-width: option<f64>,
+    color: option<color>,
+    include-tip: option<bool>,
+    tip-width: option<f64>,
+    tip-height: option<f64>,
     include-numbers: bool,
-    font-size: f64,
+    font-size: option<f64>,
     /// The face of the numbers.
     number-face: face-style,
-    label-direction: point,
-    line-to-number-buff: f64,
+    label-direction: option<point>,
+    line-to-number-buff: option<f64>,
     num-decimal-places: u32,
-    numbers-to-exclude: list<f64>,
+    numbers-to-exclude: option<list<f64>>,
     numbers-to-include: option<list<f64>>,
   }
   /// A number line: its own path is the line, to the base of the tip; its children are the

@@ -972,31 +972,41 @@ pub(crate) fn number_line(o: NumberLineSettings) -> Result<Handle, Diagnostic> {
     let nums = |param: &str, xs: &[f64]| -> Result<Vec<f64>, Diagnostic> {
         xs.iter().enumerate().map(|(i, x)| num(l, &format!("{param}[{i}]"), *x)).collect()
     };
+    let opt_num = |param: &str, x: Option<f64>, fallback: f64| -> Result<f64, Diagnostic> {
+        x.map_or(Ok(fallback), |x| num(l, param, x))
+    };
+    let elongated = o.numbers_with_elongated_ticks.unwrap_or_default();
+    let numbers_to_exclude = o.numbers_to_exclude.unwrap_or_default();
+    let line_color = match o.color {
+        Some(c) => color(l, "color", &c)?,
+        None => aula_mobject::color::ink(),
+    };
+    let label_direction = match o.label_direction {
+        Some(p) => pt(l, "labelDirection", p)?,
+        None => aula_mobject::DOWN,
+    };
     aula_mobject::graphing::number_line(&aula_mobject::graphing::NumberLineOpts {
         x_range: [min, max, step],
         length: o.length.map(|x| num(l, "length", x)).transpose()?,
-        unit_size: num(l, "unitSize", o.unit_size)?,
-        include_ticks: o.include_ticks,
-        tick_size: num(l, "tickSize", o.tick_size)?,
-        numbers_with_elongated_ticks: nums(
-            "numbersWithElongatedTicks",
-            &o.numbers_with_elongated_ticks,
-        )?,
-        longer_tick_multiple: num(l, "longerTickMultiple", o.longer_tick_multiple)?,
-        exclude_origin_tick: o.exclude_origin_tick,
-        rotation: num(l, "rotation", o.rotation)?,
-        stroke_width: num(l, "strokeWidth", o.stroke_width)?,
-        color: color(l, "color", &o.color)?,
-        include_tip: o.include_tip,
-        tip_width: num(l, "tipWidth", o.tip_width)?,
-        tip_height: num(l, "tipHeight", o.tip_height)?,
+        unit_size: opt_num("unitSize", o.unit_size, 1.0)?,
+        include_ticks: o.include_ticks.unwrap_or(true),
+        tick_size: opt_num("tickSize", o.tick_size, 0.1)?,
+        numbers_with_elongated_ticks: nums("numbersWithElongatedTicks", &elongated)?,
+        longer_tick_multiple: opt_num("longerTickMultiple", o.longer_tick_multiple, 2.0)?,
+        exclude_origin_tick: o.exclude_origin_tick.unwrap_or(false),
+        rotation: opt_num("rotation", o.rotation, 0.0)?,
+        stroke_width: opt_num("strokeWidth", o.stroke_width, 2.0)?,
+        color: line_color,
+        include_tip: o.include_tip.unwrap_or(false),
+        tip_width: opt_num("tipWidth", o.tip_width, 0.35)?,
+        tip_height: opt_num("tipHeight", o.tip_height, 0.35)?,
         include_numbers: o.include_numbers,
-        font_size: num(l, "fontSize", o.font_size)?,
+        font_size: opt_num("fontSize", o.font_size, 36.0)?,
         number_face: face_style(l, o.number_face)?,
-        label_direction: pt(l, "labelDirection", o.label_direction)?,
-        line_to_number_buff: num(l, "lineToNumberBuff", o.line_to_number_buff)?,
+        label_direction,
+        line_to_number_buff: opt_num("lineToNumberBuff", o.line_to_number_buff, 0.25)?,
         num_decimal_places: o.num_decimal_places as usize,
-        numbers_to_exclude: nums("numbersToExclude", &o.numbers_to_exclude)?,
+        numbers_to_exclude: nums("numbersToExclude", &numbers_to_exclude)?,
         numbers_to_include: o
             .numbers_to_include
             .map(|xs| nums("numbersToInclude", &xs))

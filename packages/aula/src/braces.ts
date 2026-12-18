@@ -120,11 +120,11 @@ export interface BraceOptions extends StyleOptions {
  * the mobject seen from there (Manim `Brace`, with Manim's outline). */
 export function Brace(mobject: Mobject, direction: Point = DOWN, opts: BraceOptions = {}): BraceMobject {
   const {
-    buff: buffValue = 0.2,
-    sharpness: sharpnessValue = 2,
-    strokeWidth: strokeWidthValue = 0,
-    fillOpacity: fillOpacityValue = 1,
-    color: colorValue = ink(),
+    buff: buffValue,
+    sharpness: sharpnessValue,
+    strokeWidth: strokeWidthValue,
+    fillOpacity: fillOpacityValue,
+    color: colorValue,
     ...style
   } = opts;
   const buff = buffValue ?? 0.2;

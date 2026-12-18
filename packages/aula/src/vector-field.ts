@@ -472,13 +472,13 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
     xRange,
     yRange,
     noiseFactor,
-    nRepeats: nRepeatsValue = 1,
-    dt: dtValue = 0.05,
-    virtualTime: virtualTimeValue = 3,
-    maxAnchorsPerLine: maxAnchorsPerLineValue = 100,
-    padding: paddingValue = 3,
-    strokeWidth: strokeWidthValue = 1,
-    opacity: opacityValue = 1,
+    nRepeats: nRepeatsValue,
+    dt: dtValue,
+    virtualTime: virtualTimeValue,
+    maxAnchorsPerLine: maxAnchorsPerLineValue,
+    padding: paddingValue,
+    strokeWidth: strokeWidthValue,
+    opacity: opacityValue,
     ...field
   } = opts;
   const nRepeats = nRepeatsValue ?? 1;
