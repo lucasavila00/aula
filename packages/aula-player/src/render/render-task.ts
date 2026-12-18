@@ -500,34 +500,33 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     }
     const fit = fitOf(info.width, info.height, slideCanvas.width, slideCanvas.height);
     const bitmaps: Image[] = [];
-    try {
-      const textures = await Promise.all(
-        loaded.plan(fit.scale).map(async (plan, i) => {
-          if (plan == null) return undefined;
-          // A picture that does not decode faults here: the catch below frees the sampler and
-          // the bitmaps made, then the failure goes up to the slide task (#1326).
-          const levels = loaded.texture(i, plan.width, plan.height);
-          const made = await Promise.all(
-            levels.map((level) => createImageBitmap(new ImageData(level.pixels, level.width, level.height))),
-          );
-          bitmaps.push(...made);
-          return { levels: made, width: levels[0]?.width ?? 0, height: levels[0]?.height ?? 0 };
-        }),
-      );
-      slidePicture = {
-        key,
-        info,
-        paths: new Map(),
-        textures,
-        sampler: loaded,
-        last: Math.max(info.frames - 1, 0),
-      };
-      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- the sampler and the bitmaps are freed, then the failure goes up
-    } catch (error) {
+    using stack = new DisposableStack();
+    stack.defer(() => {
       loaded.release();
       for (const bitmap of bitmaps) if (bitmap instanceof ImageBitmap) bitmap.close();
-      throw error;
-    }
+    });
+    const textures = await Promise.all(
+      loaded.plan(fit.scale).map(async (plan, i) => {
+        if (plan == null) return undefined;
+        // A picture that does not decode faults here: the stack frees the sampler and the
+        // bitmaps made, then the failure goes up to the slide task (#1326).
+        const levels = loaded.texture(i, plan.width, plan.height);
+        const made = await Promise.all(
+          levels.map((level) => createImageBitmap(new ImageData(level.pixels, level.width, level.height))),
+        );
+        bitmaps.push(...made);
+        return { levels: made, width: levels[0]?.width ?? 0, height: levels[0]?.height ?? 0 };
+      }),
+    );
+    slidePicture = {
+      key,
+      info,
+      paths: new Map(),
+      textures,
+      sampler: loaded,
+      last: Math.max(info.frames - 1, 0),
+    };
+    stack.move();
   }
 
   /** Paints the wanted slide frame on the slide canvas. */

@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-import { type CaptionBlock, captionAt } from "aula-engine";
+import { type CaptionBlock, captionAt, type Either } from "aula-engine";
 import { library, series as seriesOf, seriesListing, sitePathsOf, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { Wait } from "../src/playback.ts";
@@ -555,6 +555,11 @@ const flushClip = async (): Promise<void> => {
   for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
 };
 
+/** The result of a clip read of the tests: `bytes`, or none. */
+const readBytes = (
+  bytes: Uint8Array | null | undefined,
+): Promise<Either<unknown, Uint8Array | null | undefined>> => Promise.resolve({ _tag: "Right", right: bytes });
+
 /** A video clip of `clips/a.mp4` at offset 0, paused, unless `changes` say otherwise. */
 const aClip = (changes: Partial<Clip>): Clip => ({
   key: "a",
@@ -606,7 +611,7 @@ const shownError = (): string | null | undefined => page.side.state.error?.messa
 
 test("a clip whose file is missing shows an error naming its path, never a silent poster; when the files change and the file arrives, the error goes and the clip reads again", async () => {
   let present = false;
-  page.reads(() => Promise.resolve(present ? new Uint8Array([1]) : null));
+  page.reads(() => readBytes(present ? new Uint8Array([1]) : null));
   shown(() => {
     page.embed(aClip({ path: "clips/missing.mp4" }));
   });
@@ -633,7 +638,7 @@ test("a clip whose file is missing shows an error naming its path, never a silen
 });
 
 test("a clip whose play() keeps rejecting surfaces once with its reason, and embed asks play() no more for it", async () => {
-  page.reads(() => Promise.resolve(new Uint8Array([1, 2, 3])));
+  page.reads(() => readBytes(new Uint8Array([1, 2, 3])));
   shown(() => {
     page.embed(aClip({ playing: true }));
   });
@@ -672,7 +677,7 @@ test("a clip whose play() keeps rejecting surfaces once with its reason, and emb
 });
 
 test("a play() aborted by our own pause or seek shows no error, and the next playing frame asks again", async () => {
-  page.reads(() => Promise.resolve(new Uint8Array([1, 2, 3])));
+  page.reads(() => readBytes(new Uint8Array([1, 2, 3])));
   shown(() => {
     page.embed(aClip({ playing: true }));
   });
@@ -736,7 +741,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
 });
 
 test("a media error event surfaces once, naming the clip, and embed asks play() no more for it", async () => {
-  page.reads(() => Promise.resolve(new Uint8Array([1, 2, 3])));
+  page.reads(() => readBytes(new Uint8Array([1, 2, 3])));
   shown(() => {
     page.embed(aClip({}));
   });
