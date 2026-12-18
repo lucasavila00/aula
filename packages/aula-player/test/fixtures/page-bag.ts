@@ -120,15 +120,21 @@ function taskWorker(render: FakeRender): Worker {
   return worker as unknown as Worker;
 }
 
-/** The JSON of the page's data of a site in `language`. */
-export const pageDataJson = (language: NarrationLanguage): string =>
-  JSON.stringify({ bundle: "bundle.json", weights: "aula-voice.avw", language });
+/** The JSON of the page's data of a site in `language` whose voices are `voices`. */
+export const pageDataJson = (language: NarrationLanguage, voices: readonly string[]): string =>
+  JSON.stringify({
+    bundle: "bundle.json",
+    weights: { url: "aula-voice.avw", host: "https://host.example/", name: "aula-voice.avw", bytes: 0, sha256: "" },
+    language,
+    voices,
+  });
 
 /** A document with only the page's data of a site in `language`, and no splash. */
 export function dataDocument(language: NarrationLanguage): Document {
   const document = {
     baseURI: "https://host.example/site/",
-    getElementById: (id: string) => (id === PAGE_DATA_ID ? { textContent: pageDataJson(language) } : null),
+    getElementById: (id: string) =>
+      id === PAGE_DATA_ID ? { textContent: pageDataJson(language, ["aula/aula"]) } : null,
   };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the views read only the page's data and the splash, which it has not
   return document as unknown as Document;

@@ -118,12 +118,8 @@ export async function listedWorkspace(
   }
   const includeDrafts = prebuilt.right.includeDrafts === true;
   const host = workspaceHost(await plainFrames(capabilities), media);
-  const loaded = await loadBuiltVideos(
-    capabilities,
-    prebuilt.right,
-    host,
-    capabilities.modules,
-    (recommended, language) => effectiveVoice(recommended, voices, language),
+  const loaded = await loadBuiltVideos(capabilities, prebuilt.right, host, capabilities.modules, (recommended) =>
+    effectiveVoice(recommended, voices),
   );
   capabilities.stage("project");
   if (loaded._tag === "Left") return loaded;

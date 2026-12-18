@@ -16,10 +16,9 @@ import { CORE, G2P_DATA } from "./capability.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault } from "./errors.ts";
 import type { AssetsCapability } from "./files.ts";
-import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
+import type { Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 import { TAGGER_FILES } from "./tagger-files.ts";
-import type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 
 type Root = Awaited<ReturnType<typeof instantiate>>;
 

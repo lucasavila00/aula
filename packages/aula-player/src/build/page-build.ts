@@ -19,7 +19,7 @@ import type {
 } from "../capabilities.ts";
 import type { NarratorProgress } from "../narrator/protocol.ts";
 import { serveNarrator } from "../narrator/serve.ts";
-import { pageLanguage } from "../page-data.ts";
+import { pageData } from "../page-data.ts";
 import { getPoolMemoized, narratorWorkers } from "../pool/page-pool.ts";
 import { browserTask } from "../pool/tasks.ts";
 import { getSlidesChannelMemoized } from "../render/client.ts";
@@ -97,7 +97,7 @@ export function getBuildClientMemoized(
     const narrator = narratorPort(capabilities, (report) => {
       splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
     });
-    const voices = choiceOf(readSettings(capabilities.settings, pageLanguage(capabilities)).narrator);
+    const voices = choiceOf(readSettings(capabilities.settings, pageData(capabilities.document).voices).narrator);
     return buildClient(
       openBuild(capabilities, narrator, voices),
       () => capabilities.files.files(),

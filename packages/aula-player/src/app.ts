@@ -26,7 +26,6 @@ import { getBuildClientMemoized } from "./build/page-build.ts";
 import type { PageIo, Site } from "./capabilities.ts";
 import { type Crash, showCrash, showStale } from "./crash.ts";
 import { type Listing, listedVideos, uiStrings, type UiStrings } from "aula-site";
-import { aulaVoiceOf } from "aula-voice";
 import { markup } from "./markup.ts";
 import type { Shell } from "./shell.ts";
 import { bugReport } from "./report.ts";
@@ -122,7 +121,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
-    settings: readSettings(capabilities.settings, site.language),
+    settings: readSettings(capabilities.settings, site.voices),
   });
   // The player shows the load of a voice that is not aula-voice.
   getVoiceLoadsMemoized(capabilities).show((load) => {
@@ -168,7 +167,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         return;
       case "choose":
         // A failed download goes up to the page's handler.
-        void capabilities.assets.hosted(aulaVoiceOf(site.language));
+        void capabilities.assets.hosted(site.weights);
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
         return;

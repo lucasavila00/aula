@@ -5,14 +5,12 @@
 // the error screen and plays nothing (#1315); there is no fallback voice.
 
 import type { Capabilities } from "@beff/diy";
-import type { Voice } from "@beff/aula";
-import { once, type RunStorageCapability } from "aula-engine";
+import { catalogVoice, once, type RunStorageCapability, type Voice } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { RunOptions } from "aula-project";
-import { VOICES } from "aula-voice";
 
 import { browserTask } from "../pool/tasks.ts";
-import { getPoolMemoized, getVoiceLoadsMemoized, narratorWorkers, voiceFile } from "../pool/page-pool.ts";
+import { getPoolMemoized, getVoiceLoadsMemoized, narratorWorkers, pageCatalog, voiceFile } from "../pool/page-pool.ts";
 import type { PageVoice } from "./serve.ts";
 import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
 
@@ -47,7 +45,7 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
   /** The cues of the Phonon voices that wait or run on each of their workers. */
   const phononJobs = PHONON_WORKERS.slice(0, narratorWorkers(capabilities).phonon).map(() => 0);
   const run = <R>(spoken: Voice, task: (options: RunOptions, threads: boolean) => Promise<R>, signal: AbortSignal) => {
-    if (VOICES[spoken].provider === "aula") return task({ signal }, false);
+    if (spoken.provider === "aula") return task({ signal }, false);
     const fewest = Math.min(...phononJobs);
     const index = phononJobs.indexOf(fewest);
     phononJobs[index] = fewest + 1;
@@ -56,7 +54,8 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
     });
   };
   return {
-    speak: async (words, spoken, language, text, signal) => {
+    speak: async (words, id, language, text, signal) => {
+      const spoken = catalogVoice(await pageCatalog(capabilities), id);
       const loads = getVoiceLoadsMemoized(capabilities);
       loads.asked(spoken);
       try {
@@ -65,7 +64,7 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
           (options, threads) =>
             getPoolMemoized(capabilities).run(
               threads ? SPEAK_THREADS : SPEAK,
-              { words, voice: spoken, language, text },
+              { words, voice: id, language, text },
               options,
             ),
           signal,
@@ -80,14 +79,14 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
   };
 }
 
-/** Downloads and checks the files of `voice` (a pick in the cog menu). The load of the voice
+/** Downloads and checks the files of the voice `id` (a pick in the cog menu). The load of the voice
  * shows from now: the download, then the start of the voice, until its first answer. It rejects
  * with what failed: the file and the cause. */
 export async function prepareVoice(
   capabilities: Capabilities<
     ClockCapability | FilesCapability | HttpCapability | PageAssetsCapability | PageCapability | RunStorageCapability
   >,
-  voice: Voice,
+  id: string,
   signal: AbortSignal,
 ): Promise<void> {
   const stop = new Promise<never>((_, reject) => {
@@ -95,6 +94,7 @@ export async function prepareVoice(
       reject(new Error("cancelled"));
     });
   });
+  const voice = catalogVoice(await pageCatalog(capabilities), id);
   getVoiceLoadsMemoized(capabilities).pick(voice);
-  await Promise.race([Promise.all(VOICES[voice].files.map((file) => voiceFile(capabilities, file))), stop]);
+  await Promise.race([Promise.all(voice.files.map((file) => voiceFile(capabilities, file))), stop]);
 }

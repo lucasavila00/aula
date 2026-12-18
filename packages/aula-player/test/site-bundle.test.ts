@@ -62,8 +62,7 @@ const RIGHT: SiteBundleJson = { _tag: "Right", right: SITE };
 const shaped = (right: Record<string, unknown>): string =>
   JSON.stringify({
     _tag: "Right",
-    right: { name: BUNDLE.name, code: CODE_URL, media: [], paths: PATHS, catalog: CATALOG, ...right },
-    right: { name: BUNDLE.name, code: CODE_URL, media: [], paths: PATHS, files: [], ...right },
+    right: { name: BUNDLE.name, code: CODE_URL, media: [], paths: PATHS, catalog: CATALOG, files: [], ...right },
   });
 
 /** A listing of one series with the video `video`, as `right` of a bundle. */

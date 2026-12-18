@@ -10,8 +10,6 @@
 
 import type { Readable } from "@tanstack/store";
 
-import type { Capability } from "@beff/diy";
-
 import type { SitePaths } from "aula-engine";
 import type { Listing, TimelineChapter, UiStrings } from "aula-site";
 

@@ -201,6 +201,9 @@ export interface Site {
   /** The voices of the site that speak its language (`PageData.voices`): the dialog of the voices
    * lists only these, and a kept narrator is one of them. */
   voices: readonly string[];
+  /** The weight file of aula-voice in the language of the root (`PageData.weights`): the app reads
+   * it when it opens a video. */
+  weights: PinnedFile;
   /** The page will not be cross-origin isolated and will not load again to become so (#1315,
    * src/isolation/register.ts): the app shows the error screen and plays no video. */
   isolationFailed: boolean;

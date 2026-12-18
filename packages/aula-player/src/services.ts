@@ -7,7 +7,6 @@
 
 import { Capabilities } from "@beff/diy";
 import { type FileUrl, getEngineModulesMemoized, memoryStorage, once } from "aula-engine";
-import { aulaVoiceOf } from "aula-voice";
 
 import { type App, pageApp } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";
@@ -115,7 +114,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
   const readWeights = async (): Promise<Uint8Array<ArrayBuffer>> => {
     const request = platform.aulaVoice;
     if (!request) throw new Error("the page has no request for aula-voice's weight file");
-    const url = data.weights;
+    const { url } = pageWeights;
     const splash = getSplashMemoized(capabilities);
     splash.voice("download", 0, null);
     // One try, with no retry: a failure is the error screen, with the URL of the file.

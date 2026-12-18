@@ -108,7 +108,7 @@ export function pageShell(
   const data = document.createElement("script");
   data.id = PAGE_DATA_ID;
   data.type = "application/json";
-  data.textContent = pageDataJson(language);
+  data.textContent = pageDataJson(language, voices ?? pageVoices(language));
   document.body.append(data);
   const settled = { count: 0 };
   const stilled: string[] = [];
@@ -175,7 +175,9 @@ export function pageShell(
     undefined,
     uiStrings(language),
     language,
+    voices ?? pageVoices(language),
   );
+  page.catalog(CATALOG);
   page.wire(fakePlayer, () => undefined);
   const stills = getStillsMemoized(capabilities);
   const slides = getSlidesMemoized(capabilities);
@@ -214,7 +216,7 @@ export async function openPage(
   platform?: ScrollPlatform | null | undefined,
   voices?: readonly string[] | null | undefined,
 ): Promise<TestPage> {
-  const bag = pageShell(loaded, given, heldChapters, language);
+  const bag = pageShell(loaded, given, heldChapters, language, voices);
   const { page, shell, slides } = bag;
   const router = siteRouter(
     shell,

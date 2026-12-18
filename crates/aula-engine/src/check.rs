@@ -247,7 +247,7 @@ impl Notes {
 /// `scope`: one note for each word, at its first use, in the order of the script. A word with a
 /// capital first letter (the start of a sentence) and the same word in lower case are one word,
 /// and the note has the form in lower case. A language with no data for the word notes
-/// (`word-data` false) gets one `missing-data` note in their place.
+/// gets one `missing-data` note in their place.
 fn word_notes(o: &CheckOptions, unclear: &[Vec<Vec<UnclearWord>>]) -> Vec<WordNote> {
     let scope = o.scope.as_deref();
     let mut notes = Notes::default();
