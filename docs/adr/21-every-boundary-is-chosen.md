@@ -28,6 +28,12 @@ aula ships one wasm engine: one WebAssembly component of the WIT world, loaded t
 
 The Node-only code is a compiler frontend. It watches the files for changes and bundles the video and the site with esbuild. All other Node code is plain I/O. The browser needs no frontend: it loads the finished `.js` bundle and the same wasm engine.
 
+### Tools we use as they are
+
+aula uses some tools as they ship: esbuild (`esbuild-wasm`) bundles the code, and Phonon (`phonon-tts`) runs as its own prebuilt wasm. We do not compile them into the engine. That would add build time and code to keep, and give nothing. Practicality is a reason that we can state.
+
+These tools are not requirements. No API, data format or design depends on esbuild or Phonon. Each one can be replaced.
+
 ### The rules that apply it
 
 | Rule | An accident looks like |
@@ -69,4 +75,4 @@ import type { CaptionBlock } from "./generated/interfaces/aula-engine-engine.js"
 
 - A change that moves or deletes an accident is normal work. Its description names the owner, or says that no reason was found. It needs no feature and no bug to justify it.
 - A boundary with a reason stays, even when it costs. If the reason is true but not written, write it; do not delete the boundary.
-- No lint rule and no test checks this rule as a whole. The rules in the table have their own checks where they exist (`boundary.test.ts`, `oxlint.config.ts`, `knip.jsonc`, `cargo shear`, rustc's `dead_code`).
+- A tool checks a rule of the table where it can: `boundary.test.ts`, `oxlint.config.ts`, `knip.jsonc`, `cargo shear` and rustc's `dead_code`.
