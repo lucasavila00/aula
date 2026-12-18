@@ -570,6 +570,21 @@ interface engine {
   path-part: func(points: list<point>, a: f64, b: f64) -> result<list<point>, diagnostic>;
   /// The arc length of control points, four for each curve.
   path-length: func(points: list<point>) -> result<f64, diagnostic>;
+  /// The control points of the part of `points` from `a` to `b` (Manim's `becomePartial`),
+  /// four for each curve, keeping the number of curves with point curves at the ends. None
+  /// when `points` has no whole curve.
+  become-partial-points: func(points: list<point>, a: f64, b: f64) -> option<list<point>>;
+  /// The points at progress `alpha` between `starts` and `ends` on arcs about `center`:
+  /// each point turns by `arc` about `center` while it moves (Manim `path_along_circles`).
+  path-along-circles: func(starts: list<point>, ends: list<point>, alpha: f64, arc: f64, center: point) -> list<point>;
+  /// The points at progress `alpha` between `starts` and `ends`, each turning by
+  /// `(alpha - 1) * angle` about its start (Manim `spiral_path`).
+  spiral-path: func(starts: list<point>, ends: list<point>, alpha: f64, angle: f64) -> list<point>;
+  /// `p` mapped by the 2x2 `matrix` `[a, b, c, d]` about `about` (Manim `apply_matrix`).
+  apply-matrix-point: func(p: point, matrix: tuple<f64, f64, f64, f64>, about: point) -> point;
+  /// Manim's `TransformMatchingShapes` key of the points of `m`: the own points, centred,
+  /// at height 1, rounded to 3 decimals.
+  shape-key: func(m: borrow<mobject>) -> string;
   /// The control points of SVG path data, four for each curve, one list for each subpath, in
   /// the coordinates of the SVG (y down). The commands are `M L H V C S Q T Z`, absolute and
   /// relative; any other is an error.
@@ -721,6 +736,15 @@ interface engine {
     elbow: bool,
     style: style-options,
   }
+  /// The centres of the point squares of `points` (16 points for each square, four curves
+  /// each).
+  square-centres: func(points: list<point>) -> list<point>;
+  /// NumPy's `arange(start, stop, step)`: `start + i * step` for `ceil((stop - start) / step)`
+  /// values when that is positive.
+  arange: func(start: f64, stop: f64, step: f64) -> list<f64>;
+  /// The points of `PointCloudDot`: rings `epsilon` apart up to `radius`, with
+  /// `floor(2π (r + epsilon) / epsilon)` points on each ring.
+  point-cloud-dot-points: func(epsilon: f64, radius: f64) -> list<point>;
   rectangle: func(width: f64, height: f64) -> result<mobject, diagnostic>;
   rounded-rectangle: func(width: f64, height: f64, radius: f64) -> result<mobject, diagnostic>;
   square: func(side: f64) -> result<mobject, diagnostic>;
@@ -896,6 +920,82 @@ interface engine {
   succession: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
   /// Manim `Wait()`: changes nothing for its run time.
   wait: func() -> animation;
+  /// Manim `SpiralIn(shapes)`: the submobjects of `shapes` fly in on a spiral from
+  /// `scale-factor` times their distance to its center, and fade in during the first
+  /// `fade-in-fraction`.
+  spiral-in: func(shapes: borrow<mobject>, scale-factor: f64, fade-in-fraction: f64) -> animation;
+  /// Manim `ApplyWave(m)`: a wave passes along `m` from left to right and moves its points in
+  /// `direction` by up to `amplitude`; `wave-func` shapes it, `time-width` is its width and
+  /// `ripples` its number of ripples.
+  apply-wave: func(m: borrow<mobject>, direction: point, amplitude: f64, wave-func: rate, time-width: f64, ripples: f64) -> animation;
+  /// The point of a homotopy: JS function `f` takes the point relative to `about` and its
+  /// result is moved back by `about`.
+  homotopy-point: func(p: point, about: point, f: u32) -> result<point, diagnostic>;
+  /// The time step of `PhaseFlow` at progress `t` from `last`.
+  phase-flow-dt: func(virtual-time: f64, t: f64, last: f64) -> f64;
+  /// The point of `PhaseFlow`: `p + dt * v`.
+  phase-flow-point: func(p: point, v: point, dt: f64) -> point;
+  /// The direction in which `ManimBanner.expand` slides the shapes.
+  enum expand-direction { left, right, center }
+  /// Manim `ManimBanner.expand`: the shapes slide away and uncover the letters `anim`, then
+  /// the clone returns and the shapes are drawn again. `run-time` is split into the slide
+  /// (two thirds) and the return (one third).
+  banner-expand: func(banner: borrow<mobject>, m: borrow<mobject>, anim: borrow<mobject>, shapes: borrow<mobject>, square: borrow<mobject>, scale-factor: f64, run-time: f64, direction: expand-direction) -> result<animation, diagnostic>;
+  /// Manim's `SpiralIn` of the banner's shapes, with `run-time`.
+  banner-spiral-in: func(shapes: borrow<mobject>, run-time: f64) -> result<animation, diagnostic>;
+  /// The phase of one step of `AnimatedBoundary` at `total-time` and `cycle-rate`: its time
+  /// remainder within one second.
+  animated-boundary-alpha: func(total-time: f64, cycle-rate: f64) -> f64;
+  /// One step of the outline copies of `AnimatedBoundary`: with `back-and-forth`, the two
+  /// copies of `vmobject` draw and fade in `colors`, `max-stroke-width` wide; `draw` and
+  /// `fade` are the rate functions at the time of this step. Gives the new total time.
+  animated-boundary-update: func(total-time: f64, cycle-rate: f64, dt: f64, back-and-forth: bool, colors: list<color>, max-stroke-width: f64, draw: f64, fade: f64, growing: borrow<mobject>, fading: borrow<mobject>, vmobject: borrow<mobject>) -> result<f64, diagnostic>;
+  /// The next points and time of a `TracedPath`.
+  record traced-path-state { points: list<point>, time: option<f64> }
+  /// The next points and time of `TracedPath`: a cubic from the last point to `p`, and with
+  /// `dissipating-time` the time after `dt`, dropping the oldest curve after that time.
+  traced-path-update: func(points: list<point>, p: point, dissipating-time: option<f64>, time: option<f64>, dt: f64) -> traced-path-state;
+  /// The points of a field range: `[min, max]` or `[min, max, step]` (the step is 0.5).
+  record field-range { lo: f64, hi: f64, step: option<f64> }
+  /// The points of `x` and `y` field ranges: the frame by default, the step 0.5, and the end
+  /// included (Manim `field_ranges`).
+  field-ranges: func(x: option<field-range>, y: option<field-range>) -> tuple<list<f64>, list<f64>>;
+  /// The colour of a vector field at `value`: `colors` spread evenly from `min` to `max`,
+  /// mixed as `interpolateColor` (Manim `VectorField.pos_to_color`).
+  vector-field-color: func(value: f64, min: f64, max: f64, colors: list<color>) -> result<color, diagnostic>;
+  /// The colours of `values` for `getVectorizedRgbaGradientFunction`: each value scaled from
+  /// `start`..`end` to the gradient of `colors`, as `[r, g, b, opacity]` from 0 to 1.
+  vectorized-rgba-gradient: func(values: list<f64>, start: f64, end: f64, colors: list<color>, opacity: f64) -> result<list<tuple<f64, f64, f64, f64>>, diagnostic>;
+  /// The lag ratio of `StreamLines.create`: `lag-ratio`, or `time / 2 / max(1, count)`.
+  stream-lines-lag: func(lag-ratio: option<f64>, time: f64, count: f64) -> f64;
+  /// The order in which `StreamLines.create` draws `count` lines: the indices shuffled from
+  /// the last one down, dropping `floor(random * (i + 1))` steps with `randoms`.
+  stream-lines-order: func(count: u32, randoms: list<f64>) -> list<u32>;
+  /// The start time of one stream line: `random * virtual-time * (-1 with warm-up else 1)`.
+  stream-line-start-time: func(random: f64, virtual-time: f64, warm-up: bool) -> f64;
+  /// The progress of a stream line at `time`: `time / (duration / flow-speed)`, clamped to
+  /// 0..1.
+  stream-lines-flow-ratio: func(time: f64, duration: f64, flow-speed: f64) -> f64;
+  /// The part of a passing flash at `alpha`: its lower and upper proportions.
+  passing-flash-bounds: func(alpha: f64, time-width: f64) -> point;
+  /// The time of one step of a stream line: `time + dt * flow-speed`, wrapped into
+  /// `0..virtual-time`.
+  stream-lines-advance: func(time: f64, dt: f64, flow-speed: f64, virtual-time: f64) -> f64;
+  /// The run time of the drawing part of `StreamLines.endAnimation`.
+  stream-lines-end-settings: func(virtual-time: f64, flow-speed: f64, time-width: f64) -> f64;
+  /// The run times of the first parts of a stream line's end animation: when it waits
+  /// (`t0 <= 0`) and when it finishes the flow (`t0 > 0`), each at least 1e-3.
+  stream-lines-end-times: func(t0: f64, virtual-time: f64, flow-speed: f64) -> tuple<f64, f64>;
+  /// The time of a stream line in the ending flow at progress `alpha`.
+  stream-lines-end-time: func(t0: f64, alpha: f64, virtual-time: f64) -> f64;
+  /// The progress of the flash of a stream line at `time`: `min(time / (duration / flow-speed), 1)`.
+  stream-lines-end-ratio: func(time: f64, duration: f64, flow-speed: f64) -> f64;
+  /// One line of `StreamLines`: its anchors, the centre used for its colour, and the seconds
+  /// that its agent moved.
+  record stream-line { anchors: list<point>, middle: point, duration: f64 }
+  /// The lines of `StreamLines`: agents start near each grid point of `x-range` × `y-range`
+  /// and move with JS function `field-func` for `virtual-time`, in steps of `dt`.
+  stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: f64, dt: f64, virtual-time: f64, max-anchors-per-line: f64, padding: f64) -> result<list<stream-line>, diagnostic>;
 
   // constants
   record engine-constants {

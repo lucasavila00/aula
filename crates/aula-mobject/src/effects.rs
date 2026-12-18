@@ -9,7 +9,7 @@ use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
-use crate::rate::{Named, Rate};
+use crate::rate::{Named, Rate, ease_in_out_cubic, smooth};
 use crate::shapes::{circle, line, surrounding_rectangle};
 
 fn sub_alpha(
@@ -397,6 +397,434 @@ pub fn flash(
         rate: Rate::Named(Named::Smooth),
         declared: false,
     }))
+}
+
+/// The `min` of two numbers as JavaScript's `Math.min` gives it.
+fn js_min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a < b {
+        a
+    } else {
+        b
+    }
+}
+
+/// The direction in which `ManimBanner.expand` slides the shapes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExpandDirection {
+    /// The shapes slide to the left.
+    Left,
+    /// The shapes slide to the right.
+    Right,
+    /// The shapes slide apart to both sides.
+    Center,
+}
+
+/// Moves `first` to the start of the children of `parent`, keeping the order of the others
+/// (Manim `add_to_back` in `ManimBanner`).
+fn to_back(parent: &Mob, first: &Mob) {
+    let rest: Vec<Mob> = parent.children().into_iter().filter(|s| s != first).collect();
+    for c in parent.children() {
+        parent.remove(&c);
+    }
+    parent.add(first);
+    for c in rest {
+        parent.add(&c);
+    }
+}
+
+struct ExpandState {
+    banner: Mob,
+    anim: Mob,
+    shapes: Mob,
+    square: Mob,
+    clone: Mob,
+    left: Vec<Mob>,
+    saved_left: f64,
+    offset: f64,
+    overshoot: f64,
+    direction: ExpandDirection,
+}
+
+impl ExpandState {
+    fn shift(&self, vector: P) {
+        self.shapes.restore();
+        let now = self.left.iter().map(|m| m.get_left()[0]).fold(f64::INFINITY, f64::min);
+        let dx = self.saved_left - now;
+        for m in &self.left {
+            m.shift([dx, 0.0]);
+        }
+        match self.direction {
+            ExpandDirection::Right => {
+                self.shapes.shift(vector);
+            }
+            ExpandDirection::Center => {
+                self.shapes.shift(vector.mul(0.5));
+                for m in &self.left {
+                    m.shift(vector.mul(-0.5));
+                }
+            }
+            ExpandDirection::Left => {
+                for m in &self.left {
+                    m.shift(vector.mul(-1.0));
+                }
+            }
+        }
+    }
+
+    fn slide(&self, alpha: f64) {
+        self.shift([alpha * (self.offset + self.overshoot), 0.0]);
+        for l in self.anim.children() {
+            if self.square.get_center()[0] > l.get_center()[0] {
+                l.set_opacity(1.0);
+            }
+        }
+        if alpha == 1.0 {
+            if !self.banner.children().contains(&self.anim) {
+                self.banner.add(&self.anim);
+            }
+            to_back(&self.banner, &self.anim);
+            self.shapes.save_state();
+        }
+    }
+
+    fn back(&self, alpha: f64) {
+        if alpha == 0.0 {
+            self.clone.set_opacity(1.0);
+            let target = self.anim.children().last().cloned().unwrap_or_else(|| self.anim.clone());
+            self.clone.move_to_mob(&target);
+            self.anim.set_opacity(1.0);
+        }
+        self.shift([-(alpha * self.overshoot), 0.0]);
+        if alpha == 1.0 {
+            self.banner.remove(&self.clone);
+            to_back(&self.banner, &self.shapes);
+        }
+    }
+}
+
+struct BannerExpand {
+    state: ExpandState,
+    slide_run: f64,
+    back_run: f64,
+    rate: Rate,
+    slide_finished: bool,
+    back_begun: bool,
+}
+
+impl BannerExpand {
+    fn begin_back(&mut self) {
+        if !self.slide_finished {
+            self.state.slide(ease_in_out_cubic(1.0));
+            self.slide_finished = true;
+        }
+        if !self.back_begun {
+            self.state.back(smooth(0.0));
+            self.back_begun = true;
+        }
+    }
+}
+
+impl Animation for BannerExpand {
+    fn begin(&mut self, stage: &mut Stage) {
+        if !stage.contains(&self.state.banner) {
+            stage.add(&self.state.banner);
+        }
+        self.state.slide(ease_in_out_cubic(0.0));
+    }
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
+        let total = self.slide_run + self.back_run;
+        let time = self.rate.at(alpha) * total;
+        if time < self.slide_run {
+            let p = ((time - 0.0) / self.slide_run).clamp(0.0, 1.0);
+            self.state.slide(ease_in_out_cubic(p));
+        } else {
+            self.begin_back();
+            let p = if self.back_run > 0.0 {
+                ((time - self.slide_run) / self.back_run).clamp(0.0, 1.0)
+            } else if time >= self.slide_run {
+                1.0
+            } else {
+                0.0
+            };
+            self.state.back(smooth(p));
+        }
+    }
+    fn finish(&mut self, _stage: &mut Stage) {
+        self.begin_back();
+        self.state.back(smooth(1.0));
+    }
+    fn mobject(&self) -> Option<Mob> {
+        None
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn default_run_time(&self) -> f64 {
+        self.slide_run + self.back_run
+    }
+}
+
+/// Manim `ManimBanner.expand`: the shapes slide away and uncover the letters `anim`, then the
+/// clone returns and the shapes are drawn again. `run_time` is split into the slide (two
+/// thirds) and the return (one third).
+pub fn banner_expand(
+    banner: &Mob,
+    m: &Mob,
+    anim: &Mob,
+    shapes: &Mob,
+    square: &Mob,
+    scale_factor: f64,
+    run_time: f64,
+    direction: ExpandDirection,
+) -> Anim {
+    let offset = 6.25 * scale_factor;
+    let overshoot = scale_factor * 0.8;
+    anim.next_to(m, [1.0, 0.0], 0.06);
+    anim.align_to(m, [0.0, -1.0]);
+    anim.set_opacity(0.0);
+    shapes.save_state();
+    let clone = anim.children().last().cloned().unwrap_or_else(|| anim.clone()).copy();
+    banner.add(&clone);
+    clone.move_to_mob(shapes);
+    let saved_left = m.get_left()[0];
+    let left = vec![m.clone(), anim.clone(), clone.clone()];
+    let state = ExpandState {
+        banner: banner.clone(),
+        anim: anim.clone(),
+        shapes: shapes.clone(),
+        square: square.clone(),
+        clone,
+        left,
+        saved_left,
+        offset,
+        overshoot,
+        direction,
+    };
+    let slide_run = (run_time * 2.0) / 3.0;
+    let back_run = run_time / 3.0;
+    Anim::new(Box::new(BannerExpand {
+        state,
+        slide_run,
+        back_run,
+        rate: Rate::Named(Named::Linear),
+        slide_finished: false,
+        back_begun: false,
+    }))
+}
+
+/// Manim's `SpiralIn` of the banner: each submobject of `shapes` flies in from 8 times its
+/// distance to the centre, and fades in during the first 0.3 of the time.
+struct BannerSpiralIn {
+    shapes: Mob,
+    originals: Vec<Mob>,
+    starts: Vec<P>,
+    finals: Vec<P>,
+    center: P,
+    rate: Rate,
+    remover: bool,
+    suspend: bool,
+    run_time: f64,
+}
+
+impl BannerSpiralIn {
+    fn apply(&self, alpha: f64) {
+        for (i, shape) in self.shapes.children().iter().enumerate() {
+            let Some(original) = self.originals.get(i) else { continue };
+            let start = self.starts.get(i).copied().unwrap_or([0.0, 0.0]);
+            let final_ = self.finals.get(i).copied().unwrap_or([0.0, 0.0]);
+            shape.become_copy_of(original);
+            shape.move_to(start);
+            shape.shift([(final_[0] - start[0]) * alpha, (final_[1] - start[1]) * alpha]);
+            shape.rotate_about(TAU * alpha, self.center);
+            let center = shape.get_center();
+            shape.rotate_about(-TAU * alpha, center);
+            let fill = original.fill_opacity();
+            let stroke = original.stroke_opacity();
+            shape.set_fill_opacity(js_min(fill, (alpha * fill) / 0.3));
+            shape.set_stroke_opacity(js_min(stroke, (alpha * stroke) / 0.3));
+        }
+    }
+}
+
+impl Animation for BannerSpiralIn {
+    fn begin(&mut self, _stage: &mut Stage) {
+        if self.suspend {
+            self.shapes.suspend_updating();
+        }
+        self.apply(self.rate.at(0.0));
+    }
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
+        self.apply(self.rate.at(alpha));
+    }
+    fn finish(&mut self, stage: &mut Stage) {
+        self.apply(self.rate.at(1.0));
+        if self.suspend {
+            self.shapes.resume_updating();
+        }
+        if self.remover {
+            stage.remove(&self.shapes);
+        }
+    }
+    fn mobject(&self) -> Option<Mob> {
+        Some(self.shapes.clone())
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn set_remover(&mut self) {
+        self.remover = true;
+    }
+    fn set_suspend_updating(&mut self, suspend: bool) {
+        self.suspend = suspend;
+    }
+    fn default_run_time(&self) -> f64 {
+        self.run_time
+    }
+}
+
+/// The `SpiralIn` of the banner's shapes: the applier and the run time of `banner.create`.
+pub fn banner_spiral_in(shapes: &Mob, run_time: f64) -> Anim {
+    let center = shapes.get_center();
+    let children = shapes.children();
+    let originals: Vec<Mob> = children.iter().map(Mob::copy).collect();
+    let finals: Vec<P> = children.iter().map(Mob::get_center).collect();
+    let starts: Vec<P> = finals.iter().map(|&f| f.add(f.sub(center).mul(8.0))).collect();
+    Anim::new(Box::new(BannerSpiralIn {
+        shapes: shapes.clone(),
+        originals,
+        starts,
+        finals,
+        center,
+        rate: Rate::Named(Named::Smooth),
+        remover: false,
+        suspend: false,
+        run_time,
+    }))
+}
+
+/// The shape of one outline copy of `AnimatedBoundary` at its `total_time`: its two point
+/// members take the part from `a` to `b` of the same member of `vmobject`.
+fn full_family_become_partial(mob1: &Mob, mob2: &Mob, a: f64, b: f64) {
+    let f1 = mob1.family().into_iter().filter(|m| m.has_points());
+    let f2: Vec<Mob> = mob2.family().into_iter().filter(|m| m.has_points()).collect();
+    for (m, other) in f1.zip(f2) {
+        let points = other.points();
+        if let Some(part) = crate::anim::become_partial_points(&points, a, b) {
+            let _ = m.set_points(&part);
+        }
+    }
+}
+
+/// The phase of one step of `AnimatedBoundary` at `total_time` and `cycle_rate`: its time
+/// remainder within one second.
+pub fn animated_boundary_alpha(total_time: f64, cycle_rate: f64) -> f64 {
+    (total_time * cycle_rate) % 1.0
+}
+
+/// One step of the outline copies of `AnimatedBoundary`: with `back_and_forth`, the two
+/// copies of `vmobject` draw and fade in `colors`, `max_stroke_width` wide; `draw` and `fade`
+/// are the rate functions at the time of this step. Gives the new total time.
+pub fn animated_boundary_update(
+    total_time: f64,
+    cycle_rate: f64,
+    dt: f64,
+    back_and_forth: bool,
+    colors: &[Color],
+    max_stroke_width: f64,
+    draw: f64,
+    fade: f64,
+    growing: &Mob,
+    fading: &Mob,
+    vmobject: &Mob,
+) -> f64 {
+    let time = total_time * cycle_rate;
+    let n = colors.len();
+    if n == 0 {
+        return total_time + dt;
+    }
+    let index = (((time % n as f64).floor()) as isize).rem_euclid(n as isize) as usize;
+    let bounds =
+        if back_and_forth && (time.floor() % 2.0) == 1.0 { (1.0 - draw, 1.0) } else { (0.0, draw) };
+    full_family_become_partial(growing, vmobject, bounds.0, bounds.1);
+    growing.set_stroke_parts(Some(colors[index]), Some(max_stroke_width), None);
+    if time >= 1.0 {
+        full_family_become_partial(fading, vmobject, 0.0, 1.0);
+        let previous = if index == 0 { n - 1 } else { index - 1 };
+        fading.set_stroke_parts(
+            Some(colors[previous]),
+            Some((1.0 - fade) * max_stroke_width),
+            None,
+        );
+    }
+    total_time + dt
+}
+
+/// The next points and time of a `TracedPath`: a cubic from the last point to `p`, and with
+/// `dissipating_time` the time after `dt`, dropping the oldest curve after that time.
+pub fn traced_path_update(
+    points: &[P],
+    p: P,
+    dissipating_time: Option<f64>,
+    time: Option<f64>,
+    dt: f64,
+) -> (Vec<P>, Option<f64>) {
+    let last = points.last().copied().unwrap_or(p);
+    let mix = |a: f64, b: f64, t: f64| a + (b - a) * t;
+    let curve = [
+        last,
+        [mix(last[0], p[0], 1.0 / 3.0), mix(last[1], p[1], 1.0 / 3.0)],
+        [mix(last[0], p[0], 2.0 / 3.0), mix(last[1], p[1], 2.0 / 3.0)],
+        p,
+    ];
+    let mut next = points.to_vec();
+    next.extend(curve);
+    let mut next_time = time;
+    if let (Some(dissipating), Some(t)) = (dissipating_time, time) {
+        let t = t + dt;
+        next_time = Some(t);
+        if t - 1.0 > dissipating {
+            next = next.into_iter().skip(4).collect();
+        }
+    }
+    (next, next_time)
+}
+
+/// The centres of the point squares of `points` (16 points for each square, four curves each).
+pub fn square_centres(points: &[P]) -> Vec<P> {
+    let mut out = Vec::with_capacity(points.len() / 16);
+    for i in (0..points.len() / 16).map(|k| k * 16) {
+        let a = points.get(i).copied().unwrap_or([0.0, 0.0]);
+        let c = points.get(i + 8).copied().unwrap_or([0.0, 0.0]);
+        out.push([(a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0]);
+    }
+    out
+}
+
+/// NumPy's `arange(start, stop, step)`: `start + i * step` for `ceil((stop - start) / step)`
+/// values when that is positive.
+pub fn arange(start: f64, stop: f64, step: f64) -> Vec<f64> {
+    let n = ((stop - start) / step).ceil();
+    let n = if n.is_finite() { n.max(0.0) as usize } else { 0 };
+    (0..n).map(|i| start + i as f64 * step).collect()
+}
+
+/// The points of `PointCloudDot`: rings `epsilon` apart up to `radius`, with `floor(2π (r +
+/// epsilon) / epsilon)` points on each ring.
+pub fn point_cloud_dot_points(epsilon: f64, radius: f64) -> Vec<P> {
+    let mut out = Vec::new();
+    for r in arange(epsilon, radius, epsilon) {
+        let n = (TAU * (r + epsilon) / epsilon).floor();
+        let n = if n.is_finite() { n.max(0.0) as usize } else { 0 };
+        for k in 0..n {
+            let theta = if n == 1 { 0.0 } else { TAU * k as f64 / (n - 1) as f64 };
+            out.push([r * theta.cos(), r * theta.sin()]);
+        }
+    }
+    out
 }
 
 #[cfg(test)]
