@@ -50,14 +50,16 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
   if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
-  const source = capabilities.tex;
   const tex =
-    "sync" in source
-      ? texOnce(capabilities, () => source.sync(capabilities))
+    "sync" in capabilities.tex
+      ? texOnce(capabilities, () => {
+          if (!("sync" in capabilities.tex)) fault("the MathJax of the run is async", "report it");
+          return capabilities.tex.sync(capabilities);
+        })
       : constant(
           await once(capabilities, "tex", async () => {
-            if ("sync" in source) fault("the MathJax of the run is sync", "report it");
-            return source.async(capabilities);
+            if ("sync" in capabilities.tex) fault("the MathJax of the run is sync", "report it");
+            return capabilities.tex.async(capabilities);
           }),
         );
   run ??= {
