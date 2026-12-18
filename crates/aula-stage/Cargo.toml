@@ -7,10 +7,17 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The test helpers of the crate: tests turn this on.
+test-support = []
+
 [dependencies]
 aula-mobject.workspace = true
 aula-diagnostic.workspace = true
 aula-voice-tts.workspace = true
+
+[dev-dependencies]
+aula-voice-tts = { path = "../aula-voice-tts", features = ["test-support"] }
 
 [lints]
 workspace = true

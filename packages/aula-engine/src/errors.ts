@@ -22,9 +22,9 @@ export class AulaError extends Error {
     diagnostic: Diagnostic,
     call?: Error | null | undefined,
     at?: { readonly file: string; readonly line: number; readonly col: number } | null | undefined,
-    cause?: unknown,
+    cause?: unknown | null | undefined,
   ) {
-    super(diagnostic.message, cause === undefined ? undefined : { cause });
+    super(diagnostic.message, cause == null ? undefined : { cause });
     this.name = "AulaError";
     this.hint = diagnostic.hint;
     this.diagnostic = diagnostic;
@@ -35,7 +35,11 @@ export class AulaError extends Error {
 
 /** A AulaError with `message` and an optional hint: the fix. The diagnostic's `code` is
  * `api-error` (stable for `aula check --json`). */
-export function aulaError(message: string, hint?: string | null | undefined, cause?: unknown): AulaError {
+export function aulaError(
+  message: string,
+  hint?: string | null | undefined,
+  cause?: unknown | null | undefined,
+): AulaError {
   return new AulaError(
     {
       severity: "error",
@@ -52,7 +56,7 @@ export function aulaError(message: string, hint?: string | null | undefined, cau
 }
 
 /** Throws a AulaError with `message` and an optional hint: the fix. */
-export function fault(message: string, hint?: string | null | undefined, cause?: unknown): never {
+export function fault(message: string, hint?: string | null | undefined, cause?: unknown | null | undefined): never {
   throw aulaError(message, hint, cause);
 }
 

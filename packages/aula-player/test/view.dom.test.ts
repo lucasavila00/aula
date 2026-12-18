@@ -556,9 +556,8 @@ const flushClip = async (): Promise<void> => {
 };
 
 /** The result of a clip read of the tests: `bytes`, or none. */
-const readBytes = (
-  bytes: Uint8Array | null | undefined,
-): Promise<Either<unknown, Uint8Array | null | undefined>> => Promise.resolve({ _tag: "Right", right: bytes });
+const readBytes = (bytes: Uint8Array | null | undefined): Promise<Either<unknown, Uint8Array | null | undefined>> =>
+  Promise.resolve({ _tag: "Right", right: bytes });
 
 /** A video clip of `clips/a.mp4` at offset 0, paused, unless `changes` say otherwise. */
 const aClip = (changes: Partial<Clip>): Clip => ({

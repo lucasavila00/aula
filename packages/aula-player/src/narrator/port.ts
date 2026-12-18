@@ -62,7 +62,7 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
     });
   return {
     workers: (provider) => (provider === "aula" ? workers.aulaVoice : workers.phonon),
-    speak: async (cue, voice): Promise<Speech | null> => {
+    speak: async (cue, voice): Promise<Speech | null | undefined> => {
       const answer = await ask(cue, voice);
       if (answer.kind === "dropped") return null;
       if (answer.kind !== "speech") throw new Error(`the narrator answered ${answer.kind} to a speech`);

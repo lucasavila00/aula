@@ -5,11 +5,11 @@ use crate::Component;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    AulaJsonFields as WitAulaJsonFields, BundleFile, BundlePaths, BundledVoices as WitBundledVoices,
-    CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
-    ModuleKind as WitModuleKind, NarrationCatalog, PagePath, PageVideo, Paths, PinnedFile, Provider,
-    SeriesPaths, SiteContent, SiteFile, SiteFilesOptions, SiteOptions, SiteVideo, VideoPaths, Voice,
-    VoicePins,
+    AulaJsonFields as WitAulaJsonFields, BundleFile, BundlePaths,
+    BundledVoices as WitBundledVoices, CodeFile, CopyFile, FileRoot, Gender, Guest, HostedFile,
+    LanguageFiles, LanguageInfo, ModuleKind as WitModuleKind, NarrationCatalog, PagePath,
+    PageVideo, Paths, PinnedFile, Provider, SeriesPaths, SiteContent, SiteFile, SiteFilesOptions,
+    SiteOptions, SiteVideo, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 

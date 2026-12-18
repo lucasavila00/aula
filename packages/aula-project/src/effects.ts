@@ -63,24 +63,25 @@ async function perform(
         const { command, args, cwd } = effect.val;
         const code = await runShown(capabilities, command, args, cwd);
         if (code !== 0) throw new Error(`it stopped with exit code ${code}`);
-        return { _tag: "Right", right: undefined };
+        break;
       }
       case "write": {
         const [file, text] = effect.val;
         await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
         await capabilities.fs.writeFile(file, text);
-        return { _tag: "Right", right: undefined };
+        break;
       }
       case "remove":
         await capabilities.fs.rm(effect.val, { recursive: true });
-        return { _tag: "Right", right: undefined };
+        break;
       case "link": {
         const [at, target] = effect.val;
         await capabilities.fs.mkdir(path.dirname(at), { recursive: true });
         await capabilities.fs.symlink(path.relative(path.dirname(at), target), at);
-        return { _tag: "Right", right: undefined };
+        break;
       }
     }
+    return { _tag: "Right", right: undefined };
   } catch (cause: unknown) {
     return { _tag: "Left", left: asError(cause) };
   }
@@ -90,10 +91,10 @@ async function perform(
 export async function read(
   capabilities: Capabilities<FsCapability>,
   file: string,
-  encoding: "utf8",
+  _encoding: "utf8",
 ): Promise<Either<Error, string>> {
   try {
-    return { _tag: "Right", right: capabilities.fs.readFileSync(file, encoding) };
+    return { _tag: "Right", right: capabilities.fs.readFileSync(file, "utf8") };
   } catch (cause: unknown) {
     return { _tag: "Left", left: asError(cause) };
   }

@@ -46,7 +46,7 @@ import {
   thereAndBack,
   wrong,
 } from "./engine.ts";
-import { BLUE_B, BLUE_D, BLUE_E, GREY, GREY_BROWN } from "./colors-palette.ts";
+import { BLUE_B, BLUE_D, BLUE_E, GREY, GREY_BROWN } from "./generated/colors-palette.ts";
 import { Circle, Dot, Line, Rectangle } from "./geometry.ts";
 import { squishRateFunc, wiggle } from "./rates.ts";
 import { interpolate } from "./utils.ts";

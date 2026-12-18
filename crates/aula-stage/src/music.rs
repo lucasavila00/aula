@@ -26,17 +26,17 @@
 //! The level of each stem is its gain from the library ([`Stem::gain_db`]), plus the level of the
 //! bed, plus a duck that the timeline gives. The level, the card duck and the times of the duck
 //! are the [`Mix`] of the bed, which the caller gives (the player's settings can change them,
-//! #1115); [`Mix::DEFAULT`] has the values below ([`LEVEL`], [`HOLD`], [`DUCK_LEAD`],
-//! [`RELEASE_DELAY`], [`DUCK_RELEASE`] and [`CARD_DUCK`]):
+//! #1115); `Mix::DEFAULT` has the values below (`LEVEL`, `HOLD`, `DUCK_LEAD`,
+//! `RELEASE_DELAY`, `DUCK_RELEASE` and `CARD_DUCK`):
 //! - under the speech of a paragraph or of a heading, and while a clip plays, the duck of the
 //!   stem's instrument ([`Stem::duck_db`]): the instruments in the voice band go down more than
 //!   the bass;
-//! - a pause shorter than [`HOLD`] seconds between two spans keeps the duck. This joins the
+//! - a pause shorter than `HOLD` seconds between two spans keeps the duck. This joins the
 //!   sentences and the paragraphs, and it joins a card (a heading) with the speech after it, so
 //!   the music does not go up after a heading;
-//! - a card with no speech near it (the title card) has [`CARD_DUCK`] while it is spoken;
-//! - the duck starts [`DUCK_LEAD`] seconds before the speech and is full at its first word. It
-//!   stays full for [`RELEASE_DELAY`] seconds after the speech, then ends over [`DUCK_RELEASE`]
+//! - a card with no speech near it (the title card) has `CARD_DUCK` while it is spoken;
+//! - the duck starts `DUCK_LEAD` seconds before the speech and is full at its first word. It
+//!   stays full for `RELEASE_DELAY` seconds after the speech, then ends over `DUCK_RELEASE`
 //!   seconds. Both ramps follow the curve 3t² − 2t³ in decibels ([`smooth`]): they start and end
 //!   with no corner. A pause shorter than 6.5 seconds (0.5 + 5 + 1) does not reach the full level;
 //! - in a long pause, no duck.
@@ -66,17 +66,23 @@ pub const RATE: f64 = 24_000.0;
 /// The level of every stem, in decibels, added to the stem's gain. Since #1009 aula-voice speaks
 /// each sentence in its own calls, and its speech is about 0.4 LU louder: the bed is 0.4 dB louder
 /// too, so it stays the same number of LU under the narration.
+#[cfg(any(test, feature = "test-support"))]
 pub const LEVEL: f64 = -12.6;
 /// Seconds of the shortest pause between two spans in which the duck ends.
+#[cfg(any(test, feature = "test-support"))]
 pub const HOLD: f64 = 4.0;
 /// Seconds that the duck starts before the speech: it is full at the speech start.
+#[cfg(any(test, feature = "test-support"))]
 pub const DUCK_LEAD: f64 = 1.0;
 /// Seconds that the duck stays full after the speech, before it starts to end.
+#[cfg(any(test, feature = "test-support"))]
 pub const RELEASE_DELAY: f64 = 0.5;
 /// Seconds that the duck takes to end, after [`RELEASE_DELAY`].
+#[cfg(any(test, feature = "test-support"))]
 pub const DUCK_RELEASE: f64 = 5.0;
 /// The duck of every stem under the speech of a card with no speech near it (the title), in
 /// decibels.
+#[cfg(any(test, feature = "test-support"))]
 pub const CARD_DUCK: f64 = -6.0;
 
 /// The values of the mix of a bed: its level, its card duck and the times of its duck. The duck of
@@ -100,6 +106,7 @@ pub struct Mix {
 impl Mix {
     /// The mix of aula: [`LEVEL`], [`HOLD`], [`DUCK_LEAD`], [`RELEASE_DELAY`], [`DUCK_RELEASE`] and
     /// [`CARD_DUCK`].
+    #[cfg(any(test, feature = "test-support"))]
     pub const DEFAULT: Mix = Mix {
         level: LEVEL,
         hold: HOLD,

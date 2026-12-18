@@ -268,7 +268,6 @@ const PUBLIC_DEFAULT_FILES: readonly string[] = [
   "packages/aula/src/animations.ts",
   "packages/aula/src/braces.ts",
   "packages/aula/src/card.ts",
-  "packages/aula/src/colors-palette.ts",
   "packages/aula/src/colors.ts",
   "packages/aula/src/engine.ts",
   "packages/aula/src/geometry.ts",

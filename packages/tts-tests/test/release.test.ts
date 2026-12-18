@@ -235,9 +235,9 @@ test(
     const catalog = await getCatalogMemoized(capabilities);
     for (const kase of cases) {
       const weights = catalogLanguage(catalog, kase.language).aulaVoice;
-      const hosted = await capabilities.assets.hosted(weights);
-      if (hosted._tag === "Left") throw new Error(hosted.left);
-      const avw = hosted.right;
+      const downloaded = await capabilities.assets.hosted(weights);
+      if (downloaded._tag === "Left") throw new Error(downloaded.left);
+      const avw = downloaded.right;
       expect(hex(avw)).toBe(weights.sha256);
       // The conversion is deterministic: the raw files of the release give the float32 file's bytes.
       const rawModel = await releaseBytes(kase.files.model, kase.release);

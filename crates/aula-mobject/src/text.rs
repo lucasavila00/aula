@@ -343,6 +343,7 @@ pub struct FaceStyle {
 
 impl FaceStyle {
     /// The face of a text of `role` that names no family, weight or slant.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn of_role(role: Role) -> Self {
         FaceStyle { role, ..FaceStyle::default() }
     }

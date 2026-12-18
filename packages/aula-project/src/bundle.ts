@@ -394,7 +394,7 @@ export function bundleGraph(metafile: Metafile, entry: string): BundleGraph {
 /** The file of `subpath` (`.` or `./x`) in a package.json's `exports` (parsed by
  * `Parsers.PackageExports`): a string for the subpath, the first target of a fallback
  * list, or the `browser`/`import`/`default` condition of the subpath. */
-export function exportTarget(exports: PackageExports, subpath: string): string | null | undefined {
+function exportTarget(exports: PackageExports, subpath: string): string | null | undefined {
   if (typeof exports === "string") return subpath === "." ? exports : null;
   if (exports == null) return null;
   if (Array.isArray(exports)) {

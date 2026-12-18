@@ -154,7 +154,7 @@ test(
       "@beff/aula": source("packages/aula/src/index.ts"),
       "@beff/aula-method": source("packages/aula-method/src/index.ts"),
     };
-    const media = (file: string): MediaSource | undefined => {
+    const media = (file: string): MediaSource | null | undefined => {
       const at = tree.diskPath(file);
       if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
       return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
@@ -183,7 +183,7 @@ test(
       if (run._tag === "Left") throw new Error("the bank chapter did not draw");
       return {
         moves: [...run.right.timeline.moves],
-        stills: run.right.timeline.paragraphs.map((paragraph) => paragraph.still),
+        stills: run.right.timeline.paragraphs.map((item) => item.still),
       };
     };
     expect(chapterOne(page.right)).toEqual(chapterOne(siteProject));

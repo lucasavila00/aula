@@ -137,7 +137,7 @@ test("a word of the lexicon is read once in context: marks, a possessive, a new 
       "Open package.json's keys.": "ˈQpᵊn pˈakɪʤ dˈɒt ʤˈAsᵊnz kˈiːz.",
       "The JSON's keys.": "ðə ʤˈAsᵊnz kˈiːz.",
       "a/Noether": "ə slˈaʃ nˈQðə",
-      "the WASM-based file": "ði wˈɒzəmbˈAst fˈIl",
+      "the WASM-based file": "ðə wˈɒzəmbˈAst fˈIl",
       "x(Noether": "ˈɛks(nˈQðə",
       "“WASM”": "“wˈɒzəm”",
     }

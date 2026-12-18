@@ -3,7 +3,7 @@
 // engine nodes; the classes add CE's methods. The tips, the arcs from points, the boolean
 // operations and the function graphs make their points here, in TypeScript.
 import { engine } from "./run-engine.ts";
-import { BLUE, RED } from "./colors-palette.ts";
+import { BLUE, RED } from "./generated/colors-palette.ts";
 
 import type { Mobject as RawMobject, Color, Point } from "aula-engine";
 import {

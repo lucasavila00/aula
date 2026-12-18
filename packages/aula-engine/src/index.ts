@@ -176,7 +176,7 @@ export {
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.ts";
 export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
-export { KIND, LAYER, readScene, SLOT } from "./scene.ts";
+export { readScene, SLOT } from "./scene.ts";
 export type { SceneData } from "./scene.ts";
 export type { SceneKey, SceneLayer } from "./generated/interfaces/aula-engine-engine.js";
 export { importTex } from "./tex.ts";

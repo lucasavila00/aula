@@ -26,6 +26,7 @@ pub use align::{Phone, Span, align_words};
 
 pub use engine::{Encoding, Engine, Error, MAX_TOKENS, Options, SAMPLE_RATE, Speech};
 pub use warp::warp;
+#[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub use weights::synthetic_weight_file;
 pub use weights::weight_file;

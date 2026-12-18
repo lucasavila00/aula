@@ -18,8 +18,6 @@ import { renderChapter, videoRun } from "@beff/aula";
 import {
   estimateNarration,
   getG2pMemoized,
-  KIND,
-  LAYER,
   narrationScript,
   readScene,
   type SceneKey,
@@ -31,6 +29,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
+import { KIND, LAYER } from "./scene.ts";
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";

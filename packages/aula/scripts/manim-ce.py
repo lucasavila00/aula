@@ -133,9 +133,10 @@ for mod in mods:
                 names.append({"name": camel(nm), "ce": nm, "module": "manim.utils.color." + sub, **entry(nm, t2, sub)})
         for sub in ("AS2700", "BS381", "DVIPSNAMES", "SVGNAMES", "X11", "XKCD"):
             t2 = ast.parse(modpath("utils.color." + sub).read_text())
-            members = [n.targets[0].id for n in t2.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and n.targets[0].id.isupper()]
+            members = [(n.targets[0].id, f"{n.targets[0].id} = {ast.unparse(n.value)}") for n in t2.body
+                       if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and n.targets[0].id.isupper()]
             names.append({"name": sub, "ce": sub, "module": "manim.utils.color." + sub, "kind": "namespace",
-                          "signature": sub, "members": [{"name": x, "ce": x, "kind": "constant", "signature": x} for x in members]})
+                          "signature": sub, "members": [{"name": x, "ce": x, "kind": "constant", "signature": s} for x, s in members]})
         continue
     if alls is None:
         continue

@@ -1,16 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import {
-  DELAY,
-  type Event,
-  type Facts,
-  IDLE,
-  next,
-  position,
-  type State,
-  shown,
-  wants,
-} from "../src/playback.ts";
+import { DELAY, type Event, type Facts, IDLE, next, position, type State, shown, wants } from "../src/playback.ts";
 
 /** Three chapters of 4 s. `ready` is the end of the ready part from any second: by default, all of
  * chapter 0 is ready. `played`, the position of the sound, is at `now` by default: a video that

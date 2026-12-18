@@ -259,10 +259,12 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   // A template with an invalid escape: the JS engine gives its cooked part as undefined
   // (Vitest's transform would cook the escape away, so the test builds the strings by hand).
   const badEscape = Object.assign([undefined], { raw: ["the area \\d grows."] });
-  const escapeLine = here() + 2;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the strings of a template with an invalid escape, as the engine gives them
-  const badParagraph = paragraph(badEscape as unknown as TemplateStringsArray)({ sources: [] });
-  const escape = await firstDiagnostic(() => [badParagraph, say`So.`]);
+  const escapeLine = here() + 3;
+  const escape = await firstDiagnostic(() => [
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the strings of a template with an invalid escape, as the engine gives them
+    paragraph(badEscape as unknown as TemplateStringsArray)({ sources: [] }),
+    say`So.`,
+  ]);
   expect(escape?.message).toBe("video a-project, chapter 1: paragraph: the text has an invalid escape");
   expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
   expect(escape?.location?.line).toBe(escapeLine);

@@ -16,6 +16,10 @@ aula-mobject.workspace = true
 aula-stage.workspace = true
 resvg = { workspace = true, optional = true }
 
+[dev-dependencies]
+aula-mobject = { path = "../aula-mobject", features = ["test-support"] }
+aula-stage = { path = "../aula-stage", features = ["test-support"] }
+
 [lints]
 workspace = true
 

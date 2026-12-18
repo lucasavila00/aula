@@ -427,12 +427,11 @@ export async function site(
     await printDiagnostics(capabilities, folder, failed, (line) => capabilities.log.err(line.trimEnd()));
     return false;
   }
-  const { files, copied } = await siteFiles(
-    capabilities,
-    folder,
-    resolved,
-    { base, hosts: copyAssets ? "site" : "public", copyAssets },
-  );
+  const { files, copied } = await siteFiles(capabilities, folder, resolved, {
+    base,
+    hosts: copyAssets ? "site" : "public",
+    copyAssets,
+  });
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
   const written = await Promise.all([...files].map(async ([file, { read }]) => ({ file, bytes: await read() })));
