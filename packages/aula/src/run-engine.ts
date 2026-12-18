@@ -1,25 +1,37 @@
 // The engine of a run. The constructors of the authoring API are sync (ADR 08), so they cannot
 // await `getEngineMemoized(capabilities)`: they read the engine of the open run here, as React's hooks read the
-// dispatcher of the renderer. The first formula calls the `tex` of the run here too, and the run
-// holds the state of `randomColor`, so each run starts it from its seed. Only `videoRun` opens a
-// run, and no other package sees this value.
+// dispatcher of the renderer. The first formula calls the `tex` of the run here too, the passes of a
+// chapter borrow the project lexicon of the run here, and the run holds the state of
+// `randomColor`, so each run starts it from its seed. Only `videoRun` opens a run, and no other
+// package sees this value.
 import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
   getEngineMemoized,
   type EngineClient,
   fault,
+  type Lexicon,
+  lexiconEntries,
+  type NarrationLanguage,
+  type ProjectLexicon,
   type RunStorageCapability,
   type TexCapability,
   type TexClient,
   once,
 } from "aula-engine";
 
-/** The open run: its engine, its MathJax, how many `videoRun` calls hold it, and the numbers of
- * `randomColor` (seed 0). */
+/** What the lexicon of a run is made from: the language of a video and its lexicon. */
+interface LexiconOf {
+  readonly language: NarrationLanguage;
+  readonly theme: { readonly narration: { readonly lexicon: Lexicon } };
+}
+
+/** The open run: its engine, its MathJax, its project lexicons, how many `videoRun` calls hold
+ * it, and the numbers of `randomColor` (seed 0). */
 interface OpenRun {
   readonly engine: EngineClient;
   readonly tex: () => TexClient;
+  readonly lexicon: (video: LexiconOf) => ProjectLexicon;
   open: number;
   readonly random: () => number;
 }
@@ -44,7 +56,13 @@ export async function videoRun(
     "sync" in capabilities.tex
       ? texOnce(capabilities, capabilities.tex.sync)
       : constant(await once(capabilities, "tex", capabilities.tex.async));
-  run ??= { engine: given, tex, open: 0, random: seededRandom(0) };
+  run ??= {
+    engine: given,
+    tex,
+    lexicon: (video) => getLexiconMemoized(capabilities, video),
+    open: 0,
+    random: seededRandom(0),
+  };
   const opened = run;
   opened.open += 1;
   let closed = false;
@@ -58,6 +76,16 @@ export async function videoRun(
       return Promise.resolve();
     },
   };
+}
+
+/** The project lexicon of `video` in the engine of the open run: made one time for its language
+ * and its entries, and kept in `runStorage`. The text pass, the order pass and the render pass of
+ * each chapter borrow this one lexicon. */
+export function getLexiconMemoized(capabilities: Capabilities<RunStorageCapability>, video: LexiconOf): ProjectLexicon {
+  const entries = lexiconEntries(video.theme.narration.lexicon);
+  return once(capabilities, `lexicon:${video.language}:${JSON.stringify(entries)}`, () =>
+    engine().Lexicon.of(video.language, entries),
+  );
 }
 
 /** The sync MathJax client of `load`, loaded at its first call and kept in `runStorage`. */
@@ -76,6 +104,9 @@ const openRun = (): OpenRun => run ?? fault("the authoring API (m.*) ran outside
 
 /** The engine client of the open run. */
 export const runEngine = (): EngineClient => openRun().engine;
+
+/** The project lexicon of `video` in the open run (`getLexiconMemoized`). */
+export const runLexicon = (video: LexiconOf): ProjectLexicon => openRun().lexicon(video);
 
 /** The MathJax client of the open run: the first call may load MathJax. */
 export const runTex = (): TexClient => openRun().tex();

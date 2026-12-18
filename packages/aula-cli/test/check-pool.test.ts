@@ -1,7 +1,7 @@
 // The series check on the worker pool (#1068): the main process checks every video at the same
 // time, and each cue is one task of the pool.
-// - On a pool that holds each task, every cue of both videos is in the pool before any task
-//   ends, and each task is one cue: so every worker has work until the last cue.
+// - The cues of every video run on one worker, after one voice start: the worker of the predicted
+//   clock of the language. No other worker starts.
 // - On a real pool of 1 and of 4 workers, two times each, the stdout lines are the same, and the
 //   same as the one-video checks (the order is the completion order, not the series order).
 // - A cue that fails fails only its video: the other video prints its normal result.
@@ -9,19 +9,20 @@
 // The real pool runs the model. `pnpm test` runs it with the narration tests.
 
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import type { TaskRequest } from "aula-project";
-import { assetCache, CUE_TASK, timeEachCue } from "aula-voice/node";
+import { assetCache, CUE_TASK } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { pooledNarrators } from "../src/aula-voice.ts";
 import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
-import type { CueTimesCapability, FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/node";
 import type { RunStorageCapability, TexCapability, AssetsCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
@@ -63,6 +64,8 @@ async function checkOn(
 ): Promise<{ ok: boolean; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
+  // A new folder of kept cue times: each check times its cues.
+  await using cues = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const log = Capabilities.create<AssetsCapability | RunStorageCapability | LogCapability | TexCapability>({
     ...tested,
     log: collectingLog(out, err),
@@ -70,17 +73,15 @@ async function checkOn(
   const narrator = pooledNarrators(
     Capabilities.extend(
       Capabilities.extend(files, log),
-      Capabilities.create<
-        ClockCapability | CueTimesCapability | EnvCapability | HttpCapability | RunStorageCapability | ThreadCapability
-      >({
+      Capabilities.create<ClockCapability | EnvCapability | HttpCapability | RunStorageCapability | ThreadCapability>({
         ...pool.run,
         clock: stillClock,
         env: { variables: {}, temp: os.tmpdir(), cores: pool.cores, freeMemory: () => Number.POSITIVE_INFINITY },
-        cueTimes: timeEachCue,
         http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
       }),
     ),
     ASSETS,
+    cues.path,
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
@@ -105,9 +106,11 @@ async function checkOn(
   return { ok, out, err };
 }
 
-/** The answer of a fake cue worker: the predicted clock of the cue, from the length of its words.
- * `aula check` runs no other task of the cue: no sound, and no clock of the sound. */
+/** The answer of a fake cue worker: the predicted clock of the cue, from the length of its words,
+ * and nothing for the voice start. `aula check` runs no other task of the cue: no sound, and no
+ * clock of the sound. */
 function cueReply(request: TaskRequest): Reply {
+  if (request.name === "prepare") return { kind: "result", value: undefined };
   const words: unknown = Reflect.get(Object(request.arg), "words");
   if (!Array.isArray(words)) return { kind: "fail", message: "the task is not a cue" };
   const timing = { samples: words.join(" ").length * 6, sampleRate: 100, words: null };
@@ -121,42 +124,36 @@ const cueKey = (request: TaskRequest): string => JSON.stringify([request.module,
 /** A pool of fake workers: more than the cues of the series, so no task waits for a worker. */
 const FAKE_WORKERS = 256;
 
+/** The cue tasks of `sent`, with no voice start. */
+const cueTasks = (sent: readonly TaskRequest[]): string[] =>
+  sent.filter((request) => request.name !== "prepare").map(cueKey);
+
 /** The cue tasks of the check of the one video `video` of the series on a fake pool, and its stdout. */
 async function oneVideo(video: string): Promise<{ cues: string[]; out: string[] }> {
   const fake = fakeThreads(cueReply);
   const { ok, out } = await checkOn({ run: fake.run, cores: FAKE_WORKERS }, SERIES, false, video);
   expect(ok).toBe(true);
-  return { cues: fake.sent.map(cueKey), out };
+  return { cues: cueTasks(fake.sent), out };
 }
 
-/** Waits until `held()` is `count`, or about 30 seconds passed. */
-async function heldReaches(held: () => number, count: number): Promise<void> {
-  for (let wait = 0; wait < 3000 && held() < count; wait++) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
-test("a series: every cue of every video is in the pool before any task ends", { timeout: 60_000 }, async () => {
+test("a series: every cue of every video runs on one worker, after one voice start", { timeout: 60_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
   const first = await oneVideo(VIDEOS[0] ?? "");
   const second = await oneVideo(VIDEOS[1] ?? "");
-  const all = [...first.cues, ...second.cues].toSorted();
+  // A cue that both videos have is timed one time.
+  const all = [...new Set([...first.cues, ...second.cues])].toSorted();
   expect(first.cues.length).toBeGreaterThan(0);
   expect(second.cues.length).toBeGreaterThan(0);
 
-  const fake = fakeThreads(() => undefined);
-  const checking = checkOn({ run: fake.run, cores: FAKE_WORKERS }, SERIES, false);
-  await heldReaches(fake.held, all.length);
-  // No task ended: the pool holds each one. Each task is one cue of the cue task module.
-  expect(fake.held()).toBe(all.length);
-  expect(fake.sent.map(cueKey).toSorted()).toEqual(all);
-  expect(new Set(fake.sent.map((request) => request.module))).toEqual(new Set([CUE_TASK.href]));
-  fake.release(cueReply);
-  const { ok, out } = await checking;
+  const fake = fakeThreads(cueReply);
+  const { ok, out } = await checkOn({ run: fake.run, cores: FAKE_WORKERS }, SERIES, false);
   expect(ok).toBe(true);
-  expect(fake.sent).toHaveLength(all.length);
-  // The draft resolved while every cue was held, so its line is first. The two results then
-  // follow in completion order, each block intact.
+  expect(fake.started()).toBe(1);
+  expect(fake.sent.map((request) => request.name)).toEqual(["prepare", ...all.map(() => "predict")]);
+  expect(cueTasks(fake.sent).toSorted()).toEqual(all);
+  expect(new Set(fake.sent.map((request) => request.module))).toEqual(new Set([CUE_TASK.href]));
+  // The draft resolves first, so its line is first. The two results then follow in completion
+  // order, each block intact.
   expect(out[0]).toBe(WIP_SKIPPED);
   const rest = out.slice(1).join("\n");
   const inOrder = [...first.out, ...second.out].join("\n");

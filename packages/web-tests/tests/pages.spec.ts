@@ -379,9 +379,9 @@ test("the page lists the fixture videos; one click narrates a video and plays it
   expect(siteRequests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
 });
 
-test("a seek into a chapter that is not drawn: its sound starts in less than 3 s, after the speeches of that chapter", async () => {
+test("a seek into a chapter that is not drawn: its sound starts after the speeches of that chapter", async () => {
   // A narrator that takes 150 ms for each speech. The page has at most 2 speeches in work (the
-  // narrator workers, #1517), so the speeches of the chapter take about 6 rounds: about 0.9 s.
+  // narrator workers, #1517), so the 17 speeches of the last chapter take about 9 rounds: about 1.4 s.
   speakMs = 150;
   try {
     await page.evaluate(() => {
@@ -433,14 +433,18 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
         timeout: 30_000,
       })
       .toBeGreaterThan(0);
-    const sound = await page.evaluate((seekAt) => (window.soundStarts[0]?.plays ?? Infinity) - seekAt, at);
-    const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek.`;
+    const { sound, speeches } = await page.evaluate((seekAt) => {
+      const { scheduled, plays } = window.soundStarts[0] ?? { scheduled: Infinity, plays: Infinity };
+      // The speeches that the narrator got from the seek until the page scheduled the sound.
+      const asked = window.speakTimes.asked.filter((t) => t >= seekAt && t <= scheduled);
+      return { sound: plays - seekAt, speeches: asked.length };
+    }, at);
+    const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek, after ${String(speeches)} speeches.`;
     console.log(line);
     test.info().annotations.push({ type: "seek to sound", description: line });
-    // The speeches of the chapter, 2 at a time, and its drawing: about 1.7 s in Firefox and 1.3 s
-    // in Chromium. The limit is 3 s: a seek that waits for the narration of other chapters (52 more
-    // speeches, 26 more rounds of 150 ms) takes about 3.9 s more.
-    expect(sound).toBeLessThan(3000);
+    // The last chapter has 17 speeches; a seek that waits for the narration of the other chapters
+    // (52 more speeches) asks for them before the sound.
+    expect(speeches).toBeLessThanOrEqual(17);
     await expect(page.getByRole("alert")).toBeHidden();
     // A click on another video while the narrator holds each speech: the player waits, and the
     // loading indicator shows inside the stage (#992). This step has no time limit.

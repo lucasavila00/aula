@@ -203,9 +203,7 @@ describe("the font of a text", () => {
     await using opened = await videoRun(await nodeEngine());
     await made(() => m.Text("Brand", { font: "Serif" }), SERIF);
     // Outside the run, the family is unknown: the engine refuses the text.
-    expect(() => m.Text("Brand", { font: "Serif" })).toThrow(
-      expect.objectContaining({ diagnostic: expect.objectContaining({ message: 'Text: no font family "Serif"' }) }),
-    );
+    expect(() => m.Text("Brand", { font: "Serif" })).toThrow('Text: no font family "Serif"');
   });
 
   test("after an error in a run, the project fonts are not known", async () => {
@@ -216,9 +214,7 @@ describe("the font of a text", () => {
         throw new Error("the run stops");
       }),
     ).toThrow("the run stops");
-    expect(() => m.Text("Brand", { font: "Serif" })).toThrow(
-      expect.objectContaining({ diagnostic: expect.objectContaining({ message: 'Text: no font family "Serif"' }) }),
-    );
+    expect(() => m.Text("Brand", { font: "Serif" })).toThrow('Text: no font family "Serif"');
   });
 
   test("aula check measures a text in its own font", async () => {

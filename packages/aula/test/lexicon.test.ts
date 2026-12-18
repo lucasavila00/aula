@@ -24,6 +24,7 @@ import { theme as defaultTheme } from "../src/theme.ts";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
+import { getLexiconMemoized } from "../src/run-engine.ts";
 
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
@@ -366,4 +367,14 @@ test("each provider says its phonemes, else the say, else the word as written (#
   expect(phonemize(engine, "Lottie and Felix", lexicon)).toBe(
     phonemize(engine, "[Lottie](/lˈɒti/) and [Felix](/fˈilɪks/)", {}),
   );
+});
+
+test("two lexicon calls for one video give the same lexicon: the passes borrow one", async () => {
+  const bag = await nodeEngine();
+  await using run = await videoRun(bag);
+  const video = { language: "en" as const, theme: { narration: { lexicon: LEXICON } } };
+  const first = getLexiconMemoized(bag, video);
+  expect(getLexiconMemoized(bag, { ...video, theme: { narration: { lexicon: { ...LEXICON } } } })).toBe(first);
+  expect(getLexiconMemoized(bag, { ...video, language: "es" })).not.toBe(first);
+  expect(getLexiconMemoized(bag, { ...video, theme: { narration: { lexicon: {} } } })).not.toBe(first);
 });

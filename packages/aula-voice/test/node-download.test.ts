@@ -11,11 +11,17 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { type AssetsCapability, memoryStorage, type PinnedFile, type RunStorageCapability } from "aula-engine";
+import {
+  type AssetsCapability,
+  getEngineMemoized,
+  memoryStorage,
+  type PinnedFile,
+  type RunStorageCapability,
+} from "aula-engine";
 import type { Http, HttpCapability, LogCapability } from "aula-engine/capability";
 import { nodeEngine } from "@beff/aula/node";
 
-import { type FsCapability, checkVoiceFiles, hostedBytes } from "../src/node.ts";
+import { type FsCapability, cachedAsset, checkVoiceFiles, hostedBytes, placed } from "../src/node.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -76,15 +82,41 @@ test("a download that succeeds keeps the file and reports one start", async () =
   expect(got.calls()).toBe(1);
 });
 
-test("a kept file with another SHA-256 is downloaded again", async () => {
+test("a file at its place in the cache is read as it is: no hash and no download", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   const kept = path.join(cacheFolder.path, FILE.sha256, FILE.name);
   await fs.mkdir(path.dirname(kept), { recursive: true });
-  await fs.writeFile(kept, "a damaged copy");
+  // Other bytes than the pinned file: only a check of its SHA-256 would see them.
+  await fs.writeFile(kept, "other bytes");
   const got = counted(() => Promise.resolve(new Response(BYTES)));
-  expect(await hostedBytes(bagOf(got.fetch, []), cacheFolder.path, FILE)).toEqual(BYTES);
-  expect(got.calls()).toBe(1);
-  expect(new Uint8Array(await fs.readFile(kept))).toEqual(BYTES);
+  expect(await hostedBytes(bagOf(got.fetch, []), cacheFolder.path, FILE)).toEqual(
+    new TextEncoder().encode("other bytes"),
+  );
+  expect(got.calls()).toBe(0);
+});
+
+/** A read of the files that fails: a file that should not be read. */
+const unread = (): never => {
+  throw new Error("a file at its place was read");
+};
+
+test("checkVoiceFiles: the files at their places are not read and not downloaded", async () => {
+  await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
+  await using runStorage = memoryStorage();
+  const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
+  const bag = { ...bagOf(got.fetch, []), runStorage };
+  const { site } = await getEngineMemoized(bag);
+  for (const file of await placed(bag, site.voiceFiles("aula/aula", "en").files)) {
+    const at = cachedAsset(cacheFolder.path, file);
+    await fs.mkdir(path.dirname(at), { recursive: true });
+    await fs.writeFile(at, "");
+  }
+  const noReads = { ...bag, fs: { ...bag.fs, readFile: unread, readFileSync: unread } };
+  expect(await checkVoiceFiles(noReads, cacheFolder.path, "aula/aula", "en")).toEqual({
+    _tag: "Right",
+    right: undefined,
+  });
+  expect(got.calls()).toBe(0);
 });
 
 for (const { name, answer, reason } of [

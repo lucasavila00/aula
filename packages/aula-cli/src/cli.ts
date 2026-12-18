@@ -18,7 +18,7 @@ import type { LazyVideo, NarrationLanguage } from "@beff/aula";
 import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Narrators, PhononCapability, NarratorCapability } from "aula-voice";
-import type { CueTimes, CueTimesCapability, FsCapability } from "aula-voice/node";
+import type { FsCapability } from "aula-voice/node";
 import type { SpawnCapability } from "aula-project/node";
 
 import type {
@@ -40,15 +40,14 @@ process.env.NODE_COMPILE_CACHE ??= join(os.tmpdir(), "node-compile-cache");
 module.enableCompileCache(process.env.NODE_COMPILE_CACHE);
 
 const { Capabilities } = await import("@beff/diy");
-const { assetCache, hostedBytes, hostedFiles, keptCueTimes, requirePhonon, timeEachCue } =
-  await import("aula-voice/node");
+const { assetCache, hostedBytes, hostedFiles, requirePhonon } = await import("aula-voice/node");
 const { LOW_PRIORITY, physicalCores } = await import("./pool-node.ts");
 
 // aula runs at a low priority (nice 10, #1221), so the desktop and the other programs stay
 // responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
 // process that already runs at a lower priority keeps it.
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
-const { pooledNarrators, warmNarrator } = await import("./aula-voice.ts");
+const { pooledNarrators } = await import("./aula-voice.ts");
 const { languageOption, refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -91,12 +90,9 @@ await using runStorage = memoryStorage();
 await using lazies = Lazy.scope();
 const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 // The narrators of each voice and the taggers have their files in the asset cache (`AULA_CACHE`,
-// or ~/.cache/aula/assets). The tagger of each language loads on its first use only.
+// or ~/.cache/aula/assets), and the kept cue times are in its `cues` folder. The tagger of each
+// language loads on its first use only.
 const cache = assetCache(process.env, os.homedir());
-// The result of timing each cue, kept between runs of one aula install: in
-// node_modules/.cache/aula/cues of the install (this file is under its node_modules folder). A
-// source checkout of aula (this file is not under node_modules) keeps nothing: its code changes
-// under the same install.
 const here = fileURLToPath(import.meta.url);
 const install = here.indexOf(`${sep}node_modules${sep}`);
 const { cliVersion } = await import("./package.ts");
@@ -108,23 +104,14 @@ const { cliVersion } = await import("./package.ts");
 // is unreachable).
 net.setDefaultAutoSelectFamily(false);
 
-/** The cue times of this install, in its cache folder, by the version of the CLI. */
-const installCueTimes: CueTimes = async (key, make) =>
-  keptCueTimes(
-    capabilities,
-    join(here.slice(0, install), "node_modules", ".cache", "aula", "cues"),
-    await cliVersion(capabilities, PACKAGE),
-  )(key, make);
-
 /** The narrators of each voice on the worker pool, one cue for each task of the pool. Each worker
  * loads a voice on its first cue of that voice. */
 const getPooledNarratorsMemoized = (): Narrators =>
-  once(capabilities, "pooledNarrators", () => pooledNarrators(capabilities, cache));
+  once(capabilities, "pooledNarrators", () => pooledNarrators(capabilities, cache, join(cache, "cues")));
 
 const capabilities = Capabilities.create<
   | AssetsCapability
   | ClockCapability
-  | CueTimesCapability
   | EnvCapability
   | FsCapability
   | HostedFilesCapability
@@ -164,7 +151,6 @@ const capabilities = Capabilities.create<
   env: { variables: process.env, temp: os.tmpdir(), cores: cores(), freeMemory: () => os.freemem() },
   spawn,
   thread: (entry, options) => new Worker(entry, options),
-  cueTimes: install < 0 ? timeEachCue : installCueTimes,
   narrator: {
     of: (voice, language) => getPooledNarratorsMemoized().of(voice, language),
     files: (voice, language) => getPooledNarratorsMemoized().files(voice, language),
@@ -235,8 +221,9 @@ async function start(command: CommandName, args: Args): Promise<number> {
   if (command === "install") return installAula(rootOf(cwd, args), version, args.flags.has("--dry-run"));
   // The three aula packages have one version, or the command does not run (ADR 15).
   await oneVersion(capabilities, rootOf(cwd, args), version);
-  // A command that narrates starts one worker at once: its load overlaps the start of the command.
-  if (NARRATES.has(command)) await warmNarrator(capabilities, cache);
+  // A command that narrates starts the voice of the language of its root at once: its load
+  // overlaps the load of the videos. An error of the root is the load's to give.
+  if (NARRATES.has(command)) void startVoice(rootOf(cwd, args));
   if (latest == null) return runCommand(command, args);
   // `web` runs until it is stopped: its notice prints before it serves.
   if (command === "web") output.flush();
@@ -247,6 +234,17 @@ async function start(command: CommandName, args: Args): Promise<number> {
     refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
   ]);
   return code;
+}
+
+/** Starts the voice of the language that the `aula.json` of `folder` declares
+ * (`Narrators.files`): one worker of the pool loads aula-voice of that language. */
+async function startVoice(folder: string): Promise<void> {
+  const { DEFAULT_VOICE } = await import("@beff/aula");
+  const { getDeclaredRootMemoized } = await import("aula-project/node");
+  const { attempt } = await import("aula-project");
+  const declared = await attempt(getDeclaredRootMemoized(capabilities, cwd, folder));
+  if (declared._tag === "Left" || declared.right == null) return;
+  await attempt(capabilities.narrator.files(DEFAULT_VOICE, declared.right.language));
 }
 
 /** Installs aula at `version` in `folder` (`aula install`): it prints each step that was done (or

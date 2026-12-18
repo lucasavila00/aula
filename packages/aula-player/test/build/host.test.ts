@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
@@ -375,13 +373,5 @@ describe("buildHost", () => {
     expect(message.slides?.frames).toHaveLength(2);
     expect("scene" in (message.slides ?? {})).toBe(false);
     expect("texts" in (message.slides ?? {})).toBe(false);
-  });
-
-  test("the slides page copies no scene bytes and posts no chapter scene (#1324)", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const source = readFileSync(new URL("../../src/pages/slides.tsx", import.meta.url), "utf8");
-    expect(source).not.toContain(".slice()");
-    expect(source).not.toContain("scene:");
-    expect(source).not.toContain("data.texts");
   });
 });

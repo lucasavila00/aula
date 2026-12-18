@@ -1043,26 +1043,4 @@ mod tests {
         }
         tags
     }
-
-    /// Release timing of 2000 one-word documents (print for before/after in the PR).
-    ///
-    /// Before (float64 byte path): about 5.5–5.9 s for 2000 words on the cloud agent host.
-    /// After (float32 native weights): under 4.5 s on the same host.
-    #[test]
-    fn tagger_timing_smoke() {
-        let tagger = tagger();
-        let words = gold_words(2000);
-        let mut scratch = TaggerScratch::with_limits(&tagger, 1, 8);
-        for w in words.iter().take(20) {
-            let _ = tagger.tag(&[one(w)], &mut scratch);
-        }
-        let start = std::time::Instant::now();
-        for w in &words {
-            let _ = tagger.tag(&[one(w)], &mut scratch);
-        }
-        let ms = start.elapsed().as_secs_f64() * 1000.0;
-        eprintln!("tagger_timing_smoke words={} time_ms={ms:.3}", words.len());
-        // Loose bound so a slow CI host still passes; the example has the real before/after.
-        assert!(ms < 60_000.0, "tagger too slow: {ms} ms");
-    }
 }

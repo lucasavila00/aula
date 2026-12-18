@@ -1,6 +1,7 @@
 // The narrator of the theme (#934, #1157): the voice of a run that gives none. One of the voices
-// of the engine's catalog, and "aula/aula" when no part gives it. AulaVideo rejects another id
-// with `voice-unknown` at the AulaVideo call.
+// of the engine's catalog, and "aula/aula" when no part gives it. A theme with another id is
+// written with no run (at import); the run rejects it with `voice-unknown` at the AulaVideo call
+// when it resolves the video.
 import { expect, test } from "vitest";
 
 import {
@@ -14,9 +15,9 @@ import {
 } from "aula-engine";
 import { AulaVideo } from "../src/video.ts";
 import { AulaThumbnail } from "../src/thumbnail.ts";
-import { m, videoRun } from "../src/index.ts";
+import { m, resolveVideo, videoRun } from "../src/index.ts";
 import { say } from "../src/engine.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { EN, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
@@ -84,7 +85,7 @@ test("an old id that has no provider is not a voice", () => {
 });
 
 /** A project of this file whose voice is "nope", and the frame of the line of its call. */
-const nope = (): unknown =>
+const nope = () =>
   AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "nope",
@@ -95,10 +96,18 @@ const nope = (): unknown =>
   });
 const nopeLine = stackFrames(engine, new Error("the line of nope"))[0]?.line ?? 0;
 
-test("a voice that is not in the list is voice-unknown at the AulaVideo call", async () => {
+test("a theme part with any narrator is written with no run, as a module does at import", () => {
+  expect(m.mergeTheme(m.theme, { narration: { narrator: "phonon/maeve" } }).narration.narrator).toBe("phonon/maeve");
+  expect(m.mergeTheme(m.theme, { narration: { narrator: "nope" } }).narration.narrator).toBe("nope");
+});
+
+test("a voice that is not in the list is voice-unknown at the AulaVideo call, when the run resolves it", async () => {
   await using opened = await videoRun(await nodeEngine());
   const run = runUserCode(nope);
-  const thrown = run._tag === "Left" ? run.left : undefined;
+  if (run._tag === "Left") throw new Error("the AulaVideo call of nope throws");
+  const video = run.right;
+  const resolved = runUserCode(() => resolveVideo(video, EN));
+  const thrown = resolved._tag === "Left" ? resolved.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
   const diagnostic = diagnosticOf(engine, thrown, "", {
     frames: (made: Error) => stackFrames(engine, made),

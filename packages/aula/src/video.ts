@@ -33,6 +33,7 @@ import {
 import type { AulaThumbnail, Lazy } from "./thumbnail.ts";
 import {
   checkAccent,
+  checkNarrator,
   checkThemePart,
   theme as defaultTheme,
   mergeTheme,
@@ -510,6 +511,7 @@ function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[],
   const notice: ThemePart = inputs.notice == null ? {} : { picture: { notice: inputs.notice } };
   const written = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme, notice);
   checkAccent("AulaVideo", written, video.call);
+  checkNarrator("AulaVideo", written, video.call);
   const recommended = written.narration.narrator;
   const voice = inputs.voice(recommended, inputs.language);
   const theme = withVoiceNotice({ ...written, narration: { ...written.narration, narrator: voice } });
