@@ -21,8 +21,6 @@ import {
   chapterNarration,
   FPS,
   getG2pMemoized,
-  KIND,
-  LAYER,
   type Narration,
   narrationScript,
   type SceneLayer,
@@ -31,6 +29,7 @@ import {
   SLOT,
   type TimedMove,
 } from "aula-engine";
+import { KIND, LAYER } from "./scene.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 

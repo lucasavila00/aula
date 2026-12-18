@@ -28,12 +28,12 @@ import {
   estimateNarration,
   type FrameCommands,
   getG2pMemoized,
-  LAYER,
   narrationScript,
   OP,
   getSamplerMemoized,
   readScene,
 } from "aula-engine";
+import { LAYER } from "./scene.ts";
 import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import type { Lazy } from "../src/thumbnail.ts";

@@ -100,6 +100,7 @@ fn family_counts<'a>(ms: impl IntoIterator<Item = &'a Mob>) -> HashMap<usize, u3
 
 impl Stage {
     /// A stage with `mobjects` on it, in drawing order.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn of(mobjects: Vec<Mob>) -> Stage {
         Stage { mobjects, ..Stage::default() }
     }

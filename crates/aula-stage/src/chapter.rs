@@ -34,7 +34,7 @@
 //! the chapter reached (the card that docks, the chapter start): there it starts as early as
 //! it can. Only the start moves: the length of the move, the word times and the narration stay
 //! the same, and the narration waits only for a move that ends after the first word of the
-//! next `say`. [`Chapter::move_starts`] gives the frame where each move started.
+//! next `say`. `Chapter::move_starts` gives the frame where each move started.
 //!
 //! **A move takes a share of its say.** A move starts on the first word of its `say`. Each
 //! move states its timing ([`Length::parse`]): a share of its `say` (`"25%"`), which scales
@@ -557,13 +557,14 @@ pub struct Chapter {
     /// word of their `say` (the render pass).
     lead: i64,
     /// The frame where each move started, in order (the render pass).
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) starts: Vec<i64>,
     /// The frames that the narration waited so far: the picture is this far after the audio.
     pub(crate) delay: i64,
     /// Each wait of the narration: the audio sample where it waits, its frames, and what it
     /// waits for.
     pub(crate) waits: Vec<Wait>,
-    /// The chapter line of each move of [`Chapter::starts`], in order (the render pass).
+    /// The chapter line of each move, in order (the render pass).
     pub(crate) start_places: Vec<Place>,
     /// The pace of the chapter, after [`Chapter::finish`] (the render pass).
     pace: Option<Pace>,
@@ -646,6 +647,7 @@ impl Chapter {
             say_frames: 0,
             last_move: None,
             lead: 0,
+            #[cfg(any(test, feature = "test-support"))]
             starts: vec![],
             delay: 0,
             waits: vec![],
@@ -735,6 +737,7 @@ impl Chapter {
     /// The frame where each move (each `show` and `open`) started, in order, from the chapter
     /// start (the render pass): the first word of its `say`, less the lead of its paragraph,
     /// or later when the move before it, or the card, ends later.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn move_starts(&self) -> &[i64] {
         &self.starts
     }
@@ -1173,6 +1176,7 @@ impl Chapter {
         };
         self.last_move = Some(place.clone());
         if self.pass == Pass::Render {
+            #[cfg(any(test, feature = "test-support"))]
             self.starts.push(self.frame);
             self.start_places.push(place.clone());
         }
@@ -1374,6 +1378,7 @@ impl Chapter {
     }
 
     /// The chapter's length in seconds: the narration and its waits.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn chapter_seconds(&self) -> f64 {
         self.clock.frame_seconds(self.chapter_frames + self.delay)
     }

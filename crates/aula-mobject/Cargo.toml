@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The test helpers of the crate (`Stage::of`, `FaceStyle::of_role`): tests turn this on.
+test-support = []
+
 [dependencies]
 rustybuzz.workspace = true
 valo-pathops.workspace = true

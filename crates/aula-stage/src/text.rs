@@ -27,6 +27,7 @@ pub struct Say {
 
 impl Say {
     /// A say with no `pronounce`: it is spoken as it is written.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn plain(place: Place, text: &str) -> Say {
         let plain: Vec<String> = words(text).into_iter().map(str::to_string).collect();
         let readers = vec![Readers::default(); plain.len()];
@@ -72,7 +73,7 @@ pub struct SayTexts {
     /// form `[word](/phonemes/)`.
     pub spoken: String,
     /// The text that a voice that reads text speaks for each word of `spoken` (see
-    /// [`Say::plain`]).
+    /// `Say::plain`).
     pub plain: Vec<String>,
     /// The providers that have a reading for each word of `spoken`.
     pub readers: Vec<Readers>,
@@ -367,7 +368,7 @@ pub struct ChapterText {
     /// inline form `[word](/phonemes/)`.
     pub heading_spoken: String,
     /// The text that a voice that reads text speaks for each word of `heading_spoken` (see
-    /// [`Say::plain`]).
+    /// `Say::plain`).
     pub heading_plain: Vec<String>,
     /// The providers that have a reading for each word of `heading_spoken`.
     pub heading_readers: Vec<Readers>,
