@@ -263,7 +263,7 @@ export default defineConfig({
           "packages/aula-player/src/isolation/register.ts",
           "packages/aula-cli/src/aula-resolve-hook.ts",
           "packages/aula-cli/src/cli.ts",
-          "packages/aula-cli/src/render-task.ts",
+          "packages/aula-cli/src/render-errors.ts",
           "packages/aula-cli/test/fixtures/pool-tasks/kinds.ts",
           "packages/aula-cli/src/web/server.ts",
           "packages/aula-engine/src/user-code.ts",

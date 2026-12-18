@@ -33,7 +33,8 @@ import { dirname, join } from "node:path";
 import type { Capabilities } from "@beff/diy";
 import {
   diagnosticsOf,
-  Problems,
+  type Either,
+  settled,
   type AssetsCapability,
   type RunStorageCapability,
   type TexCapability,
@@ -221,30 +222,28 @@ export async function serve(
    * files that they read. */
   const resolve = async (): Promise<Resolved> => {
     await watchWorkspaceFolders(capabilities, options.root, watching);
-    try {
-      const resolved = await resolveRootProjects(capabilities, options.root, includeDrafts);
-      for (const input of resolved.inputs) {
-        watching.served(tree.diskPath(input));
-      }
-      return { _tag: "Right", right: resolved };
-    } catch (error) {
+    const resolved = await resolveRootProjects(capabilities, options.root, includeDrafts);
+    if (resolved._tag === "Left") {
       // Chapter/project diagnostics are a Left for the page (alert), not an HTTP 500.
-      if (!(error instanceof Problems)) throw error;
-      for (const diagnostic of error.diagnostics) {
+      for (const diagnostic of resolved.left) {
         const file = diagnostic.location?.file;
         if (file == null) continue;
         const disk = tree.diskPath(file);
         if (exists(capabilities, disk)) watching.served(disk);
       }
-      return { _tag: "Left", left: error.diagnostics };
+      return resolved;
     }
+    for (const input of resolved.right.inputs) {
+      watching.served(tree.diskPath(input));
+    }
+    return { _tag: "Right", right: resolved.right };
   };
   /** The list of videos of the last build that had no diagnostics. */
   let listed: Listed[] = [];
   /** The files of the site (`siteFiles`), as `aula site` makes them, with the hosted files in
    * the site. Its media files are inputs of the bundle: `resolve` watches them. After a change of
    * `paths` (null at the start), it prints what changed. */
-  const make = async (paths: readonly string[] | null | undefined): Promise<Site> => {
+  const build = async (paths: readonly string[] | null | undefined): Promise<Site> => {
     const resolved = await resolve();
     const before = listed;
     if (resolved._tag === "Right") listed = listedOf(options.root, resolved.right.projects);
@@ -262,10 +261,18 @@ export async function serve(
     await printDiagnostics(capabilities, options.root, diagnostics, (text) => void lines.push(text));
     return lines.join("\n");
   };
-  /** Prints why the files could not be made: each request until the next change gets the error
-   * too (500). */
-  const failed = async (error: unknown): Promise<void> => {
-    capabilities.log.err(`aula web: ${await errorText(error)}`);
+  /** Prints why the files could not be made once, and gives the text for each request until the
+   * next change (500). */
+  const failed = async (error: unknown): Promise<string> => {
+    const text = await errorText(error);
+    capabilities.log.err(`aula web: ${text}`);
+    return text;
+  };
+  /** The site of `paths`, or the text of why it could not be made. */
+  const make = async (paths: readonly string[] | null | undefined): Promise<Either<string, Site>> => {
+    const made = await settled(build(paths));
+    if (made._tag === "Right") return made;
+    return { _tag: "Left", left: await failed(made.left) };
   };
   // The headers of cross-origin isolation (#933): the page of `aula web` is isolated on its first
   // load, so a narrator can use WebAssembly threads. A static host cannot send them: there, the
@@ -274,11 +281,12 @@ export async function serve(
   // The files of the site now: made when the server starts, and again after each change.
   const watching = changes(capabilities, isolation, (paths) => {
     site = make(paths);
-    site.catch(failed);
   });
   let site = make(null);
-  site.catch(failed);
-  const files = async (): Promise<Site["files"]> => (await site).files;
+  const files = async (): Promise<Either<string, Site["files"]>> => {
+    const made = await site;
+    return made._tag === "Right" ? { _tag: "Right", right: made.right.files } : made;
+  };
   const server = createServer((request, response) => {
     answer(isolation, watching, files, request, response).catch(async (error: unknown) => {
       const text = await errorText(error);
@@ -341,7 +349,7 @@ export function sitePath(path: string): string | null | undefined {
 async function answer(
   isolation: Headers,
   watching: Changes,
-  files: () => Promise<Site["files"]>,
+  files: () => Promise<Either<string, Site["files"]>>,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
@@ -354,7 +362,12 @@ async function answer(
     watching.stream(response);
     return;
   }
-  const site = await files();
+  const made = await files();
+  if (made._tag === "Left") {
+    send(isolation, request, response, `${made.left}\n`, "text/plain", 500);
+    return;
+  }
+  const site = made.right;
   const file = sitePath(path);
   if (file != null) {
     const direct = site.get(file);

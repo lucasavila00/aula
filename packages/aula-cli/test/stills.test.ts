@@ -141,7 +141,9 @@ test(
       fs: testFs,
       log: lineLog([], null),
     });
-    const { projects } = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), fixtures, false);
+    const resolved = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), fixtures, false);
+    if (resolved._tag === "Left") throw new Error(resolved.left.map((d) => d.message).join("\n"));
+    const { projects } = resolved.right;
     const siteProject = projects.find((one) => one.id === "bank-funding-and-solvency");
     if (siteProject == null) throw new Error("the bank project did not load");
 

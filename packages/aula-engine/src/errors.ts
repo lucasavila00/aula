@@ -22,8 +22,9 @@ export class AulaError extends Error {
     diagnostic: Diagnostic,
     call?: Error | null | undefined,
     at?: { readonly file: string; readonly line: number; readonly col: number } | null | undefined,
+    cause?: unknown,
   ) {
-    super(diagnostic.message);
+    super(diagnostic.message, cause === undefined ? undefined : { cause });
     this.name = "AulaError";
     this.hint = diagnostic.hint;
     this.diagnostic = diagnostic;
@@ -34,20 +35,25 @@ export class AulaError extends Error {
 
 /** A AulaError with `message` and an optional hint: the fix. The diagnostic's `code` is
  * `api-error` (stable for `aula check --json`). */
-export function aulaError(message: string, hint?: string | null | undefined): AulaError {
-  return new AulaError({
-    severity: "error",
-    code: "api-error",
-    message,
-    stack: [],
-    related: [],
-    ...(hint == null ? {} : { hint }),
-  });
+export function aulaError(message: string, hint?: string | null | undefined, cause?: unknown): AulaError {
+  return new AulaError(
+    {
+      severity: "error",
+      code: "api-error",
+      message,
+      stack: [],
+      related: [],
+      ...(hint == null ? {} : { hint }),
+    },
+    undefined,
+    undefined,
+    cause,
+  );
 }
 
 /** Throws a AulaError with `message` and an optional hint: the fix. */
-export function fault(message: string, hint?: string | null | undefined): never {
-  throw aulaError(message, hint);
+export function fault(message: string, hint?: string | null | undefined, cause?: unknown): never {
+  throw aulaError(message, hint, cause);
 }
 
 /** Runs `run`, the step `name`. Its error goes up as `<name> failed: <message>`, with the error as
