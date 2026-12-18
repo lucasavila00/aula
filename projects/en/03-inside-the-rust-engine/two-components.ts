@@ -2,7 +2,11 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { BG, ENGINE, GREY, INK, RED, RENDER, arrow, code, frameBox, label } from "./parts.ts";
+import { kit } from "example-kit";
+
+import { BG, RED, RENDER, code, frameBox } from "./parts.ts";
+
+const { ENGINE, GREY, INK, arrow, label } = kit.aula;
 
 const ENGINE_WIT = "../../crates/aula-engine/wit/engine.wit";
 const RENDER_WIT = "../../crates/aula-render/wit/render.wit";

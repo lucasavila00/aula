@@ -2,7 +2,11 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { FAINT, GREY, INK, blankNode, code, edge, label, picture, stripFrame, treeNode } from "./parts.ts";
+import { kit } from "example-kit";
+
+import { blankNode, code, edge, picture, stripFrame, treeNode } from "./parts.ts";
+
+const { FAINT, GREY, INK, label } = kit.aula;
 
 const CORE = "../../crates/aula-mobject/src/lib.rs";
 const MOBJECT = "../../crates/aula-mobject/src/mobject.rs";
