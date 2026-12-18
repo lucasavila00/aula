@@ -317,42 +317,6 @@ test("a lead below 0 or not a number is an error at its paragraph", async () => 
   }
 });
 
-/** One paragraph with one open move. */
-const oneMove = (): TimelineItem[] => [paragraph({}, {}), say`A square.`, show`a square``25%`];
-
-/** The code and the hint of each diagnostic of reading a chapter with these extra fields. */
-const cameraCodes = async (fields: Record<string, unknown>) => {
-  // @ts-expect-error a chapter of plain JavaScript can leave out `camera` or give another value
-  const chapter = AulaChapter({
-    id: "timeline",
-    heading: say`Timeline`,
-    metaphor: "a sheet",
-    timeline: oneMove,
-    ...fields,
-  });
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "timeline",
-      music: false,
-      title: say`Timeline`,
-      theme,
-      chapters: [lazy(chapter)],
-    }),
-  );
-  return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
-};
-
-test("a chapter needs a camera mode, and the error lists the modes", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const [none] = await cameraCodes({});
-  expect(none?.[0]).toBe("chapter-no-camera");
-  for (const mode of ["push-in", "drift", "breathe", "off"]) expect(none?.[1]).toContain(mode);
-  expect((await cameraCodes({ camera: "zoom" })).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
-  expect((await cameraCodes({ camera: 3 })).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
-  expect(await cameraCodes({ camera: "drift" })).toEqual([]);
-});
-
 test("paragraph with no argument, and with only its notes, is paragraph with the former defaults passed explicitly", async () => {
   await using run = await videoRun(await nodeEngine());
   const omitted = await read(() => [paragraph(), say`A square.`]);

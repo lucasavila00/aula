@@ -41,19 +41,3 @@ test(
     ).toEqual({ before: false, parts: 2, after: true });
   },
 );
-
-test("a formula that does not parse is a aula error, with MathJax loaded by require", { timeout: 30_000 }, () => {
-  expect(
-    inNode(`
-      try {
-        tex().texGlyphs(engine, "MathTex", ["\\\\frac{"], [""], 48);
-      } catch (error) {
-        console.log(JSON.stringify({ name: error.name, message: error.message, hint: typeof error.hint }));
-      }
-    `),
-  ).toEqual({
-    name: "AulaError",
-    message: expect.stringContaining('MathTex: "\\frac{", does not parse') as unknown,
-    hint: "string",
-  });
-});

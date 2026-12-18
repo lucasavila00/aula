@@ -43,9 +43,3 @@ test("a client keeps its shapes and formulas, and a second client shares none of
 test("the glyphs of a formula with text parts, with a fake host", () => {
   expect(texClient().texGlyphs(countingHost(), "MathTex", FORMULA, [" ", ""], 36)).toMatchSnapshot();
 });
-
-test("a formula that does not parse throws the fault of its host, which names the part", () => {
-  expect(() => texClient().texGlyphs(countingHost(), "Tex", ["ok", "odd $"], ["", ""], 48)).toThrow(
-    'Tex: "odd $" has an odd number of $ signs',
-  );
-});

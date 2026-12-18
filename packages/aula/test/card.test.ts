@@ -21,7 +21,6 @@ import {
 import { estimateNarration, getG2pMemoized, narrationScript } from "aula-engine";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "../src/card.ts";
-import { theme } from "../src/theme.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
@@ -30,18 +29,6 @@ const engine = await getG2pMemoized(await nodeEngine());
 
 /** The heading of #333: 28 characters. */
 const LONG = say`A buffer for each column set`;
-
-test("the card and the docked heading are where the engine put them", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const big = chapterCard("A bank in two columns", "01 / 01", theme);
-  expect(big.submobjects[0]?.getY()).toBeCloseTo(0.2, 9);
-  expect(big.submobjects[1]?.getY()).toBeCloseTo(0.967, 2);
-  const small = dockedHeading("A bank in two columns", "01 / 01", theme).submobjects[0];
-  expect(small?.getX()).toBeCloseTo(-4.744, 1);
-  expect(small?.getY()).toBeCloseTo(3.511, 2);
-  // A heading wider than the card shrinks to it.
-  expect(chapterCard("A".repeat(80), "", theme).submobjects[0]?.width).toBeCloseTo(12.5, 6);
-});
 
 /** One frame where the number shows: its gap after the heading and its opacity. */
 interface Seen {

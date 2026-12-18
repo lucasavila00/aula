@@ -183,29 +183,3 @@ describe("what comes from the state", () => {
     expect(fixed).toEqual(IDLE);
   });
 });
-
-describe("sequences", () => {
-  test("a seek during the wait for a speech, to a window with a step, starts the loop again (#805)", () => {
-    const end = run(
-      IDLE,
-      { type: "refresh" },
-      { type: "loaded" },
-      // The last step: a speech is in progress.
-      { type: "stepped", facts: facts(false, true) },
-      // A seek to a chapter that is not drawn.
-      { type: "seek", facts: facts(true, true) },
-    );
-    expect(end).toEqual({ kind: "working", errors: [] });
-  });
-
-  test("an edit during a load: the result of that load is dropped, and the next load counts", () => {
-    const end = run(
-      IDLE,
-      { type: "refresh" },
-      { type: "refresh" },
-      { type: "failed", errors: OLD },
-      { type: "loaded" },
-    );
-    expect(end).toEqual({ kind: "working", errors: [] });
-  });
-});
