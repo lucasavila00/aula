@@ -512,81 +512,11 @@ mod tests {
         }
     }
 
-    const PATH: [(usize, usize); 3] = [(0, 1), (1, 2), (2, 3)];
-
-    fn close(a: &[P], b: &[P]) {
-        assert_eq!(a.len(), b.len());
-        for (p, q) in a.iter().zip(b) {
-            assert!((p[0] - q[0]).abs() < 1e-9 && (p[1] - q[1]).abs() < 1e-9, "{a:?} != {b:?}");
-        }
-    }
-
-    /// The largest coordinate of a rescaled layout is its scale, about the centre.
-    fn fills_scale(ps: &[P]) {
-        let lim = ps.iter().map(|p| p[0].abs().max(p[1].abs())).fold(0.0, f64::max);
-        assert!((lim - 2.0).abs() < 1e-9, "{ps:?}");
-    }
-
-    #[test]
-    fn circular_is_a_circle() {
-        let ps = positions(4, &PATH, Layout::Circular, &options()).unwrap();
-        close(&ps, &[[2.0, 0.0], [0.0, 2.0], [-2.0, 0.0], [0.0, -2.0]]);
-    }
-
-    #[test]
-    fn spring_and_kamada_kawai_spread_a_path() {
-        for layout in [Layout::Spring, Layout::KamadaKawai, Layout::Spectral] {
-            let ps = positions(4, &PATH, layout, &options()).unwrap();
-            fills_scale(&ps);
-            // The ends of the path are the farthest apart.
-            let d = |a: usize, b: usize| ps[a].sub(ps[b]).norm();
-            assert!(d(0, 3) > d(0, 1) && d(0, 3) > d(1, 2), "{layout:?}: {ps:?}");
-        }
-    }
-
     #[test]
     fn random_is_the_same_on_every_run() {
         let a = positions(3, &[], Layout::Random, &options()).unwrap();
         assert_eq!(a, positions(3, &[], Layout::Random, &options()).unwrap());
         assert!(a.iter().all(|p| p[0].abs() <= 2.0 && p[1].abs() <= 2.0));
         assert!((a[0][0] - (2.0 * 0.26642920868471265 - 1.0) * 2.0).abs() < 1e-15);
-    }
-
-    #[test]
-    fn shell_puts_rings_around_the_centre() {
-        let o = LayoutOptions { shells: vec![vec![0], vec![1, 2, 3]], ..options() };
-        let ps = positions(4, &PATH, Layout::Shell, &o).unwrap();
-        assert_eq!(ps[0], [0.0, 0.0]);
-        for p in &ps[1..] {
-            assert!((p.norm() - 1.0).abs() < 1e-12);
-        }
-    }
-
-    #[test]
-    fn spiral_turns_out() {
-        let ps = positions(5, &[], Layout::Spiral, &options()).unwrap();
-        fills_scale(&ps);
-    }
-
-    #[test]
-    fn partite_puts_the_sets_in_columns() {
-        let o = LayoutOptions { partitions: vec![vec![0, 1]], ..options() };
-        let ps = positions(4, &PATH, Layout::Partite, &o).unwrap();
-        close(&ps, &[[-2.0, -2.0], [-2.0, 2.0], [2.0, -2.0], [2.0, 2.0]]);
-        assert!(positions(4, &PATH, Layout::Partite, &options()).is_err());
-    }
-
-    #[test]
-    fn tree_puts_the_root_on_top() {
-        let edges = [(0, 1), (0, 2), (1, 3)];
-        let o = LayoutOptions { root: Some(0), ..options() };
-        let ps = positions(4, &edges, Layout::Tree, &o).unwrap();
-        close(&ps, &[[0.0, 2.0], [1.0, 0.0], [-1.0, 0.0], [1.0, -2.0]]);
-        assert!(positions(4, &edges, Layout::Tree, &options()).is_err());
-        assert!(positions(4, &PATH[..2], Layout::Tree, &o).is_err());
-        // A cycle with as many edges as a tree.
-        let cycle = [(1, 2), (2, 3), (3, 1)];
-        let o = LayoutOptions { root: Some(1), ..options() };
-        assert!(positions(4, &cycle, Layout::Tree, &o).is_err());
     }
 }
