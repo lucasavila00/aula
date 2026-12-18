@@ -1,5 +1,17 @@
 // The bindings and the settings of the Worker (wrangler.jsonc of the project, and .dev.vars).
 
+import type { Builder } from "./build.ts";
+
+declare global {
+  namespace Cloudflare {
+    // The exports of the Worker, for ctx.exports (the entrypoints that the Container's requests go to).
+    interface GlobalProps {
+      mainModule: typeof import("./index.ts");
+      durableNamespaces: "Builder";
+    }
+  }
+}
+
 export interface Env {
   readonly APP_URL?: string | null | undefined;
   readonly MEDIA_URL?: string | null | undefined;
@@ -12,6 +24,8 @@ export interface Env {
   readonly BUNDLES: R2Bucket;
   /** The source of the roots: one git repository for each. */
   readonly ARTIFACTS: Artifacts;
+  /** The builds: a Durable Object with a Container for each (build.ts). */
+  readonly BUILDER: DurableObjectNamespace<Builder>;
 }
 
 /** The settings that the Worker reads. */
