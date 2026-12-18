@@ -4,13 +4,10 @@
 import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
-import { estimateNarration, getG2pMemoized, narrationScript, readScene } from "aula-engine";
+import { estimateNarration, narrationScript, readScene } from "aula-engine";
 import { KIND, LAYER, SLOT } from "./scene.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: m.ThemePart = {
   picture: {
@@ -38,7 +35,7 @@ async function runMove(move: (s: m.Scene) => void): Promise<Uint8Array> {
       chapters: [],
     }),
   );
-  const narration = estimateNarration(engine, narrationScript(engine, project, [])[0] ?? [], "en");
+  const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
   const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value == null) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
   return render.value.scene;
@@ -472,7 +469,7 @@ test("become with matchHeight and matchCenter, matchPoints, and set", async () =
 /** The pure red or blue fills of the layers of the scene, top first: the fill colour of the first
  * segment of each layer that fills. */
 function layerFills(scene: Uint8Array): string[] {
-  const { floats, layers } = readScene(engine, scene);
+  const { floats, layers } = readScene(scene);
   return layers
     .flatMap((l) => l.segments.slice(0, 1))
     .flatMap((s) => {

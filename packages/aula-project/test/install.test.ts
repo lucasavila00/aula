@@ -5,14 +5,15 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import {
+  runEngine,
   type AssetsCapability,
   type Diagnostic,
-  getEngineMemoized,
   type InstallStep,
   memoryStorage,
   type RunStorageCapability,
@@ -27,45 +28,14 @@ const realFs = { ...fs, existsSync, lstatSync, readFileSync, readdirSync, statSy
 
 const tested = await nodeEngine();
 
-/** The engine of the read-only tests lives as long as the file, as nodeEngine's does. */
-const storage = memoryStorage();
-
-const refused = (): never => {
-  throw new Error("the planner writes nothing");
-};
-
-/** A file system that reads the real files and throws from every write function. */
-const readOnly = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
-  assets: tested.assets,
-  runStorage: storage,
-  fs: {
-    ...realFs,
-    writeFile: refused,
-    rename: refused,
-    rm: refused,
-    mkdir: refused,
-    mkdtemp: refused,
-    symlink: refused,
-  },
-});
-
 /** The engine's plan of `aula install`, with the skills after the packages. */
-async function plan(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  folder: string,
-  version: string,
-): Promise<InstallStep[]> {
-  const engine = await getEngineMemoized(capabilities);
-  return [...engine.install.installPackages(folder, version), ...engine.install.installSkills(folder)];
+async function plan(folder: string, version: string): Promise<InstallStep[]> {
+  return [...runEngine().install.installPackages(folder, version), ...runEngine().install.installSkills(folder)];
 }
 
 /** The package manager of the first run step of `folder`. */
-async function packageManager(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  folder: string,
-): Promise<string> {
-  const engine = await getEngineMemoized(capabilities);
-  const step = engine.install.installPackages(folder, "0.40.0")[0];
+async function packageManager(folder: string): Promise<string> {
+  const step = runEngine().install.installPackages(folder, "0.40.0")[0];
   if (step?.tag !== "apply") throw new Error("the plan has no package step");
   const effect = step.val.effects[0]?.effect;
   if (effect?.tag !== "run") throw new Error("the package step is not a run");
@@ -128,8 +98,9 @@ const linkStep = (skill: string, skillFolder: string, effects: ShownEffect[]): I
 const failures = (failed: readonly Diagnostic[]) => failed.map(({ code, message, hint }) => ({ code, message, hint }));
 
 test("an empty folder: two runs, a tsconfig.json and a wait for the skills", async () => {
+  await using run = await videoRun(await nodeEngine());
   await using folder = await temp();
-  const planned = await plan(readOnly, folder.path, "0.40.0");
+  const planned = await plan(folder.path, "0.40.0");
   expect(planned).toEqual([
     ...packages(folder.path, "npm", "install", "--save-exact"),
     {
@@ -162,13 +133,14 @@ test("an empty folder: two runs, a tsconfig.json and a wait for the skills", asy
 });
 
 test("a folder with the skills and an old link: the link is removed and made again, the tsconfig.json is kept", async () => {
+  await using run = await videoRun(await nodeEngine());
   await using folder = await temp();
   await writeSkills(folder.path);
   await fs.writeFile(path.join(folder.path, "tsconfig.json"), "{}\n");
   const old = path.join(folder.path, ".claude/skills/aula-video");
   await fs.mkdir(path.dirname(old), { recursive: true });
   await fs.symlink("../../somewhere", old);
-  expect(await plan(readOnly, folder.path, "0.40.0")).toEqual([
+  expect(await plan(folder.path, "0.40.0")).toEqual([
     ...packages(folder.path, "npm", "install", "--save-exact"),
     linkStep("aula-video", ".claude/skills", [
       removeEffect(folder.path, ".claude/skills", "aula-video"),
@@ -185,12 +157,13 @@ test("a folder with the skills and an old link: the link is removed and made aga
 });
 
 test("a file or a folder at the path of a link is refused", async () => {
+  await using run = await videoRun(await nodeEngine());
   await using folder = await temp();
   await writeSkills(folder.path);
   await fs.mkdir(path.join(folder.path, ".claude/skills/aula-video"), { recursive: true });
   await fs.mkdir(path.join(folder.path, ".agents/skills"), { recursive: true });
   await fs.writeFile(path.join(folder.path, ".agents/skills/aula-video-research"), "a file of the person\n");
-  const planned = await plan(readOnly, folder.path, "0.40.0");
+  const planned = await plan(folder.path, "0.40.0");
   expect(
     planned.flatMap((step) =>
       step.tag === "refuse" ? [{ code: step.val.code, message: step.val.message, hint: step.val.hint }] : [],
@@ -211,10 +184,11 @@ test("a file or a folder at the path of a link is refused", async () => {
 });
 
 test("the lockfile in the folder or a parent folder names the package manager", async () => {
+  await using run = await videoRun(await nodeEngine());
   await using folder = await temp();
   const child = path.join(folder.path, "videos");
   await fs.mkdir(child);
-  expect(await packageManager(readOnly, child)).toBe("npm");
+  expect(await packageManager(child)).toBe("npm");
   for (const [lockfile, manager, verb, exact] of [
     ["package-lock.json", "npm", "install", "--save-exact"],
     ["bun.lockb", "bun", "add", "--exact"],
@@ -223,13 +197,14 @@ test("the lockfile in the folder or a parent folder names the package manager", 
     ["pnpm-lock.yaml", "pnpm", "add", "--save-exact"],
   ] as const) {
     await fs.writeFile(path.join(folder.path, lockfile), "");
-    expect(await packageManager(readOnly, child)).toBe(manager);
-    const planned = await plan(readOnly, child, "0.40.0");
+    expect(await packageManager(child)).toBe(manager);
+    const planned = await plan(child, "0.40.0");
     expect(planned.slice(0, 2)).toEqual(packages(child, manager, verb, exact));
   }
 });
 
 test("a folder at the path of a link gives the same errors in a dry run and a real run, and a dry run changes nothing", async () => {
+  await using run = await videoRun(await nodeEngine());
   await using folder = await temp();
   await using testStorage = memoryStorage();
   await writeSkills(folder.path);

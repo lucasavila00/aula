@@ -6,16 +6,13 @@
 //   optimized  may break parity for speed, where the owner agrees (the FFT in the inverse STFT).
 //              Its durations must equal the parity build's; its audio must stay within
 //              TOLERANCE of the parity build's.
+import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { difference, integers, randomWeights, sha256 } from "../src/fixtures.ts";
 import { load, options } from "../src/narrator.ts";
 import { durations, encoderAndLogits, musl, weightsFrom } from "../src/reference.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getG2pMemoized } from "aula-engine";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 /** How far the optimized build may be from the parity build (audio against audio, the same durations). */
 const TOLERANCE = { snr: 100, maxAbs: 1e-5 };
@@ -31,10 +28,11 @@ const weights = (): ArrayBuffer => randomWeights({ durationBias: Math.log1p(3) }
 test(
   "the optimized build has the parity build's durations, and its audio within the tolerance",
   { timeout: 60_000 },
-  () => {
-    const optimized = load(engine, new Uint8Array(weights()));
+  async () => {
+    await using run = await videoRun(await nodeEngine());
+    const optimized = load(new Uint8Array(weights()));
     optimized.setParity(false);
-    const parity = load(engine, new Uint8Array(weights()));
+    const parity = load(new Uint8Array(weights()));
     parity.setParity(true);
     for (const input of inputs()) {
       const o = options({});
@@ -49,10 +47,11 @@ test(
   },
 );
 
-test("the parity build's encoder, logits and durations are ONNX Runtime's bytes (reference copy)", () => {
+test("the parity build's encoder, logits and durations are ONNX Runtime's bytes (reference copy)", async () => {
+  await using run = await videoRun(await nodeEngine());
   const file = weights();
   const reference = weightsFrom(file);
-  const narrator = load(engine, new Uint8Array(file));
+  const narrator = load(new Uint8Array(file));
   narrator.setParity(true);
   for (const input of inputs()) {
     const expected = encoderAndLogits(reference, musl, input.ids, 0, () => {});
@@ -65,11 +64,12 @@ test("the parity build's encoder, logits and durations are ONNX Runtime's bytes 
   }
 });
 
-test("the model always gets speed 1: the durations are the graph's durations at speed 1", () => {
+test("the model always gets speed 1: the durations are the graph's durations at speed 1", async () => {
+  await using run = await videoRun(await nodeEngine());
   // About 8 frames a token, so that another speed changes some durations.
   const file = randomWeights({ durationBias: Math.log1p(8) });
   const reference = weightsFrom(file);
-  const narrator = load(engine, new Uint8Array(file));
+  const narrator = load(new Uint8Array(file));
   narrator.setParity(true);
   const ids = Array.from({ length: 40 }, (_, i) => 1 + i);
   const { logits } = encoderAndLogits(reference, musl, ids, 0, () => {});

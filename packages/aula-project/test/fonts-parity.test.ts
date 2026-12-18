@@ -23,7 +23,6 @@ import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withPro
 import {
   estimateNarration,
   fileAsset,
-  getG2pMemoized,
   type Host,
   type Narration,
   narrationScript,
@@ -40,9 +39,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
@@ -144,7 +140,7 @@ test(
       undefined,
       path.basename(FIXTURE),
     );
-    const disk = host(capabilities, engine, ROOT, []);
+    const disk = host(capabilities, ROOT, []);
 
     // aula check: the fonts, then each chapter (0 is the title card).
     expect(checkFonts(project, { host: disk })).toEqual([]);
@@ -157,8 +153,8 @@ test(
     // card and the plain texts too.
     const { headingFont, bodyFont, monoFont } = project.theme.picture;
     expect([headingFont, bodyFont, monoFont]).toEqual(["Noto Serif", "Noto Serif", "Noto Sans Mono"]);
-    const narrations = narrationScript(engine, project, texts(project, disk)).map((cues) =>
-      estimateNarration(engine, cues, project.language),
+    const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
+      estimateNarration(cues, project.language),
     );
     const exported = exportScenes(project, disk, narrations);
     const builtIn = withPicture(project, BUILT_IN);
@@ -178,7 +174,7 @@ test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { t
     undefined,
     path.basename(FIXTURE),
   );
-  const disk = host(capabilities, engine, ROOT, []);
+  const disk = host(capabilities, ROOT, []);
   const everyKind = await loadEveryKind();
 
   // The third font: Noto Sans Mono for each role and each face. Its glyphs are not the glyphs of

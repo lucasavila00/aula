@@ -16,6 +16,7 @@ import { texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import {
+  runEngine,
   ASSET_EXTENSIONS,
   faviconHref,
   type Host,
@@ -25,7 +26,6 @@ import {
   type PinnedFile,
   type TexCapability,
   type RunStorageCapability,
-  getG2pMemoized,
 } from "aula-engine";
 import {
   catalogLanguage,
@@ -52,15 +52,17 @@ const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts t
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-const engine = await getG2pMemoized(tested);
 /** The engine's catalog, aula-voice's English weight file, and the voices of an English site. */
-const CATALOG = engine.site.catalog();
-const AULA_VOICE_WEIGHTS = catalogLanguage(CATALOG, "en").aulaVoice;
-const ENGLISH_VOICES = CATALOG.voices
-  .filter((voice) => voice.provider === "aula" || catalogLanguage(CATALOG, "en").locales.includes(voice.locale))
-  .map((voice) => voice.id);
+const catalogNow = () => runEngine().site.catalog();
+const aulaVoiceWeights = () => catalogLanguage(catalogNow(), "en").aulaVoice;
+const englishVoices = () => {
+  const catalog = catalogNow();
+  return catalog.voices
+    .filter((voice) => voice.provider === "aula" || catalogLanguage(catalog, "en").locales.includes(voice.locale))
+    .map((voice) => voice.id);
+};
 /** The `weights` of the page data, with the weight file at `url`. */
-const weightsAt = (url: string | undefined | null) => ({ ...AULA_VOICE_WEIGHTS, url });
+const weightsAt = (url: string | undefined | null) => ({ ...aulaVoiceWeights(), url });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");
@@ -110,11 +112,11 @@ const COPIES = "aula-assets";
 /** The copy of `file` in a site, from its root (`site-paths` of the engine). */
 function copyOf(file: PinnedFile): string {
   const options = { build: "", series: [], hosted: [file], localAssets: true };
-  return engine.site.sitePaths([], options).hosted[0]?.url ?? "";
+  return runEngine().site.sitePaths([], options).hosted[0]?.url ?? "";
 }
 
 /** `file` on its host (`hosted-files` of the engine). */
-const placeOf = (file: PinnedFile) => engine.site.hostedFiles([file])[0];
+const placeOf = (file: PinnedFile) => runEngine().site.hostedFiles([file])[0];
 
 /** The bundle name in the data of a page: `bundle-<id>.json`. */
 const BUNDLE = expect.stringMatching(/^bundle-[0-9a-f]+\.json$/);
@@ -302,9 +304,9 @@ test(
     expect(html).toContain("<title>Series</title>");
     expect(pageDataOf(html)).toEqual({
       bundle: await bundleFile(out),
-      weights: weightsAt(placeOf(AULA_VOICE_WEIGHTS)?.url),
+      weights: weightsAt(placeOf(aulaVoiceWeights())?.url),
       language: "en",
-      voices: ENGLISH_VOICES,
+      voices: englishVoices(),
     });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
@@ -963,11 +965,7 @@ test(
     });
     const lines: string[] = [];
     await site(capabilities(lines), { folder: root, out, base: "/videos/", copyAssets: true });
-    const pinned = [
-      AULA_VOICE_WEIGHTS,
-      ...pickBed(engine, "major-125", "a").files,
-      ...pickBed(engine, "major-125", "b").files,
-    ];
+    const pinned = [aulaVoiceWeights(), ...pickBed("major-125", "a").files, ...pickBed("major-125", "b").files];
     const files = pinned.map(copyOf);
     const kept = (await fs.readdir(path.join(out, COPIES), { recursive: true }))
       .filter((name) => statSync(path.join(out, COPIES, name)).isFile())
@@ -978,12 +976,12 @@ test(
       expect(await fs.readFile(path.join(out, copyOf(file)), "utf8")).toBe(placeOf(file)?.path);
     }
     // The draft's bed is not in the site.
-    for (const stem of pickBed(engine, "major-125", "d").files.filter((file) => !files.includes(copyOf(file))))
+    for (const stem of pickBed("major-125", "d").files.filter((file) => !files.includes(copyOf(file))))
       expect(existsSync(path.join(out, copyOf(stem)))).toBe(false);
     for (const page of ["index.html", "a/index.html"]) {
       expect(pageDataOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
         bundle: BUNDLE,
-        weights: weightsAt(copyOf(AULA_VOICE_WEIGHTS)),
+        weights: weightsAt(copyOf(aulaVoiceWeights())),
         language: "en",
         voices: ["aula/aula"],
       });
@@ -995,9 +993,9 @@ test(
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
       bundle: BUNDLE,
-      weights: weightsAt(placeOf(AULA_VOICE_WEIGHTS)?.url),
+      weights: weightsAt(placeOf(aulaVoiceWeights())?.url),
       language: "en",
-      voices: ENGLISH_VOICES,
+      voices: englishVoices(),
     });
   },
 );
@@ -1019,18 +1017,18 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
   });
   await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
   const files = [
-    AULA_VOICE_WEIGHTS,
-    ...catalogVoice(CATALOG, "phonon/maeve").files,
-    ...catalogVoice(CATALOG, "phonon/hugh").files,
+    aulaVoiceWeights(),
+    ...catalogVoice(catalogNow(), "phonon/maeve").files,
+    ...catalogVoice(catalogNow(), "phonon/hugh").files,
   ].map(copyOf);
   for (const file of files) expect(existsSync(path.join(out, file))).toBe(true);
   expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
-    voices: ENGLISH_VOICES.filter((voice) => ["aula/aula", "phonon/maeve", "phonon/hugh"].includes(voice)),
+    voices: englishVoices().filter((voice) => ["aula/aula", "phonon/maeve", "phonon/hugh"].includes(voice)),
   });
   // `"all"` bundles every voice.
   await write(root, aulaJson({ voices: "all" }));
   await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
-  const freya = catalogVoice(CATALOG, "phonon/freya").files[0];
+  const freya = catalogVoice(catalogNow(), "phonon/freya").files[0];
   if (freya == null) throw new Error("phonon/freya has no file");
   expect(existsSync(path.join(out, copyOf(freya)))).toBe(true);
 });
@@ -1060,7 +1058,9 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
   );
   await site(capabilities([]), { folder: root, out, base: null });
   expect(existsSync(path.join(out, COPIES))).toBe(false);
-  expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({ voices: ENGLISH_VOICES });
+  expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
+    voices: englishVoices(),
+  });
 });
 
 test("a folder with no aula.json, a missing folder and an output inside the folder stop the command", async () => {
@@ -1183,7 +1183,7 @@ test(
     }
 
     // `aula check` in the folder: the host of Node names each file that the videos read.
-    const disk = host(capabilities([]), engine, folder);
+    const disk = host(capabilities([]), folder);
     const asked = new Set<string>();
     const reading: Host = {
       ...disk,
@@ -1195,8 +1195,8 @@ test(
     const kitLogo = await loadEntry(capabilities([]), (url) => import(url), folder, folder, [], undefined);
     for (const lazy of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
       const video = await resolveChapters(lazy);
-      narrationScript(engine, video, texts(video, reading)).forEach((cues, index) => {
-        const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(engine, cues, "en") });
+      narrationScript(video, texts(video, reading)).forEach((cues, index) => {
+        const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       });
     }
@@ -1300,7 +1300,7 @@ test("each file of the built page, and each kind of media file, has a content ty
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(page, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"));
   expect(files.length).toBeGreaterThan(0);
-  const listed = engine.site.siteFiles([], await fs.readFile(path.join(page, "index.html"), "utf8"), files, {
+  const listed = runEngine().site.siteFiles([], await fs.readFile(path.join(page, "index.html"), "utf8"), files, {
     title: "aula",
     language: "en",
     splash: [...Object.entries(uiStrings("en").splash), ["isolationError", uiStrings("en").app.isolationError]].flatMap(

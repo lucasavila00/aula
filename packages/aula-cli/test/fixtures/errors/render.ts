@@ -9,15 +9,14 @@ import { fileURLToPath } from "node:url";
 
 import { AulaVideo, checkTitle, m, readChapter, renderChapter, say, videoRun } from "@beff/aula";
 import {
+  runEngine,
   estimateNarration,
   narrationScript,
-  renderDiagnostic,
   type Diagnostic,
   diagnosticsOf,
   importUserModule,
   type RunStorageCapability,
   type AssetsCapability,
-  getEngineMemoized,
   type TexCapability,
 } from "aula-engine";
 import { Capabilities } from "@beff/diy";
@@ -44,10 +43,9 @@ const capabilities = Capabilities.create<
     err: () => undefined,
   },
 });
-const engine = await getEngineMemoized(capabilities);
 await using run = await videoRun(capabilities);
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
-const h = host(capabilities, engine, ROOT);
+const h = host(capabilities, ROOT);
 /** The diagnostics as the CLI prints them, with their source lines. */
 async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
   printed = [];
@@ -73,8 +71,7 @@ for (const chapter of errors.chapters) {
       : renderChapter(alone, 1, {
           host: h,
           narration: estimateNarration(
-            engine,
-            narrationScript(engine, { titleParts: alone.titleParts, theme: m.theme, language: alone.language }, [
+            narrationScript({ titleParts: alone.titleParts, theme: m.theme, language: alone.language }, [
               read.value,
             ])[1] ?? [],
             "en",
@@ -90,8 +87,8 @@ const loaded = await importUserModule(() => loadVideo(Capabilities.extend(capabi
 out.push(
   loaded._tag === "Right"
     ? "loaded"
-    : diagnosticsOf(engine, loaded.left, h)
-        .map((d) => renderDiagnostic(engine, d))
+    : diagnosticsOf(loaded.left, h)
+        .map((d) => runEngine().engine.renderDiagnostic(d))
         .join("\n"),
 );
 // The title's pronounce problems, as `aula check` gives them for the project.

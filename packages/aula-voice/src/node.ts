@@ -30,9 +30,9 @@ import {
   type TokenBatch,
   type HostedFile,
   type PinnedFile,
+  runEngine,
   textEngine,
   type AssetsCapability,
-  getEngineMemoized,
   once,
 } from "aula-engine";
 import { CORE, type HttpCapability, type LogCapability } from "aula-engine/capability";
@@ -208,23 +208,19 @@ export async function hostedFiles(
 
 /** Each of the pinned files `files` at its place on its host (`hostedFiles` of the engine's
  * `site`). */
-export async function placed(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  files: readonly PinnedFile[],
-): Promise<HostedFile[]> {
-  const client = await getEngineMemoized(capabilities);
-  return client.site.hostedFiles([...files]);
+export async function placed(files: readonly PinnedFile[]): Promise<HostedFile[]> {
+  return runEngine().site.hostedFiles([...files]);
 }
 
 /** The bytes of the pinned file `file` in the asset cache `cache`: a missing file is downloaded
  * from its host and checked by its SHA-256. A file that cannot be had is a Left that names the
  * URL and the reason. Each Node entry gives it as `assets.hosted`. */
 export async function hostedBytes(
-  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | HttpCapability | LogCapability>,
   cache: string,
   file: PinnedFile,
 ): Promise<Either<string, Uint8Array>> {
-  const [hosted] = await placed(capabilities, [file]);
+  const [hosted] = await placed([file]);
   const got = await hostedFile(capabilities, cache, hosted ?? fault(`no place of ${file.name}`));
   if (got._tag === "Right") return got;
   const { url, reason } = got.left;
@@ -261,12 +257,12 @@ export async function requirePhonon(): Promise<PhononRuntime> {
  * is there with no read (it got its place only after its SHA-256 was checked), and a missing file
  * is downloaded. A Left is the file that could not be had. */
 function getVoiceFileMemoized(
-  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
   cache: string,
   pinned: PinnedFile,
 ): Promise<Either<VoiceDownload, void>> {
   return once(capabilities, `voiceFile:${pinned.sha256}`, async (): Promise<Either<VoiceDownload, void>> => {
-    const [file] = await placed(capabilities, [pinned]);
+    const [file] = await placed([pinned]);
     const hosted = file ?? fault(`no place of ${pinned.name}`);
     if (capabilities.fs.existsSync(cachedAsset(cache, hosted))) return { _tag: "Right", right: undefined };
     const got = await hostedFile(capabilities, cache, hosted);
@@ -279,12 +275,12 @@ function getVoiceFileMemoized(
  * aula-voice's weight file and the files that voices share are checked and downloaded once. A call
  * starts every check of its voice, and gives the first `Left` in file order. */
 export async function checkVoiceFiles(
-  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
   cache: string,
   voice: string,
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, void>> {
-  const { site } = await getEngineMemoized(capabilities);
+  const { site } = runEngine();
   const { defaultVoice } = site.catalog();
   const files = new Map(
     [...site.voiceFiles(defaultVoice, language).files, ...site.voiceFiles(voice, language).files].map((file) => [
@@ -311,7 +307,7 @@ export function getCueBuildMemoized(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
 ): Promise<string> {
   return once(capabilities, "cueBuild", async () => {
-    const { tts } = await getEngineMemoized(capabilities);
+    const { tts } = runEngine();
     const core = await Promise.all(Object.values(CORE).map((url) => capabilities.assets.packaged(url)));
     return tts.cueBuild(core);
   });
@@ -356,7 +352,7 @@ function getCueTimeMemoized(
 ): Promise<SpeechTiming> {
   return once(capabilities, cueKey(key), async () => {
     const build = await getCueBuildMemoized(capabilities);
-    const { tts } = await getEngineMemoized(capabilities);
+    const { tts } = runEngine();
     const kept = tts.keptCue(cues, build, key);
     if (kept != null) return kept;
     const made = await make();
@@ -382,7 +378,7 @@ export async function keptTryTime(
   make: () => Promise<SpeechTiming>,
 ): Promise<SpeechTiming> {
   const result = getCueTimeMemoized(capabilities, cues, cueKeyOf(voice, language, words, text), make);
-  const { site } = await getEngineMemoized(capabilities);
+  const { site } = runEngine();
   const { defaultVoice } = site.catalog();
   if (voice === defaultVoice) return result;
   const referenceKey = cueKeyOf(defaultVoice, language, words, text);

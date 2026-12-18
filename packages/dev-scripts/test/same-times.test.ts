@@ -14,23 +14,18 @@ import { expect, test } from "vitest";
 
 import { speakCue, timingOf, aulaVoiceModel, voiceNarrator } from "aula-voice";
 import {
+  runEngine,
   catalogLanguage,
   fault,
   getCatalogMemoized,
   type PinnedFile,
-  words as wordsOf,
   Lazy,
-  getG2pMemoized,
   memoryStorage,
 } from "aula-engine";
 import { cachedAsset } from "aula-voice/node";
+import { videoRun } from "@beff/aula";
 import { ASSETS, voiceBag } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";
-
-/** The engine of the tests, and its catalog. */
-const engine = await getG2pMemoized(await nodeEngine());
-const catalog = await getCatalogMemoized(await nodeEngine());
-const { sampleRate } = catalog;
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call
@@ -47,8 +42,7 @@ const TEXTS: string[] = [
 
 /** The place of `file` in the asset cache. */
 const kept = (file: PinnedFile): string =>
-  cachedAsset(ASSETS, engine.site.hostedFiles([file])[0] ?? fault(`no place for ${file.name}`));
-const weights = kept(catalogLanguage(catalog, "en").aulaVoice);
+  cachedAsset(ASSETS, runEngine().site.hostedFiles([file])[0] ?? fault(`no place for ${file.name}`));
 
 /** One short text in Brazilian Portuguese (#1429) and one in Spanish (#1418,
  * with `¿`), for the language cases below. The full pass of word times is the English one: the
@@ -57,15 +51,19 @@ const weights = kept(catalogLanguage(catalog, "en").aulaVoice);
  * `spanish.test.ts` of aula-voice, with no model run. */
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
+  await using run = await videoRun(await nodeEngine());
+  const catalog = await getCatalogMemoized(await nodeEngine());
+  const { sampleRate } = catalog;
+  const weights = kept(catalogLanguage(catalog, "en").aulaVoice);
   await using lazies = Lazy.scope();
   await using runStorage = memoryStorage();
   const cli = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
   // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
-  const model = aulaVoiceModel(engine, new Uint8Array(readFileSync(weights)));
+  const model = aulaVoiceModel(new Uint8Array(readFileSync(weights)));
   const clocks = [];
   for (const text of TEXTS) {
-    const words = wordsOf(engine, text);
+    const words = runEngine().engine.words(text);
     // Each text is paced as one sentence: the pace is the same in the CLI and in the browser.
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await cli.time(words, cue);
@@ -106,8 +104,8 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   ]) {
     const localCli = voiceNarrator(voiceBag(runStorage), "aula/aula", language);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
-    const localModel = aulaVoiceModel(engine, new Uint8Array(readFileSync(kept(weightFile))));
-    const words = wordsOf(engine, text);
+    const localModel = aulaVoiceModel(new Uint8Array(readFileSync(kept(weightFile))));
+    const words = runEngine().engine.words(text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await localCli.time(words, cue);
     const spoken = speakCue(localModel, sampleRate, language, words, cue);

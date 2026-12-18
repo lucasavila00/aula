@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { videoRun } from "@beff/aula";
 
 import { memoryStorage } from "aula-engine";
 import { voiceNarrator, type PhononRuntime } from "aula-voice";
@@ -39,6 +40,7 @@ test("a thread pool that does not start: the error of the cue names the voice an
       ),
     runStorage,
   );
+  await using run = await videoRun(bag);
   const words = ["It", "runs."];
   await expect(
     voiceNarrator(bag, "phonon/zoey", "en").speak(words, { plain: words, sentences: [0], sentencePause: 1 }),
@@ -54,6 +56,7 @@ test("a worker that gets no compiled module from the page: the error of the cue 
     () => oneThreadRuntime(() => Promise.resolve(sharedModule(new ArrayBuffer(8), PHONON_WASM.one))),
     runStorage,
   );
+  await using run = await videoRun(bag);
   const words = ["It", "runs."];
   await expect(
     voiceNarrator(bag, "phonon/zoey", "en").speak(words, { plain: words, sentences: [0], sentencePause: 1 }),

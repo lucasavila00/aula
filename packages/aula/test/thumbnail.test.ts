@@ -2,15 +2,12 @@
 // mobject)`, drawn as one frame on the background of the theme of the video.
 import { expect, test } from "vitest";
 
-import { AulaError, diagnosticOf, getG2pMemoized, runUserCode, stackFrames } from "aula-engine";
+import { AulaError, diagnosticOf, runUserCode, stackFrames } from "aula-engine";
 import { AulaThumbnail, AulaVideo, m, renderThumbnail, say, videoRun } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
-
-const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists: () => true };
+const host = { frames: (made: Error) => stackFrames(made), name: (file: string) => file, exists: () => true };
 
 const video = await resolvedVideo(
   AulaVideo({
@@ -41,7 +38,7 @@ test("a video with no thumbnail function is thumbnail-missing at the AulaVideo c
   );
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(engine, thrown, "", host);
+  const diagnostic = diagnosticOf(thrown, "", host);
   expect(diagnostic.code).toBe("thumbnail-missing");
   expect(diagnostic.hint).toContain('thumbnail: () => import("./thumbnail.ts")');
   expect(diagnostic.hint).toContain("export default AulaThumbnail((theme) =>");

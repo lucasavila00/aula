@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { fileAsset, getG2pMemoized, type Host, stackFrames } from "aula-engine";
+import { fileAsset, type Host, stackFrames } from "aula-engine";
 import {
   checkChapter,
   AulaChapter,
@@ -22,11 +22,11 @@ import {
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
-
 /** The line of the call to `here`, in this file. */
-const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
+const here = (): number => {
+  const line = new Error("here").stack?.split("\n")[2]?.match(/:(\d+):\d+\)?$/)?.[1];
+  return Number(line ?? 0);
+};
 
 const FIXTURE = new URL("../../../fixtures/image-scene/pictures/", import.meta.url);
 const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURE)));
@@ -61,7 +61,7 @@ const files = new Map<string, Uint8Array>([
 ]);
 
 const host: Host = {
-  frames: (made: Error) => stackFrames(engine, made),
+  frames: (made: Error) => stackFrames(made),
   // A frame's file is an absolute path; a file of `files` keeps its name.
   name: (file) => (file.startsWith("/") ? path.basename(file) : file),
   exists: () => true,
