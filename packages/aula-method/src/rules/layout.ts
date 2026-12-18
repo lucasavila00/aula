@@ -7,12 +7,6 @@ import type { NoOptions, RegionFact, Report, Rule, Stage, TextFact } from "@beff
 
 import { bottom, bx, type Bx, covers, grown, inside, overlap, quote, within } from "./box.ts";
 
-/** The options shared by the layout rules that read what is on screen. */
-interface SeenOptions {
-  /** The opacity above which a text or a shape is on screen for the rule. */
-  seenOpacity: number;
-}
-
 /** The texts that the viewer sees: drawn above `seenOpacity`. */
 const shownTexts = (stage: Stage, seenOpacity: number): TextFact[] =>
   stage.texts.filter((t) => t.opacity > seenOpacity);
@@ -51,7 +45,7 @@ const HINTS: Readonly<Record<string, string>> = {
 
 /** `layout-brief`: a text that leaves in the move that shows it is never on screen at the end
  * of a move, so the viewer cannot read it. */
-export const layoutBrief: Rule<SeenOptions> = {
+export const layoutBrief: Rule<{ seenOpacity: number }> = {
   options: { seenOpacity: 0.2 },
   create({ seenOpacity }) {
     const report = once();
@@ -92,7 +86,7 @@ export const layoutTiny: Rule<{ minFontSize: number; seenOpacity: number }> = {
 };
 
 /** `layout-glyph` (an error): a character that no font of the video has is drawn as a box. */
-export const layoutGlyph: Rule<SeenOptions> = {
+export const layoutGlyph: Rule<{ seenOpacity: number }> = {
   severity: "error",
   options: { seenOpacity: 0.2 },
   create({ seenOpacity }) {
@@ -153,7 +147,7 @@ function placements(stage: Stage, seenOpacity: number): Placement[] {
 }
 
 /** A rule that reports the placements of `where`. */
-function placementRule(where: Placement["where"]): Rule<SeenOptions> {
+function placementRule(where: Placement["where"]): Rule<{ seenOpacity: number }> {
   return {
     options: { seenOpacity: 0.2 },
     create({ seenOpacity }) {
@@ -170,15 +164,15 @@ function placementRule(where: Placement["where"]): Rule<SeenOptions> {
 
 /** `layout-frame`: content out of the safe area (the frame less the margin of the camera modes,
  * and clear of the docked heading by the margin), or chrome out of the frame. */
-export const layoutFrame: Rule<SeenOptions> = placementRule("frame");
+export const layoutFrame: Rule<{ seenOpacity: number }> = placementRule("frame");
 
 /** `notice-overlap`: content in the reserved notice band of the video, or nearer to it than the margin of
  * the camera modes. */
-export const noticeOverlap: Rule<SeenOptions> = placementRule("notice");
+export const noticeOverlap: Rule<{ seenOpacity: number }> = placementRule("notice");
 
 /** `caption-overlap`: a text in the bottom quarter of the frame, under the captions and the
  * controls of a player. */
-export const captionOverlap: Rule<SeenOptions> = placementRule("caption");
+export const captionOverlap: Rule<{ seenOpacity: number }> = placementRule("caption");
 
 /** `picture-too-large`: a picture that shows more than `maxSide` pixels for a side in the 720p
  * export (with the most zoom of the camera mode): aula draws it at the limit. */
@@ -249,7 +243,7 @@ export const layoutOverlap: Rule<{ gap: number; seenOpacity: number }> = {
 };
 
 /** `layout-shape`: a text that crosses the edge of a shape (a text inside a box is fine). */
-export const layoutShape: Rule<SeenOptions> = {
+export const layoutShape: Rule<{ seenOpacity: number }> = {
   options: { seenOpacity: 0.2 },
   create({ seenOpacity }) {
     const report = once();
