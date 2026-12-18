@@ -5,7 +5,7 @@ import { engine } from "./run-engine.ts";
 import {
   type Animation,
   type DecimalNumberOptions,
-  type StyleOptions,
+  type ShapeStyleOptions,
   type TexOptions,
   type TextOptions,
   BLACK,
@@ -121,7 +121,7 @@ export interface TableOptions {
   elementToMobject?: ElementToMobject | null | undefined;
   elementToMobjectConfig?: ElementConfig | null | undefined;
   arrangeInGridConfig?: GridConfig | null | undefined;
-  lineConfig?: StyleOptions | null | undefined;
+  lineConfig?: ShapeStyleOptions | null | undefined;
 }
 
 /** What Table keeps besides its node. */
@@ -217,7 +217,7 @@ export class TableMobject extends Mobject {
   }
   /** The rectangle of the cell at `pos` (`[row, column]`, from 1), with half the buffs around the
    * entries, as a Polygon with the style options. */
-  getCell(pos: readonly [number, number] = [1, 1], opts: StyleOptions = {}): Mobject {
+  getCell(pos: readonly [number, number] = [1, 1], opts: ShapeStyleOptions = {}): Mobject {
     const row = this.getRows().submobjects[pos[0] - 1];
     const col = this.getColumns().submobjects[pos[1] - 1];
     if (row == null || col == null) return wrong("getCell", `the table has no cell at [${pos.join(", ")}]`);

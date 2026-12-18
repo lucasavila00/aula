@@ -4,7 +4,7 @@ import { engine } from "./run-engine.ts";
 import {
   type Animation,
   type MathTexMobject,
-  type StyleOptions,
+  type ShapeStyleOptions,
   DOWN,
   MED_SMALL_BUFF,
   MathTex,
@@ -88,7 +88,7 @@ export class BraceMobject extends Mobject {
 export type Brace = BraceMobject;
 
 /** The options of Brace (Manim's keyword arguments). */
-export interface BraceOptions extends StyleOptions {
+export interface BraceOptions extends ShapeStyleOptions {
   buff?: number | null | undefined;
   /** Larger values make the straight parts longer and the curves shorter. */
   sharpness?: number | null | undefined;
