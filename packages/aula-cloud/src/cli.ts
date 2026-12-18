@@ -2,6 +2,7 @@
 // The `aula-cloud` command: `aula-cloud init <folder>` writes the project of aula-cloud
 // (src/init.ts) with a player of each released version (players.json, which each release
 // updates) and of the version of this package.
+import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
 
@@ -18,9 +19,14 @@ const read = async (file: string): Promise<unknown> =>
 const released = await read("../players.json");
 const version = Reflect.get(Object(await read("../package.json")), "version");
 if (!Array.isArray(released) || typeof version !== "string") throw new Error("aula-cloud has no list of players");
-const versions = await init({ mkdir, writeFile }, folder, [...released.map(String), version]);
+const versions = await init(
+  { mkdir, writeFile },
+  folder,
+  [...released.map(String), version],
+  randomBytes(32).toString("hex"),
+);
 console.log(`${folder}: an aula-cloud project with the players ${versions.join(", ")}.
 Test it locally, then deploy it:
 
 cd ${folder}
-${nextSteps(versions)}`);
+${nextSteps()}`);
