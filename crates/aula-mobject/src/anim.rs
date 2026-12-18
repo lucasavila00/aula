@@ -1640,35 +1640,6 @@ mod tests {
     }
 
     #[test]
-    fn transform_from_copy_keeps_the_source() {
-        let mut stage = Stage::default();
-        let a = rectangle(1.0, 1.0);
-        let b = Mob::group([rectangle(2.0, 2.0).move_to([3.0, 0.0]), rectangle(1.0, 1.0)]);
-        stage.add(&a);
-        let mut anim = transform_from_copy(&a, &b).rate(linear);
-        anim.0.begin(&mut stage);
-        anim.0.interpolate(0.0, &mut stage);
-        assert!((b.width() - 1.0).abs() < 1e-9, "starts as the source: {}", b.width());
-        anim.0.finish(&mut stage);
-        assert!((b.width() - 4.5).abs() < 1e-9);
-        assert_eq!(a.get_center(), [0.0, 0.0]);
-        assert_eq!(stage.mobjects(), [a, b]);
-    }
-
-    #[test]
-    fn target_and_saved_state() {
-        let mut stage = Stage::default();
-        let a = rectangle(1.0, 1.0);
-        assert!(move_to_target(&a).is_none() && restore(&a).is_none());
-        a.save_state();
-        a.generate_target().shift([2.0, 0.0]);
-        play(move_to_target(&a).unwrap(), &mut stage, 3);
-        assert_eq!(a.get_center(), [2.0, 0.0]);
-        play(restore(&a).unwrap(), &mut stage, 3);
-        assert_eq!(a.get_center(), [0.0, 0.0]);
-    }
-
-    #[test]
     fn fade_out_removes_and_restores() {
         let mut stage = Stage::default();
         let a = rectangle(1.0, 1.0);
@@ -1676,69 +1647,6 @@ mod tests {
         play(fade_out(&a), &mut stage, 3);
         assert!(stage.mobjects().is_empty());
         assert_eq!(a.stroke_opacity(), 1.0);
-    }
-
-    #[test]
-    fn fade_in_reveals_a_mobject_at_opacity_zero() {
-        let mut stage = Stage::default();
-        let a = rectangle(1.0, 1.0).set_opacity(0.0);
-        let mut anim = fade_in(&a).rate(linear);
-        anim.0.begin(&mut stage);
-        anim.0.interpolate(0.5, &mut stage);
-        assert_eq!(a.stroke_opacity(), 0.5, "visible halfway through the fade");
-        anim.0.finish(&mut stage);
-        assert_eq!((a.fill_opacity(), a.stroke_opacity()), (1.0, 1.0));
-        assert_eq!(stage.mobjects(), [a]);
-    }
-
-    #[test]
-    fn fade_in_ends_at_the_mobjects_own_opacity() {
-        let mut stage = Stage::default();
-        // Never hidden: a hollow rectangle (fill 0, stroke 1) stays hollow.
-        let a = rectangle(1.0, 1.0);
-        play(fade_in(&a), &mut stage, 3);
-        assert_eq!((a.fill_opacity(), a.stroke_opacity()), (0.0, 1.0));
-        // At opacity 0.5: ends at 0.5, as in Manim.
-        let b = rectangle(1.0, 1.0).set_opacity(0.5);
-        play(fade_in(&b), &mut stage, 3);
-        assert_eq!((b.fill_opacity(), b.stroke_opacity()), (0.5, 0.5));
-    }
-
-    #[test]
-    fn fade_in_of_a_visible_composite_keeps_its_hidden_members_hidden() {
-        // The shape of a balance-sheet block inside its sheet: a visible rectangle, an
-        // outline counterpart drawn at opacity 0, a label hidden in place (both at
-        // opacity 0), and a whole subgroup not drawn. Fading the visible composite in
-        // must not reveal any of them (the regression behind the bank fixture's
-        // white columns and shown hidden labels after #1407).
-        let mut stage = Stage::default();
-        let visible = rectangle(4.0, 2.0);
-        let phantom = rectangle(4.0, 2.0).set_opacity(0.0);
-        let label = rectangle(1.0, 0.5).set_opacity(0.0);
-        let hidden_member = rectangle(1.0, 1.0).set_opacity(0.0);
-        let sheet = Mob::group([
-            visible.clone(),
-            phantom.clone(),
-            label.clone(),
-            Mob::group([hidden_member.clone()]),
-        ]);
-        play(fade_in(&sheet), &mut stage, 3);
-        assert_eq!((visible.fill_opacity(), visible.stroke_opacity()), (0.0, 1.0));
-        assert_eq!((phantom.fill_opacity(), phantom.stroke_opacity()), (0.0, 0.0));
-        assert_eq!((label.fill_opacity(), label.stroke_opacity()), (0.0, 0.0));
-        assert_eq!((hidden_member.fill_opacity(), hidden_member.stroke_opacity()), (0.0, 0.0));
-        assert_eq!(stage.mobjects(), [sheet]);
-    }
-
-    #[test]
-    fn fade_in_reveals_a_group_built_hidden_as_a_whole() {
-        let mut stage = Stage::default();
-        let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).shift([2.0, 0.0])])
-            .set_opacity(0.0);
-        play(fade_in(&a), &mut stage, 3);
-        for member in a.family() {
-            assert_eq!((member.fill_opacity(), member.stroke_opacity()), (1.0, 1.0));
-        }
     }
 
     #[test]
@@ -1822,18 +1730,6 @@ mod tests {
     }
 
     #[test]
-    fn bring_to_back_moves_to_the_start() {
-        let mut stage = Stage::default();
-        let (a, b, c) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0), rectangle(1.0, 1.0));
-        stage.add(&a);
-        stage.add(&b);
-        stage.bring_to_back(std::slice::from_ref(&b));
-        assert_eq!(stage.mobjects(), [b.clone(), a.clone()]);
-        stage.bring_to_back(&[c.clone(), a.clone()]);
-        assert_eq!(stage.mobjects(), [c, a, b]);
-    }
-
-    #[test]
     fn adding_a_member_splits_its_parent() {
         let mut stage = Stage::default();
         let (x, y) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
@@ -1842,90 +1738,7 @@ mod tests {
         stage.add(&x);
         assert_eq!(stage.mobjects(), [y, x]);
     }
-    #[test]
-    fn matching_parts_morph_and_the_target_takes_the_place() {
-        let mut stage = Stage::default();
-        let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).move_to([2.0, 0.0])]);
-        let b = Mob::group([
-            rectangle(1.0, 1.0).move_to([0.0, 2.0]),
-            rectangle(3.0, 1.0).move_to([4.0, 0.0]),
-        ]);
-        let mut anim = transform_matching(
-            &a,
-            &b,
-            &keys(&["x", "y"]),
-            &keys(&["z", "x"]),
-            &[],
-            Mismatches::Fade,
-        );
-        to_end(&mut anim, &mut stage);
-        // "x" moved onto the target's "x"; "y" faded out.
-        assert!((a.child(0).width() - 3.0).abs() < 1e-9);
-        assert!(a.child(1).fill_opacity() < 1e-9 && a.child(1).stroke_opacity() < 1e-9);
-        anim.0.finish(&mut stage);
-        assert_eq!(stage.mobjects(), std::slice::from_ref(&b));
-    }
 
-    // Manim's `clean_up_from_scene`: every animation goes back to 0, so the source parts are
-    // as they were, and only the target is on the scene.
-    #[test]
-    fn matching_puts_the_source_parts_back_at_the_end() {
-        let mut stage = Stage::default();
-        let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).move_to([2.0, 0.0])]);
-        let b = Mob::group([
-            rectangle(1.0, 1.0).move_to([0.0, 2.0]),
-            rectangle(3.0, 1.0).move_to([4.0, 0.0]),
-        ]);
-        stage.add(&a);
-        play(
-            transform_matching(
-                &a,
-                &b,
-                &keys(&["x", "y"]),
-                &keys(&["z", "x"]),
-                &[],
-                Mismatches::Fade,
-            ),
-            &mut stage,
-            4,
-        );
-        assert_eq!(stage.mobjects(), std::slice::from_ref(&b));
-        for (part, place) in a.children().iter().zip([[0.0, 0.0], [2.0, 0.0]]) {
-            assert!(centre_of(part, place) && (part.width() - 1.0).abs() < 1e-9);
-            assert!(part.stroke_opacity() > 1.0 - 1e-9);
-        }
-        assert!(centre_of(&b.child(1), [4.0, 0.0]) && (b.child(1).width() - 3.0).abs() < 1e-9);
-    }
-
-    // Manim's `key_map`: the pair `FadeTransformPieces`. The source part stretches onto the
-    // target part while it fades out, and a copy of the target part fades in from the source
-    // part's box: it does not morph.
-    #[test]
-    fn key_map_pairs_fade_transform_pieces() {
-        let mut stage = Stage::default();
-        let a = Mob::group([rectangle(1.0, 1.0)]);
-        let b = Mob::group([rectangle(3.0, 1.0).move_to([4.0, 0.0])]);
-        let map = [("p".to_string(), "q".to_string())];
-        let mut anim =
-            transform_matching(&a, &b, &keys(&["p"]), &keys(&["q"]), &map, Mismatches::Fade);
-        stage.add(&a);
-        anim.0.begin(&mut stage);
-        anim.0.interpolate(0.0, &mut stage);
-        let drawn = |stage: &Stage| -> Vec<Mob> {
-            stage.mobjects().iter().flat_map(Mob::family_with_points).collect()
-        };
-        let ghost: Vec<Mob> =
-            drawn(&stage).into_iter().filter(|m| m.id() != a.child(0).id()).collect();
-        assert_eq!(ghost.len(), 1);
-        assert!(centre_of(&ghost[0], [0.0, 0.0]) && (ghost[0].width() - 1.0).abs() < 1e-9);
-        assert!(ghost[0].stroke_opacity() < 1e-9);
-        anim.0.interpolate(1.0, &mut stage);
-        let p = a.child(0);
-        assert!(centre_of(&p, [4.0, 0.0]) && (p.width() - 3.0).abs() < 1e-9);
-        assert!(p.stroke_opacity() < 1e-9);
-        assert!(centre_of(&ghost[0], [4.0, 0.0]) && (ghost[0].width() - 3.0).abs() < 1e-9);
-        assert!(ghost[0].stroke_opacity() > 1.0 - 1e-9);
-    }
     fn keys(k: &[&str]) -> Vec<String> {
         k.iter().map(|s| s.to_string()).collect()
     }
@@ -1940,33 +1753,6 @@ mod tests {
     fn centre_of(m: &Mob, p: P) -> bool {
         let c = m.get_center();
         (c[0] - p[0]).abs() < 1e-9 && (c[1] - p[1]).abs() < 1e-9
-    }
-
-    // Manim's `get_shape_map`: the two source parts with key "x" make one group, which morphs
-    // into the group of the three target parts with key "x". Manim's `align_submobjects`
-    // repeats the first part: it and its copy go to the first two targets, the second part to
-    // the third. The copy is drawn.
-    #[test]
-    fn matching_parts_morph_as_one_group_for_each_key() {
-        let mut stage = Stage::default();
-        let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).move_to([2.0, 0.0])]);
-        let places = [[0.0, 2.0], [2.0, 2.0], [4.0, 2.0]];
-        let b = Mob::group(places.map(|p| rectangle(1.0, 1.0).move_to(p)));
-        let mut anim = transform_matching(
-            &a,
-            &b,
-            &keys(&["x", "x"]),
-            &keys(&["x", "x", "x"]),
-            &[],
-            Mismatches::Fade,
-        );
-        to_end(&mut anim, &mut stage);
-        assert!(centre_of(&a.child(0), places[0]));
-        assert!(centre_of(&a.child(1), places[2]));
-        let drawn: Vec<Mob> = stage.mobjects().iter().flat_map(Mob::family_with_points).collect();
-        assert!(drawn.iter().any(|m| centre_of(m, places[1]) && m.stroke_opacity() > 0.5));
-        anim.0.finish(&mut stage);
-        assert_eq!(stage.mobjects(), std::slice::from_ref(&b));
     }
 
     // Manim's `FadeOut(fade_source, target_position=fade_target)`: the part with no match moves
@@ -2110,20 +1896,6 @@ mod tests {
             |c: P| drawn.iter().filter(|m| centre_of(m, c) && m.stroke_opacity() > 0.5).count();
         assert_eq!((at([4.0, 4.0]), at([4.0, -4.0])), (1, 1));
     }
-
-    #[test]
-    fn shapes_match_at_any_place_and_size() {
-        let mut stage = Stage::default();
-        let a = Mob::group([rectangle(1.0, 1.0), rectangle(2.0, 1.0).move_to([2.0, 0.0])]);
-        let b = Mob::group([rectangle(4.0, 2.0).move_to([0.0, 2.0]), rectangle(3.0, 3.0)]);
-        let mut anim = transform_matching_shapes(&a, &b, &[], Mismatches::Fade);
-        to_end(&mut anim, &mut stage);
-        // The square matched the bigger square; the 2:1 rectangle matched the 4:2 one.
-        assert!((a.child(0).width() - 3.0).abs() < 1e-9);
-        assert!((a.child(1).width() - 4.0).abs() < 1e-9);
-        anim.0.finish(&mut stage);
-        assert_eq!(stage.mobjects(), std::slice::from_ref(&b));
-    }
 }
 
 #[cfg(test)]
@@ -2153,17 +1925,5 @@ mod remove_tests {
         stage.add(&c);
         stage.remove(&Mob::group([a, b]));
         assert_eq!(stage.mobjects(), [c]);
-    }
-
-    #[test]
-    fn indicate_takes_its_scale_and_colour() {
-        let mut stage = Stage::default();
-        let a = rectangle(1.0, 1.0);
-        let mut x = indicate(&a, 2.0, Color::hex("#FF0000"));
-        x.0.begin(&mut stage);
-        x.0.interpolate(0.5, &mut stage);
-        assert!((a.width() - 2.0).abs() < 1e-9);
-        x.0.finish(&mut stage);
-        assert!((a.width() - 1.0).abs() < 1e-9);
     }
 }

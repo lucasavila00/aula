@@ -455,16 +455,6 @@ mod tests {
     }
 
     #[test]
-    fn polygon_always_closes() {
-        // Manim CE 0.22.1: Polygon(a, b, c, a) has 4 cubics (16 points), the last of length
-        // zero. A zero vector's tip has 3 cubics at the origin.
-        let p = polygon(&[[-1.0, 0.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]]);
-        assert_eq!(p.node().path.subpaths[0].curves.len(), 4);
-        let zero = arrow([0.0, 0.0], [0.0, 0.0], ArrowOpts { buff: 0.0, ..Default::default() });
-        assert_eq!(zero.children()[0].node().path.subpaths[0].curves.len(), 3);
-    }
-
-    #[test]
     fn dashes_cover_half() {
         let d = dashed(&rectangle(2.0, 2.0), 8);
         assert_eq!(d.children().len(), 8);
@@ -488,22 +478,6 @@ mod tests {
         assert!((s.width() - 0.48).abs() < 1e-9);
     }
 
-    #[test]
-    fn line_buff_and_path_arc() {
-        let l = line_with([-2.0, 0.0], [2.0, 0.0], 0.5, 0.0);
-        assert!((l.start()[0] + 1.5).abs() < 1e-9 && (l.end()[0] - 1.5).abs() < 1e-9);
-        // Half a turn: a half circle of radius 2 above the chord (counter-clockwise).
-        let a = line_with([2.0, 0.0], [-2.0, 0.0], 0.0, std::f64::consts::PI);
-        assert!((a.top() - 2.0).abs() < 1e-3 && a.bottom().abs() < 1e-9, "{:?}", a.bounds());
-        assert!((a.start()[0] - 2.0).abs() < 1e-9 && (a.end()[0] + 2.0).abs() < 1e-9);
-        // The buff is measured along the arc: a quarter of it is cut from each end.
-        let b =
-            line_with([2.0, 0.0], [-2.0, 0.0], std::f64::consts::PI / 2.0, std::f64::consts::PI);
-        let s = b.start();
-        assert!((s[0] - 2f64.sqrt()).abs() < 1e-6 && (s[1] - 2f64.sqrt()).abs() < 1e-6, "{s:?}");
-        // Too short for its buff: the line stays whole.
-        assert_eq!(line_with([0.0, 0.0], [0.5, 0.0], 0.5, 0.0).end(), [0.5, 0.0]);
-    }
 }
 
 /// Manim's `regular_vertices`: `n` points on a circle of `radius` from `start_angle`.

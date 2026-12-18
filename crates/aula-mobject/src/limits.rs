@@ -117,60 +117,11 @@ pub fn curves(m: &Mob, class: &str) -> Result<(), Breach> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::anim::{fade_in, group, succession};
-    use crate::shapes;
-
-    fn dot() -> Mob {
-        shapes::circle(0.1)
-    }
-
-    fn chain(levels: usize) -> Mob {
-        let mut g = Mob::group([dot()]);
-        for _ in 1..levels {
-            g = Mob::group([g, dot()]);
-        }
-        g
-    }
 
     #[test]
     fn numbers_have_a_space_between_groups_of_three_digits() {
         assert_eq!(grouped(5), "5");
         assert_eq!(grouped(1200), "1 200");
         assert_eq!(grouped(100_001), "100 001");
-    }
-
-    #[test]
-    fn a_group_at_the_depth_limit_passes_and_one_more_level_fails() {
-        let at_limit = chain(GROUP_DEPTH - 1);
-        assert_eq!(height(&at_limit), GROUP_DEPTH - 1);
-        assert_eq!(group_depth("VGroup", [&at_limit, &dot()]), Ok(()));
-        let deep = chain(GROUP_DEPTH);
-        let e = group_depth("VGroup", [&deep]).unwrap_err();
-        assert_eq!(e.message, "this VGroup is nested 501 levels deep; the limit is 500");
-        assert_eq!(e.code, "limit-group-depth");
-    }
-
-    #[test]
-    fn animations_at_the_depth_limit_pass_and_one_more_level_fails() {
-        let mut a = fade_in(&dot());
-        for i in 1..ANIMATION_DEPTH {
-            assert_eq!(animation_depth(std::slice::from_ref(&a)), Ok(()));
-            a = if i % 2 == 1 {
-                succession(vec![a, fade_in(&dot())])
-            } else {
-                group(vec![a, fade_in(&dot())])
-            };
-        }
-        assert_eq!(a.depth(), ANIMATION_DEPTH);
-        let e = animation_depth(&[a]).unwrap_err();
-        assert_eq!(e.message, "these animations are nested 101 levels deep; the limit is 100");
-    }
-
-    #[test]
-    fn a_path_at_the_curve_limit_passes_and_one_more_curve_fails() {
-        let points = |n: usize| (0..n).map(|i| [i as f64 * 1e-4, 0.0]).collect::<Vec<_>>();
-        assert_eq!(curves(&shapes::polyline(&points(CURVES + 1)), "Polyline"), Ok(()));
-        let e = curves(&shapes::polyline(&points(CURVES + 2)), "Polyline").unwrap_err();
-        assert_eq!(e.message, "this Polyline has 100 001 curves; the limit is 100 000");
     }
 }

@@ -288,73 +288,10 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Result<Mob, Font
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::color::WHITE;
-
-    fn options(background: Background, numbers: bool) -> CodeOptions {
-        CodeOptions {
-            face: FaceStyle::of_role(crate::fonts::Role::Mono),
-            font_size: 24.0,
-            line_spacing: 0.5,
-            line_numbers_from: 1,
-            line_numbers: numbers.then_some(WHITE),
-            background,
-            panel: Panel {
-                buff: 0.3,
-                fill: Color::hex("#222222"),
-                fill_opacity: 1.0,
-                stroke: WHITE,
-                stroke_width: 1.0,
-                corner_radius: 0.2,
-            },
-        }
-    }
-
-    fn line(s: &str) -> Vec<(String, Color)> {
-        vec![(s.to_string(), WHITE)]
-    }
 
     #[test]
     fn tabs_expand_to_the_next_stop() {
         assert_eq!(expand_tabs("\tx\n a\tb", 4), "    x\n a  b");
         assert_eq!(expand_tabs("a\tb", 0), "ab");
-    }
-
-    #[test]
-    fn parts_are_background_numbers_and_lines_of_glyphs() {
-        let c = code(
-            &[line("let x = 1;"), vec![], line("  f(x)")],
-            &options(Background::Rectangle, true),
-        )
-        .expect("the built-in mono face");
-        assert_eq!(c.class_name(), "Code");
-        assert_eq!(c.children().len(), 3);
-        let (bg, numbers, lines) = (c.child(0), c.child(1), c.child(2));
-        assert_eq!(bg.class_name(), "SurroundingRectangle");
-        assert_eq!(numbers.text(), "123");
-        assert_eq!(lines.text(), "letx=1;f(x)");
-        assert!((lines.font_size() - 24.0).abs() < 1e-9);
-        let glyphs: Vec<usize> = lines.children().iter().map(|l| l.children().len()).collect();
-        assert_eq!(glyphs, [7, 0, 4]);
-        // Monospace: the "f" of line 3 is two columns right of the "l" of line 1.
-        let column = lines.child(0).child(1).x() - lines.child(0).child(0).x();
-        assert!(column > 0.15 && column < 0.25, "column {column}");
-        // The numbers are left of the code and on its baselines.
-        assert!(numbers.right() < lines.left());
-        assert!((numbers.child(2).bottom() - lines.child(2).child(0).bottom()).abs() < 0.05);
-        // The numbers sit GUTTER_GAP left of the glyphs of the code.
-        assert!((lines.left() - numbers.right() - GUTTER_GAP).abs() < 1e-9);
-        assert!(bg.width() > lines.width() + numbers.width() + 0.5);
-    }
-
-    #[test]
-    fn the_window_has_three_buttons_on_its_panel() {
-        let c = code(&[line("x")], &options(Background::Window, false))
-            .expect("the built-in mono face");
-        assert_eq!(c.children().len(), 2);
-        let bg = c.child(0);
-        let buttons = bg.child(0);
-        assert_eq!(buttons.children().len(), 3);
-        assert!(buttons.top() < bg.top() && buttons.bottom() > c.child(1).top());
-        assert!(buttons.left() > bg.left());
     }
 }

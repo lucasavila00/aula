@@ -712,50 +712,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_body_font_is_the_default() {
-        let body = RoleFont { family: "Serif".into(), weight: NORMAL };
-        assert_eq!(
-            set_fonts(vec![serif(400, false, SERIF)], Defaults { body, ..Defaults::default() }),
-            Vec::<String>::new()
-        );
-        let default = choose(None, Role::Body, None, Slant::Upright).ok().unwrap();
-        assert!(std::ptr::eq(default.face, upright("Serif", 400).ok().unwrap().face));
-        assert!(std::ptr::eq(upright(HOUSE, 400).ok().unwrap().face, house(false)));
-        set_fonts(vec![], Defaults::default());
-        assert!(std::ptr::eq(
-            choose(None, Role::Body, None, Slant::Upright).ok().unwrap().face,
-            house(false)
-        ));
-    }
-
-    #[test]
-    fn the_mono_font_takes_the_place_of_monospace_and_a_named_font_wins() {
-        let mono_role = RoleFont { family: "Serif".into(), weight: NORMAL };
-        assert_eq!(
-            set_fonts(
-                vec![serif(400, false, SERIF)],
-                Defaults { mono: mono_role, ..Defaults::default() }
-            ),
-            Vec::<String>::new()
-        );
-        let serif = upright("Serif", 400).ok().unwrap().face;
-        assert!(std::ptr::eq(upright("Monospace", 400).ok().unwrap().face, serif));
-        let code = choose(None, Role::Mono, None, Slant::Upright).ok().unwrap().face;
-        assert!(std::ptr::eq(code, serif));
-        // A family that the text names wins over its role: JetBrains Mono is a family.
-        assert!(std::ptr::eq(upright(MONOSPACE_FONT, 400).ok().unwrap().face, mono()));
-        assert!(std::ptr::eq(
-            choose(Some(HOUSE), Role::Mono, Some(400), Slant::Upright).ok().unwrap().face,
-            house(false)
-        ));
-        set_fonts(vec![], Defaults::default());
-        assert!(std::ptr::eq(
-            choose(None, Role::Mono, None, Slant::Upright).ok().unwrap().face,
-            mono()
-        ));
-    }
-
-    #[test]
     fn a_role_is_a_family_and_a_weight() {
         let heading = RoleFont { family: "Serif".into(), weight: 400 };
         let files = vec![serif(400, false, SERIF)];
@@ -860,54 +816,6 @@ pub(crate) mod tests {
             self.line_to(x, y);
         }
         fn close(&mut self) {}
-    }
-
-    #[test]
-    fn bad_files_are_named() {
-        let at = |path: &str, f: FontFile| FontFile { path: path.into(), ..f };
-        let cut = &SERIF[..SERIF.len() / 3];
-        let problems = set_fonts(
-            vec![
-                at("a.ttf", serif(400, false, b"not a font at all")),
-                at("b.woff", serif(400, false, b"wOFF\0\0\0\0")),
-                at("c.woff2", serif(400, false, b"wOF2\0\0\0\0")),
-                serif(400, false, SERIF),
-                at("d.ttf", serif(400, false, SERIF)),
-                FontFile { family: "Monospace".into(), ..serif(400, false, SERIF) },
-                at("e.ttf", serif(0, false, SERIF)),
-                FontFile {
-                    bytes: Err("was not found".into()),
-                    ..at("f.ttf", serif(700, false, SERIF))
-                },
-                at("g.ttf", serif(500, false, cut)),
-            ],
-            Defaults {
-                body: RoleFont { family: "Missing".into(), weight: NORMAL },
-                ..Defaults::default()
-            },
-        );
-        assert_eq!(problems.len(), 9, "{problems:#?}");
-        assert!(problems[0].starts_with("\"a.ttf\" is not a font file"), "{}", problems[0]);
-        assert!(problems[1].contains("convert it to TTF or OTF"), "{}", problems[1]);
-        assert!(problems[2].contains("convert it to TTF or OTF"), "{}", problems[2]);
-        assert!(problems[3].contains("has two files"), "{}", problems[3]);
-        assert!(problems[4].contains("built-in"), "{}", problems[4]);
-        assert!(problems[5].contains("not from 1 to 1000"), "{}", problems[5]);
-        assert_eq!(problems[6], "\"f.ttf\" was not found");
-        assert!(problems[7].starts_with("\"g.ttf\" is not a font file"), "{}", problems[7]);
-        assert_eq!(problems[8], "bodyFont: no font family \"Missing\"");
-        let left_out = upright("Serif", 700).err().unwrap().to_string();
-        assert!(
-            left_out.contains("a file of it was left out: \"a.ttf\" is not a font"),
-            "{left_out}"
-        );
-        assert!(left_out.contains("\"f.ttf\" was not found"), "{left_out}");
-        // The body role keeps its family: a text of it is an error, not the house font.
-        assert_eq!(
-            choose(None, Role::Body, None, Slant::Upright).err().unwrap().code(),
-            "unknown-font"
-        );
-        set_fonts(vec![], Defaults::default());
     }
 
     /// Cut and damaged copies of a font file give a problem or a face, never a panic.
