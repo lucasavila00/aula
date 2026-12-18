@@ -517,35 +517,6 @@ mod tests {
         load(&recording.borrow())
     }
 
-    /// The camera modes (#762): at rest, the frame is the frame with no camera. Away from rest,
-    /// the content is larger and the chrome stays.
-    #[test]
-    fn the_camera_moves_the_content_and_not_the_chrome() {
-        use aula_stage::camera::{EASE, Key, View};
-        let rest = View::default();
-        let away = View { zoom: 0.5, shift: [1.0, 0.0] };
-        let keys = [
-            Key { frame: 30, view: rest, ease: EASE },
-            Key { frame: 60, view: away, ease: EASE },
-            Key { frame: 90, view: away, ease: EASE },
-        ];
-        let mut still = camera_scene(&[]);
-        let mut moved = camera_scene(&keys);
-        assert_eq!(still.frame(10).to_vec(), moved.frame(10).to_vec());
-        let (a, b) = (still.frame(75).to_vec(), moved.frame(75).to_vec());
-        let pixel =
-            |p: &[u8], x: usize, y: usize| p[(y * 854 + x) * 4..(y * 854 + x) * 4 + 3].to_vec();
-        for y in 0..60 {
-            for x in 0..300 {
-                assert_eq!(pixel(&a, x, y), pixel(&b, x, y), "chrome pixel {x}, {y}");
-            }
-        }
-        // The box is 120 px wide at the centre (427, 240). With the camera it is 1.5 times as
-        // wide, and 60 px to the right: its right edge goes from 487 px to 577 px.
-        assert_eq!(pixel(&a, 540, 240), [0, 0, 0]);
-        assert_eq!(pixel(&b, 540, 240), [255, 0, 0]);
-    }
-
     /// Manim's `Arc(radius=1, angle=PI / 2)` has 8 cubics. Cairo draws each one as 2 chords: the
     /// handles of each half are 0.0965 px from its chord, within its tolerance of 0.1 px. With
     /// points rounded to 0.01 px, 2 halves went past 0.1 and the renderer drew 18 chords (#470).

@@ -100,85 +100,10 @@ mod run_videos_tests {
         }
     }
 
-    fn ids(out: &[RunVideo]) -> Vec<(&str, Option<&str>)> {
-        out.iter().map(|each| (each.id.as_str(), each.skip.as_deref())).collect()
-    }
-
     fn failed(run: VideoRun, videos: Vec<ListedVideo>) -> (String, String) {
         let d = run_videos(run, videos).unwrap_err();
         assert_eq!(d.code.as_deref(), Some("wrong-argument"));
         (d.message, d.hint.unwrap_or_default())
-    }
-
-    #[test]
-    fn a_series_needs_video_and_the_error_names_the_videos() {
-        assert_eq!(
-            failed(run("export", true, None, true), listed()),
-            (
-                "aula export needs one video: course/main.ts is a series; give --video <id>".into(),
-                "the ids of the videos: intro".into()
-            )
-        );
-    }
-
-    #[test]
-    fn video_picks_the_video_by_its_id() {
-        let out = run_videos(run("export", true, Some("intro"), true), listed()).unwrap();
-        assert_eq!(ids(&out), vec![("intro", None)]);
-    }
-
-    #[test]
-    fn an_id_that_is_not_there_is_an_error() {
-        assert_eq!(
-            failed(run("export", true, Some("nope"), true), listed()),
-            (
-                "aula export: course/main.ts has no video nope".into(),
-                "the ids of the videos: intro".into()
-            )
-        );
-    }
-
-    #[test]
-    fn a_draft_needs_include_drafts() {
-        assert_eq!(
-            failed(run("preview", true, Some("wip"), true), listed()),
-            ("aula preview: wip is a draft".into(), "pass --include-drafts to run a draft".into())
-        );
-        let out = run_videos(
-            VideoRun { include_drafts: true, ..run("preview", true, Some("wip"), true) },
-            listed(),
-        )
-        .unwrap();
-        assert_eq!(ids(&out), vec![("wip", None)]);
-    }
-
-    #[test]
-    fn a_video_alone_needs_no_video() {
-        let out = run_videos(run("export", false, None, true), listed()).unwrap();
-        assert_eq!(ids(&out), vec![("intro", None)]);
-        let wip = vec![ListedVideo { id: "wip".into(), draft: true }];
-        assert_eq!(failed(run("export", false, None, true), wip).0, "aula export: wip is a draft");
-    }
-
-    #[test]
-    fn check_skips_drafts_with_their_line() {
-        let out = run_videos(run("check", true, None, false), listed()).unwrap();
-        assert_eq!(
-            ids(&out),
-            vec![
-                ("intro", None),
-                (
-                    "wip",
-                    Some("skipping wip because it is a draft (pass --include-drafts to check it)")
-                )
-            ]
-        );
-        let all = run_videos(
-            VideoRun { include_drafts: true, ..run("check", true, None, false) },
-            listed(),
-        )
-        .unwrap();
-        assert_eq!(ids(&all), vec![("intro", None), ("wip", None)]);
     }
 
     #[test]

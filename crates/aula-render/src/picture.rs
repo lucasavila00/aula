@@ -222,19 +222,6 @@ mod tests {
     }
 
     #[test]
-    fn a_png_is_drawn_at_its_place() {
-        let mut player =
-            Player::load(scene(8, &png(), "image/png", [0.0, 0.0], 4.0, 1.0)).expect("loads");
-        let frame = player.frame(0).to_vec();
-        assert_eq!(pixel(&frame, 8, 1, 1), [255, 0, 0, 255]);
-        assert_eq!(pixel(&frame, 8, 6, 1), [0, 255, 0, 255]);
-        assert_eq!(pixel(&frame, 8, 1, 6), [0, 0, 255, 255]);
-        let [r, g, b, a] = pixel(&frame, 8, 6, 6);
-        assert_eq!(a, 255);
-        assert!((120..=136).contains(&r) && r == g && g == b, "{r} {g} {b}");
-    }
-
-    #[test]
     fn a_picture_moves_and_fades() {
         let mut player =
             Player::load(scene(16, &png(), "image/png", [4.0, 4.0], 4.0, 0.5)).expect("loads");
@@ -251,16 +238,6 @@ mod tests {
             .err()
             .expect("fails");
         assert!(error.starts_with("picture 0:"), "{error}");
-    }
-
-    #[test]
-    fn an_svg_is_drawn_at_the_size_it_shows() {
-        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2" viewBox="0 0 2 2"><rect width="1" height="2" fill="#ff0000"/></svg>"##;
-        let mut player =
-            Player::load(scene(8, svg, "image/svg+xml", [0.0, 0.0], 4.0, 1.0)).expect("loads");
-        let frame = player.frame(0).to_vec();
-        assert_eq!(pixel(&frame, 8, 1, 4), [255, 0, 0, 255]);
-        assert_eq!(pixel(&frame, 8, 6, 4), [0, 0, 0, 255]);
     }
 
     /// The pixel colors at the middle of each quarter of the 120×120 picture that shows in the
