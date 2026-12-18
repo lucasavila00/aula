@@ -5,7 +5,7 @@
 // download (`hostedFiles` of aula-voice/node, #1530): from the release into the asset
 // cache, checked by its SHA-256.
 
-import type { EngineClient, HostedFile } from "aula-engine";
+import { type HostedFile, runEngine } from "aula-engine";
 import { aulaVoiceUrl, type ModelFile } from "aula-voice";
 
 /** The release's ONNX export of the float32 weights (aula-voice, the release of
@@ -32,8 +32,8 @@ export const AULA_VOICE_ONNX_ES: ModelFile = {
 
 /** `file` of the release `release`: kept in the asset cache at its place (`hosted-files` of the
  * engine), downloaded from the release, which serves it by its name. */
-export function releaseFile(engine: EngineClient, file: ModelFile, release: string): HostedFile {
-  const [kept] = engine.site.hostedFiles([{ host: "", name: file.name, bytes: file.bytes, sha256: file.sha256 }]);
+export function releaseFile(file: ModelFile, release: string): HostedFile {
+  const [kept] = runEngine().site.hostedFiles([{ host: "", name: file.name, bytes: file.bytes, sha256: file.sha256 }]);
   if (kept == null) throw new Error(`no place for ${file.name}`);
   return { ...kept, url: aulaVoiceUrl(file, release) };
 }

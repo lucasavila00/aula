@@ -13,15 +13,7 @@ import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import type { FsCapability } from "aula-voice/node";
 
-import {
-  type AssetsCapability,
-  type Either,
-  engineCall,
-  type EngineClient,
-  getEngineMemoized,
-  Problems,
-  type RunStorageCapability,
-} from "aula-engine";
+import { type Either, engineCall, Problems, runEngine } from "aula-engine";
 import { read } from "./effects.ts";
 
 /** Resolves a package specifier of a `theme` field (#1444) like an import from `folder` (the
@@ -59,20 +51,19 @@ export interface DeclaredRoot {
   warningsAreErrors: boolean;
 }
 
-/** What the capabilities of a read of `aula.json` have: the files, and the engine of the run. */
-type RootCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
+/** What the capabilities of a read of `aula.json` have: the files. */
+type RootCapabilities = Capabilities<FsCapability>;
 
 /** The `bad-entry` diagnostic of a `theme` specifier (#1444) that no resolver resolves from the
  * folder of its `aula.json`: the specifier as written is named, never a resolved path; `reason`
  * is why the resolver did not resolve it. */
 function unresolvedTheme(
-  engine: EngineClient,
   shown: string,
   folderShown: string,
   specifier: string,
   reason?: string | null | undefined,
 ): Problems {
-  const diagnostic = engine.site.unresolvedTheme(shown, folderShown, specifier);
+  const diagnostic = runEngine().site.unresolvedTheme(shown, folderShown, specifier);
   if (reason == null || reason === "") return new Problems([diagnostic]);
   const hint = diagnostic.hint;
   const hintWithReason = hint == null || hint === "" ? reason : `${reason}; ${hint}`;
@@ -94,8 +85,7 @@ export async function declaredRoot(
   if (!capabilities.fs.existsSync(file)) return null;
   const shown = path.relative(root, file) || file;
   const text = await read(capabilities, file, "utf8");
-  const engine = await getEngineMemoized(capabilities);
-  const parsed = engineCall(engine, () => engine.site.aulaJson(shown, text._tag === "Right" ? text.right : undefined));
+  const parsed = engineCall(() => runEngine().site.aulaJson(shown, text._tag === "Right" ? text.right : undefined));
   if (parsed._tag === "Left") throw new Problems([parsed.left]);
   const { entry, theme: themeWritten, themeIsPackage, language, bundleVoices, warningsAreErrors } = parsed.right;
   const themeSpecifier = themeIsPackage ? themeWritten : undefined;
@@ -105,10 +95,10 @@ export async function declaredRoot(
   } else {
     // A resolver that fails resolves nothing: the specifier is named, not its failure.
     const folderShown = path.relative(root, dir) || ".";
-    if (resolveSpecifier == null) throw unresolvedTheme(engine, shown, folderShown, themeSpecifier);
+    if (resolveSpecifier == null) throw unresolvedTheme(shown, folderShown, themeSpecifier);
     const resolved = await resolveSpecifier(dir, themeSpecifier);
     if (resolved._tag === "Left") {
-      throw unresolvedTheme(engine, shown, folderShown, themeSpecifier, resolved.left);
+      throw unresolvedTheme(shown, folderShown, themeSpecifier, resolved.left);
     }
     theme = path.isAbsolute(resolved.right) ? resolved.right : path.resolve(dir, resolved.right);
   }

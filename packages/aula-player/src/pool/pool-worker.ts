@@ -11,7 +11,7 @@
 
 /** The part of the module that this file uses. */
 interface Main {
-  start(early: readonly MessageEvent[]): void;
+  start(early: readonly MessageEvent[], ready: () => void): Promise<void>;
 }
 
 const early: MessageEvent[] = [];
@@ -23,5 +23,7 @@ self.addEventListener("message", keep);
 const main = (await import(
   /* @vite-ignore */ import.meta.url.replace(/pool-worker\.js$/, "pool-worker-main.js")
 )) as Main;
-self.removeEventListener("message", keep);
-main.start(early);
+const stopKeeping = (): void => {
+  self.removeEventListener("message", keep);
+};
+await main.start(early, stopKeeping);

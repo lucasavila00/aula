@@ -18,7 +18,6 @@ import { expect, test } from "vitest";
 import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
 import {
   estimateNarration,
-  getG2pMemoized,
   narrationScript,
   getSamplerMemoized,
   type TexCapability,
@@ -47,8 +46,6 @@ import { nodeEngine } from "@beff/aula/node";
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 /** The engine as a capability. */
 const engineCapabilities = await nodeEngine();
 
@@ -78,9 +75,9 @@ test(
     );
     if (listed == null) throw new Error(`${FIXTURES}/index.ts has no video ${VIDEO}`);
     const project = await resolveChapters(listed);
-    const disk = host(capabilities, engine, ROOT);
-    const narrations = narrationScript(engine, project, texts(project, disk)).map((cues) =>
-      estimateNarration(engine, cues, project.language),
+    const disk = host(capabilities, ROOT);
+    const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
+      estimateNarration(cues, project.language),
     );
     const scenes = narrations.map((narration, index) => {
       const drawn = renderChapter(project, index, { host: disk, narration });
@@ -142,7 +139,7 @@ test(
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };
-    const web = workspaceHost(await plainFrames(tested), media);
+    const web = workspaceHost(await plainFrames(), media);
     const loaded = await loadBuiltVideos(
       engineCapabilities,
       bundled.right.bundle,
@@ -162,7 +159,7 @@ test(
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos.find((one) => one.id === VIDEO);
     if (video == null) throw new Error("the bundle has no project");
-    const loadedProject = await loadProject(engine, video, web);
+    const loadedProject = await loadProject(video, web);
     if (loadedProject._tag === "Left") throw new Error(loadedProject.left.map((d) => d.message).join("\n"));
     const opened = loadedProject.right;
     narrations.forEach((narration, index) => {

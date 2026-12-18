@@ -3,17 +3,16 @@
 // stages of a load are I/O of the bag. The listed projects of a load are a function of the bag.
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { type LazyVideo, videoRun } from "@beff/aula";
+import type { LazyVideo } from "@beff/aula";
 import {
   type AssetsCapability,
   type Diagnostic,
   type Either,
-  type EngineClient,
   fault,
-  getEngineMemoized,
   Lazy,
   type MediaSource,
   planned,
+  runEngine,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
@@ -72,12 +71,9 @@ export function fileReader(files: Pick<WorkspaceFiles, "bytes">): {
 /** The engine and MathJax: what a read of the words of a chapter waits for. The G2P data and the
  * taggers load on the first text of their language. MathJax loads after the engine: it does not
  * take the bandwidth of the engine's wasm. */
-export async function wordsReady(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
-): Promise<EngineClient> {
-  const engine = await getEngineMemoized(capabilities);
+export async function wordsReady(capabilities: Capabilities<TexCapability>): Promise<void> {
+  runEngine();
   if ("async" in capabilities.tex) await capabilities.tex.async();
-  return engine;
 }
 
 /** The listed projects of a snapshot of the page's files, each video resolved for the voice that
@@ -92,15 +88,9 @@ export async function listedWorkspace(
 ): Promise<Either<Diagnostic[], ListedWorkspace>> {
   const files = capabilities.workspace.open();
   const { media, read } = fileReader(files);
-  // Fetch any prebuilt bundle in parallel with loading the engine WASM. Loading the engine
-  // before returning a Left guarantees that the texts of its diagnostics have the engine ready.
-  const [prebuilt, engine] = await Promise.all([
-    files.bundle(),
-    getEngineMemoized(capabilities).then((made) => {
-      capabilities.stage("engine");
-      return made;
-    }),
-  ]);
+  // The run is open and the engine loaded: its texts are ready for any Left of the bundle.
+  const prebuilt = await files.bundle();
+  capabilities.stage("engine");
   // No files: no videos.
   if (prebuilt == null) {
     capabilities.stage("project");
@@ -111,14 +101,14 @@ export async function listedWorkspace(
     return prebuilt;
   }
   const includeDrafts = prebuilt.right.includeDrafts === true;
-  const host = workspaceHost(await plainFrames(capabilities), media);
+  const host = workspaceHost(await plainFrames(), media);
   const loaded = await loadBuiltVideos(capabilities, prebuilt.right, host, capabilities.modules, (recommended) =>
     effectiveVoice(recommended, voices),
   );
   capabilities.stage("project");
   if (loaded._tag === "Left") return loaded;
-  const listed = planned(engine, () =>
-    engine.engine.runVideos(
+  const listed = planned(() =>
+    runEngine().engine.runVideos(
       {
         command: "site",
         entry: prebuilt.right.entry,
@@ -136,7 +126,7 @@ export async function listedWorkspace(
   // missing. A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
   // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
   const withReads = async (video: LazyVideo): Promise<Either<Diagnostic[], LocalVideo>> => {
-    const loadedProject = await loadProject(engine, video, host);
+    const loadedProject = await loadProject(video, host);
     if (loadedProject._tag === "Left") return loadedProject;
     const one = loadedProject.right;
     const walked = new Set<number>();
@@ -146,13 +136,11 @@ export async function listedWorkspace(
         ...one,
         readScript: async (pauses?: Pauses | null | undefined) => {
           await wordsReady(capabilities);
-          await using run = await videoRun(capabilities);
           return await read(() => one.script(pauses));
         },
         readChapter: async (index: number): Promise<void> => {
           if (walked.has(index)) return;
           await wordsReady(capabilities);
-          await using run = await videoRun(capabilities);
           await read(() => one.walk?.(index));
           walked.add(index);
         },

@@ -3,12 +3,13 @@
 import { expect, test } from "vitest";
 
 import { getCatalogMemoized } from "aula-engine";
+import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 import { languageOption, refuseLanguageVideo, requiredLanguage } from "../src/tokens.ts";
 
-/** The engine's catalog: the tags of `--language`. */
-const catalog = await getCatalogMemoized(await nodeEngine());
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 test("a --language with --video is an argument error naming the tag", () => {
   for (const language of ["en", "pt-BR", "es"]) {
@@ -41,7 +42,9 @@ test("an undeclared tag is refused the same way, with no branch of its own", () 
   );
 });
 
-test("with no --video, --language is needed: no language is the default", () => {
+test("with no --video, --language is needed: no language is the default", async () => {
+  await using run = await videoRun(tested);
+  const catalog = await getCatalogMemoized(tested);
   const tags = [
     ["en", "en"],
     ["pt-BR", "pt-br"],
@@ -63,7 +66,9 @@ test("with no --video, --language is needed: no language is the default", () => 
   );
 });
 
-test("a --language that is not a tag of the catalog is an argument error", () => {
+test("a --language that is not a tag of the catalog is an argument error", async () => {
+  await using run = await videoRun(tested);
+  const catalog = await getCatalogMemoized(tested);
   expect(() => languageOption(catalog, "fr")).toThrow(
     expect.objectContaining({
       diagnostics: [

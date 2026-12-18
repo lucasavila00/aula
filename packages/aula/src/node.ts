@@ -32,6 +32,7 @@ import {
   memoryStorage,
 } from "aula-engine";
 import { packagedFiles, requireTex } from "aula-engine/node";
+import { videoRun } from "./run-engine.ts";
 
 /** The engine, its text data and MathJax of this process or worker live as long as the process,
  * so the store is never closed. */
@@ -46,11 +47,21 @@ const bag = Capabilities.create<AssetsCapability | RunStorageCapability | TexCap
   tex: { sync: requireTex },
 });
 
-/** The root bag of a test, with the G2P data in its engine: each call gives the same bag. */
+let loaded: Promise<void> | undefined | null;
+
+/** Opens a temporary run of `bag` to load its G2P data, then closes it. */
+async function loadNodeEngine(): Promise<void> {
+  await using run = await videoRun(bag);
+  await getG2pMemoized(bag);
+}
+
+/** The root bag of a test, with the G2P data in its engine: each call gives the same bag. It opens
+ * a temporary run to load the G2P data, then closes it; the engine stays in the bag's run storage. */
 export async function nodeEngine(): Promise<
   Capabilities<AssetsCapability | RunStorageCapability | TexCapability | EngineFsCapability>
 > {
-  await getG2pMemoized(bag);
+  loaded ??= loadNodeEngine();
+  await loaded;
   return bag;
 }
 

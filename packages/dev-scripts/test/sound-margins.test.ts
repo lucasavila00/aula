@@ -15,15 +15,16 @@ import { createHash } from "node:crypto";
 
 import type { Capabilities } from "@beff/diy";
 import {
+  runEngine,
   type AssetsCapability,
   catalogLanguage,
   catalogVoice,
   getCatalogMemoized,
-  getG2pMemoized,
   memoryStorage,
   type RunStorageCapability,
   type ScriptCue,
 } from "aula-engine";
+import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import {
@@ -37,9 +38,6 @@ import {
 import { PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
 import { spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 /** Sentences with soft onsets and soft ends. */
 const SENTENCES = ["He has a plan.", "Five steps follow.", "Shapes move.", "All of it.", "So the model learns."];
@@ -103,10 +101,10 @@ async function rawSound(
     const english = catalogLanguage(await getCatalogMemoized(capabilities), "en").aulaVoice;
     const weights = await capabilities.assets.hosted(english);
     if (weights._tag === "Left") throw new Error(weights.left);
-    const model = aulaVoiceModel(engine, weights.right);
+    const model = aulaVoiceModel(weights.right);
     return async (text) => {
-      const calls = engine.tts
-        .tokenBatches(text, "en", [])
+      const calls = runEngine()
+        .tts.tokenBatches(text, "en", [])
         .map(({ ids }) => model.speak(Uint32Array.from([0, ...ids, 0]), {}).audio);
       const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, 0));
       let at = 0;
@@ -129,6 +127,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   "%s: the cut keeps the quiet sound around each sentence and changes no sample of its sound",
   { timeout: 600_000 },
   async (voice) => {
+    await using run = await videoRun(await nodeEngine());
     await using runStorage = memoryStorage();
     const raw = await rawSound(voiceBag(runStorage), voice);
     const narrator = voiceNarrator(voiceBag(runStorage), voice, "en");
@@ -183,6 +182,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   "%s: a wait at the first word of a later sentence comes before the margin of that sentence",
   { timeout: 600_000 },
   async (voice) => {
+    await using run = await videoRun(await nodeEngine());
     await using runStorage = memoryStorage();
     const narrator = voiceNarrator(voiceBag(runStorage), voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
@@ -199,7 +199,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
         pause: 0,
       };
       const speech = await narrator.speak(words, cue);
-      const narrated = narratedChapter(engine, [cue], [speech]);
+      const narrated = narratedChapter([cue], [speech]);
       const { narration } = narrated;
       const samples = spokenSamples(narrated);
       const start = narration.cues[0]?.sentences[1];

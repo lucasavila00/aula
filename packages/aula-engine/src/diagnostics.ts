@@ -1,7 +1,6 @@
 // Diagnostics, the one format of every problem the tools report, and `Problems`: the error that
 // carries them out of an operation that could not run.
 
-import type { EngineClient } from "./load.ts";
 import { diagnosticOf, engineCall, error, type Host } from "./run.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 
@@ -24,8 +23,8 @@ export function wrongArgument(message: string, hint?: string | null | undefined)
 
 /** Runs a plan call of the engine (`run-videos`, `run-targets`, `paragraph-cue`): its value, or
  * Problems with the diagnostic of its error, which the CLI prints as an argument error. */
-export function planned<T>(client: EngineClient, run: () => T): T {
-  const ran = engineCall(client, run);
+export function planned<T>(run: () => T): T {
+  const ran = engineCall(run);
   if (ran._tag === "Left") throw new Problems([ran.left]);
   return ran.right;
 }
@@ -33,6 +32,6 @@ export function planned<T>(client: EngineClient, run: () => T): T {
 /** The diagnostics of anything thrown: Problems as they are, any other error as one diagnostic
  * (an AulaError and an engine error with their own, an error of a workspace module at its line,
  * as `host` names files). */
-export function diagnosticsOf(client: EngineClient, e: unknown, host: Host): Diagnostic[] {
-  return e instanceof Problems ? e.diagnostics : [diagnosticOf(client, e, "", host)];
+export function diagnosticsOf(e: unknown, host: Host): Diagnostic[] {
+  return e instanceof Problems ? e.diagnostics : [diagnosticOf(e, "", host)];
 }

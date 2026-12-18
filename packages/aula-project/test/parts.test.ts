@@ -10,7 +10,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
-import { type Diagnostic, getG2pMemoized, memoryStorage, type RunStorageCapability } from "aula-engine";
+import { type Diagnostic, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 
@@ -21,8 +21,6 @@ import { loadBuiltVideos, loadProject, workspaceHost } from "../src/workspace.ts
 import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 /** The engine as a capability. */
 const engineCapabilities = await nodeEngine();
 
@@ -48,13 +46,13 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
       maps.add(at, map, SOURCE_PREFIX);
     },
   );
-  const host = workspaceHost(await bundleFrames(engineCapabilities, maps.original));
+  const host = workspaceHost(await bundleFrames(maps.original));
   const loaded = await loadBuiltVideos(engineCapabilities, bundle, host, modules, recommendedVoice);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-  const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(engine, one, host)));
+  const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(one, host)));
   const right = projects.flatMap((project) => (project._tag === "Right" ? [project.right] : []));
   if (right.length !== projects.length) throw new Error("a video did not load its chapters");
-  return (await partFindings(engineCapabilities, bundle, right)).get("demo") ?? [];
+  return (await partFindings(bundle, right)).get("demo") ?? [];
 }
 
 test("chapters that are import() of their modules give no finding", { timeout: 60_000 }, async () => {

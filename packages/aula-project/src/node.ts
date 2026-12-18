@@ -26,21 +26,18 @@ import {
   type ResolvedVideo,
   type ThemePart,
   type VideoInputs,
-  videoRun,
 } from "@beff/aula";
 import {
-  type EngineClient,
   type Host,
   importUserModule,
   propertyOf,
+  runEngine,
   stackFrames,
   error,
   type Diagnostic,
   Problems,
   wrongArgument,
-  type TexCapability,
   textEngine,
-  getEngineMemoized,
   type AssetsCapability,
   once,
   type RunStorageCapability,
@@ -150,7 +147,7 @@ function nodeResolveSpecifier(capabilities: Capabilities<FsCapability>): Resolve
 /** The root that an `aula.json` declares for `folder` (see `./root.ts`): a `theme` package
  * specifier resolves with the host resolver above unless `resolveSpecifier` gives another. */
 export async function declaredRoot(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability>,
   root: string,
   folder: string,
   resolveSpecifier?: ResolveSpecifier | null | undefined,
@@ -161,7 +158,7 @@ export async function declaredRoot(
 /** The root that the `aula.json` of `folder` declares (`declaredRoot`), read one time in the run
  * and kept in `runStorage`: the start of a command and the load of the root read the same file. */
 export function getDeclaredRootMemoized(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | RunStorageCapability>,
   root: string,
   folder: string,
   resolveSpecifier?: ResolveSpecifier | null | undefined,
@@ -225,12 +222,7 @@ export function diskPath(capabilities: Capabilities<FsCapability>, root: string,
  * `node_modules/<name>/…`. aula's own files (the engine, and the files `glue`: the caller's
  * own files) have no name. An imported file is named the same way (`assetModule`: its absolute
  * path). It reads the file system for `exists` and `media`. */
-export function host(
-  capabilities: Capabilities<FsCapability>,
-  engine: EngineClient,
-  root: string,
-  glue: readonly string[],
-): Host {
+export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[]): Host {
   const all = [...GLUE, ...glue];
   const name = (file: string): string | undefined | null => {
     if (!file.startsWith("/") || all.some((g) => file.startsWith(g))) return undefined;
@@ -241,7 +233,7 @@ export function host(
     return `node_modules/${installed.name}/${path.relative(installed.folder, file).split(path.sep).join("/")}`;
   };
   return {
-    frames: (made) => stackFrames(engine, made),
+    frames: (made) => stackFrames(made),
     name,
     exists: (file) => capabilities.fs.existsSync(path.resolve(root, file)),
     media: (file) => {
@@ -296,12 +288,11 @@ export async function loadEntry(
   const named = (at: string): string => path.relative(root, at) || at;
   const declared = await getDeclaredRootMemoized(capabilities, root, folder, resolveSpecifier);
   if (declared == null) throw new Problems([noAulaJson(shown(folder))]);
-  const engine = await getEngineMemoized(capabilities);
   const missing = (kind: "entry" | "theme"): Problems => {
     const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
     const module = kind === "entry" ? declared.entry : declared.theme;
     const shownModule = kind === "theme" && declared.themeSpecifier != null ? undefined : named(module);
-    return new Problems([engine.site.missingModule(named(declared.file), kind, written, shownModule)]);
+    return new Problems([runEngine().site.missingModule(named(declared.file), kind, written, shownModule)]);
   };
   const file = declared.entry;
   if (!capabilities.fs.existsSync(file)) throw missing("entry");
@@ -338,7 +329,7 @@ export async function loadEntry(
  * voice that it recommends, with no `--notice`, with its chapters (`resolveChapters`): the video
  * `video` (an id) of its series, or its one video. */
 export async function loadVideo(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   load: LoadModule,
   root: string,
   folder: string,
@@ -352,7 +343,7 @@ export async function loadVideo(
   if (video == null && !isAulaVideo(entry)) {
     throw wrongArgument(`${shown} is a series, not one video`, "give the id of one of its videos");
   }
-  const found = await pickedVideo(capabilities, loaded, video);
+  const found = pickedVideo(loaded, video);
   if (found == null) throw wrongArgument(`${shown} has no video ${String(video)}`);
   // The chapter modules import outside the run.
   return resolveChapters(found);
@@ -360,12 +351,7 @@ export async function loadVideo(
 
 /** The video `video` (an id) of the entry of `loaded`, or its one video, resolved in an aula run
  * for the voice that it recommends, with no `--notice`. */
-async function pickedVideo(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
-  loaded: LoadedEntry,
-  video: string | null | undefined,
-): Promise<LazyVideo | null | undefined> {
-  await using run = await videoRun(capabilities);
+function pickedVideo(loaded: LoadedEntry, video: string | null | undefined): LazyVideo | null | undefined {
   const inputs = inputsOf(loaded, recommendedVoice, undefined);
   const { entry } = loaded;
   if (video == null && isAulaVideo(entry)) return resolveVideo(entry, inputs);

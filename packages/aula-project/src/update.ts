@@ -3,8 +3,7 @@
 // The engine reads that file (`update-notice` and `update-due`) and writes it (`keep-latest`); the
 // request to the npm registry stays here, because the network is a capability of the entry.
 
-import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, getEngineMemoized, type RunStorageCapability } from "aula-engine";
+import { runEngine } from "aula-engine";
 
 import { Parsers } from "./parsers.ts";
 
@@ -13,10 +12,6 @@ export const LATEST_URL = "https://registry.npmjs.org/@beff/aula-cli/latest";
 
 /** The part of `fetch` that the request uses: `signal` ends it. */
 export type FetchLatest = (url: string, init: { signal: AbortSignal }) => Promise<Response>;
-
-/** What the update check uses: the engine (`assets`, `runStorage`), whose file import reads and
- * writes the cache file with the `fs` of the bag when it has one. */
-type UpdateCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
 /** The latest version of the CLI on npm, or nothing: the registry is another server, so a request
  * that fails or is ended by `signal`, a status that is not 200 and an answer of another shape
@@ -36,14 +31,8 @@ async function latestOnNpm(fetch: FetchLatest, signal: AbortSignal): Promise<str
  * with the time `now` (milliseconds since 1970), when the engine says the file is due
  * (`update-due`). The caller runs it next to its command and ends it with `signal` when the command
  * ends. */
-export async function refreshLatest(
-  capabilities: UpdateCapabilities,
-  fetch: FetchLatest,
-  now: number,
-  file: string,
-  signal: AbortSignal,
-): Promise<void> {
-  const { engine } = await getEngineMemoized(capabilities);
+export async function refreshLatest(fetch: FetchLatest, now: number, file: string, signal: AbortSignal): Promise<void> {
+  const { engine } = runEngine();
   if (!engine.updateDue(file, now)) return;
   const latest = await latestOnNpm(fetch, signal);
   if (latest == null) return;

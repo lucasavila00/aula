@@ -16,16 +16,13 @@
 // still. The render task paints them (render-task.ts). So the page has one engine.
 
 import type { Capabilities } from "@beff/diy";
-import { videoRun } from "@beff/aula";
 import {
-  type EngineClient,
   type Diagnostic,
   estimateNarration,
-  paragraphTexts,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
-  getEngineMemoized,
+  runEngine,
 } from "aula-engine";
 import {
   entryVideos,
@@ -98,32 +95,27 @@ export function buildHost(
   let choice = voices;
   /** The loaded video `name` of the last load (or a load, before the first), or null when it does
    * not load. */
-  const loadedProject = async (
-    name: string,
-    what: string,
-  ): Promise<{ engine: EngineClient; project: LocalVideo } | null | undefined> => {
+  const loadedProject = async (name: string, what: string): Promise<LocalVideo | null | undefined> => {
     const loaded = await built.projects();
-    const engine = await wordsReady(capabilities);
+    await wordsReady(capabilities);
     if (loaded._tag === "Left") return null;
     const found = loaded.right.project(name);
     if (found == null) throw new Error(`the ${what} of the video ${name}, which the workspace does not have`);
     const project = await found;
-    return project._tag === "Left" ? null : { engine, project: project.right };
+    return project._tag === "Left" ? null : project.right;
   };
   /** The stills of chapter `chapter` of the video `name`, from the videos of the last load (or a
    * load, before the first): the still and the alt text of each paragraph (`timeline.paragraphs`).
    * A chapter with no paragraph has none. */
   const stills = async (name: string, chapter: number): Promise<ChapterStills | null | undefined> => {
-    const found = await loadedProject(name, "stills");
-    if (found == null) return null;
-    const { engine, project } = found;
-    await using run = await videoRun(capabilities);
+    const project = await loadedProject(name, "stills");
+    if (project == null) return null;
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter + 1);
     const drawn = project.render(
       chapter + 1,
-      estimateNarration(engine, script.right.script[chapter + 1] ?? [], project.language),
+      estimateNarration(script.right.script[chapter + 1] ?? [], project.language),
     );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
@@ -136,7 +128,7 @@ export function buildHost(
    * the message of its first error. It waits for the engine and MathJax only: it loads no chapter.
    * It reads the files that it asks for (the font files of the theme, the pictures of `m.Image`). */
   const thumbnail = async (name: string): Promise<Thumbnailed> => {
-    const engine = await wordsReady(capabilities);
+    await wordsReady(capabilities);
     const files = capabilities.workspace.open();
     const prebuilt = await files.bundle();
     const failed = (problems: readonly Diagnostic[]): Thumbnailed => ({
@@ -146,16 +138,15 @@ export function buildHost(
     if (prebuilt == null) return failed([]);
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = fileReader(files);
-    const host = workspaceHost(await plainFrames(capabilities), media);
-    const entry = await entryVideos(capabilities, prebuilt.right, host, capabilities.modules, (recommended) =>
+    const host = workspaceHost(await plainFrames(), media);
+    const entry = await entryVideos(prebuilt.right, host, capabilities.modules, (recommended) =>
       effectiveVoice(recommended, choice),
     );
     if (entry._tag === "Left") return failed(entry.left);
     const video = entry.right.videos.find((one) => one.id === name);
     if (video == null) return failed([]);
-    const module = await thumbnailModule(engine, video, host);
+    const module = await thumbnailModule(video, host);
     if (module._tag === "Left") return failed(module.left);
-    await using run = await videoRun(capabilities);
     const drawn = await read(() => thumbnailScene(video, module.right, host));
     return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right, problem: null };
   };
@@ -164,17 +155,12 @@ export function buildHost(
    * its alt text, whether it has an `embed`, and its text scene (the engine shapes its words,
    * centred for the band). The title card (chapter 0) has only its card frame. */
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
-    const found = await loadedProject(name, "slides");
-    if (found == null) return null;
-    const { engine, project } = found;
-    await using run = await videoRun(capabilities);
+    const project = await loadedProject(name, "slides");
+    if (project == null) return null;
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter);
-    const drawn = project.render(
-      chapter,
-      estimateNarration(engine, script.right.script[chapter] ?? [], project.language),
-    );
+    const drawn = project.render(chapter, estimateNarration(script.right.script[chapter] ?? [], project.language));
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
     const { paragraphs } = timeline;
@@ -193,10 +179,12 @@ export function buildHost(
     if (text == null) return null;
     return {
       ...views,
-      texts: paragraphTexts(engine, text).map((paragraph) => {
-        const made = project.slideText?.(paragraph);
-        return made == null ? null : new Uint8Array(made);
-      }),
+      texts: runEngine()
+        .engine.paragraphTexts(text)
+        .map((paragraph) => {
+          const made = project.slideText?.(paragraph);
+          return made == null ? null : new Uint8Array(made);
+        }),
     };
   };
   const built = localVideos(capabilities, voices);
@@ -234,14 +222,14 @@ export function buildHost(
     sent = chapters;
     // `state` is already without `chapters` (destructured above). Omit `warnings` too: the page
     // does not show them; `aula check` and `aula preview` print them.
-    const texts = (engine: EngineClient) => ({
+    const texts = () => ({
       building: state.building,
       place: state.place,
       video: state.video,
       timeline: state.timeline,
       duration: state.duration,
       soundStarts: state.soundStarts,
-      errors: shown(engine, state.errors),
+      errors: shown(state.errors),
       stems: state.stems,
       voice: state.voice,
       speed: state.speed,
@@ -249,19 +237,15 @@ export function buildHost(
       speeches: state.speeches,
       paragraphs: state.paragraphs,
     });
-    posting = posting
-      .then(() => getEngineMemoized(capabilities))
-      .then((engine) => {
-        post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
-      });
+    posting = posting.then(() => {
+      post({ kind: "state", watch, state: texts(), count: chapters.length, chapters: changed }, transfer);
+    });
   };
 
   return (message) => {
     switch (message.kind) {
       case "show":
-        void getEngineMemoized(capabilities).then((engine) => {
-          post({ kind: "shown", id: message.id, diagnostics: shown(engine, message.diagnostics) }, []);
-        });
+        post({ kind: "shown", id: message.id, diagnostics: shown(message.diagnostics) }, []);
         return;
       case "watch":
         sent = [];
