@@ -151,15 +151,6 @@ pub struct SiteListing {
     pub series: Vec<SiteListedSeries>,
 }
 
-/// The hosted files of a language.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LanguageFiles {
-    /// The language.
-    pub language: NarrationLanguage,
-    /// Its files.
-    pub files: Vec<PinnedFile>,
-}
-
 /// A video of a site, with what its pages say and what it loads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageVideo {
@@ -211,8 +202,6 @@ pub struct SiteFilesOptions {
     pub inputs: Vec<String>,
     /// The voices of `bundle.voices` of `aula.json` (`--copy-assets`); none: every voice.
     pub bundled: Option<Vec<String>>,
-    /// The files of the tagger of each language that has one.
-    pub taggers: Vec<LanguageFiles>,
     /// True when the page loads the hosted files from the site, which has copies of them.
     pub local_assets: bool,
     /// The diagnostics of a site that has them: the site bundle carries them.
@@ -468,20 +457,15 @@ fn hosted_files(
             .hint(format!("add \"{voice}\" to bundle.voices of aula.json")));
         }
     }
-    let of = |files: &[LanguageFiles], language: NarrationLanguage| -> Vec<PinnedFile> {
-        files
-            .iter()
-            .filter(|one| one.language == language)
-            .flat_map(|one| one.files.clone())
-            .collect()
-    };
     let weights = options.language.info().aula_voice.file();
     let mut files = vec![weights.clone()];
     for video in videos {
         for voice in &in_site {
             files.extend(voice.files_in(video.language));
         }
-        files.extend(of(&options.taggers, video.language));
+        if let Some(tagger) = crate::taggers::tagger(video.language) {
+            files.extend(tagger.files());
+        }
         files.extend(video.stems.iter().cloned());
     }
     files.sort_by(|a, b| a.sha256.cmp(&b.sha256));
@@ -880,10 +864,67 @@ fn push_catalog(out: &mut String) {
         out.push_str("]}");
     }
     out.push_str(&format!(
-        "],\"sampleRate\":{},\"fps\":{},\"chunkWords\":{}}}",
+        "],\"sampleRate\":{},\"fps\":{},\"chunkWords\":{},\"defaultVoice\":",
         catalog::SAMPLE_RATE,
         catalog::FPS,
         catalog::CHUNK_WORDS
+    ));
+    push_string(out, catalog::default_voice());
+    out.push_str(",\"taggers\":[");
+    for (index, (language, tagger)) in crate::taggers::taggers().into_iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        out.push_str("{\"language\":");
+        push_string(out, language.info().id);
+        out.push_str(",\"files\":[");
+        for (at, file) in tagger.files().iter().enumerate() {
+            if at > 0 {
+                out.push(',');
+            }
+            push_pinned(out, file);
+        }
+        out.push_str("]}");
+    }
+    out.push_str("],\"tracks\":[");
+    for (index, track) in crate::stems::tracks().iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        out.push_str("{\"id\":");
+        push_string(out, track.id);
+        out.push_str(",\"instruments\":[");
+        for (at, instrument) in track.instruments.iter().enumerate() {
+            if at > 0 {
+                out.push(',');
+            }
+            out.push_str("{\"name\":");
+            push_string(out, instrument.name);
+            out.push_str(",\"takes\":[");
+            for (take, file) in instrument.takes.iter().enumerate() {
+                if take > 0 {
+                    out.push(',');
+                }
+                push_pinned(out, &file.file());
+            }
+            out.push_str("]}");
+        }
+        out.push_str("]}");
+    }
+    let mix = aula_stage::music::Mix::DEFAULT;
+    let ducks = aula_stage::music::Ducks::DEFAULT;
+    out.push_str(&format!(
+        "],\"mix\":{{\"levelDb\":{},\"ducksDb\":{{\"pulse\":{},\"piano\":{},\"pad\":{},\"bass\":{}}},\"cardDuckDb\":{},\"holdSeconds\":{},\"duckLeadSeconds\":{},\"releaseDelaySeconds\":{},\"duckReleaseSeconds\":{}}}}}",
+        mix.level,
+        ducks.pulse,
+        ducks.piano,
+        ducks.pad,
+        ducks.bass,
+        mix.card_duck,
+        mix.hold,
+        mix.duck_lead,
+        mix.release_delay,
+        mix.duck_release
     ));
 }
 
@@ -1134,7 +1175,6 @@ mod tests {
             }),
             inputs: vec!["intro/logo.svg".into()],
             bundled: Some(vec!["phonon/maeve".into()]),
-            taggers: vec![],
             local_assets: true,
             diagnostics: vec![],
         }

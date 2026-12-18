@@ -20,7 +20,4 @@ export const pageVoices = (language: NarrationLanguage): string[] =>
 
 /** The start state of the UI of a page in `language` (`start` of ui/state.ts) that has read the
  * catalog of its site bundle. */
-export const started = (language: NarrationLanguage): UiState => ({
-  ...start(language, pageVoices(language)),
-  catalog: CATALOG,
-});
+export const started = (language: NarrationLanguage): UiState => start(language, pageVoices(language), CATALOG);

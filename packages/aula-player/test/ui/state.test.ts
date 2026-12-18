@@ -1,4 +1,3 @@
-import { MUSIC_MIX } from "aula-music";
 import { expect, test } from "vitest";
 
 import { type Choice, type Speed, VIDEO, type VideoTheme, viewer } from "../../src/settings.ts";
@@ -131,7 +130,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       captionWords: false,
       speed: 1,
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      mix: MUSIC_MIX,
+      mix: CATALOG.mix,
       mode: "light",
     },
     muted: false,

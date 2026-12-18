@@ -17,7 +17,7 @@ import {
   MENU_ROWS,
   type MenuRowId,
   type SettingName,
-  SETTINGS,
+  SETTINGS_DEFAULTS,
   type SettingValues,
   type Speed,
   SPEED_OPTIONS,
@@ -495,7 +495,11 @@ export interface Step {
 
 /** The state before the app reads the kept settings: each setting at the video's value, which is
  * its default, the menu closed, the sound on at full volume, and no voice to pick. */
-export function start(language: NarrationLanguage, voices: readonly string[]): UiState {
+export function start(
+  language: NarrationLanguage,
+  voices: readonly string[],
+  catalog?: NarrationCatalog | null | undefined,
+): UiState {
   return {
     menu: { open: false },
     settings: {
@@ -508,10 +512,10 @@ export function start(language: NarrationLanguage, voices: readonly string[]): U
       mix: VIDEO,
       mode: VIDEO,
     },
-    videoValues: videoValues(null, SETTINGS.mode.default),
+    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog),
     language,
     voices,
-    catalog: null,
+    catalog,
     muted: false,
     volume: 1,
     dialog: false,
@@ -1028,6 +1032,13 @@ function voiceOf(state: UiState, id: string): Voice {
   return catalogVoice(state.catalog, id);
 }
 
+/** The default voice of the catalog of `state`: the voice that a cancel or the slow-voice button
+ * picks. The catalog comes with the list of the videos. */
+export function defaultVoice(state: UiState): string {
+  if (state.catalog == null) throw new Error("the page has no catalog of the voices");
+  return state.catalog.defaultVoice;
+}
+
 /** The name of the voice `id` (`voiceOf`). */
 export const voiceName = (state: UiState, id: string): string => voiceOf(state, id).name;
 
@@ -1072,14 +1083,11 @@ function cancel(state: UiState): Step {
       state: { ...answered, picking: null },
       effects: [{ kind: "cancel load" }, { kind: "expect", voice: null }],
     };
-  const next = withChoice(answered, "narrator", viewer("aula/aula"));
+  const voice = defaultVoice(state);
+  const next = withChoice(answered, "narrator", viewer(voice));
   return {
     state: next,
-    effects: [
-      { kind: "cancel load" },
-      { kind: "expect", voice: "aula/aula" },
-      { kind: "use voice", choice: voiceChoice(next) },
-    ],
+    effects: [{ kind: "cancel load" }, { kind: "expect", voice }, { kind: "use voice", choice: voiceChoice(next) }],
   };
 }
 
@@ -1169,13 +1177,21 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "slow click":
       // The pick of aula-voice in the dialog: the setting is kept, and the build speaks again from
       // the place that plays.
-      return pick(answer(state), viewer("aula/aula"));
+      return pick(answer(state), viewer(defaultVoice(state)));
     case "cancel click":
       return cancel(state);
     case "kept":
       return kept(state, event);
     case "catalog":
-      return same({ ...state, catalog: event.catalog });
+      return same({
+        ...state,
+        catalog: event.catalog,
+        videoValues: {
+          ...state.videoValues,
+          narrator: state.video?.theme == null ? event.catalog.defaultVoice : state.videoValues.narrator,
+          mix: event.catalog.mix,
+        },
+      });
     case "scheme":
       return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
     case "video":
@@ -1183,7 +1199,8 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return same({
         ...state,
         language: event.theme?.language ?? state.language,
-        videoValues: event.theme == null ? state.videoValues : videoValues(event.theme, state.videoValues.mode),
+        videoValues:
+          event.theme == null ? state.videoValues : videoValues(event.theme, state.videoValues.mode, state.catalog),
         video: { name: event.name, theme: event.theme },
         look: event.theme ?? state.look,
       });

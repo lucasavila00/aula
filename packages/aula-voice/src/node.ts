@@ -19,7 +19,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { DEFAULT_VOICE, type Lexicon, type NarrationLanguage } from "@beff/aula";
+import type { Lexicon, NarrationLanguage } from "@beff/aula";
 import {
   type CueKey,
   type Either,
@@ -285,8 +285,9 @@ export async function checkVoiceFiles(
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, void>> {
   const { site } = await getEngineMemoized(capabilities);
+  const { defaultVoice } = site.catalog();
   const files = new Map(
-    [...site.voiceFiles(DEFAULT_VOICE, language).files, ...site.voiceFiles(voice, language).files].map((file) => [
+    [...site.voiceFiles(defaultVoice, language).files, ...site.voiceFiles(voice, language).files].map((file) => [
       file.sha256,
       file,
     ]),
@@ -371,7 +372,7 @@ function getCueTimeMemoized(
  * which is the reference's `no-speech`) in `runStorage` under the aula-voice key of the cue, when
  * it starts: the aula clock of the same cue later returns that value and enqueues no cue. A kept
  * file serves both sound clocks from the Phonon file, which stores the `reference` too. */
-export function keptTryTime(
+export async function keptTryTime(
   capabilities: CueCapabilities,
   cues: string,
   voice: string,
@@ -381,8 +382,10 @@ export function keptTryTime(
   make: () => Promise<SpeechTiming>,
 ): Promise<SpeechTiming> {
   const result = getCueTimeMemoized(capabilities, cues, cueKeyOf(voice, language, words, text), make);
-  if (voice === DEFAULT_VOICE) return result;
-  const referenceKey = cueKeyOf(DEFAULT_VOICE, language, words, text);
+  const { site } = await getEngineMemoized(capabilities);
+  const { defaultVoice } = site.catalog();
+  if (voice === defaultVoice) return result;
+  const referenceKey = cueKeyOf(defaultVoice, language, words, text);
   void once(capabilities, cueKey(referenceKey), () =>
     result.then((timed) => {
       if (timed.tag === "no-speech") return timed;

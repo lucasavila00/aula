@@ -3,7 +3,7 @@
 
 import { type LazyVideo, type Rule, seriesFindings, type VideoFacts } from "@beff/aula";
 import { definedAt, type EngineClient, type Host, type Diagnostic } from "aula-engine";
-import { bedName, pickBed } from "./music.ts";
+import { pickBed } from "./music.ts";
 
 /** What the series hook reads of a video: no chapter. */
 type SeriesVideo = Pick<LazyVideo, "id" | "theme" | "music" | "call">;
@@ -21,7 +21,7 @@ function factsOf(engine: EngineClient, video: SeriesVideo, host: Host): VideoFac
         ? undefined
         : {
             seed: video.music.seed,
-            bed: bedName(video.music.track, pickBed(engine, video.music.track, video.music.seed)),
+            bed: pickBed(engine, video.music.track, video.music.seed).name,
           },
   };
 }

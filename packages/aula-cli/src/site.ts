@@ -45,13 +45,10 @@ import {
   wrongArgument,
   type AssetsCapability,
   getEngineMemoized,
-  hasTagger,
   type RunStorageCapability,
-  TAGGER_FILES,
   type TexCapability,
 } from "aula-engine";
 import { type NarrationLanguage, videoRun } from "@beff/aula";
-import { pickBed } from "aula-music";
 import {
   firstParagraph,
   type LoadedWorkspace,
@@ -184,14 +181,6 @@ function splashStrings(language: string): [string, string][] {
   return [...splash, ["isolationError", strings.app.isolationError]];
 }
 
-/** The files of the tagger of each language that has one: the engine picks the files of a site
- * from them, and the files of the voices from its catalog. */
-const HOSTED = {
-  taggers: Object.keys(TAGGER_FILES)
-    .filter(hasTagger)
-    .map((language) => ({ language, files: Object.values(TAGGER_FILES[language]) })),
-};
-
 /** A file of a site made of `content`. */
 const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new TextEncoder().encode(content));
 
@@ -210,14 +199,12 @@ export async function siteFiles(
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
   const engine = await getEngineMemoized(capabilities);
-  const base = options.base == null ? undefined : options.base;
-  const hosted = {
-    taggers: HOSTED.taggers,
+  const common = {
+    ...(options.base == null ? {} : { base: options.base }),
     localAssets: options.hosts === "site",
-    ...(base == null ? {} : { base }),
   };
-  const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, "taggers" | "localAssets" | "base">) =>
-    planned(engine, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...hosted, ...given }));
+  const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, keyof typeof common>) =>
+    planned(engine, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
   if (resolved._tag === "Left") {
     // A site with diagnostics has no root language: its page is in English.
     const language = "en";
@@ -273,7 +260,7 @@ export async function siteFiles(
       language: project.language,
       voice: project.voice,
       narrator: project.narrator,
-      stems: project.music === false ? [] : pickBed(engine, project.music.track, project.music.seed),
+      ...(project.music === false ? {} : { music: { track: project.music.track, seed: project.music.seed } }),
     };
   });
   const bundled = options.copyAssets

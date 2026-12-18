@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { MUSIC_HOST, type StemFile } from "aula-music";
+import type { StemFile } from "aula-music";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -18,16 +18,19 @@ import { hostedFiles } from "aula-voice/node";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+const engine = await getG2pMemoized(await nodeEngine());
+const HOST = engine.site.catalog().tracks[0]?.instruments[0]?.takes[0]?.host;
+if (HOST == null) throw new Error("the catalog has no stems");
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const STEM: StemFile = {
-  host: MUSIC_HOST,
+  host: HOST,
   name: "pulse-0.wav",
   bytes: BYTES.length,
   sha256: createHash("sha256").update(BYTES).digest("hex"),
 };
-const [FILE] = (await getG2pMemoized(await nodeEngine())).site.hostedFiles([STEM]);
+const [FILE] = engine.site.hostedFiles([STEM]);
 if (FILE == null) throw new Error("no hosted file");
-const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${STEM.sha256}/pulse-0.wav`;
+const URL_OF_FILE = `${HOST}${STEM.sha256}/pulse-0.wav`;
 
 test("an HTTP 404 logs the start line, asks once, and fails with the file and its URL", async () => {
   await using run = await videoRun(await nodeEngine());

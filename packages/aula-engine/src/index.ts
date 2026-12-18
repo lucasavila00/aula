@@ -132,8 +132,7 @@ export {
 } from "./load.ts";
 export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
 export type { Assets, AssetsCapability, EngineFs, EngineFsCapability, FileUrl } from "./files.ts";
-export { hasTagger, TAGGER_FILES, TAGGER_HOSTS } from "./tagger-files.ts";
-export type { TaggerPinnedFiles } from "./tagger-files.ts";
+export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type { Effect, InstallStep, ShownEffect } from "./generated/interfaces/aula-engine-install.js";
 export type {
   CueKey,
@@ -145,8 +144,14 @@ export type {
   TokenBatch,
 } from "./generated/interfaces/aula-engine-tts.js";
 export type {
+  BedDucks,
+  BedMix,
   BundleFile,
   HostedFile,
+  LanguageFiles,
+  MusicInstrument,
+  MusicTrack,
+  PageMusic,
   PagePath,
   PageVideo,
   Paths as SitePaths,
@@ -235,7 +240,6 @@ export {
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export {
-  DEFAULT_VOICE,
   VOICE_NOTICE,
   catalogLanguage,
   catalogVoice,

@@ -452,9 +452,6 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
-      aula-music:
-        specifier: workspace:*
-        version: link:../aula-music
       aula-project:
         specifier: workspace:*
         version: link:../aula-project

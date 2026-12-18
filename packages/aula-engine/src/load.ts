@@ -19,7 +19,6 @@ import { AulaError, fault } from "./errors.ts";
 import { browserFiles, nodeFiles, type EngineFileHost, type EngineFs, type AssetsCapability } from "./files.ts";
 import type { Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
-import { TAGGER_FILES } from "./tagger-files.ts";
 
 type Root = Awaited<ReturnType<typeof instantiate>>;
 
@@ -191,17 +190,22 @@ export function getTaggerMemoized(
 ): Promise<EngineClient> {
   if (language === "en") return getG2pMemoized(capabilities);
   return once(capabilities, `tagger:${language}`, async () => {
-    const files = TAGGER_FILES[language];
-    const [client, weights, labels, spacy, symbols] = await Promise.all([
-      getEngineMemoized(capabilities),
-      capabilities.assets.hosted(files.weights),
-      capabilities.assets.hosted(files.labels),
+    const client = await getEngineMemoized(capabilities);
+    const row = client.site.catalog().taggers.find((one) => one.language === language);
+    if (row == null) fault(`the catalog has no tagger for ${language}`);
+    const weights =
+      row.files.find((file) => file.name.startsWith("tagger_")) ?? fault(`the tagger of ${language} has no weights`);
+    const labels =
+      row.files.find((file) => file.name.startsWith("labels_")) ?? fault(`the tagger of ${language} has no labels`);
+    const [weightBytes, labelBytes, spacy, symbols] = await Promise.all([
+      capabilities.assets.hosted(weights),
+      capabilities.assets.hosted(labels),
       g2pFile(capabilities, SPACY[language]),
       g2pFile(capabilities, "symbols.bin"),
     ]);
-    if (weights._tag === "Left") throw new Error(weights.left);
-    if (labels._tag === "Left") throw new Error(labels.left);
-    client.engine.loadTagger(language, spacy, weights.right, labels.right, symbols);
+    if (weightBytes._tag === "Left") throw new Error(weightBytes.left);
+    if (labelBytes._tag === "Left") throw new Error(labelBytes.left);
+    client.engine.loadTagger(language, spacy, weightBytes.right, labelBytes.right, symbols);
     return client;
   });
 }

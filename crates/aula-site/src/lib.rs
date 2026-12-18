@@ -4,9 +4,9 @@
 //! (the page of each view of each video and of each series, the Markdown file of a video, the
 //! name of the site bundle), the hosted files that a site has and the place of each, and the
 //! headers of cross-origin isolation. It also has the one registry of the narration languages and
-//! of the voices (`catalog`): a site lists the voices, and each hosted file of a voice is pinned
-//! there. It reads and checks `aula.json` (`aula_json`) with that catalog, and writes its
-//! diagnostics.
+//! of the voices (`catalog`), the tagger files (`taggers`) and the music stem library (`stems`):
+//! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
+//! (`aula_json`) with that catalog, and writes its diagnostics.
 //!
 //! It is a separate crate because every file and every path of a site is made here and only here.
 //! The CLI reads the built page, gives it here with what its root says (`site_files`), and writes
@@ -23,12 +23,14 @@ pub mod aula_json;
 pub mod catalog;
 mod files;
 pub mod out;
+pub mod stems;
+pub mod taggers;
 mod voices;
 
 pub use files::{
-    BundleFile, CodeFile, CopyFile, FileRoot, LanguageFiles, PageVideo, SiteCode, SiteContent,
-    SiteFile, SiteFilesOptions, SiteListedSeries, SiteListedVideo, SiteListing, SiteRoot,
-    VIDEO_PAGE_MARK, content_type, earlier_files, site_files,
+    BundleFile, CodeFile, CopyFile, FileRoot, PageVideo, SiteCode, SiteContent, SiteFile,
+    SiteFilesOptions, SiteListedSeries, SiteListedVideo, SiteListing, SiteRoot, VIDEO_PAGE_MARK,
+    content_type, earlier_files, site_files,
 };
 pub use out::{SiteRemoval, bundle_name};
 
