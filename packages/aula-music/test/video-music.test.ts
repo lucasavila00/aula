@@ -1,15 +1,12 @@
 import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula";
-import { getG2pMemoized, type Host } from "aula-engine";
+import { type Host } from "aula-engine";
 import { bedName, pickBed } from "../src/music.ts";
 import { beforeAll, expect, test } from "vitest";
 
 import { seriesChecks } from "../src/video-music.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 beforeAll(async () => {});
 
@@ -56,13 +53,13 @@ test("the series hook of each rule runs one time with the facts of every video",
     video("b", say`b`, false, rule),
     video("c", say`c`, false),
   ]);
-  const found = seriesChecks(engine, videos, host);
+  const found = seriesChecks(videos, host);
   expect(seen).toEqual([
     [
       {
         id: "a",
         place: { file: "index.ts", line: 1, col: 1 },
-        music: { seed: "video-22", bed: bedName("major-125", pickBed(engine, "major-125", "video-22")) },
+        music: { seed: "video-22", bed: bedName("major-125", pickBed("major-125", "video-22")) },
       },
       { id: "b", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
       { id: "c", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
@@ -74,5 +71,5 @@ test("the series hook of each rule runs one time with the facts of every video",
 test("videos with no rule give no finding", async () => {
   await using run = await videoRun(await nodeEngine());
   const videos = await Promise.all([video("a", say`a`, { seed: "same" }), video("b", say`b`, { seed: "same" })]);
-  expect(seriesChecks(engine, videos, host)).toEqual([]);
+  expect(seriesChecks(videos, host)).toEqual([]);
 });

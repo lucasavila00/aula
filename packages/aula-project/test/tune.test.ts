@@ -24,11 +24,9 @@ import { nodeEngine } from "@beff/aula/node";
 
 import { fakeClock } from "./clock.ts";
 import type { ClockCapability } from "aula-engine/capability";
-import { getG2pMemoized } from "aula-engine";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
-const engine = await getG2pMemoized(tested);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
@@ -62,11 +60,7 @@ async function build() {
     undefined,
     "two-columns",
   );
-  const local = localProject(
-    engine,
-    { ...loaded, music: { seed: "tune", track: "major-125" } },
-    host(capabilities, engine, ROOT, []),
-  );
+  const local = localProject({ ...loaded, music: { seed: "tune", track: "major-125" } }, host(capabilities, ROOT, []));
   /** The pause between the sentences of each cue that the narrator was asked for. */
   const asked: { sentencePause: number }[] = [];
   const built = videoBuild(

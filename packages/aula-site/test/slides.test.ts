@@ -3,7 +3,7 @@
 // band), at the one size and lines of its video (`slideLayout` of the engine).
 
 import { m, videoRun } from "@beff/aula";
-import { OP, type FrameCommands, getG2pMemoized, getSamplerMemoized } from "aula-engine";
+import { runEngine, OP, type FrameCommands, getSamplerMemoized } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideMoveShare, slideTextScene } from "../src/slides.ts";
@@ -13,9 +13,8 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The one size and the lines of each paragraph of a video of `paragraphs`, from the engine. */
-async function slideLayout(paragraphs: string[]) {
-  const engine = await getG2pMemoized(tested);
-  return engine.engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
+function slideLayout(paragraphs: string[]) {
+  return runEngine().engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
 }
 
 /** The points of the outline at word `at` of `words`/`floats`. */
@@ -78,7 +77,7 @@ async function inkBounds(lines: readonly string[], size: number) {
 test("the text scene of a slide has the words and no shadow", async () => {
   await using run = await videoRun(tested);
   const text = "A gold dot appears at the centre.";
-  const layout = await slideLayout([text]);
+  const layout = slideLayout([text]);
   const lines = layout.lines[0] ?? [];
   const ink = await inkBounds(lines, layout.size);
   // The words in the ink of the theme (white by default), and no black shadow copy under them.
@@ -100,7 +99,7 @@ test("the text of a slide is centred, fits the band's inner box, and keeps its m
   await using run = await videoRun(tested);
   const short = "A gold dot appears at the centre.";
   // One size for the video, from its short and its longest paragraph together.
-  const layout = await slideLayout([short, LONGEST]);
+  const layout = slideLayout([short, LONGEST]);
   for (const lines of layout.lines) {
     const ink = await inkBounds(lines, layout.size);
     expect(ink.length).toBeGreaterThan(0);
@@ -161,8 +160,8 @@ test("all the paragraph slides of a video have the same text size", async () => 
   const long = `${short} ${"was seen on the mat. ".repeat(16)}`.trim();
   // Alone, the short paragraph is set at the largest size; with the long one in its video,
   // both slides use the one size the long one fits at.
-  expect((await slideLayout([short])).size).toBe(28);
-  const layout = await slideLayout([short, long]);
+  expect(slideLayout([short]).size).toBe(28);
+  const layout = slideLayout([short, long]);
   expect(layout.size).toBeLessThan(28);
   const tallest = (ink: Awaited<ReturnType<typeof inkBounds>>): number =>
     Math.max(...ink.map((f) => f.hi[1] - f.lo[1]));

@@ -1,8 +1,8 @@
 // The engine component. An import of @beff/aula does no async work: a module that imports it (a
-// worker, a test, a project) is ready at once. `getEngineMemoized(capabilities)` makes the client
-// (`engineClient`) on its first use, from the core modules that `assets.wasm` gives (compiled from
-// the files, or the modules of the parent thread). The engine's functions are synchronous, so an
-// operation awaits `getEngineMemoized(capabilities)` before it calls them.
+// worker, a test, a project) is ready at once. `videoRun` calls `getEngineMemoized(capabilities)`
+// once: it makes the client (`engineClient`), from the core modules that `assets.wasm` gives
+// (compiled from the files, or the modules of the parent thread). The engine's functions are
+// synchronous, and the code of a run gets the engine with `runEngine()`.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -18,6 +18,7 @@ import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault } from "./errors.ts";
 import { browserFiles, nodeFiles, type EngineFileHost, type EngineFs, type AssetsCapability } from "./files.ts";
 import type { Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
+import { runEngine } from "./run-engine.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 import { TAGGER_FILES } from "./tagger-files.ts";
 
@@ -185,7 +186,7 @@ export function getEngineMemoized(capabilities: EngineCapabilities): Promise<Eng
 export function getG2pMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "g2p", async () => {
     const [client, [gold, silver, spacy, taggerFile, symbols]] = await Promise.all([
-      getEngineMemoized(capabilities),
+      Promise.resolve(runEngine()),
       Promise.all(G2P_ORDER.map((name) => g2pFile(capabilities, name))),
     ]);
     client.engine.loadG2pData(
@@ -214,7 +215,7 @@ export function getTaggerMemoized(
   return once(capabilities, `tagger:${language}`, async () => {
     const files = TAGGER_FILES[language];
     const [client, weights, labels, spacy, symbols] = await Promise.all([
-      getEngineMemoized(capabilities),
+      Promise.resolve(runEngine()),
       capabilities.assets.hosted(files.weights),
       capabilities.assets.hosted(files.labels),
       g2pFile(capabilities, SPACY[language]),
@@ -231,5 +232,5 @@ export function getTaggerMemoized(
  * nothing more for pt-BR and es, whose text eSpeak NG in the engine reads. Call it where text of
  * the language is first read (the load of a root, a narrator). */
 export function textEngine(capabilities: EngineCapabilities, language: NarrationLanguage): Promise<EngineClient> {
-  return language === "en" ? getG2pMemoized(capabilities) : getEngineMemoized(capabilities);
+  return language === "en" ? getG2pMemoized(capabilities) : Promise.resolve(runEngine());
 }

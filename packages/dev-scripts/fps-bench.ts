@@ -29,13 +29,12 @@ import { Capabilities } from "@beff/diy";
 import { chromium } from "@playwright/test";
 
 import {
+  runEngine,
   Lazy,
   readScene,
   type Diagnostic,
   type MediaSource,
   type Narration,
-  renderDiagnostic,
-  getEngineMemoized,
   memoryStorage,
   type PinnedFile,
 } from "aula-engine";
@@ -78,7 +77,7 @@ const effects = {
   },
   spawn,
 };
-const engine = await getEngineMemoized(effects);
+await using aulaRun = await videoRun(effects);
 const narrator = voiceNarrator(effects, "aula/aula", "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;
@@ -86,14 +85,14 @@ const WINDOW = 6;
 const DISPLAY_MS = 1000 / 60;
 
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
-  new Error(diagnostics.map((d) => renderDiagnostic(engine, d)).join("\n"));
+  new Error(diagnostics.map((d) => runEngine().engine.renderDiagnostic(d)).join("\n"));
 const since = (start: number): number => (performance.now() - start) / 1000;
 const median = (xs: readonly number[]): number => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
 /** The keys of a scene, and those that hold. */
 function keysOf(scene: Uint8Array): { all: number; holds: number } {
   const count = { all: 0, holds: 0 };
-  for (const segment of readScene(engine, scene).layers.flatMap((l) => l.segments)) {
+  for (const segment of readScene(scene).layers.flatMap((l) => l.segments)) {
     for (const track of segment.tracks) {
       count.all += track.length;
       count.holds += track.filter((k) => k.hold).length;
@@ -145,7 +144,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
     existsSync(at(file)) && statSync(at(file)).isFile()
       ? { size: statSync(at(file)).size, read: () => new Uint8Array(readFileSync(at(file))) }
       : null;
-  const host = workspaceHost(await plainFrames(effects), media);
+  const host = workspaceHost(await plainFrames(), media);
   const loaded = await loadVideos(
     effects,
     files,
@@ -165,11 +164,10 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   if (loaded._tag === "Left") throw failure(loaded.left);
   const [video] = loaded.right.videos;
   if (video == null) throw new Error(`${folder} has no video`);
-  const opened = await loadProject(engine, video, host);
+  const opened = await loadProject(video, host);
   if (opened._tag === "Left") throw failure(opened.left);
   const project = opened.right;
   // The script and the renders run the code of the video: in an aula run, as the page runs them.
-  await using run = await videoRun(effects);
   const script = project.script();
   if (script._tag === "Left") throw failure(script.left);
   log.out(`== Narration of ${folder} (not timed)`);
@@ -177,7 +175,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   for (const chapter of script.right.script) {
     const speeches = [];
     for (const cue of chapter) speeches.push(await narrator.speak(cue.words, cue));
-    narrations.push(narratedChapter(engine, chapter, speeches).narration);
+    narrations.push(narratedChapter(chapter, speeches).narration);
   }
   const seconds: number[] = [];
   let scenes: Uint8Array[] = [];

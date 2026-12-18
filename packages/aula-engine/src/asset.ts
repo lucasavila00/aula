@@ -17,8 +17,8 @@
 // it; each of its errors is at the line of the use.
 
 import { AulaError, fault } from "./errors.ts";
+import { runEngine } from "./run-engine.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
-import type { EngineClient } from "./load.ts";
 import type { MediaSource, StackFrame as Frame } from "./run.ts";
 
 /** The key of the mark of an asset (`Symbol.for`): a loader makes the module of a file
@@ -209,7 +209,6 @@ export function notAsset(use: string, value: unknown): { message: string; hint: 
 /** The file of `value` (an asset) that `use` takes at the call `used`: the resolved file, or the
  * error at the line of the call. The engine checks its kind for the use, and that it is there. */
 export function resolveAsset(
-  engine: EngineClient,
   place: AssetPlace,
   value: unknown,
   used: Error,
@@ -240,7 +239,7 @@ export function resolveAsset(
   const path = host.name(value.file) ?? value.file;
   const source = host.media?.(path);
   const at = (d: Diagnostic): Diagnostic => fail(d.code ?? "asset-file", d.message, d.hint);
-  const problem = engine.engine.checkFile(use, path, source != null);
+  const problem = runEngine().engine.checkFile(use, path, source != null);
   if (problem != null) return at(problem);
   if (source == null) return fault(`no file ${path} after its check`);
   return { path, size: source.size, read: () => source.read(), fail, at };

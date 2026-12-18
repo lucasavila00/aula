@@ -10,7 +10,7 @@
 // tells the person.
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, type Diagnostic, getEngineMemoized, type RunStorageCapability } from "aula-engine";
+import { type Diagnostic, runEngine } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { apply, type Outcome, shown, type SpawnCapability } from "./effects.ts";
@@ -18,9 +18,8 @@ import { apply, type Outcome, shown, type SpawnCapability } from "./effects.ts";
 /** The command that installs and updates aula. */
 export const INSTALL_COMMAND = "npx -y @beff/aula-cli@latest install";
 
-/** What `install` uses: the files, the package manager (`spawn`), the engine and the values of the
- * run. */
-type InstallCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability | SpawnCapability>;
+/** What `install` uses: the files and the package manager (`spawn`). */
+type InstallCapabilities = Capabilities<FsCapability | SpawnCapability>;
 
 /** Installs aula at `version` (the version of the running CLI) in `folder`. With `dryRun`, it
  * changes nothing and gives what it would do. */
@@ -30,15 +29,14 @@ export async function install(
   version: string,
   dryRun: boolean,
 ): Promise<Outcome> {
-  const engine = await getEngineMemoized(capabilities);
   const lines: string[] = [];
   const failed: Diagnostic[] = [];
-  for (const step of engine.install.installPackages(folder, version)) {
+  for (const step of runEngine().install.installPackages(folder, version)) {
     const outcome = dryRun ? shown(step) : await apply(capabilities, step);
     lines.push(...outcome.lines);
     failed.push(...outcome.failed);
   }
-  for (const step of engine.install.installSkills(folder)) {
+  for (const step of runEngine().install.installSkills(folder)) {
     const outcome = dryRun ? shown(step) : await apply(capabilities, step);
     lines.push(...outcome.lines);
     failed.push(...outcome.failed);

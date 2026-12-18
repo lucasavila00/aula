@@ -17,7 +17,6 @@ import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
   estimateNarration,
-  getG2pMemoized,
   narrationScript,
   readScene,
   type SceneKey,
@@ -37,9 +36,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
@@ -136,7 +132,7 @@ interface Stats {
  * track of a `RAW` one within the error of the same track of `full` at each key time of `full`.
  * Adds each difference to `stats.problems`. */
 function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Stats): void {
-  const [a, b] = [readScene(engine, full), readScene(engine, pruned)];
+  const [a, b] = [readScene(full), readScene(pruned)];
   const [layersA, layersB] = [a.layers, b.layers];
   if (layersA.length !== layersB.length) {
     stats.problems.push(`${place}: another number of layers`);
@@ -206,7 +202,7 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
 
 /** The number of keys of the scene. */
 const countKeys = (scene: Uint8Array): number =>
-  readScene(engine, scene)
+  readScene(scene)
     .layers.flatMap((l) => l.segments)
     .reduce((n, s) => n + s.tracks.reduce((m, t) => m + t.length, 0), 0);
 
@@ -228,11 +224,11 @@ test("the fixture videos play the same from the pruned scene as from the full on
       undefined,
       path.basename(folder),
     );
-    const h = host(capabilities, engine, ROOT, []);
-    const script = narrationScript(engine, project, texts(project, h));
+    const h = host(capabilities, ROOT, []);
+    const script = narrationScript(project, texts(project, h));
     const total = { full: 0, pruned: 0, fullGzip: 0, prunedGzip: 0, fullKeys: 0, prunedKeys: 0, worst: 0 };
     for (const [index, cues] of script.entries()) {
-      const narration = estimateNarration(engine, cues, "en");
+      const narration = estimateNarration(cues, "en");
       const full = renderChapter(project, index, { host: h, narration, prune: false });
       const pruned = renderChapter(project, index, { host: h, narration });
       expect(full.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

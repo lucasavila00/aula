@@ -109,11 +109,11 @@ export function getAulaVoiceNarratorMemoized(
   const loaded = (): Promise<Loaded> =>
     once(capabilities, `aula-voice:${language}`, async (): Promise<Loaded> => {
       const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
-      const engine = await textEngine(capabilities, language);
+      await textEngine(capabilities, language);
       const catalog = await getCatalogMemoized(capabilities);
       const weights = await capabilities.assets.hosted(catalogLanguage(catalog, language).aulaVoice);
       if (weights._tag === "Left") throw new Error(weights.left);
-      return { model: aulaVoiceModel(engine, weights.right), sampleRate: catalog.sampleRate, speakCue, timeCue };
+      return { model: aulaVoiceModel(weights.right), sampleRate: catalog.sampleRate, speakCue, timeCue };
     });
   return once(capabilities, `aula-voice-narrator:${language}`, () =>
     speechNarrator(

@@ -118,7 +118,6 @@ function checkJson(
     | RunStorageCapability
     | LoadUserModuleCapability
     | LogCapability
-    | TexCapability
   >,
   root: string,
 ): Promise<number> {

@@ -19,7 +19,8 @@ import type { Plugin, UserConfig } from "vite";
 import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./src/narrator/early.ts";
 import { SPLASH_STYLE, splashMarkup, splashScript, splashSlot } from "./src/splash/markup.ts";
-import { getEngineMemoized, faviconHref, PAGE_STYLE } from "aula-engine";
+import { faviconHref, PAGE_STYLE } from "aula-engine";
+import { runEngine, videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { PAGE_DATA_ID } from "aula-site";
 
@@ -226,8 +227,8 @@ function thirdPartyNotices(): Plugin {
 export async function appBuild(options: { root: string; outDir: string }): Promise<UserConfig> {
   // The headers of an isolated page, from the engine: the service worker adds them to each
   // response of a static site.
-  const engine = await getEngineMemoized(await nodeEngine());
-  const isolationHeaders = engine.site.isolationHeaders();
+  await using run = await videoRun(await nodeEngine());
+  const isolationHeaders = runEngine().site.isolationHeaders();
   return {
     root: options.root,
     base: "./",

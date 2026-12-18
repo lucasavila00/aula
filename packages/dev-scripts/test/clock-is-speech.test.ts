@@ -19,10 +19,9 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import {
-  getG2pMemoized,
   Lazy,
   narrationScript,
-  words as wordsOf,
+  runEngine,
   type AssetsCapability,
   type RunStorageCapability,
   memoryStorage,
@@ -39,9 +38,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -76,7 +72,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
   expect(found.length).toBeGreaterThan(5);
   let cues = 0;
   for (const project of found) {
-    const script = narrationScript(engine, project, texts(project, host(capabilities, engine, ROOT, [])));
+    const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
     for (const [index, chapter] of script.entries()) {
       const timings: Timing[] = [];
       const speeches: Speech[] = [];
@@ -92,9 +88,9 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
         cues++;
       }
       const place = `${project.id}, chapter ${String(index)}`;
-      expect({ place, narration: timeChapter(engine, chapter, timings) }).toEqual({
+      expect({ place, narration: timeChapter(chapter, timings) }).toEqual({
         place,
-        narration: narratedChapter(engine, chapter, speeches).narration,
+        narration: narratedChapter(chapter, speeches).narration,
       });
     }
   }
@@ -113,7 +109,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
     },
   ]) {
     const localNarrator = voiceNarrator(voiceBag(runStorage), "aula/aula", language);
-    const words = wordsOf(engine, text);
+    const words = runEngine().engine.words(text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const timing = await localNarrator.time(words, cue);
     const speech = await localNarrator.speak(words, cue);

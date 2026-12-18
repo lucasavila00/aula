@@ -33,11 +33,9 @@ import {
   type Diagnostic,
   estimateNarration,
   fileAsset,
-  getG2pMemoized,
   type Host,
   narrationScript,
   getSamplerMemoized,
-  stackFrames,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
@@ -63,8 +61,6 @@ import { nodeEngine } from "@beff/aula/node";
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 /** The sampler module: it reads the pictures of a scene. */
 const samplerModule = await getSamplerMemoized(tested);
 
@@ -79,13 +75,16 @@ const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunSt
   ...tested,
   fs: testFs,
 });
-const disk: Host = host(capabilities, engine, ROOT);
+const disk: Host = host(capabilities, ROOT);
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 const fileSha = (file: string): string => sha(readFileSync(path.join(ROOT, file)));
 
 /** The line of the caller: a test calls it on the line of the call that it checks. */
-const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
+const here = (): number => {
+  const line = new Error("here").stack?.split("\n")[2]?.match(/:(\d+):\d+\)?$/)?.[1];
+  return Number(line ?? 0);
+};
 
 /** This file, as the host of Node names it. */
 const THIS = "packages/aula-cli/test/assets.test.ts";
@@ -103,11 +102,7 @@ async function fixtureVideo(folder: string, id: string): Promise<ResolvedVideo> 
 /** The SHA-256 of each picture in the scene of chapter `index` of `project`, drawn on an estimated
  * narration. */
 function pictures(project: ResolvedVideo, index: number): string[] {
-  const narration = estimateNarration(
-    engine,
-    narrationScript(engine, project, texts(project, disk))[index] ?? [],
-    "en",
-  );
+  const narration = estimateNarration(narrationScript(project, texts(project, disk))[index] ?? [], "en");
   const drawn = renderChapter(project, index, { host: disk, narration });
   if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   const { scene } = drawn.value;

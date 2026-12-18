@@ -7,35 +7,49 @@
 
 import { readFile } from "node:fs/promises";
 
-import { catalogLanguage, getEngineMemoized, type PinnedFile, memoryStorage } from "aula-engine";
-import { packagedFiles } from "aula-engine/node";
+import { runEngine, catalogLanguage, type PinnedFile, memoryStorage } from "aula-engine";
+import { packagedFiles, requireTex } from "aula-engine/node";
+import { videoRun } from "../aula/src/run-engine.ts";
 import { MUSIC_HOST } from "aula-music";
 
-const engine = await getEngineMemoized({
+/** Where a site with copies and `aula web` serve `file`, from the site root (`site-paths` of the
+ * engine): `aula-assets/<sha256>/<file>`. */
+function siteUrlOf(file: PinnedFile): string {
+  const options = { build: "", series: [], hosted: [file], localAssets: true };
+  const [hosted] = runEngine().site.sitePaths([], options).hosted;
+  if (hosted == null) throw new Error(`no place for ${file.name}`);
+  return hosted.url;
+}
+
+await using run = await videoRun({
   runStorage: memoryStorage(),
   assets: {
     ...packagedFiles((url) => readFile(url)),
     hosted: (file) => Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
   },
+  tex: { sync: requireTex },
 });
 
-/** Where a site with copies and `aula web` serve `file`, from the site root (`site-paths` of the
- * engine): `aula-assets/<sha256>/<file>`. */
-export function siteUrl(file: PinnedFile): string {
-  const options = { build: "", series: [], hosted: [file], localAssets: true };
-  const [hosted] = engine.site.sitePaths([], options).hosted;
-  if (hosted == null) throw new Error(`no place for ${file.name}`);
-  return hosted.url;
-}
-
 /** The engine's catalog: the narration languages and the voices. */
-export const CATALOG = engine.site.catalog();
+export const CATALOG = runEngine().site.catalog();
 
 /** aula-voice's English weight file: the sites of the tests are English. */
 export const ENGLISH_WEIGHTS = catalogLanguage(CATALOG, "en").aulaVoice;
 
 /** The path of aula-voice's weight file on a site or on `aula web`, from the site root. */
-export const SITE_WEIGHTS = siteUrl(ENGLISH_WEIGHTS);
+export const SITE_WEIGHTS = siteUrlOf(ENGLISH_WEIGHTS);
+
+const SITE_URLS = new Map<string, string>([[ENGLISH_WEIGHTS.sha256, SITE_WEIGHTS]]);
+for (const voice of CATALOG.voices) {
+  for (const file of voice.files) SITE_URLS.set(file.sha256, siteUrlOf(file));
+}
+
+/** Where a site with copies and `aula web` serve `file`, from the site root. */
+export function siteUrl(file: PinnedFile): string {
+  const url = SITE_URLS.get(file.sha256);
+  if (url == null) throw new Error(`no place for ${file.name}`);
+  return url;
+}
 
 /** Whether `url` is aula-voice's weight file of a site or of `aula web`. */
 export const isSiteWeights = (url: string): boolean => new URL(url).pathname.endsWith(`/${SITE_WEIGHTS}`);

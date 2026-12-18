@@ -33,25 +33,23 @@ import {
   type Either,
   fault,
   type Diagnostic,
-  type EngineClient,
   isAssetFile,
   llmsTxt,
   type PageVideo,
   planned,
   Problems,
+  runEngine,
   type SiteContent,
   type SiteFile as EngineSiteFile,
   type SiteFilesOptions,
   videoMarkdown,
   wrongArgument,
   type AssetsCapability,
-  getEngineMemoized,
   hasTagger,
   type RunStorageCapability,
   TAGGER_FILES,
-  type TexCapability,
 } from "aula-engine";
-import { type NarrationLanguage, videoRun } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 import { pickBed } from "aula-music";
 import {
   firstParagraph,
@@ -139,12 +137,8 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   return found;
 }
 
-/** The diagnostics of the scripts of `projects` that do not read, in an aula run. */
-async function scriptProblems(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
-  projects: readonly LocalVideo[],
-): Promise<Diagnostic[]> {
-  await using run = await videoRun(capabilities);
+/** The diagnostics of the scripts of `projects` that do not read, in the open aula run. */
+function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
   return projects.flatMap((project) => {
     const script = project.script();
     return script._tag === "Left" ? script.left : [];
@@ -152,10 +146,10 @@ async function scriptProblems(
 }
 
 /** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of the engine). */
-function markdownOf(engine: EngineClient, project: LocalVideo): string {
+function markdownOf(project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
-  return videoMarkdown(engine, project.title, texts.right, project.notice);
+  return videoMarkdown(project.title, texts.right, project.notice);
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -208,23 +202,20 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
  * the hosted files in the site (`hosts: "site"`), their copies. With diagnostics, the site has
  * only the page and the bundle, which carries them. */
 export async function siteFiles(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | HostedFilesCapability | RunStorageCapability | TexCapability
-  >,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteBuildOptions,
 ): Promise<Site> {
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  const engine = await getEngineMemoized(capabilities);
   const common = {
     ...HOSTED,
     ...(options.base == null ? {} : { base: options.base }),
     localAssets: options.hosts === "site",
   };
   const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, keyof typeof common>) =>
-    planned(engine, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
+    planned(() => runEngine().site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
   if (resolved._tag === "Left") {
     // A site with diagnostics has no root language: its page is in English.
     const language = "en";
@@ -242,7 +233,6 @@ export async function siteFiles(
   const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
   // The listing and the description of each page read the first paragraph of each video: they
   // run the code of the chapters.
-  await using run = await videoRun(capabilities);
   const listing = siteListing(resolved.right, projects);
   const listed = list(
     projects.map((project) => {
@@ -256,7 +246,7 @@ export async function siteFiles(
         language: project.language,
         voice: project.voice,
         narrator: project.narrator,
-        stems: project.music === false ? [] : pickBed(engine, project.music.track, project.music.seed),
+        stems: project.music === false ? [] : pickBed(project.music.track, project.music.seed),
       };
     }),
     {
@@ -271,7 +261,14 @@ export async function siteFiles(
       // With `--copy-assets`, the voices of `bundle.voices`: a voice of a video that the site does
       // not bundle stops the command before any file is made.
       ...(options.copyAssets
-        ? { bundled: bundled === "all" ? engine.site.catalog().voices.map((voice) => voice.id) : [...bundled] }
+        ? {
+            bundled:
+              bundled === "all"
+                ? runEngine()
+                    .site.catalog()
+                    .voices.map((voice) => voice.id)
+                : [...bundled],
+          }
         : {}),
     },
   );
@@ -293,7 +290,7 @@ export async function siteFiles(
             code: file.val.code ?? fault("the site bundle has no code"),
             media,
             paths: file.val.paths,
-            catalog: engine.site.catalog(),
+            catalog: runEngine().site.catalog(),
             files: file.val.files,
           },
         };
@@ -310,10 +307,9 @@ export async function siteFiles(
       if (file.tag === "source-map") return codeOf(file.val).map;
       if (file.tag === "markdown") {
         const one = project.get(file.val) ?? fault(`no video ${file.val}`);
-        await using opened = await videoRun(capabilities);
-        return markdownOf(engine, one);
+        return markdownOf(one);
       }
-      return llmsTxt(engine, title, llmsSections(listing, projects));
+      return llmsTxt(title, llmsSections(listing, projects));
     },
   });
 }
@@ -371,16 +367,12 @@ function filesOf(
 
 /** The files that the earlier runs wrote in `out`, as paths from it: each site bundle there
  * (`bundle-<id>.json`) lists the files of its run (`earlier-files` of the engine). */
-async function earlierFiles(
-  capabilities: Capabilities<FsCapability>,
-  engine: EngineClient,
-  out: string,
-): Promise<string[]> {
+async function earlierFiles(capabilities: Capabilities<FsCapability>, out: string): Promise<string[]> {
   const entries = await capabilities.fs.readdir(out, { withFileTypes: true });
   const files = new Set<string>();
   for (const entry of entries.filter((one) => one.isFile() && BUNDLE_FILE.test(one.name))) {
     const bundle = await capabilities.fs.readFile(path.join(out, entry.name), "utf8");
-    for (const file of planned(engine, () => engine.site.earlierFiles(bundle))) files.add(file);
+    for (const file of planned(() => runEngine().site.earlierFiles(bundle))) files.add(file);
   }
   return [...files];
 }
@@ -401,7 +393,7 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * stderr, and the result is false. */
 export async function site(
   capabilities: Capabilities<
-    AssetsCapability | RunStorageCapability | TexCapability | FsCapability | HostedFilesCapability | LogCapability
+    AssetsCapability | RunStorageCapability | FsCapability | HostedFilesCapability | LogCapability
   >,
   options: SiteArguments,
 ): Promise<boolean> {
@@ -422,7 +414,7 @@ export async function site(
   const { projects } = resolved.right;
   if (projects.length === 0) return true;
   // A build does not finish with a chapter that fails: no file is written.
-  const failed = await scriptProblems(capabilities, projects);
+  const failed = scriptProblems(projects);
   if (failed.length > 0) {
     await printDiagnostics(capabilities, folder, failed, (line) => capabilities.log.err(line.trimEnd()));
     return false;
@@ -438,7 +430,7 @@ export async function site(
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The files of the earlier run, then each parent of theirs that is empty, deepest first.
-  const earlier = await earlierFiles(capabilities, await getEngineMemoized(capabilities), out);
+  const earlier = await earlierFiles(capabilities, out);
   const inOut = (file: string): string => path.join(out, ...file.split("/"));
   const parents = new Set<string>();
   for (const file of earlier) {

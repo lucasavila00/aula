@@ -254,7 +254,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     },
   });
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
-  // own threads): the first worker that asks for it waits less. The page never runs the engine.
+  // own threads): the first worker that asks for it waits less. The page never runs the engine and
+  // calls no video code: each pool worker opens its run (pool/pool-worker-main.ts).
   void getEngineModulesMemoized(capabilities);
   return pageApp(capabilities, readSite(capabilities));
 }

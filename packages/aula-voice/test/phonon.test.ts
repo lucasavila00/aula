@@ -3,12 +3,13 @@
 // `tryTime` makes the reference speech once, and its `Timing.reference` is the reference's
 // `tryTime`.
 import type { NarrationLanguage } from "@beff/aula";
+import { videoRun } from "@beff/aula";
 import {
   catalogVoice,
   getCatalogMemoized,
-  getG2pMemoized,
   narrationScript,
   memoryStorage,
+  type PinnedFile,
   type RunStorage,
 } from "aula-engine";
 import { expect, test } from "vitest";
@@ -21,7 +22,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
 const bag = await nodeEngine();
-const engine = await getG2pMemoized(bag);
 
 const words = ["Hi", "you."];
 const text = { plain: words, sentences: [0], sentencePause: 0 };
@@ -46,14 +46,17 @@ function fakeModel(sounds: { count: number }): PhononModel {
   };
 }
 
-const weights = catalogVoice(await getCatalogMemoized(bag), "phonon/hugh").files[0];
-if (weights == null) throw new Error("phonon/hugh has no weights");
-
 /** The narrator of phonon/hugh speaking `language`, on the run storage `runStorage` that keeps the
  * fake `reference` as aula-voice of `language` and the fake `model` as the Phonon model. */
-function hugh(runStorage: RunStorage, language: NarrationLanguage, reference: Narrator, model: PhononModel): Narrator {
+function hugh(
+  runStorage: RunStorage,
+  language: NarrationLanguage,
+  reference: Narrator,
+  model: PhononModel,
+  weights: PinnedFile,
+): Narrator {
   runStorage.set(`aula-voice-narrator:${language}`, reference);
-  runStorage.set(`phonon-model:${weights?.sha256 ?? ""}`, model);
+  runStorage.set(`phonon-model:${weights.sha256}`, model);
   return getPhononNarratorMemoized(
     { ...bag, phonon: () => Promise.reject(new Error("the test loads no runtime")), runStorage },
     "phonon/hugh",
@@ -62,6 +65,9 @@ function hugh(runStorage: RunStorage, language: NarrationLanguage, reference: Na
 }
 
 test("one tryTime makes the reference speech once, and Timing.reference is its tryTime", async () => {
+  await using run = await videoRun(bag);
+  const weights = catalogVoice(await getCatalogMemoized(bag), "phonon/hugh").files[0];
+  if (weights == null) throw new Error("phonon/hugh has no weights");
   await using runStorage = memoryStorage();
   let makeCalls = 0;
   const reference = speechNarrator(
@@ -72,7 +78,7 @@ test("one tryTime makes the reference speech once, and Timing.reference is its t
     async () => ({ _tag: "Right" as const, right: timingOf(referenceSpeech) }),
   );
   const sounds = { count: 0 };
-  const narrator = hugh(runStorage, "en", reference, fakeModel(sounds));
+  const narrator = hugh(runStorage, "en", reference, fakeModel(sounds), weights);
   const timed = await narrator.tryTime(words, text);
   expect(timed._tag).toBe("Right");
   if (timed._tag !== "Right") return;
@@ -103,13 +109,16 @@ test("the runtime language is the voice tag's primary subtag, with `en` as the t
 });
 
 test("a reference Left is the Phonon tryTime, with no Phonon sound", async () => {
+  await using run = await videoRun(bag);
+  const weights = catalogVoice(await getCatalogMemoized(bag), "phonon/hugh").files[0];
+  if (weights == null) throw new Error("phonon/hugh has no weights");
   await using runStorage = memoryStorage();
   const reference = speechNarrator(
     async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
     async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
   );
   const sounds = { count: 0 };
-  const narrator = hugh(runStorage, "en", reference, fakeModel(sounds));
+  const narrator = hugh(runStorage, "en", reference, fakeModel(sounds), weights);
   await expect(narrator.tryTime(["."], { plain: ["."], sentences: [0], sentencePause: 0 })).resolves.toEqual({
     _tag: "Left",
     left: "no-spoken",
@@ -146,14 +155,17 @@ const CASES: Record<"en" | "pt-br" | "es", [string, string][]> = {
 };
 
 test("Phonon and aula-voice say the same words for each case of the spoken step (no digit gets to a voice)", async () => {
+  await using run = await videoRun(bag);
+  const weights = catalogVoice(await getCatalogMemoized(bag), "phonon/hugh").files[0];
+  if (weights == null) throw new Error("phonon/hugh has no weights");
   for (const language of ["en", "pt-br", "es"] as const) {
-    const tokens = textTokens(await nodeEngine(), {}, language);
+    const tokens = textTokens(bag, {}, language);
     const phonemize = async (spoken: string): Promise<string[]> =>
       (await tokens(spoken)).map((batch) => batch.phonemes);
     for (const [written, said] of CASES[language]) {
       await using runStorage = memoryStorage();
       const theme = { narration: { lexicon: {}, paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 } };
-      const cue = narrationScript(engine, { titleParts: [{ text: written }], theme, language }, [])[0]?.[0];
+      const cue = narrationScript({ titleParts: [{ text: written }], theme, language }, [])[0]?.[0];
       if (cue == null) throw new Error(`no title cue for ${written}`);
       // The text that the fake Phonon model gets.
       const heard: string[] = [];
@@ -175,7 +187,7 @@ test("Phonon and aula-voice say the same words for each case of the spoken step 
         async () => ({ _tag: "Right" as const, right: speech }),
         async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
       );
-      const narrator = hugh(runStorage, language, reference, model);
+      const narrator = hugh(runStorage, language, reference, model, weights);
       await narrator.speak(cue.words, { plain: cue.plain, sentences: cue.sentences, sentencePause: 0 });
       expect(heard, `${language} ${written}`).toEqual([`${said}.`]);
       expect(heard.join(" ")).not.toMatch(/\d/);

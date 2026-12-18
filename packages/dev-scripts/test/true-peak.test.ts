@@ -14,7 +14,6 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { renderChapter, TRACKS, videoRun } from "@beff/aula";
 import {
-  getG2pMemoized,
   Lazy,
   narrationScript,
   type TexCapability,
@@ -36,9 +35,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
@@ -65,22 +61,22 @@ test(
       path.basename(PROJECT),
     );
     if (project.music === false) throw new Error("the long music fixture has no music");
-    const hosted = host(capabilities, engine, ROOT, []);
-    const script = narrationScript(engine, project, texts(project, hosted));
+    const hosted = host(capabilities, ROOT, []);
+    const script = narrationScript(project, texts(project, hosted));
     const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
     const chapters = [];
     for (const [index, cues] of script.entries()) {
       const speeches: Speech[] = [];
       for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-      const narrated = narratedChapter(engine, cues, speeches);
+      const narrated = narratedChapter(cues, speeches);
       const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
       if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
       chapters.push({ timeline: drawn.value.timeline, speeches });
     }
     for (const track of TRACKS) {
-      const files = pickBed(engine, track, project.music.seed);
-      const bed = loadMusicBed(engine, track, await musicStems(voiceBag(runStorage), files), MUSIC_MIX);
-      const { samples, sampleRate } = exportAudio(engine, bed, chapters);
+      const files = pickBed(track, project.music.seed);
+      const bed = loadMusicBed(track, await musicStems(voiceBag(runStorage), files), MUSIC_MIX);
+      const { samples, sampleRate } = exportAudio(bed, chapters);
       const peak = truePeak(samples);
       console.log(
         `true-peak: ${track}: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +

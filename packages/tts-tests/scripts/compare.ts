@@ -12,8 +12,9 @@
 // (and `student_durations`, if the graph takes `given_durations`: then each cue also runs with them).
 import { readFile } from "node:fs/promises";
 
-import { getEngineMemoized, memoryStorage } from "aula-engine";
-import { packagedFiles } from "aula-engine/node";
+import { videoRun } from "@beff/aula";
+import { memoryStorage } from "aula-engine";
+import { packagedFiles, requireTex } from "aula-engine/node";
 import * as ort from "onnxruntime-web";
 
 import { difference, sha256 } from "../src/fixtures.ts";
@@ -25,14 +26,15 @@ if (onnxPath == null || weightsPath == null || cuesPath == null) {
 }
 const parity = process.env["PARITY"] === "1";
 ort.env.wasm.numThreads = 1;
-const engine = await getEngineMemoized({
+await using run = await videoRun({
   assets: {
     ...packagedFiles((url) => readFile(url)),
     hosted: () => Promise.resolve({ _tag: "Left" as const, left: "no hosted file" }),
   },
   runStorage: memoryStorage(),
+  tex: { sync: requireTex },
 });
-const narrator = load(engine, new Uint8Array(await readFile(weightsPath)));
+const narrator = load(new Uint8Array(await readFile(weightsPath)));
 narrator.setParity(parity);
 const level = parity ? "disabled" : "all";
 const session = await ort.InferenceSession.create(onnxPath, {

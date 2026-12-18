@@ -28,7 +28,6 @@ import { Capabilities } from "@beff/diy";
 import { TRACKS, videoRun } from "@beff/aula";
 import {
   type DrawnTimeline,
-  getG2pMemoized,
   Lazy,
   narrationScript,
   type TexCapability,
@@ -49,9 +48,6 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
@@ -101,14 +97,14 @@ test(
       path.basename(PROJECT),
     );
     if (project.music === false) throw new Error("the long music fixture has no music");
-    const script = narrationScript(engine, project, texts(project, host(capabilities, engine, ROOT, [])));
+    const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
     const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-    const { narration } = narratedChapter(engine, cues, speeches);
+    const { narration } = narratedChapter(cues, speeches);
     const rate = narration.sampleRate;
 
     const { seed } = project.music;
@@ -193,12 +189,7 @@ test(
 
     console.log(`music-level: narration ${voice.toFixed(1)} LUFS`);
     for (const track of TRACKS) {
-      const bed = loadMusicBed(
-        engine,
-        track,
-        await musicStems(voiceBag(runStorage), pickBed(engine, track, seed)),
-        MUSIC_MIX,
-      );
+      const bed = loadMusicBed(track, await musicStems(voiceBag(runStorage), pickBed(track, seed)), MUSIC_MIX);
       const all = levels(bed, 4);
       const pulse = levels(bed, 2);
       const low = levels(bed, 1);

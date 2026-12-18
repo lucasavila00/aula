@@ -16,6 +16,7 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
+import { videoRun } from "@beff/aula";
 import {
   type AssetsCapability,
   importTex,
@@ -123,8 +124,11 @@ const capabilities: Capabilities<
 Object.defineProperty(self, "aulaPaintTimes", { get: () => runStorage.get(PAINT_TIMES) });
 
 /** Serves the tasks of this worker. `early` are the messages that came before this module
- * loaded (pool-worker.ts kept them): they go first to the listener of the messages. */
-export function start(early: readonly MessageEvent[]): void {
+ * loaded (pool-worker.ts kept them): they go first to the listener of the messages. It opens the
+ * run of the worker one time, for the life of the worker. `ready` runs once the listeners are
+ * attached. */
+export async function start(early: readonly MessageEvent[], ready: () => void): Promise<void> {
+  await using aulaRun = await videoRun(capabilities);
   serveWorker(
     capabilities,
     {
@@ -151,7 +155,10 @@ export function start(early: readonly MessageEvent[]): void {
         page.resolve(pageShared);
         return capabilities;
       },
-      describe: (error) => workerCrash(capabilities, error),
+      describe: (error) => workerCrash(error),
     },
   );
+  ready();
+  // The run stays open for the life of the worker.
+  await new Promise<never>(() => undefined);
 }

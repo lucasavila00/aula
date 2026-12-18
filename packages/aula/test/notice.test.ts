@@ -24,23 +24,12 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import {
-  estimateNarration,
-  type FrameCommands,
-  getG2pMemoized,
-  narrationScript,
-  OP,
-  getSamplerMemoized,
-  readScene,
-} from "aula-engine";
+import { estimateNarration, type FrameCommands, narrationScript, OP, getSamplerMemoized, readScene } from "aula-engine";
 import { LAYER } from "./scene.ts";
 import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import type { Lazy } from "../src/thumbnail.ts";
 import { nodeEngine } from "../src/node.ts";
-
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 
 const NOTICE = "Confidential — do not share";
 
@@ -180,13 +169,13 @@ const over: Card = (s) => {
 function chapterCues(project: ResolvedVideo, index: number) {
   const read = readChapter(project, index, {});
   if (read.value == null) throw new Error(`chapter ${index} did not read`);
-  return narrationScript(engine, project, [read.value])[index] ?? [];
+  return narrationScript(project, [read.value])[index] ?? [];
 }
 
 /** The scene of chapter `index` of `project` drawn (0 is the title card). */
 function drawnScene(project: ResolvedVideo, index: number): Uint8Array {
-  const cues = index === 0 ? (narrationScript(engine, project, [])[0] ?? []) : chapterCues(project, index);
-  const drawn = renderChapter(project, index, { narration: estimateNarration(engine, cues, "en") });
+  const cues = index === 0 ? (narrationScript(project, [])[0] ?? []) : chapterCues(project, index);
+  const drawn = renderChapter(project, index, { narration: estimateNarration(cues, "en") });
   if (!drawn.ok || drawn.value?.scene == null) {
     throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   }
@@ -230,7 +219,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
     // The title card (chapter 0) and chapter 1: the notice is its own layer, with the chrome.
     for (const index of [0, 1]) {
       const scene = drawnScene(project, index);
-      const notices = readScene(engine, scene).layers.filter((layer) => (layer.flags & LAYER.NOTICE) !== 0);
+      const notices = readScene(scene).layers.filter((layer) => (layer.flags & LAYER.NOTICE) !== 0);
       expect(notices.length > 0).toBe(present);
       expect(notices.every((layer) => (layer.flags & LAYER.CHROME) !== 0)).toBe(true);
       using sampler = module.load(scene);

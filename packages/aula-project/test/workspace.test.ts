@@ -34,13 +34,10 @@ import {
   type WorkspaceFiles,
 } from "../src/workspace.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getG2pMemoized } from "aula-engine";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-/** The engine of the tests. */
-const engine = await getG2pMemoized(await nodeEngine());
 /** The engine as a capability. */
 const engineCapabilities = await nodeEngine();
 
@@ -299,7 +296,7 @@ describe("localProject", () => {
       ...tested,
       fs: { ...fs, existsSync, statSync, readFileSync },
     });
-    const project = localProject(engine, video, host(files, engine, root, []));
+    const project = localProject(video, host(files, root, []));
     const expected = [
       "video w, chapter 2: halfEditedSymbol is not defined",
       "video w, chapter 3: halfEditedSymbol is not defined",
@@ -328,7 +325,6 @@ describe("loadProject", () => {
       { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
     );
     const loaded = await loadProject(
-      engine,
       video,
       workspaceHost(() => []),
     );

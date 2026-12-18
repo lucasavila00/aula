@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import { getG2pMemoized } from "aula-engine";
+import { runEngine } from "aula-engine";
 import { render } from "../aula-cli/src/generated/aula-render.js";
 import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";
 import {
@@ -70,7 +70,6 @@ const expectedOf = (c: StressCase) => ({
 
 /** Runs one point in this process and writes its JSON line. */
 async function point(name: string, n: number, t: number, above: boolean): Promise<void> {
-  const engine = await getG2pMemoized(await nodeEngine());
   const c = caseNamed(name);
   let stills = 0;
   await using opened = await videoRun(await nodeEngine());
@@ -79,7 +78,6 @@ async function point(name: string, n: number, t: number, above: boolean): Promis
   else if (c == null) throw new Error(`no stress case ${name}`);
   else built = above && c.limit?.build != null ? c.limit.build(n, t) : c.build(n, t);
   const drawn = draw(
-    engine,
     built,
     t,
     () => performance.now(),
@@ -98,7 +96,7 @@ async function point(name: string, n: number, t: number, above: boolean): Promis
     drawn.error == null ? { kind: "ok" } : outcomeOf(drawn.error.code ?? "", drawn.error.message);
   const measured: Measured = {
     outcome,
-    memory: engine.memoryBytes(),
+    memory: runEngine().memoryBytes(),
     scene: Math.max(0, ...drawn.scenes),
     seconds: drawn.seconds,
     stills,

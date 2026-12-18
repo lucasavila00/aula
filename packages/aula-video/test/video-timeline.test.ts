@@ -4,21 +4,18 @@
 
 import { expect, test } from "vitest";
 
-import { DEFAULT_VOICE } from "@beff/aula";
+import { DEFAULT_VOICE, videoRun } from "@beff/aula";
 import {
   error,
+  runEngine,
   type CheckedChapter,
   type CheckedVideo,
   type CheckOptions,
   type ChapterText,
   type Diagnostic,
   type Pace,
-  getG2pMemoized,
 } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
-
-/** The engine of the tests. */
-const { engine } = await getG2pMemoized(await nodeEngine());
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -106,7 +103,7 @@ const chapterOf = (
 
 /** The model of `chapters`, each a target, with the findings of the video `findings`. */
 const check = (chapters: CheckedChapter[], findings: Diagnostic[], more: Partial<CheckOptions>): CheckedVideo =>
-  engine.videoCheck(chapters, {
+  runEngine().engine.videoCheck(chapters, {
     name: "v",
     title: "How speech is made",
     storyboard: "bars for phonemes",
@@ -133,9 +130,10 @@ const warning = (message: string, line: number): Diagnostic => ({
   hint: "a hint",
 });
 
-test("the chapter view has its items with their lines and notes, and the count line", () => {
+test("the chapter view has its items with their lines and notes, and the count line", async () => {
+  await using run = await videoRun(await nodeEngine());
   const video = check([chapterOf(sampleText(), "01-a", [], null)], [], {});
-  const lines = engine.timelineText(video).split("\n");
+  const lines = runEngine().engine.timelineText(video).split("\n");
   const at = lines.indexOf("## 01-a");
   expect(lines.slice(at, at + 7)).toEqual([
     "## 01-a",
@@ -159,7 +157,8 @@ test("the chapter view has its items with their lines and notes, and the count l
   expect(lines.at(-2)).toBe("v: 0 errors, 0 warnings, 0 open moves");
 });
 
-test("a finding is under its item with no source block, and with its place only when its line is not the item's", () => {
+test("a finding is under its item with no source block, and with its place only when its line is not the item's", async () => {
+  await using run = await videoRun(await nodeEngine());
   const video = check(
     [
       chapterOf(
@@ -177,7 +176,7 @@ test("a finding is under its item with no source block, and with its place only 
     [error("the fonts are missing", { code: "test" })],
     {},
   );
-  const text = engine.timelineText(video);
+  const text = runEngine().engine.timelineText(video);
   expect(text).toContain(
     [
       "   12       -   show the sentence, then its phonemes under it (25%)",
@@ -199,28 +198,34 @@ test("a finding is under its item with no source block, and with its place only 
   // With no timing there is no pace.
   expect(text).not.toContain("Pace");
   expect(text.endsWith("\nv: 2 errors, 3 warnings, 0 open moves\n")).toBe(true);
-  expect(engine.checkFindings(video).map((d) => d.message)).toEqual([
+  expect(
+    runEngine()
+      .engine.checkFindings(video)
+      .map((d) => d.message),
+  ).toEqual([
     "the fonts are missing",
     "AulaChapter: no metaphor",
     "on the show line",
     "inside the move function",
     "a line after the show",
   ]);
-  expect(engine.countLine(video.name, video.errors, video.warnings, video.openMoves)).toBe(
+  expect(runEngine().engine.countLine(video.name, video.errors, video.warnings, video.openMoves)).toBe(
     "v: 2 errors, 3 warnings, 0 open moves",
   );
 });
 
-test("a part of a chapter (<chapter>:<line>) has the items of its paragraph and no pace", () => {
+test("a part of a chapter (<chapter>:<line>) has the items of its paragraph and no pace", async () => {
+  await using run = await videoRun(await nodeEngine());
   const video = check([chapterOf(sampleText(), "01-a", [], chapterPace("a.ts", 12))], [], {
     targets: [{ chapter: 0, line: 21, cue: 2 }],
   });
   expect(video.chapters[0]?.line).toBe(21);
   expect(video.chapters[0]?.items.map((r) => r.line)).toEqual([20, 21, 22]);
-  expect(engine.timelineText(video)).not.toContain("Pace");
+  expect(runEngine().engine.timelineText(video)).not.toContain("Pace");
 });
 
-test("an embed item has its clip and the name of its still", () => {
+test("an embed item has its clip and the name of its still", async () => {
+  await using run = await videoRun(await nodeEngine());
   const text: ChapterText = {
     heading: "Clip",
     headingSpoken: "Clip",
@@ -273,7 +278,9 @@ test("an embed item has its clip and the name of its still", () => {
   ]);
   expect(items[2]?.clip).toEqual({ path: "clips/demo.mp4", length: "2.0 s" });
   expect(items[2]?.still).toBe("E0007");
-  expect(engine.timelineText(video)).toMatch(/^ +7 +- +embed the demo plays \(clips\/demo\.mp4, 2\.0 s\)$/m);
+  expect(runEngine().engine.timelineText(video)).toMatch(
+    /^ +7 +- +embed the demo plays \(clips\/demo\.mp4, 2\.0 s\)$/m,
+  );
 });
 
 /** The pace of a chapter of 12 words in 12 s, as the engine gives it (crates/aula-stage/tests/pace.rs). */
@@ -295,7 +302,8 @@ function chapterPace(file: string, words: number): Pace {
   };
 }
 
-test("the model has the pace of each chapter and of the video, and --json gives the same numbers", () => {
+test("the model has the pace of each chapter and of the video, and --json gives the same numbers", async () => {
+  await using run = await videoRun(await nodeEngine());
   const text = sampleText();
   const video = check(
     [chapterOf(text, "01-a", [], chapterPace("a.ts", 12)), chapterOf(text, "02-b", [], chapterPace("b.ts", 18))],
@@ -304,7 +312,7 @@ test("the model has the pace of each chapter and of the video, and --json gives 
   );
   // The video: the engine adds the chapters, and keeps the first of equal stretches.
   expect(video.video).toMatchObject({ words: 30, wordsAMinute: 75, silence: 14, shots: 4, waits: 2 });
-  const json: unknown = JSON.parse(engine.timelineJson(video));
+  const json: unknown = JSON.parse(runEngine().engine.timelineJson(video));
   expect(json).toMatchObject({
     title: "How speech is made",
     chapters: [
