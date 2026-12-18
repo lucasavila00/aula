@@ -76,7 +76,7 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { attempt, thumbnailModule, thumbnailScene } from "aula-project";
+import { PoolFailure, thumbnailModule, thumbnailScene } from "aula-project";
 import { stillPng } from "./still-png.ts";
 import { diskPath, inputsOf, type LoadedEntry, type SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -414,9 +414,13 @@ export async function checkRoot(
   await using lazies = Lazy.scope();
   const chapters = lazies.keyed(async (id: string): Promise<Either<Error, ResolvedVideo>> => {
     const video = projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`);
-    return await attempt(
-      targetChapters(capabilities, video, only, false).then((targets) => resolveChapters(video, targets)),
-    );
+    try {
+      const targets = await targetChapters(capabilities, video, only, false);
+      return { _tag: "Right", right: await resolveChapters(video, targets) };
+    } catch (error: unknown) {
+      if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
+      return { _tag: "Left", left: error };
+    }
   });
   // A check of whole videos reads the lazy parts from the bundle of the root, as `aula site` does
   // (ADR 16): it bundles the root one time. `aula check` also draws each thumbnail, so Node finds a
@@ -440,27 +444,33 @@ export async function checkRoot(
         );
   const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
     const chapterLoad = await chapters(video.id);
-    const checked: Either<Error, CheckSlot> =
-      chapterLoad._tag === "Left"
-        ? chapterLoad
-        : await attempt(
-            checkLines(
-              capabilities,
-              cwd,
-              folder,
-              chapterLoad.right,
-              only,
-              json,
-              parts.get(chapterLoad.right.id) ?? [],
-              false,
-            ).then((lines): CheckSlot => ({ ...lines, skipped: false })),
-          );
+    let checked: Either<Error, CheckSlot>;
+    if (chapterLoad._tag === "Left") {
+      checked = chapterLoad;
+    } else {
+      try {
+        const lines = await checkLines(
+          capabilities,
+          cwd,
+          folder,
+          chapterLoad.right,
+          only,
+          json,
+          parts.get(chapterLoad.right.id) ?? [],
+          false,
+        );
+        checked = { _tag: "Right", right: { ...lines, skipped: false } };
+      } catch (error: unknown) {
+        if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
+        checked = { _tag: "Left", left: error };
+      }
+    }
     // One video: its error goes up as it is.
     if (!progress) {
       if (checked._tag === "Left") throw checked.left;
       return checked.right;
     }
-    // A failure of the pool itself goes up (`attempt`).
+    // A failure of the pool itself goes up.
     return checked._tag === "Right"
       ? checked.right
       : await failedCheck(capabilities, cwd, video.id, json, checked.left);

@@ -19,7 +19,6 @@ export type { PageData } from "./parsers.ts";
 export {
   PoolFailure,
   WORKER_MEMORY,
-  attempt,
   browserSize,
   createPool,
   importModule,

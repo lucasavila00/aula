@@ -141,7 +141,6 @@ import {
   type StageCapability,
   type WorkspaceCapability,
 } from "./built-workspace.ts";
-import { attempt } from "./pool.ts";
 import { type Due, workersNeeded } from "./schedule.ts";
 import {
   type BuildLike,

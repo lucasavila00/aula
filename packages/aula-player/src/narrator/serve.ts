@@ -9,7 +9,7 @@
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { TextCue } from "aula-voice";
-import { attempt } from "aula-project";
+import { PoolFailure } from "aula-project";
 
 import type { Speech } from "../capabilities.ts";
 import type { NarratorAnswer, NarratorProgress, SpeakRequest } from "./protocol.ts";
@@ -45,15 +45,22 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
     for (const request of pending.values()) if (request.voice !== spoken) request.stop.abort();
     const stop = new AbortController();
     pending.set(id, { voice: spoken, stop });
-    const answered = voice.speak(words, spoken, language, text, stop.signal).then((speech) => {
-      post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
-    });
-    void attempt(answered).then((result) => {
+    const answer = async (): Promise<void> => {
+      try {
+        const speech = await voice.speak(words, spoken, language, text, stop.signal);
+        post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
+      } catch (error: unknown) {
+        if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
+        pending.delete(id);
+        if (stop.signal.aborted) post({ kind: "dropped", id }, []);
+        else post(failure(error), []);
+        return;
+      }
       pending.delete(id);
       if (stop.signal.aborted) post({ kind: "dropped", id }, []);
-      else if (result._tag === "Left") post(failure(result.left), []);
       else if (opening) progress({ kind: "ready" });
-    });
+    };
+    void answer();
   });
   port.start();
 }

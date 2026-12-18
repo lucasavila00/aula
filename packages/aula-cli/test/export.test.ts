@@ -24,11 +24,11 @@ import {
 import {
   AulaError,
   getG2pMemoized,
+  settled,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import { attempt } from "aula-project";
 import type { SpawnCapability } from "aula-project/node";
 import { type Speech, type Narrator, type NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -370,8 +370,8 @@ test("a missing ffmpeg is the same AulaError with and without a stdin feeder", a
   await using opened = await videoRun(await nodeEngine());
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fake spawn keeps spawn's shape, with another binary
   const capabilities = Capabilities.create<SpawnCapability>({ spawn: missingFfmpeg as typeof spawn });
-  const plain = await attempt(ffmpeg(capabilities, ["-version"]));
-  const fed = await attempt(ffmpegFed(capabilities, ["-version"], async () => undefined));
+  const plain = await settled(ffmpeg(capabilities, ["-version"]));
+  const fed = await settled(ffmpegFed(capabilities, ["-version"], async () => undefined));
   const lefts = [plain, fed].map((outcome) => (outcome._tag === "Left" ? outcome.left : null));
   for (const left of lefts) {
     expect(left).toBeInstanceOf(AulaError);

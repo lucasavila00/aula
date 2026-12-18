@@ -829,14 +829,3 @@ export function serveTasks(
     chain = chain.then(() => serve(message));
   };
 }
-
-/** The result of a task as an Either: `Left` with the error of a task that failed (it threw, or
- * its worker stopped). A failure of the pool itself (`PoolFailure`) goes up. */
-export async function attempt<R>(running: Promise<R>): Promise<Either<Error, R>> {
-  try {
-    return { _tag: "Right", right: await running };
-  } catch (error: unknown) {
-    if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
-    return { _tag: "Left", left: error };
-  }
-}

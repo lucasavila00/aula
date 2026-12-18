@@ -14,10 +14,9 @@ import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 
-import { getCatalogMemoized, Problems, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { getCatalogMemoized, Problems, settled, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { declaredRoot, loadEntry, type LoadModule } from "../src/node.ts";
 import type { FsCapability } from "aula-voice/node";
-import { attempt } from "../src/pool.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
@@ -132,14 +131,14 @@ test("an unresolvable theme specifier is bad-entry, naming the specifier (#1444)
       message: `aula.json declares theme "my-kit/theme", but it cannot be resolved from .`,
     }),
   ];
-  const unresolved = await attempt(
+  const unresolved = await settled(
     declaredRoot(capabilities, repo, repo, async () => ({ _tag: "Left" as const, left: "no such package" })),
   );
   if (unresolved._tag === "Right") throw new Error("declaredRoot did not throw");
   if (!(unresolved.left instanceof Problems)) throw unresolved.left;
   expect(unresolved.left.diagnostics).toEqual(expected);
   // A resolver that gives a Left resolves nothing, with the same error.
-  const throwing = await attempt(
+  const throwing = await settled(
     declaredRoot(capabilities, repo, repo, async () => ({ _tag: "Left" as const, left: "no such package" })),
   );
   if (throwing._tag === "Right") throw new Error("declaredRoot did not throw");
@@ -207,7 +206,7 @@ test("a theme package that gives no target is bad-entry, naming the specifier", 
     [],
   );
   const repo = temp.path;
-  const result = await attempt(declaredRoot(capabilities, repo, repo));
+  const result = await settled(declaredRoot(capabilities, repo, repo));
   if (result._tag === "Right") throw new Error("declaredRoot did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
   expect(result.left.diagnostics).toEqual([
@@ -221,7 +220,7 @@ test("a theme package that gives no target is bad-entry, naming the specifier", 
 /** The `bad-aula-json` diagnostics of the `aula.json` of `text` in a temporary base. */
 async function badOf(text: string) {
   await using temp = await base(new Map([["aula.json", text]]), []);
-  const result = await attempt(declaredRoot(capabilities, temp.path, temp.path));
+  const result = await settled(declaredRoot(capabilities, temp.path, temp.path));
   if (result._tag === "Right") throw new Error("declaredRoot did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
   return result.left.diagnostics;
@@ -240,7 +239,7 @@ test('bundle.voices of aula.json is "all" or a list of voice ids; a wrong id lis
   await using run = await videoRun(await nodeEngine());
   expect((await declared(`{"voices": "all"}`))?.bundle).toEqual({ voices: "all" });
   expect((await declared(`{"voices": ["phonon/hugh"]}`))?.bundle).toEqual({ voices: ["phonon/hugh"] });
-  const wrong = await attempt(declared(`{"voices": ["phonon/nope"]}`));
+  const wrong = await settled(declared(`{"voices": ["phonon/nope"]}`));
   if (wrong._tag === "Right" || !(wrong.left instanceof Problems)) throw new Error("expected Problems");
   const message = wrong.left.diagnostics[0]?.message ?? "";
   const voices = (await getCatalogMemoized(capabilities)).voices.map((voice) => voice.id);
@@ -309,7 +308,7 @@ test("a missing entry file is bad-entry, naming aula.json", async () => {
     [],
   );
   const repo = temp.path;
-  const result = await attempt(
+  const result = await settled(
     loadEntry(capabilities, loaderOf(new Map<string, unknown>()), repo, repo, [], undefined),
   );
   if (result._tag === "Right") throw new Error("loadEntry did not throw");
@@ -333,7 +332,7 @@ test("a missing theme file is bad-entry, naming aula.json", async () => {
     [],
   );
   const repo = temp.path;
-  const result = await attempt(
+  const result = await settled(
     loadEntry(capabilities, loaderOf(new Map<string, unknown>([["main.ts", aVideo("v")]])), repo, repo, [], undefined),
   );
   if (result._tag === "Right") throw new Error("loadEntry did not throw");
@@ -357,8 +356,8 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
     [],
   );
   const repo = temp.path;
-  const attemptLoad = (theme: unknown) =>
-    attempt(
+  const loadOf = (theme: unknown) =>
+    settled(
       loadEntry(
         capabilities,
         loaderOf(
@@ -373,7 +372,7 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
         kitThemeFile,
       ),
     );
-  const notAPart = await attemptLoad(42);
+  const notAPart = await loadOf(42);
   if (notAPart._tag === "Right") throw new Error("loadEntry did not throw");
   if (!(notAPart.left instanceof Problems)) throw notAPart.left;
   expect(notAPart.left.diagnostics).toEqual([
@@ -382,7 +381,7 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
       message: `aula.json declares theme "my-kit/theme": the theme must be an object of groups`,
     }),
   ]);
-  const badField = await attemptLoad({ picture: { ink: 0 } });
+  const badField = await loadOf({ picture: { ink: 0 } });
   if (badField._tag === "Right") throw new Error("loadEntry did not throw");
   if (!(badField.left instanceof Problems)) throw badField.left;
   expect(badField.left.diagnostics).toEqual([
@@ -404,7 +403,7 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
     [],
   );
   const repo = temp.path;
-  const notAPart = await attempt(
+  const notAPart = await settled(
     loadEntry(
       capabilities,
       loaderOf(
@@ -428,7 +427,7 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
     }),
   ]);
 
-  const badField = await attempt(
+  const badField = await settled(
     loadEntry(
       capabilities,
       loaderOf(
@@ -464,7 +463,7 @@ test("an entry module that fails to load throws its error as it is", async () =>
     [],
   );
   const repo = temp.path;
-  const result = await attempt(
+  const result = await settled(
     loadEntry(
       capabilities,
       loaderOf(new Map<string, unknown>([["main.ts", new Error("kaboom")]])),
