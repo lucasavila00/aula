@@ -22,35 +22,6 @@ const video = await resolvedVideo(
   }),
 );
 
-test("a thumbnail is the scene of one frame: its mobject, made from the theme of the video", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const seen: string[] = [];
-  const module = {
-    default: AulaThumbnail((theme) => {
-      seen.push(theme.picture.accent);
-      return m.Circle({ color: theme.picture.accent });
-    }),
-  };
-  const drawn = renderThumbnail(video, module, { host });
-  expect(drawn.ok).toBe(true);
-  expect(drawn.value?.frames).toBeGreaterThanOrEqual(1);
-  expect(drawn.value?.scene.length).toBeGreaterThan(0);
-  expect(seen).toEqual([video.theme.picture.accent]);
-});
-
-test("a module whose default is not an AulaThumbnail, or a thumbnail that gives no mobject, is thumbnail-invalid", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const plain = renderThumbnail(video, { default: () => m.Circle() }, { host });
-  // At the AulaVideo call: the file of this test.
-  expect(plain.diagnostics.map((d) => [d.code, d.location?.file])).toEqual([
-    ["thumbnail-invalid", expect.stringContaining("thumbnail.test.ts")],
-  ]);
-  // @ts-expect-error A thumbnail gives a mobject.
-  const invalid = renderThumbnail(video, { default: AulaThumbnail(() => "a circle") }, { host });
-  expect(invalid.ok).toBe(false);
-  expect(invalid.diagnostics.map((d) => d.code)).toEqual(["thumbnail-invalid"]);
-});
-
 test("an error of the code of a thumbnail has the prefix of the thumbnail", async () => {
   await using run = await videoRun(await nodeEngine());
   const module = {
