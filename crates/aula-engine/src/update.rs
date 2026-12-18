@@ -84,7 +84,7 @@ pub(crate) fn notice(file: &str, installed: &str) -> Result<Option<String>, Diag
 /// before `now`.
 pub(crate) fn due(file: &str, now: f64) -> bool {
     match kept(file) {
-        Ok(Some(check)) => !(now - check.checked < CHECK_EVERY),
+        Ok(Some(check)) => now - check.checked >= CHECK_EVERY,
         _ => true,
     }
 }

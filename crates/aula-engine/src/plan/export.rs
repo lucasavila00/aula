@@ -5,7 +5,7 @@ use aula_diagnostic as d;
 use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{
     CaptionsMode, ExportChapter, ExportClip, ExportDrawn, ExportEvent, ExportMusic, ExportOptions,
-    ExportSteps, Guest, TimedVideo, VideoClip, VideoFormat,
+    ExportSteps, TimedVideo, VideoClip, VideoFormat,
 };
 
 /// The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). A

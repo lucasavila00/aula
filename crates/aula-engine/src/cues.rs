@@ -283,9 +283,7 @@ pub(crate) fn kept(
     };
     let value: Value = serde_json::from_slice(&bytes)
         .map_err(|error| failure(format!("read {shown} failed: {error}")))?;
-    parse_timing(&value)
-        .map(Some)
-        .map_err(|error| failure(format!("read {shown} failed: {error}")))
+    parse_timing(&value).map(Some).map_err(|error| failure(format!("read {shown} failed: {error}")))
 }
 
 /// Writes the kept cue time of `key` for `build` in `cues`, atomically.
