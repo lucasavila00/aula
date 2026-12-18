@@ -26,6 +26,8 @@ mod text;
 mod tts;
 mod update;
 
+pub use mobject::constants;
+
 use std::cell::{Cell, RefCell};
 use std::f64::consts::TAU;
 use std::rc::Rc;
@@ -2731,10 +2733,6 @@ impl Guest for Component {
                 .collect();
             Ok((records, virtual_time))
         })
-    }
-
-    fn constants() -> bindings::exports::aula::engine::engine::EngineConstants {
-        mobject::constants()
     }
 
     // text rules

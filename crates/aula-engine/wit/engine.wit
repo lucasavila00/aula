@@ -1174,46 +1174,6 @@ interface engine {
   /// `padding` to 3. The second value is the resolved virtual time.
   stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: option<f64>, dt: option<f64>, virtual-time: option<f64>, max-anchors-per-line: option<f64>, padding: option<f64>) -> result<tuple<list<stream-line>, f64>, diagnostic>;
 
-  // constants
-  /// The ops of the commands of a frame.
-  record engine-ops { clear: u32, fill: u32, stroke: u32, picture: u32 }
-  /// The words of each command of a frame, the op word included.
-  record engine-op-words { clear: u32, fill: u32, stroke: u32, picture: u32 }
-  /// The tracks of a raw segment, by their place in its data.
-  record engine-slots {
-    outline: u32, position: u32, scale: u32,
-    fill-color: u32, rotation: u32, fill-opacity: u32, opacity: u32,
-    stroke-color: u32, stroke-opacity: u32, stroke-width: u32,
-    morph: u32,
-  }
-  /// The kinds of the segments of a layer.
-  record engine-kinds {
-    hold: u32, transform: u32, morph: u32, raw: u32, partial: u32,
-    border-fill: u32, along: u32,
-  }
-  /// The flags of a layer (`chrome`, `picture`, `notice`) and of a raw segment (`fill`, `stroke`).
-  record engine-layers { chrome: u32, picture: u32, fill: u32, stroke: u32, notice: u32 }
-  /// The constants of the engine and of the scene format that TypeScript reads.
-  record engine-constants {
-    origin: point, up: point, down: point, left: point, right: point,
-    ul: point, ur: point, dl: point, dr: point,
-    frame-width: f64, frame-height: f64,
-    /// The height of the notice band at the bottom of the frame, always reserved.
-    notice-band: f64,
-    /// The width of a frame in pixels.
-    pixel-width: u32,
-    white: color, black: color,
-    /// Frames per second of a chapter run and of its scene.
-    fps: f64,
-    ops: engine-ops,
-    op-words: engine-op-words,
-    slots: engine-slots,
-    kinds: engine-kinds,
-    layers: engine-layers,
-    /// The attribute of the root element of a page that plays a video.
-    video-page-mark: string,
-  }
-  constants: func() -> engine-constants;
 
   /// One spoken word of a cue and the audio sample where it starts. Word i of a cue is word i
   /// of its text (`words`).

@@ -8,20 +8,14 @@
 // - the renderer: crates/aula-render -> packages/aula-cli/src/generated.
 // It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
 // component: packages/aula-engine/src/generated/sampler.wasm. The render worker of the web app
-// loads it (src/sampler.ts). Last, the license texts of the Rust crates in the three wasm files:
-// generated/rust-crates-LICENSES.txt (rust-licenses.ts).
+// loads it (src/sampler.ts). The native `constants` binary of the engine
+// (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. Last, the license
+// texts of the Rust crates in the three wasm files: generated/rust-crates-LICENSES.txt
+// (rust-licenses.ts).
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempDisposableSync,
-  rmSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -227,7 +221,7 @@ function samplerExportsSource(bytes: Uint8Array): string {
   ].join("\n");
 }
 
-/** The constants that `constants` of the engine returns, with the names of the generated file. */
+/** The JSON that the `constants` binary of the engine prints, with the names of the generated file. */
 interface GeneratedConstants {
   origin: [number, number];
   up: [number, number];
@@ -287,7 +281,7 @@ function objectText(name: string, entries: readonly (readonly [string, number])[
   return `export const ${name} = { ${fields} } as const;`;
 }
 
-/** The TypeScript values of `constants` of the engine, with no import of the engine. */
+/** The TypeScript values of the engine's constants, with no import of the engine. */
 function constantsSource(c: GeneratedConstants): string {
   return [
     "// Written by scripts/engine-build.ts from `constants` of the engine (crates/aula-engine/src/mobject.rs).",
@@ -403,6 +397,7 @@ async function build(component: Component): Promise<void> {
       "wasm32-unknown-unknown",
       "-p",
       component.crate,
+      "--lib",
       "--crate-type",
       "cdylib",
     ],
@@ -471,30 +466,22 @@ function buildSampler(): void {
   writeFileSync(join(dir, "sampler-exports.ts"), samplerExportsSource(bytes));
 }
 
-declare const WebAssembly: {
-  compile(bytes: Uint8Array): Promise<unknown>;
-};
-
-/** Loads the built engine component in Node, calls `constants`, and writes the TypeScript
- * values into the engine's generated folder. */
-async function writeConstants(): Promise<void> {
-  const path = join(ROOT, COMPONENT_OUTPUTS.engine, "constants.ts");
-  // The build just cleared the output folder: give the import graph a placeholder `constants.ts`
-  // (run.ts reads `FPS` at import) until the engine gives the real values.
-  if (!existsSync(path)) writeFileSync(path, "export const FPS = 60;\n");
-  const { engineClient } = await import("../src/load.ts");
-  const { CORE } = await import("../src/capability.ts");
-  const modules: Record<string, unknown> = {};
-  for (const url of Object.values(CORE)) {
-    modules[url.href] = await WebAssembly.compile(readFileSync(fileURLToPath(url)));
-  }
-  const client = await engineClient(modules);
-  const constants: GeneratedConstants = client.engine.constants();
-  writeFileSync(path, constantsSource(constants));
+/** Runs the native `constants` binary of crates/aula-engine and writes its JSON as the
+ * TypeScript values into the engine's generated folder. */
+function writeConstants(): void {
+  const run = spawnSync(
+    "cargo",
+    ["run", "--release", "--locked", "--quiet", "-p", "aula-engine", "--bin", "constants"],
+    { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, ...CARGO_ENV } },
+  );
+  if (run.status !== 0)
+    throw new Error("cargo could not run the constants of crates/aula-engine (see the errors above)");
+  const constants: GeneratedConstants = JSON.parse(run.stdout);
+  writeFileSync(join(ROOT, COMPONENT_OUTPUTS.engine, "constants.ts"), constantsSource(constants));
 }
 
 for (const component of COMPONENTS) await build(component);
-await writeConstants();
+writeConstants();
 buildSampler();
 // The licenses of the Rust crates in the three wasm files (rust-licenses.ts).
 writeRustLicenses(ROOT, join(ROOT, COMPONENT_OUTPUTS.engine, RUST_LICENSES_FILE));

@@ -8,11 +8,10 @@ use aula_mobject::{Color, Mob, motion};
 use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
-    EngineKinds, EngineLayers, EngineOpWords, EngineOps, EngineSlots, FaceStyle, FontDefaults,
-    Glyph, GridOptions, GuestMobject, GuestTracker, JointType, LoadedFont, Mobject, MobjectBorrow,
-    NumberLineSettings, NumberSettings, ShapedText, StyleOptions, TextRole, TextSettings,
-    TextSlant,
+    Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, FaceStyle,
+    FontDefaults, Glyph, GridOptions, GuestMobject, GuestTracker, JointType, LoadedFont, Mobject,
+    MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, StyleOptions, TextRole,
+    TextSettings, TextSlant,
 };
 use crate::point;
 use crate::{AnimationRes, Callback, color, color_or, hex, num, num_or, pt, pts, run, threw};
@@ -334,74 +333,77 @@ pub(crate) fn arrow_options(l: &str, o: ArrowOptions) -> Result<ArrowOpts, Diagn
     })
 }
 
-/// Directions, frame size and the engine's colours, and the numbers of the scene format.
-pub(crate) fn constants() -> EngineConstants {
+/// Directions, frame size and the engine's colours, and the numbers of the scene format, as the
+/// JSON object that the build of the TypeScript package writes as `src/generated/constants.ts`
+/// (`cargo run --bin constants`).
+pub fn constants() -> serde_json::Value {
     use aula_mobject::{
         DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, PIXEL_WIDTH, RIGHT, UL,
         UP, UR,
     };
     use aula_scene::binary::{CHROME, FILL, NOTICE, PICTURE as LAYER_PICTURE, STROKE, kind, slot};
     use aula_scene::sample::op;
-    EngineConstants {
-        origin: point(ORIGIN),
-        up: point(UP),
-        down: point(DOWN),
-        left: point(LEFT),
-        right: point(RIGHT),
-        ul: point(UL),
-        ur: point(UR),
-        dl: point(DL),
-        dr: point(DR),
-        frame_width: FRAME_WIDTH,
-        frame_height: FRAME_HEIGHT,
-        notice_band: NOTICE_BAND,
-        pixel_width: PIXEL_WIDTH,
-        white: hex(WHITE),
-        black: hex(BLACK),
-        fps: aula_stage::chapter::FPS,
-        ops: EngineOps {
-            clear: op::CLEAR,
-            fill: op::FILL,
-            stroke: op::STROKE,
-            picture: op::PICTURE,
+    use serde_json::json;
+    json!({
+        "origin": point(ORIGIN),
+        "up": point(UP),
+        "down": point(DOWN),
+        "left": point(LEFT),
+        "right": point(RIGHT),
+        "ul": point(UL),
+        "ur": point(UR),
+        "dl": point(DL),
+        "dr": point(DR),
+        "frameWidth": FRAME_WIDTH,
+        "frameHeight": FRAME_HEIGHT,
+        "noticeBand": NOTICE_BAND,
+        "pixelWidth": PIXEL_WIDTH,
+        "white": hex(WHITE),
+        "black": hex(BLACK),
+        "fps": aula_stage::chapter::FPS,
+        "ops": {
+            "clear": op::CLEAR,
+            "fill": op::FILL,
+            "stroke": op::STROKE,
+            "picture": op::PICTURE,
         },
-        op_words: EngineOpWords {
-            clear: op::CLEAR_WORDS,
-            fill: op::FILL_WORDS,
-            stroke: op::STROKE_WORDS,
-            picture: op::PICTURE_WORDS,
+        "opWords": {
+            "clear": op::CLEAR_WORDS,
+            "fill": op::FILL_WORDS,
+            "stroke": op::STROKE_WORDS,
+            "picture": op::PICTURE_WORDS,
         },
-        slots: EngineSlots {
-            outline: slot::OUTLINE as u32,
-            position: slot::POSITION as u32,
-            scale: slot::SCALE as u32,
-            fill_color: slot::FILL_COLOR as u32,
-            rotation: slot::ROTATION as u32,
-            fill_opacity: slot::FILL_OPACITY as u32,
-            opacity: slot::OPACITY as u32,
-            stroke_color: slot::STROKE_COLOR as u32,
-            stroke_opacity: slot::STROKE_OPACITY as u32,
-            stroke_width: slot::STROKE_WIDTH as u32,
-            morph: slot::MORPH as u32,
+        "slots": {
+            "outline": slot::OUTLINE,
+            "position": slot::POSITION,
+            "scale": slot::SCALE,
+            "fillColor": slot::FILL_COLOR,
+            "rotation": slot::ROTATION,
+            "fillOpacity": slot::FILL_OPACITY,
+            "opacity": slot::OPACITY,
+            "strokeColor": slot::STROKE_COLOR,
+            "strokeOpacity": slot::STROKE_OPACITY,
+            "strokeWidth": slot::STROKE_WIDTH,
+            "morph": slot::MORPH,
         },
-        kinds: EngineKinds {
-            hold: kind::HOLD,
-            transform: kind::TRANSFORM,
-            morph: kind::MORPH,
-            raw: kind::RAW,
-            partial: kind::PARTIAL,
-            border_fill: kind::BORDER_FILL,
-            along: kind::ALONG,
+        "kinds": {
+            "hold": kind::HOLD,
+            "transform": kind::TRANSFORM,
+            "morph": kind::MORPH,
+            "raw": kind::RAW,
+            "partial": kind::PARTIAL,
+            "borderFill": kind::BORDER_FILL,
+            "along": kind::ALONG,
         },
-        layers: EngineLayers {
-            chrome: CHROME,
-            picture: LAYER_PICTURE,
-            fill: FILL,
-            stroke: STROKE,
-            notice: NOTICE,
+        "layers": {
+            "chrome": CHROME,
+            "picture": LAYER_PICTURE,
+            "fill": FILL,
+            "stroke": STROKE,
+            "notice": NOTICE,
         },
-        video_page_mark: aula_site::VIDEO_PAGE_MARK.to_owned(),
-    }
+        "videoPageMark": aula_site::VIDEO_PAGE_MARK,
+    })
 }
 
 macro_rules! label {
