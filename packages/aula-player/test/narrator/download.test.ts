@@ -153,8 +153,6 @@ test("a Phonon file with other bytes: the error names the file and its SHA-256",
   const { files } = host(new Map([["https://host.test/abc/voice.bin", () => new Response(new Uint8Array([9, 9]))]]));
   expect(await files(file, URL_OF)).toEqual({
     _tag: "Left",
-    left: expect.stringMatching(
-      /^voice\.bin: https:\/\/host\.test\/abc\/voice\.bin: the file has the SHA-256 /,
-    ),
+    left: expect.stringMatching(/^voice\.bin: https:\/\/host\.test\/abc\/voice\.bin: the file has the SHA-256 /),
   });
 });

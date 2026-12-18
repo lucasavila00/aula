@@ -90,20 +90,21 @@ async function perform(
       case "run": {
         const code = await runShown(capabilities, effect.command, effect.args, effect.cwd);
         if (code !== 0) throw new Error(`it stopped with exit code ${code}`);
-        return { _tag: "Right", right: undefined };
+        break;
       }
       case "write":
         await capabilities.fs.mkdir(path.dirname(effect.file), { recursive: true });
         await capabilities.fs.writeFile(effect.file, effect.text);
-        return { _tag: "Right", right: undefined };
+        break;
       case "remove":
         await capabilities.fs.rm(effect.path, { recursive: true });
-        return { _tag: "Right", right: undefined };
+        break;
       case "link":
         await capabilities.fs.mkdir(path.dirname(effect.at), { recursive: true });
         await capabilities.fs.symlink(path.relative(path.dirname(effect.at), effect.target), effect.at);
-        return { _tag: "Right", right: undefined };
+        break;
     }
+    return { _tag: "Right", right: undefined };
   } catch (cause: unknown) {
     return { _tag: "Left", left: asError(cause) };
   }
@@ -113,22 +114,22 @@ async function perform(
 export async function read(
   capabilities: Capabilities<FsCapability>,
   file: string,
-  encoding: "utf8",
-): Promise<Either<Error, string>>;
+  _encoding: "utf8",
+): Promise<Either<Error, string>> {
+  try {
+    return { _tag: "Right", right: capabilities.fs.readFileSync(file, "utf8") };
+  } catch (cause: unknown) {
+    return { _tag: "Left", left: asError(cause) };
+  }
+}
+
 /** Lists `folder`: a Left when it cannot be read. */
-export async function read(
+export async function readDir(
   capabilities: Capabilities<FsCapability>,
   folder: string,
-  options: { withFileTypes: true },
-): Promise<Either<Error, Dirent[]>>;
-export async function read(
-  capabilities: Capabilities<FsCapability>,
-  at: string,
-  mode: "utf8" | { withFileTypes: true },
-): Promise<Either<Error, string | Dirent[]>> {
+): Promise<Either<Error, Dirent[]>> {
   try {
-    if (mode === "utf8") return { _tag: "Right", right: capabilities.fs.readFileSync(at, "utf8") };
-    return { _tag: "Right", right: await capabilities.fs.readdir(at, mode) };
+    return { _tag: "Right", right: await capabilities.fs.readdir(folder, { withFileTypes: true }) };
   } catch (cause: unknown) {
     return { _tag: "Left", left: asError(cause) };
   }

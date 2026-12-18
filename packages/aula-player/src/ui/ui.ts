@@ -59,9 +59,7 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState, strings: UiSt
         download = new AbortController();
         void edge.prepare(effect.voice, download.signal).then((result) => {
           ui.send(
-            result._tag === "Right"
-              ? { type: "prepared", id }
-              : { type: "prepare failed", id, message: result.left },
+            result._tag === "Right" ? { type: "prepared", id } : { type: "prepare failed", id, message: result.left },
           );
         });
         return;

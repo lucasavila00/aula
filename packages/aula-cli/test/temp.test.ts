@@ -128,9 +128,9 @@ test("a project that does not load removes the folder of its loader", async () =
   });
   const resolved = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), root.path, false);
   expect(resolved._tag).toBe("Left");
-  expect(
-    resolved._tag === "Left" ? resolved.left.map((diagnostic) => diagnostic.message).join("\n") : "",
-  ).toContain("the project stopped");
+  expect(resolved._tag === "Left" ? resolved.left.map((diagnostic) => diagnostic.message).join("\n") : "").toContain(
+    "the project stopped",
+  );
   const loader = removed.filter((folder) => path.basename(folder).startsWith("aula-workspace-"));
   expect(loader).toHaveLength(1);
   expect(loader.filter((folder) => existsSync(folder))).toEqual([]);

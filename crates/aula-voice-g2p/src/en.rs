@@ -440,10 +440,7 @@ type Found = Option<String>;
 impl Lexicon {
     /// The lexicon from prebuilt front-coded binary tables.
     pub fn from_bin(gold: &'static [u8], silver: &'static [u8]) -> Result<Lexicon, String> {
-        Ok(Lexicon {
-            golds: FrontDict::from_bytes(gold)?,
-            silvers: FrontDict::from_bytes(silver)?,
-        })
+        Ok(Lexicon { golds: FrontDict::from_bytes(gold)?, silvers: FrontDict::from_bytes(silver)? })
     }
 
     fn gold_plain(&self, word: &str) -> String {

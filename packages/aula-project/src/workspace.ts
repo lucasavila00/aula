@@ -35,14 +35,7 @@ import {
   getEngineMemoized,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
-import {
-  type Bundler,
-  bundleWorkspace,
-  ENTRY_HINT,
-  noAulaJson,
-  type Tree,
-  type WorkspaceBundle,
-} from "./bundle.ts";
+import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
 
 import {
   slideTextScene,
@@ -262,8 +255,7 @@ export function themePartOf(
   );
   if (problems.length > 0) return { _tag: "Left", left: problems };
   // `checkThemePart` has validated the export as a theme part above.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated by checkThemePart
-  return { _tag: "Right", right: exported as Engine.ThemePart };
+  return { _tag: "Right", right: exported };
 }
 
 /** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
