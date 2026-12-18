@@ -32,10 +32,10 @@ pub mod taggers;
 mod voices;
 
 pub use files::{
-    BundleFile, BundleRead, CodeFile, CodeOutput, CopyFile, FileRoot, ManifestFile, PageVideo,
-    SiteCode, SiteContent, SiteFile, SiteFilesOptions, SiteListedSeries, SiteListedVideo,
-    SiteListing, SiteRoot, VIDEO_PAGE_MARK, bundle_manifest, content_type, earlier_files,
-    link_bundle, read_bundle, site_files,
+    BundleFile, BundleRead, CodeFile, CodeOutput, CopyFile, FileRoot, ManifestFile, PageData,
+    PageVideo, PlayerPage, SiteCode, SiteContent, SiteFile, SiteFilesOptions, SiteListedSeries,
+    SiteListedVideo, SiteListing, SiteRoot, VIDEO_PAGE_MARK, bundle_manifest, content_type,
+    earlier_files, link_bundle, player_manifest, player_page, read_bundle, site_files,
 };
 pub use out::{SiteRemoval, list_name};
 

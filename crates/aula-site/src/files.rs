@@ -247,6 +247,8 @@ const CODE: &str = "code/";
 const MEDIA: &str = "media/";
 /// The manifest of a video bundle, in its folder.
 pub const MANIFEST: &str = "aula-bundle.json";
+/// The manifest of a player, next to its `index.html`.
+pub const PLAYER_MANIFEST: &str = "aula-player.json";
 /// The version of the format of a video bundle: the player refuses another.
 pub const BUNDLE_FORMAT: u32 = 1;
 /// The attribute of the root element of a page that plays a video: the player, the article and
@@ -336,7 +338,7 @@ fn json_string(text: &str) -> String {
 
 /// An error of the built page: it is not the template of this version of aula.
 fn page_error(message: impl Into<String>) -> Diagnostic {
-    Diagnostic::error(message).code("site-page").hint("run `pnpm --filter aula-player build`")
+    Diagnostic::error(message).code("site-page").hint("run `pnpm --filter @beff/aula-player build`")
 }
 
 /// The id of the page's build: the folder of its entry chunk, `assets/<id>/index.js`.
@@ -508,29 +510,108 @@ fn hosted_files(
     Ok((files, weights))
 }
 
-/// The page data of the site (`PageData` of aula-project): its site list, its weight file (the
-/// URL where the page loads it, and its pin), its language, and the voices of the
-/// site that speak its language (with `--copy-assets`, only the voices that it bundles).
-fn page_data(
-    list: &str,
-    weights: (&str, &PinnedFile),
-    language: NarrationLanguage,
-    voices: Vec<&str>,
-) -> String {
-    let (url, file) = weights;
-    let mut data = format!(
+/// The data of a page (`PageData` of aula-project): the URL of its site list, its weight file
+/// (the URL where the page loads it, and its pin), its language, and the voices of the dialog of
+/// the voices.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageData {
+    /// The URL of the site list, from the site root or absolute.
+    pub list: String,
+    /// The URL of the weight file, from the site root or absolute.
+    pub weights_url: String,
+    /// The pin of the weight file: aula-voice's file in the language of the page.
+    pub weights: PinnedFile,
+    /// The language of the page.
+    pub language: NarrationLanguage,
+    /// The voices that the page offers.
+    pub voices: Vec<String>,
+}
+
+/// The JSON of `data`, for the page's data element.
+fn page_data(data: &PageData) -> String {
+    let file = &data.weights;
+    let mut out = format!(
         "{{\"list\":{},\"weights\":{{\"url\":{},\"host\":{},\"name\":{},\"bytes\":{},\"sha256\":{}}},\"language\":{}",
-        json_string(list),
-        json_string(url),
+        json_string(&data.list),
+        json_string(&data.weights_url),
         json_string(&file.host),
         json_string(&file.name),
         file.bytes,
         json_string(&file.sha256),
-        json_string(language.info().id)
+        json_string(data.language.info().id)
     );
-    let list: Vec<String> = voices.into_iter().map(json_string).collect();
-    data.push_str(&format!(",\"voices\":[{}]}}", list.join(",")));
-    data
+    let list: Vec<String> = data.voices.iter().map(|voice| json_string(voice)).collect();
+    out.push_str(&format!(",\"voices\":[{}]}}", list.join(",")));
+    out
+}
+
+/// The version of the format of a player (`aula-player.json` of `@beff/aula-player`): aula
+/// writes pages only for a player of this format.
+pub const PLAYER_FORMAT: u32 = 1;
+
+/// The text of `aula-player.json`, the manifest of the player of the version `aula`: the build of
+/// the page writes it next to `index.html`.
+pub fn player_manifest(aula: &str) -> String {
+    let mut out = format!("{{\"format\":{PLAYER_FORMAT},\"aula\":");
+    push_string(&mut out, aula);
+    out.push('}');
+    out
+}
+
+/// An error when `player` (the text of an `aula-player.json`) is not the manifest of a player of
+/// `PLAYER_FORMAT`.
+fn check_player(player: &str) -> Result<(), Diagnostic> {
+    let error = |message: String| {
+        Diagnostic::error(message)
+            .code("player-format")
+            .hint("use the @beff/aula-player of the same version as aula")
+    };
+    let not_manifest = || error("the player has no aula-player.json that aula reads".to_owned());
+    let json: serde_json::Value = serde_json::from_str(player).map_err(|_| not_manifest())?;
+    let format = json.get("format").and_then(serde_json::Value::as_u64).ok_or_else(not_manifest)?;
+    if format != u64::from(PLAYER_FORMAT) {
+        return Err(error(format!(
+            "the player has the format {format}, and aula writes pages for the format {PLAYER_FORMAT}"
+        )));
+    }
+    json.get("aula").and_then(serde_json::Value::as_str).ok_or_else(not_manifest)?;
+    Ok(())
+}
+
+/// A page of a player: its title, whether it plays a video, its base (none: no `<base href>`),
+/// the tags of its head after the title, the splash strings in its language (by their keys) and
+/// its data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerPage {
+    /// The title of the page.
+    pub title: String,
+    /// True when the page plays a video: its root element has `VIDEO_PAGE_MARK`.
+    pub video: bool,
+    /// The `<base href>` of the page: the site root.
+    pub base: Option<String>,
+    /// The tags of the head after the title.
+    pub head: String,
+    /// The splash strings in the language of the page, by key.
+    pub splash: Vec<(String, String)>,
+    /// The data of the page.
+    pub data: PageData,
+}
+
+/// The HTML of `page`: the template `template` (the `index.html` of a player, with its slots
+/// `{{aula:<name>}}`) with every slot filled. `aula site`, `aula web` and a host of players write
+/// each page with it. An error when `player` (the player's `aula-player.json`) is not of
+/// `PLAYER_FORMAT`, when the template is not one of this version, or when a splash string is
+/// missing.
+pub fn player_page(player: &str, template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
+    check_player(player)?;
+    let template = Template::new(template, &page.splash, &page_data(&page.data))?;
+    Ok(template.page(
+        page.data.language.tag(),
+        &page.title,
+        page.video,
+        page.base.as_deref(),
+        &page.head,
+    ))
 }
 
 /// A file of a site at `path`, with the media type of its extension.
@@ -543,12 +624,14 @@ fn file(path: impl Into<String>, content: SiteContent) -> SiteFile {
 /// are `page_files` (paths from its folder): each file of the page, the root page, the site list,
 /// the page of each series and of each view of each video, the bundle of each video (its
 /// manifest, its code, its media files and its Markdown file), `llms.txt` and, with
-/// `local_assets`, the copies of the hosted files. An error when the page is not a template of
-/// this version, when a splash string is missing, when `--base` does not start and end with `/`,
-/// or when a video needs a voice that the site does not bundle.
+/// `local_assets`, the copies of the hosted files. `player` is the page's `aula-player.json`. An
+/// error when the player is not of `PLAYER_FORMAT`, when the page is not a template of this
+/// version, when a splash string is missing, when `--base` does not start and end with `/`, or
+/// when a video needs a voice that the site does not bundle.
 pub fn site_files(
     videos: &[PageVideo],
     page: &str,
+    player: &str,
     page_files: &[String],
     options: &SiteFilesOptions,
 ) -> Result<Vec<SiteFile>, Diagnostic> {
@@ -593,16 +676,34 @@ pub fn site_files(
     let voices = site_voices(options)
         .into_iter()
         .filter(|voice| voice.speaks(options.language))
-        .map(|voice| voice.id)
+        .map(|voice| voice.id.to_owned())
         .collect();
-    let data = page_data(&paths.list, (url, &weights), options.language, voices);
-    let template = Template::new(page, &options.splash, &data)?;
-    let language = options.language.tag();
+    let data = PageData {
+        list: paths.list.clone(),
+        weights_url: url.to_owned(),
+        weights,
+        language: options.language,
+        voices,
+    };
     let base = options.base.as_deref();
+    let html = |title: &str, video: bool, base: Option<&str>, head: &str| {
+        player_page(
+            player,
+            page,
+            &PlayerPage {
+                title: title.to_owned(),
+                video,
+                base: base.map(str::to_owned),
+                head: head.to_owned(),
+                splash: options.splash.clone(),
+                data: data.clone(),
+            },
+        )
+    };
 
     let mut files: Vec<SiteFile> = page_files
         .iter()
-        .filter(|one| *one != "index.html")
+        .filter(|one| *one != "index.html" && *one != PLAYER_MANIFEST)
         .map(|one| {
             file(
                 one.as_str(),
@@ -612,13 +713,7 @@ pub fn site_files(
         .collect();
     files.push(file(
         "index.html",
-        SiteContent::Text(template.page(
-            language,
-            &listing.title,
-            listing.root == SiteRoot::Video,
-            base,
-            "",
-        )),
+        SiteContent::Text(html(&listing.title, listing.root == SiteRoot::Video, base, "")?),
     ));
     let list_at = files.len();
     files.push(file(paths.list.as_str(), SiteContent::Text(String::new())));
@@ -626,13 +721,7 @@ pub fn site_files(
         let page = &series_paths.page;
         files.push(file(
             page.file.as_str(),
-            SiteContent::Text(template.page(
-                language,
-                &series.title,
-                false,
-                Some(base.unwrap_or(&page.root)),
-                "",
-            )),
+            SiteContent::Text(html(&series.title, false, Some(base.unwrap_or(&page.root)), "")?),
         ));
     }
     for (video, video_paths) in videos.iter().zip(&paths.videos) {
@@ -650,7 +739,7 @@ pub fn site_files(
             let head = video_head(&title, video.description.as_deref(), markdown_link.as_deref());
             files.push(file(
                 view_page.file.as_str(),
-                SiteContent::Text(template.page(language, &title, true, Some(root), &head)),
+                SiteContent::Text(html(&title, true, Some(root), &head)?),
             ));
         }
         if let Some(code) = &options.code {
@@ -1388,6 +1477,8 @@ mod tests {
         "    <title>{{aula:title}}</title>\n  </head>\n",
         "  <body><p>{{aula:splash.loadingAula}}</p></body>\n</html>\n",
     );
+    /// The manifest of the built page.
+    const PLAYER: &str = "{\"format\":1,\"aula\":\"0.34.0\"}";
 
     fn pinned(name: &str, sha256: &str) -> PinnedFile {
         PinnedFile {
@@ -1564,7 +1655,7 @@ mod tests {
     #[test]
     fn the_files_of_a_site_of_two_videos_with_copies_of_the_hosted_files() {
         let videos = [video("start-here", true), video("next", false)];
-        let files = site_files(&videos, PAGE, &page_files(), &options()).unwrap();
+        let files = site_files(&videos, PAGE, PLAYER, &page_files(), &options()).unwrap();
         assert_eq!(
             listing(&files),
             concat!(
@@ -1625,7 +1716,7 @@ mod tests {
     #[test]
     fn a_manifest_names_its_format_its_version_and_each_file_with_its_sha256() {
         let videos = [video("start-here", true)];
-        let files = site_files(&videos, PAGE, &page_files(), &options()).unwrap();
+        let files = site_files(&videos, PAGE, PLAYER, &page_files(), &options()).unwrap();
         let Some(SiteContent::Bundle(BundleFile::Manifest(manifest))) = files
             .iter()
             .find(|file| file.path == "start-here/aula-bundle.json")
@@ -1682,13 +1773,45 @@ mod tests {
             splash: vec![("loadingAula".into(), "Loading aula…".into())],
             ..options()
         };
-        let error = site_files(&[], PAGE, &page_files(), &options).unwrap_err();
+        let error = site_files(&[], PAGE, PLAYER, &page_files(), &options).unwrap_err();
         assert_eq!(error.code.as_deref(), Some("site-page"));
         assert!(error.message.contains("`isolationError`"), "{}", error.message);
         let unknown = PAGE.replace("</body>", "{{aula:footer}}</body>");
-        let error = site_files(&[], &unknown, &page_files(), &self::options()).unwrap_err();
+        let error = site_files(&[], &unknown, PLAYER, &page_files(), &self::options()).unwrap_err();
         assert!(error.message.contains("`{{aula:footer}}`"), "{}", error.message);
-        let error = site_files(&[], PAGE, &["index.html".into()], &self::options()).unwrap_err();
+        let error =
+            site_files(&[], PAGE, PLAYER, &["index.html".into()], &self::options()).unwrap_err();
         assert_eq!(error.message, "the site page has no entry chunk");
+    }
+
+    #[test]
+    fn a_player_page_fills_every_slot_for_a_player_of_its_format_only() {
+        assert_eq!(player_manifest("0.34.0"), PLAYER);
+        let page = PlayerPage {
+            title: "Finance".into(),
+            video: false,
+            base: Some("/players/0.34.0/".into()),
+            head: String::new(),
+            splash: splash("en"),
+            data: PageData {
+                list: "/v/k3j9/site.json".into(),
+                weights_url: "https://host.example/w".into(),
+                weights: pinned("w", "ab"),
+                language: NarrationLanguage::En,
+                voices: vec!["aula/aula".into()],
+            },
+        };
+        let html = player_page(PLAYER, PAGE, &page).unwrap();
+        assert!(!html.contains("{{aula:"), "{html}");
+        assert!(html.contains("<base href=\"/players/0.34.0/\" />"), "{html}");
+        assert!(html.contains("{\"list\":\"/v/k3j9/site.json\","), "{html}");
+        let other = player_page(&PLAYER.replace("\"format\":1", "\"format\":2"), PAGE, &page);
+        let other = other.unwrap_err();
+        assert_eq!(other.code.as_deref(), Some("player-format"));
+        assert_eq!(
+            other.message,
+            "the player has the format 2, and aula writes pages for the format 1"
+        );
+        assert!(player_page("not json", PAGE, &page).is_err());
     }
 }

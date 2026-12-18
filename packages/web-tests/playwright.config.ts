@@ -38,7 +38,8 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   no-dispose.spec.ts builds a video with no `Symbol.dispose`, as in Safari (#1047); speed.spec.ts
 //   plays a video at 2× (#1151); downloads.spec.ts serves the site from a server of its own that
 //   breaks the answer for the weight file (#1530); bundles.spec.ts serves the bundle of a video from
-//   another folder, or with a manifest that the player refuses; library.spec.ts the page of a series and the link
+//   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
+//   bundles from the packed @beff/aula-player under another path, as a host of players serves it; library.spec.ts the page of a series and the link
 //   "All videos" (#1642).
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.
@@ -110,6 +111,7 @@ const GROUPS = [
       "view-moves.spec.ts",
       "downloads.spec.ts",
       "bundles.spec.ts",
+      "player-package.spec.ts",
       "library.spec.ts",
     ],
   },

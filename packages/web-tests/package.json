@@ -6,7 +6,7 @@
   "scripts": {
     "prepare": "beff -p beff.json",
     "sites": "node build-sites.ts",
-    "test": "pnpm --filter aula-player build && node build-sites.ts && playwright test",
+    "test": "pnpm --filter @beff/aula-player build && node build-sites.ts && playwright test",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {

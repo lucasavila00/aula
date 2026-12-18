@@ -2449,11 +2449,41 @@ interface site {
   record site-file { path: string, content-type: string, content: site-content }
 
   /// The files of the site of `videos` with the built page `page` (its `index.html`, a template
-  /// with slots `{{aula:<name>}}`), whose files are `page-files`. The site list and
-  /// `llms.txt` are text of this call. An error when the page is not the template of this
-  /// version, when a splash string is missing, when `--base` does not start and end with `/`, or
+  /// with slots `{{aula:<name>}}`) and its `aula-player.json` `player`, whose files are
+  /// `page-files`. Each page is a `player-page`. The site list and `llms.txt` are text of this
+  /// call. An error when the player is not of a format that aula reads, when the page is not the
+  /// template of this version, when a splash string is missing, when `--base` does not start and end with `/`, or
   /// when a video needs a voice that the site does not bundle.
-  site-files: func(videos: list<page-video>, page: string, page-files: list<string>, options: site-files-options) -> result<list<site-file>, diagnostic>;
+  site-files: func(videos: list<page-video>, page: string, player: string, page-files: list<string>, options: site-files-options) -> result<list<site-file>, diagnostic>;
+  /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
+  /// file (from the site root, or absolute), the pin of the weight file (aula-voice's file in the
+  /// language of the page), its language, and the voices that it offers.
+  record page-data {
+    %list: string,
+    weights-url: string,
+    weights: pinned-file,
+    language: narration-language,
+    voices: list<string>,
+  }
+  /// A page of a player: its title, whether it plays a video, its `<base href>` (the site root;
+  /// none: no base), the tags of its head after the title, the splash strings in its language
+  /// (by their keys in the UI strings, and `isolationError`) and its data.
+  record player-page-options {
+    title: string,
+    video: bool,
+    base: option<string>,
+    head: string,
+    splash: list<tuple<string, string>>,
+    data: page-data,
+  }
+  /// The HTML of a page: `template` (the `index.html` of a player) with every slot filled.
+  /// `player` is the player's `aula-player.json`. An error (`player-format`) when the player is
+  /// not of a format that aula reads, or (`site-page`) when the template is not one of this
+  /// version or a splash string is missing.
+  player-page: func(player: string, template: string, options: player-page-options) -> result<string, diagnostic>;
+  /// The text of `aula-player.json` of the player of the version `aula`: the build of the page
+  /// writes it next to `index.html`.
+  player-manifest: func(aula: string) -> string;
   /// A file of a video bundle: its path from the folder of the bundle, and its bytes.
   record bundle-bytes { path: string, bytes: list<u8> }
   /// The text of `aula-bundle.json`: `head` (of `manifest-file`) and each of `files` with its

@@ -8,7 +8,8 @@
 // splash, in the language of the root) and which hosted files the site has. This file reads the
 // built page and what the root gives, calls the engine once, and reads the bytes of each file of
 // the list:
-// - a page: its HTML, from the engine;
+// - a page: its HTML, from the engine (`player-page`: the built page with its slots filled, for
+//   the player's `aula-player.json`);
 // - a copy: a file of the web app (packages/aula-player, built into web/site/, with the license
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
 //   an imported file of a scene (`media/`: clips, pictures and fonts, `import logo from
@@ -158,7 +159,7 @@ function markdownOf(capabilities: Capabilities<RunStorageCapability>, project: L
  * (`packageFile`). */
 async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<string, URL>> {
   if (!capabilities.fs.existsSync(new URL("index.html", PAGE))) {
-    fault("the site page is not built", "run `pnpm --filter aula-player build`");
+    fault("the site page is not built", "run `pnpm --filter @beff/aula-player build`");
   }
   const shared = await sharedFiles(capabilities, PACKAGE);
   const own = "web/site/";
@@ -182,7 +183,7 @@ async function providedModules(
 ): Promise<ProvidedModules> {
   const at =
     [...page].find(([file]) => /^assets\/[^/]+\/provided\.json$/.test(file))?.[1] ??
-    fault("the site page has no provided.json", "run `pnpm --filter aula-player build`");
+    fault("the site page has no provided.json", "run `pnpm --filter @beff/aula-player build`");
   const json = parseJson(await capabilities.fs.readFile(at, "utf8"));
   if (json._tag === "Left") throw json.left;
   const parsed = Parsers.ProvidedModules.safeParse(json.right);
@@ -216,13 +217,16 @@ export async function siteFiles(
   const engine = await getEngineMemoized(capabilities);
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
+  const player = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "aula-player.json"), "utf8");
   const common = {
     ...(options.base == null ? {} : { base: options.base }),
     localAssets: options.hosts === "site",
     aula: await cliVersion(capabilities, PACKAGE),
   };
   const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, keyof typeof common>) =>
-    planned(capabilities, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
+    planned(capabilities, () =>
+      engine.site.siteFiles(videos, index, player, [...page.keys()], { ...common, ...given }),
+    );
   if (resolved._tag === "Left") {
     // A site with diagnostics has no root language: its page is in English.
     const language = "en";

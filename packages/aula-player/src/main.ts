@@ -5,7 +5,7 @@
 // between them does not load the page again, so the engine and the narrator start one time.
 
 import { appRouter, siteRouter } from "./pages/router.tsx";
-import { createBrowserHistory } from "aula-player";
+import { createBrowserHistory } from "@beff/aula-player";
 import { mountPages } from "./pages/mount.tsx";
 import { pageData } from "./page-data.ts";
 import { siteFiles } from "./site-bundle.ts";

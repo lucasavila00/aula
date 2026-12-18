@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# `bash packages/dev-scripts/pack-check.sh <folder>`: builds and packs the three npm packages
-# into <folder> (aula.tgz, aula-cli.tgz, aula-method.tgz), then checks the tarballs as a user
-# gets them. CI runs it on each pull request (the job `pack` of ci.yml), and publish.yml runs it
+# `bash packages/dev-scripts/pack-check.sh <folder>`: builds and packs the five npm packages
+# into <folder> (aula.tgz, aula-cli.tgz, aula-method.tgz, aula-player.tgz, aula-cloud.tgz), then
+# checks the tarballs as a user gets them. CI runs it on each pull request (the job `pack` of ci.yml), and publish.yml runs it
 # before `npm publish`, so a defect in a package shows on its pull request.
 # The checks:
 # - no manifest has development dependencies or scripts, or names a private package;
@@ -14,6 +14,8 @@
 #   LICENSE, and each manifest has keywords;
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
+# - the player has `aula-player.json`, an `index.html` with its slots unfilled and no dependency;
+# - aula-cloud from its tarball, with the player from its tarball as its dependency, runs `init`;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball match its JS, and their comments have no issue
@@ -38,20 +40,24 @@ cd "$root"
 pnpm --filter @beff/aula build
 pnpm --filter @beff/aula-cli build
 pnpm --filter @beff/aula-method build
-for package in aula aula-cli aula-method; do
+pnpm --filter @beff/aula-cloud build
+# @beff/aula-player is the build of the page (packages/aula-player/dist, its
+# `publishConfig.directory`), which the CLI's build made.
+packages="aula aula-cli aula-method aula-player aula-cloud"
+for package in $packages; do
   pnpm --dir "packages/$package" pack --out "$out/$package.tgz"
 done
 ls -l "$out"/*.tgz
 
 # Each published manifest has no development dependencies, no scripts and names no private package.
 # (`set -e` does not stop on a failed `! command`, so the checks use `if`.)
-for package in aula aula-cli aula-method; do
+for package in $packages; do
   manifest=$(tar -xOzf "$out/$package.tgz" package/package.json)
   echo "$manifest"
   if grep -E '"(devDependencies|scripts)"|"(aula-engine|aula-voice|aula-music|aula-video|aula-site|aula-project|aula-player)"|workspace:' <<<"$manifest"; then exit 1; fi
 done
 
-for package in aula aula-cli aula-method; do
+for package in $packages; do
   echo "== $package: $(tar -tzf "$out/$package.tgz" | wc -l) files"
   tar -tvzf "$out/$package.tgz"
   tar -tzf "$out/$package.tgz" | grep -x 'package/CHANGELOG.md' > /dev/null
@@ -59,7 +65,8 @@ for package in aula aula-cli aula-method; do
 done
 # No model, voice or music file: the CLI and the page load the hosted files from their hosts,
 # or from the asset cache (pack-sizes.ts).
-node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz"
+node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" \
+  "$out/aula-player.tgz" "$out/aula-cloud.tgz"
 # The packages that ship the engine have the license file of eSpeak NG and the license field
 # "MIT AND GPL-3.0-or-later".
 license() { tar -xOzf "$out/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
@@ -69,6 +76,12 @@ for package in aula aula-cli; do
   [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
 done
 [ "$(license aula-method)" = "MIT" ]
+[ "$(license aula-cloud)" = "MIT" ]
+# The player ships the engine: its notices are in third-party-licenses/, as in each site.
+[ "$(license aula-player)" = "MIT AND GPL-3.0-or-later" ]
+for file in espeak-ng-COPYING.txt skia-pathops-NOTICE.txt rust-crates-LICENSES.txt misaki-LICENSE.txt; do
+  tar -tzf "$out/aula-player.tgz" | grep -x "package/third-party-licenses/$file" > /dev/null
+done
 # Both have the license texts of every Rust crate compiled into the engine wasm (#1609).
 node packages/aula-engine/scripts/rust-licenses.ts --check "$out/aula.tgz" "$out/aula-cli.tgz"
 tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/third-party-licenses.md' > /dev/null
@@ -87,11 +100,37 @@ for file in misaki-LICENSE.txt spacy-LICENSE.txt spacy-en_core_web_sm-LICENSE.tx
   grep -F "\"web/site/third-party-licenses/$file\": \"licenses/$file\"" <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
 done
 # Each tarball has the MIT text of aula's own code at its root, and each manifest has keywords.
-for package in aula aula-cli aula-method; do
+for package in $packages; do
   tar -tzf "$out/$package.tgz" | grep -x 'package/LICENSE' > /dev/null
   tar -xOzf "$out/$package.tgz" package/package.json |
     node -e 'const k = JSON.parse(require("fs").readFileSync(0, "utf8")).keywords; if (!Array.isArray(k) || k.length === 0) process.exit(1)'
 done
+
+# The player: its manifest, its page with every slot unfilled (no video in it), and no dependency.
+tar -xOzf "$out/aula-player.tgz" package/aula-player.json |
+  node -e 'const m = JSON.parse(require("fs").readFileSync(0, "utf8")); if (m.format !== 1 || m.aula !== process.argv[1]) process.exit(1)' \
+    "$(tar -xOzf "$out/aula.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+grep -F '{{aula:data}}' <(tar -xOzf "$out/aula-player.tgz" package/index.html) > /dev/null
+grep -F '<title>{{aula:title}}</title>' <(tar -xOzf "$out/aula-player.tgz" package/index.html) > /dev/null
+if tar -xOzf "$out/aula-player.tgz" package/package.json | grep -F '"dependencies"'; then exit 1; fi
+
+# aula-cloud from its tarball runs `init`: its dependency on the player of its version is the
+# player's tarball (npm does not have this version yet).
+cloud=$(mktemp -d)
+(
+  cd "$cloud"
+  tar -xzf "$out/aula-cloud.tgz"
+  version=$(node -p 'require("./package/package.json").version')
+  [ "$(node -p 'require("./package/package.json").dependencies["aula-player-" + process.argv[1]]' "$version")" = "npm:@beff/aula-player@$version" ]
+  mkdir -p "package/node_modules/aula-player-$version"
+  tar -xzf "$out/aula-player.tgz" -C "package/node_modules/aula-player-$version" --strip-components=1
+  node package/dist/cli.js init videos-app
+  test -f videos-app/wrangler.jsonc
+  test -f videos-app/src/index.js
+  test -f "videos-app/players/$version/index.html"
+  test -f "videos-app/players/$version/aula-player.json"
+)
+rm -rf "$cloud"
 
 # The CLI from its tarball, in an empty folder: an example with its kit. The kit is a plain
 # folder here: its workspace dependency comes from the install.

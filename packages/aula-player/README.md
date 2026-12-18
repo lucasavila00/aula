@@ -1,8 +1,21 @@
-# aula-player
+# @beff/aula-player
 
 The web app of aula: the player, the build of a video in the browser, and the narrator in the browser. It is a shell. It has the DOM, the audio and the workers, and it asks the core packages for every decision.
 
-Its one build (`vite build`, `src/main.ts`) is the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: the site list (`site-<build id>.json`, named from the entry chunk), the bundle folder of each video (`<video>/aula-bundle.json`, `code/`, `media/`) and, in `aula web`, the change events. The build writes into `packages/aula-cli/web/site/`.
+Its one build (`vite build`, `src/main.ts`) is the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (`aula-bundle.json`, `code/`, `media/`) at the URL that the list gives and, in `aula web`, the change events. The build writes into `packages/aula-cli/web/site/`.
+
+## The npm package
+
+Each version of aula publishes its player as `@beff/aula-player`, with the same version. The package is the whole build, with no dependency:
+
+| File | What it is |
+| --- | --- |
+| `aula-player.json` | `{ "format": 1, "aula": "<version>" }`. A host refuses a player whose `format` it does not know. |
+| `index.html` | The page template, with no video in it: slots `{{aula:<name>}}`. |
+| `assets/`, `isolation.js` | The engine wasm, the player JS, the fonts and the data files. |
+| `third-party-licenses/` | The license texts of the code and the data in the files. |
+
+A host copies the files, fills `index.html` with `player-page` of the engine (the list of the videos, the base, the splash strings), and serves a bundle of the same version of aula. `@beff/aula-cloud` is such a host. `scripts/package.ts` makes the package in `dist/` (`publishConfig.directory`).
 
 ## How it works
 
@@ -29,4 +42,4 @@ Its one build (`vite build`, `src/main.ts`) is the page of the sites of `aula si
 - The React files use the React Compiler: write no manual `useMemo`, `useCallback` or `memo`. Tailwind classes use the page tokens (`--aula-*`, `PAGE_TOKENS` of `aula-engine`) only.
 - A kept `localStorage` shape is a public contract. Never give an old key a new meaning. A new field is optional. A new shape gets a new key. The player ignores a value that it cannot parse, and keeps the key.
 - The build lowers the syntax to the browser list of `packages/aula-project/src/browsers.ts` and adds core-js polyfills (`virtual:polyfills`). Web APIs get no polyfill. `pnpm check:bundles` runs es-check on the build. `tests/no-dispose.spec.ts` covers a browser with no `Symbol.dispose`.
-- Build it with `pnpm --filter aula-player build` (`pnpm install` does it too). `siteFiles` of `packages/aula-cli/src/site.ts` makes the files of a site from the `site-files` list of the engine.
+- Build it with `pnpm --filter @beff/aula-player build` (`pnpm install` does it too). `siteFiles` of `packages/aula-cli/src/site.ts` makes the files of a site from the `site-files` list of the engine; each page is a `player-page`.

@@ -558,6 +558,7 @@ export default defineConfig({
         "packages/web-tests/tests/isolation.spec.ts",
         "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
+        "packages/aula-cloud/src/cli.ts",
         "packages/aula-homepage/build.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-player/src/pool/pool-worker-main.ts",
@@ -603,6 +604,8 @@ export default defineConfig({
         "packages/web-tests/**/*.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-engine/src/errors.ts",
+        // aula-cloud ships with no dependency but the players: it cannot import aula-engine.
+        "packages/aula-cloud/src/*.ts",
         "packages/aula-player/src/splash/markup.ts",
       ],
       rules: {

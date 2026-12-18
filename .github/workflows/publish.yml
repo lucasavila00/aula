@@ -1,6 +1,6 @@
 name: Publish to npm
 
-# A GitHub release with a tag `v*` (for example `v0.1.0`) publishes the three packages at the
+# A GitHub release with a tag `v*` (for example `v0.1.0`) publishes the five packages at the
 # versions in the tagged commit. `pnpm changeset version` sets them before the release. Refer to
 # .changeset/README.md.
 on:
@@ -40,7 +40,7 @@ jobs:
           fi
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 6
-      # Build, pack and check the three npm packages (packages/dev-scripts/pack-check.sh). CI runs
+      # Build, pack and check the five npm packages (packages/dev-scripts/pack-check.sh). CI runs
       # the same script on each pull request.
       - name: Pack the npm packages and check the tarballs
         timeout-minutes: 10
@@ -49,6 +49,7 @@ jobs:
       - name: Publish with OIDC
         timeout-minutes: 5
         run: |
-          for package in aula aula-cli aula-method; do
+          # @beff/aula-cloud depends on @beff/aula-player of its version: the player goes first.
+          for package in aula aula-cli aula-method aula-player aula-cloud; do
             npm publish "$RUNNER_TEMP/$package.tgz" --access public
           done
