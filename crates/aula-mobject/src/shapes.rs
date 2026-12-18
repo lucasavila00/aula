@@ -194,11 +194,6 @@ pub fn cubic_bezier(start: P, h1: P, h2: P, end: P) -> Mob {
         .named("CubicBezier")
 }
 
-/// Manim's `DashedVMobject` with its defaults: 15 dashes, half of the length drawn.
-pub fn dashed(mobject: &Mob, num_dashes: usize) -> Mob {
-    dashed_pattern(mobject, num_dashes, 0.5, 0.0, true)
-}
-
 /// Manim's `DashedVMobject`: `num_dashes` dashes that cover `ratio` of the path, moved
 /// along it by `offset` periods. With `equal_lengths`, the proportions are of the arc
 /// length, else of the curve count. An open path starts and ends with a dash.
@@ -452,12 +447,6 @@ mod tests {
         let a = arrow([0.0, 0.0], [4.0, 0.0], ArrowOpts { buff: 0.1, ..Default::default() });
         assert!((a.start()[0] - 0.1).abs() < 1e-9);
         assert!((a.end()[0] - 3.9).abs() < 1e-9);
-    }
-
-    #[test]
-    fn dashes_cover_half() {
-        let d = dashed(&rectangle(2.0, 2.0), 8);
-        assert_eq!(d.children().len(), 8);
     }
 
     #[test]

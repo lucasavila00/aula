@@ -15,8 +15,8 @@ mod picture;
 mod uses;
 mod wav;
 
-pub use clip::{Clip, MAX_CLIP_BYTES, probe_clip};
-pub use picture::{MAX_PICTURE_BYTES, MAX_PICTURE_PIXELS, Picture, probe_picture};
+pub use clip::{Clip, probe_clip};
+pub use picture::{Picture, probe_picture};
 pub use uses::{FileUse, extension};
 pub use wav::{float_wav, stem_samples};
 
