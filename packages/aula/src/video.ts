@@ -2,12 +2,13 @@
 // playlist of videos, and `AulaLibrary`, the series of a site. Each keeps only what its author
 // wrote (#1461).
 // Everything else is derived in one place, `resolveVideos`, from them and the inputs of the run
-// (`VideoInputs`: the root's theme and language, the voice that speaks, `--notice`). The theme of
-// each video (#1157, #1433) is `m.theme`, then the root's theme, then the part of its library and
-// of its series, then its own part; its narrator is the voice that speaks, and a
-// non-commercial voice puts its notice first (#1438, #1460). The warnings-are-errors mode (#1409)
-// resolves the same way: the video's value, else its series'. A change of any
-// input resolves again: no derived value is kept and patched.
+// (`VideoInputs`: the root's theme, language and warnings-are-errors mode). The theme of each
+// video (#1157, #1433) is `m.theme`, then the root's theme, then the part of its library and of
+// its series, then its own part. Its narrator is only the recommendation of a voice (ADR 22), and
+// its notice is only the one its author wrote: the voice that speaks and its notice are chosen at
+// the narration step (`renderChapter`, the build, `aula export`). The warnings-are-errors mode
+// (#1409) resolves the same way: the video's value, else its series'. A change of any input
+// resolves again: no derived value is kept and patched.
 // Apart from `engine.ts`: the default theme holds the default card, which is made of the classes
 // of the engine.
 import {
@@ -40,7 +41,6 @@ import {
   type ThemePart,
   type Track,
   trackOf,
-  withVoiceNotice,
 } from "./theme.ts";
 
 // A frame of this module is never the line of a use: an error of a font file is at the line of
@@ -367,15 +367,7 @@ export interface VideoInputs {
   /** The `warningsAreErrors` field of the root's `aula.json`: `aula check` reports each warning
    * as an error. False with no field. */
   readonly warningsAreErrors: boolean;
-  /** The voice that speaks a video that recommends `recommended` (its theme's narrator) in
-   * `language`: the viewer's pick in the player, `--voice` in the CLI, else `recommended`. */
-  readonly voice: (recommended: string, language: NarrationLanguage) => string;
-  /** The notice of the run in place of the theme's (`--notice` of `aula export`), or undefined. */
-  readonly notice: string | undefined | null;
 }
-
-/** The voice of a run that gives none: the voice that the video recommends. */
-export const recommendedVoice = (recommended: string): string => recommended;
 
 /** One video of a run, derived from what its author wrote and the inputs (`resolveVideos`), with
  * its chapters not loaded: `resolveChapters` gives the `ResolvedVideo`. */
@@ -383,14 +375,12 @@ export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   /** The kind of the value: a video that `resolveVideos` derived. */
   readonly _tag: "LazyVideo";
   /** The complete theme: `m.theme`, then the root's theme, then the part of its library and of
-   * its series, then its own part, then the notice of the run. Its narrator is the voice that
-   * speaks, and a non-commercial voice puts its notice first. */
+   * its series, then its own part. Its narrator is only the recommended voice and its notice
+   * only the notice of the video. */
   readonly theme: Theme;
   /** The music of the video: `false`, or its seed and the track of its theme (`track-missing`
    * when the theme gives none). */
   readonly music: ResolvedMusic;
-  /** The voice that the video's theme recommends: the narrator before the run's voice. */
-  readonly recommended: string;
   /** The language of the narration: the root's. */
   readonly language: NarrationLanguage;
   /** The warnings-are-errors mode of the root's `aula.json`. */
@@ -507,18 +497,13 @@ export interface ResolvedRoot {
 /** `video`, in the series `series`, under the theme parts `parts` from the root down, for
  * `inputs`. */
 function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
-  const notice: ThemePart = inputs.notice == null ? {} : { picture: { notice: inputs.notice } };
-  const written = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme, notice);
-  checkAccent("AulaVideo", written, video.call);
-  const recommended = written.narration.narrator;
-  const voice = inputs.voice(recommended, inputs.language);
-  const theme = withVoiceNotice({ ...written, narration: { ...written.narration, narrator: voice } });
+  const theme = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme);
+  checkAccent("AulaVideo", theme, video.call);
   return {
     ...video,
     _tag: "LazyVideo",
     theme,
-    music: video.music === false ? false : { seed: video.music.seed, track: trackOf(written, video.call) },
-    recommended,
+    music: video.music === false ? false : { seed: video.music.seed, track: trackOf(theme, video.call) },
     language: inputs.language,
     warningsAreErrors: inputs.warningsAreErrors,
     series,

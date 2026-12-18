@@ -46,6 +46,7 @@ fn voice(voice: &catalog::Voice) -> Voice {
         description: voice.description.to_string(),
         license: voice.license.to_string(),
         files: voice.all_files().into_iter().map(wit_pinned).collect(),
+        notice: voice.notice().map(str::to_string),
     }
 }
 
@@ -121,7 +122,6 @@ fn page_video(one: PageVideo) -> Result<aula_site::PageVideo, Diagnostic> {
         description: one.description,
         labels: one.labels,
         language: one.language.into(),
-        voice: one.voice,
         narrator: one.narrator,
         stems,
     })
@@ -443,5 +443,9 @@ impl Guest for Component {
         catalog::run_voice(given.as_deref(), &recommended, language.into())
             .map(voice)
             .map_err(|error| crate::convert::diagnostic(&error))
+    }
+
+    fn run_notice(voice: String, video: Option<String>) -> Option<String> {
+        catalog::run_notice(&voice, video.as_deref())
     }
 }

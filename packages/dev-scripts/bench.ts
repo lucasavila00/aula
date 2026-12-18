@@ -39,7 +39,7 @@ import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { packagedFiles, requireTex } from "aula-engine/node";
 import { withRoot } from "../aula-cli/src/workspace-load.ts";
 import { voiceNarrator, narratedChapter } from "aula-voice";
-import { recommendedVoice, videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
@@ -221,7 +221,6 @@ async function sceneBuild(
         (url) => import(url),
       ),
     esbuild,
-    recommendedVoice,
   );
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
@@ -252,7 +251,7 @@ async function sceneBuild(
   for (let index = 0; index < project.chapters; index++) {
     const meta = metas[index];
     if (meta == null) throw new Error(`chapter ${String(index)} has no narration`);
-    const drawn = project.render(index, meta);
+    const drawn = project.render(index, meta, project.narrator);
     if (drawn._tag === "Left") throw failure(drawn.left);
     log.out(`[${String(index + 1)}/${String(project.chapters)}] built: ${since(start).toFixed(1)} s`);
   }
@@ -304,7 +303,7 @@ const videoId = async (): Promise<string> => {
     root,
     rootFolder,
     true,
-    { rules: true, voice: recommendedVoice, notice: undefined, folderLabel: path.relative(root, rootFolder) || "." },
+    { rules: true, folderLabel: path.relative(root, rootFolder) || "." },
     async (built) => {
       const video = built.workspace.videos.find((one) => {
         const at = path.resolve(rootFolder, definedAt(one, built.host).file);

@@ -14,7 +14,6 @@ import {
   m,
   paragraph,
   readChapter,
-  recommendedVoice,
   renderChapter,
   say,
   show,
@@ -103,7 +102,7 @@ test("the still of a move is just before the next move", async () => {
     narrationScript({ titleParts: project.titleParts, theme: m.theme, language: project.language }, [text])[1] ?? [],
     "en",
   );
-  const drawn = renderChapter(project, 1, { narration: estimate }).value;
+  const drawn = renderChapter(project, 1, { narration: estimate, voice: "aula/aula" }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
   const { stills } = drawn.timeline;
   for (const still of stills) expect(still.name).toMatch(/^L\d{4}$/);
@@ -161,7 +160,6 @@ test(
       host,
       (bundle) => writtenBundle(capabilities, modulesFolder.path, bundle.files, player, (url) => import(url)),
       bundler,
-      recommendedVoice,
     );
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos.find((one) => one.id === "bank-funding-and-solvency");
@@ -172,7 +170,7 @@ test(
     const chapterOne = (project: typeof siteProject) => {
       const script = project.script();
       if (script._tag === "Left") throw new Error("the bank script did not read");
-      const run = project.render(1, estimateNarration(script.right.script[1] ?? [], "en"));
+      const run = project.render(1, estimateNarration(script.right.script[1] ?? [], "en"), project.narrator);
       if (run._tag === "Left") throw new Error("the bank chapter did not draw");
       return {
         moves: [...run.right.timeline.moves],
@@ -218,7 +216,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
-  const drawn = renderChapter(project, 1, { narration });
+  const drawn = renderChapter(project, 1, { narration, voice: "aula/aula" });
   if (drawn.value == null) throw new Error("the chapter did not draw");
   await using outFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-"));
   const out = outFolder.path;

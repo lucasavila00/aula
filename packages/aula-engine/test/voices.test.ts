@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { runEngine } from "../src/run-engine.ts";
 import { memoryStorage } from "../src/run-storage.ts";
-import { catalogLanguage, catalogVoice, getCatalogMemoized, nonCommercial } from "../src/voices.ts";
+import { catalogLanguage, catalogVoice, getCatalogMemoized } from "../src/voices.ts";
 import { countingAssets } from "./fixtures/assets.ts";
 import { openTestRun } from "./fixtures/run.ts";
 
@@ -27,8 +27,11 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
     fps: 60,
     words: 22,
   });
-  expect(nonCommercial(catalogVoice(catalog, "aula/aula"))).toBe(false);
-  expect(nonCommercial(catalogVoice(catalog, "phonon/debora"))).toBe(true);
+  expect(catalogVoice(catalog, "aula/aula").notice).toBeUndefined();
+  expect(catalogVoice(catalog, "phonon/hugh").notice).toBeUndefined();
+  expect(catalogVoice(catalog, "phonon/debora").notice).toBe(
+    "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
+  );
   expect(() => catalogVoice(catalog, "nope")).toThrow("the catalog has no voice nope");
 });
 

@@ -199,3 +199,37 @@ test("check gives the same notes whatever narrator the theme recommends (#1385, 
     `note: "Lottie": it has no say, so a voice that reads text says it as written (2 uses, the first at ${FIXTURE}/words.ts:6)`,
   );
 });
+
+test("check gives the same lines when the recommended narrator changes from aula/aula to a non-commercial voice", async () => {
+  await using run = await videoRun(await nodeEngine());
+  const chapter = AulaChapter({
+    id: "casa",
+    heading: say`A casa`,
+    metaphor: "a casa",
+    camera: "off",
+    timeline: () => [
+      paragraph({}, {}),
+      say`O Docker chega em casa.`,
+      show`a casa aparece``25%`((s) => {
+        s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+      }),
+    ],
+  });
+  const video = AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id: "notes-voice",
+    music: false,
+    title: say`Título`,
+    theme: m.mergeTheme(notes.theme, { narration: { narrator: "aula/aula" } }),
+    chapters: [lazy(chapter)],
+  });
+  const nonCommercial: AulaVideo = {
+    ...video,
+    theme: m.mergeTheme(video.theme, { narration: { narrator: "phonon/debora" } }),
+  };
+  const inputs = { ...EN, language: "pt-br" as const };
+  const aula = await checkNotes([], false, video, inputs);
+  const noticed = await checkNotes([], false, nonCommercial, inputs);
+  expect(noticed).toEqual(aula);
+  expect(aula.out.at(-1)).toBe("notes-voice: 0 errors, 0 warnings, 0 open moves");
+});

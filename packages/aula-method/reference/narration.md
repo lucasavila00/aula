@@ -16,7 +16,7 @@ A voice id is `<provider>/<voice>`.
 - The voice is a setting of the run, not of the video. `export --voice` or the player's voice setting gives it. Else `theme.narration.narrator` gives it.
 - `check`, `timeline` and `preview` take no `--voice`. They make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
 - A voice of another language than the root is the error `voice-language`. `aula check` finds it for the recommended narrator; `aula export --voice` finds it for the voice of the run.
-- A Phonon 40M voice adds the notice `VOICE_NOTICE` (non-commercial) to every frame and to the MP4 metadata. No theme part and no `--notice` removes it.
+- A Phonon 40M voice is non-commercial: its notice (`voice.notice` of the catalog) shows on every frame, in the pages and in the MP4 metadata. The notice comes before the notice of the video (`theme.picture.notice`); `false` removes only the notice of the video. There is no option that removes the voice notice.
 - Phonon reads text, not phonemes. It gets the `say` of each reading, else the written word.
 - Phonon gives no word times. aula-voice speaks the same cue, and a time warp maps its word starts to the Phonon sound.
 

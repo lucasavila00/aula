@@ -3,7 +3,7 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { recommendedVoice, resolveChapters, type ResolvedVideo, type VideoInputs } from "@beff/aula";
+import { resolveChapters, type ResolvedVideo } from "@beff/aula";
 import { type AssetsCapability, type Host, Problems, type RunStorageCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
@@ -16,19 +16,13 @@ export async function fixtureVideo(
   cwd: string,
   folder: string,
   id?: string | null | undefined,
-  notice?: VideoInputs["notice"] | null | undefined,
 ): Promise<{ video: ResolvedVideo; host: Host }> {
   const found = await withRoot(
     capabilities,
     cwd,
     folder,
     false,
-    {
-      rules: true,
-      voice: recommendedVoice,
-      notice,
-      folderLabel: path.relative(cwd, folder) || ".",
-    },
+    { rules: true, folderLabel: path.relative(cwd, folder) || "." },
     async (built): Promise<{ _tag: "Right"; right: { video: ResolvedVideo; host: Host } }> => {
       const lazy = await selectVideo(built, {
         command: "timeline",

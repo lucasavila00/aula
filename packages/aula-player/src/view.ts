@@ -674,8 +674,8 @@ export class Page implements View {
     return (await this.clips.urls(path)).url;
   }
 
-  /** The notice of the video that the build loaded (`theme.picture.notice`, null for none): the
-   * side column shows it. The clips of the video always stop above the reserved notice band. */
+  /** The notice of the video that the build loaded (`BuildState.theme.notice`, null for none):
+   * the side column shows it. The clips of the video always stop above the reserved notice band. */
   notice(text: string | null | undefined): void {
     if (text !== this.side.state.notice) this.publish({ notice: text });
   }

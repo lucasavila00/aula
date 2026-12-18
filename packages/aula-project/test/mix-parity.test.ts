@@ -141,7 +141,7 @@ function exportedAudio(project: Parameters<typeof localProject>[0], hosted: Host
       cues,
       cues.map((cue) => speak(cue.words)),
     );
-    const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
+    const drawn = renderChapter(project, index, { voice: "aula/aula", host: hosted, narration: narrated.narration });
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
     return { timeline: drawn.value.timeline, speeches: narrated.speeches };
   });

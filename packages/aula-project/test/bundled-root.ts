@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import * as esbuild from "esbuild-wasm";
 
 import type { Capabilities } from "@beff/diy";
-import { recommendedVoice, resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
+import { resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
   type Host,
@@ -102,7 +102,7 @@ export async function loadFixture(
   };
   const host = workspaceHost(await bundleFrames(maps.original), media);
   await using run = await videoRun(capabilities);
-  const loaded = await loadBuiltVideos(capabilities, parts, host, load, recommendedVoice, undefined, true);
+  const loaded = await loadBuiltVideos(capabilities, parts, host, load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   const video = loaded.right.videos.find((each) => (videoId == null ? true : each.id === videoId));
   if (video == null) throw new Error(`the root has no video ${String(videoId)}`);

@@ -16,7 +16,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import type { LazyVideo, NarrationLanguage, VideoInputs } from "@beff/aula";
+import type { LazyVideo, NarrationLanguage } from "@beff/aula";
 
 import {
   bundleWorkspace,
@@ -53,8 +53,6 @@ import {
   runEngine,
 } from "aula-engine";
 
-import { recommendedVoice } from "@beff/aula";
-
 import { getBundlerMemoized, nodeTree, type NodeTree } from "./bundler.ts";
 
 import { tempFolder } from "./temp.ts";
@@ -64,10 +62,6 @@ export interface RootLoadOptions {
   /** Keep the `ruleSet` of each theme (`aula check`, `preview`, `export`, `timeline`); false for
    * `aula site` and `aula web`, which check nothing. */
   rules: boolean;
-  /** The voice of the run, as `resolveVideos` takes it (`--voice`, or the recommended voice). */
-  voice: VideoInputs["voice"];
-  /** The notice of the run (`--notice`), or undefined. */
-  notice?: VideoInputs["notice"] | null | undefined;
   /** How a missing `aula.json` names the folder; the root folder itself when not given. */
   folderLabel?: string | null | undefined;
 }
@@ -343,15 +337,7 @@ export async function withRoot<T>(
     return undefined;
   };
   const host: Host = { frames, name: namedTree, exists, media };
-  const loaded = await loadBuiltVideos(
-    capabilities,
-    bundle,
-    host,
-    prepared.load,
-    options.voice,
-    options.notice,
-    options.rules,
-  );
+  const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);
   if (loaded._tag === "Left") {
     rootCache(capabilities).entries.delete(preparedRoot.key);
     await prepared.close();
@@ -426,12 +412,7 @@ export async function pickVideo(
     root,
     folder,
     options.includeDrafts,
-    {
-      rules: options.rules,
-      voice: options.voice,
-      notice: options.notice,
-      folderLabel: options.folderLabel,
-    },
+    { rules: options.rules, folderLabel: options.folderLabel },
     async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
       _tag: "Right",
       right: await selectVideo(built, options),
@@ -500,7 +481,7 @@ export async function rootPartFindings(
     root,
     root,
     includeDrafts,
-    { rules: false, voice: recommendedVoice, notice: undefined, folderLabel: root },
+    { rules: false, folderLabel: root },
     async (built): Promise<Either<Diagnostic[], Map<string, Diagnostic[]>>> => ({
       _tag: "Right",
       right: await rootPartFindingsOf(built, ids, thumbnails),
@@ -544,7 +525,7 @@ export async function resolveRootProjects(
     root,
     root,
     includeDrafts,
-    { rules: false, voice: recommendedVoice, notice: undefined, folderLabel: root },
+    { rules: false, folderLabel: root },
     async (built): Promise<Either<Diagnostic[], BuiltRoot & { projects: LocalVideo[] }>> => {
       const loaded = await Promise.all(built.ids.map((id) => built.project(id)));
       const failed = loaded.flatMap((project) => (project._tag === "Left" ? project.left : []));

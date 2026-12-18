@@ -50,7 +50,7 @@ export interface SideState {
    * card first, with none), as the build gives them (`BuildState.paragraphs`): the article shows
    * them (#1283). Empty before the build loads the video. */
   paragraphs: readonly string[][];
-  /** The text of the notice of the chosen video (`theme.picture.notice`), as the build gives it:
+  /** The text of the notice of the chosen video (the notice of the voice and of the theme, as the build gives it):
    * the title block shows it under the title, and the article at its top. Null: none. */
   notice: string | null | undefined;
   /** The chapter at the position, the caption block at the position (-1: none) and its word at the

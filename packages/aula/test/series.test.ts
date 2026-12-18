@@ -290,8 +290,7 @@ test("a series whose narrator is not a voice keeps it as the recommendation of i
     videos: [video("v", {})],
   });
   const videos = resolveVideos(nope, EN).videos;
-  expect(videos.map((each) => each.recommended)).toEqual(["nope"]);
-  expect(videos[0]?.theme.narration.narrator).toBe("nope");
+  expect(videos.map((each) => each.theme.narration.narrator)).toEqual(["nope"]);
 });
 
 test("a pause that is below 0 or not a finite number is pause-invalid at the define call", async () => {

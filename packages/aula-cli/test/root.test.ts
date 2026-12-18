@@ -18,7 +18,7 @@ import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { rootOf } from "../src/run.ts";
 import { pickVideo } from "../src/workspace-load.ts";
-import { recommendedVoice, videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
@@ -36,8 +36,6 @@ const pick = (root: string, folder: string) =>
     includeDrafts: false,
     one: true,
     rules: true,
-    voice: recommendedVoice,
-    notice: undefined,
   });
 
 /** The diagnostics that reading the `aula.json` of `folder` throws. */

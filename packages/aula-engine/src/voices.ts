@@ -1,6 +1,6 @@
 // The narration languages and the voices: one registry, in Rust (crates/aula-site/src/voices.rs,
 // written by packages/dev-scripts/phonon-voices.ts), which the engine gives through WIT
-// (`catalog`, `voice-files` and `run-voice` of the `site` interface). Its types are the WIT types.
+// (`catalog`, `voice-files`, `run-voice` and `run-notice` of the `site` interface). Its types are the WIT types.
 // TypeScript has no table and no rule of its own: Node reads the catalog of the engine
 // (`getCatalogMemoized`), and the page reads it from the site bundle. A voice id is
 // `<provider>/<voice>`: `aula/aula` (the model aula-voice) and `phonon/<name>`.
@@ -36,10 +36,3 @@ export function catalogLanguage(catalog: NarrationCatalog, language: NarrationLa
  * `catalog` does not have. */
 export const taggedLanguage = (catalog: NarrationCatalog, tag: string): NarrationLanguage | undefined | null =>
   catalog.languages.find((row) => row.tag === tag)?.language;
-
-/** True when `voice` is non-commercial: the license of its model forbids commercial use. */
-export const nonCommercial = (voice: Voice): boolean => voice.license === "CC-BY-NC-4.0";
-
-/** The notice of a video that a non-commercial voice speaks. aula adds it to the notice
- * of the video (`theme.picture.notice`); no theme field removes it. */
-export const VOICE_NOTICE = "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.";

@@ -245,14 +245,7 @@ export {
   videoPace,
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
-export {
-  VOICE_NOTICE,
-  catalogLanguage,
-  catalogVoice,
-  getCatalogMemoized,
-  nonCommercial,
-  taggedLanguage,
-} from "./voices.ts";
+export { catalogLanguage, catalogVoice, getCatalogMemoized, taggedLanguage } from "./voices.ts";
 export type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 export type {
   Gender,

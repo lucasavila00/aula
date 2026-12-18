@@ -16,17 +16,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import {
-  type LazyVideo,
-  resolveChapters,
-  noticeText,
-  renderChapter,
-  recommendedVoice,
-  type ResolvedVideo,
-  catalogVoice,
-  nonCommercial,
-  VOICE_NOTICE,
-} from "@beff/aula";
+import { type LazyVideo, resolveChapters, noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   type ChapterFindings,
@@ -133,12 +123,14 @@ async function drawChapter(
   project: ResolvedVideo,
   index: number,
   narration: Narration,
+  voice: string,
   scene: string,
   files?: Host | null | undefined,
 ): Promise<Drawn> {
   const built = renderChapter(project, index, {
     host: files ?? rootHost(capabilities, root, folder),
     narration,
+    voice,
   });
   if (!built.ok || built.value == null) return { ok: false, findings: built.diagnostics };
   await capabilities.fs.writeFile(scene, built.value.scene);
@@ -316,8 +308,6 @@ export async function checkRoot(
     includeDrafts,
     {
       rules: true,
-      voice: recommendedVoice,
-      notice: undefined,
       folderLabel: path.relative(cwd, folder) || ".",
     },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
@@ -566,6 +556,7 @@ export async function preview(
         project,
         job.chapter,
         narrationAt(n, job.chapter),
+        defaultVoice,
         scene,
         files,
       );
@@ -641,11 +632,11 @@ async function previewThumbnail(
  * draws them in the picture, in the style of `theme.captions` (with `theme.captions.on` false,
  * as `"track"`); `"track"` gives a clean picture and a `mov_text` subtitle track in the language
  * of the video (`project.language`); `"srt"` a clean picture and an SRT file next to `file`
- * (its name with `.srt` in place of `.mp4`); `"off"` none. It keeps no narration. The voice is the narrator of the
- * resolved theme, the run's `--voice` when given, and the notice is the resolved notice (with
- * `--notice`, and the voice notice first for a non-commercial voice). The engine's `exportPlan`
- * gives the files and the ffmpeg arguments; the file has the notice in its `comment` and
- * `copyright` tags. */
+ * (its name with `.srt` in place of `.mp4`); `"off"` none. It keeps no narration. The voice is
+ * `--voice` (`givenVoice`) when given, else the narrator of the resolved theme, checked by
+ * `run-voice`. Its notice, and the notice of the video, are `run-notice`: the log prints the
+ * notice of the voice when its licence needs one. The engine's `exportPlan` gives the files and
+ * the ffmpeg arguments; the file has the notice in its `comment` and `copyright` tags. */
 export async function exportVideo(
   capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
   root: string,
@@ -655,10 +646,14 @@ export async function exportVideo(
   format: VideoFormat,
   captions: CaptionsMode | null | undefined,
   hostFiles?: Host | null | undefined,
+  givenVoice?: string | null | undefined,
 ): Promise<boolean> {
-  const voice = project.theme.narration.narrator;
   const file = planned(() => runEngine().engine.exportPath(root, out));
-  if (nonCommercial(catalogVoice(runEngine().site.catalog(), voice))) capabilities.log.out(VOICE_NOTICE);
+  const chosen = planned(() =>
+    runEngine().site.runVoice(givenVoice, project.theme.narration.narrator, project.language),
+  );
+  const voice = chosen.id;
+  if (chosen.notice != null) capabilities.log.out(chosen.notice);
   const names = chapterNames(project);
   const files = hostFiles ?? rootHost(capabilities, root, folder);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
@@ -693,6 +688,7 @@ export async function exportVideo(
         project,
         index,
         narration,
+        voice,
         scenes[index] ?? "",
         files,
       );
@@ -716,7 +712,7 @@ export async function exportVideo(
       project.language,
     );
     const { theme } = project;
-    const notice = noticeText(theme.picture.notice);
+    const notice = runEngine().site.runNotice(voice, noticeText(theme.picture.notice));
     const plan = runEngine().engine.exportPlan(video, {
       work,
       out: file,

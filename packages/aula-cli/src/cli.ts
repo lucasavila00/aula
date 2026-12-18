@@ -26,7 +26,7 @@ import { basename, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
-import type { LazyVideo, NarrationLanguage } from "@beff/aula";
+import type { LazyVideo } from "@beff/aula";
 import type {
   AssetsCapability,
   Diagnostic,
@@ -92,7 +92,7 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, getCatalogMemoized, memoryStorage, once, planned, Problems, runEngine, settled } =
+const { diagnosticsOf, getCatalogMemoized, memoryStorage, once, Problems, runEngine, settled } =
   await import("aula-engine");
 const { packagedFiles, requireTex } = await import("aula-engine/node");
 
@@ -201,7 +201,7 @@ const { printDiagnostics } = await import("./problems.ts");
 const { host } = await import("./video.ts");
 const { selectVideo, withRoot } = await import("./workspace-load.ts");
 const { commandLine } = await import("./args.ts");
-const { checkOptions, noticeOption, rootOf, run, siteOptions, voiceOption, webOptions } = await import("./run.ts");
+const { checkOptions, rootOf, run, siteOptions, webOptions } = await import("./run.ts");
 
 /** The commands that narrate (or time the narration): their first tasks are cues. */
 const NARRATES = new Set(["check", "site", "preview", "export", "timeline"]);
@@ -330,14 +330,12 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     const root = rootOf(cwd, args);
     const includeDrafts = args.flags.has("--include-drafts");
     const videoArg = args.values.get("--video");
-    const { recommendedVoice } = await import("@beff/aula");
-    const voice = recommendedVoice;
     const found = await withRoot(
       capabilities,
       cwd,
       root,
       includeDrafts,
-      { rules: true, voice, notice: undefined, folderLabel: relative(cwd, root) || "." },
+      { rules: true, folderLabel: relative(cwd, root) || "." },
       async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
         _tag: "Right",
         right: await selectVideo(built, {
@@ -355,13 +353,6 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   }
   // The commands of one video: the video of the root, or `--video <id>` of its series.
   const root = rootOf(cwd, args);
-  const given = voiceOption(args.values);
-  // Only a `--voice` that the user gives is checked here: `voice-unknown`, and `voice-language`
-  // for a voice that cannot speak the language of the video. The recommended narrator is data of
-  // the video: `aula check` checks it against the catalog and the language.
-  const voice = (recommended: string, language: NarrationLanguage): string =>
-    given == null ? recommended : planned(() => runEngine().site.runVoice(given, recommended, language)).id;
-  const notice = noticeOption(args.values);
   const includeDrafts = args.flags.has("--include-drafts");
   const videoArg = args.values.get("--video");
   const found = await withRoot(
@@ -369,7 +360,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     cwd,
     root,
     includeDrafts,
-    { rules: true, voice, notice, folderLabel: relative(cwd, root) || "." },
+    { rules: true, folderLabel: relative(cwd, root) || "." },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
       const picked = await selectVideo(built, {
         command,

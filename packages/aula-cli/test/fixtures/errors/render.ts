@@ -7,7 +7,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { AulaVideo, checkTitle, m, readChapter, recommendedVoice, renderChapter, say, videoRun } from "@beff/aula";
+import { AulaVideo, checkTitle, m, readChapter, renderChapter, say, videoRun } from "@beff/aula";
 import {
   runEngine,
   estimateNarration,
@@ -77,6 +77,7 @@ for (const chapter of errors.chapters) {
             "en",
           ),
           lint: true,
+          voice: "aula/aula",
         });
   out.push(await text(result.diagnostics));
 }
@@ -89,8 +90,6 @@ const loaded = await importUserModule(() =>
     includeDrafts: false,
     one: true,
     rules: true,
-    voice: recommendedVoice,
-    notice: undefined,
   }),
 );
 out.push(

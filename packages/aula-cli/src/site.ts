@@ -248,7 +248,6 @@ export async function siteFiles(
       ...(description == null ? {} : { description }),
       labels: views.map((view) => uiStrings(project.language).views[view]),
       language: project.language,
-      voice: project.voice,
       narrator: project.narrator,
       ...(project.music === false ? {} : { music: { track: project.music.track, seed: project.music.seed } }),
     };

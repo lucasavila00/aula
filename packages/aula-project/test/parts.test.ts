@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { recommendedVoice, videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula";
 import { type Diagnostic, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -47,7 +47,7 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
     },
   );
   const host = workspaceHost(await bundleFrames(maps.original));
-  const loaded = await loadBuiltVideos(engineCapabilities, bundle, host, modules, recommendedVoice);
+  const loaded = await loadBuiltVideos(engineCapabilities, bundle, host, modules);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(one, host)));
   const right = projects.flatMap((project) => (project._tag === "Right" ? [project.right] : []));

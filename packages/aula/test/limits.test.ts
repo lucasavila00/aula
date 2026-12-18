@@ -62,7 +62,7 @@ async function firstError(timeline: () => TimelineItem[], seconds: number) {
     samples: seconds * 1000,
     words: Uint32Array.from(cue.words, (_, i) => Math.round((i * seconds * 1000) / Math.max(cue.words.length, 1))),
   }));
-  const run = renderChapter(project, 1, { narration: chapterNarration(cues, spoken, 1000) });
+  const run = renderChapter(project, 1, { voice: "aula/aula", narration: chapterNarration(cues, spoken, 1000) });
   return described(run.diagnostics.find((d) => d.severity === "error"));
 }
 

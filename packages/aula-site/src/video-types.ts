@@ -162,8 +162,9 @@ export type Pauses = Pick<Theme["narration"], "paragraphPauseSeconds" | "sentenc
 /** The fields of a theme that give the video's value of a setting of the player (#1158), the
  * mode of the video (#1214): a forced mode wins over the player's mode setting, and the colours of
  * the page (#1157): the accent of the page (`theme.page`) and the colour of the player box
- * (`theme.picture.background`), and the text of the notice of the video
- * (`theme.picture.notice`), null for none: the page shows it, and a clip stops above its band. */
+ * (`theme.picture.background`), and the text of the notice of the run (`run-notice`: the notice
+ * of the voice, then the notice of the video), null for none: the page shows it, and a clip stops
+ * above its band. */
 export interface PlayerTheme {
   narrator: string;
   /** The language of the narration of the video (#1429): the root's `aula.json` language. */

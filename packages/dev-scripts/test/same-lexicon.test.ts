@@ -32,7 +32,7 @@ import { checkTimed, orderCheck } from "../../aula-video/src/check.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import { recommendedVoice, videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { fixtureVideo } from "./fixture-video.ts";
 
@@ -102,7 +102,6 @@ async function browser(): Promise<ScriptCue[][]> {
     workspaceHost(await plainFrames()),
     (bundle) => writtenBundle(DISK, modules, bundle.files, player, (url) => import(url)),
     esbuild,
-    recommendedVoice,
   );
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [video] = loaded.right.videos;

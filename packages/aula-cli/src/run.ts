@@ -8,7 +8,6 @@ import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo } from "@beff/aula";
 import {
-  wrongArgument,
   type CaptionsMode,
   type VideoFormat,
   type AssetsCapability,
@@ -66,20 +65,6 @@ export function exportFormat(values: ReadonlyMap<string, number | string>): Vide
   );
 }
 
-/** The text of `--notice`, or undefined without it: one line that is not empty. */
-export function noticeOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
-  const given = values.get("--notice");
-  if (given == null) return undefined;
-  const text = String(given);
-  if (text.trim() === "" || /[\r\n]/.test(text)) {
-    throw wrongArgument(
-      "aula export: --notice needs one line of text that is not empty",
-      "only notice: false in the theme of the video removes its notice",
-    );
-  }
-  return text;
-}
-
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
  * `rest`; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
  * working directory of the command line: paths are relative to it. `folder` is the root. */
@@ -123,7 +108,7 @@ export async function run(
       const captions = values.get("--captions");
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parseArgs checks --captions against the choices in args.ts
       const mode = captions == null ? undefined : (captions as CaptionsMode);
-      return commands.exportVideo(capabilities, cwd, folder, project, first, format, mode, files);
+      return commands.exportVideo(capabilities, cwd, folder, project, first, format, mode, files, voiceOption(values));
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.

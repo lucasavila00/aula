@@ -1,14 +1,20 @@
 //! The rules on the registry of the narration languages and of the voices
 //! (`voices.rs`, written by `packages/dev-scripts/phonon-voices.ts`): which voice speaks
-//! which language, the files of a voice in a language and the key of a kept speech, and the voice
-//! of a run with its errors (`voice-unknown`, `voice-language`). The engine gives them through WIT
-//! (`catalog`, `voice-files` and `run-voice` of the `site` interface); TypeScript has no copy.
+//! which language, the files of a voice in a language and the key of a kept speech, the voice of a
+//! run with its errors (`voice-unknown`, `voice-language`), and the notice of a run: the notice of
+//! the voice when its licence needs one, then the notice of the video (`run-notice`). The engine
+//! gives them through WIT (`catalog`, `voice-files`, `run-voice` and `run-notice` of the `site`
+//! interface); TypeScript has no copy.
 
 use aula_diagnostic::Diagnostic;
 
 use crate::PinnedFile;
 pub use crate::voices::NarrationLanguage;
 use crate::voices::{LANGUAGES, VOICES};
+
+/// The notice of a video that a non-commercial voice (Phonon 40M, `CC-BY-NC-4.0`) speaks.
+pub const VOICE_NOTICE: &str =
+    "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.";
 
 /// The samples a second of each voice and of the mix (`aula-voice-tts`).
 pub const SAMPLE_RATE: u32 = aula_voice_tts::SAMPLE_RATE;
@@ -163,6 +169,15 @@ impl Voice {
             Provider::Phonon => self.files.iter().map(Pin::file).collect(),
         }
     }
+
+    /// The notice of a video that this voice speaks, when its licence needs one: a non-commercial
+    /// voice (`CC-BY-NC-4.0`) says `VOICE_NOTICE`; another voice adds none.
+    pub fn notice(&self) -> Option<&'static str> {
+        match self.license {
+            "CC-BY-NC-4.0" => Some(VOICE_NOTICE),
+            _ => None,
+        }
+    }
 }
 
 /// The files of a voice that speaks a language, and its key in the key of a kept clock or
@@ -235,6 +250,18 @@ pub fn run_voice(
     Ok(voice)
 }
 
+/// The notice of a video that `voice` speaks: the notice of the voice when its licence needs one,
+/// then the notice of the video (`video`), joined by ` · `; the one that exists, or none.
+pub fn run_notice(id: &str, video: Option<&str>) -> Option<String> {
+    let spoken = voice(id).and_then(Voice::notice);
+    match (spoken, video) {
+        (Some(voice), Some(video)) => Some(format!("{voice} · {video}")),
+        (Some(voice), None) => Some(voice.to_string()),
+        (None, Some(video)) => Some(video.to_string()),
+        (None, None) => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,5 +322,20 @@ mod tests {
         assert!(wrong.hint.unwrap().starts_with("give a voice of pt-BR: aula/aula, phonon/"));
         let theme = run_voice(None, "phonon/hugh", NarrationLanguage::En).unwrap();
         assert_eq!(theme.id, "phonon/hugh");
+    }
+
+    #[test]
+    fn a_voice_has_notice_from_its_licence_and_run_notice_joins_the_notices() {
+        assert_eq!(voice("aula/aula").unwrap().notice(), None);
+        assert_eq!(voice("phonon/hugh").unwrap().notice(), None);
+        assert_eq!(voice("phonon/debora").unwrap().notice(), Some(VOICE_NOTICE));
+        assert_eq!(run_notice("aula/aula", None), None);
+        assert_eq!(run_notice("aula/aula", Some("Draft")), Some("Draft".to_string()));
+        assert_eq!(run_notice("phonon/debora", None), Some(VOICE_NOTICE.to_string()));
+        assert_eq!(
+            run_notice("phonon/debora", Some("Draft")),
+            Some(format!("{VOICE_NOTICE} · Draft"))
+        );
+        assert_eq!(run_notice("nope", Some("Draft")), Some("Draft".to_string()));
     }
 }

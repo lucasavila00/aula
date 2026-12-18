@@ -9,17 +9,14 @@ import {
   type Color,
   type Diagnostic,
   type Lexicon,
-  nonCommercial,
-  VOICE_NOTICE,
   AulaError,
   fault,
   PAGE_TOKENS,
   runDefaultVoice,
-  runEngine,
   runUserCode,
 } from "aula-engine";
 import { card } from "./card.ts";
-import { type Card, type Notice, noticeText, type Weight, weightNumber } from "./engine.ts";
+import { type Card, type Notice, type Weight, weightNumber } from "./engine.ts";
 import type { Rule, RuleSet } from "./rules.ts";
 import type { FontFile } from "./video.ts";
 
@@ -125,15 +122,18 @@ export interface Theme {
      * frame, the title card too, in the notice band 0.4 units high at the bottom edge of the
      * frame, in the `docked` colour at `numberSize`. Every video reserves the band, with or
      * without a notice: the content stays above it, `toEdge` and `toCorner` take its top as the
-     * bottom edge, and `aula check` warns at content in it (`notice-overlap`). The pages of the
-     * video show the text too. In the part of a video, `false` removes the notice of its series. */
+     * bottom edge, and `aula check` warns at content in it (`notice-overlap`). A non-commercial
+     * voice puts its notice before this one when it speaks the video (`run-notice`); `false`
+     * removes only the notice of the video. The pages of the video show the notice too. In the
+     * part of a video, `false` removes the notice of its series. */
     notice: Notice;
   };
   /** What the narrator speaks. The same in the player and in the export. */
   narration: {
-    /** The voice that narrates the video when the run gives none: one of `voices`. The voice is
-     * a setting of each run (`aula export --voice`, the player's settings); this field is only
-     * its default. */
+    /** The voice that the video recommends: one of `voices`, and the voice of "Use recommended".
+     * It is only a recommendation (ADR 22): the run chooses the voice that speaks (`aula export
+     * --voice`, the player's settings), and `aula check` checks it against the catalog and the
+     * language of the video. */
     narrator: string;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
      * the chapter: 0 or more. The pause is longer only when the narration waits for a move. */
@@ -611,18 +611,4 @@ export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | Th
   if (accent != null) Object.assign((merged["page"] ??= {}), { accent });
   const withRules = given ? { ruleSet: [...byId.values()], ...merged } : merged;
   return mode == null ? withRules : { mode, ...withRules };
-}
-
-/** `complete`, the theme of a video that its narrator speaks: with a non-commercial voice,
- * its notice is `VOICE_NOTICE`, then the notice of the video when it has one. Only
- * `resolveVideos` calls it, on every complete theme, so no theme part, `false` included, and no
- * `--notice` removes or moves it. */
-export function withVoiceNotice(complete: Theme): Theme {
-  const voice = runEngine()
-    .site.catalog()
-    .voices.find((each) => each.id === complete.narration.narrator);
-  if (voice == null || !nonCommercial(voice)) return complete;
-  const own = noticeText(complete.picture.notice);
-  const text = own == null ? VOICE_NOTICE : `${VOICE_NOTICE} · ${own}`;
-  return { ...complete, picture: { ...complete.picture, notice: text } };
 }

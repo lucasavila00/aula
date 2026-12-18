@@ -11,6 +11,7 @@ import {
   drawTimeline,
   drawScene,
   drawTitle,
+  noticeText,
   openRun,
   readTimeline,
   type Scene,
@@ -372,14 +373,14 @@ export function checkTitle(
  * `AulaVideo` call. `aula check` gives it once for the project, with no voice loaded: the
  * recommendation is data of the video (ADR 22). */
 export function checkNarrator(
-  project: Pick<ResolvedVideo, "recommended" | "language" | "call">,
+  project: Pick<ResolvedVideo, "theme" | "language" | "call">,
   options: ReadOptions,
 ): Diagnostic[] {
   const host = options.host ?? nodeHost();
   const location = placeOf(project, host);
   const catalog = runEngine().site.catalog();
   const { voices, defaultVoice } = catalog;
-  const value = project.recommended;
+  const value = project.theme.narration.narrator;
   const voice = voices.find((each) => each.id === value);
   if (voice == null) {
     return [
@@ -443,6 +444,9 @@ export function renderThumbnail(
 export interface RenderOptions extends ReadOptions {
   /** The narration of this chapter: a cue for its heading and for each paragraph. */
   narration: Narration;
+  /** The voice that speaks this chapter: its notice (`run-notice` of the catalog) is the notice
+   * of the run, with the notice of the video. */
+  voice: string;
   /** Draw no frames: only the clock (the waits and the narration on the clock of the
    * picture). */
   lint?: boolean | undefined | null;
@@ -463,14 +467,16 @@ export function renderChapter(
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
   const host = options.host ?? nodeHost();
+  const { theme } = project;
+  const notice = runEngine().site.runNotice(options.voice, noticeText(theme.picture.notice));
   const drawing = {
     narration: options.narration,
+    notice,
     lint: options.lint ?? false,
     prune: options.prune ?? true,
     oracle: options.oracle ?? false,
     count: project.chapters.length + 1,
   };
-  const { theme } = project;
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);

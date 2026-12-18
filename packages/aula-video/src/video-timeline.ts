@@ -95,8 +95,9 @@ function clockRuns(
   if (clocked == null) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
   const { narrations, unclear, unspoken } = clocked;
   if (unspoken.size > 0) return { runs, unclear: null, unspoken };
+  const voice = runEngine().site.catalog().defaultVoice;
   for (const index of timedChapters(project, only)) {
-    const run = renderChapter(project, index, { host, narration: narrationAt(narrations, index), lint: true });
+    const run = renderChapter(project, index, { host, narration: narrationAt(narrations, index), lint: true, voice });
     const value = run.ok ? run.value : undefined;
     runs.set(index, {
       timeline: value?.timeline,

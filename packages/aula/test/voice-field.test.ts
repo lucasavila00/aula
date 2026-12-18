@@ -96,7 +96,6 @@ test("a voice that is not in the list stays the recommendation of the video, for
     theme: { narration: { narrator: "nope" } },
   });
   const resolved = resolveVideo(video, EN);
-  expect(resolved.recommended).toBe("nope");
   expect(resolved.theme.narration.narrator).toBe("nope");
 });
 

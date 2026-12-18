@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { m, recommendedVoice, renderChapter, videoRun } from "@beff/aula";
+import { m, renderChapter, videoRun } from "@beff/aula";
 import {
   estimateNarration,
   narrationScript,
@@ -71,7 +71,7 @@ test(
       estimateNarration(cues, project.language),
     );
     const scenes = narrations.map((narration, index) => {
-      const drawn = renderChapter(project, index, { host: disk, narration });
+      const drawn = renderChapter(project, index, { host: disk, narration, voice: "aula/aula" });
       if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
       return new Uint8Array(drawn.value.scene);
     });
@@ -93,7 +93,7 @@ test(
     const plain = renderChapter(
       { ...project, theme: { ...project.theme, picture: { ...project.theme.picture, card: m.card } } },
       0,
-      { host: disk, narration: title },
+      { host: disk, narration: title, voice: "aula/aula" },
     );
     const end = (infos[0]?.frames ?? 0) - 1;
     using withLogo = render.Player.load(scenes[0] ?? new Uint8Array()).still(end, true);
@@ -145,7 +145,6 @@ test(
         player,
         (url) => import(url),
       ),
-      recommendedVoice,
     );
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos.find((one) => one.id === VIDEO);
@@ -154,7 +153,7 @@ test(
     if (loadedProject._tag === "Left") throw new Error(loadedProject.left.map((d) => d.message).join("\n"));
     const opened = loadedProject.right;
     narrations.forEach((narration, index) => {
-      const drawn = opened.render(index, narration);
+      const drawn = opened.render(index, narration, opened.narrator);
       if (drawn._tag === "Left") throw new Error(drawn.left.map((d) => d.message).join("\n"));
       expect(drawn.right.scene, `chapter ${String(index)}`).toEqual(scenes[index]);
     });
