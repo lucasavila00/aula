@@ -39,12 +39,12 @@ test("a voice that is too slow on this device: 'Use aula-voice' under the indica
         "message",
         ({ data: { id, words: given, voice } }: MessageEvent<{ id: number; words: string[]; voice: string }>) => {
           const rate = 24_000;
-          const words = given.map((_, i) => Math.round(rate * i * narrator.word));
+          const words = Uint32Array.from({ length: given.length }, (_, i) => Math.round(rate * i * narrator.word));
           const length = narrator.word * Math.max(1, given.length);
           const samples = new Float32Array(Math.round(rate * length));
           for (let i = 0; i < samples.length; i++) samples[i] = 0.1 * Math.sin((2 * Math.PI * 220 * i) / rate);
           const answer = () => {
-            port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: null }, [
+            port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: undefined }, [
               samples.buffer,
             ]);
           };

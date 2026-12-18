@@ -78,7 +78,7 @@ const CLOCK: Readonly<Record<string, number>> = {
 const clockOf = (words: readonly string[], rate: number, clocks: Readonly<Record<string, number>>) => ({
   samples: ((clocks[words.join(" ")] ?? 10) * rate) / 10,
   sampleRate: rate,
-  words: words.map((_, i) => (i * rate) / 10),
+  words: Uint32Array.from({ length: words.length }, (_, i) => (i * rate) / 10),
 });
 
 /** The timeline of a chapter drawn on `narration`, as the engine makes it, with a wait of `wait`
@@ -257,7 +257,7 @@ function setup(options: {
         return {
           samples: new Float32Array(clock.samples).fill(0.1),
           sampleRate: clock.sampleRate,
-          sentences: null,
+          sentences: undefined,
           words: clock.words,
         };
       },

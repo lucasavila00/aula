@@ -141,6 +141,7 @@ export type {
   KeptClock,
   KeptReference,
   KeptTiming,
+  NoSpeech,
   TokenBatch,
 } from "./generated/interfaces/aula-engine-tts.js";
 export type {

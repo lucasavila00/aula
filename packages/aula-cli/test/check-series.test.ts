@@ -99,8 +99,8 @@ async function withCaps<T>(
         time: () => Promise.reject(new Error("check does not time the sound")),
         tryTime: () => Promise.reject(new Error("check does not time the sound")),
         predict: async (words) => ({
-          _tag: "Right" as const,
-          right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+          tag: "timing" as const,
+          val: { samples: words.join(" ").length * 6, sampleRate: 100 },
         }),
       }),
     }),
@@ -303,15 +303,15 @@ async function gatedCheck(
           const { wait, fail } = gateOf(words);
           await wait;
           if (fail) throw new Error("the cue failed");
-          return { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null };
+          return { samples: words.join(" ").length * 6, sampleRate: 100 };
         },
         tryTime: async (words) => {
           const { wait, fail } = gateOf(words);
           await wait;
           if (fail) throw new Error("the cue failed");
           return {
-            _tag: "Right" as const,
-            right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+            tag: "timing" as const,
+            val: { samples: words.join(" ").length * 6, sampleRate: 100 },
           };
         },
         // `aula check` times the cues with the predicted clock: it waits at the gate of its video.
@@ -320,8 +320,8 @@ async function gatedCheck(
           await wait;
           if (fail) throw new Error("the cue failed");
           return {
-            _tag: "Right" as const,
-            right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+            tag: "timing" as const,
+            val: { samples: words.join(" ").length * 6, sampleRate: 100 },
           };
         },
       }),

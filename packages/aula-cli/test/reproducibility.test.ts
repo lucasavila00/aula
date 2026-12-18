@@ -53,7 +53,7 @@ test("aula-voice gives the same word times on each run", { timeout: 600_000 }, a
   const second = await voiceNarrator(runBag(other), "aula/aula", "en").speak(WORDS, TEXT);
   // The times depend on the model; the words and the equality do not.
   expect({
-    words: WORDS.length === first.words.length,
+    words: WORDS.length === first.words?.length,
     sameSamples: Buffer.from(second.samples.buffer).equals(Buffer.from(first.samples.buffer)),
     sameWordTimes: JSON.stringify(second.words) === JSON.stringify(first.words),
   }).toMatchInlineSnapshot(`

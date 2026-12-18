@@ -25,9 +25,6 @@ import {
   type Either,
   type EngineFs,
   fault,
-  type KeptClock,
-  type KeptReference,
-  type KeptTiming,
   type RunStorageCapability,
   lexiconEntries,
   type TokenBatch,
@@ -40,7 +37,7 @@ import {
 } from "aula-engine";
 import { CORE, type HttpCapability, type LogCapability } from "aula-engine/capability";
 
-import type { NoSpokenKind, Timing } from "./aula-voice.ts";
+import type { KeptTiming } from "./aula-voice.ts";
 import type { TextCue, VoiceDownload } from "./narrator.ts";
 import type { PhononRuntime } from "./phonon.ts";
 
@@ -344,86 +341,6 @@ function cueKeyOf(
 /** The `runStorage` key of the cue with the key `key`. */
 const cueKey = (key: CueKey): string => `cue:${JSON.stringify({ ...key, sentences: Array.from(key.sentences) })}`;
 
-/** A WIT clock as the `Timing` of aula-voice. */
-function timingOfClock(clock: KeptClock): Timing {
-  return {
-    samples: clock.samples,
-    sampleRate: clock.sampleRate,
-    words: clock.words == null ? null : Array.from(clock.words),
-    sentences: clock.sentences == null ? null : Array.from(clock.sentences),
-    ...(clock.sounds == null ? {} : { sounds: Array.from(clock.sounds) }),
-    ...(clock.spoken == null ? {} : { spoken: clock.spoken }),
-    ...(clock.cue == null
-      ? {}
-      : {
-          cue: {
-            phonemes: clock.cue.phonemes,
-            alone: [...clock.cue.alone],
-            unknowns: [...clock.cue.unknowns],
-          },
-        }),
-    ...(clock.reference == null ? {} : { reference: timingOfReference(clock.reference) }),
-  };
-}
-
-/** A WIT reference clock as the `Timing` of aula-voice. */
-function timingOfReference(reference: KeptReference): Timing {
-  return {
-    samples: reference.samples,
-    sampleRate: reference.sampleRate,
-    words: reference.words == null ? null : Array.from(reference.words),
-    sentences: reference.sentences == null ? null : Array.from(reference.sentences),
-    ...(reference.sounds == null ? {} : { sounds: Array.from(reference.sounds) }),
-    ...(reference.spoken == null ? {} : { spoken: reference.spoken }),
-  };
-}
-
-/** A kept cue time as the `Either` of aula-voice. */
-function timingOfKept(kept: KeptTiming): Either<NoSpokenKind, Timing> {
-  if (kept.tag === "no-speech") return { _tag: "Left", left: kept.val };
-  return { _tag: "Right", right: timingOfClock(kept.val) };
-}
-
-/** A `Timing` as the WIT clock that the engine keeps. */
-function clockOfTiming(timing: Timing): KeptClock {
-  return {
-    samples: timing.samples,
-    sampleRate: timing.sampleRate,
-    ...(timing.words == null ? {} : { words: Uint32Array.from(timing.words) }),
-    ...(timing.sentences == null ? {} : { sentences: Uint32Array.from(timing.sentences) }),
-    ...(timing.sounds == null ? {} : { sounds: Uint32Array.from(timing.sounds) }),
-    ...(timing.spoken == null ? {} : { spoken: timing.spoken }),
-    ...(timing.cue == null
-      ? {}
-      : {
-          cue: {
-            phonemes: timing.cue.phonemes,
-            alone: [...timing.cue.alone],
-            unknowns: [...timing.cue.unknowns],
-          },
-        }),
-    ...(timing.reference == null ? {} : { reference: referenceOfTiming(timing.reference) }),
-  };
-}
-
-/** A `Timing.reference` as the WIT reference clock that the engine keeps. */
-function referenceOfTiming(reference: Timing): KeptReference {
-  return {
-    samples: reference.samples,
-    sampleRate: reference.sampleRate,
-    ...(reference.words == null ? {} : { words: Uint32Array.from(reference.words) }),
-    ...(reference.sentences == null ? {} : { sentences: Uint32Array.from(reference.sentences) }),
-    ...(reference.sounds == null ? {} : { sounds: Uint32Array.from(reference.sounds) }),
-    ...(reference.spoken == null ? {} : { spoken: reference.spoken }),
-  };
-}
-
-/** An `Either` as the WIT kept cue time that the engine writes. */
-function keptOfTiming(timing: Either<NoSpokenKind, Timing>): KeptTiming {
-  if (timing._tag === "Left") return { tag: "no-speech", val: timing.left };
-  return { tag: "timing", val: clockOfTiming(timing.right) };
-}
-
 /** The result of timing the cue with the key `key` (`Narrator.tryTime` or `Narrator.predict`),
  * kept in `runStorage` and in the folder `cues` (`<cache>/cues`): the engine reads the file of the
  * cue when it is there, else this calls `make`, and the engine writes the result to its file
@@ -434,15 +351,15 @@ function getCueTimeMemoized(
   capabilities: CueCapabilities,
   cues: string,
   key: CueKey,
-  make: () => Promise<Either<NoSpokenKind, Timing>>,
-): Promise<Either<NoSpokenKind, Timing>> {
+  make: () => Promise<KeptTiming>,
+): Promise<KeptTiming> {
   return once(capabilities, cueKey(key), async () => {
     const build = await getCueBuildMemoized(capabilities);
     const { tts } = await getEngineMemoized(capabilities);
     const kept = tts.keptCue(cues, build, key);
-    if (kept != null) return timingOfKept(kept);
+    if (kept != null) return kept;
     const made = await make();
-    tts.keepCue(cues, build, key, keptOfTiming(made));
+    tts.keepCue(cues, build, key, made);
     return made;
   });
 }
@@ -450,10 +367,10 @@ function getCueTimeMemoized(
 /** The `tryTime` of the cue `words` (`text`) of `voice` in `language`, kept in the folder `cues`
  * (`getCueTimeMemoized`): the kept result, or the result of `make`. The key is the input of the
  * cue: its voice, its words, and its text with its pauses (`TextCue`). A `tryTime` of a voice that
- * is not aula-voice also keeps its aula clock (the `reference` of its result, or its `Left`, which
- * is the reference's `Left`) in `runStorage` under the aula-voice key of the cue, when it starts:
- * the aula clock of the same cue later returns that value and enqueues no cue. A kept file serves
- * both sound clocks from the Phonon file, which stores the `reference` too. */
+ * is not aula-voice also keeps its aula clock (the `reference` of its result, or its `no-speech`,
+ * which is the reference's `no-speech`) in `runStorage` under the aula-voice key of the cue, when
+ * it starts: the aula clock of the same cue later returns that value and enqueues no cue. A kept
+ * file serves both sound clocks from the Phonon file, which stores the `reference` too. */
 export function keptTryTime(
   capabilities: CueCapabilities,
   cues: string,
@@ -461,18 +378,18 @@ export function keptTryTime(
   language: NarrationLanguage,
   words: readonly string[],
   text: TextCue,
-  make: () => Promise<Either<NoSpokenKind, Timing>>,
-): Promise<Either<NoSpokenKind, Timing>> {
+  make: () => Promise<KeptTiming>,
+): Promise<KeptTiming> {
   const result = getCueTimeMemoized(capabilities, cues, cueKeyOf(voice, language, words, text), make);
   if (voice === DEFAULT_VOICE) return result;
   const referenceKey = cueKeyOf(DEFAULT_VOICE, language, words, text);
   void once(capabilities, cueKey(referenceKey), () =>
     result.then((timed) => {
-      if (timed._tag === "Left") return timed;
-      const reference = timed.right.reference;
+      if (timed.tag === "no-speech") return timed;
+      const reference = timed.val.reference;
       if (reference == null)
         fault("a timing of a voice that is not aula-voice has no aula-voice reference", "report it");
-      return { _tag: "Right" as const, right: reference };
+      return { tag: "timing" as const, val: reference };
     }),
   );
   return result;
@@ -487,7 +404,7 @@ export function keptPredict(
   language: NarrationLanguage,
   words: readonly string[],
   text: TextCue,
-  make: () => Promise<Either<NoSpokenKind, Timing>>,
-): Promise<Either<NoSpokenKind, Timing>> {
+  make: () => Promise<KeptTiming>,
+): Promise<KeptTiming> {
   return getCueTimeMemoized(capabilities, cues, cueKeyOf(null, language, words, text), make);
 }
