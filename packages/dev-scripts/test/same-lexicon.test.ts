@@ -3,7 +3,7 @@
 // each word of it in the spoken text of the script: in each `say`, in the title and in each
 // heading (#491). The title and the heading of the example are a `say` with `pronounce` (#499).
 // This test loads one example as each one does:
-// - the CLI: `loadVideo` (Node's `import()`) and `checkTimed`;
+// - the CLI: the root's bundle and `checkTimed`;
 // - the browser (`aula web`, the Pages build): `loadVideos` with the esbuild bundles of the app,
 //   then the project's `script`.
 // The spoken text of each cue, and so its phonemes, must be the same.
@@ -32,29 +32,25 @@ import { checkTimed, orderCheck } from "../../aula-video/src/check.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import { host, loadVideo } from "../../aula-cli/src/video.ts";
-import { importUserModule } from "../../aula-cli/src/load-user.ts";
-import type { LoadUserModuleCapability } from "../../aula-cli/src/capabilities.ts";
 import { recommendedVoice, videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { fixtureVideo } from "./fixture-video.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";
-const DISK = Capabilities.create<
-  AssetsCapability | FsCapability | RunStorageCapability | LoadUserModuleCapability | TexCapability
->({
+const DISK = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: (url) => importUserModule(tested, url),
 });
 
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
-  const project = await loadVideo(DISK, ROOT, path.join(ROOT, path.dirname(FIXTURE)), path.basename(FIXTURE));
-  const files = host(DISK, ROOT);
+  const loaded = await fixtureVideo(DISK, ROOT, path.join(ROOT, path.dirname(FIXTURE)), path.basename(FIXTURE));
+  const project = loaded.video;
+  const files = loaded.host;
   const { checked } = await checkTimed(
     project,
     files,

@@ -132,6 +132,8 @@ describe("loadBuiltVideos", () => {
         });
       },
       recommendedVoice,
+      undefined,
+      undefined,
       () => {
         engineCalled = true;
       },
@@ -246,6 +248,8 @@ describe("declaredModulesOf", () => {
             },
           }),
         recommendedVoice,
+        undefined,
+        undefined,
       ),
     ).rejects.toThrow("the bundle's __aulaJson does not have its format: (themePath) expected string, received: 3");
   });

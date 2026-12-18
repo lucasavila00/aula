@@ -46,7 +46,6 @@ import { resolveRootProjects } from "../src/workspace-load.ts";
 import { nodeBundler, nodeTree } from "../src/bundler.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { userCode } from "./user-code.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -135,7 +134,7 @@ test(
       fs: testFs,
       log: lineLog([], null),
     });
-    const resolved = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), fixtures, false);
+    const resolved = await resolveRootProjects(capabilities, fixtures, false);
     if (resolved._tag === "Left") throw new Error(resolved.left.map((d) => d.message).join("\n"));
     const { projects } = resolved.right;
     const siteProject = projects.find((one) => one.id === "bank-funding-and-solvency");

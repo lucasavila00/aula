@@ -1,0 +1,110 @@
+// Load a fixture root through its bundle, as `aula check` does: the tree of files on the disk,
+// the synthetic entry of `aula.json`, source maps that name the original modules and the host that
+// reads the files of the tree. Tests read the project and use the host for the files it names.
+
+import { existsSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import * as esbuild from "esbuild-wasm";
+
+import type { Capabilities } from "@beff/diy";
+import { recommendedVoice, resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
+import {
+  type AssetsCapability,
+  type Host,
+  type MediaSource,
+  Problems,
+  type RunStorageCapability,
+  type TexCapability,
+} from "aula-engine";
+import { bundleFrames, getSourceMapsMemoized } from "aula-video";
+import { bundleWorkspace, noAulaJson, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "../src/bundle.ts";
+import { declaredRoot, writtenBundle } from "../src/node.ts";
+import { declaredEntryTree, loadBuiltVideos, ROOT_ENTRY, workspaceHost } from "../src/workspace.ts";
+import type { FsCapability } from "aula-voice/node";
+
+const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
+
+/** The files of the checkout on the disk, as a `Tree`. */
+function diskTree(): Tree {
+  const root = ROOT;
+  const at = (file: string): string => path.resolve(root, file);
+  const kind = (file: string): "file" | "folder" | null | undefined => {
+    const full = at(file);
+    if (!existsSync(full)) return undefined;
+    const stat = statSync(full);
+    return stat.isFile() ? "file" : stat.isDirectory() ? "folder" : undefined;
+  };
+  return {
+    read: async (file) => (kind(file) === "file" ? fs.readFile(at(file), "utf8") : null),
+    list: async (sub) => {
+      if (kind(sub) !== "folder") return [];
+      const entries = await fs.readdir(at(sub), { withFileTypes: true });
+      return entries
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .toSorted();
+    },
+  };
+}
+
+const player = () => ({
+  "@beff/aula": import.meta.resolve("@beff/aula"),
+  "@beff/aula-method": new URL("../../aula-method/src/index.ts", import.meta.url).href,
+});
+
+/** The project `videoId` (or the one video) of the root `folder`, loaded through its bundle, and
+ * the host of its files. */
+export async function loadFixture(
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
+  folder: string,
+  videoId?: string | null | undefined,
+): Promise<{ project: ResolvedVideo; host: Host }> {
+  const root = path.resolve(folder);
+  const declared = await declaredRoot(capabilities, ROOT, root);
+  if (declared == null) throw new Problems([noAulaJson(root)]);
+  const rel = (file: string): string => path.relative(ROOT, file).split(path.sep).join("/");
+  const tree = diskTree();
+  const modules = {
+    file: rel(declared.file),
+    entryWritten: declared.entryWritten,
+    themeWritten: declared.themeWritten,
+    entryPath: rel(declared.entry),
+    themePath: declared.themeSpecifier ?? (declared.theme == null ? declared.themeWritten : rel(declared.theme)),
+    themeIsPackage: declared.themeSpecifier != null,
+    language: declared.language,
+    warningsAreErrors: declared.warningsAreErrors,
+  };
+  const bundled = await bundleWorkspace(esbuild, declaredEntryTree(tree, modules), path.basename(root), ROOT_ENTRY);
+  if (bundled._tag === "Left") throw new Problems(bundled.left);
+  await using scratch = await fs.mkdtempDisposable(path.join(path.dirname(root), "aula-bundled-"));
+  const parts: WorkspaceBundle = bundled.right.bundle;
+  const maps = getSourceMapsMemoized(capabilities);
+  const load = await writtenBundle(
+    capabilities,
+    path.join(scratch.path, "bundle"),
+    parts.files,
+    player(),
+    (url) => import(url),
+    (file, map) => {
+      maps.add(pathToFileURL(file).href, map, SOURCE_PREFIX);
+      maps.add(file, map, SOURCE_PREFIX);
+    },
+  );
+  const media = (file: string): MediaSource | null | undefined => {
+    const full = path.resolve(ROOT, file);
+    const stat = capabilities.fs.statSync(full, { throwIfNoEntry: false });
+    return stat?.isFile() === true
+      ? { size: stat.size, read: () => new Uint8Array(capabilities.fs.readFileSync(full)) }
+      : undefined;
+  };
+  const host = workspaceHost(await bundleFrames(maps.original), media);
+  await using run = await videoRun(capabilities);
+  const loaded = await loadBuiltVideos(capabilities, parts, host, load, recommendedVoice, undefined, true);
+  if (loaded._tag === "Left") throw new Problems(loaded.left);
+  const video = loaded.right.videos.find((each) => (videoId == null ? true : each.id === videoId));
+  if (video == null) throw new Error(`the root has no video ${String(videoId)}`);
+  return { project: await resolveChapters(video), host };
+}

@@ -38,10 +38,10 @@ import {
   getSamplerMemoized,
   type AssetsCapability,
   type RunStorageCapability,
+  type TexCapability,
 } from "aula-engine";
 import { texts } from "aula-video";
-import { loadEntry } from "aula-project/node";
-import { videoOf } from "./root-video.ts";
+import { fixtureVideo as fixtureVideoOf } from "./root-video.ts";
 import { describe, expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -71,7 +71,7 @@ const titleLogo = await resolvedVideo(titleLogoWritten);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = "packages/aula-cli/test/fixtures/assets";
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
   fs: testFs,
 });
@@ -94,16 +94,16 @@ const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 
 /** The video `id` of the series of an example folder, with the fields that its series gives, as
  * `aula check --video <id>` loads it. */
-async function fixtureVideo(folder: string, id: string): Promise<ResolvedVideo> {
-  const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], undefined);
-  return await videoOf(root, id);
+async function fixtureVideo(folder: string, id: string): Promise<{ video: ResolvedVideo; host: Host }> {
+  return await fixtureVideoOf(capabilities, ROOT, path.join(ROOT, folder), id);
 }
 
 /** The SHA-256 of each picture in the scene of chapter `index` of `project`, drawn on an estimated
  * narration. */
-function pictures(project: ResolvedVideo, index: number): string[] {
-  const narration = estimateNarration(narrationScript(project, texts(project, disk))[index] ?? [], "en");
-  const drawn = renderChapter(project, index, { host: disk, narration });
+function pictures(project: ResolvedVideo, index: number, hostFiles?: Host | null | undefined): string[] {
+  const files = hostFiles ?? disk;
+  const narration = estimateNarration(narrationScript(project, texts(project, files))[index] ?? [], "en");
+  const drawn = renderChapter(project, index, { host: files, narration });
   if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   const { scene } = drawn.value;
   using loaded = samplerModule.load(scene);
@@ -111,8 +111,8 @@ function pictures(project: ResolvedVideo, index: number): string[] {
 }
 
 /** The errors of `aula check` of chapter `index`. */
-const errors = (project: ResolvedVideo, index: number): Diagnostic[] =>
-  checkChapter(project, index, { host: disk }).diagnostics.filter((d) => d.severity === "error");
+const errors = (project: ResolvedVideo, index: number, hostFiles?: Host | null | undefined): Diagnostic[] =>
+  checkChapter(project, index, { host: hostFiles ?? disk }).diagnostics.filter((d) => d.severity === "error");
 
 describe("the title card (#922)", () => {
   test("a card in the project file draws a file that the project file imports", async () => {
@@ -128,21 +128,21 @@ describe("a kit ships its files", () => {
   test("the title card and a chapter card draw the file of the kit, not the project's file with the same path", async () => {
     await using run = await videoRun(await nodeEngine());
     // The series fixtures/kit-logo gives `talk` the card and the fonts of the kit.
-    const talk = await fixtureVideo("fixtures/kit-logo", "talk");
-    expect(checkFonts(talk, { host: disk })).toEqual([]);
+    const loaded = await fixtureVideo("fixtures/kit-logo", "talk");
+    expect(checkFonts(loaded.video, { host: loaded.host })).toEqual([]);
     for (const index of [0, 1]) {
-      expect(errors(talk, index), `chapter ${String(index)}`).toEqual([]);
-      expect(pictures(talk, index), `chapter ${String(index)}`).toEqual([fileSha(KIT)]);
+      expect(errors(loaded.video, index, loaded.host), `chapter ${String(index)}`).toEqual([]);
+      expect(pictures(loaded.video, index, loaded.host), `chapter ${String(index)}`).toEqual([fileSha(KIT)]);
     }
     expect(fileSha("fixtures/kit-logo/talk/brand/logo.svg")).not.toEqual(fileSha(KIT));
   });
 
   test("a project replaces the file of the kit with a file that it imports", async () => {
     await using run = await videoRun(await nodeEngine());
-    const own = await fixtureVideo("fixtures/kit-logo", "own-logo");
+    const loaded = await fixtureVideo("fixtures/kit-logo", "own-logo");
     for (const index of [0, 1]) {
-      expect(errors(own, index), `chapter ${String(index)}`).toEqual([]);
-      expect(pictures(own, index), `chapter ${String(index)}`).toEqual([
+      expect(errors(loaded.video, index, loaded.host), `chapter ${String(index)}`).toEqual([]);
+      expect(pictures(loaded.video, index, loaded.host), `chapter ${String(index)}`).toEqual([
         fileSha("fixtures/kit-logo/own-logo/brand/logo.svg"),
       ]);
     }
@@ -407,8 +407,8 @@ describe("the import of a file in Node", () => {
 });
 
 /** The points of each leaf of a text of `family`, made with the fonts of `project`. */
-const glyphs = (project: ResolvedVideo, family: string): number[][] =>
-  withProjectFonts(project, disk, () =>
+const glyphs = (project: ResolvedVideo, family: string, hostFiles?: Host | null | undefined): number[][] =>
+  withProjectFonts(project, hostFiles ?? disk, () =>
     m
       .Text("Kit files", { font: family })
       .familyMembersWithPoints()
@@ -424,10 +424,14 @@ describe("fonts", () => {
     expect(fileSha("fixtures/kit-logo/logo-kit/fonts/NotoSansMono-Regular.ttf")).toEqual(
       fileSha("fixtures/video-fonts/fonts/NotoSansMono-Regular.ttf"),
     );
-    const kit = glyphs(talk, "Logo Mono");
-    expect(kit).toEqual(glyphs(fonts, "Noto Sans Mono"));
+    const kit = glyphs(talk.video, "Logo Mono", talk.host);
+    expect(kit).toEqual(glyphs(fonts.video, "Noto Sans Mono", fonts.host));
     expect(kit).not.toEqual(
-      glyphs({ ...talk, theme: { ...talk.theme, picture: { ...talk.theme.picture, fonts: [] } } }, "Monospace"),
+      glyphs(
+        { ...talk.video, theme: { ...talk.video.theme, picture: { ...talk.video.theme.picture, fonts: [] } } },
+        "Monospace",
+        talk.host,
+      ),
     );
   });
 });
