@@ -3,9 +3,8 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
+import type { Diagnostic, ScriptCue, TimedVideo, VideoChapter, ViewName } from "aula-engine";
 import type { NarrationLanguage, Provider, Theme } from "@beff/aula";
-import type { ViewName } from "./views.ts";
 import type { Speech } from "aula-voice";
 import type { MusicMix } from "aula-music";
 

@@ -215,10 +215,12 @@ Object.defineProperty(self, "aulaPaintTimes", { get: () => runStorage.get(PAINT_
 
 /** Serves the tasks of this worker. `early` are the messages that came before this module
  * loaded (pool-worker.ts kept them): they go first to the listener of the messages. It opens the
- * run of the worker one time, for the life of the worker. `ready` runs once the listeners are
- * attached. */
+ * run of the worker one time, for the life of the worker: the job of the page's shared values
+ * answers the engine's asks while the run opens, and a task waits for the run before it loads its
+ * module. `ready` runs once the listeners are attached and the run is open. */
 export async function start(early: readonly MessageEvent[], ready: () => void): Promise<void> {
-  await using aulaRun = await videoRun(capabilities);
+  /** Resolves when the run of the worker is open: a task loads its module after it. */
+  const opened = Promise.withResolvers<void>();
   serveWorker(
     capabilities,
     {
@@ -237,6 +239,7 @@ export async function start(early: readonly MessageEvent[], ready: () => void): 
     },
     {
       load: async (module) => {
+        await opened.promise;
         if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
         if (module === "cue-threads") threads = true;
         return { ...(await MODULES[module]()) };
@@ -248,6 +251,8 @@ export async function start(early: readonly MessageEvent[], ready: () => void): 
       describe: (error) => workerCrash(error),
     },
   );
+  await using aulaRun = await videoRun(capabilities);
+  opened.resolve();
   ready();
   // The run stays open for the life of the worker.
   await new Promise<never>(() => undefined);

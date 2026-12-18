@@ -307,6 +307,9 @@ export async function serve(
     server.closeAllConnections();
   });
   await once(server, "close");
+  // The initial build may still be in flight: finish it while the run is open, so it cannot
+  // outlive the command and fail against a closed run.
+  await site;
 }
 
 function send(
