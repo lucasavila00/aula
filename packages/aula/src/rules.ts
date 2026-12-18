@@ -172,6 +172,8 @@ export type RuleOptionsOf<Rules> = {
  * `options` are its numbers, with their defaults; `languages` gives the defaults of a narration
  * language, which replace `options` for that language; `create` gets them. */
 export interface Rule<Options extends object = object> {
+  /** One sentence on what the rule finds, for the table of rules of the package. */
+  readonly summary: string;
   /** The severity of its findings: `"warn"` (the default), `"error"` (`aula check` fails), or
    * `"off"` (the run skips the rule). */
   readonly severity?: RuleSeverity | null | undefined;

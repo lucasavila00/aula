@@ -109,6 +109,7 @@ async function check(given: string): Promise<string[]> {
 async function sized(scale: number): Promise<string[]> {
   const seen: string[] = [];
   const pixels: Rule = {
+    summary: "A picture reports its pixels.",
     options: {},
     create: () => ({
       play(stage) {

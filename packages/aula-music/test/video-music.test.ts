@@ -22,6 +22,7 @@ const host: Host = {
 
 /** A rule that keeps the videos that its series hook gets, and reports one finding. */
 const keeping = (seen: VideoFacts[][]): Rule => ({
+  summary: "A series reports its videos.",
   options: {},
   create: () => ({
     series(videos, report) {

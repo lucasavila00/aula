@@ -62,7 +62,11 @@ function narrate(cues: readonly ScriptCue[]) {
  * its moves, as a rule sees it (`timedMove`). */
 async function draw(timeline: () => TimelineItem[]) {
   const moves: TimedMove[] = [];
-  const clock: Rule = { options: {}, create: () => ({ timedMove: (move) => moves.push(move) }) };
+  const clock: Rule = {
+    summary: "A move reports its clock.",
+    options: {},
+    create: () => ({ timedMove: (move) => moves.push(move) }),
+  };
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

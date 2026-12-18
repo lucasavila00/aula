@@ -113,15 +113,7 @@ Write the move as Manim code. The engine scales all its times by one factor to f
 - The parts share the move length in proportion to their Manim lengths. Each part takes at least 0.5 s.
 - When the `say` is longer, the picture holds. When the move is longer, the narration waits for it.
 
-`aula check` warnings on timing:
-
-| Warning | Fix |
-| --- | --- |
-| The narration waits 1 s or more for a move. | More words, fewer parts or a smaller share. |
-| A move runs 3× its Manim length or more. | A smaller share, or a long `runTime` for slow motion. |
-| A paragraph speaks more than 45 words. | Split it. |
-| A chapter speaks more than 185 words a minute. | Cut words. |
-| One picture holds over two or more `say` lines for more than 14 s. | Add a `show` for a later line. |
+`aula check` warns on the timing rules of the method: refer to [Editorial rules](./kits.md#editorial-rules) for each rule and its defaults.
 
 ### A move starts a little before its words
 

@@ -264,12 +264,14 @@ test("the accent of the page needs 4.5:1 on the page of its mode, and on its cho
 
 /** A rule with no options, with a chapter hook that reports `message`. */
 const probeRule = (message: string): Rule => ({
+  summary: "A chapter reports its message.",
   options: {},
   create: () => ({ chapter: (_chapter, report) => report({ message }) }),
 });
 
 /** A whole-number rule with one `factor` option. */
 const slow = (options: { factor: number }): Rule<{ factor: number }> => ({
+  summary: "A move reports its factor.",
   options,
   create: () => ({}),
 });
@@ -304,7 +306,11 @@ test('rules merge per id in the order ids first appear: "off"/"warn"/"error" set
 
 test("mergeTheme is associative for settings: a later setting keeps the options of an earlier one", async () => {
   await using run = await videoRun(await nodeEngine());
-  const slowRule: Rule<{ factor: number }> = { options: { factor: 3 }, create: () => ({}) };
+  const slowRule: Rule<{ factor: number }> = {
+    summary: "A move reports its factor.",
+    options: { factor: 3 },
+    create: () => ({}),
+  };
   const rule = { rules: { "slow-move": slowRule } };
   const setting = { rules: { "slow-move": ["warn", { factor: 4 }] as const } };
   const later = { rules: { "slow-move": "error" as const } };
@@ -318,6 +324,7 @@ test("mergeTheme is associative for settings: a later setting keeps the options 
 test("a theme setting wins over the language defaults of a rule for every language", async () => {
   await using run = await videoRun(await nodeEngine());
   const wordy: Rule<{ maxWords: number }> = {
+    summary: "A paragraph reports its words.",
     options: { maxWords: 45 },
     languages: { "pt-br": { maxWords: 40 }, es: { maxWords: 40 } },
     create: () => ({}),
@@ -343,7 +350,11 @@ test("a rule setting names an id of the theme, and an unknown id is an error wit
 
 test("a rule setting checks its severity, options and option types at the complete theme", async () => {
   await using run = await videoRun(await nodeEngine());
-  const slowRule: Rule<{ factor: number }> = { options: { factor: 3 }, create: () => ({}) };
+  const slowRule: Rule<{ factor: number }> = {
+    summary: "A move reports its factor.",
+    options: { factor: 3 },
+    create: () => ({}),
+  };
   const rootTheme: m.ThemePart = { rules: { "slow-move": slowRule } };
   const atRoot = (part: m.ThemePart) => {
     const video = videoWith(part);
@@ -370,7 +381,7 @@ test("a rule setting checks its severity, options and option types at the comple
   );
   expect(() => videoWith({ rules: [] })).toThrow("theme.rules must be an object of rules by id");
   expect(() => videoWith({ rules: { "slow-move": {} } })).toThrow('theme.rules["slow-move"] is not a rule');
-  const noOptions: Rule = { options: {}, create: () => ({}) };
+  const noOptions: Rule = { summary: "A rule reports a finding.", options: {}, create: () => ({}) };
   const rootNo = { rules: { "layout-brief": noOptions } };
   expect(() => {
     const video = videoWith({ rules: { "layout-brief": ["warn", { gap: 1 }] } });

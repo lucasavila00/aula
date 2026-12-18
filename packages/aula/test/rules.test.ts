@@ -64,6 +64,7 @@ async function video(
 
 /** A rule that reports each hook that aula calls, at the default place. */
 const every: Rule = {
+  summary: "A rule reports a finding.",
   options: {},
   create: () => ({
     play: (stage, report) =>
@@ -113,6 +114,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
 test("a rule gives its severity; a finding at one place with one message is one finding", async () => {
   await using run = await videoRun(await nodeEngine());
   const twice: Rule = {
+    summary: "A rule reports a finding.",
     severity: "error",
     options: {},
     create: () => ({
@@ -129,6 +131,7 @@ test("a rule gives its severity; a finding at one place with one message is one 
 test("a hook that throws is an error at the line of the hook, and the other rules run", async () => {
   await using run = await videoRun(await nodeEngine());
   const throws: Rule = {
+    summary: "A rule reports a finding.",
     options: {},
     create: () => ({
       paragraph: () => {
@@ -144,6 +147,7 @@ test("a hook that throws is an error at the line of the hook, and the other rule
 test("the options of a rule go to create", async () => {
   await using run = await videoRun(await nodeEngine());
   const sized: Rule<{ least: number }> = {
+    summary: "A rule reports a finding.",
     options: { least: 100 },
     create: ({ least }) => ({
       play: (stage, report) => {
@@ -160,6 +164,7 @@ test("the series hook gets the videos of the folder", async () => {
   await using run = await videoRun(await nodeEngine());
   const place = { file: "index.ts", line: 1, col: 1 };
   const counted: Rule = {
+    summary: "A rule reports a finding.",
     options: {},
     create: () => ({ series: (videos, report) => report({ message: videos.map((v) => v.id).join(" "), at: place }) }),
   };
@@ -173,6 +178,7 @@ test("the series hook gets the videos of the folder", async () => {
 test("the options of a rule come from its language defaults, then its defaults", async () => {
   await using run = await videoRun(await nodeEngine());
   const language: Rule<{ words: number }> = {
+    summary: "A rule reports a finding.",
     options: { words: 45 },
     languages: { "pt-br": { words: 40 }, es: { words: 40 } },
     create: ({ words }) => ({
@@ -200,6 +206,7 @@ const offChapter = (): TimelineItem[] => [
 /** A one-chapter video with a `probed` rule that reports `fired`, at `severity`. */
 function severityVideo(severity: "off" | "warn" | "error"): ReturnType<typeof AulaVideo> {
   const rule: Rule = {
+    summary: "A rule reports a finding.",
     severity,
     options: {},
     create: () => ({ chapter: (_chapter, report) => report({ message: "fired" }) }),

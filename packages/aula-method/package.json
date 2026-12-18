@@ -45,6 +45,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/build.ts",
+    "rule-table": "node scripts/rule-table.ts",
     "prepack": "node ../dev-scripts/prepack.ts",
     "postpack": "node ../dev-scripts/postpack.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"

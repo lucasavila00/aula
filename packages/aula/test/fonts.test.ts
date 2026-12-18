@@ -225,6 +225,7 @@ describe("the font of a text", () => {
     const width = async (family?: string | null | undefined): Promise<number> => {
       const seen: number[] = [];
       const measured: Rule = {
+        summary: "A text reports its width.",
         options: {},
         create: () => ({
           play(stage) {

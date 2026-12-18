@@ -19,6 +19,7 @@ function isPath(source: string): boolean {
 
 /** `method-no-mechanism`: a paragraph of the method with an empty mechanism. */
 export const methodNoMechanism: Rule<NoOptions> = {
+  summary: "A paragraph of the method has an empty mechanism.",
   options: {},
   create: () => ({
     paragraph(p, _, report) {
@@ -30,6 +31,7 @@ export const methodNoMechanism: Rule<NoOptions> = {
 
 /** `method-missing-source`: a source of a paragraph of the method that is a path, and not a file. */
 export const methodMissingSource: Rule<NoOptions> = {
+  summary: "A source of a paragraph of the method is a path that is not a file.",
   options: {},
   create: () => ({
     paragraph(p, chapter, report) {

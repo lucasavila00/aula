@@ -20,6 +20,7 @@ type Check = { name: string; fix: string; commands: Command[]; components?: true
 
 const root = process.cwd();
 const hasCargo = existsSync(path.join(root, "Cargo.toml"));
+const hasRuleTable = existsSync(path.join(root, "packages/aula-method/scripts/rule-table.ts"));
 const missing = hasCargo
   ? Object.values(COMPONENT_OUTPUTS).filter((folder) => {
       const full = path.join(root, folder);
@@ -62,9 +63,20 @@ const rust: Check[] = hasCargo
     ]
   : [];
 
+const methodRuleTable: Check[] = hasRuleTable
+  ? [
+      {
+        name: "method rule table",
+        fix: "node packages/aula-method/scripts/rule-table.ts",
+        commands: [{ command: "node", args: ["packages/aula-method/scripts/rule-table.ts", "--check"], cwd: root }],
+      },
+    ]
+  : [];
+
 const checks: Check[] = [
   { name: "format", fix: "pnpm format", commands: [pnpm("format:check")] },
   ...rust,
+  ...methodRuleTable,
   { name: "typecheck", fix: "the errors above (pnpm typecheck)", commands: [pnpm("typecheck")], components: true },
   { name: "lint", fix: "the errors above (pnpm lint)", commands: [pnpm("lint")], components: true },
   { name: "DIY", fix: "the errors above (pnpm diy:check)", commands: [pnpm("diy:check")] },

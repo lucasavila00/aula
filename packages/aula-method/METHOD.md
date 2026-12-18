@@ -189,17 +189,7 @@ The only cost is what an agent reads into its context: each picture that it open
 
 ### The warnings
 
-When the order pass has no error, `aula timeline` times the moves on the narrator's clock and the rules of the method print these warnings, each one under its item (`aula check` prints the same warnings). These rules passed when the count line has no warnings. They are not review findings: the agent that makes the script or the animation fixes them, at each effort level. Refer to [How long a move takes](reference/chapters.md#how-long-a-move-takes).
-
-| Warning | Asset | Fix |
-| --- | --- | --- |
-| Long paragraph: `this paragraph speaks 66 words (19 s) with no pause` | script | Split the paragraph into paragraphs of 2 to 4 sentences, one idea each (Scripts 8). |
-| Fast chapter: `this chapter speaks 196 words a minute (204 words in 62 s)` | script | Cut words, not pauses: remove words, or split a long paragraph (Scripts 8). |
-| Narration wait: `the narration waits 2.1 s for this move` | animation | Give the move fewer parts or a smaller share. When only more words in its `say` fix it, it is a script finding. |
-| Slow move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly` | animation | Give the move a smaller share. |
-| Safe area: `out of the safe area: "label"` | animation | Move the object into the safe area (Pictures 11). The camera mode does not change this check. |
-| Caption band: `in the caption band: "label"` | animation | Move the text above y −2 (Pictures 12). |
-| Low contrast | animation | Use a lighter or darker colour of the palette. |
+`aula timeline` prints each finding of the rules of the method under its item, and `aula check` prints the same findings. A clock or storyboard rule is for the script, and a picture rule is for the animation. The agent that makes the asset fixes each warning at each effort level. [Editorial rules](reference/kits.md#editorial-rules) gives each rule of the method and its defaults.
 
 ## Rewrites
 
