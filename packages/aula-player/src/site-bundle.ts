@@ -18,7 +18,7 @@
 // changed; reload" for it, and no other error path runs.
 
 import { printErrors } from "@beff/client";
-import { Lazy, settled } from "aula-engine";
+import { Lazy, parseJson, settled } from "aula-engine";
 import type { PinnedFile } from "aula-engine";
 import type { SiteBundleJson } from "aula-site";
 
@@ -41,15 +41,9 @@ const encode = (path: string): string => path.split("/").map(encodeURIComponent)
  * src/parsers.ts), or a `StaleBundleError` of its failures for any other shape: the reload
  * behavior is the same, only the place named in the error is the parser's. */
 function decode(bytes: Uint8Array): SiteBundleJson {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(new TextDecoder().decode(bytes));
-    // oxlint-disable-next-line aula/no-catch -- bad JSON is a bundle of another build, not an error of this one (#1314); any other error goes up
-  } catch (error) {
-    if (error instanceof SyntaxError) throw new StaleBundleError("not JSON");
-    throw error;
-  }
-  const decoded = Parsers.KeptSiteBundleJson.safeParse(parsed);
+  const json = parseJson(new TextDecoder().decode(bytes));
+  if (json._tag === "Left") throw new StaleBundleError("not JSON");
+  const decoded = Parsers.KeptSiteBundleJson.safeParse(json.right);
   if (!decoded.success) throw new StaleBundleError(printErrors(decoded.errors));
   return decoded.data;
 }

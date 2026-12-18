@@ -5,7 +5,7 @@
 // answer: the next run reads it.
 
 import type { Capabilities } from "@beff/diy";
-import { inStep } from "aula-engine";
+import { inStep, parseJson } from "aula-engine";
 import { type FsCapability, writeAtomic } from "aula-voice/node";
 
 import { Parsers, type UpdateCheck } from "./parsers.ts";
@@ -26,7 +26,13 @@ export type FetchLatest = (url: string, init: { signal: AbortSignal }) => Promis
 async function kept(capabilities: Capabilities<FsCapability>, file: string): Promise<UpdateCheck | undefined | null> {
   if (!capabilities.fs.existsSync(file)) return undefined;
   const text = await capabilities.fs.readFile(file, "utf8");
-  const parsed = Parsers.UpdateCheck.safeParse(await inStep(`read ${file}`, () => JSON.parse(text) as unknown));
+  const parsed = Parsers.UpdateCheck.safeParse(
+    await inStep(`read ${file}`, () => {
+      const json = parseJson(text);
+      if (json._tag === "Left") throw json.left;
+      return json.right;
+    }),
+  );
   return parsed.success ? parsed.data : undefined;
 }
 

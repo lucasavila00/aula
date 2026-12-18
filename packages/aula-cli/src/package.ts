@@ -4,6 +4,7 @@
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
+import { parseJson } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { Parsers } from "./parsers.ts";
 
@@ -28,7 +29,9 @@ export async function sharedFiles(
 ): Promise<Readonly<Record<string, string>>> {
   const list = new URL(SHARED, root);
   if (!capabilities.fs.existsSync(list)) return {};
-  const parsed = Parsers.SharedFiles.safeParse(JSON.parse(await capabilities.fs.readFile(list, "utf8")));
+  const json = parseJson(await capabilities.fs.readFile(list, "utf8"));
+  if (json._tag === "Left") throw json.left;
+  const parsed = Parsers.SharedFiles.safeParse(json.right);
   if (!parsed.success) throw new Error(`${SHARED}: ${printErrors(parsed.errors)}`);
   return parsed.data;
 }
@@ -55,7 +58,9 @@ export function packageFile(
 export async function cliVersion(capabilities: Capabilities<FsCapability>, root: URL): Promise<string> {
   const published = new URL("../package.json", root);
   const file = capabilities.fs.existsSync(published) ? published : new URL("../aula-cli/package.json", root);
-  const parsed = Parsers.CliPackageJson.safeParse(JSON.parse(await capabilities.fs.readFile(file, "utf8")));
+  const json = parseJson(await capabilities.fs.readFile(file, "utf8"));
+  if (json._tag === "Left") throw json.left;
+  const parsed = Parsers.CliPackageJson.safeParse(json.right);
   if (!parsed.success) throw new Error(`${file.pathname}: ${printErrors(parsed.errors)}`);
   return parsed.data.version;
 }

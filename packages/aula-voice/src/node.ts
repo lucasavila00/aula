@@ -35,6 +35,7 @@ import {
   getCatalogMemoized,
   getEngineMemoized,
   once,
+  parseJson,
 } from "aula-engine";
 import { CORE, type HttpCapability, type LogCapability } from "aula-engine/capability";
 
@@ -342,7 +343,9 @@ function getCueTimeMemoized(
       // is from an earlier run, so it is outside data: Beff validates it, and a shape it cannot
       // read fails here rather than becoming wrong timings.
       const kept: Either<NoSpokenKind, Timing> = await inStep(`read ${file}`, () => {
-        const parsed = Parsers.KeptCueTiming.safeParse(JSON.parse(text) as unknown);
+        const json = parseJson(text);
+        if (json._tag === "Left") throw json.left;
+        const parsed = Parsers.KeptCueTiming.safeParse(json.right);
         if (!parsed.success) throw new Error(describeDecodeErrors(parsed.errors));
         return parsed.data;
       });

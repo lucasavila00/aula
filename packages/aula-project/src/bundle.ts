@@ -26,6 +26,7 @@ import {
   type Diagnostic,
   error,
   fault,
+  parseJson,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
 
@@ -463,10 +464,12 @@ export async function resolveBare(tree: Tree, specifier: string, importer: strin
 }
 
 /** The package.json `file` of text `text`: null when there is none, or when it is not a package
- * manifest. Text that is not JSON throws JSON.parse's error. */
+ * manifest. Text that is not JSON throws the `SyntaxError` of `parseJson`. */
 function manifest(file: string, text: string | null | undefined): PackageJson | null | undefined {
   if (text == null) return null;
-  const parsed = Parsers.PackageJson.safeParse(JSON.parse(text));
+  const json = parseJson(text);
+  if (json._tag === "Left") throw json.left;
+  const parsed = Parsers.PackageJson.safeParse(json.right);
   return parsed.success ? parsed.data : null;
 }
 
