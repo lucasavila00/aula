@@ -48,8 +48,8 @@ const speak = (words: readonly string[]): Promise<Speech> =>
   Promise.resolve({
     samples: new Float32Array(words.length).fill(0.5),
     sampleRate: 10,
-    sentences: null,
-    words: words.map((_, i) => i),
+    sentences: undefined,
+    words: Uint32Array.from({ length: words.length }, (_, i) => i),
   });
 
 /** The speech of each cue. */
@@ -76,7 +76,7 @@ test("each cue has its speech, word times and pause, from sample 0", async () =>
 });
 
 /** A speech with no audio. */
-const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, sentences: null, words: [] };
+const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, sentences: undefined, words: new Uint32Array() };
 
 test("empty audio is an error", () => {
   expect(() => narratedChapter(engine, CUES, [silent])).toThrowErrorMatchingInlineSnapshot(
@@ -129,18 +129,18 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
     timeChapter(
       engine,
       [cue],
-      [{ samples: samples.length, sampleRate, words: times, sentences: null }],
+      [{ samples: samples.length, sampleRate, words: times, sentences: undefined }],
     ).cues[0]?.words.map((w) => [w.text, w.startFrame]),
   ).toEqual(words);
   // The words that the narrator spoke go to the cue: the engine counts them.
   expect(
-    timeChapter(engine, [cue], [{ samples: samples.length, sampleRate, words: times, spoken: 7, sentences: null }])
+    timeChapter(engine, [cue], [{ samples: samples.length, sampleRate, words: times, spoken: 7, sentences: undefined }])
       .cues[0]?.spoken,
   ).toBe(7);
   // A clock with no word times (an estimate) gives none.
-  expect(timeChapter(engine, [cue], [{ samples: 8, sampleRate, words: null, sentences: null }]).cues[0]?.words).toEqual(
-    [],
-  );
+  expect(
+    timeChapter(engine, [cue], [{ samples: 8, sampleRate, words: undefined, sentences: undefined }]).cues[0]?.words,
+  ).toEqual([]);
 });
 
 test("a narrator that gives another number of word starts is an error", async () => {
@@ -166,7 +166,7 @@ test("the start of each sentence of a speech reaches its cue, and the clock give
     kind: "paragraph",
     pause: 0,
   };
-  const speech = { ...(await speak(cue.words)), sentences: [0, 2] };
+  const speech = { ...(await speak(cue.words)), sentences: Uint32Array.of(0, 2) };
   const { narration } = narratedChapter(engine, [cue], [speech]);
   expect(narration.cues[0]?.sentences).toEqual([
     { word: 0, startFrame: 0 },
@@ -175,7 +175,7 @@ test("the start of each sentence of a speech reaches its cue, and the clock give
   const timing = { samples: speech.samples.length, sampleRate: 10, words: speech.words, sentences: speech.sentences };
   expect(timeChapter(engine, [cue], [timing]).cues[0]?.sentences).toEqual(narration.cues[0]?.sentences);
   // Another number of sentence starts is an error.
-  expect(() => narratedChapter(engine, [cue], [{ ...speech, sentences: [0] }])).toThrow(
+  expect(() => narratedChapter(engine, [cue], [{ ...speech, sentences: Uint32Array.of(0) }])).toThrow(
     'the narrator gave 1 sentence starts for the 2 sentences of "It runs. Then stops."',
   );
 });

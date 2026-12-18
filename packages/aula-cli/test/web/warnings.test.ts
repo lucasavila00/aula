@@ -71,8 +71,7 @@ function fakeTiming(words: readonly string[]) {
   return {
     samples: words.length * 300,
     sampleRate: 1000,
-    sentences: null,
-    words: words.map((_, i) => i * 300),
+    words: Uint32Array.from({ length: words.length }, (_, i) => i * 300),
   };
 }
 
@@ -80,8 +79,8 @@ function fakeClock(): Narrator {
   return {
     speak: () => Promise.reject(new Error("does not speak")),
     time: (words) => Promise.resolve(fakeTiming(words)),
-    tryTime: async (words) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
-    predict: async (words) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
+    tryTime: async (words) => ({ tag: "timing" as const, val: fakeTiming(words) }),
+    predict: async (words) => ({ tag: "timing" as const, val: fakeTiming(words) }),
   };
 }
 

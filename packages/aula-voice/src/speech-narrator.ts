@@ -19,7 +19,7 @@ import {
   textEngine,
 } from "aula-engine";
 
-import type { NoSpokenKind, Timing } from "./aula-voice.ts";
+import type { KeptTiming, NoSpokenKind, Timing } from "./aula-voice.ts";
 import type * as AulaVoiceTts from "./aula-voice-tts.ts";
 import type { Narrator, Speech, TextCue } from "./narrator.ts";
 
@@ -31,8 +31,8 @@ export function timingOf({ samples, sampleRate, words, spoken, sentences, sounds
   return {
     samples: samples.length,
     sampleRate,
-    words,
-    sentences,
+    ...(words == null ? {} : { words }),
+    ...(sentences == null ? {} : { sentences }),
     ...(sounds == null ? {} : { sounds }),
     ...(spoken == null ? {} : { spoken }),
   };
@@ -47,7 +47,7 @@ function throwNoSpoken(kind: NoSpokenKind, text: string): never {
 /** The narrator of the voice whose speech is `make`, with its last `KEPT` speeches kept by the
  * words and the text of their cue, the check `tryTime` (the clock of the kept speech) and the
  * predicted clock `predict` of the voice. `make` gives a `Left` for a cue with no phonemes or no
- * spoken sound: `tryTime` returns it, and `speak` / `time` throw it. */
+ * spoken sound: `tryTime` returns its `no-speech`, and `speak` / `time` throw it. */
 export function speechNarrator(
   make: (words: readonly string[], text: TextCue) => Promise<Either<NoSpokenKind, Speech>>,
   predict: Narrator["predict"],
@@ -80,9 +80,9 @@ export function speechNarrator(
       return { ...said, samples: said.samples.slice() };
     },
     time: async (words, text) => timingOf(await spoken(words, text)),
-    tryTime: async (words, text) => {
+    tryTime: async (words, text): Promise<KeptTiming> => {
       const made = await speech(words, text);
-      return made._tag === "Left" ? made : { _tag: "Right", right: timingOf(made.right) };
+      return made._tag === "Left" ? { tag: "no-speech", val: made.left } : { tag: "timing", val: timingOf(made.right) };
     },
     predict,
   };
