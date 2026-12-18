@@ -7,14 +7,13 @@ import type { NoOptions, RegionFact, Report, Rule, Stage, TextFact } from "@beff
 
 import { bottom, bx, type Bx, covers, grown, inside, overlap, quote, within } from "./box.ts";
 
-/** The opacity above which a text or a shape is on screen for the rules. */
-const SEEN = 0.2;
+/** The texts that the viewer sees: drawn above `seenOpacity`. */
+const shownTexts = (stage: Stage, seenOpacity: number): TextFact[] =>
+  stage.texts.filter((t) => t.opacity > seenOpacity);
 
-/** The texts that the viewer sees: drawn above `SEEN`. */
-const shownTexts = (stage: Stage): TextFact[] => stage.texts.filter((t) => t.opacity > SEEN);
-
-/** The painted regions that the viewer sees. */
-const shownRegions = (stage: Stage): RegionFact[] => stage.regions.filter((r) => r.opacity > SEEN);
+/** The painted regions that the viewer sees: drawn above `seenOpacity`. */
+const shownRegions = (stage: Stage, seenOpacity: number): RegionFact[] =>
+  stage.regions.filter((r) => r.opacity > seenOpacity);
 
 /** A report that keeps only the first finding of each key of a chapter. */
 function once(): (key: string, report: Report, message: string) => void {
@@ -46,16 +45,16 @@ const HINTS: Readonly<Record<string, string>> = {
 
 /** `layout-brief`: a text that leaves in the move that shows it is never on screen at the end
  * of a move, so the viewer cannot read it. */
-export const layoutBrief: Rule<NoOptions> = {
-  options: {},
-  create() {
+export const layoutBrief: Rule<{ seenOpacity: number }> = {
+  options: { seenOpacity: 0.2 },
+  create({ seenOpacity }) {
     const report = once();
     /** Each text on screen (not the chrome): the move that showed it, and its last text (a
      * number that counts is one text). */
     const since = new Map<number, { move: number; text: string }>();
     return {
       play(stage, out) {
-        const visible = shownTexts(stage).filter((t) => !t.chrome);
+        const visible = shownTexts(stage, seenOpacity).filter((t) => !t.chrome);
         const ids = new Set(visible.map((t) => t.id));
         for (const [id, { move, text }] of since) {
           if (ids.has(id)) continue;
@@ -70,13 +69,13 @@ export const layoutBrief: Rule<NoOptions> = {
 };
 
 /** `layout-tiny`: a text smaller than `minFontSize` is not readable in the export. */
-export const layoutTiny: Rule<{ minFontSize: number }> = {
-  options: { minFontSize: 28 },
-  create({ minFontSize }) {
+export const layoutTiny: Rule<{ minFontSize: number; seenOpacity: number }> = {
+  options: { minFontSize: 28, seenOpacity: 0.2 },
+  create({ minFontSize, seenOpacity }) {
     const report = once();
     return {
       play(stage, out) {
-        for (const t of shownTexts(stage)) {
+        for (const t of shownTexts(stage, seenOpacity)) {
           // The size comes back from the height, so a text made at the limit can be a hair below it.
           if (t.fontSize < minFontSize - 1e-6)
             report(`tiny|${t.content}`, out, `tiny text (${t.fontSize.toFixed(0)}): ${quote(t.content)}`);
@@ -87,14 +86,14 @@ export const layoutTiny: Rule<{ minFontSize: number }> = {
 };
 
 /** `layout-glyph` (an error): a character that no font of the video has is drawn as a box. */
-export const layoutGlyph: Rule<NoOptions> = {
+export const layoutGlyph: Rule<{ seenOpacity: number }> = {
   severity: "error",
-  options: {},
-  create() {
+  options: { seenOpacity: 0.2 },
+  create({ seenOpacity }) {
     const report = once();
     return {
       play(stage, out) {
-        for (const t of shownTexts(stage)) {
+        for (const t of shownTexts(stage, seenOpacity)) {
           const missing = t.missingGlyphs.join("");
           if (missing !== "")
             report(`glyph|${t.content}`, out, `no glyph for ${quote(missing)} (a box is drawn): ${quote(t.content)}`);
@@ -117,8 +116,8 @@ const isText = (o: TextFact | RegionFact): o is TextFact => "text" in o;
 
 /** The placements of the texts and the regions of the stage, in the order of the stage: the
  * chrome texts out of the frame, then the content (the texts, then the regions). */
-function placements(stage: Stage): Placement[] {
-  const objects: (TextFact | RegionFact)[] = [...shownTexts(stage), ...shownRegions(stage)];
+function placements(stage: Stage, seenOpacity: number): Placement[] {
+  const objects: (TextFact | RegionFact)[] = [...shownTexts(stage, seenOpacity), ...shownRegions(stage, seenOpacity)];
   const frameBox = bx(stage.frame);
   const frame: [number, number] = [stage.frame.high[0], stage.frame.high[1]];
   const half: [number, number] = [stage.safeArea.high[0], stage.safeArea.high[1]];
@@ -148,14 +147,15 @@ function placements(stage: Stage): Placement[] {
 }
 
 /** A rule that reports the placements of `where`. */
-function placementRule(where: Placement["where"]): Rule<NoOptions> {
+function placementRule(where: Placement["where"]): Rule<{ seenOpacity: number }> {
   return {
-    options: {},
-    create() {
+    options: { seenOpacity: 0.2 },
+    create({ seenOpacity }) {
       const report = once();
       return {
         play(stage, out) {
-          for (const p of placements(stage)) if (p.where === where) report(`${where}|${p.key}`, out, p.message);
+          for (const p of placements(stage, seenOpacity))
+            if (p.where === where) report(`${where}|${p.key}`, out, p.message);
         },
       };
     },
@@ -164,15 +164,15 @@ function placementRule(where: Placement["where"]): Rule<NoOptions> {
 
 /** `layout-frame`: content out of the safe area (the frame less the margin of the camera modes,
  * and clear of the docked heading by the margin), or chrome out of the frame. */
-export const layoutFrame: Rule<NoOptions> = placementRule("frame");
+export const layoutFrame: Rule<{ seenOpacity: number }> = placementRule("frame");
 
 /** `notice-overlap`: content in the reserved notice band of the video, or nearer to it than the margin of
  * the camera modes. */
-export const noticeOverlap: Rule<NoOptions> = placementRule("notice");
+export const noticeOverlap: Rule<{ seenOpacity: number }> = placementRule("notice");
 
 /** `caption-overlap`: a text in the bottom quarter of the frame, under the captions and the
  * controls of a player. */
-export const captionOverlap: Rule<NoOptions> = placementRule("caption");
+export const captionOverlap: Rule<{ seenOpacity: number }> = placementRule("caption");
 
 /** `picture-too-large`: a picture that shows more than `maxSide` pixels for a side in the 720p
  * export (with the most zoom of the camera mode): aula draws it at the limit. */
@@ -197,20 +197,20 @@ export const pictureTooLarge: Rule<{ maxSide: number }> = {
 };
 
 /** `layout-arrow`: an arrow whose shaft crosses a text. */
-export const layoutArrow: Rule<NoOptions> = {
-  options: {},
-  create() {
+export const layoutArrow: Rule<{ margin: number; seenOpacity: number }> = {
+  options: { margin: 0.02, seenOpacity: 0.2 },
+  create({ margin, seenOpacity }) {
     const report = once();
     return {
       play(stage, out) {
-        for (const arrow of stage.arrows.filter((a) => a.opacity > SEEN)) {
+        for (const arrow of stage.arrows.filter((a) => a.opacity > seenOpacity)) {
           const [start, end] = [arrow.start, arrow.end];
-          const near = stage.near(arrow.box, 0.02);
+          const near = stage.near(arrow.box, margin);
           for (const t of near) {
-            if (!("text" in t) || t.opacity <= SEEN) continue;
+            if (!("text" in t) || t.opacity <= seenOpacity) continue;
             const b = bx(t.box);
             const crosses = Array.from({ length: 21 }, (_, i) => (i + 2) / 24).some((k) =>
-              inside([start[0] + (end[0] - start[0]) * k, start[1] + (end[1] - start[1]) * k], b, 0.02),
+              inside([start[0] + (end[0] - start[0]) * k, start[1] + (end[1] - start[1]) * k], b, margin),
             );
             if (crosses)
               report(
@@ -226,14 +226,14 @@ export const layoutArrow: Rule<NoOptions> = {
 };
 
 /** `layout-overlap`: two texts nearer than `gap` (a line of a paragraph at a time). */
-export const layoutOverlap: Rule<{ gap: number }> = {
-  options: { gap: 0.06 },
-  create({ gap }) {
+export const layoutOverlap: Rule<{ gap: number; seenOpacity: number }> = {
+  options: { gap: 0.06, seenOpacity: 0.2 },
+  create({ gap, seenOpacity }) {
     const report = once();
     return {
       play(stage, out) {
         for (const [a, b] of stage.textPairs(gap)) {
-          if (a.opacity <= SEEN || b.opacity <= SEEN) continue;
+          if (a.opacity <= seenOpacity || b.opacity <= seenOpacity) continue;
           const [lo, hi] = a.content <= b.content ? [a.content, b.content] : [b.content, a.content];
           report(`overlap|${lo}|${hi}`, out, `text overlap: ${quote(a.content)} / ${quote(b.content)}`);
         }
@@ -243,16 +243,16 @@ export const layoutOverlap: Rule<{ gap: number }> = {
 };
 
 /** `layout-shape`: a text that crosses the edge of a shape (a text inside a box is fine). */
-export const layoutShape: Rule<NoOptions> = {
-  options: {},
-  create() {
+export const layoutShape: Rule<{ seenOpacity: number }> = {
+  options: { seenOpacity: 0.2 },
+  create({ seenOpacity }) {
     const report = once();
     return {
       play(stage, out) {
-        for (const t of shownTexts(stage)) {
+        for (const t of shownTexts(stage, seenOpacity)) {
           const lines: Bx[] = t.lines.map(bx);
           for (const r of stage.near(t.box, 0)) {
-            if ("text" in r || r.inArrow || r.opacity <= SEEN) continue;
+            if ("text" in r || r.inArrow || r.opacity <= seenOpacity) continue;
             const shape = bx(r.box);
             if (shape.width <= 0 || shape.height <= 0) continue;
             if (lines.some((line) => overlap(line, shape) && !covers(shape, line)))
@@ -265,13 +265,13 @@ export const layoutShape: Rule<NoOptions> = {
 };
 
 /** `layout-contrast`: a line of a text with a contrast below `minContrast` on its backdrop. */
-export const layoutContrast: Rule<{ minContrast: number }> = {
-  options: { minContrast: 4.5 },
-  create({ minContrast }) {
+export const layoutContrast: Rule<{ minContrast: number; seenOpacity: number }> = {
+  options: { minContrast: 4.5, seenOpacity: 0.2 },
+  create({ minContrast, seenOpacity }) {
     const report = once();
     return {
       play(stage, out) {
-        for (const t of shownTexts(stage)) {
+        for (const t of shownTexts(stage, seenOpacity)) {
           const low = t.contrast.find((ratio) => ratio != null && ratio < minContrast);
           if (low != null)
             report(
