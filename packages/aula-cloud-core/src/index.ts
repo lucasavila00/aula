@@ -1,0 +1,45 @@
+// aula-cloud-core: the data of aula-cloud's pages and cards, and the link formats that the Worker
+// and the web app share. No I/O, no React and no Worker API.
+export { cardLine } from "./card.ts";
+export type { Card } from "./card.ts";
+export {
+  branchUrl,
+  buildUrl,
+  codeUrl,
+  countLine,
+  deploymentUrl,
+  plural,
+  repositoryUrl,
+  shortTime,
+  splitCodePath,
+  videoLinks,
+} from "./pages.ts";
+export type {
+  BranchProps,
+  BranchesProps,
+  BranchRow,
+  BranchVideo,
+  BuildDetail,
+  BuildProps,
+  BuildRow,
+  BuildState,
+  BuildsProps,
+  Check,
+  CodeLocation,
+  CodeProps,
+  DeploymentProps,
+  DeploymentRow,
+  DeploymentsProps,
+  DeploymentVia,
+  Level,
+  PageProps,
+  Published,
+  RepositoryBuildsProps,
+  RepositoryDeploymentsProps,
+  RepositoryProps,
+  RepositoryRow,
+  Series,
+  Video,
+  VideoLink,
+  VideosProps,
+} from "./pages.ts";

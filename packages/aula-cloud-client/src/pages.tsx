@@ -21,13 +21,39 @@ import {
 } from "@cloudflare/kumo";
 import { ArtifactsProvider, useArtifactsLoaders, useCompareBranches } from "@cloudflare/artifacts/react";
 import { Link, type ResolvedComponent, router, usePage } from "@inertiajs/react";
+import {
+  branchUrl,
+  buildUrl,
+  codeUrl,
+  countLine,
+  deploymentUrl,
+  plural,
+  repositoryUrl,
+  shortTime,
+  type BranchProps,
+  type BranchesProps,
+  type BuildProps,
+  type BuildRow,
+  type BuildsProps,
+  type Check,
+  type CodeLocation,
+  type CodeProps,
+  type DeploymentProps,
+  type DeploymentRow,
+  type DeploymentsProps,
+  type Level,
+  type RepositoryBuildsProps,
+  type RepositoryDeploymentsProps,
+  type RepositoryProps,
+  type Video,
+  type VideosProps,
+} from "aula-cloud-core";
 import type { FormEvent, ReactNode } from "react";
 import { TopBar, type TopBarData } from "aula-ui";
 
 import {
   ArtifactsLayout,
   ArtifactsDiffBrowser,
-  type ArtifactsLocation,
   type ArtifactsProps,
   type ArtifactsRepoLocation,
 } from "./kumo/artifacts/artifacts.tsx";
@@ -36,130 +62,6 @@ import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.ts
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
-
-/** What the visitor of a page may do: a writer sees the branches and the actions, and a reader
- * sees only the published videos. */
-type Level = "writer" | "reader";
-
-type Check =
-  | { readonly state: "building" }
-  | { readonly state: "passed" }
-  | { readonly state: "failed"; readonly errors: string };
-
-/** A video of a build: its folder, the title, the description and the chapter count of its
- * bundle, and its link. */
-interface Video {
-  readonly video: string;
-  readonly title: string;
-  readonly description: string | null | undefined;
-  readonly chapters: number;
-  readonly link: string;
-}
-
-/** A repository on the front page: its series count (of a library), and its published videos. */
-interface RepositoryRow {
-  readonly repository: string;
-  readonly series: number | null | undefined;
-  readonly videos: readonly Video[];
-}
-
-/** A series of a repository, and its published videos. */
-interface Series {
-  readonly title: string;
-  readonly videos: readonly Video[];
-}
-
-/** A video link in a list or a detail page of a build or a deployment. */
-interface VideoLink {
-  readonly video: string;
-  readonly title: string;
-  readonly link: string;
-}
-
-/** A build row of the lists. */
-interface BuildRow {
-  readonly id: string;
-  readonly repository: string;
-  readonly branch: string;
-  readonly commit: string;
-  readonly site: string | null | undefined;
-  readonly state: "building" | "passed" | "failed";
-  readonly step: string | null | undefined;
-  readonly started_at: string;
-  readonly ended_at: string | null | undefined;
-  readonly time: string;
-  readonly deployment: number | null | undefined;
-}
-
-/** One build: its record and what its build JSON in R2 gives. */
-interface BuildDetail extends Omit<BuildRow, "deployment"> {
-  readonly endedTime: string | null | undefined;
-  readonly errors: string | null | undefined;
-  readonly videos: readonly VideoLink[];
-  readonly deployment:
-    | {
-        readonly id: number;
-        readonly user: string;
-        readonly via: "mcp" | "web";
-        readonly at: string;
-      }
-    | null
-    | undefined;
-}
-
-/** A deployment row of the lists and its page. */
-interface DeploymentRow {
-  readonly id: number;
-  readonly repository: string;
-  readonly commit: string;
-  readonly build: string;
-  readonly user: string;
-  readonly via: "mcp" | "web";
-  readonly at: string;
-  readonly time: string;
-  readonly videos: readonly VideoLink[];
-}
-
-/** The props that every page gets from the Worker: its bar, its current breadcrumb and the level
- * of its visitor. */
-interface PageProps {
-  readonly bar: TopBarData;
-  readonly current: string;
-  readonly level: Level;
-}
-
-const repositoryUrl = (repository: string): string => `/repositories/${repository}`;
-const encodedPath = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
-const branchUrl = (repository: string, branch: string): string =>
-  `/repositories/${repository}/branches/${encodedPath(branch)}`;
-const buildUrl = (id: string): string => `/builds/${id}`;
-const deploymentUrl = (id: number): string => `/deployments/${String(id)}`;
-
-/** The URL of the code browser at a place: the tree and blob paths of GitHub, with the ref before
- * the path. The commits tab of the block is the tree of the ref with `?tab=commits`. */
-const codeUrl = (repository: string, location: ArtifactsLocation): string => {
-  if (location.view === "create") return repositoryUrl(repository);
-  const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
-  const tree = `${repositoryUrl(repository)}/tree/${encodedPath(ref)}`;
-  const tab = location.tab ?? "files";
-  if (tab === "commits") {
-    const query = new URLSearchParams({ tab: "commits" });
-    if (location.commit != null && location.commit !== "") query.set("commit", location.commit);
-    return `${tree}?${query.toString()}`;
-  }
-  if (tab !== "files") return tree;
-  if (location.file != null && location.file !== "") {
-    return `${repositoryUrl(repository)}/blob/${encodedPath(ref)}/${encodedPath(location.file)}`;
-  }
-  const path = location.path ?? "";
-  return path === "" ? tree : `${tree}/${encodedPath(path)}`;
-};
-
-const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
-
-/** What a banner says under the name: "2 series · 4 videos", "1 video". */
-const countLine = (series: number | null | undefined, videos: number): string =>
-  [...(series == null ? [] : [plural(series, "series", "series")]), plural(videos, "video", "videos")].join(" · ");
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-app-default";
@@ -384,16 +286,7 @@ function create(event: FormEvent<HTMLFormElement>) {
   router.post("/repositories", { name: typeof name === "string" ? name : "" });
 }
 
-function Videos({
-  level,
-  bar,
-  current,
-  repositories,
-  errors,
-}: PageProps & {
-  repositories: readonly RepositoryRow[];
-  errors: { name?: string | null | undefined };
-}) {
+function Videos({ level, bar, current, repositories, errors }: VideosProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="repositories" />}>
       <div className="flex items-center gap-3">
@@ -473,18 +366,7 @@ function Videos({
 
 /** The page of a repository: its banner, then its series, each with the cards of its videos. A
  * repository of one video has no series heading. */
-function Repository({
-  level,
-  bar,
-  current,
-  repository,
-  kind,
-  series,
-}: PageProps & {
-  repository: string;
-  kind: "video" | "series" | "library";
-  series: readonly Series[];
-}) {
+function Repository({ level, bar, current, repository, kind, series }: RepositoryProps) {
   const videos = series.flatMap((one) => one.videos);
   return (
     <>
@@ -537,28 +419,7 @@ function Repository({
   );
 }
 
-interface BranchRow {
-  readonly name: string;
-  readonly commit: string;
-  readonly message: string;
-  readonly author: string;
-  readonly time: string;
-  readonly check: Check;
-}
-
-/** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
-const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
-
-function Branches({
-  level,
-  bar,
-  current,
-  repository,
-  branches,
-}: PageProps & {
-  repository: string;
-  branches: readonly BranchRow[];
-}) {
+function Branches({ level, bar, current, repository, branches }: BranchesProps) {
   return (
     <Shell
       bar={bar}
@@ -634,31 +495,7 @@ function BranchDiff({ repository, head }: { repository: string; head: string }) 
   );
 }
 
-interface BranchVideo extends Video {
-  /** The link of the same video on main, when main has it. */
-  readonly main: string | null | undefined;
-}
-
-function Branch({
-  level,
-  bar,
-  current,
-  repository,
-  branch,
-  commit,
-  main,
-  check,
-  videos,
-  refused,
-}: PageProps & {
-  repository: string;
-  branch: string;
-  commit: string;
-  main: string | null | undefined;
-  check: Check;
-  videos: readonly BranchVideo[];
-  refused: string | null | undefined;
-}) {
+function Branch({ level, bar, current, repository, branch, commit, main, check, videos, refused }: BranchProps) {
   return (
     <Shell
       bar={bar}
@@ -718,6 +555,18 @@ function Branch({
   );
 }
 
+/** A code location of a page as the Kumo Artifacts block takes it: a missing field is left out. */
+function artifactsLocation(location: CodeLocation): ArtifactsRepoLocation {
+  return {
+    repo: location.repo,
+    ref: location.ref,
+    tab: location.tab,
+    ...(location.path == null ? {} : { path: location.path }),
+    ...(location.file == null ? {} : { file: location.file }),
+    ...(location.commit == null ? {} : { commit: location.commit }),
+  };
+}
+
 /** The code browser of a repository: the Kumo Artifacts block, at a ref and a path, controlled by
  * the URL of the page. */
 function CodeBrowser({ repository, location }: { repository: string; location: ArtifactsRepoLocation }) {
@@ -752,19 +601,10 @@ function CodeBlock({ repository, location }: { repository: string; location: Art
 }
 
 /** The page of the code of a repository: its files, a file, its README, and its commits. */
-function Code({
-  level,
-  bar,
-  current,
-  repository,
-  location,
-}: PageProps & {
-  repository: string;
-  location: ArtifactsRepoLocation;
-}) {
+function Code({ level, bar, current, repository, location }: CodeProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<RepositoryTabs repository={repository} current="code" />}>
-      <CodeBrowser repository={repository} location={location} />
+      <CodeBrowser repository={repository} location={artifactsLocation(location)} />
     </Shell>
   );
 }
@@ -819,7 +659,7 @@ function BuildsTable({ builds }: { builds: readonly BuildRow[] }) {
 }
 
 /** The global page of the builds: every build, newest first. */
-function Builds({ level, bar, current, builds }: PageProps & { builds: readonly BuildRow[] }) {
+function Builds({ level, bar, current, builds }: BuildsProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="builds" />}>
       <Text variant="heading" size="lg">
@@ -831,13 +671,7 @@ function Builds({ level, bar, current, builds }: PageProps & { builds: readonly 
 }
 
 /** The page of the builds of one repository. */
-function RepositoryBuilds({
-  level,
-  bar,
-  current,
-  repository,
-  builds,
-}: PageProps & { repository: string; builds: readonly BuildRow[] }) {
+function RepositoryBuilds({ level, bar, current, repository, builds }: RepositoryBuildsProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<RepositoryTabs repository={repository} current="builds" />}>
       <Text variant="heading" size="lg">
@@ -850,7 +684,7 @@ function RepositoryBuilds({
 
 /** The page of one build: its state, the failed step and its errors, its video links and its
  * deployment. */
-function Build({ level, bar, current, build }: PageProps & { build: BuildDetail }) {
+function Build({ level, bar, current, build }: BuildProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="builds" />}>
       <div className="flex items-center gap-3">
@@ -977,7 +811,7 @@ function DeploymentsTable({ deployments, level }: { deployments: readonly Deploy
 }
 
 /** The global page of the deployments: every publish, newest first. */
-function Deployments({ level, bar, current, deployments }: PageProps & { deployments: readonly DeploymentRow[] }) {
+function Deployments({ level, bar, current, deployments }: DeploymentsProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="deployments" />}>
       <Text variant="heading" size="lg">
@@ -989,13 +823,7 @@ function Deployments({ level, bar, current, deployments }: PageProps & { deploym
 }
 
 /** The page of the deployments of one repository. */
-function RepositoryDeployments({
-  level,
-  bar,
-  current,
-  repository,
-  deployments,
-}: PageProps & { repository: string; deployments: readonly DeploymentRow[] }) {
+function RepositoryDeployments({ level, bar, current, repository, deployments }: RepositoryDeploymentsProps) {
   return (
     <Shell
       bar={bar}
@@ -1013,7 +841,7 @@ function RepositoryDeployments({
 
 /** The page of one deployment: its repository, commit, user, time and published videos, and its
  * build for a writer. */
-function Deployment({ level, bar, current, deployment }: PageProps & { deployment: DeploymentRow }) {
+function Deployment({ level, bar, current, deployment }: DeploymentProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="deployments" />}>
       <Text variant="heading" size="lg">

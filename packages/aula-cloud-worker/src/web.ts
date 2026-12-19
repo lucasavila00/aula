@@ -4,7 +4,7 @@
 // the web app writes no video. Only levelOf (session.ts) tells a reader from a writer.
 //
 // Each page is a route here that reads its data and answers an Inertia page (inertia.ts): the
-// React component of web/pages.tsx and its props. Each action (create, delete, Publish) is a
+// React component of aula-cloud-client's pages.tsx and its props. Each action (create, delete, Publish) is a
 // route that does the work and redirects. The git views are Cloudflare's: the handler of
 // @cloudflare/artifacts at /api/artifacts/ serves the reads of the Kumo block and of its hooks,
 // and only to a writer (session.ts). Nothing writes through it.
@@ -18,8 +18,34 @@
 import { createArtifactsClient } from "@cloudflare/artifacts";
 import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } from "@cloudflare/artifacts/server";
 import type { TopBarData } from "aula-ui/data";
+import {
+  branchUrl,
+  repositoryUrl,
+  splitCodePath,
+  videoLinks,
+  type BranchProps,
+  type BranchRow,
+  type BranchesProps,
+  type BuildDetail,
+  type BuildProps,
+  type BuildRow,
+  type BuildsProps,
+  type Check,
+  type CodeLocation,
+  type CodeProps,
+  type DeploymentProps,
+  type DeploymentRow,
+  type DeploymentsProps,
+  type Level,
+  type Published,
+  type RepositoryProps,
+  type RepositoryRow,
+  type Video,
+  type VideoLink,
+  type VideosProps,
+} from "aula-cloud-core";
 
-import { type Built, readBuild, videoLinks } from "./build.ts";
+import { type Built, readBuild } from "./build.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { away, page as inertiaPage, type Props, redirect } from "./inertia.ts";
 import { buildOf, builds, deploymentOf, deploymentOfBuild, deployments, type DeploymentRecord } from "./records.ts";
@@ -31,7 +57,7 @@ import {
   repository as openRepository,
   validRepository,
 } from "./repos.ts";
-import { callback, levelOf, login, logout, sessionUser, signedOut, type Level } from "./session.ts";
+import { callback, levelOf, login, logout, sessionUser, signedOut } from "./session.ts";
 import { MANIFEST, SITE_LIST } from "./upload.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
@@ -73,12 +99,7 @@ function artifactsHandler(env: Env, config: Settings): (request: Request) => Pro
   return handler;
 }
 
-/** The result of the check of a commit: its build (npm ci, aula check, aula site). */
-type Check =
-  | { readonly state: "building" }
-  | { readonly state: "passed" }
-  | { readonly state: "failed"; readonly errors: string };
-
+/** The result of the check of a commit. */
 const check = (built: Built | null | undefined): Check =>
   built == null
     ? { state: "building" }
@@ -88,30 +109,6 @@ const check = (built: Built | null | undefined): Check =>
 
 const foldersOf = (built: Built | null | undefined): readonly string[] =>
   built == null || "errors" in built ? [] : built.videos;
-
-/** A video of a page: its folder in the repository, its title, its description and its chapter count
- * (of its aula-bundle.json), and its link. */
-interface Video {
-  readonly video: string;
-  readonly title: string;
-  readonly description: string | null | undefined;
-  readonly chapters: number;
-  readonly link: string;
-}
-
-/** A lighter video row for the lists and the pages of builds and deployments. */
-interface VideoLink {
-  readonly video: string;
-  readonly title: string;
-  readonly link: string;
-}
-
-/** What the site root of a build is (one video, one series or a library), and its series with their
- * videos, in the order of its site. */
-interface Published {
-  readonly kind: "video" | "series" | "library";
-  readonly series: readonly { readonly title: string; readonly videos: readonly Video[] }[];
-}
 
 /** The videos of the build of a commit of a repository, with the title and the description of the
  * aula-bundle.json of each, and their links: of the commit, or of main (published) when `commit`
@@ -166,16 +163,6 @@ async function publishedOf(env: Env, config: Settings, repository: string): Prom
       .filter((series) => series.videos.length > 0),
   };
 }
-
-/** The path of a repository page. */
-const repositoryUrl = (repository: string): string => `/repositories/${repository}`;
-
-/** The path of the page of a branch: each segment encoded, the `/` kept. */
-const branchUrl = (repository: string, branch: string): string =>
-  `${repositoryUrl(repository)}/branches/${branch
-    .split("/")
-    .map((segment) => encodeURIComponent(segment))
-    .join("/")}`;
 
 /** A link of the trail of the top bar. */
 interface Crumb {
@@ -248,9 +235,9 @@ async function videosPage(
   env: Env,
   config: Settings,
   level: Level,
-  errors: Props,
+  errors: VideosProps["errors"],
 ): Promise<Response> {
-  const rows = await Promise.all(
+  const rows: RepositoryRow[] = await Promise.all(
     (await repositories(env)).map(async (repository) => {
       const { kind, series } = await publishedOf(env, config, repository);
       return {
@@ -260,7 +247,8 @@ async function videosPage(
       };
     }),
   );
-  return page(request, level, "Videos", { repositories: rows, errors }, [], "Repositories");
+  const props: Omit<VideosProps, "level" | "bar" | "current"> = { repositories: rows, errors };
+  return page(request, level, "Videos", props, [], "Repositories");
 }
 
 /** The page of a repository: the published videos of its main, by series. */
@@ -273,7 +261,8 @@ async function mainPage(
 ): Promise<Response> {
   if ((await refsOf(env, repository)) == null) return text(404, `there is no repository ${repository}`);
   const { kind, series } = await publishedOf(env, config, repository);
-  return page(request, level, "Repository", { repository, kind, series }, [], repository);
+  const props: Omit<RepositoryProps, "level" | "bar" | "current"> = { repository, kind, series };
+  return page(request, level, "Repository", props, [], repository);
 }
 
 /** The page of the branches of a repository (not main): the last commit of each, and its check. */
@@ -283,7 +272,7 @@ async function branchesPage(request: Request, env: Env, repository: string): Pro
   const client = createArtifactsClient({
     transport: createBindingTransport({ namespaces: { [NAMESPACE]: env.ARTIFACTS } }),
   });
-  const rows = [];
+  const rows: BranchRow[] = [];
   for (const { name, commit } of refs.filter((ref) => ref.name !== "main")) {
     const { author, authoredAt, message } = await client.getCommit(NAMESPACE, repository, commit);
     rows.push({
@@ -295,11 +284,15 @@ async function branchesPage(request: Request, env: Env, repository: string): Pro
       check: check(await readBuild(env.BUNDLES, repository, commit)),
     });
   }
+  const props: Omit<BranchesProps, "level" | "bar" | "current"> = {
+    repository,
+    branches: rows.toSorted((a, b) => a.name.localeCompare(b.name)),
+  };
   return page(
     request,
     "writer",
     "Branches",
-    { repository, branches: rows.toSorted((a, b) => a.name.localeCompare(b.name)) },
+    props,
     [{ label: repository, href: repositoryUrl(repository) }],
     "Branches",
   );
@@ -323,22 +316,23 @@ async function branchPage(
   const built = await readBuild(env.BUNDLES, repository, commit);
   const published = main == null ? [] : foldersOf(await readBuild(env.BUNDLES, repository, main));
   const mains = videoLinks(config.app, repository, published, null);
+  const props: Omit<BranchProps, "level" | "bar" | "current"> = {
+    repository,
+    branch,
+    commit,
+    main,
+    check: check(built),
+    videos: (await videosOf(env, config, repository, built, commit)).map((video) => ({
+      ...video,
+      main: mains[published.indexOf(video.video)],
+    })),
+    refused,
+  };
   return page(
     request,
     "writer",
     "Branch",
-    {
-      repository,
-      branch,
-      commit,
-      main,
-      check: check(built),
-      videos: (await videosOf(env, config, repository, built, commit)).map((video) => ({
-        ...video,
-        main: mains[published.indexOf(video.video)],
-      })),
-      refused,
-    },
+    props,
     [
       { label: repository, href: repositoryUrl(repository) },
       { label: "Branches", href: `${repositoryUrl(repository)}/branches` },
@@ -364,7 +358,7 @@ async function buildsPage(
     repository,
     before: before == null || before === "" ? null : before,
   });
-  const listed = await Promise.all(
+  const listed: BuildRow[] = await Promise.all(
     rows.map(async (build) => {
       const deployment = await deploymentOfBuild(env.DB, build.id);
       return {
@@ -374,11 +368,12 @@ async function buildsPage(
       };
     }),
   );
+  const props: Omit<BuildsProps, "level" | "bar" | "current"> = { repository, builds: listed };
   return page(
     request,
     level,
     repository == null ? "Builds" : "RepositoryBuilds",
-    { repository, builds: listed },
+    props,
     repository == null ? [] : [{ label: repository, href: repositoryUrl(repository) }],
     "Builds",
   );
@@ -393,23 +388,21 @@ async function buildPage(request: Request, env: Env, config: Settings, id: strin
   const errors = built != null && "errors" in built ? built.errors : null;
   const videos = await videosOf(env, config, build.repository, built, build.commit);
   const deployment = await deploymentOfBuild(env.DB, build.id);
+  const detail: BuildDetail = {
+    ...build,
+    time: relativeTime(build.started_at),
+    endedTime: build.ended_at == null ? null : relativeTime(build.ended_at),
+    errors,
+    videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
+    deployment:
+      deployment == null ? null : { id: deployment.id, user: deployment.user, via: deployment.via, at: deployment.at },
+  };
+  const props: Omit<BuildProps, "level" | "bar" | "current"> = { build: detail };
   return page(
     request,
     "writer",
     "Build",
-    {
-      build: {
-        ...build,
-        time: relativeTime(build.started_at),
-        endedTime: build.ended_at == null ? null : relativeTime(build.ended_at),
-        errors,
-        videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-        deployment:
-          deployment == null
-            ? null
-            : { id: deployment.id, user: deployment.user, via: deployment.via, at: deployment.at },
-      },
-    },
+    props,
     [
       { label: build.repository, href: repositoryUrl(build.repository) },
       { label: build.branch, href: branchUrl(build.repository, build.branch) },
@@ -434,7 +427,7 @@ async function deploymentsPage(
   const beforeText = url.searchParams.get("before");
   const before = beforeText != null && /^\d+$/.test(beforeText) ? Number(beforeText) : null;
   const rows = await deployments(env.DB, { repository, before });
-  const listed = await Promise.all(
+  const listed: DeploymentRow[] = await Promise.all(
     rows.map(async (deployment) => {
       const built = await readBuild(env.BUNDLES, deployment.repository, deployment.commit);
       const videos = await videosOf(env, config, deployment.repository, built, null);
@@ -445,11 +438,12 @@ async function deploymentsPage(
       };
     }),
   );
+  const props: Omit<DeploymentsProps, "level" | "bar" | "current"> = { repository, deployments: listed };
   return page(
     request,
     level,
     repository == null ? "Deployments" : "RepositoryDeployments",
-    { repository, deployments: listed },
+    props,
     repository == null ? [] : [{ label: repository, href: repositoryUrl(repository) }],
     "Deployments",
   );
@@ -469,45 +463,20 @@ async function deploymentPage(
   if (deployment == null) return text(404, "not found");
   const built = await readBuild(env.BUNDLES, deployment.repository, deployment.commit);
   const videos = await videosOf(env, config, deployment.repository, built, null);
+  const row: DeploymentRow = {
+    ...deployment,
+    time: relativeTime(deployment.at),
+    videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
+  };
+  const props: Omit<DeploymentProps, "level" | "bar" | "current"> = { deployment: row };
   return page(
     request,
     level,
     "Deployment",
-    {
-      deployment: {
-        ...deployment,
-        time: relativeTime(deployment.at),
-        videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-      },
-    },
+    props,
     [{ label: deployment.repository, href: repositoryUrl(deployment.repository) }],
     shortCommit(deployment.commit),
   );
-}
-
-/** A place in the code browser of a repository: a folder, a file, or the commits of a ref. */
-interface CodeLocation {
-  readonly repo: string;
-  readonly ref: string;
-  readonly tab: "files" | "commits";
-  readonly path?: string | null | undefined;
-  readonly file?: string | null | undefined;
-  readonly commit?: string | null | undefined;
-}
-
-/** Splits the path after tree or blob into a ref and a path of the repository. A branch name can
- * hold `/`: the longest branch of the repository that prefixes the path wins, else the first
- * segment is the ref (a commit hash, for example). */
-function splitCodePath(decoded: string, branchNames: readonly string[]): { ref: string; path: string } {
-  const names = [...new Set([...branchNames, "main"])]
-    .filter((name) => decoded === name || decoded.startsWith(`${name}/`))
-    .toSorted((a, b) => b.length - a.length);
-  const ref = names[0];
-  if (ref != null) return { ref, path: decoded === ref ? "" : decoded.slice(ref.length + 1) };
-  const slash = decoded.indexOf("/");
-  return slash === -1
-    ? { ref: decoded === "" ? "main" : decoded, path: "" }
-    : { ref: decoded.slice(0, slash), path: decoded.slice(slash + 1) };
 }
 
 /** The page of the code browser: the Kumo Artifacts block at a ref and a path of the repository. */
@@ -537,14 +506,8 @@ async function codePage(
     : kind === "blob"
       ? { repo: repository, ref, tab: "files", path: slash < 0 ? "" : path.slice(0, slash), file: path }
       : { repo: repository, ref, tab: "files", path, file: null };
-  return page(
-    request,
-    level,
-    "Code",
-    { repository, location },
-    [{ label: repository, href: repositoryUrl(repository) }],
-    "Code",
-  );
+  const props: Omit<CodeProps, "level" | "bar" | "current"> = { repository, location };
+  return page(request, level, "Code", props, [{ label: repository, href: repositoryUrl(repository) }], "Code");
 }
 
 /** The body of an action: a JSON object of the web app. */

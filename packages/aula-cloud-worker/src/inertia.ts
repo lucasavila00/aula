@@ -1,5 +1,5 @@
 // The Inertia protocol (https://inertiajs.com) of the web app, as the Worker speaks it: a page is
-// the name of a React component of web/pages.tsx and its props. The first request of a browser
+// the name of a React component of aula-cloud-client's pages.tsx and its props. The first request of a browser
 // gets the HTML of the app with the page in it; a visit of the client (the header X-Inertia) gets
 // the page as JSON. An action answers with a redirect (303) to a page, and a page outside the app
 // (the sign-in) with 409 and X-Inertia-Location.

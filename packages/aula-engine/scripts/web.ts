@@ -1,5 +1,5 @@
 // The Tailwind build of the web apps whose build is not Vite: the Cloudflare Worker's web app
-// (aula-cloud-worker/scripts/build.ts) and the homepage (aula-homepage/build.ts). The player's
+// (aula-cloud-client/scripts/build.ts) and the homepage (aula-homepage/build.ts). The player's
 // build and the Storybook use `@tailwindcss/vite`. All of them build from the shared theme and
 // base of src/web.css (#1969).
 import { readFile } from "node:fs/promises";

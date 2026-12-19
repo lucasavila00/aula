@@ -1,7 +1,10 @@
 // The tool show and its view: a card of each video in the chat of Claude (MCP Apps). The view is
-// one HTML file (web/card.ts and web/card.html, which scripts/build.ts puts into CARD_HTML). It
-// makes no request: it declares no CSP, so the host blocks every one. Open is `ui/open-link`, and
-// Publish calls the tool publish through the host, with the token of the connector.
+// one HTML file (src/card.ts and src/card.html of aula-cloud-client, which its scripts/build.ts
+// puts into dist/card.html). It makes no request: it declares no CSP, so the host blocks every
+// one. Open is `ui/open-link`, and Publish calls the tool publish through the host, with the
+// token of the connector.
+
+import type { Card } from "aula-cloud-core";
 
 import { readBuild } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
@@ -19,20 +22,6 @@ export const CARD_TYPE = "text/html;profile=mcp-app";
 export const MOST_CARDS = 8;
 
 export const cardHtml = (): string => CARD_HTML;
-
-/** The data of one card (the `structuredContent` of show; web/card.ts reads it). */
-export type Card =
-  | { readonly kind: "upload"; readonly link: string; readonly video: string }
-  | {
-      readonly kind: "commit";
-      readonly link: string;
-      readonly video: string;
-      readonly repository: string;
-      readonly commit: string;
-      /** The branches at the commit, when one is. */
-      readonly branches: readonly string[];
-    }
-  | { readonly kind: "main"; readonly link: string; readonly video: string; readonly repository: string };
 
 /** The card of a link of this app, or why it is not one. */
 async function card(env: Env, config: Settings, link: string): Promise<Card | { readonly refused: string }> {
@@ -72,14 +61,6 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
           .filter(({ oid, ref }) => oid === commit && ref !== "refs/heads/main")
           .map(({ ref }) => ref.slice("refs/heads/".length));
   return { kind: "commit", link, video: name, repository: named, commit, branches: heads.toSorted() };
-}
-
-/** The line of a card, as text: what the model reads, and a host with no MCP Apps shows. */
-export function cardLine(one: Card): string {
-  if (one.kind === "upload") return `${one.video} (upload): ${one.link}`;
-  if (one.kind === "main") return `${one.video} (${one.repository}, published): ${one.link}`;
-  const at = [one.repository, ...one.branches].join(" ");
-  return `${one.video} (${at} @${one.commit.slice(0, 7)}, not published): ${one.link}`;
 }
 
 /** The answer of show to its links: the cards, or the refusals. */

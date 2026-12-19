@@ -3,11 +3,12 @@
 // a token of the issuer (index.ts). An agent learns the use of the app from these texts only.
 
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
+import { cardLine, videoLinks } from "aula-cloud-core";
 
-import { type Built, ERRORS_LENGTH, readBuild, readRunning, type Running, stepLine, videoLinks } from "./build.ts";
+import { type Built, ERRORS_LENGTH, readBuild, readRunning, type Running, stepLine } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { cloneCommand, headerKey, list, remote, REPOSITORY_RULE, validRepository } from "./repos.ts";
-import { CARD_TYPE, CARD_URI, cardHtml, cardLine, MOST_CARDS, show } from "./show.ts";
+import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show } from "./show.ts";
 import { uploadUrl } from "./upload.ts";
 
 /** The answer of a tool: its text, an error when refused. */
