@@ -2908,6 +2908,13 @@ impl Guest for Component {
     ) -> Vec<Vec<Diagnostic>> {
         parts::static_chapters(&graph, &videos)
     }
+    fn repository_warnings(
+        graph: bindings::exports::aula::engine::engine::BundleGraph,
+        videos: Vec<bindings::exports::aula::engine::engine::BundleVideo>,
+        info: bindings::exports::aula::engine::engine::RepositoryInfo,
+    ) -> Vec<Diagnostic> {
+        parts::repository_warnings(&graph, &videos, &info)
+    }
     fn part_findings(
         parts: Vec<Diagnostic>,
         module: Vec<Diagnostic>,

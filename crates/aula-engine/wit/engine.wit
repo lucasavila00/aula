@@ -1956,18 +1956,33 @@ interface engine {
   /// of (`() => import()`), none for the entry of the bundle; `loads` the modules of the tree
   /// that load with it.
   record bundle-part { module: option<string>, loads: list<string> }
-  /// A module of the tree of a bundle and the modules that it imports with an `import` statement.
-  record module-imports { module: string, imports: list<string> }
+  /// One `import` statement of a module: the module of the tree that it imports, and the place
+  /// of the statement in the importing module.
+  record module-import { module: string, place: location }
+  /// A module of the tree of a bundle: whether it is a module of a package (not of the
+  /// repository), and the modules that it imports with an `import` statement.
+  record module-imports { module: string, package-module: bool, imports: list<module-import> }
   /// What a bundle loads: its parts, and the imports of each module of the tree.
   record bundle-graph { parts: list<bundle-part>, imports: list<module-imports> }
-  /// A video of a bundle: its id, its file and the place of each chapter module (from the root
-  /// of the tree).
-  record bundle-video { id: string, file: string, chapters: list<location> }
+  /// A video of a bundle: its id, its file, the place of its `AulaVideo` call and the place of
+  /// each chapter module (its `AulaChapter` call), from the root of the tree.
+  record bundle-video { id: string, file: string, place: location, chapters: list<location> }
+  /// The repository of a bundle: the module of its entry, the module of its theme (none when the
+  /// theme is a package), whether its root is a series or a library, and the folder of the
+  /// repository from the root of the tree (empty when they are the same folder). A repository of
+  /// one video has no layout warnings.
+  record repository-info { entry: string, theme: option<string>, series: bool, root: string }
   /// The error `chapter-static-import` of each of `videos`, in their order: at each chapter whose
   /// module loads with the entry of the bundle, or with a part that is not a chapter (a
   /// thumbnail). The page imports the entry to list the videos, so a chapter must load only
   /// when it plays.
   static-chapters: func(graph: bundle-graph, videos: list<bundle-video>) -> list<list<diagnostic>>;
+  /// The warnings `repository-layout` and `repository-import` of `videos` in the repository
+  /// `info`, in the order of the videos and then the modules: a video module that is not
+  /// `<id>/index.ts`, a chapter module not directly in its video folder, another module not in a
+  /// video folder or `shared/` (nor the entry or the theme), and an import statement outside the
+  /// rules of the repository layout. None when the root is a single video.
+  repository-warnings: func(graph: bundle-graph, videos: list<bundle-video>, info: repository-info) -> list<diagnostic>;
   /// The findings of the lazy parts of one video: `parts` of its bundle (`static-chapters`,
   /// paths from `tree-root`), the `module` diagnostic of its thumbnail module that did not
   /// load (paths from `host-repository`), and the `scene` diagnostics of its thumbnail scene

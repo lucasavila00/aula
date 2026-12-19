@@ -6,7 +6,7 @@ export default AulaVideo({
   music: false,
   title: say`Short Formula`,
   theme,
-  storyboard: `A test fixture: the second video of the section "Short" (fixtures/short/index.ts). It has one m.MathTex, so the page loads MathJax. The web tests play it to its end.`,
+  storyboard: `A test fixture: the second video of the section "Short" (fixtures/index.ts). It has one m.MathTex, so the page loads MathJax. The web tests play it to its end.`,
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [() => import("./a-formula.ts")],
 });

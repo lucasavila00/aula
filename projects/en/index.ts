@@ -1,7 +1,7 @@
 import { AulaSeries } from "@beff/aula";
-import fromRequestToVideo from "./01-from-request-to-video/index.ts";
-import fromChapterModuleToVideo from "./02-from-chapter-module-to-video/index.ts";
-import insideTheRustEngine from "./03-inside-the-rust-engine/index.ts";
+import fromRequestToVideo from "./from-request-to-video/index.ts";
+import fromChapterModuleToVideo from "./from-chapter-module-to-video/index.ts";
+import insideTheRustEngine from "./inside-the-rust-engine/index.ts";
 
 // The real videos of the public website, in this order.
 export default AulaSeries({
