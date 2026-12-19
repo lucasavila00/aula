@@ -601,6 +601,7 @@ impl Guest for Component {
         size: bindings::exports::aula::engine::engine::CaptionSize,
         colors: bindings::exports::aula::engine::engine::CaptionColors,
         mark: Option<u32>,
+        height: f64,
     ) -> Result<bindings::exports::aula::engine::engine::Overlay, Diagnostic> {
         use bindings::exports::aula::engine::engine::{CaptionColors, CaptionSize};
         let size = match size {
@@ -612,7 +613,7 @@ impl Guest for Component {
             CaptionColors::WhiteOnDark => caption::Colors::WhiteOnDark,
             CaptionColors::YellowOnDark => caption::Colors::YellowOnDark,
         };
-        let drawn = caption::picture(&lines, size, colors, mark).map_err(caption_error)?;
+        let drawn = caption::picture(&lines, size, colors, mark, height).map_err(caption_error)?;
         Ok(bindings::exports::aula::engine::engine::Overlay {
             commands: drawn.commands,
             geometry: drawn.geometry,
