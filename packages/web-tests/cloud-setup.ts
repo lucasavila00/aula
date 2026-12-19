@@ -5,9 +5,10 @@
 // and the calls of the MCP server and of the upload URL.
 //
 // The ports are fixed: the realms put the app's URL in the audience of their tokens, and
-// `aula-cloud dev` serves the app at http://localhost:8787. So the `cloud` project of
-// playwright.config.ts runs one test at a time, in one worker: the fixture `cloud` packs the
-// packages and starts Keycloak one time for both spec files.
+// `aula-cloud dev` serves the app at http://localhost:8787. So each cloud project of
+// playwright.config.ts runs one test at a time, in one worker, and the two cloud groups run in
+// different CI jobs (separate runners): the fixture `cloud` packs the packages and starts Keycloak
+// one time for each job.
 import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
