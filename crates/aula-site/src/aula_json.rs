@@ -1,4 +1,4 @@
-//! The `aula.json` of a root, checked in Rust from its text: its five fields, the language tag
+//! The `aula.json` of a root, checked in Rust from its text: its six fields, the language tag
 //! in the catalog, and the voice ids of `bundle.voices` (#1756). The messages and hints are the
 //! ones of the Beff parser that TypeScript used before, and of the old TypeScript checks.
 
@@ -34,6 +34,9 @@ pub struct AulaJsonFields {
     pub bundle_voices: Option<BundledVoices>,
     /// The `warningsAreErrors` field: false when the file has none (or it is null).
     pub warnings_are_errors: bool,
+    /// The `cloud` field: the URL of the aula-cloud install that the hosted files come from, with
+    /// no `/` at its end; none when the file has none (or it is null).
+    pub cloud: Option<String>,
 }
 
 /// The module that an `aula.json` names: its entry module or its theme module.
@@ -251,7 +254,8 @@ fn extra_errors(key: &str, allowed: &[&str], value: &Input, base: &[String]) -> 
 }
 
 /// The fields of `aula.json`, in the sorted order of the generated Beff schema.
-const ROOT_FIELDS: [&str; 5] = ["bundle", "entry", "language", "theme", "warningsAreErrors"];
+const ROOT_FIELDS: [&str; 6] =
+    ["bundle", "cloud", "entry", "language", "theme", "warningsAreErrors"];
 
 /// The fields of `bundle` of `aula.json`.
 const BUNDLE_FIELDS: [&str; 1] = ["voices"];
@@ -340,6 +344,13 @@ fn report_voices(input: &Input, base: &[String]) -> Vec<BeffError> {
     union_error(base, input, vec![literal, list])
 }
 
+/// The errors of `cloud` where it may be absent, null or a string (Beff's any-of).
+fn report_cloud_optional(input: &Input, base: &[String]) -> Vec<BeffError> {
+    let nullish = vec![regular(&[], "expected nullish value", input)];
+    let text = vec![regular(&[], "expected string", input)];
+    union_error(base, input, vec![nullish, text])
+}
+
 /// The errors of `warningsAreErrors` where it may be absent, null or a boolean (Beff's any-of).
 fn report_warnings_optional(input: &Input, base: &[String]) -> Vec<BeffError> {
     let nullish = vec![regular(&[], "expected nullish value", input)];
@@ -376,6 +387,9 @@ fn report_root(input: &Input, base: &[String]) -> Vec<BeffError> {
                 if !value.is_string() {
                     errors.push(regular(&path, "expected string", &value));
                 }
+            }
+            "cloud" if !(value.is_nullish() || value.is_string()) => {
+                errors.extend(report_cloud_optional(&value, &path));
             }
             "warningsAreErrors" if !valid_optional_bool(&value) => {
                 errors.extend(report_warnings_optional(&value, &path));
@@ -478,10 +492,22 @@ fn not_a_language(given: &str) -> String {
     format!("(language) expected one of {}, received: {}", tags.join(", "), quote(given))
 }
 
+/// The `cloud` field `given` with no `/` at its end, when it is the URL of an aula-cloud install:
+/// `http://` or `https://`, a host, and no query or fragment.
+fn cloud_url(given: &str) -> Option<String> {
+    let rest = given.strip_prefix("https://").or_else(|| given.strip_prefix("http://"))?;
+    let host = rest.split('/').next().unwrap_or("");
+    let bad = |c: char| c.is_whitespace() || c == '?' || c == '#';
+    if host.is_empty() || rest.contains(bad) {
+        return None;
+    }
+    Some(given.trim_end_matches('/').to_string())
+}
+
 /// The `aula.json` `shown` from its text (`text` is none when the file cannot be read): its
 /// fields, or the `bad-aula-json` diagnostic of the first problem, in the documented order: the
-/// file can be read, the text is JSON, the five fields have their types, `language` is a tag of
-/// the catalog, and each id of `bundle.voices` is a voice of the catalog.
+/// file can be read, the text is JSON, the six fields have their types, `language` is a tag of
+/// the catalog, each id of `bundle.voices` is a voice of the catalog, and `cloud` is a URL.
 pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJsonFields, Diagnostic> {
     let Some(text) = text else {
         return Err(bad_aula_json(shown, "cannot be read"));
@@ -533,6 +559,18 @@ pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJsonFields, Diagnosti
             return Err(bad_aula_json(shown, &format!("{at}; {known}")));
         }
     }
+    let cloud = match object.get("cloud").and_then(Value::as_str) {
+        Some(given) => Some(cloud_url(given).ok_or_else(|| {
+            bad_aula_json(
+                shown,
+                &format!(
+                    "(cloud) expected the URL of an aula-cloud install, like \"https://videos.example.com\", received: {}",
+                    quote(given)
+                ),
+            )
+        })?),
+        None => None,
+    };
     Ok(AulaJsonFields {
         entry: entry.to_string(),
         theme: theme.to_string(),
@@ -543,6 +581,7 @@ pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJsonFields, Diagnosti
             .get("warningsAreErrors")
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        cloud,
     })
 }
 

@@ -4,7 +4,8 @@
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
 // (`/mcp`), the upload URL, the git URLs of the roots (`/git/<root>.git`), the links of the
 // uploads (`/v/<id>/`) and of the builds of the roots (`/r/<root>/@<commit>/<video>/`,
-// `/r/<root>/<video>/` for main), and the players. The media origin (MEDIA_URL) serves each site
+// `/r/<root>/<video>/` for main), the players, and the hosted files of R2 (`/<sha256>/<name>`:
+// a root whose aula.json has the app as its `cloud` downloads them from here). The media origin (MEDIA_URL) serves each site
 // at `/s/<id>/`: the files of `aula site` from R2, and the files of the player of its aula version
 // from the static assets. The page that runs the code of a bundle is on the media origin, so that
 // code cannot act as the app.
@@ -14,7 +15,7 @@ import { createMcpHandler } from "agents/mcp/server";
 import { signedIn, unauthorized } from "./auth.ts";
 import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
-import { readBuild } from "./build.ts";
+import { readBuild, readHosted } from "./build.ts";
 import { mcpServer } from "./mcp.ts";
 import { mainOf } from "./repos.ts";
 import { web } from "./web.ts";
@@ -50,6 +51,7 @@ export default {
       if (!(await signedIn(request, config))) return unauthorized(config);
       return createMcpHandler(() => mcpServer(env, config), { route: "/mcp" })(request, env, ctx);
     }
+    if (/^\/[0-9a-f]{64}\/[^/]+$/.test(url.pathname)) return hostedFile(request, env, url.pathname);
     const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
     if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
     const upload = /^\/upload\/([^/]+)$/.exec(url.pathname)?.[1];
@@ -117,6 +119,22 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   for (const [name, value] of ISOLATION) headers.set(name, value);
   // The page of a video plays in a frame of the web app, on the app's origin.
   if (path.endsWith(".html")) headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+  return new Response(request.method === "HEAD" ? null : object.body, { headers });
+}
+
+/** A hosted file of R2 (`readHosted`), for anyone: the CLI of a root whose `cloud` is the app, and
+ * the players of its pages on other origins (CORS). 404 when R2 does not have it. */
+async function hostedFile(request: Request, env: Env, path: string): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return text(405, "get a hosted file with GET");
+  const object = (await readHosted(env.BUNDLES, path))?.object;
+  if (object == null) return text(404, "this app does not have this hosted file");
+  const headers = new Headers({
+    ETag: object.httpEtag,
+    // A hosted file is named by its SHA-256: it never changes.
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Access-Control-Allow-Origin": "*",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+  });
   return new Response(request.method === "HEAD" ? null : object.body, { headers });
 }
 

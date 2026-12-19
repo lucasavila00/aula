@@ -149,9 +149,11 @@ type CliCapability =
   | ThreadCapability
   | WatchCapability;
 
-/** The hosted files of the asset cache, with `capabilities`. */
-function hosted(file: PinnedFile): Promise<Either<string, Uint8Array>> {
-  return hostedBytes(capabilities, cache, file);
+/** The hosted files of the asset cache, from aula's host or from the aula-cloud install of the
+ * run (`getCloud`), with `capabilities`. */
+async function hosted(file: PinnedFile): Promise<Either<string, Uint8Array>> {
+  const { getCloud } = await import("./cloud.ts");
+  return hostedBytes(capabilities, cache, await getCloud(capabilities), file);
 }
 
 const capabilities = Capabilities.create<CliCapability>({
@@ -236,6 +238,10 @@ async function start(command: CommandName, args: Args): Promise<number> {
   const { oneVersion, refreshLatest } = await import("aula-project/node");
   // `install` puts the three aula packages at one version: it runs on any versions.
   if (command === "install") return installAula(rootOf(cwd, args), version, args.flags.has("--dry-run"));
+  // The hosted files of the command come from the aula-cloud install of its root, when its
+  // aula.json names one.
+  const { startCloud } = await import("./cloud.ts");
+  await startCloud(capabilities, cwd, rootOf(cwd, args));
   // The cache file of the latest version. A source checkout of aula has no install: it has no
   // cache file, and it asks nothing.
   const latest =

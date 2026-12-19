@@ -94,6 +94,8 @@ export type Resolved = Either<
     bundle: WorkspaceBundle;
     inputs: readonly string[];
     bundled: "all" | readonly string[];
+    /** The `cloud` of the root's `aula.json`: the aula-cloud install of the hosted files. */
+    cloud: string | null | undefined;
     /** The `language` of the root's `aula.json`. */
     language: NarrationLanguage;
   }
@@ -251,9 +253,11 @@ export async function siteFiles(
       ? ({ tag: "all" } as const)
       : { tag: "ids" as const, val: Array.from(resolved.right.bundled) }
     : undefined;
+  const { cloud } = resolved.right;
   const listed = list(videos, source, {
     code: siteCode(bundle.metafile, bundle.entry, await providedModules(capabilities, page)),
     ...(bundled == null ? {} : { bundled }),
+    ...(cloud == null ? {} : { cloud }),
   });
   const code = new Map(bundle.files.map((file) => [file.path, file]));
   const codeOf = (file: string) => code.get(file) ?? fault(`no file ${file} in the bundle`);

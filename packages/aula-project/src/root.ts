@@ -43,6 +43,9 @@ export interface DeclaredRoot {
   /** The `warningsAreErrors` field of `aula.json`, false when it has none: `aula check` reports
    * each warning of every video of the root as an error. */
   warningsAreErrors: boolean;
+  /** The `cloud` field of `aula.json`: the URL of the aula-cloud install that the hosted files
+   * come from, with no `/` at its end; undefined when it has none (aula's host). */
+  cloud: string | null | undefined;
 }
 
 /** What the capabilities of a read of `aula.json` have: the files. */
@@ -67,7 +70,7 @@ export async function declaredRoot(
     engine.site.aulaJson(shown, text._tag === "Right" ? text.right : undefined),
   );
   if (parsed._tag === "Left") throw new Problems([parsed.left]);
-  const { entry, theme: themeWritten, themeIsPackage, language, bundleVoices, warningsAreErrors } = parsed.right;
+  const { entry, theme: themeWritten, themeIsPackage, language, bundleVoices, warningsAreErrors, cloud } = parsed.right;
   const themeSpecifier = themeIsPackage ? themeWritten : undefined;
   const theme = themeSpecifier == null ? path.resolve(dir, themeWritten) : null;
   let bundle: { voices: "all" | string[] } | null | undefined;
@@ -85,5 +88,6 @@ export async function declaredRoot(
     language,
     bundle,
     warningsAreErrors,
+    cloud,
   };
 }

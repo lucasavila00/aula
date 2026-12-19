@@ -50,8 +50,8 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
   await using runStorage = memoryStorage();
   const bag = { ...bagOf(urls, downloading), runStorage };
   const [phonon, aula] = await Promise.all([
-    checkVoiceFiles(bag, cacheFolder.path, "phonon/hugh", "en"),
-    checkVoiceFiles(bag, cacheFolder.path, "aula/aula", "en"),
+    checkVoiceFiles(bag, cacheFolder.path, null, "phonon/hugh", "en"),
+    checkVoiceFiles(bag, cacheFolder.path, null, "aula/aula", "en"),
   ]);
   expect([phonon._tag, aula._tag]).toEqual(["Left", "Left"]);
   expect(fetched(urls, "aula-voice.avw")).toBe(1);
@@ -65,8 +65,8 @@ test("two Phonon voices fetch the three shared model files once each", async () 
   await using runStorage = memoryStorage();
   const bag = { ...bagOf(urls, []), runStorage };
   await Promise.all([
-    checkVoiceFiles(bag, cacheFolder.path, "phonon/hugh", "en"),
-    checkVoiceFiles(bag, cacheFolder.path, "phonon/maeve", "en"),
+    checkVoiceFiles(bag, cacheFolder.path, null, "phonon/hugh", "en"),
+    checkVoiceFiles(bag, cacheFolder.path, null, "phonon/maeve", "en"),
   ]);
   for (const file of ["model.q8.gguf", "tokenizer.json", "config.json"]) {
     expect(fetched(urls, file)).toBe(1);

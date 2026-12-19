@@ -52,8 +52,8 @@ test("a stem downloads from the host of the stems one time, and then comes from 
   const cache = cacheFolder.path;
   const urls: string[] = [];
   const bag = bagOf(fetcher(BYTES, urls), nodeFs);
-  expect(await hostedBytes(bag, cache, FILE)).toEqual({ _tag: "Right", right: BYTES });
-  expect(await hostedBytes(bag, cache, FILE)).toEqual({ _tag: "Right", right: BYTES });
+  expect(await hostedBytes(bag, cache, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
+  expect(await hostedBytes(bag, cache, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
   expect(urls).toEqual([`https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`]);
   expect(await fs.readFile(kept(cache))).toEqual(Buffer.from(BYTES));
 });
@@ -69,7 +69,7 @@ test("a stem with the wrong SHA-256 is an error, and is not kept", async () => {
   const cache = cacheFolder.path;
   const wrong = new TextEncoder().encode("other bytes of a stem");
   const bag = bagOf(fetcher(wrong, []), nodeFs);
-  expect(await hostedBytes(bag, cache, FILE)).toEqual({
+  expect(await hostedBytes(bag, cache, null, FILE)).toEqual({
     _tag: "Left",
     left: expect.stringContaining("has the wrong SHA-256"),
   });
@@ -85,7 +85,7 @@ test("a compressed download is checked by its SHA-256, not by its Content-Length
   const fetch = (): Promise<Response> =>
     Promise.resolve(new Response(BYTES, { headers: { "Content-Encoding": "gzip", "Content-Length": "7" } }));
   const bag = bagOf(fetch, nodeFs);
-  expect(await hostedBytes(bag, cache, FILE)).toEqual({ _tag: "Right", right: BYTES });
+  expect(await hostedBytes(bag, cache, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
 });
 
 test("a stem that cannot be moved in place is an error, and leaves no temporary folder", async () => {
@@ -100,6 +100,6 @@ test("a stem that cannot be moved in place is an error, and leaves no temporary 
     readFileSync,
     rename: () => Promise.reject(new Error("the disk is full")),
   });
-  await expect(hostedBytes(failing, cache, FILE)).rejects.toThrow("the disk is full");
+  await expect(hostedBytes(failing, cache, null, FILE)).rejects.toThrow("the disk is full");
   expect(await fs.readdir(path.dirname(kept(cache)))).toEqual([]);
 });

@@ -92,6 +92,7 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
             },
           },
           cache,
+          null,
           voice,
           language,
         ),

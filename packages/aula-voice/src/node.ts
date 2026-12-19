@@ -2,7 +2,8 @@
 // - The asset cache: the first use downloads each pinned file from its host into the cache
 //   (`<cache>/<sha256>/<file>`, the layout of the hosts) and checks its SHA-256. A file gets its
 //   place only after that check, so a file at its place is not hashed again. `hostedBytes` is the
-//   `assets.hosted` of each Node entry.
+//   `assets.hosted` of each Node entry. With `cloud` (the `cloud` field of the root's aula.json),
+//   each file comes from that aula-cloud install, at the same path.
 // - The token path of `aula tokens` (`tokenBatches` of the engine).
 // - `requirePhonon`: the `phonon` of each Node entry, the one-thread build of the Phonon runtime.
 // - The checks of the files of a voice (`checkVoiceFiles`): `aula` reports a file that cannot be had
@@ -210,24 +211,27 @@ export async function hostedFiles(
   return bytes;
 }
 
-/** Each of the pinned files `files` at its place on its host (`hostedFiles` of the engine's
- * `site`). */
+/** Each of the pinned files `files` at its place on its host, or on the aula-cloud install
+ * `cloud` (`hostedFiles` of the engine's `site`). */
 export async function placed(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   files: readonly PinnedFile[],
+  cloud: string | null | undefined,
 ): Promise<HostedFile[]> {
-  return (await getEngineMemoized(capabilities)).site.hostedFiles([...files]);
+  return (await getEngineMemoized(capabilities)).site.hostedFiles([...files], cloud);
 }
 
 /** The bytes of the pinned file `file` in the asset cache `cache`: a missing file is downloaded
- * from its host and checked by its SHA-256. A file that cannot be had is a Left that names the
- * URL and the reason. Each Node entry gives it as `assets.hosted`. */
+ * from its host (or from the aula-cloud install `cloud`) and checked by its SHA-256. A file that
+ * cannot be had is a Left that names the URL and the reason. Each Node entry gives it as
+ * `assets.hosted`. */
 export async function hostedBytes(
   capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
   cache: string,
+  cloud: string | null | undefined,
   file: PinnedFile,
 ): Promise<Either<string, Uint8Array>> {
-  const [hosted] = await placed(capabilities, [file]);
+  const [hosted] = await placed(capabilities, [file], cloud);
   const got = await hostedFile(capabilities, cache, hosted ?? fault(`no place of ${file.name}`));
   if (got._tag === "Right") return got;
   const { site } = await getEngineMemoized(capabilities);
@@ -266,10 +270,11 @@ export async function requirePhonon(): Promise<PhononRuntime> {
 function getVoiceFileMemoized(
   capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
   cache: string,
+  cloud: string | null | undefined,
   pinned: PinnedFile,
 ): Promise<Either<VoiceDownload, void>> {
   return once(capabilities, `voiceFile:${pinned.sha256}`, async (): Promise<Either<VoiceDownload, void>> => {
-    const [file] = await placed(capabilities, [pinned]);
+    const [file] = await placed(capabilities, [pinned], cloud);
     const hosted = file ?? fault(`no place of ${pinned.name}`);
     if (capabilities.fs.existsSync(cachedAsset(cache, hosted))) return { _tag: "Right", right: undefined };
     const got = await hostedFile(capabilities, cache, hosted);
@@ -278,18 +283,20 @@ function getVoiceFileMemoized(
 }
 
 /** The check of the files of `voice` speaking `language` and of aula-voice in the asset cache
- * `cache` (`Narrators.files`): each file one time in the run (`getVoiceFileMemoized`), so
+ * `cache`, downloaded from their hosts or from the aula-cloud install `cloud`
+ * (`Narrators.files`): each file one time in the run (`getVoiceFileMemoized`), so
  * aula-voice's weight file and the files that voices share are checked and downloaded once. A call
  * starts every check of its voice, and gives the first `Left` in file order. */
 export async function checkVoiceFiles(
   capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
   cache: string,
+  cloud: string | null | undefined,
   voice: string,
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, void>> {
   const { site } = await getEngineMemoized(capabilities);
   const files = site.voiceFiles(voice, language).files;
-  for (const got of await Promise.all(files.map((file) => getVoiceFileMemoized(capabilities, cache, file)))) {
+  for (const got of await Promise.all(files.map((file) => getVoiceFileMemoized(capabilities, cache, cloud, file)))) {
     if (got._tag === "Left") return got;
   }
   return { _tag: "Right", right: undefined };

@@ -99,7 +99,7 @@ function copyOf(file: PinnedFile): string {
 }
 
 /** `file` on its host (`hosted-files` of the engine). */
-const placeOf = (file: PinnedFile) => getEngine(tested).site.hostedFiles([file])[0];
+const placeOf = (file: PinnedFile) => getEngine(tested).site.hostedFiles([file], undefined)[0];
 
 /** The site list name in the data of a page: `site-<id>.json`. */
 const LIST = expect.stringMatching(/^site-[0-9a-f]+\.json$/);

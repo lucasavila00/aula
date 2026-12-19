@@ -48,9 +48,11 @@ if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 
 /** The `workerData` that `nodePool` starts this worker with, written by the main thread of
  * this process in the same run: read as its type, with no check. Its `engine` is the
- * compiled core modules of the main thread (`getEngineModulesMemoized`), by the `href` of each file. */
+ * compiled core modules of the main thread (`getEngineModulesMemoized`), by the `href` of each file,
+ * and its `cloud` the aula-cloud install that the hosted files come from (null: aula's host). */
 interface PoolWorkerData {
   readonly engine: EngineModules;
+  readonly cloud: string | null | undefined;
 }
 const data: PoolWorkerData = workerData;
 
@@ -98,7 +100,7 @@ const capabilities: Capabilities<WorkerCapability> = Capabilities.create<WorkerC
   fs: nodeFs,
   assets: {
     packaged: (url) => nodeFs.readFile(new URL(url.href)),
-    hosted: (file) => hostedBytes(capabilities, cache, file),
+    hosted: (file) => hostedBytes(capabilities, cache, data.cloud, file),
     // The core modules that the main thread compiled.
     wasm: async (url) =>
       data.engine[url.href] ?? fault(`the main thread shares no compiled module ${url.href}`, "report it"),
@@ -119,7 +121,7 @@ const capabilities: Capabilities<WorkerCapability> = Capabilities.create<WorkerC
   // The narrator of each voice in this worker, loaded on its first cue.
   narrator: {
     of: (voice, language) => voiceNarrator(capabilities, voice, language),
-    files: (voice, language) => checkVoiceFiles(capabilities, cache, voice, language),
+    files: (voice, language) => checkVoiceFiles(capabilities, cache, data.cloud, voice, language),
   },
 });
 

@@ -30,6 +30,7 @@ import {
 } from "aula-project";
 
 import type { EnvCapability, TaskCapabilities, ThreadCapability } from "./capabilities.ts";
+import { getCloud } from "./cloud.ts";
 
 /** The worker entry (source in a checkout, compiled file in the npm package). */
 const POOL_WORKER = new URL(import.meta.url.endsWith(".ts") ? "pool-worker.ts" : "pool-worker.js", import.meta.url);
@@ -99,8 +100,10 @@ async function startThread(
     listener.end({ type: "spawn-error", message: error.message });
     return null;
   }
+  // The worker downloads the hosted files from the aula-cloud install of the run.
+  const cloud = await getCloud(capabilities);
   const options: WorkerOptions = {
-    workerData: { [POOL_WORKER_MARK]: true, engine },
+    workerData: { [POOL_WORKER_MARK]: true, engine, cloud },
     stdout: true,
     stderr: true,
   };

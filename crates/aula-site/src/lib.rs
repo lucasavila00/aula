@@ -73,11 +73,16 @@ pub struct HostedFile {
     pub sha256: String,
 }
 
-/// `file` at its place on its host: `<host><sha256>/<name>`.
-pub fn hosted_file(file: &PinnedFile) -> HostedFile {
+/// `file` at its place on its host: `<host><sha256>/<name>`, or `<cloud>/<sha256>/<name>` on the
+/// aula-cloud install `cloud` (the `cloud` field of `aula.json`), which serves the hosted files at
+/// the same paths.
+pub fn hosted_file(file: &PinnedFile, cloud: Option<&str>) -> HostedFile {
     let path = format!("{}/{}", file.sha256, file.name);
     HostedFile {
-        url: format!("{}{path}", file.host),
+        url: match cloud {
+            Some(cloud) => format!("{cloud}/{path}"),
+            None => format!("{}{path}", file.host),
+        },
         path,
         bytes: file.bytes,
         sha256: file.sha256.clone(),
@@ -179,6 +184,9 @@ pub struct SiteOptions {
     pub hosted: Vec<PinnedFile>,
     /// True when the page loads the hosted files from the site (`SITE_ASSETS`).
     pub local_assets: bool,
+    /// The aula-cloud install that the page loads the hosted files from when they are not in the
+    /// site (the `cloud` field of `aula.json`); none: their hosts.
+    pub cloud: Option<String>,
 }
 
 /// A file of a site: its URL from the site root (`href`, the ids percent-encoded), its path in
@@ -282,7 +290,14 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
                 bundle: format!("{}/", encode_component(&video.id)),
             })
             .collect(),
-        hosted: options.hosted.iter().map(|file| hosted_file(&host(file))).collect(),
+        hosted: options
+            .hosted
+            .iter()
+            .map(|file| {
+                let cloud = if options.local_assets { None } else { options.cloud.as_deref() };
+                hosted_file(&host(file), cloud)
+            })
+            .collect(),
     }
 }
 
@@ -320,6 +335,7 @@ mod tests {
             series: vec!["a b#c".into()],
             hosted: vec![],
             local_assets: false,
+            cloud: None,
         };
         let paths = site_paths(&[video("next steps#2")], &options);
         let views = &paths.videos[0].views;
@@ -347,6 +363,7 @@ mod tests {
             series: vec![],
             hosted: hosted.clone(),
             local_assets: false,
+            cloud: None,
         };
         let urls: Vec<String> =
             site_paths(&[], &public).hosted.into_iter().map(|file| file.url).collect();
@@ -358,7 +375,11 @@ mod tests {
                 "https://models.example/spacy/ab12/tagger_pt.bin",
             ]
         );
-        let local = SiteOptions { local_assets: true, ..public };
+        let cloud = SiteOptions { cloud: Some("https://videos.example".into()), ..public.clone() };
+        let files = site_paths(&[], &cloud).hosted;
+        assert_eq!(files[0].url, "https://videos.example/ab12/aula-voice.avw");
+        assert_eq!(files[1].url, "https://videos.example/ab12/major-125/a/bass.wav");
+        let local = SiteOptions { local_assets: true, ..cloud };
         let files = site_paths(&[], &local).hosted;
         assert_eq!(files[0].url, "aula-assets/ab12/aula-voice.avw");
         assert_eq!(files[0].path, "ab12/aula-voice.avw");

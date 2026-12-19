@@ -46,7 +46,7 @@ export function voiceBag(runStorage: RunStorage): VoiceBag {
     runStorage,
     assets: {
       ...packagedFiles((url) => fs.readFile(url)),
-      hosted: (file) => hostedBytes(bag, ASSETS, file),
+      hosted: (file) => hostedBytes(bag, ASSETS, null, file),
     },
     tex: { sync: requireTex },
     fs: { ...fs, existsSync, statSync, readFileSync },

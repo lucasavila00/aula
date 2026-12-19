@@ -40,7 +40,7 @@ function stemOfRun(): { stem: StemFile; url: string } {
 test("an HTTP 404 logs the start line, asks once, and fails with the file and its URL", async () => {
   await using run = await videoRun(await nodeEngine());
   const { stem, url } = stemOfRun();
-  const [file] = getEngine(tested).site.hostedFiles([stem]);
+  const [file] = getEngine(tested).site.hostedFiles([stem], undefined);
   if (file == null) throw new Error("no hosted file");
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];
@@ -66,7 +66,7 @@ test("an HTTP 404 logs the start line, asks once, and fails with the file and it
 test("a download that succeeds logs only the start line", async () => {
   await using run = await videoRun(await nodeEngine());
   const { stem } = stemOfRun();
-  const [file] = getEngine(tested).site.hostedFiles([stem]);
+  const [file] = getEngine(tested).site.hostedFiles([stem], undefined);
   if (file == null) throw new Error("no hosted file");
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];
