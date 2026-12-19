@@ -1,6 +1,7 @@
-// The records of the builds and of the publishes in D1 (migrations/0001_schema.sql of
-// @beff/aula-cloud): the lists of the web app and the top bar of a video page read them. The
-// videos and the errors of a build stay in R2 (`readBuild` of build.ts).
+// The records of the builds and of the publishes in D1: the lists of the web app and the top bar
+// of a video page read them. The videos and the errors of a build stay in R2 (`readBuild` of
+// build.ts). The Worker makes the tables on first use (`tables`): an install has no schema step.
+// Until aula v1 an install is disposable (ADR 27): a release changes the tables in place.
 //
 // A build row has the id `<repository>@<commit>`. It is written before the Container starts and
 // updated after the build JSON goes to R2. A deployment row is written after main moves.
@@ -44,12 +45,56 @@ const PAGE = 50;
 
 const now = (): string => new Date().toISOString();
 
+/** The tables and their indexes. */
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS builds (
+    id TEXT PRIMARY KEY,
+    repository TEXT NOT NULL,
+    branch TEXT NOT NULL,
+    "commit" TEXT NOT NULL,
+    site TEXT,
+    state TEXT NOT NULL,
+    step TEXT,
+    started_at TEXT NOT NULL,
+    ended_at TEXT
+  )`,
+  "CREATE INDEX IF NOT EXISTS builds_repository_started_at ON builds (repository, started_at)",
+  "CREATE INDEX IF NOT EXISTS builds_started_at ON builds (started_at)",
+  "CREATE INDEX IF NOT EXISTS builds_site ON builds (site)",
+  `CREATE TABLE IF NOT EXISTS deployments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repository TEXT NOT NULL,
+    "commit" TEXT NOT NULL,
+    build TEXT NOT NULL,
+    "user" TEXT NOT NULL,
+    via TEXT NOT NULL,
+    at TEXT NOT NULL
+  )`,
+  "CREATE INDEX IF NOT EXISTS deployments_repository_at ON deployments (repository, at)",
+  "CREATE INDEX IF NOT EXISTS deployments_at ON deployments (at)",
+  "CREATE INDEX IF NOT EXISTS deployments_build ON deployments (build)",
+];
+
+/** The databases of this isolate that have the tables. */
+const made = new WeakSet<D1Database>();
+
+/** `db`, after it has the tables: the first call of an isolate makes them if they are absent. */
+async function tables(db: D1Database): Promise<D1Database> {
+  if (!made.has(db)) {
+    await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+    made.add(db);
+  }
+  return db;
+}
+
 /** The build of `commit` on `branch` of `repository` started: its row is `building`. */
 export async function buildStarted(
   db: D1Database,
   build: { readonly repository: string; readonly branch: string; readonly commit: string },
 ): Promise<void> {
-  await db
+  await (
+    await tables(db)
+  )
     .prepare(
       `INSERT INTO builds (id, repository, branch, "commit", site, state, step, started_at, ended_at)
        VALUES (?, ?, ?, ?, NULL, 'building', NULL, ?, NULL)
@@ -78,7 +123,9 @@ export async function buildEnded(
   const state: BuildState = "errors" in built ? "failed" : "passed";
   const site = "errors" in built ? null : built.site;
   const failedAt = step == null ? null : step;
-  await db
+  await (
+    await tables(db)
+  )
     .prepare("UPDATE builds SET state = ?, step = ?, site = ?, ended_at = ? WHERE id = ?")
     .bind(state, failedAt, site, now(), buildId(repository, commit))
     .run();
@@ -95,7 +142,9 @@ export async function deployed(
     readonly via: PublishVia;
   },
 ): Promise<void> {
-  await db
+  await (
+    await tables(db)
+  )
     .prepare('INSERT INTO deployments (repository, "commit", build, "user", via, at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(deployment.repository, deployment.commit, deployment.build, deployment.user, deployment.via, now())
     .run();
@@ -118,7 +167,9 @@ export async function builds(
     values.push(options.before);
   }
   const clause = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
-  const result = await db
+  const result = await (
+    await tables(db)
+  )
     .prepare(
       `SELECT id, repository, branch, "commit", site, state, step, started_at, ended_at FROM builds${clause} ORDER BY started_at DESC, id DESC LIMIT ${String(PAGE)}`,
     )
@@ -144,7 +195,9 @@ export async function deployments(
     values.push(options.before);
   }
   const clause = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
-  const result = await db
+  const result = await (
+    await tables(db)
+  )
     .prepare(
       `SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments${clause} ORDER BY at DESC, id DESC LIMIT ${String(PAGE)}`,
     )
@@ -155,7 +208,9 @@ export async function deployments(
 
 /** The build with the id `id`, or null. */
 export async function buildOf(db: D1Database, id: string): Promise<BuildRecord | null | undefined> {
-  const row = await db
+  const row = await (
+    await tables(db)
+  )
     .prepare(
       'SELECT id, repository, branch, "commit", site, state, step, started_at, ended_at FROM builds WHERE id = ?',
     )
@@ -166,7 +221,9 @@ export async function buildOf(db: D1Database, id: string): Promise<BuildRecord |
 
 /** The build of the site `site`, or null. */
 export async function buildOfSite(db: D1Database, site: string): Promise<BuildRecord | null | undefined> {
-  const row = await db
+  const row = await (
+    await tables(db)
+  )
     .prepare(
       'SELECT id, repository, branch, "commit", site, state, step, started_at, ended_at FROM builds WHERE site = ? ORDER BY started_at DESC LIMIT 1',
     )
@@ -177,7 +234,9 @@ export async function buildOfSite(db: D1Database, site: string): Promise<BuildRe
 
 /** The deployment with the id `id`, or null. */
 export async function deploymentOf(db: D1Database, id: number): Promise<DeploymentRecord | null | undefined> {
-  const row = await db
+  const row = await (
+    await tables(db)
+  )
     .prepare('SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments WHERE id = ?')
     .bind(id)
     .first<DeploymentRecord>();
@@ -186,7 +245,9 @@ export async function deploymentOf(db: D1Database, id: number): Promise<Deployme
 
 /** The deployment of the build `build`, or null. */
 export async function deploymentOfBuild(db: D1Database, build: string): Promise<DeploymentRecord | null | undefined> {
-  const row = await db
+  const row = await (
+    await tables(db)
+  )
     .prepare(
       'SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments WHERE build = ? ORDER BY id DESC LIMIT 1',
     )
