@@ -1,5 +1,6 @@
-// The Branch page of the aula-cloud web app: the new video beside the published video, the
-// code diff of the branch against main, failed and building checks, with a signed-in user.
+// The page of a draft in the aula-cloud web app: its state, Publish and Close, what it changes
+// (each case of the changes section), the new video beside the published video, the code diff
+// against main, failed and building checks, with a signed-in user.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
@@ -10,12 +11,12 @@ import {
   branchEmptyWriter,
   branchFailedBuild,
   branchLongNames,
-  branchApproved,
-  branchChangesAsked,
-  branchNewerVersion,
-  branchNewerVersionDeveloperMode,
+  branchChanges,
+  branchChangesDeveloperMode,
+  branchChangesWholeAndRemoved,
+  branchNoChange,
+  branchPublished,
   branchOlderAula,
-  branchPublishNeedsApproval,
   branchPublishRefused,
   branchTypicalWriter,
   branchDeveloperModeOff,
@@ -41,9 +42,9 @@ export const FailedBuild: Story = { args: branchFailedBuild };
 export const Building: Story = { args: branchBuilding };
 export const PublishRefused: Story = { args: branchPublishRefused };
 export const DeveloperModeOff: Story = { args: branchDeveloperModeOff };
-export const Approved: Story = { args: branchApproved };
-export const ChangesAsked: Story = { args: branchChangesAsked };
-export const NewerVersion: Story = { args: branchNewerVersion };
-export const NewerVersionDeveloperMode: Story = { args: branchNewerVersionDeveloperMode };
-export const PublishNeedsApproval: Story = { args: branchPublishNeedsApproval };
+export const Changes: Story = { args: branchChanges };
+export const ChangesDeveloperMode: Story = { args: branchChangesDeveloperMode };
+export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
+export const NoChange: Story = { args: branchNoChange };
+export const Published: Story = { args: branchPublished };
 export const OlderAula: Story = { args: branchOlderAula };

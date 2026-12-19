@@ -1,15 +1,22 @@
 // The guard of /git/<repository>.git: git's smart HTTP to the git repository of an aula repository
 // in Artifacts, with the token of the user. A push starts with its reference update requests, one
-// pkt-line for each branch that it changes ("<old> <new> refs/heads/<branch>"). The guard reads
-// only these lines, and refuses the whole push when one names main. Else it streams the push to
-// Artifacts as it is.
+// pkt-line for each ref that it changes ("<old> <new> <ref>"), then the pack. The git of a project
+// only grows (ADR 31): the guard refuses the whole push when it names main or a ref that is not a
+// draft (refs/heads/), deletes a draft, or moves a draft to a commit that does not have its head
+// in its history (a force push, or a new draft on a name that is taken). To see the history of an
+// update, it reads the commits of the pack (pack.ts), and the repository only for a commit that
+// the pack does not have. Else it sends the push to Artifacts as it is.
 
 import { type Env, text } from "./env.ts";
 import { archivedRepository } from "./records.ts";
-import { MAIN, repository as openRepository, validRepository } from "./repos.ts";
+import { packCommits } from "./pack.ts";
+import { descends, MAIN, password, repository as openRepository, validRepository } from "./repos.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
-const PROTECTED = "main is protected: push a branch, then publish";
+const PROTECTED = "main is protected: push a draft, then publish";
+/** The id of no commit: the old side of a new ref, the new side of a deletion. */
+const ZERO = "0".repeat(40);
+const BRANCH = "refs/heads/";
 /** The headers that go to Artifacts. */
 const FORWARD = [
   "authorization",
@@ -24,6 +31,8 @@ const SERVICES = new Set(["/info/refs", "/git-upload-pack", "/git-receive-pack"]
 const decoder = new TextDecoder();
 
 interface Command {
+  readonly old: string;
+  readonly next: string;
   readonly ref: string;
 }
 
@@ -75,11 +84,73 @@ export async function gitResponse(
   return gitError(request, path, expiredMessage(repository, new URL(request.url)));
 }
 
-/** The start of a push: its commands, the features (capabilities) of the client, and the bytes read. */
+/** The start of a push: its commands, the features (capabilities) of the client, the bytes read,
+ * and the offset after the flush of the commands. */
 interface PushStart {
   readonly commands: readonly Command[];
   readonly features: readonly string[];
   readonly read: Uint8Array;
+  readonly end: number;
+}
+
+/** Why the guard refuses a command before it reads the pack, or null. */
+function refusedRef({ ref, next }: Command): string | null | undefined {
+  if (ref === MAIN) return PROTECTED;
+  if (!ref.startsWith(BRANCH)) return "push a draft: a ref of refs/heads/";
+  if (next === ZERO) return "a draft is never deleted: close it in the app";
+  return null;
+}
+
+/** Why the guard refuses a move of a draft that does not keep its head. */
+const notAppend = (ref: string): string => {
+  const draft = ref.slice(BRANCH.length);
+  return `the draft ${draft} has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example ${draft}-2`;
+};
+
+/** The rest of a body after the bytes read. */
+async function rest(read: Uint8Array, reader: ReadableStreamDefaultReader<Uint8Array>): Promise<Uint8Array> {
+  const parts = [read];
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return concat(parts);
+    parts.push(value);
+  }
+}
+
+/** The offset of the pack in a push: after the flush of the commands, and after the push options
+ * when the client sends them. */
+function packOffset(body: Uint8Array, { end, features }: PushStart): number {
+  if (!features.includes("push-options")) return end;
+  let at = end;
+  while (at + 4 <= body.length) {
+    const length = parseInt(decoder.decode(body.subarray(at, at + 4)), 16);
+    at += length === 0 ? 4 : length;
+    if (length === 0) return at;
+  }
+  return at;
+}
+
+/** The commits that keep `old` in the history of `next`, from the commits of the pack and, for a
+ * commit that the pack does not have, from the repository. */
+async function keepsHead(
+  { old, next }: Command,
+  commits: ReadonlyMap<string, readonly string[]>,
+  inRepository: (commit: string) => Promise<boolean>,
+): Promise<boolean> {
+  const outside = new Set<string>();
+  const seen = new Set<string>();
+  const stack = [next];
+  while (stack.length > 0) {
+    const commit = stack.pop() ?? "";
+    if (seen.has(commit)) continue;
+    seen.add(commit);
+    const parents = commits.get(commit);
+    if (parents == null) outside.add(commit);
+    else stack.push(...parents);
+  }
+  if (outside.has(old)) return true;
+  for (const commit of outside) if (await inRepository(commit)) return true;
+  return false;
 }
 
 export async function guard(request: Request, env: Env, repository: string, path: string): Promise<Response> {
@@ -87,14 +158,11 @@ export async function guard(request: Request, env: Env, repository: string, path
   if ((await archivedRepository(env.DB, repository)) != null) {
     return gitError(request, path, `the repository ${repository} is archived`);
   }
-  let upstream: string;
-  {
-    using repo = await openRepository(env.ARTIFACTS, repository);
-    if (repo == null) return text(404, `there is no repository ${repository}: call the tool remote`);
-    upstream = (await repo.info()).remote;
-  }
+  using repo = await openRepository(env.ARTIFACTS, repository);
+  if (repo == null) return text(404, `there is no repository ${repository}: call the tool remote`);
+  const upstream = (await repo.info()).remote;
   const headers = artifactHeaders(request);
-  let body = request.body;
+  let body: ReadableStream<Uint8Array> | Uint8Array | null | undefined = request.body;
   if (request.method === "POST" && path === "/git-receive-pack" && body != null) {
     if (headers.get("content-encoding") === "gzip") {
       body = body.pipeThrough(new DecompressionStream("gzip"));
@@ -107,13 +175,34 @@ export async function guard(request: Request, env: Env, repository: string, path
       await reader.cancel();
       return text(400, "this is not a git push");
     }
-    if (start.commands.some((command) => command.ref === MAIN)) {
-      await reader.cancel();
-      return refuse(start);
+    const refused = new Map<string, string>();
+    for (const command of start.commands) {
+      const reason = refusedRef(command);
+      if (reason != null) refused.set(command.ref, reason);
     }
-    // The body goes on in chunks, as git sends a large push.
+    if (refused.size > 0) {
+      await reader.cancel();
+      return refuse(start, refused);
+    }
+    const moves = start.commands.filter(({ old, next }) => old !== ZERO && old !== next);
     headers.delete("content-length");
-    body = replay(start.read, reader);
+    if (moves.length === 0) {
+      // The body goes on in chunks, as git sends a large push.
+      body = replay(start.read, reader);
+    } else {
+      const whole = await rest(start.read, reader);
+      const commits = await packCommits(whole.subarray(packOffset(whole, start)));
+      const token = await repo.createToken("read", 60);
+      const auth = { username: "x", password: password(token) };
+      for (const move of moves) {
+        if (!(await keepsHead(move, commits, (commit) => descends(upstream, auth, move.old, commit)))) {
+          refused.set(move.ref, notAppend(move.ref));
+        }
+      }
+      await repo.revokeToken(token.id);
+      if (refused.size > 0) return refuse(start, refused);
+      body = whole;
+    }
   }
   const url = new URL(request.url);
   const answer = await fetch(upstream + path + url.search, {
@@ -162,7 +251,7 @@ async function pushStart(reader: ReadableStreamDefaultReader<Uint8Array>): Promi
     const hex = decoder.decode(read.subarray(at, at + 4));
     if (!/^[0-9a-f]{4}$/.test(hex)) return null;
     const length = parseInt(hex, 16);
-    if (length === 0) return { commands, features, read };
+    if (length === 0) return { commands, features, read, end: at + 4 };
     if (length < 5 || !(await fill(length))) return null;
     let line = decoder.decode(read.subarray(at + 4, at + length)).replace(/\n$/, "");
     at += length;
@@ -172,20 +261,20 @@ async function pushStart(reader: ReadableStreamDefaultReader<Uint8Array>): Promi
       line = line.slice(0, nul);
     }
     if (line.startsWith("shallow ") || line.startsWith("push-cert")) continue;
-    const ref = line.split(" ")[2];
-    if (ref == null) return null;
-    commands.push({ ref });
+    const [old, next, ref] = line.split(" ");
+    if (old == null || next == null || ref == null) return null;
+    commands.push({ old, next, ref });
   }
 }
 
-/** The answer of receive-pack that refuses each command, so that git shows
- * "! [remote rejected] HEAD -> main (main is protected: push a branch, then publish)". An HTTP
- * error would show only "RPC failed". */
-function refuse({ commands, features }: PushStart): Response {
+/** The answer of receive-pack that refuses each command of a push, with the reason of each
+ * refused ref, so that git shows "! [remote rejected] HEAD -> main (main is protected: push a
+ * draft, then publish)". An HTTP error would show only "RPC failed". */
+function refuse({ commands, features }: PushStart, refused: ReadonlyMap<string, string>): Response {
   const report = concat([
     pkt("unpack ok\n"),
     ...commands.map((command) =>
-      pkt(`ng ${command.ref} ${command.ref === MAIN ? PROTECTED : "the push names main: push this branch alone"}\n`),
+      pkt(`ng ${command.ref} ${refused.get(command.ref) ?? "another ref of this push is refused"}\n`),
     ),
     FLUSH,
   ]);

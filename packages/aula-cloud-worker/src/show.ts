@@ -8,8 +8,9 @@ import type { Card } from "aula-cloud-core";
 import { behindOfBuild } from "./behind.ts";
 import { readBuild } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
-import { archivedRepository, headsOf } from "./records.ts";
-import { mainOf, validRepository } from "./repos.ts";
+import { mainOf, refsOf } from "./cache.ts";
+import { archivedRepository } from "./records.ts";
+import { validRepository } from "./repos.ts";
 import { fileJson, readSite } from "./site.ts";
 import { MANIFEST } from "./upload.ts";
 
@@ -49,7 +50,7 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
   }
   const commit = built?.[2];
   const video = built?.[3] ?? "";
-  const at = commit ?? (await mainOf(env.DB, named));
+  const at = commit ?? (await mainOf(env, named));
   if (at == null) return no(`is no video: ${named} has no published video`);
   const build = await readBuild(env.BUNDLES, named, at);
   if (build == null) return no(`is no video yet: the build of ${at} has not ended`);
@@ -58,9 +59,9 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
   const name = video || named;
   const title = await titleOf(env, build.site, video, name);
   if (commit == null) return { kind: "main", link, title, repository: named };
-  const heads = (await headsOf(env.DB, named))
-    .filter(({ commit: oid, branch }) => oid === commit && branch !== "main")
-    .map(({ branch }) => branch);
+  const heads = ((await refsOf(env, named))?.heads ?? [])
+    .filter(({ commit: oid, name: branch }) => oid === commit && branch !== "main")
+    .map(({ name: branch }) => branch);
   return {
     kind: "commit",
     link,

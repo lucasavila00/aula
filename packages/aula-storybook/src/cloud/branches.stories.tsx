@@ -1,14 +1,16 @@
-// The Drafts page of the aula-cloud web app: the drafts of a project, their check
-// results, with a signed-in user.
+// The Drafts tab of the aula-cloud web app: the drafts of a project by state (Open, Published,
+// Closed, All), their check results, with a signed-in user.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Branches } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
+  branchesAll,
   branchesBuilding,
   branchesEmptyWriter,
   branchesFailedBuild,
   branchesLongNames,
+  branchesPublished,
   branchesTypicalWriter,
 } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
@@ -30,3 +32,5 @@ export const Writer: Story = { args: branchesTypicalWriter };
 export const LongNames: Story = { args: branchesLongNames };
 export const FailedBuild: Story = { args: branchesFailedBuild };
 export const Building: Story = { args: branchesBuilding };
+export const All: Story = { args: branchesAll };
+export const Published: Story = { args: branchesPublished };

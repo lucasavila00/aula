@@ -47,13 +47,15 @@ import { rpc, showInHost } from "../mcp-host.ts";
 // header and not in the URL. Each push is built in a Container: the test plays a preview link
 // of `list`, sees the errors of a broken commit and of a repository of another language, the
 // requests that code in the Container can make, the card of `show` in a host of MCP Apps
-// (../mcp-host.ts: Open plays the commit, Publish makes the first main), and `publish` (a
-// fast-forward, a merge and a conflict). A second repository of one video, "onboarding", is
+// (../mcp-host.ts: Open plays the commit, Publish makes the first version), and `publish`: each
+// publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
+// merged into main when main moved, or a conflict. Git only grows: the guard refuses a force push,
+// a deletion and a push to a taken draft name. A second repository of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a repository, lists the
 // published videos of each repository and plays one, plays a video of main in a frame, shows a
-// branch (its history with its builds, a commit's diff and videos, its check, its code diff, its
-// video beside the video of main), publishes it (the home page shows its new title), deletes a
-// branch and archives a repository. Only in Chromium: the other browsers play the same player in
+// draft (its commits with their builds, a commit's diff and videos, its check, its code diff, its
+// video beside the video of main), publishes it (the History tab lists the version), closes a
+// draft and archives a repository. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
 
 /** The CLI of this checkout. */
@@ -82,23 +84,6 @@ const actionAs = (session: string | null | undefined, path: string, method: stri
     },
     ...(body == null ? {} : { body: JSON.stringify(body) }),
   });
-
-/** A verdict of the signed-in writer `session` on the head commit of a branch, as the branch page
- * sends it. */
-async function verdictAs(
-  session: string,
-  repository: string,
-  branch: string,
-  commit: string,
-  verdict: "approved" | "changes",
-): Promise<void> {
-  const answer = await actionAs(session, `/projects/${repository}/verdict`, "POST", {
-    branch,
-    commit,
-    verdict,
-  });
-  expect(answer.status).toBe(303);
-}
 
 /** Runs SQL on the local D1 database of `app` and gives its rows. `wrangler d1 execute` does not
  * read the redirected config of `.wrangler/deploy/config.json`, unlike `wrangler dev`, so name
@@ -404,6 +389,21 @@ function gitShellOk(cwd: string, script: string): string {
   return output.trim();
 }
 
+/** The ref `ref` of the repository in `cwd`, as git lists it ("" when there is none). */
+const refOf = (cwd: string, ref: string) => git(cwd, "ls-remote", "origin", ref).output.split("\t")[0] ?? "";
+/** The commit of main of the repository in `cwd`, fetched: its parents and its message. */
+const mainVersion = (cwd: string) => {
+  gitOk(cwd, "fetch", "origin", "main");
+  const [commit = "", ...parents] = gitOk(cwd, "rev-list", "--parents", "-n", "1", "FETCH_HEAD").split(" ");
+  return { commit, parents, message: gitOk(cwd, "log", "-1", "--format=%B", "FETCH_HEAD") };
+};
+/** The tree of a commit of the repository in `cwd`. */
+const tree = (cwd: string, commit: string) => gitOk(cwd, "rev-parse", `${commit}^{tree}`);
+
+/** Why the guard refuses a push that does not keep the head of `draft`. */
+const taken = (draft: string) =>
+  `(the draft ${draft} has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example ${draft}-2)`;
+
 /** A string for the shell, in single quotes. */
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
@@ -472,7 +472,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const calls: [string, object][] = [
       ["list", {}],
       ["remote", { repository: "finance" }],
-      ["publish", { repository: "finance", commit: "0".repeat(40) }],
+      ["publish", { repository: "finance", draft: "maria/two-columns", commit: "0".repeat(40) }],
     ];
     for (const [name, args] of calls) {
       expect((await mcp(null, "tools/call", { name, arguments: args })).status, name).toBe(401);
@@ -545,10 +545,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "git push origin",
       "Call list again until",
       "Call show",
-      "call publish",
+      "call publish with the draft and its commit",
       "update @beff/aula-cli to the version of the app",
-      "approve the latest version on the branch page",
-      "agent cannot approve",
+      "lucas-video-01-edit-1219",
+      "A draft name stays taken forever",
+      "Never rebase or force push",
       // What a repository must have.
       "aula.json at the top",
       "package.json and package-lock.json",
@@ -586,24 +587,30 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         : null;
       return String(Reflect.get(Object(found), "description"));
     };
-    for (const phrase of ["git config", "refused as a whole", "Authorization header", "not in the URL"]) {
+    for (const phrase of [
+      "git config",
+      "refused as a whole",
+      "Authorization header",
+      "not in the URL",
+      "a force push",
+    ]) {
       expect(description("remote")).toContain(phrase);
     }
     for (const phrase of [
       "the step that failed",
       "the last 20,000 characters",
       "building: <step>",
-      "no review yet",
-      "approved",
-      "changes asked",
+      "the latest version of each",
+      "A published or closed draft is not listed",
       "older aula than this app",
     ]) {
       expect(description("list")).toContain(phrase);
     }
     expect(description("list")).not.toContain("<video> part");
-    for (const phrase of ["approve", "cannot approve", "verdict"]) {
+    for (const phrase of ["one new commit, a new version", "merges the draft into main", "squashed"]) {
       expect(description("publish")).toContain(phrase);
     }
+    expect(description("publish")).not.toMatch(/approv|verdict/i);
   });
 
   // The source in git: the repository "finance", cloned and pushed with real git through the Worker.
@@ -631,7 +638,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   const listed = async (repository: string, name: string): Promise<string> => {
     const { text } = await tool(bearer, "list", {});
     const all = text.split("\n");
-    const start = all.indexOf(repository);
+    const start = all.findIndex((line) => line.startsWith(`${repository}: `));
     if (start === -1) return "";
     // The lines of the repository: up to the next line that is not indented (the next repository).
     const next = all.slice(start + 1).findIndex((line) => !line.startsWith(" "));
@@ -662,9 +669,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(work, "commit", "-m", "two columns");
     gitOk(work, "push", "origin", "maria/two-columns");
     commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
-    await expect
-      .poll(() => listed("finance", "maria/two-columns"))
-      .toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40} \(no review yet\): /);
+    await expect.poll(() => listed("finance", "maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
   });
 
   await test.step("an expired or wrong token says how to refresh it, and a push and fetch after the refresh work", async () => {
@@ -781,15 +786,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns", "alice/short"]) {
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
       expect(line).toBe(
-        `  ${name} @${commits[name] ?? ""} (no review yet): ${preview(name, "two-columns")} ${preview(name, "two-columns-short")}`,
+        `  ${name} @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")}`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
-    expect(firstWeekLine).toBe(
-      `  first-week @${firstWeek} (no review yet): ${APP}/r/onboarding/@${firstWeek}/two-columns-short/`,
-    );
+    expect(firstWeekLine).toBe(`  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/`);
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
     const broken = await listed("finance", "broken");
@@ -909,14 +912,18 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
   });
 
-  await test.step("publish needs a person's approval, refuses a failed build, and publishes onboarding", async () => {
-    expect((await tool(bearer, "publish", { repository: "finance", commit: "c3d4" })).refused).toBe(true);
-    expect((await tool(bearer, "publish", { repository: "nosuchrepository", commit: base })).refused).toBe(true);
-    // No verdict yet: publish via MCP refuses and names the commit.
-    const unapproved = await tool(bearer, "publish", { repository: "finance", commit: base });
-    expect(unapproved.refused).toBe(true);
-    expect(unapproved.text).toContain(base);
-    expect(unapproved.text).toContain("not approved");
+  await test.step("publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
+    const refusedShort = await tool(bearer, "publish", {
+      repository: "finance",
+      draft: "maria/two-columns",
+      commit: "c3d4",
+    });
+    expect(refusedShort.refused).toBe(true);
+    const noRepository = { repository: "nosuchrepository", draft: "maria/two-columns", commit: base };
+    expect((await tool(bearer, "publish", noRepository)).refused).toBe(true);
+    const notHead = await tool(bearer, "publish", { repository: "finance", draft: "bob/columns", commit: base });
+    expect(notHead.refused).toBe(true);
+    expect(notHead.text).toContain(`the draft bob/columns is at ${commits["bob/columns"] ?? ""}, not ${base}`);
     expect(main()).toBe("");
     expect(
       (
@@ -927,24 +934,61 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       ).status,
     ).toBe(404);
 
-    // A person approves a failed build on the branch page; publish still refuses for the build.
-    await verdictAs(session, "finance", "broken", commits["broken"] ?? "", "approved");
-    const broken = await tool(bearer, "publish", { repository: "finance", commit: commits["broken"] ?? "" });
+    const broken = await tool(bearer, "publish", {
+      repository: "finance",
+      draft: "broken",
+      commit: commits["broken"] ?? "",
+    });
     expect(broken.refused).toBe(true);
     expect(broken.text).toContain("failed its build");
 
-    // A person approves onboarding, then the MCP tool publish succeeds.
-    await verdictAs(session, "onboarding", "first-week", firstWeek, "approved");
-    expect(await tool(bearer, "publish", { repository: "onboarding", commit: firstWeek })).toEqual({
-      text: [`main of onboarding is ${firstWeek}`, `${APP}/r/onboarding/two-columns-short/`].join("\n"),
+    // The first version of onboarding: a commit with no parent, the tree of the draft, and a
+    // message of the title and the trailers.
+    const onboardingFirst = await tool(bearer, "publish", {
+      repository: "onboarding",
+      draft: "first-week",
+      commit: firstWeek,
+    });
+    expect(onboardingFirst.refused, onboardingFirst.text).toBe(false);
+    const onboardingMain = mainVersion(onboarding);
+    expect(onboardingFirst.text).toBe(
+      [
+        `version 1 of onboarding: "your first week", main is ${onboardingMain.commit} (the squash of 1 commit of first-week)`,
+        `${APP}/r/onboarding/two-columns-short/`,
+      ].join("\n"),
+    );
+    expect(onboardingMain.parents).toEqual([]);
+    expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
+    expect(onboardingMain.message.split("\n")).toEqual([
+      "your first week",
+      "",
+      "Draft: first-week",
+      `Source: ${firstWeek}`,
+      "Published-by: alice@example.com",
+      expect.stringMatching(/^Aula: \d+\.\d+\.\d+/),
+      `Squashed: ${firstWeek} your first week`,
+    ]);
+    // The draft keeps its ref, and the archive keeps the published head.
+    expect(refOf(onboarding, "refs/heads/first-week")).toBe(firstWeek);
+    expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
+
+    // The first version of finance.
+    const financeFirst = await tool(bearer, "publish", {
+      repository: "finance",
+      draft: "maria/two-columns",
+      commit: base,
+    });
+    const first = mainVersion(work);
+    expect(financeFirst).toEqual({
+      text: [
+        `version 1 of finance: "two columns", main is ${first.commit} (the squash of 1 commit of maria/two-columns)`,
+        published("two-columns"),
+        published("two-columns-short"),
+      ].join("\n"),
       refused: false,
     });
-    // A person approves the finance branch, then the MCP tool publish publishes it.
-    await verdictAs(session, "finance", "maria/two-columns", base, "approved");
-    expect(await tool(bearer, "publish", { repository: "finance", commit: base })).toEqual({
-      text: [`main of finance is ${base}`, published("two-columns"), published("two-columns-short")].join("\n"),
-      refused: false,
-    });
+    expect(first.parents).toEqual([]);
+    expect(tree(work, first.commit)).toBe(tree(work, base));
   });
 
   await test.step("show gives one card for each video: its title, project, draft or published, and its link", async () => {
@@ -1029,10 +1073,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
     await expect(page.getByText("check passed")).toHaveCount(0);
     const bob = commits["bob/columns"] ?? "";
-    // With developer mode off, a refused Publish names no commit.
-    await expect(page.getByLabel("Review state")).toHaveText("No review yet");
-    await page.getByRole("button", { name: "Publish" }).click();
-    await expect(page.getByText("Approve the latest version first.", { exact: true })).toBeVisible();
+    // A writer publishes or closes an open draft: no approval step.
+    await expect(page.getByText("Open", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Publish" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
     await page.goto(`${APP}/projects/finance/commit/${bob}`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
 
@@ -1059,24 +1104,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     ).toBeVisible();
   });
 
-  await test.step("a person asks for changes, approves, and a new push is not approved", async () => {
-    const carol = commits["carol/columns"] ?? "";
-    await page.goto(`${APP}/projects/finance/drafts/carol/columns`);
-    await page.getByRole("button", { name: "Ask for changes" }).click();
-    await expect(page.getByLabel("Review state")).toHaveText(
-      `Changes asked by alice@example.com at ${carol.slice(0, 4)}`,
-    );
-    expect((await listed("finance", "carol/columns")).split("\n")[0]).toContain(`(changes asked at ${carol})`);
-    // The last verdict of a commit is its state.
-    await page.getByRole("button", { name: "Approve" }).click();
-    await expect(page.getByLabel("Review state")).toHaveText(`Approved by alice@example.com at ${carol.slice(0, 4)}`);
-    expect((await listed("finance", "carol/columns")).split("\n")[0]).toContain(`(approved at ${carol})`);
-
-    // Approve the published branch, then push a newer commit: developer mode shows its sha, and
-    // without developer mode the page speaks of versions.
-    await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
-    await page.getByRole("button", { name: "Approve" }).click();
-    await expect(page.getByLabel("Review state")).toHaveText(`Approved by alice@example.com at ${base.slice(0, 4)}`);
+  await test.step("a published draft keeps its ref; a new push opens it again, and the next publish squashes only what is new", async () => {
+    // The published draft is under Published, and the archive keeps its head.
+    await page.goto(`${APP}/projects/finance/drafts?state=published`);
+    await expect(page.getByRole("row").filter({ hasText: "maria/two-columns" })).toContainText("Published");
+    expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
+    expect(refOf(work, "refs/archive/maria/two-columns/published-1")).toBe(base);
+    expect(await listed("finance", "maria/two-columns")).toBe("");
+    // A plain push of a new commit goes through the guard, and opens the draft again.
     gitOk(work, "switch", "maria/two-columns");
     await writeFile(join(work, "review.txt"), "a newer version\n");
     gitOk(work, "add", "review.txt");
@@ -1084,33 +1119,34 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(work, "push", "origin", "maria/two-columns");
     const newer = gitOk(work, "rev-parse", "HEAD");
     await expect
-      .poll(async () => (await listed("finance", "maria/two-columns")).split("\n")[0])
-      .toContain(`@${newer} `);
-    await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
-    await expect(page.getByLabel("Review state")).toHaveText(
-      `Approved at ${base.slice(0, 4)}. 1 newer commit is not approved.`,
+      .poll(
+        async () => {
+          const line = (await listed("finance", "maria/two-columns")).split("\n")[0] ?? "";
+          return line.includes(": building") ? "" : line;
+        },
+        { timeout: 180_000, intervals: [2000] },
+      )
+      .toContain(`@${newer}: `);
+    const previous = main();
+    const second = await tool(bearer, "publish", { repository: "finance", draft: "maria/two-columns", commit: newer });
+    expect(second.refused, second.text).toBe(false);
+    const secondVersion = mainVersion(work);
+    expect(second.text.split("\n")[0]).toBe(
+      `version 2 of finance: "a newer version", main is ${secondVersion.commit} (the squash of 1 commit of maria/two-columns)`,
     );
-    // Developer mode off: no sha, and the sentence of versions.
-    await page.getByRole("button", { name: "alice@example.com" }).click();
-    let menu = page.getByRole("menu", { name: "Profile" });
-    let reloaded = page.waitForEvent("load");
-    await menu.getByRole("switch", { name: "Developer mode" }).click();
-    await reloaded;
-    const state = page.getByLabel("Review state");
-    await expect(state).toHaveText("Approved. A newer version is not approved.");
-    await expect(state).not.toContainText(base.slice(0, 4));
-    // Developer mode on again, for the code views of later steps.
-    await page.getByRole("button", { name: "alice@example.com" }).click();
-    menu = page.getByRole("menu", { name: "Profile" });
-    reloaded = page.waitForEvent("load");
-    await menu.getByRole("switch", { name: "Developer mode" }).click();
-    await reloaded;
-    await expect(page.getByLabel("Review state")).toHaveText(
-      `Approved at ${base.slice(0, 4)}. 1 newer commit is not approved.`,
-    );
+    expect(secondVersion.parents).toEqual([previous]);
+    expect(tree(work, secondVersion.commit)).toBe(tree(work, newer));
+    const lines = secondVersion.message.split("\n");
+    expect(lines).toContain(`Source: ${newer}`);
+    expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([`Squashed: ${newer} a newer version`]);
+    expect(refOf(work, "refs/archive/maria/two-columns/published-2")).toBe(newer);
+    // Nothing new: a publish of the same commit again is refused.
+    const again = await tool(bearer, "publish", { repository: "finance", draft: "maria/two-columns", commit: newer });
+    expect(again.refused).toBe(true);
+    expect(again.text).toContain("has nothing new to publish");
   });
 
-  await test.step("builds list the builds, and the history of published versions shows who published", async () => {
+  await test.step("builds list the builds, and the History tab lists the versions with who published them", async () => {
     const broken = commits["broken"] ?? "";
     await page.goto(`${APP}/builds`);
     const passedRow = page
@@ -1130,9 +1166,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "href",
       `/builds/finance@${base}`,
     );
-    await expect(passedRow.getByRole("link", { name: "published" })).toHaveAttribute(
+    // A build of main is a version: it links to the version.
+    await expect(page.getByRole("link", { name: "version 1", exact: true })).toHaveAttribute(
       "href",
-      "/projects/finance/commits/main",
+      "/projects/finance/history/1",
     );
     const failedRow = page.getByRole("row").filter({ hasText: broken.slice(0, 7) });
     await expect(failedRow).toContainText("check failed");
@@ -1149,22 +1186,21 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "/projects/finance",
     );
 
-    // A passed build links to its videos and to the history of the published versions.
+    // A passed build links to its videos.
     await page.goto(`${APP}/builds/finance@${base}`);
     await expect(page.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
       "href",
       preview("maria/two-columns", "two-columns"),
     );
-    await expect(page.getByRole("link", { name: /Published by / })).toHaveAttribute(
-      "href",
-      "/projects/finance/commits/main",
-    );
 
-    await page.goto(`${APP}/projects/onboarding/commits/main`);
-    await expect(page.getByRole("heading", { name: "Published versions of onboarding" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Published versions" })).toContainText(
-      "Published by alice@example.com",
-    );
+    // The History tab: each version, newest first, with its title and who published it.
+    await page.goto(`${APP}/projects/onboarding`);
+    await page.getByRole("navigation", { name: "Project tabs" }).getByRole("link", { name: "History" }).click();
+    await page.waitForURL(`${APP}/projects/onboarding/history`);
+    const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
+    await expect(versions).toHaveCount(1);
+    await expect(versions.first()).toContainText("Version 1 · your first week");
+    await expect(versions.first()).toContainText("alice@example.com published it");
   });
 
   await test.step("a signed-in preview link has the top bar with the repository, branch, build and video", async () => {
@@ -1248,7 +1284,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "href",
       "/projects/safety/drafts",
     );
-    expect((await tool(bearer, "list", {})).text).toContain("safety: no branch");
+    expect((await tool(bearer, "list", {})).text).toContain("safety: no version yet");
 
     await page.goto(`${APP}/`);
     const finance = section("finance");
@@ -1286,24 +1322,55 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
-    const protectedMain = "(main is protected: push a branch, then publish)";
-    // A commit that main does not have, so that each push changes main.
+    const protectedMain = "(main is protected: push a draft, then publish)";
+    const before = main();
+    // A commit that main does not have, so that each push changes main. Each push is forced: git
+    // sends it, and the app refuses it.
     gitOk(work, "switch", "-c", "dave/rates", base);
     await writeFile(join(work, "rates.txt"), "5%\n");
     gitOk(work, "add", ".");
     gitOk(work, "commit", "-m", "rates");
-    const toMain = git(work, "push", "origin", "HEAD:main");
+    const toMain = git(work, "push", "--force", "origin", "HEAD:main");
     expect(toMain.status).not.toBe(0);
     expect(toMain.output).toContain(`! [remote rejected] HEAD -> main ${protectedMain}`);
     const deleteMain = git(work, "push", "origin", ":main");
     expect(deleteMain.status).not.toBe(0);
     expect(deleteMain.output).toContain(`! [remote rejected] main ${protectedMain}`);
-    const both = git(work, "push", "origin", "dave/rates", "HEAD:main");
+    const both = git(work, "push", "--force", "origin", "dave/rates", "HEAD:main");
     expect(both.status).not.toBe(0);
     expect(both.output).toContain(`! [remote rejected] HEAD -> main ${protectedMain}`);
-    expect(both.output).toContain("! [remote rejected] dave/rates -> dave/rates (the push names main");
+    expect(both.output).toContain("! [remote rejected] dave/rates -> dave/rates (another ref of this push is refused)");
     expect(gitOk(work, "ls-remote", "origin", "refs/heads/dave/rates")).toBe("");
-    expect(main()).toBe(base);
+    expect(main()).toBe(before);
+  });
+
+  await test.step("git only grows: a force push, a deletion, a tag and other history on a taken draft name are refused", async () => {
+    const egress = commits["egress"] ?? "";
+    // A force push: the draft's head is not in the history of the new commit.
+    gitOk(work, "switch", "egress");
+    gitOk(work, "commit", "--amend", "-m", "egress, rewritten");
+    const forced = git(work, "push", "--force", "origin", "egress");
+    expect(forced.status).not.toBe(0);
+    expect(forced.output).toContain(`! [remote rejected] egress -> egress ${taken("egress")}`);
+    // Other history on a taken name: a draft of another person with the same name.
+    gitOk(work, "switch", "--orphan", "other-person");
+    await writeFile(join(work, "other.txt"), "another draft\n");
+    gitOk(work, "add", "other.txt");
+    gitOk(work, "commit", "-m", "another draft");
+    const other = git(work, "push", "--force", "origin", "HEAD:refs/heads/portuguese");
+    expect(other.status).not.toBe(0);
+    expect(other.output).toContain(`! [remote rejected] HEAD -> portuguese ${taken("portuguese")}`);
+    gitOk(work, "switch", "-f", "maria/two-columns");
+    // A deletion, and a ref that is not a draft.
+    const deleted = git(work, "push", "origin", ":egress");
+    expect(deleted.status).not.toBe(0);
+    expect(deleted.output).toContain("! [remote rejected] egress (a draft is never deleted: close it in the app)");
+    const tag = git(work, "push", "origin", "HEAD:refs/tags/v1");
+    expect(tag.status).not.toBe(0);
+    expect(tag.output).toContain("(push a draft: a ref of refs/heads/)");
+    expect(refOf(work, "refs/heads/egress")).toBe(egress);
+    expect(refOf(work, "refs/heads/portuguese")).toBe(commits["portuguese"] ?? "");
+    expect(refOf(work, "refs/tags/v1")).toBe("");
   });
 
   await test.step("a branch shows its check, its code diff, and its video beside the video of main", async () => {
@@ -1334,7 +1401,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("a branch history shows two commits with their builds, and a commit shows its diff and videos", async () => {
     const bob = commits["bob/columns"] ?? "";
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
-    await page.getByRole("link", { name: "History", exact: true }).click();
+    await page.getByRole("link", { name: "Commits", exact: true }).click();
     await page.waitForURL(`${APP}/projects/finance/commits/bob/columns`);
     const rows = page.getByRole("list", { name: "History" }).getByRole("listitem");
     await expect(rows).toHaveCount(2);
@@ -1359,27 +1426,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
   });
 
-  await test.step("Publish in the web app needs approval, moves main to the branch, and deletes its verdicts", async () => {
+  await test.step("Publish in the web app merges the draft into main, and the version page shows what it changed", async () => {
     const bob = commits["bob/columns"] ?? "";
+    const previous = main();
+    // main moved since bob started: the app merges the draft into main, and builds the merge.
+    await page.getByLabel("Title of the version").fill("Bob's title");
     await page.getByRole("button", { name: "Publish" }).click();
-    await expect(page.getByText(`Approve ${bob.slice(0, 4)} first.`, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Approve" }).click();
-    await expect(page.getByLabel("Review state")).toHaveText(`Approved by alice@example.com at ${bob.slice(0, 4)}`);
-    await page.getByRole("button", { name: "Publish" }).click();
-    await page.waitForURL(`${APP}/projects/finance`);
-    expect(main()).toBe(bob);
-    // Publish deletes the verdicts of the branch, and writes the new head of main to D1.
-    const gone = d1Rows(
-      app,
-      "SELECT COUNT(*) AS count FROM verdicts WHERE repository = 'finance' AND branch = 'bob/columns'",
-    );
-    expect(Number(gone[0]?.["count"])).toBe(0);
-    const head = d1Rows(app, "SELECT \"commit\" AS commit FROM heads WHERE repository = 'finance' AND branch = 'main'");
-    expect(head[0]?.["commit"]).toBe(bob);
-    await expect(page.getByRole("link", { name: /^Two Columns by Bob\b/ })).toHaveAttribute(
-      "href",
-      published("two-columns"),
-    );
+    await page.waitForURL(`${APP}/projects/finance/history/3`, { timeout: 240_000 });
+    await expect(page.getByRole("heading", { name: /Version 3/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Changes" })).toBeVisible();
+    const third = mainVersion(work);
+    expect(third.parents).toEqual([previous]);
+    const lines = third.message.split("\n");
+    expect(lines[0]).toBe("Bob's title");
+    expect(lines).toContain("Draft: bob/columns");
+    expect(lines).toContain(`Source: ${bob}`);
+    expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([`Squashed: ${bob} bob/columns`]);
     expect(await title("two-columns", session)).toBe("Two Columns by Bob");
     await page.goto(`${APP}/`);
     await expect(section("finance").getByRole("link", { name: "Two Columns by Bob", exact: true })).toHaveAttribute(
@@ -1387,11 +1449,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       published("two-columns"),
     );
 
-    // The history of the published versions shows who published.
-    await page.goto(`${APP}/projects/finance/commits/main`);
-    await expect(page.getByRole("list", { name: "Published versions" })).toContainText(
-      "Published by alice@example.com",
-    );
+    // The History tab lists the three versions, newest first, and each opens its page.
+    await page.goto(`${APP}/projects/finance/history`);
+    const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
+    await expect(versions).toHaveCount(3);
+    await expect(versions.nth(0)).toContainText("Version 3 · Bob's title");
+    await expect(versions.nth(1)).toContainText("Version 2 · a newer version");
+    await expect(versions.nth(2)).toContainText("Version 1 · two columns");
+    await versions.nth(1).getByRole("link").click();
+    await page.waitForURL(`${APP}/projects/finance/history/2`);
+
+    // The published draft is under Published.
+    await page.goto(`${APP}/projects/finance/drafts?state=published`);
+    await expect(page.getByRole("row").filter({ hasText: "bob/columns" })).toBeVisible();
+    expect(refOf(work, "refs/archive/bob/columns/published-3")).toBe(bob);
+
+    // The top bar of a published video links to its version.
     await page.goto(published("two-columns"));
     await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await plays(page);
@@ -1400,43 +1473,42 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "href",
       `${APP}/projects/finance`,
     );
-    await expect(bar.getByRole("link", { name: "published", exact: true })).toHaveCount(0);
+    await expect(bar.getByRole("link", { name: "version 3", exact: true })).toHaveAttribute(
+      "href",
+      `${APP}/projects/finance/history/3`,
+    );
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
   });
 
-  await test.step("two branches that changed different videos both publish: the second merges", async () => {
-    const bob = commits["bob/columns"] ?? "";
+  await test.step("a draft that changed another video publishes: the app merges it into main, one parent", async () => {
     const alice = commits["alice/short"] ?? "";
-    // The verdicts were deleted by the web publish: MCP publish needs a new approval.
-    expect((await tool(bearer, "publish", { repository: "finance", commit: bob })).refused).toBe(true);
-    await verdictAs(session, "finance", "bob/columns", bob, "approved");
-    expect((await tool(bearer, "publish", { repository: "finance", commit: bob })).text).toBe(
-      [`main of finance is ${bob}`, published("two-columns"), published("two-columns-short")].join("\n"),
-    );
-    await verdictAs(session, "finance", "alice/short", alice, "approved");
-    const merged = await tool(bearer, "publish", { repository: "finance", commit: alice });
+    const previous = main();
+    const merged = await tool(bearer, "publish", { repository: "finance", draft: "alice/short", commit: alice });
     expect(merged.refused, merged.text).toBe(false);
-    const merge = main();
+    const fourth = mainVersion(work);
     expect(merged.text).toBe(
       [
-        `main of finance is ${merge} (${alice} merged with main)`,
+        `version 4 of finance: "alice/short", main is ${fourth.commit} (the squash of 1 commit of alice/short, merged with main)`,
         published("two-columns"),
         published("two-columns-short"),
       ].join("\n"),
     );
-    gitOk(work, "fetch", "origin", "main");
-    expect(gitOk(work, "rev-list", "--parents", "-n", "1", merge)).toBe(`${merge} ${bob} ${alice}`);
+    expect(fourth.parents).toEqual([previous]);
     expect(await title("two-columns", session)).toBe("Two Columns by Bob");
     expect(await title("two-columns-short", session)).toBe("Two Columns Short by Alice");
     const [mainLine, mainSteps] = (await listed("finance", "main")).split("\n");
-    expect(mainLine).toBe(`  main @${merge}: ${published("two-columns")} ${published("two-columns-short")}`);
+    expect(mainLine).toBe(`  main @${fourth.commit}: ${published("two-columns")} ${published("two-columns-short")}`);
     // The build of the merge has a step more: the merge.
     expect(mainSteps).toMatch(/^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · merge \d+ s · npm ci /);
   });
 
   await test.step("two branches that changed the same line conflict", async () => {
     const merge = main();
-    const carol = await tool(bearer, "publish", { repository: "finance", commit: commits["carol/columns"] ?? "" });
+    const carol = await tool(bearer, "publish", {
+      repository: "finance",
+      draft: "carol/columns",
+      commit: commits["carol/columns"] ?? "",
+    });
     expect(carol.refused).toBe(true);
     expect(carol.text).toContain(`conflicts with main (${merge}) in ${COLUMNS}`);
     expect(main()).toBe(merge);
@@ -1444,8 +1516,6 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   await test.step("a branch build keeps its snapshot and diff against the merge base with main", async () => {
     const previousMain = main();
-    const seen = (await listed("finance", "maria/two-columns")).split("\n");
-    expect(seen[0]).toContain(`@${gitOk(work, "rev-parse", "maria/two-columns")} `);
     // A first branch from main changes one say of one video.
     gitOk(work, "fetch", "origin", "main");
     gitOk(work, "switch", "-c", "diff/first", previousMain);
@@ -1490,10 +1560,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
     // Publish it, then a second branch from the new main changes another say: its diff has only
     // its own change.
-    await verdictAs(session, "finance", "diff/first", first, "approved");
-    const publishedFirst = await tool(bearer, "publish", { repository: "finance", commit: first });
+    const publishedFirst = await tool(bearer, "publish", { repository: "finance", draft: "diff/first", commit: first });
     expect(publishedFirst.refused, publishedFirst.text).toBe(false);
-    expect(main()).toBe(first);
+    const fifth = mainVersion(work);
+    expect(fifth.parents).toEqual([previousMain]);
+    expect(tree(work, fifth.commit)).toBe(tree(work, first));
     gitOk(work, "switch", "-c", "diff/second", first);
     await edit(COLUMNS, "say`Two Columns by Bob`", "say`Two Columns by Diff Two`");
     gitOk(work, "add", ".");
@@ -1525,28 +1596,30 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(secondChanges).toBe("    changes 1 video, 1 chapter");
   });
 
-  await test.step("the web app deletes a branch and archives a repository", async () => {
-    const brokenVerdicts = d1Rows(
-      app,
-      "SELECT COUNT(*) AS count FROM verdicts WHERE repository = 'finance' AND branch = 'broken'",
-    );
-    expect(Number(brokenVerdicts[0]?.["count"])).toBeGreaterThan(0);
+  await test.step("the web app closes a draft, a new push opens it again, and the web app archives a repository", async () => {
+    const broken = commits["broken"] ?? "";
     await page.goto(`${APP}/projects/finance/drafts`);
-    await page.getByRole("button", { name: "Delete draft broken" }).click();
-    await expect(page.getByRole("link", { name: "broken" })).toBeHidden();
-    expect(gitOk(work, "ls-remote", "origin", "refs/heads/broken")).toBe("");
-    expect(gitOk(work, "ls-remote", "origin", "refs/heads/egress")).not.toBe("");
-    // The delete removed the branch head and its verdicts from D1.
-    const brokenHeads = d1Rows(
-      app,
-      "SELECT COUNT(*) AS count FROM heads WHERE repository = 'finance' AND branch = 'broken'",
-    );
-    expect(Number(brokenHeads[0]?.["count"])).toBe(0);
-    const brokenGone = d1Rows(
-      app,
-      "SELECT COUNT(*) AS count FROM verdicts WHERE repository = 'finance' AND branch = 'broken'",
-    );
-    expect(Number(brokenGone[0]?.["count"])).toBe(0);
+    await page.getByRole("button", { name: "Close broken" }).click();
+    await expect(page.getByRole("link", { name: "broken", exact: true })).toBeHidden();
+    // Close moves no draft: the archive keeps its head as closed.
+    expect(refOf(work, "refs/heads/broken")).toBe(broken);
+    const closed = gitOk(work, "ls-remote", "origin", "refs/archive/broken/*");
+    expect(closed).toMatch(new RegExp(`^${broken}\trefs/archive/broken/closed-\\d+$`));
+    await page.goto(`${APP}/projects/finance/drafts?state=closed`);
+    await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("Closed");
+    expect(await listed("finance", "broken")).toBe("");
+    // A push of a new commit opens it again.
+    gitOk(work, "switch", "broken");
+    await writeFile(join(work, "reopen.txt"), "again\n");
+    gitOk(work, "add", "reopen.txt");
+    gitOk(work, "commit", "-m", "open again");
+    gitOk(work, "push", "origin", "broken");
+    const reopened = gitOk(work, "rev-parse", "HEAD");
+    await expect
+      .poll(async () => (await listed("finance", "broken")).split("\n")[0] ?? "", { timeout: 60_000 })
+      .toContain(`@${reopened}`);
+    await page.goto(`${APP}/projects/finance/drafts`);
+    await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("Open");
 
     await page.goto(`${APP}/`);
     // Archive then Cancel keeps the repository.
@@ -1605,7 +1678,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const refusedRemote = await tool(bearer, "remote", { repository: "onboarding" });
     expect(refusedRemote.refused).toBe(true);
     expect(refusedRemote.text).toContain("the repository onboarding is archived");
-    const refusedPublish = await tool(bearer, "publish", { repository: "onboarding", commit: firstWeek });
+    const refusedPublish = await tool(bearer, "publish", {
+      repository: "onboarding",
+      draft: "first-week",
+      commit: firstWeek,
+    });
     expect(refusedPublish.refused).toBe(true);
     expect(refusedPublish.text).toContain("the repository onboarding is archived");
 
@@ -1675,8 +1752,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(card.getByRole("link", { name: `Watch: ${link}` })).toBeVisible();
     await expect(card.getByRole("button", { name: "Publish" })).toHaveCount(0);
 
-    await verdictAs(session, "legacy", "old", olderCommit, "approved");
-    const publishedOlder = await tool(bearer, "publish", { repository: "legacy", commit: olderCommit });
+    const publishedOlder = await tool(bearer, "publish", { repository: "legacy", draft: "old", commit: olderCommit });
     expect(publishedOlder.refused, publishedOlder.text).toBe(false);
     expect(publishedOlder.text).toContain(`${APP}/r/legacy/two-columns-short/`);
     const played = await page.goto(`${APP}/r/legacy/two-columns-short/`);
