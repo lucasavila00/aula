@@ -198,7 +198,10 @@ test("check --snapshot writes the same JSON bytes for two runs of the same fixtu
   expect(await checkSnapshot(repository, second, false)).toMatchObject({ ok: true });
   expect(await snapshotText(second)).toBe(await snapshotText(first));
   const snapshot = await readSnapshot(first);
-  expect(snapshot.aula).toBe("0.38.0");
+  const aula: { version: string } = JSON.parse(
+    await fs.readFile(path.join(ROOT, "packages/aula/package.json"), "utf8"),
+  );
+  expect(snapshot.aula).toBe(aula.version);
   expect(snapshot.videos.map((video) => video.id)).toEqual(["image-scene"]);
   const video = snapshot.videos[0];
   expect(video?.title).toBe("Image Scene");
