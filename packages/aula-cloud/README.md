@@ -26,31 +26,35 @@ Install aula-cloud for us on our Cloudflare account. Follow OPERATING.md.
 Keep the folder of the install in a GitHub repository. Then an upgrade is one merge:
 
 - The dependency bot of the company (Dependabot or Renovate) opens a pull request for each release of `@beff/aula-cloud`.
-- This workflow deploys each push to `main`. Add each name of `.env` as a secret of the repository.
+- This workflow deploys each push to `main`. Add `UPLOAD_SECRET` and `CLOUDFLARE_API_TOKEN` as secrets of the repository.
 
 ```yaml
 name: deploy
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       - run: npm ci
       - run: npx aula-cloud deploy
         env:
-          APP_URL: ${{ secrets.APP_URL }}
-          MEDIA_URL: ${{ secrets.MEDIA_URL }}
-          OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
-          OIDC_CLIENT_ID: ${{ secrets.OIDC_CLIENT_ID }}
-          AULA_LANGUAGE: ${{ secrets.AULA_LANGUAGE }}
+          APP_URL: https://videos.acme.com
+          MEDIA_URL: https://media.acme.com
+          OIDC_ISSUER: https://keycloak.acme.com/realms/videos
+          OIDC_CLIENT_ID: aula-cloud
+          AULA_LANGUAGE: en
+          CLOUDFLARE_ACCOUNT_ID: 0123456789abcdef0123456789abcdef
           UPLOAD_SECRET: ${{ secrets.UPLOAD_SECRET }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
 

@@ -28,8 +28,8 @@ Do the steps in this order.
 | 3 | Make the clients. Refer to [The OIDC issuer](#the-oidc-issuer). | An access token of each client has `APP_URL` or `OIDC_CLIENT_ID` in `aud`. |
 | 4 | Make the R2 bucket and the D1 database. Refer to [The Cloudflare account](#the-cloudflare-account). | `npx wrangler r2 bucket list` and `npx wrangler d1 list` show them. |
 | 5 | `npx aula-cloud deploy --dry-run` | It prints the plan and no error. |
-| 6 | `npx aula-cloud deploy` | Its last line is `copied … · applied … · deployed aula-cloud <version> at <APP_URL>`. |
-| 7 | Give the Worker the hosts of `APP_URL` and of `MEDIA_URL` as custom domains. | [Check a deploy](#check-a-deploy). |
+| 6 | `npx aula-cloud deploy` | Its last line is `copied … · applied … · deployed aula-cloud <version> at <APP_URL>`. On the first deploy, the count of copied hosted files is not 0. |
+| 7 | Give the Worker the hosts of `APP_URL` and of `MEDIA_URL` as custom domains. Refer to [The Cloudflare account](#the-cloudflare-account). | [Check a deploy](#check-a-deploy). |
 | 8 | Give the person the URL of the app, and the URL of the connector: `<APP_URL>/mcp`. | The person signs in. |
 
 Node 26 or later is necessary.
@@ -47,10 +47,10 @@ Node 26 or later is necessary.
 | `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. | `init --language` writes it. Ask the person. |
 | `UPLOAD_SECRET` | A long random value that signs the upload URLs. | `init` writes one. |
 | `CLOUDFLARE_ACCOUNT_ID` | The account to deploy to. | Ask the person. |
-| `CLOUDFLARE_API_TOKEN` | An API token of that account, with the permissions of Workers, R2, D1 and Containers. | Ask the person. |
+| `CLOUDFLARE_API_TOKEN` | An API token of that account, with the permissions of [The Cloudflare account](#the-cloudflare-account). | Ask the person. |
 
 - Do not guess a value that the person must give.
-- A variable of the environment wins over its line of `.env`. CI uses this.
+- A variable of the environment wins over its line of `.env`. CI uses this: in the workflow, give `UPLOAD_SECRET` and `CLOUDFLARE_API_TOKEN` as secrets, and the other settings as plain values. GitHub hides each value of a secret in the logs, so a short value such as `en` as a secret makes the logs hard to read.
 - A setting with no value stops the command before it writes or deploys anything.
 - `APP_URL` and `MEDIA_URL` must be two origins.
 
@@ -103,6 +103,13 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 
 ## The Cloudflare account
 
+The API token is an account token with these permissions:
+
+| Scope | Permissions |
+| --- | --- |
+| The account | Workers Scripts Write, Workers Containers Write, D1 Write, Workers R2 Storage Write, Artifacts Write, Account Settings Read |
+| The zone of the two hosts | Workers Routes Write, Zone Read |
+
 Before the first deploy, make the R2 bucket and the D1 database. Run the commands in the folder of the install, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment:
 
 ```bash
@@ -110,7 +117,13 @@ npx wrangler r2 bucket create aula-cloud-bundles
 npx wrangler d1 create aula-cloud --update-config=false
 ```
 
-After the first deploy, give the Worker `aula-cloud` two custom domains: the host of `APP_URL` and the host of `MEDIA_URL`. The two go to the same Worker.
+After the first deploy, give the Worker `aula-cloud` two custom domains: the host of `APP_URL` and the host of `MEDIA_URL`. The two go to the same Worker. Use the dashboard, or one request of the Cloudflare API for each host:
+
+```bash
+curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" \
+  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"hostname": "videos.acme.com", "service": "aula-cloud", "zone_id": "<zone ID>", "environment": "production"}'
+```
 
 On the Free and Pro plans of Cloudflare, a Worker takes a request body of at most 100 MB. That limits an upload and a git push.
 
@@ -134,8 +147,8 @@ Run each command in the folder of the install.
 | 1 | Checks the settings. |
 | 2 | Writes `.aula-cloud/`: `wrangler.jsonc`, the Worker and its web app, the Container of the builds, the D1 migrations, and the player of each aula version. |
 | 3 | Copies the hosted files of `AULA_LANGUAGE` from aula's host into R2. |
-| 4 | Applies the D1 migrations. |
-| 5 | Runs `wrangler deploy`, with the settings of `.env` as the secrets of the Worker. |
+| 4 | Applies the D1 migrations. This version has none: the D1 database stays empty, and the last line says `applied 0 migrations`. |
+| 5 | Runs `wrangler deploy`, with the settings as the secrets of the Worker. |
 
 The first deploy and each upgrade are the same command. Each step is safe to run again.
 
