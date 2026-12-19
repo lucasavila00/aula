@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, truncate, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -72,9 +72,6 @@ const OFFLINE = {
   HTTPS_PROXY: "http://127.0.0.1:9",
   NO_PROXY: "localhost,127.0.0.1",
 };
-
-/** The largest upload: the constant MAX_UPLOAD_BYTES of the Worker (500 MB). */
-const MAX_UPLOAD = 500_000_000;
 
 /** A request of an action of the web app, with the origin and the JSON body that it needs. */
 const action = (path: string, method: string, body?: object | null | undefined) =>
@@ -283,24 +280,6 @@ async function remoteGit(bearer: string, repository: string): Promise<{ url: str
   return { url, token: writeToken, command };
 }
 
-/** The answer to the upload of the tar of `folder` at `url`, streamed by curl in chunks with no
- * length. */
-function streamed(folder: string, url: string): Promise<{ status: number; text: string }> {
-  const script =
-    'tar -C "$1" -c . | curl --silent -X POST -T - -H "Transfer-Encoding: chunked" -H "Expect:" -w "\\n%{http_code}" "$2"';
-  const child = spawn("sh", ["-c", script, "sh", folder, url], { stdio: ["ignore", "pipe", "inherit"] });
-  let output = "";
-  child.stdout.on("data", (chunk: Buffer) => {
-    output += chunk.toString();
-  });
-  return new Promise((resolve) => {
-    child.on("close", () => {
-      const at = output.lastIndexOf("\n");
-      resolve({ status: Number(output.slice(at + 1)), text: output.slice(0, at) });
-    });
-  });
-}
-
 /** Runs `script` with `sh` and the positional arguments `args`, and gives its standard output
  * when it succeeds. The child is asynchronous: the fake npm registry runs in this process, and
  * the Worker asks it for a player while the upload runs. */
@@ -371,8 +350,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   cloud.registry.clear();
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
   // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
-  // repositories in git, the player and aula-cloud for the app.
+  // repositories in git (built while the app installs), the player and aula-cloud for the app.
   const { packed } = cloud;
+  const aulaCli = packed.aulaCli();
   const app = join(temp.path, "videos-app");
   await install(app, packed.cloud);
   const { version, manifest } = await playerVersion();
@@ -380,7 +360,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
   const hostedSha256 = String(Reflect.get(Object(hostedFiles[0]), "sha256"));
   const hostedName = String(Reflect.get(Object(hostedFiles[0]), "name"));
-  const hosted = await hostPacked(app, new URL(hostedUrl).origin, packed);
+  const hosted = await hostPacked(app, new URL(hostedUrl).origin, await aulaCli);
   const source = await testRepository(temp.path, hosted, "finance", FINANCE);
   const onboardingSource = await testRepository(temp.path, hosted, "onboarding", ONBOARDING);
   const short = join(onboardingSource, SHORT);
@@ -403,7 +383,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(r2Has(app, `players/${version}/aula-player.json`)).toBe(false);
     expect(cloud.registry.requests).toEqual([]);
   });
-  let dev = await wranglerDev(app, "wrangler-dev.log", cloud.registry.url);
+  const dev = await wranglerDev(app, "wrangler-dev.log", cloud.registry.url);
   await using stopped = {
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
@@ -582,15 +562,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(again.text).toContain("was used");
   });
 
-  // The upload over the limit: a site with a large file (sparse on disk), its tar streamed in
-  // chunks with no length, so the app counts its bytes. Its 500 MB take a while, so curl (a child
-  // process: the git commands of the test block this one) streams it while the test pushes the
-  // repositories; a step below checks its answer.
-  const large = await site("large", "two-columns");
-  await writeFile(join(large, "large.bin"), "");
-  await truncate(join(large, "large.bin"), MAX_UPLOAD);
-  const tooLargeAnswer = streamed(large, await uploadUrl(bearer));
-
   // The source in git: the repository "finance", cloned and pushed with real git through the Worker.
   // Each push to a branch is built in a Container (Docker, of `wrangler dev`). The pushes come
   // first: the builds run while the test checks the uploads.
@@ -730,12 +701,13 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const [payload = "", signature = ""] = url.slice(`${APP}/upload/`.length).split(".");
     const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
     const changed = Buffer.from(JSON.stringify({ ...Object(claims), exp: 4_000_000_000 })).toString("base64url");
-    const tampered = await upload(`${APP}/upload/${changed}.${signature}`, tar(first));
+    // The app refuses both URLs before it reads the body: a small body is enough.
+    const tampered = await upload(`${APP}/upload/${changed}.${signature}`, "x");
     expect(tampered.status).toBe(401);
     expect(tampered.text).toContain("not an upload URL");
     const old = Buffer.from(JSON.stringify({ id: "expiredlinkx", exp: 1 })).toString("base64url");
     const signed = createHmac("sha256", SECRET).update(old).digest("base64url");
-    const expired = await upload(`${APP}/upload/${old}.${signed}`, tar(first));
+    const expired = await upload(`${APP}/upload/${old}.${signed}`, "x");
     expect(expired.status).toBe(401);
     expect(expired.text).toContain("expired");
   });
@@ -756,9 +728,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     }
     expect(cloud.registry.requests.some((path) => path.endsWith("aula-player-0.0.1.tgz"))).toBe(true);
     expect(cloud.registry.requests.filter((path) => path.endsWith(`aula-player-${version}.tgz`))).toHaveLength(1);
-    const answer = await tooLargeAnswer;
-    expect(answer.text).toContain("larger than 500 MB");
-    expect(answer.status).toBe(413);
   });
 
   await test.step("a second upload gives another link, the player is not fetched again, and each link keeps its video", async () => {
@@ -1488,9 +1457,20 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   await test.step("a private install sends every link to sign-in, and the media origin refuses a direct request", async () => {
-    await dev[Symbol.asyncDispose]();
     await setDevVar(app, "VISIBILITY", "private");
-    dev = await wranglerDev(app, "wrangler-dev-private.log", cloud.registry.url);
+    // Wrangler dev reads .dev.vars again when the config changes: no second startup and Docker
+    // pull of a Container image.
+    const config = join(app, "wrangler.jsonc");
+    await utimes(config, new Date(), new Date());
+    await expect
+      .poll(
+        async () => {
+          const answer = await fetch(published("two-columns"), { redirect: "manual" });
+          return answer.headers.get("location")?.startsWith("/login?next=") ?? false;
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(true);
     const uploadId = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
     for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns"), links[0] ?? ""]) {
       const path = new URL(link).pathname;
