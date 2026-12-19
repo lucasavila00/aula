@@ -92,7 +92,12 @@ export interface ArtifactsRefs {
   tags: readonly ArtifactsRef[];
 }
 
-export type ArtifactsTreeEntryType = "tree" | "blob" | "symlink" | "gitlink" | "exec";
+export type ArtifactsTreeEntryType =
+  | "tree"
+  | "blob"
+  | "symlink"
+  | "gitlink"
+  | "exec";
 
 /** One entry of a folder. */
 export interface ArtifactsTreeEntry {
@@ -508,10 +513,16 @@ export interface ArtifactsPageArgs {
 }
 
 /** Abort `signal` fires once the block no longer needs the result. */
-export type ArtifactsLoader<T, Args> = (args: Args, options: { signal: AbortSignal }) => Promise<T>;
+export type ArtifactsLoader<T, Args> = (
+  args: Args,
+  options: { signal: AbortSignal },
+) => Promise<T>;
 
 /** A list loader returns one page; return a `cursor` to get it back for the next page. */
-export type ArtifactsListLoader<T, Args> = ArtifactsLoader<ArtifactsPage<T>, Args & ArtifactsPageArgs>;
+export type ArtifactsListLoader<T, Args> = ArtifactsLoader<
+  ArtifactsPage<T>,
+  Args & ArtifactsPageArgs
+>;
 
 /** How a navigation happened. */
 export interface ArtifactsNavigateDetails {
@@ -584,7 +595,10 @@ export interface ArtifactsProps extends ArtifactsLoaders {
    * Called whenever the user goes somewhere else, before the block shows it.
    * Use it to update your router or application state.
    */
-  onLocationChange?: (location: ArtifactsLocation | null, details: ArtifactsNavigateDetails) => void;
+  onLocationChange?: (
+    location: ArtifactsLocation | null,
+    details: ArtifactsNavigateDetails,
+  ) => void;
   /**
    * Builds the URL for a location. With it, every place the block links to
    * renders as a real link (through Kumo's `LinkProvider`), so it can be
@@ -597,7 +611,10 @@ export interface ArtifactsProps extends ArtifactsLoaders {
   /** Enable importing a repository from an HTTPS remote. */
   onImportRepo?: (input: ArtifactsCreateRepoInput) => Promise<{ name: string }>;
   /** Shows Fork. `name` is the new repo's, in the source's namespace. Resolve with the fork to open it. */
-  onForkRepo?: (name: string, source: ArtifactsRepoTarget) => Promise<{ name: string }>;
+  onForkRepo?: (
+    name: string,
+    source: ArtifactsRepoTarget,
+  ) => Promise<{ name: string }>;
   /** Shows Delete. Resolve once the repository is gone; the block goes back to the list. */
   onDeleteRepo?: (repo: string, target: ArtifactsRepoTarget) => Promise<void>;
   /**
@@ -606,7 +623,10 @@ export interface ArtifactsProps extends ArtifactsLoaders {
    * the clone button renders nothing without it. Mint the token on your
    * server, after checking the user may use the repo.
    */
-  onCreateToken?: (scope: ArtifactsTokenScope, target: ArtifactsRepoTarget) => Promise<ArtifactsNewToken>;
+  onCreateToken?: (
+    scope: ArtifactsTokenScope,
+    target: ArtifactsRepoTarget,
+  ) => Promise<ArtifactsNewToken>;
   /**
    * Mint read-write tokens in the clone popover. When `true`, cloning mints
    * with `"write"` scope (read & write). Default `false` (`"read"` scope,

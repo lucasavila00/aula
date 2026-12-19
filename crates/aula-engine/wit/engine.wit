@@ -1567,11 +1567,11 @@ interface engine {
   /// `--video <id>`, and `one` true when the command needs one video (every command but `check`
   /// of whole videos).
   record video-run { command: string, entry: string, series: bool, only: option<string>, include-drafts: bool, one: bool }
-  /// A video of a run: its id, and the line that says why it is skipped (a draft).
-  record run-video { id: string, skip: option<string> }
+  /// A video of a run: its id, and whether it is skipped (a draft).
+  record run-video { id: string, skip: bool }
   /// The videos of a run, in the order of `videos`. With `only`, that video; with `one` and no
-  /// `only`, the video of a repository that is not a series. A draft is skipped with its line, and a
-  /// draft that the run names is an error. An id that is not there is an error with the ids.
+  /// `only`, the video of a repository that is not a series. A draft is skipped, and a draft
+  /// that the run names is an error. An id that is not there is an error with the ids.
   run-videos: func(run: video-run, videos: list<listed-video>) -> result<list<run-video>, diagnostic>;
   /// One target of `timeline`: a chapter (0 the title card), the line of a paragraph in it, and
   /// the folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
@@ -1632,9 +1632,11 @@ interface engine {
   /// `<out>/thumbnail.png`.
   preview-thumbnail-file: func(out: string) -> string;
   /// The lines at the end of a preview, and whether it found no error: the errors and the count
-  /// line when a finding is an error (a chapter stopped it), or the paths of the pictures and
-  /// the count line. The chapters are put in their index order, with the title card separate.
-  preview-end: func(checked: preview-check, timing: list<preview-timing>, written: list<string>) -> check-end;
+  /// line when a finding is an error (a chapter stopped it), or one line for each chapter folder
+  /// in `written`, the path of `thumbnail` when there, and the count line when a count is not 0.
+  /// `notes` is the number of word notes. The chapters are put in their index order, with the
+  /// title card separate.
+  preview-end: func(checked: preview-check, timing: list<preview-timing>, written: list<string>, thumbnail: option<string>, notes: u32) -> check-end;
   /// The picture and rate of `aula export`: its width and height in pixels, and its frames a
   /// second.
   record video-format { width: u32, height: u32, fps: u32 }
@@ -1693,9 +1695,9 @@ interface engine {
   export-path: func(cwd: string, out: string) -> result<string, diagnostic>;
   /// The plan of `aula export` of `video`. An error when `options.out` does not end with `.mp4`.
   export-plan: func(video: timed-video, options: export-options) -> result<export-steps, diagnostic>;
-  /// The line of the sync check of `aula export`: the video `out` is `video` seconds long and the
-  /// narration `narration` seconds; more than one frame at `fps` apart is an error.
-  export-sync: func(out: string, video: f64, narration: f64, fps: u32) -> result<string, diagnostic>;
+  /// The sync check of `aula export`: the video `out` is `video` seconds long and the narration
+  /// `narration` seconds; more than one frame at `fps` apart is an error.
+  export-sync: func(out: string, video: f64, narration: f64, fps: u32) -> result<_, diagnostic>;
   /// The result of the check of the video `name` before `aula export`: when `ok` is false the
   /// export stops (ADR 10) and the stopped line is in `lines`; else it goes on with no line.
   export-check: func(name: string, ok: bool) -> check-end;
@@ -1703,20 +1705,18 @@ interface engine {
   export-drawn-stop: func(drawn: list<export-drawn>) -> bool;
   /// A chapter of `aula export` that was drawn (`ok`) or failed: the `done`th of `total`.
   record export-drawn { done: u32, total: u32, name: string, ok: bool }
-  /// The music bed of `aula export`: its name (the track and the take of each instrument) and
-  /// its seed.
-  record export-music { bed: string, seed: string }
+  /// The result of `aula export`: the MP4 file, its length in seconds and the track of its music
+  /// bed, when it has one.
+  record export-result { file: string, seconds: f64, music: option<string> }
   /// One cue of `aula export` being narrated: cue `spoken` (from 1) of `count`, with its text.
   record export-narrating { spoken: u32, count: u32, text: string }
-  /// A step of `aula export` that it prints.
+  /// A step of `aula export` that it prints: a failure, a progress line, or its result line.
   variant export-event {
     /// The check of video `name` found errors: the export stops.
     stopped(string),
     narrating(export-narrating),
     drawn(export-drawn),
-    /// The narration is this many seconds long.
-    narrated(f64),
-    music(export-music),
+    result-line(export-result),
   }
   /// The line of `aula export` for `event`.
   export-line: func(event: export-event) -> string;
@@ -1771,7 +1771,11 @@ interface engine {
   /// cue); for a text that is not a cue of a script.
   words: func(text: string) -> list<string>;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
+  /// The one-line form of a diagnostic: `<line>[:<col>] <severity>[<code>]: <message>`.
   render-diagnostic: func(d: diagnostic) -> string;
+  /// The findings `findings` as a report: each file under its path, each finding one line, and
+  /// each fix once below the first finding that has it.
+  render-diagnostics: func(findings: list<diagnostic>) -> string;
   /// A thrown JS value as the host gives it: an `Error` (`error` true) or any other value (its
   /// text in `message`). `frames` are its frames as the host maps and names them (a bundle's
   /// source map), the innermost first, with the frames that are not user code left out. `place`
@@ -1914,29 +1918,39 @@ interface engine {
   record check-lines { out: list<string>, err: list<string> }
   /// The lines at the end of a check, and whether it found no error.
   record check-end { lines: check-lines, ok: bool }
+  /// What a check report needs: the label of the repository, the checked videos in order, the
+  /// number of skipped drafts, the findings of the series checks and whether it is the report of
+  /// `aula site` (no `next:` line).
+  record check-report-input {
+    label: string,
+    videos: list<checked-video>,
+    skipped: u32,
+    series: list<diagnostic>,
+    site: bool,
+  }
   /// The result of a check run: its videos, the lines of each step, its counts and its exit sense.
   resource check-run {
-    /// A check of `videos` (the result of `run-videos`): their ids, in order, and the skip line of
-    /// each draft. With `json`, each result is one JSON object; with `warnings-are-errors`, each
-    /// warning of the series checks becomes an error. With `site`, these are the checks of `aula
-    /// site`: they draw no thumbnail.
-    constructor(videos: list<run-video>, json: bool, warnings-are-errors: bool, site: bool);
+    /// A check of `videos` (the result of `run-videos`) with the repository `label`: their ids,
+    /// in order, and whether each is a draft. With `json`, each result is one JSON object; with
+    /// `warnings-are-errors`, each warning of the series checks becomes an error. With `site`,
+    /// these are the checks of `aula site`: they draw no thumbnail.
+    constructor(label: string, videos: list<run-video>, json: bool, warnings-are-errors: bool, site: bool);
     /// True when the run draws the thumbnail of each video: false for `aula site`.
     thumbnails: func() -> bool;
     /// True when the run found no error so far.
     ok: func() -> bool;
     /// The progress line of video `index`. None when the run has one video.
     started: func(index: u32) -> check-lines;
-    /// `findings` are `check-findings` of `v`, each with its source line.
-    checked: func(index: u32, v: checked-video, findings: list<diagnostic>, seconds: f64) -> check-lines;
+    /// Records video `index` of the run with its checked model `v`. The lines come from `end`.
+    checked: func(index: u32, v: checked-video) -> check-lines;
     /// A video whose check stopped with an error. With one video: the diagnostics go up as an error.
-    failed: func(index: u32, findings: list<diagnostic>, seconds: f64) -> result<check-lines, list<diagnostic>>;
+    failed: func(index: u32, findings: list<diagnostic>) -> result<check-lines, list<diagnostic>>;
     /// A draft video `index` that the run skips.
-    skipped: func(index: u32, seconds: f64) -> check-lines;
+    skipped: func(index: u32) -> check-lines;
     /// The findings of the series checks.
     series: func(name: string, findings: list<diagnostic>) -> check-lines;
-    /// The summary line of a run of more than one video, and whether the check passed.
-    end: func(seconds: f64) -> check-end;
+    /// The whole report of the run, in the order of its videos, and whether the check passed.
+    end: func() -> check-end;
   }
   /// A part of a bundle (ADR 16): `module` is the module of the tree that it is the lazy entry
   /// of (`() => import()`), none for the entry of the bundle; `loads` the modules of the tree
@@ -1954,6 +1968,12 @@ interface engine {
   /// thumbnail). The page imports the entry to list the videos, so a chapter must load only
   /// when it plays.
   static-chapters: func(graph: bundle-graph, videos: list<bundle-video>) -> list<list<diagnostic>>;
+  /// The findings of the lazy parts of one video: `parts` of its bundle (`static-chapters`,
+  /// paths from `tree-root`), the `module` diagnostic of its thumbnail module that did not
+  /// load (paths from `host-repository`), and the `scene` diagnostics of its thumbnail scene
+  /// (paths from `host-repository`), all names from the folder `folder` of `aula.json`. The
+  /// thumbnail findings come before `parts`: the module's when they are there, else the scene's.
+  part-findings: func(parts: list<diagnostic>, module: list<diagnostic>, scene: list<diagnostic>, tree-root: string, host-repository: string, folder: string) -> list<diagnostic>;
   /// The findings of a check, in the order of the timeline.
   check-findings: func(v: checked-video) -> list<diagnostic>;
   /// The findings of a check with no model (`aula preview`, whose drawing of a chapter is its
@@ -1965,21 +1985,31 @@ interface engine {
   /// The error `cue-no-spoken` of `cue` of chapter `chapter` (0 is the title card): its text has
   /// no word that the narrator can say. At the line of the cue.
   cue-no-spoken: func(cue: script-cue, chapter: u32) -> diagnostic;
-  /// The text of `aula check` after its findings (which the host prints with their source
-  /// lines): a line for each note, the line that counts them, and the count line.
-  check-text: func(v: checked-video) -> string;
+  /// The text of a check run from its checked videos: the findings of each file under its path,
+  /// each fix once, at most 5 lines of each code of a video with the rest in one line, the count
+  /// line of each video that is not clean, the total line of a run of more than one video, and
+  /// the `next:` line when it is not clean (unless `site`).
+  check-report: func(report: check-report-input) -> string;
+  /// The notes of the words of `script` in `scope`: the word notes and the reader notes, as
+  /// `video-check` gives them. `unclear` is the unclear words of each cue.
+  word-notes: func(
+    language: narration-language,
+    script: list<list<script-cue>>,
+    scope: option<list<u32>>,
+    unclear: list<list<list<unclear-word>>>,
+  ) -> list<word-note>;
   /// `aula check --json`: the counts, the findings and the notes.
   check-json: func(v: checked-video) -> string;
   /// `aula check --json` for an error that stops the command: one JSON object with the finding
   /// `findings` of the video `name`, as a check with no chapters prints it.
   check-error-json: func(name: string, findings: list<diagnostic>) -> string;
   /// `aula timeline`: the storyboard, each chapter with its items and the findings and notes
-  /// under them, the pace, the notes and the count line.
+  /// under them, the pace, and the count line.
   timeline-text: func(v: checked-video) -> string;
   /// `aula timeline --json`: the model.
   timeline-json: func(v: checked-video) -> string;
-  /// The last line of a check: `<name>: 2 errors, 1 warnings, 0 open moves`.
-  count-line: func(name: string, errors: u32, warnings: u32, open-moves: u32) -> string;
+  /// The last line of a check: `<name>: 2 errors, 1 warnings, 0 open moves, 0 notes`.
+  count-line: func(name: string, errors: u32, warnings: u32, open-moves: u32, notes: u32) -> string;
   /// The phonemes of English text as Kokoro's British voices read it: the project lexicon
   /// `lexicon` (an entry with a problem, `lexicon.problems`, is left out), then aula's pronunciation
   /// lexicon (crates/aula-engine/src/lexicon.rs), then misaki 0.9.4's British G2P
@@ -2030,6 +2060,59 @@ interface engine {
   update-due: func(file: string, now: f64) -> bool;
   /// Writes the cache file `file` with the time `now` and the version `latest`, atomically.
   keep-latest: func(file: string, now: f64, latest: string) -> result<_, diagnostic>;
+
+  // the command line of the CLI
+  /// What the CLI does with a command around its run.
+  record command-plan {
+    /// True when the command narrates: the CLI starts the voice of the language of its
+    /// repository before it loads the repository.
+    narrates: bool,
+    /// True when the CLI checks that the three aula packages have one version before it runs
+    /// (`aula install` puts them at one version, so it skips the check).
+    checks-version: bool,
+    /// True when the command checks every video of its repository before its own step
+    /// (`aula site`).
+    checks-videos: bool,
+  }
+  /// The plan of `command`.
+  plan-command: func(command: string) -> command-plan;
+  /// The language of `aula tokens` from `--language <tag>` (`language`, as given) and
+  /// `--video <id>` (`video`, as given): the tag must be one of the catalog's, `--language`
+  /// takes no `--video`, and without `--video` a language is needed. A Left is a
+  /// `wrong-argument` diagnostic with the same text and the hint for `aula tokens`.
+  tokens-language: func(language: option<string>, video: option<string>) -> result<option<narration-language>, diagnostic>;
+  /// The `version-mismatch` diagnostic when `@beff/aula` (`aula`) or `@beff/aula-method`
+  /// (`method`) has another version than the running CLI `cli`; none when each installed
+  /// package has the CLI's version (a package that is not installed is not compared).
+  one-version: func(cli: string, aula: option<string>, method: option<string>) -> option<diagnostic>;
+  /// A path in a package of `node_modules`: the package's name (`@scope/name` or `name`) and
+  /// the path inside its folder, with `/`.
+  record package-parts {
+    /// The path before the `node_modules` folder of the package; empty when the path starts
+    /// with it.
+    prefix: string,
+    /// The package name: `@scope/name` or `name`.
+    name: string,
+    /// The path inside the package folder, with `/`; may be empty.
+    inside: string,
+    /// The folder of the package: `<prefix>/node_modules/<name>`, or `node_modules/<name>`
+    /// when `prefix` is empty.
+    folder: string,
+  }
+  /// The package of `path` in `node_modules`: the package at the start of a path that starts
+  /// with `node_modules/`, else the last `node_modules` folder of an absolute path (`/`
+  /// separators). None when there is no package there or no name after it.
+  package-path: func(path: string) -> option<package-parts>;
+  /// The package whose folder a host of Node remembers, and its folder.
+  record host-package { name: string, folder: string }
+  /// How the host of Node names a file for diagnostics: `name` is none for a file that is not
+  /// an absolute path, for a file of `glue`, or for a file of an `@beff/aula` package;
+  /// otherwise `node_modules/<name>/<inside>` for a file of a package, or its path from
+  /// `repository`. `package` is the package to remember when the file is of a package.
+  record host-name { name: option<string>, %package: option<host-package> }
+  /// The name of `file` as the host of Node gives it from `repository`, with `glue` its glue
+  /// paths.
+  host-file-name: func(repository: string, file: string, glue: list<string>) -> host-name;
 }
 
 /// The plan of `aula install` (#1758): the package manager of the lockfiles, the `tsconfig.json`
@@ -2577,9 +2660,58 @@ interface site {
   /// it does not exist. `module` is the display path of the module, none for a `theme` package
   /// specifier.
   missing-module: func(shown: string, kind: module-kind, written: string, module: option<string>) -> diagnostic;
-  /// The `bad-entry` diagnostic of a `theme` package specifier (#1444) that no resolver resolves
+  /// The `bad-entry` diagnostic of a theme package specifier (#1444) that no resolver resolves
   /// from `folder`; both paths are display paths.
   unresolved-theme: func(shown: string, folder: string, specifier: string) -> diagnostic;
+
+  /// What the repository of a folder declares, as `withRepository` reads its `aula.json`.
+  record repository-input {
+    /// The display path of `aula.json` from the working directory.
+    shown: string,
+    /// The working directory: display paths are from it.
+    repository: string,
+    /// The folder of `aula.json`.
+    folder: string,
+    /// The entry module, absolute.
+    entry: string,
+    /// The `entry` field, as written.
+    entry-written: string,
+    /// The theme module, absolute; none for a package specifier.
+    theme: option<string>,
+    /// The `theme` field, as written.
+    theme-written: string,
+    /// The `theme` field when it is a package specifier (#1444).
+    theme-specifier: option<string>,
+    /// True when the entry module exists.
+    entry-exists: bool,
+    /// True when the theme module exists; not read when `theme` is none.
+    theme-exists: bool,
+  }
+  /// The plan of a repository from its `aula.json`: the tree root of its bundle, the paths
+  /// of its entry and theme modules from it, the display path of its entry, and the first
+  /// module that does not exist.
+  record repository-plan {
+    /// The folder of the tree of the bundle: `repository` when `folder` is inside it, else
+    /// `folder`.
+    tree-root: string,
+    /// The path of the entry module from `tree-root`, with `/`.
+    entry-path: string,
+    /// The path of the theme module from `tree-root` with `/`, or its package specifier as
+    /// written.
+    theme-path: string,
+    /// The display path of the entry module from `repository`.
+    entry-name: string,
+    /// The `bad-entry` diagnostic of the first module that does not exist, in the order entry,
+    /// then theme; a theme package specifier is not checked.
+    missing: option<diagnostic>,
+  }
+  /// The plan of the repository described by `input`.
+  plan-repository: func(input: repository-input) -> repository-plan;
+  /// The `bad-entry` diagnostic of a repository whose bundle failed because its `theme`
+  /// package specifier (`theme-specifier`) could not be found: one of `errors` names it as
+  /// missing, or has its place at line 1 of the synthetic repository entry (`aula-entry.ts`).
+  /// None when the theme is not a package specifier or no error is about it.
+  repository-theme-error: func(errors: list<diagnostic>, shown: string, theme-written: string, theme-specifier: option<string>) -> option<diagnostic>;
 
   /// The provider of a voice: the narrator code that runs it, and the first part of its id.
   enum provider { aula, phonon }

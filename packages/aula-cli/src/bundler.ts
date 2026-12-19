@@ -47,7 +47,7 @@ export interface NodeTree extends Tree {
 
 /** Reads workspace files relative to `folder`. `real` gives the real path of a linked package
  * folder that is in `folder` (#1072). */
-export function nodeTree(capabilities: Capabilities<FsCapability>, folder: string): NodeTree {
+export function nodeTree(capabilities: Capabilities<FsCapability | RunStorageCapability>, folder: string): NodeTree {
   const repository = path.resolve(folder);
   const resolve = (virtualPath: string): string => diskPath(capabilities, repository, virtualPath);
 

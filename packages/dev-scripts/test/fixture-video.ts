@@ -43,14 +43,15 @@ export async function fixtureVideo(
     cwd,
     folder,
     false,
-    { rules: true, folderLabel: path.relative(cwd, folder) || "." },
+    {
+      rules: true,
+      folderLabel: path.relative(cwd, folder) || ".",
+      command: "timeline",
+      only: id,
+      one: true,
+    },
     async (built): Promise<{ _tag: "Right"; right: { video: ResolvedVideo; host: Host } }> => {
-      const lazy = await selectVideo(capabilities, built, {
-        command: "timeline",
-        only: id == null ? undefined : id,
-        includeDrafts: false,
-        one: true,
-      });
+      const lazy = selectVideo(built);
       return { _tag: "Right", right: { video: await resolveChapters(lazy), host: built.host } };
     },
   );

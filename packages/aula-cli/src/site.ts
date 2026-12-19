@@ -59,7 +59,6 @@ import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { cliVersion, PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { Parsers, type ProvidedModules } from "./parsers.ts";
-import { printDiagnostics } from "./problems.ts";
 import { resolveRepositoryProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the base path (null: none), whether draft
@@ -137,7 +136,7 @@ function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
  * package ships a file of the page that is the same as another file of the package one time
  * (`packageFile`). */
-async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<string, URL>> {
+async function pageFiles(capabilities: Capabilities<FsCapability | RunStorageCapability>): Promise<Map<string, URL>> {
   if (!capabilities.fs.existsSync(new URL("index.html", PAGE))) {
     fault("the site page is not built", "run `pnpm --filter @beff/aula-player build`");
   }
@@ -150,7 +149,7 @@ async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<
   return new Map(
     files.map((file) => [
       file,
-      packageFile(shared, own + file, PACKAGE, (specifier) => new URL(import.meta.resolve(specifier))),
+      packageFile(capabilities, shared, own + file, PACKAGE, (specifier) => new URL(import.meta.resolve(specifier))),
     ]),
   );
 }
@@ -351,7 +350,8 @@ export async function site(
   // A build does not finish with a chapter that fails: no file is written.
   const failed = scriptProblems(projects);
   if (failed.length > 0) {
-    await printDiagnostics(capabilities, folder, failed, (line) => capabilities.log.err(line.trimEnd()));
+    const problems = engine.engine.renderDiagnostics(failed);
+    if (problems !== "") capabilities.log.err(problems.trimEnd());
     return false;
   }
   const { files, copied } = await siteFiles(capabilities, folder, resolved, {

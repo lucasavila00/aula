@@ -157,7 +157,7 @@ test("the chapter view has its items with their lines and notes, and the count l
     undefined,
     "L0022",
   ]);
-  expect(lines.at(-2)).toBe("v: 0 errors, 0 warnings, 0 open moves");
+  expect(lines.at(-2)).toBe("v: 0 errors, 0 warnings, 0 open moves, 0 notes");
 });
 
 test("a finding is under its item with no source block, and with its place only when its line is not the item's", async () => {
@@ -184,23 +184,19 @@ test("a finding is under its item with no source block, and with its place only 
     [
       "   12       -   show the sentence, then its phonemes under it (25%)",
       "              warning[test]: on the show line",
-      "                = hint: a hint",
-      "              warning[test]: inside the move function",
-      "                --> chapter.ts:14:3",
-      "                 = hint: a hint",
-      "              warning[test]: a line after the show",
-      "                --> chapter.ts:13:3",
-      "                 = hint: a hint",
+      "              fix: a hint",
+      "              14:3 warning[test]: inside the move function",
+      "              13:3 warning[test]: a line after the show",
       "   20       - paragraph",
     ].join("\n"),
   );
   expect(text).not.toContain("the source line");
   // A finding of the chapter is under the chapter line, one of the video under the header.
-  expect(text).toContain("The teacher  chapter.ts\n              error[test]: AulaChapter: no metaphor\n");
+  expect(text).toContain("The teacher  chapter.ts\n              1:1 error[test]: AulaChapter: no metaphor\n");
   expect(text).toMatch(/^# How speech is made\n\nbars for phonemes\n {14}error\[test\]: the fonts are missing\n/);
   // With no timing there is no pace.
   expect(text).not.toContain("Pace");
-  expect(text.endsWith("\nv: 2 errors, 3 warnings, 0 open moves\n")).toBe(true);
+  expect(text.endsWith("\nv: 2 errors, 3 warnings, 0 open moves, 0 notes\n")).toBe(true);
   expect(
     getEngine(tested)
       .engine.checkFindings(video)
@@ -212,8 +208,8 @@ test("a finding is under its item with no source block, and with its place only 
     "inside the move function",
     "a line after the show",
   ]);
-  expect(getEngine(tested).engine.countLine(video.name, video.errors, video.warnings, video.openMoves)).toBe(
-    "v: 2 errors, 3 warnings, 0 open moves",
+  expect(getEngine(tested).engine.countLine(video.name, video.errors, video.warnings, video.openMoves, 0)).toBe(
+    "v: 2 errors, 3 warnings, 0 open moves, 0 notes",
   );
 });
 

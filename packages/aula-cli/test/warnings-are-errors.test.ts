@@ -151,7 +151,7 @@ test("one warning with warningsAreErrors is an error in the JSON, the count line
   const text = await runCheck(await ruleProject(true), [], false);
   expect(text.ok).toBe(false);
   expect(text.out.join("\n")).toContain("error[one-warning-rule]: one warning from a rule");
-  expect(text.out).toContain("rule-warning: 1 errors, 0 warnings, 0 open moves");
+  expect(text.out).toContain("rule-warning: 1 errors, 0 warnings, 0 open moves, 0 notes");
 });
 
 test("the same warning without the field stays a warning and passes (#1409)", async () => {
@@ -166,7 +166,7 @@ test("the same warning without the field stays a warning and passes (#1409)", as
   const text = await runCheck(await ruleProject(), [], false);
   expect(text.ok).toBe(true);
   expect(text.out.join("\n")).toContain("warning[one-warning-rule]: one warning from a rule");
-  expect(text.out).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");
+  expect(text.out).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves, 0 notes");
 });
 
 test("the field of aula.json applies to every video of a library (#1652)", async () => {
@@ -291,5 +291,5 @@ test("timeline does not take the mode: the same warning stays a warning there (#
   const run = await runTimeline(await ruleProject(true));
   expect(run.ok).toBe(true);
   expect(run.text).toContain("warning[one-warning-rule]: one warning from a rule");
-  expect(run.text).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");
+  expect(run.text).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves, 0 notes");
 });

@@ -66,14 +66,25 @@ export function deriveRepoState(
   return {
     defaultBranch: resolveDefaultBranch(refs, repo),
     currentRef: resolveCurrentRef(location?.ref, refs, repo),
-    isEmptyRepo: Boolean(location && !location.ref && !location.path && !location.file && refs?.defaultBranch === null),
+    isEmptyRepo: Boolean(
+      location &&
+      !location.ref &&
+      !location.path &&
+      !location.file &&
+      refs?.defaultBranch === null,
+    ),
     readme,
-    readmePath: location && readme ? joinPath(location.path, readme.name) : undefined,
-    openFile: location?.file && file && repoPath(file.path) === location.file ? file : undefined,
+    readmePath:
+      location && readme ? joinPath(location.path, readme.name) : undefined,
+    openFile:
+      location?.file && file && repoPath(file.path) === location.file
+        ? file
+        : undefined,
   };
 }
 
-const repoKey = (repo: ArtifactsRepo) => JSON.stringify([repo.namespace, repo.name]);
+const repoKey = (repo: ArtifactsRepo) =>
+  JSON.stringify([repo.namespace, repo.name]);
 
 /** The list loads on mount. The switcher waits for its first open. */
 export function useRepositories(
@@ -82,7 +93,14 @@ export function useRepositories(
   generation: number,
   paused = false,
 ) {
-  return usePage(load, { namespaces, query: "" }, generation, repoKey, undefined, paused);
+  return usePage(
+    load,
+    { namespaces, query: "" },
+    generation,
+    repoKey,
+    undefined,
+    paused,
+  );
 }
 
 /** Keep the unfiltered list and its cursor intact while paging through matches. */
@@ -104,7 +122,14 @@ export function useRepositorySearch(
 
   // Key by the current text immediately to cancel stale requests. Only start
   // the new request after typing stops, without delaying Load more or retry.
-  return usePage(load, query ? { namespaces, query } : null, generation, repoKey, undefined, settled !== query);
+  return usePage(
+    load,
+    query ? { namespaces, query } : null,
+    generation,
+    repoKey,
+    undefined,
+    settled !== query,
+  );
 }
 
 type Entries = readonly ArtifactsTreeEntry[];
@@ -149,7 +174,8 @@ function createFolderReader(load: NonNullable<ArtifactsLoaders["tree"]>) {
           return entries;
         })
         .finally(() => {
-          if (pending.get(path)?.controller === controller) pending.delete(path);
+          if (pending.get(path)?.controller === controller)
+            pending.delete(path);
         });
       request = { controller, readers: 0, promise };
       pending.set(path, request);
@@ -181,7 +207,14 @@ function createFolderReader(load: NonNullable<ArtifactsLoaders["tree"]>) {
     if (readFolders.has(folderPath)) return;
     readFolders.add(folderPath);
     for (const { name, type } of entries) {
-      if (!name || name === "." || name === ".." || name.includes("/") || type === "gitlink") continue;
+      if (
+        !name ||
+        name === "." ||
+        name === ".." ||
+        name.includes("/") ||
+        type === "gitlink"
+      )
+        continue;
       const path = joinPath(folderPath, name);
       if (type !== "tree") {
         if (!seenFiles.has(path)) {
@@ -255,10 +288,18 @@ function createFolderReader(load: NonNullable<ArtifactsLoaders["tree"]>) {
     }
     onUpdate(snapshot(true));
     let fetchedThisBatch = 0;
-    while (!signal.aborted && queue.length > 0 && fetchedThisBatch < batchLimit) {
+    while (
+      !signal.aborted &&
+      queue.length > 0 &&
+      fetchedThisBatch < batchLimit
+    ) {
       absorbCached();
       if (queue.length === 0) break;
-      const count = Math.min(SEARCH_CONCURRENCY, batchLimit - fetchedThisBatch, queue.length);
+      const count = Math.min(
+        SEARCH_CONCURRENCY,
+        batchLimit - fetchedThisBatch,
+        queue.length,
+      );
       const batch = queue.splice(0, count);
       const restore = () => {
         for (let i = batch.length - 1; i >= 0; i--) {
@@ -269,7 +310,9 @@ function createFolderReader(load: NonNullable<ArtifactsLoaders["tree"]>) {
         }
       };
       signal.addEventListener("abort", restore, { once: true });
-      const settled = await Promise.allSettled(batch.map((path) => read({ ...revision, path }, { signal })));
+      const settled = await Promise.allSettled(
+        batch.map((path) => read({ ...revision, path }, { signal })),
+      );
       signal.removeEventListener("abort", restore);
       if (signal.aborted) return;
 
@@ -325,7 +368,8 @@ export function useArtifactsData(
     (head) => ({ ref: head.hash }),
     location?.tab !== "commits" || Boolean(location.commit),
   );
-  const commitArgs = target && location?.commit ? { ...target, hash: location.commit } : null;
+  const commitArgs =
+    target && location?.commit ? { ...target, hash: location.commit } : null;
   const commit = useLoader(loaders.commit, commitArgs, generation);
   // Diffs are heavy. Only load one while a part that shows it is mounted.
   const commitDiff = useLoader(loaders.commitDiff, commitArgs, generation, {
@@ -336,22 +380,33 @@ export function useArtifactsData(
   // The same revision on both sides has nothing to compare: skip the request.
   const compare = useLoader(
     loaders.compare,
-    target && location?.tab === "compare" && base !== head ? { ...target, base, head, mode: "branch" } : null,
+    target && location?.tab === "compare" && base !== head
+      ? { ...target, base, head, mode: "branch" }
+      : null,
     generation,
   );
-  const tokens = useTokens(loaders, target, location?.tab === "tokens", generation);
+  const tokens = useTokens(
+    loaders,
+    target,
+    location?.tab === "tokens",
+    generation,
+  );
   // A tab change hides these resources. Keep the last exact key so returning
   // to the same revision can display it without another loading screen.
   const paths = useLoader(loaders.paths, revision, generation, {
     paused: !files || !showIndex,
   });
-  const index = useMemo(() => paths?.data && indexFileTree(paths.data), [paths?.data]);
+  const index = useMemo(
+    () => paths?.data && indexFileTree(paths.data),
+    [paths?.data],
+  );
   const folder = revision && location && { ...revision, path: location.path };
   const treeLoader = useRef(loaders.tree);
   treeLoader.current = loaders.tree;
   const revisionKey = JSON.stringify(revision);
   const folders = useMemo(
-    () => createFolderReader((args, options) => treeLoader.current(args, options)),
+    () =>
+      createFolderReader((args, options) => treeLoader.current(args, options)),
     // Inline readers may change identity on every render. Cache by revision.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [revisionKey, generation],
@@ -360,9 +415,15 @@ export function useArtifactsData(
     paused: !files || Boolean(location?.file),
   });
   const readme = location?.file ? undefined : findReadme(tree?.data);
-  const path = location?.file || (folder && readme && joinPath(folder.path, readme.name));
+  const path =
+    location?.file || (folder && readme && joinPath(folder.path, readme.name));
   // One request identity for the README preview and its Code tab.
-  const file = useLoader(loaders.file, revision && path ? { ...revision, path } : null, generation, { paused: !files });
+  const file = useLoader(
+    loaders.file,
+    revision && path ? { ...revision, path } : null,
+    generation,
+    { paused: !files },
+  );
   return {
     folders,
     index,
@@ -394,29 +455,36 @@ function useTokens(
   generation: number,
 ) {
   const scope = loader && target ? JSON.stringify(target) : null;
-  const resource = useRequest<readonly ArtifactsToken[]>(visible ? scope : null, generation, async (signal) => {
-    // Sort only after all pages arrive. Never expose incomplete history.
-    const tokens = new Map<string, ArtifactsToken>();
-    const seen = new Set<string>();
-    let cursor: string | undefined;
-    let offset = 0;
-    while (true) {
-      signal.throwIfAborted();
-      const page: ArtifactsPage<ArtifactsToken> = await loader!({ ...target!, offset, cursor }, { signal });
-      const previousSize = tokens.size;
-      for (const token of page.items) tokens.set(token.id, { ...token });
-      if (!(page.hasMore ?? Boolean(page.cursor))) break;
-      if (page.cursor) {
-        if (seen.has(page.cursor)) throw new Error("Repeated token cursor");
-        seen.add(page.cursor);
-      } else if (tokens.size === previousSize || cursor) {
-        throw new Error("Missing token continuation");
+  const resource = useRequest<readonly ArtifactsToken[]>(
+    visible ? scope : null,
+    generation,
+    async (signal) => {
+      // Sort only after all pages arrive. Never expose incomplete history.
+      const tokens = new Map<string, ArtifactsToken>();
+      const seen = new Set<string>();
+      let cursor: string | undefined;
+      let offset = 0;
+      while (true) {
+        signal.throwIfAborted();
+        const page: ArtifactsPage<ArtifactsToken> = await loader!(
+          { ...target!, offset, cursor },
+          { signal },
+        );
+        const previousSize = tokens.size;
+        for (const token of page.items) tokens.set(token.id, { ...token });
+        if (!(page.hasMore ?? Boolean(page.cursor))) break;
+        if (page.cursor) {
+          if (seen.has(page.cursor)) throw new Error("Repeated token cursor");
+          seen.add(page.cursor);
+        } else if (tokens.size === previousSize || cursor) {
+          throw new Error("Missing token continuation");
+        }
+        offset += page.items.length;
+        cursor = page.cursor;
       }
-      offset += page.items.length;
-      cursor = page.cursor;
-    }
-    return [...tokens.values()];
-  });
+      return [...tokens.values()];
+    },
+  );
 
   const [mutation, setMutation] = useState<{
     scope: string;
@@ -437,7 +505,9 @@ function useTokens(
   const data = useMemo(() => {
     if (!revoked?.size) return resource?.data;
     return resource?.data?.map((token) =>
-      token.state === "active" && revoked.has(token.id) ? { ...token, state: "revoked" as const } : token,
+      token.state === "active" && revoked.has(token.id)
+        ? { ...token, state: "revoked" as const }
+        : token,
     );
   }, [resource?.data, revoked]);
   if (!resource || !scope || !target) return undefined;
@@ -477,7 +547,9 @@ export interface ArtifactsResource<T> {
   refetch?: () => Promise<void>;
 }
 
-export interface ArtifactsLoadedList<T> extends ArtifactsResource<ArtifactsPage<T>> {
+export interface ArtifactsLoadedList<T> extends ArtifactsResource<
+  ArtifactsPage<T>
+> {
   loadMore: () => void;
   failed?: "initial" | "more" | undefined;
   retry: () => void;
@@ -490,9 +562,20 @@ interface Result<T> extends ArtifactsResource<T> {
   failed?: LoadMode;
 }
 export function toError(cause: unknown): ArtifactsError {
-  if (cause && typeof cause === "object" && "message" in cause && typeof cause.message === "string") {
-    const name = "name" in cause && typeof cause.name === "string" ? cause.name : undefined;
-    const status = "status" in cause && typeof cause.status === "number" ? cause.status : undefined;
+  if (
+    cause &&
+    typeof cause === "object" &&
+    "message" in cause &&
+    typeof cause.message === "string"
+  ) {
+    const name =
+      "name" in cause && typeof cause.name === "string"
+        ? cause.name
+        : undefined;
+    const status =
+      "status" in cause && typeof cause.status === "number"
+        ? cause.status
+        : undefined;
     const rawCode = "code" in cause ? cause.code : undefined;
     const isQuota = isQuotaErrorCode(rawCode);
     const code =
@@ -508,14 +591,21 @@ export function toError(cause: unknown): ArtifactsError {
                 ? rawCode
                 : undefined;
     const message = isQuota ? cause.message.trim() : cause.message;
-    const error: ArtifactsError = code !== undefined ? { message, code } : { message };
-    return status === 413 || (isQuota && status !== undefined) ? { ...error, status } : error;
+    const error: ArtifactsError =
+      code !== undefined ? { message, code } : { message };
+    return status === 413 || (isQuota && status !== undefined)
+      ? { ...error, status }
+      : error;
   }
   return { message: String(cause) };
 }
 
 /** `before`, then the items of `after` not already in it. */
-function mergeItems<T>(before: readonly T[], after: readonly T[], getKey: (item: T) => string) {
+function mergeItems<T>(
+  before: readonly T[],
+  after: readonly T[],
+  getKey: (item: T) => string,
+) {
   const seen = new Set(before.map(getKey));
   const merged = [...before];
   for (const item of after) {
@@ -570,7 +660,10 @@ function usePage<T, Args extends object>(
           ...old,
           ...(page.totalCount !== undefined && { totalCount: page.totalCount }),
           items,
-          continuation: pin || old.cursor ? old.continuation : { head: items[0], offset: items.length },
+          continuation:
+            pin || old.cursor
+              ? old.continuation
+              : { head: items[0], offset: items.length },
         };
       }
       return page;
@@ -612,7 +705,11 @@ export function useLoader<T, Args>(
 function useRequest<T>(
   key: string | null,
   generation: number,
-  request: (signal: AbortSignal, mode: LoadMode, previous: T | undefined) => Promise<T>,
+  request: (
+    signal: AbortSignal,
+    mode: LoadMode,
+    previous: T | undefined,
+  ) => Promise<T>,
   { paused = false }: RequestOptions = {},
 ) {
   const [state, setState] = useState<Result<T>>({ key: null });
@@ -650,7 +747,11 @@ function useRequest<T>(
           // A transient failure after denial cannot confirm restored access.
           // Keep dependent reads paused until this key succeeds or changes.
           const error =
-            previous.key === key && previous.error && isAccessDenied(previous.error) ? previous.error : toError(cause);
+            previous.key === key &&
+            previous.error &&
+            isAccessDenied(previous.error)
+              ? previous.error
+              : toError(cause);
           setState({
             key,
             data: isAccessDenied(error) ? undefined : data,
@@ -668,7 +769,11 @@ function useRequest<T>(
   const refreshed = useRef(generation);
   useEffect(() => {
     const cached = latest.current.state;
-    if (key !== null && !paused && (cached.fetching || cached.data === undefined)) {
+    if (
+      key !== null &&
+      !paused &&
+      (cached.fetching || cached.data === undefined)
+    ) {
       // A paused continuation resumes at its own cursor, never at page one.
       refreshed.current = generation;
       void load(cached.fetching ?? "first");
@@ -685,7 +790,8 @@ function useRequest<T>(
   }, [load, generation, paused]);
 
   if (key === null) return undefined;
-  const current: Result<T> = state.key === key ? state : { key, fetching: "first" };
+  const current: Result<T> =
+    state.key === key ? state : { key, fetching: "first" };
   // Keep mounted rows (and the sidebar's scroll position) while paused.
   if (paused && current.data === undefined) return undefined;
   return {

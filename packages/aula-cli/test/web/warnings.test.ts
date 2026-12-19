@@ -116,7 +116,7 @@ describe("aula check timing warnings", () => {
     const checkText = checkOut.join("\n");
     // The move runs 1.5 s, a quarter of its say, for 0.3 s in Manim.
     expect(checkText).toMatch(/warning\[test-clock\]: the move runs 1\.5 s, 0\.3 s in Manim/);
-    expect(checkText).toMatch(/:\d+:\d+/);
+    expect(checkText).toMatch(/^\s*\d+:\d+ warning\[test-clock\]/m);
     expect(checkText).toMatch(/0 errors, 2 warnings/);
   });
 });

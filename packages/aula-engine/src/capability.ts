@@ -18,11 +18,14 @@ export interface Clock {
 }
 export type ClockCapability = Capability<"clock", Clock>;
 
-/** Output lines: `out` and `write` to stdout, `err` to stderr. */
+/** Output lines: `out` and `write` to stdout, `err` to stderr. `progress` is there only when
+ * stderr is a terminal: it writes `line` as one line that replaces itself, and a nullish value
+ * clears it. */
 export interface Log {
   out(line: string): void;
   write(text: string): void;
   err(line: string): void;
+  progress?: ((line: string | null | undefined) => void) | null | undefined;
 }
 export type LogCapability = Capability<"log", Log>;
 

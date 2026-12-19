@@ -1,9 +1,23 @@
-import { ArrowClockwiseIcon, ArrowLeftIcon, CodeIcon, GitCommitIcon } from "@phosphor-icons/react";
+import {
+  ArrowClockwiseIcon,
+  ArrowLeftIcon,
+  CodeIcon,
+  GitCommitIcon,
+} from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge, buttonVariants, Link, cn } from "@cloudflare/kumo";
 import { useAuthor, type ArtifactsShownAuthor } from "./artifacts-authors";
-import { ArtifactsLink, useArrivalFocus, useArtifactsCommitDiff, useArtifactsView } from "./artifacts-context";
-import { ArtifactsDiffBrowser, ArtifactsDiffToolbar, type ArtifactsDiffListHandle } from "./artifacts-diff";
+import {
+  ArtifactsLink,
+  useArrivalFocus,
+  useArtifactsCommitDiff,
+  useArtifactsView,
+} from "./artifacts-context";
+import {
+  ArtifactsDiffBrowser,
+  ArtifactsDiffToolbar,
+  type ArtifactsDiffListHandle,
+} from "./artifacts-diff";
 import {
   ArtifactsEmpty,
   ArtifactsErrorState,
@@ -39,7 +53,8 @@ import { messageBody, shortHash, subject, toMillis } from "./artifacts-utils";
 function initialsOf(name: string, size: number) {
   const words = name.trim().split(/\s+/);
   const first = words[0]?.[0] ?? "";
-  const last = words.length > 1 && size >= 24 ? (words[words.length - 1]?.[0] ?? "") : "";
+  const last =
+    words.length > 1 && size >= 24 ? (words[words.length - 1]?.[0] ?? "") : "";
   return (first + last).toUpperCase() || "?";
 }
 
@@ -109,7 +124,9 @@ function AvatarView({
   const photo = usePhotoLoaded(author.avatarUrl);
   return (
     <span
-      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+      {...(label
+        ? { role: "img", "aria-label": label }
+        : { "aria-hidden": true })}
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-sm font-semibold ring-1 ring-kumo-line",
         colorFor(person.email),
@@ -195,7 +212,12 @@ export function ArtifactsAuthorLabel({
       {/* The name is next to it, so screen readers skip the avatar. */}
       <AvatarView person={person} author={author} size={size} />
       {author.href ? (
-        <Link href={author.href} variant="current" title={person.email} className={cn(nameClasses, nameClassName)}>
+        <Link
+          href={author.href}
+          variant="current"
+          title={person.email}
+          className={cn(nameClasses, nameClassName)}
+        >
           {author.name}
         </Link>
       ) : (
@@ -206,7 +228,10 @@ export function ArtifactsAuthorLabel({
       {author.agent && (
         <span
           data-artifacts-agent=""
-          className={cn("inline-flex shrink-0 items-center gap-1.5 text-xs text-kumo-subtle", nameClassName)}
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 text-xs text-kumo-subtle",
+            nameClassName,
+          )}
         >
           <span aria-hidden>·</span>
           {labels.agent}
@@ -292,7 +317,12 @@ function CommitRowSkeleton(index: number) {
         <ArtifactsSkeletonText width={width} delay={delay} />
         <span className="flex min-w-0 items-center gap-1.5 text-xs">
           <ArtifactsSkeletonShape className="size-4 rounded-sm" delay={delay} />
-          <ArtifactsSkeletonText size="xs" width={100} delay={delay} className="w-40 max-w-full" />
+          <ArtifactsSkeletonText
+            size="xs"
+            width={100}
+            delay={delay}
+            className="w-40 max-w-full"
+          />
         </span>
       </span>
       <ArtifactsSkeletonText
@@ -301,7 +331,10 @@ function CommitRowSkeleton(index: number) {
         delay={delay}
         className="w-14 shrink-0 @max-[640px]/artifacts:hidden"
       />
-      <ArtifactsSkeletonShape className="size-6.5 rounded-md @max-[640px]/artifacts:hidden" delay={delay} />
+      <ArtifactsSkeletonShape
+        className="size-6.5 rounded-md @max-[640px]/artifacts:hidden"
+        delay={delay}
+      />
     </div>
   );
 }
@@ -334,7 +367,10 @@ export function ArtifactsCommitRow({ commit }: { commit: ArtifactsCommit }) {
           {Number.isFinite(committed) && (
             <span className="inline-flex shrink-0 items-center gap-1.5 @max-[640px]/artifacts:hidden">
               <span aria-hidden>·</span>
-              <time dateTime={new Date(committed).toISOString()} suppressHydrationWarning>
+              <time
+                dateTime={new Date(committed).toISOString()}
+                suppressHydrationWarning
+              >
                 {labels.timeAgo(committed)}
               </time>
             </span>
@@ -342,7 +378,10 @@ export function ArtifactsCommitRow({ commit }: { commit: ArtifactsCommit }) {
         </span>
       </span>
       {/* Phones give the author the room; the commit view has both. */}
-      <span className="shrink-0 font-mono text-xs text-kumo-subtle @max-[640px]/artifacts:hidden" title={commit.hash}>
+      <span
+        className="shrink-0 font-mono text-xs text-kumo-subtle @max-[640px]/artifacts:hidden"
+        title={commit.hash}
+      >
         {short}
       </span>
       <ArtifactsLink
@@ -368,10 +407,18 @@ export function ArtifactsCommitRow({ commit }: { commit: ArtifactsCommit }) {
 function CommitMetaSkeleton() {
   return (
     <div className="grid gap-1.5 border-b border-kumo-hairline px-4 pt-1.5 pb-3.5">
-      <ArtifactsSkeletonText size="base" width={100} className="w-80 max-w-full" />
+      <ArtifactsSkeletonText
+        size="base"
+        width={100}
+        className="w-80 max-w-full"
+      />
       <span className="flex h-lh items-center gap-1 text-xs">
         <ArtifactsSkeletonShape className="size-[18px] rounded-sm" />
-        <ArtifactsSkeletonText size="xs" width={100} className="w-56 max-w-full" />
+        <ArtifactsSkeletonText
+          size="xs"
+          width={100}
+          className="w-56 max-w-full"
+        />
       </span>
     </div>
   );
@@ -388,8 +435,15 @@ function CommitFilesSkeleton() {
         count={3}
         row={(index) => (
           <div className={ROW_CLASSES}>
-            <ArtifactsSkeletonShape className="h-5 w-16 rounded-full" delay={index * 0.08} />
-            <ArtifactsSkeletonText width={SKELETON_WIDTHS[index]! / 2} delay={index * 0.08} className="flex-1" />
+            <ArtifactsSkeletonShape
+              className="h-5 w-16 rounded-full"
+              delay={index * 0.08}
+            />
+            <ArtifactsSkeletonText
+              width={SKELETON_WIDTHS[index]! / 2}
+              delay={index * 0.08}
+              className="flex-1"
+            />
           </div>
         )}
       />
@@ -423,7 +477,9 @@ export function ArtifactsCommitView({ className }: ArtifactsCommitViewProps) {
   // With diffs, the diff decides when the view is ready; the path-only
   // commit may still fill in the message sooner.
   const status = hasCommitDiff ? statusOf(diff) : statusOf(paths);
-  const focus = useArrivalFocus(status !== "loading" || !(hasCommitDiff ? diff : paths));
+  const focus = useArrivalFocus(
+    status !== "loading" || !(hasCommitDiff ? diff : paths),
+  );
   if (!location?.commit) return null;
   const detail = (hasCommitDiff ? diff?.data : undefined) ?? paths?.data;
   const hash = detail?.commit.hash ?? location.commit;
@@ -446,7 +502,10 @@ export function ArtifactsCommitView({ className }: ArtifactsCommitViewProps) {
       <span className="font-mono text-xs text-kumo-subtle" title={hash}>
         {shortHash(hash)}
       </span>
-      <ArtifactsLink to={{ repo: location.repo, ref: hash }} className={buttonVariants({ size: "sm" })}>
+      <ArtifactsLink
+        to={{ repo: location.repo, ref: hash }}
+        className={buttonVariants({ size: "sm" })}
+      >
         {labels.browseFiles}
       </ArtifactsLink>
     </div>
@@ -467,7 +526,11 @@ export function ArtifactsCommitView({ className }: ArtifactsCommitViewProps) {
     const parent = detail.parent?.hash ?? detail.commit.parents?.[0];
     body = (
       <>
-        <CommitMeta commit={detail.commit} parent={parent} parentMissing={Boolean(detail.parentMissing)} />
+        <CommitMeta
+          commit={detail.commit}
+          parent={parent}
+          parentMissing={Boolean(detail.parentMissing)}
+        />
         {hasCommitDiff ? (
           diff?.data ? (
             <CommitDiffFiles resource={diff} hash={hash} parent={parent} />
@@ -497,7 +560,10 @@ export function ArtifactsCommitView({ className }: ArtifactsCommitViewProps) {
       {...focus}
       data-artifacts-part="commit-view"
       data-status={status}
-      className={cn("flex min-h-0 flex-1 flex-col text-pretty outline-none", className)}
+      className={cn(
+        "flex min-h-0 flex-1 flex-col text-pretty outline-none",
+        className,
+      )}
     >
       {header}
       {body}
@@ -529,7 +595,11 @@ function CommitMeta({
       >
         {subject(commit.message, labels.noMessage)}
       </h3>
-      {text && <pre className="m-0 font-sans text-sm break-words whitespace-pre-wrap text-kumo-subtle">{text}</pre>}
+      {text && (
+        <pre className="m-0 font-sans text-sm break-words whitespace-pre-wrap text-kumo-subtle">
+          {text}
+        </pre>
+      )}
       <span className="flex flex-wrap items-center gap-x-1 gap-y-1.5 text-xs text-kumo-subtle">
         <ArtifactsAuthorLabel person={commit.author} size={18} />
         <span className="flex flex-wrap items-center gap-1 @max-[640px]/artifacts:basis-full">
@@ -561,7 +631,8 @@ function CommitMeta({
               >
                 {shortHash(parent)}
               </ArtifactsLink>
-              {(commit.parents?.length ?? 0) > 1 && ` +${(commit.parents?.length ?? 1) - 1}`}
+              {(commit.parents?.length ?? 0) > 1 &&
+                ` +${(commit.parents?.length ?? 1) - 1}`}
             </span>
           ) : (
             <span>{labels.firstCommit}</span>
@@ -582,7 +653,10 @@ function TooManyFiles({ hash }: { hash: string }) {
         icon={<GitCommitIcon size={32} aria-hidden />}
         title={labels.tooManyFilesChanged}
         contents={
-          <ArtifactsLink to={{ repo: location.repo, ref: hash }} button={{ size: "sm", variant: "secondary" }}>
+          <ArtifactsLink
+            to={{ repo: location.repo, ref: hash }}
+            button={{ size: "sm", variant: "secondary" }}
+          >
             {labels.browseFilesAt(shortHash(hash))}
           </ArtifactsLink>
         }
@@ -620,7 +694,10 @@ function CommitDiffFiles({
     );
   }
   return (
-    <section aria-label={labels.changedFiles} className="flex min-h-0 flex-1 flex-col">
+    <section
+      aria-label={labels.changedFiles}
+      className="flex min-h-0 flex-1 flex-col"
+    >
       {staleError(resource, labels.loadDiffFailed)}
       <ArtifactsDiffToolbar
         files={data.files}
@@ -686,7 +763,9 @@ function CommitPathFiles({
         </p>
       )}
       {files.length === 0 ? (
-        <p className="m-0 px-4 py-6 text-center text-sm text-kumo-subtle">{labels.noFilesChanged}</p>
+        <p className="m-0 px-4 py-6 text-center text-sm text-kumo-subtle">
+          {labels.noFilesChanged}
+        </p>
       ) : (
         <ul className={LIST_CLASSES} data-artifacts-rows="">
           {files.map((file) => (
@@ -716,13 +795,18 @@ function ChangedFileRow({
   const name = file.oldPath ? `${file.oldPath} → ${file.path}` : file.path;
   return (
     <div className={ROW_CLASSES}>
-      <Badge variant={STATUS_BADGE[file.status]}>{labels.fileStatus[file.status]}</Badge>
+      <Badge variant={STATUS_BADGE[file.status]}>
+        {labels.fileStatus[file.status]}
+      </Badge>
       {at ? (
         <ArtifactsLink
           to={{
             repo: location.repo,
             ref: at,
-            file: file.status === "deleted" ? (file.oldPath ?? file.path) : file.path,
+            file:
+              file.status === "deleted"
+                ? (file.oldPath ?? file.path)
+                : file.path,
           }}
           data-artifacts-row=""
           onKeyDown={onRowKeyDown}

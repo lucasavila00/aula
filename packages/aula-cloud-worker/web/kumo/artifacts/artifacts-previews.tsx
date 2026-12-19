@@ -12,10 +12,18 @@ import {
 } from "react";
 import { Button, Link, Table, cn } from "@cloudflare/kumo";
 import { ArtifactsLink, useArtifactsView } from "./artifacts-context";
-import { ArtifactsDiffList, formatUnifiedPatch, parseUnifiedPatch } from "./artifacts-diff";
+import {
+  ArtifactsDiffList,
+  formatUnifiedPatch,
+  parseUnifiedPatch,
+} from "./artifacts-diff";
 import { ArtifactsFileIcon } from "./artifacts-file-icon";
 import { useLabels, type ArtifactsLabels } from "./artifacts-labels";
-import { ArtifactsEmpty, ArtifactsLoading, FOOTER_CLASSES } from "./artifacts-shared";
+import {
+  ArtifactsEmpty,
+  ArtifactsLoading,
+  FOOTER_CLASSES,
+} from "./artifacts-shared";
 import type {
   ArtifactsDiffFile,
   ArtifactsFile,
@@ -24,7 +32,13 @@ import type {
   ArtifactsPreviewInput,
   ArtifactsPreviewMatch,
 } from "./artifacts-types";
-import { baseName, downloadFile, fileByteSize, formatBytes, parentPath } from "./artifacts-utils";
+import {
+  baseName,
+  downloadFile,
+  fileByteSize,
+  formatBytes,
+  parentPath,
+} from "./artifacts-utils";
 
 export type { ArtifactsPreview, ArtifactsPreviewInput, ArtifactsPreviewMatch };
 
@@ -35,8 +49,13 @@ export type { ArtifactsPreview, ArtifactsPreviewInput, ArtifactsPreviewMatch };
 /** The inline source limit and the default limit for text previews. */
 export const MAX_PREVIEW_BYTES = 1024 * 1024;
 
-export function previewByteLimit(preview: ArtifactsPreview | undefined): number {
-  return preview?.maxBytes ?? (preview?.needs === "url" ? Infinity : MAX_PREVIEW_BYTES);
+export function previewByteLimit(
+  preview: ArtifactsPreview | undefined,
+): number {
+  return (
+    preview?.maxBytes ??
+    (preview?.needs === "url" ? Infinity : MAX_PREVIEW_BYTES)
+  );
 }
 
 const MAX_PDF_MIB = 50;
@@ -44,14 +63,22 @@ const MAX_PDF_BYTES = MAX_PDF_MIB * 1024 * 1024;
 
 function PdfDownload({ file }: { file: ArtifactsFile }) {
   const labels = useLabels();
-  const size = file.size && file.size > MAX_PDF_BYTES ? formatBytes(file.size) : undefined;
+  const size =
+    file.size && file.size > MAX_PDF_BYTES ? formatBytes(file.size) : undefined;
   return (
     <ArtifactsEmpty
       icon={<ArtifactsFileIcon path={file.path} className="size-8" />}
       title={labels.pdfTooLarge}
-      description={labels.pdfLimit(MAX_PDF_MIB, size === formatBytes(MAX_PDF_BYTES) ? undefined : size)}
+      description={labels.pdfLimit(
+        MAX_PDF_MIB,
+        size === formatBytes(MAX_PDF_BYTES) ? undefined : size,
+      )}
       contents={
-        <Button size="sm" variant="secondary" onClick={() => downloadFile(file)}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => downloadFile(file)}
+        >
           {labels.download}
         </Button>
       }
@@ -59,7 +86,15 @@ function PdfDownload({ file }: { file: ArtifactsFile }) {
   );
 }
 
-function TooLargeToPreview({ path, size, onShowAnyway }: { path: string; size: number; onShowAnyway: () => void }) {
+function TooLargeToPreview({
+  path,
+  size,
+  onShowAnyway,
+}: {
+  path: string;
+  size: number;
+  onShowAnyway: () => void;
+}) {
   const labels = useLabels();
   return (
     <ArtifactsEmpty
@@ -82,11 +117,17 @@ interface PreviewRule {
 }
 
 /** Score a preview's name or extension match against a lowercased basename. */
-function pathMatchScore(match: ArtifactsPreviewMatch, name: string, extensions: readonly string[]): number {
+function pathMatchScore(
+  match: ArtifactsPreviewMatch,
+  name: string,
+  extensions: readonly string[],
+): number {
   const { names, extensions: wanted } = match;
   if (names?.some((n) => n.toLowerCase() === name)) return 1000;
   if (wanted) {
-    const hit = extensions.find((ext) => wanted.some((w) => w.toLowerCase() === ext));
+    const hit = extensions.find((ext) =>
+      wanted.some((w) => w.toLowerCase() === ext),
+    );
     if (hit) return hit.split(".").length;
   }
   return -1;
@@ -103,10 +144,14 @@ export function findPreview<P extends PreviewRule>(
   previews: readonly P[],
   file: ArtifactsFile | string,
 ): P | undefined {
-  const name = baseName(typeof file === "string" ? file : file.path).toLowerCase();
+  const name = baseName(
+    typeof file === "string" ? file : file.path,
+  ).toLowerCase();
   // "app.test.ts" → ["test.ts", "ts"], longest first, as Pierre Trees does.
   const segments = name.split(".");
-  const extensions = segments.slice(1).map((_, i) => segments.slice(i + 1).join("."));
+  const extensions = segments
+    .slice(1)
+    .map((_, i) => segments.slice(i + 1).join("."));
   let best: P | undefined;
   let bestScore = -1;
   for (const preview of previews) {
@@ -133,10 +178,15 @@ export function findPreview<P extends PreviewRule>(
  * Resolves a custom file icon from the preview matching `path` by name or
  * extension (without needing file bytes or `url`). Skips `test`-only previews.
  */
-export function findPreviewIcon(previews: readonly ArtifactsPreview[], path: string): ReactNode {
+export function findPreviewIcon(
+  previews: readonly ArtifactsPreview[],
+  path: string,
+): ReactNode {
   const name = baseName(path).toLowerCase();
   const segments = name.split(".");
-  const extensions = segments.slice(1).map((_, i) => segments.slice(i + 1).join("."));
+  const extensions = segments
+    .slice(1)
+    .map((_, i) => segments.slice(i + 1).join("."));
   let best: ArtifactsPreview | undefined;
   let bestScore = -1;
   for (const preview of previews) {
@@ -185,15 +235,24 @@ function useLinkTo(path: string) {
   const paths = queries.paths?.data;
   return useCallback(
     (href: string): ArtifactsLocation | null => {
-      if (!repo || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("#")) return null;
+      if (!repo || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("#"))
+        return null;
       const clean = href.split(/[?#]/, 1)[0] ?? "";
       const target = resolveRelative(path, clean);
       if (target === null) return null;
       // Unknown links open as files. The loader can redirect to a folder.
-      const known = parentPath(target) === folder ? tree?.find((entry) => entry.name === baseName(target)) : undefined;
+      const known =
+        parentPath(target) === folder
+          ? tree?.find((entry) => entry.name === baseName(target))
+          : undefined;
       const directory =
-        clean.endsWith("/") || (known ? known.type === "tree" : paths?.some((p) => p.startsWith(`${target}/`)));
-      return directory ? { repo, ref, path: target } : { repo, ref, file: target };
+        clean.endsWith("/") ||
+        (known
+          ? known.type === "tree"
+          : paths?.some((p) => p.startsWith(`${target}/`)));
+      return directory
+        ? { repo, ref, path: target }
+        : { repo, ref, file: target };
     },
     [repo, ref, folder, tree, paths, path],
   );
@@ -230,12 +289,21 @@ const MarkdownContent = memo(function MarkdownContent({
   }
   return (
     <article
-      className={cn("min-w-0 px-6 py-5 text-sm leading-relaxed text-pretty wrap-anywhere text-kumo-default", className)}
+      className={cn(
+        "min-w-0 px-6 py-5 text-sm leading-relaxed text-pretty wrap-anywhere text-kumo-default",
+        className,
+      )}
     >
       {renderBlocks(source, labels, (href, children, key) => {
         if (/^(https?:|mailto:)/i.test(href)) {
           return (
-            <Link key={key} href={href} variant="inline" target="_blank" rel="noopener noreferrer">
+            <Link
+              key={key}
+              href={href}
+              variant="inline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               {children}
             </Link>
           );
@@ -253,10 +321,19 @@ const MarkdownContent = memo(function MarkdownContent({
   );
 });
 
-type LinkRenderer = (href: string, children: ReactNode, key: string) => ReactNode;
+type LinkRenderer = (
+  href: string,
+  children: ReactNode,
+  key: string,
+) => ReactNode;
 
 /** Inline Markdown: code, bold, italic, links and images (shown as links, never fetched). */
-function renderInline(text: string, link: LinkRenderer, prefix: string, imageLabel: string): ReactNode[] {
+function renderInline(
+  text: string,
+  link: LinkRenderer,
+  prefix: string,
+  imageLabel: string,
+): ReactNode[] {
   const out: ReactNode[] = [];
   const pattern =
     /(`[^`\n]{1,500}`)|(!?\[[^\][\n]{0,500}\]\([^)\s\n]{1,2000}(?:\s+"[^"\n]{0,500}")?\))|(\*\*[^*\n]{1,500}\*\*|(?<!\w)__[^_\n]{1,500}__(?!\w))|(\*[^*\s\n][^*\n]{0,500}\*|(?<!\w)_[^_\s\n][^_\n]{0,500}_(?!\w))/g;
@@ -269,14 +346,19 @@ function renderInline(text: string, link: LinkRenderer, prefix: string, imageLab
     const key = `${prefix}-${index++}`;
     if (match[1]) {
       out.push(
-        <code key={key} className="rounded bg-kumo-recessed px-1 py-0.5 font-mono text-[0.9em]">
+        <code
+          key={key}
+          className="rounded bg-kumo-recessed px-1 py-0.5 font-mono text-[0.9em]"
+        >
           {token.slice(1, -1)}
         </code>,
       );
     } else if (match[2]) {
       const image = token.startsWith("!");
       const [, label, href] = /^!?\[([^\][\n]*)\]\(([^)\s]+)/.exec(token) ?? [];
-      const content = image ? label || imageLabel : renderInline(label ?? "", link, key, imageLabel);
+      const content = image
+        ? label || imageLabel
+        : renderInline(label ?? "", link, key, imageLabel);
       out.push(link(href ?? "", content, key));
     } else if (match[3]) {
       out.push(
@@ -285,7 +367,11 @@ function renderInline(text: string, link: LinkRenderer, prefix: string, imageLab
         </strong>,
       );
     } else {
-      out.push(<em key={key}>{renderInline(token.slice(1, -1), link, key, imageLabel)}</em>);
+      out.push(
+        <em key={key}>
+          {renderInline(token.slice(1, -1), link, key, imageLabel)}
+        </em>,
+      );
     }
     last = match.index + token.length;
   }
@@ -310,12 +396,17 @@ const splitRow = (line: string) =>
     .map((cell) => cell.trim());
 
 /** Block Markdown: headings, paragraphs, lists, code fences, quotes, rules and tables. */
-function renderBlocks(source: string, labels: ArtifactsLabels, link: LinkRenderer): ReactNode[] {
+function renderBlocks(
+  source: string,
+  labels: ArtifactsLabels,
+  link: LinkRenderer,
+): ReactNode[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
   const key = () => `b${blocks.length}`;
-  const inline = (text: string) => renderInline(text, link, key(), labels.image);
+  const inline = (text: string) =>
+    renderInline(text, link, key(), labels.image);
 
   while (i < lines.length) {
     const line = lines[i]!;
@@ -359,7 +450,12 @@ function renderBlocks(source: string, labels: ArtifactsLabels, link: LinkRendere
       continue;
     }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
-      blocks.push(<hr key={key()} className="my-6 border-0 border-t border-kumo-hairline" />);
+      blocks.push(
+        <hr
+          key={key()}
+          className="my-6 border-0 border-t border-kumo-hairline"
+        />,
+      );
       i++;
       continue;
     }
@@ -370,7 +466,10 @@ function renderBlocks(source: string, labels: ArtifactsLabels, link: LinkRendere
         i++;
       }
       blocks.push(
-        <blockquote key={key()} className="my-4 border-l-2 border-kumo-line pl-4 text-kumo-subtle">
+        <blockquote
+          key={key()}
+          className="my-4 border-l-2 border-kumo-line pl-4 text-kumo-subtle"
+        >
           {renderBlocks(quote.join("\n"), labels, link)}
         </blockquote>,
       );
@@ -381,21 +480,37 @@ function renderBlocks(source: string, labels: ArtifactsLabels, link: LinkRendere
       const ordered = /^\s*\d/.test(line);
       const items: string[] = [];
       while (i < lines.length && lines[i]!.trim() !== "") {
-        if (listItem.test(lines[i]!)) items.push(lines[i]!.replace(listItem, ""));
+        if (listItem.test(lines[i]!))
+          items.push(lines[i]!.replace(listItem, ""));
         else items[items.length - 1] += ` ${lines[i]!.trim()}`;
         i++;
       }
       const List = ordered ? "ol" : "ul";
       blocks.push(
-        <List key={key()} className={cn("my-3 flex flex-col gap-1 pl-5", ordered ? "list-decimal" : "list-disc")}>
+        <List
+          key={key()}
+          className={cn(
+            "my-3 flex flex-col gap-1 pl-5",
+            ordered ? "list-decimal" : "list-disc",
+          )}
+        >
           {items.map((item, n) => (
-            <li key={n}>{inline(item.replace(/^\[( |x)\]\s+/i, (_, x: string) => (x === " " ? "☐ " : "☑ ")))}</li>
+            <li key={n}>
+              {inline(
+                item.replace(/^\[( |x)\]\s+/i, (_, x: string) =>
+                  x === " " ? "☐ " : "☑ ",
+                ),
+              )}
+            </li>
           ))}
         </List>,
       );
       continue;
     }
-    if (line.trim().startsWith("|") && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1] ?? "")) {
+    if (
+      line.trim().startsWith("|") &&
+      /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1] ?? "")
+    ) {
       const head = splitRow(line);
       const rows: string[][] = [];
       i += 2;
@@ -542,7 +657,13 @@ function AudioPreview({ url, path }: ArtifactsPreviewInput) {
   return (
     <div className="grid place-items-center bg-kumo-recessed px-6 py-10">
       {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a file in a repository has no caption track to offer */}
-      <audio controls preload="metadata" src={url} aria-label={baseName(path)} className="w-full max-w-xl" />
+      <audio
+        controls
+        preload="metadata"
+        src={url}
+        aria-label={baseName(path)}
+        className="w-full max-w-xl"
+      />
     </div>
   );
 }
@@ -623,7 +744,13 @@ function parseDelimited(text: string, delimiter: string): string[][] {
   return rows;
 }
 
-function PreviewLimit({ file, children }: { file: ArtifactsFile; children: ReactNode }) {
+function PreviewLimit({
+  file,
+  children,
+}: {
+  file: ArtifactsFile;
+  children: ReactNode;
+}) {
   const labels = useLabels();
   return (
     <div
@@ -644,7 +771,10 @@ function PreviewLimit({ file, children }: { file: ArtifactsFile; children: React
 
 function DelimitedTable({ text, path, file }: ArtifactsPreviewInput) {
   const labels = useLabels();
-  const [head = [], ...rows] = useMemo(() => parseDelimited(text, /\.tsv$/i.test(path) ? "\t" : ","), [text, path]);
+  const [head = [], ...rows] = useMemo(
+    () => parseDelimited(text, /\.tsv$/i.test(path) ? "\t" : ","),
+    [text, path],
+  );
   const shown = rows.slice(0, MAX_TABLE_ROWS);
   const columns = Math.max(head.length, ...shown.map((row) => row.length));
   return (
@@ -676,7 +806,9 @@ function DelimitedTable({ text, path, file }: ArtifactsPreviewInput) {
         </Table>
       </div>
       {shown.length < rows.length && (
-        <PreviewLimit file={file}>{labels.showingRows(shown.length, rows.length)}</PreviewLimit>
+        <PreviewLimit file={file}>
+          {labels.showingRows(shown.length, rows.length)}
+        </PreviewLimit>
       )}
     </>
   );
@@ -701,7 +833,8 @@ function stripJsonComments(text: string): string {
     const char = text[i];
     if (char === '"') {
       const start = i;
-      for (i++; i < text.length && text[i] !== '"'; i++) if (text[i] === "\\") i++;
+      for (i++; i < text.length && text[i] !== '"'; i++)
+        if (text[i] === "\\") i++;
       out += text.slice(start, i + 1);
     } else if (char === "/" && text[i + 1] === "/") {
       while (i < text.length && text[i] !== "\n") i++;
@@ -710,7 +843,9 @@ function stripJsonComments(text: string): string {
       const end = text.indexOf("*/", i + 2);
       i = end < 0 ? text.length : end + 1;
     } else if (char === ",") {
-      const next = text.slice(i + 1).match(/^\s*(\/\/[^\n]*\s*|\/\*[\s\S]*?\*\/\s*)*([}\]])?/);
+      const next = text
+        .slice(i + 1)
+        .match(/^\s*(\/\/[^\n]*\s*|\/\*[\s\S]*?\*\/\s*)*([}\]])?/);
       if (!next?.[2]) out += char;
     } else out += char;
   }
@@ -718,35 +853,63 @@ function stripJsonComments(text: string): string {
 }
 
 /** One JSON value; objects and arrays fold with a native `<details>`. */
-function JsonNode({ name, value, depth }: { name?: string | undefined; value: Json; depth: number }) {
+function JsonNode({
+  name,
+  value,
+  depth,
+}: {
+  name?: string | undefined;
+  value: Json;
+  depth: number;
+}) {
   const labels = useLabels();
-  const label = name !== undefined && <span className="text-kumo-link">{JSON.stringify(name)}: </span>;
+  const label = name !== undefined && (
+    <span className="text-kumo-link">{JSON.stringify(name)}: </span>
+  );
   if (value === null || typeof value !== "object") {
     return (
       <div>
         {label}
-        <span className={typeof value === "string" ? "text-kumo-success" : "text-kumo-warning"}>
+        <span
+          className={
+            typeof value === "string"
+              ? "text-kumo-success"
+              : "text-kumo-warning"
+          }
+        >
           {JSON.stringify(value)}
         </span>
       </div>
     );
   }
   const list = Array.isArray(value);
-  const entries: [string, Json][] = list ? value.map((item, index) => [String(index), item]) : Object.entries(value);
+  const entries: [string, Json][] = list
+    ? value.map((item, index) => [String(index), item])
+    : Object.entries(value);
   const shown = entries.slice(0, MAX_JSON_ENTRIES);
   return (
     <details open={depth < 2}>
       <summary className="cursor-pointer marker:text-kumo-subtle">
         {label}
         {list ? "[" : "{"}
-        <span className="text-kumo-subtle"> {labels.jsonEntries(entries.length, list)} </span>
+        <span className="text-kumo-subtle">
+          {" "}
+          {labels.jsonEntries(entries.length, list)}{" "}
+        </span>
       </summary>
       <div className="ml-1.5 border-l border-kumo-hairline pl-4">
         {shown.map(([key, item]) => (
-          <JsonNode key={key} name={list ? undefined : key} value={item} depth={depth + 1} />
+          <JsonNode
+            key={key}
+            name={list ? undefined : key}
+            value={item}
+            depth={depth + 1}
+          />
         ))}
         {depth > 0 && shown.length < entries.length && (
-          <div className="text-kumo-subtle">{labels.moreJsonEntries(entries.length - shown.length)}</div>
+          <div className="text-kumo-subtle">
+            {labels.moreJsonEntries(entries.length - shown.length)}
+          </div>
         )}
       </div>
       {list ? "]" : "}"}
@@ -783,7 +946,10 @@ function JsonTree({ text, path, file }: ArtifactsPreviewInput) {
   const labels = useLabels();
   // Invalid JSON throws here: the block says it can't be previewed, with Show code.
   const value = useMemo(
-    () => JSON.parse(/\.jsonc$/i.test(path) ? stripJsonComments(text) : text) as Json,
+    () =>
+      JSON.parse(
+        /\.jsonc$/i.test(path) ? stripJsonComments(text) : text,
+      ) as Json,
     [text, path],
   );
   const limit = useMemo(() => jsonLimit(value), [value]);
@@ -801,7 +967,11 @@ function JsonTree({ text, path, file }: ArtifactsPreviewInput) {
       {limit.hidden > 0 && (
         <PreviewLimit file={file}>
           {limit.groups === 1
-            ? labels.showingJsonEntries(MAX_JSON_ENTRIES, limit.total, limit.list)
+            ? labels.showingJsonEntries(
+                MAX_JSON_ENTRIES,
+                limit.total,
+                limit.list,
+              )
             : labels.hiddenEntries(limit.hidden)}
         </PreviewLimit>
       )}
@@ -821,8 +991,15 @@ const DIFF_CHANGE_RE = /^(?:\+(?!\+\+)|-(?!--))/m;
 /** Cheap sniff before the size gate; full parsing runs only in PatchPreview. */
 function looksLikeUnifiedPatch(file: ArtifactsFile): boolean {
   const contents = file.file.contents;
-  const sample = fileByteSize(file) > MAX_PREVIEW_BYTES ? contents.slice(0, DIFF_SNIFF_BYTES) : contents;
-  return DIFF_HEADER_RE.test(sample) && DIFF_HUNK_RE.test(sample) && DIFF_CHANGE_RE.test(sample);
+  const sample =
+    fileByteSize(file) > MAX_PREVIEW_BYTES
+      ? contents.slice(0, DIFF_SNIFF_BYTES)
+      : contents;
+  return (
+    DIFF_HEADER_RE.test(sample) &&
+    DIFF_HUNK_RE.test(sample) &&
+    DIFF_CHANGE_RE.test(sample)
+  );
 }
 
 /** A `.diff` or `.patch` file's changed files, in the shape the diff list takes. */
@@ -835,7 +1012,8 @@ function patchFiles(text: string): ArtifactsDiffFile[] {
     seen.set(name, times);
     return {
       path: times > 1 ? `${name} (${times})` : name,
-      ...(diff.status === "renamed" && diff.oldPath !== null && { oldPath: diff.oldPath }),
+      ...(diff.status === "renamed" &&
+        diff.oldPath !== null && { oldPath: diff.oldPath }),
       status: diff.status,
       kind: diff.binary ? "binary" : "text",
       additions: diff.additions,
@@ -867,16 +1045,31 @@ export const builtins = {
     id: "svg",
     match: { extensions: ["svg"] },
     render: ({ text, path }) => (
-      <ImagePreview src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`} name={baseName(path)} />
+      <ImagePreview
+        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`}
+        name={baseName(path)}
+      />
     ),
   },
   image: {
     id: "image",
     match: {
-      extensions: ["png", "jpg", "jpeg", "gif", "webp", "avif", "ico", "bmp", "apng"],
+      extensions: [
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+        "avif",
+        "ico",
+        "bmp",
+        "apng",
+      ],
     },
     needs: "url",
-    render: ({ url, path }) => <ImagePreview src={url ?? ""} name={baseName(path)} />,
+    render: ({ url, path }) => (
+      <ImagePreview src={url ?? ""} name={baseName(path)} />
+    ),
   },
   csv: {
     id: "csv",
@@ -904,7 +1097,11 @@ export const builtins = {
     needs: "url",
     // This is a hard memory limit, independent of the optional consent gate.
     render: (input) =>
-      input.size > MAX_PDF_BYTES ? <PdfDownload file={input.file} /> : <PdfPreview key={input.url} {...input} />,
+      input.size > MAX_PDF_BYTES ? (
+        <PdfDownload file={input.file} />
+      ) : (
+        <PdfPreview key={input.url} {...input} />
+      ),
   },
   audio: {
     id: "audio",
@@ -958,7 +1155,9 @@ class PreviewBoundary extends Component<
     return { error };
   }
   render() {
-    return this.state.error ? this.props.fallback(this.state.error) : this.props.children;
+    return this.state.error
+      ? this.props.fallback(this.state.error)
+      : this.props.children;
   }
 }
 
@@ -1010,10 +1209,19 @@ export function PreviewSlot({
   const linkTo = useLinkTo(file.path);
   const labels = useLabels();
   const [shownKey, setShownKey] = useState<string | null>(null);
-  const size = useMemo(() => knownSize ?? fileByteSize(file), [knownSize, file]);
+  const size = useMemo(
+    () => knownSize ?? fileByteSize(file),
+    [knownSize, file],
+  );
   const consentKey = `${location?.namespace ?? ""}/${location?.repo ?? ""}@${location?.ref ?? ""}:${preview?.id ?? ""}:${file.path}`;
   if (size > previewByteLimit(preview) && shownKey !== consentKey) {
-    return <TooLargeToPreview path={file.path} size={size} onShowAnyway={() => setShownKey(consentKey)} />;
+    return (
+      <TooLargeToPreview
+        path={file.path}
+        size={size}
+        onShowAnyway={() => setShownKey(consentKey)}
+      />
+    );
   }
   if (!preview) return <>{fallback ?? null}</>;
   return (
@@ -1035,7 +1243,12 @@ export function PreviewSlot({
       )}
     >
       <Suspense fallback={<ArtifactsLoading label={labels.loadingPreview} />}>
-        <PreviewRender linkTo={linkTo} preview={preview} file={file} size={size} />
+        <PreviewRender
+          linkTo={linkTo}
+          preview={preview}
+          file={file}
+          size={size}
+        />
       </Suspense>
     </PreviewBoundary>
   );

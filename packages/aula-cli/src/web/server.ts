@@ -46,7 +46,6 @@ import type { LocalVideo } from "aula-project";
 import { nodeTree } from "../bundler.ts";
 import type { WatchCapability, HostedFilesCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { printDiagnostics } from "../problems.ts";
 import { exists, host as repositoryFiles } from "../video.ts";
 import { type Resolved, type Site, siteFiles } from "../site.ts";
 
@@ -201,18 +200,15 @@ export async function serve(
     }
     return siteFiles(capabilities, options.repository, resolved, { base: null, hosts: "site", copyAssets: false });
   };
-  /** The text of `error` in the engine's form of a diagnostic, with its source line, as the
-   * other commands print it. */
-  const errorText = async (error: unknown): Promise<string> => {
-    const lines: string[] = [];
+  /** The text of `error` in the engine's form of a diagnostic, as the other commands print it. */
+  const errorText = (error: unknown): string => {
     const diagnostics = diagnosticsOf(capabilities, error, repositoryFiles(capabilities, options.repository));
-    await printDiagnostics(capabilities, options.repository, diagnostics, (text) => void lines.push(text));
-    return lines.join("\n");
+    return engine.engine.renderDiagnostics(diagnostics).trimEnd();
   };
   /** Prints why the files could not be made once, and gives the text for each request until the
    * next change (500). */
-  const failed = async (error: unknown): Promise<string> => {
-    const text = await errorText(error);
+  const failed = (error: unknown): string => {
+    const text = errorText(error);
     capabilities.log.err(`aula web: ${text}`);
     return text;
   };
@@ -220,7 +216,7 @@ export async function serve(
   const make = async (paths: readonly string[] | null | undefined): Promise<Either<string, Site>> => {
     const made = await settled(build(paths));
     if (made._tag === "Right") return made;
-    return { _tag: "Left", left: await failed(made.left) };
+    return { _tag: "Left", left: failed(made.left) };
   };
   // The headers of cross-origin isolation (#933): the page of `aula web` is isolated on its first
   // load, so a narrator can use WebAssembly threads. A static host cannot send them: there, the
@@ -236,8 +232,8 @@ export async function serve(
     return made._tag === "Right" ? { _tag: "Right", right: made.right.files } : made;
   };
   const server = createServer((request, response) => {
-    answer(capabilities, isolation, watching, files, request, response).catch(async (error: unknown) => {
-      const text = await errorText(error);
+    answer(capabilities, isolation, watching, files, request, response).catch((error: unknown) => {
+      const text = errorText(error);
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${text}`);
       if (!response.headersSent) send(isolation, request, response, `${text}\n`, "text/plain", 500);
       else response.destroy();

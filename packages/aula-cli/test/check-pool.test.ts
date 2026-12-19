@@ -34,9 +34,6 @@ import { nodeEngine } from "@beff/aula/node";
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-/** The line of `aula check` for the draft `wip` that it skips. */
-const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts to check it)";
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
 const VIDEOS = ["start-here", "next-steps", "wip"];
@@ -139,13 +136,8 @@ test("a series: every cue of every video runs on one worker, after one voice sta
   expect(fake.sent.map((request) => request.name)).toEqual(["prepare", ...all.map(() => "predict")]);
   expect(cueTasks(fake.sent).toSorted()).toEqual(all);
   expect(new Set(fake.sent.map((request) => request.module))).toEqual(new Set([CUE_TASK.href]));
-  // The draft resolves first, so its line is first. The two results then follow in completion
-  // order, each block intact.
-  expect(out[0]).toBe(WIP_SKIPPED);
-  const rest = out.slice(1).join("\n");
-  const inOrder = [...first.out, ...second.out].join("\n");
-  const swapped = [...second.out, ...first.out].join("\n");
-  expect(rest === inOrder || rest === swapped).toBe(true);
+  expect(out.some((line) => line.includes("skipping"))).toBe(false);
+  expect(out.at(-1)).toMatch(/^series: 2 videos, 0 errors, \d+ warnings, \d+ open moves, \d+ notes, 1 draft skipped$/);
 });
 
 test("a series: a cue that fails fails only its video", { timeout: 60_000 }, async () => {
@@ -159,34 +151,20 @@ test("a series: a cue that fails fails only its video", { timeout: 60_000 }, asy
   );
   const { ok, out, err } = await checkOn({ run: fake.run, cores: FAKE_WORKERS }, SERIES, false);
   expect(ok).toBe(false);
-  // The draft's line prints at once; the failed video prints the error of its cue and the second
-  // its normal result, in completion order, each block intact.
-  expect(out[0]).toBe(WIP_SKIPPED);
-  const rest = out.slice(1).join("\n");
-  expect(rest).toContain("the cue failed");
-  const secondText = second.out.join("\n");
-  expect(rest.startsWith(secondText) || rest.endsWith(secondText)).toBe(true);
-  expect(err.at(-1)).toBe("1 passed, 1 failed, 1 skipped, 0.0 s");
+  expect(out.join("\n")).toContain("the cue failed");
+  expect(out).toContain("start-here: 1 errors, 0 warnings, 0 open moves, 0 notes");
+  expect(err).toEqual([]);
 });
 
-test(
-  "a series on a real pool of 1 and of 4 workers: the same lines each time, and the same as each video",
-  { timeout: 300_000 },
-  async () => {
-    await using run = await videoRun(await nodeEngine());
-    const pool = { run: threads(), cores: 4 };
-    const each: string[] = [];
-    for (const video of VIDEOS) {
-      const { ok, out } = await checkOn(pool, SERIES, true, video);
-      expect(ok).toBe(true);
-      each.push(...out);
-    }
-    // Completion order varies with the pool, so compare the lines, not their order.
-    const expected = each.toSorted().join("\n");
-    for (const size of [1, 4, 1, 4]) {
-      const { ok, out } = await checkOn({ run: threads(), cores: size }, SERIES, true);
-      expect(ok).toBe(true);
-      expect(out.toSorted().join("\n")).toBe(expected);
-    }
-  },
-);
+test("a series on a real pool of 1 and of 4 workers: the same lines each time", { timeout: 300_000 }, async () => {
+  await using run = await videoRun(await nodeEngine());
+  const first = await checkOn({ run: threads(), cores: 1 }, SERIES, true);
+  expect(first.ok).toBe(true);
+  const expected = first.out.join("\n");
+  expect(expected).not.toBe("");
+  for (const size of [4, 1, 4]) {
+    const { ok, out } = await checkOn({ run: threads(), cores: size }, SERIES, true);
+    expect(ok).toBe(true);
+    expect(out.join("\n")).toBe(expected);
+  }
+});

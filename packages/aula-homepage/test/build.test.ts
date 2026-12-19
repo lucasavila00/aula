@@ -58,9 +58,15 @@ test("a docs page has the row of the docs pages, its Next link, and relative lin
   expect(await build(site, posters)).toEqual({ code: 0, stderr: "" });
   const ask = await readFile(join(site, "docs", "ask", "index.html"), "utf8");
   expect(ask).not.toMatch(/<!-- aula:|\/\* aula:|{{/);
-  expect(ask).toContain('<a href="../../docs/ask/" aria-current="page">Ask for a video</a>');
-  expect(ask).toContain('<a href="../../docs/watch/">Next: Watch and change</a>');
-  expect(ask).toContain('<a class="name" href="../../">');
+  expect(ask).toContain(
+    '<a href="../../docs/ask/" aria-current="page" class="text-page-fg font-semibold no-underline underline-offset-[0.18em] hover:underline">Ask for a video</a>',
+  );
+  expect(ask).toContain(
+    '<a class="text-accent underline underline-offset-[0.18em]" href="../../docs/watch/">Next: Watch and change</a>',
+  );
+  expect(ask).toContain(
+    '<a class="name mr-auto flex items-center gap-2 text-[1.2rem] font-bold text-page-fg no-underline underline-offset-[0.18em]" href="../../">',
+  );
   const share = await readFile(join(site, "docs", "share", "index.html"), "utf8");
   expect(share).not.toContain("Next:");
 });

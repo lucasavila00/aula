@@ -25,7 +25,7 @@ import {
 /** The elements of the page that the UI writes and listens to. */
 export interface UiDom {
   /** The player: it goes into full screen. Its `data-controls` shows or hides the controls over
-   * the picture, and its `data-input` is the kind of the last pointer (app.css). */
+   * the picture, and its `data-input` is the kind of the last pointer (the classes of the player). */
   player: HTMLElement;
   /** The picture, the control bar and its seek bar. */
   stage: HTMLElement;
@@ -151,7 +151,7 @@ export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiSt
   writes.attribute(dom.captions, "aria-pressed", String(on));
   writes.attribute(dom.mute, "aria-pressed", String(state.muted));
   writes.value(dom.volume, String(state.volume));
-  // The context menu at the point of the click; app.css keeps it in the player.
+  // The context menu at the point of the click; the player keeps it in its box.
   writes.hidden(dom.context, state.context == null);
   if (state.context != null) {
     writes.style(dom.context, "--aula-context-x", `${String(state.context.x)}px`);

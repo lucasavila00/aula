@@ -6,7 +6,9 @@ import { findPreviewIcon, usePreviews } from "./artifacts-previews";
 import { baseName } from "./artifacts-utils";
 
 /** Override file icons locally across the block without threading a prop. */
-export const FileIconView = createContext<((path: string) => ReactNode) | undefined>(undefined);
+export const FileIconView = createContext<
+  ((path: string) => ReactNode) | undefined
+>(undefined);
 
 function hasIcon(icon: ReactNode): boolean {
   return icon !== null && icon !== undefined && icon !== false;
@@ -18,14 +20,24 @@ export function fileKind(path: string) {
   const name = baseName(path).toLowerCase();
   const exact = fileNames.get(name);
   if (exact) return exact;
-  for (let dot = name.indexOf("."); dot >= 0; dot = name.indexOf(".", dot + 1)) {
+  for (
+    let dot = name.indexOf(".");
+    dot >= 0;
+    dot = name.indexOf(".", dot + 1)
+  ) {
     const kind = fileExtensions.get(name.slice(dot + 1));
     if (kind) return kind;
   }
   return undefined;
 }
 
-export function ArtifactsFileIcon({ path, className }: { path: string; className?: string }) {
+export function ArtifactsFileIcon({
+  path,
+  className,
+}: {
+  path: string;
+  className?: string;
+}) {
   const renderFileIcon = useContext(FileIconView);
   const previews = usePreviews();
   const override = renderFileIcon?.(path);
@@ -46,7 +58,12 @@ export function ArtifactsFileIcon({ path, className }: { path: string; className
   }
   const kind = fileKind(path);
   if (!kind) {
-    return <FileIcon aria-hidden className={cn("shrink-0 text-kumo-subtle", className)} />;
+    return (
+      <FileIcon
+        aria-hidden
+        className={cn("shrink-0 text-kumo-subtle", className)}
+      />
+    );
   }
   const glyph = fileGlyphs[kind];
   return (

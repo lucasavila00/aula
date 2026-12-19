@@ -551,21 +551,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect((await fetch(`${APP}/v/nosuchlinkxx/`)).status).toBe(404);
   });
 
-  await test.step("the first link plays, with no token, from the media origin", async () => {
-    const asked: string[] = [];
-    page.on("request", (request) => asked.push(request.url()));
-    const answer = await page.goto(links[0] ?? "");
-    const id = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
-    expect(page.url()).toBe(`${MEDIA}/s/${id}/two-columns/`);
-    expect(answer?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
-    expect(answer?.headers()["cross-origin-embedder-policy"]).toBe("require-corp");
-    await plays(page);
-    const bundle = asked.filter((url) => url.includes("aula-bundle.json") || url.includes("/code/"));
-    expect(bundle.length).toBeGreaterThan(0);
-    for (const url of bundle) expect(url.startsWith(`${MEDIA}/s/${id}/two-columns/`), url).toBe(true);
-    expect(asked.filter((url) => url.startsWith(APP))).toEqual([links[0]]);
-  });
-
   await test.step("each push is built: list gives its links, or its errors", async () => {
     const names = [
       ...Object.keys(commits).map((name) => ["finance", name] as const),
@@ -600,6 +585,23 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(await listed("finance", "portuguese")).toContain(
       "the repository is in pt-BR: this app builds repositories in en (AULA_LANGUAGE=en of .env), and R2 has only their hosted files",
     );
+  });
+
+  // After the builds: the first Container start makes Docker change the machine's network, and
+  // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load.
+  await test.step("the first link plays, with no token, from the media origin", async () => {
+    const asked: string[] = [];
+    page.on("request", (request) => asked.push(request.url()));
+    const answer = await page.goto(links[0] ?? "");
+    const id = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
+    expect(page.url()).toBe(`${MEDIA}/s/${id}/two-columns/`);
+    expect(answer?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
+    expect(answer?.headers()["cross-origin-embedder-policy"]).toBe("require-corp");
+    await plays(page);
+    const bundle = asked.filter((url) => url.includes("aula-bundle.json") || url.includes("/code/"));
+    expect(bundle.length).toBeGreaterThan(0);
+    for (const url of bundle) expect(url.startsWith(`${MEDIA}/s/${id}/two-columns/`), url).toBe(true);
+    expect(asked.filter((url) => url.startsWith(APP))).toEqual([links[0]]);
   });
 
   await test.step("code in the Container reaches only npm's registry and the hosted files of R2", async () => {

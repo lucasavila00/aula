@@ -69,30 +69,43 @@ const plural = (count: number, one: string, many: string): string => `${String(c
 const countLine = (series: number | null | undefined, videos: number): string =>
   [...(series == null ? [] : [plural(series, "series", "series")]), plural(videos, "video", "videos")].join(" · ");
 
+/** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
+const PAGE = "font-app text-[14px] leading-5 text-app-default";
+/** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
+const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-8 px-10 py-6 upto640:gap-5 upto640:p-4";
+/** The shell of the page of a repository, with room under the cards. */
+const SHELL_BODY =
+  "mx-auto flex max-w-[1360px] flex-col gap-12 px-10 pt-6 pb-[72px] upto640:gap-8 upto640:px-4 upto640:pt-4 upto640:pb-12";
+/** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
+const CARD_SHADOW = "[box-shadow:0_0_0_1px_var(--color-app-line)]!";
+const PICTURE_FILL = "bg-app-fill";
+const BANNER_TEXT = "text-[18px] leading-7 text-app-subtle upto640:text-lg upto640:leading-6";
+const SMALL = "text-app-subtle text-[14px] leading-5";
+
 /** The breadcrumbs, and the signed-in user with Sign out. */
 function Top({ trail, user }: { trail: readonly (readonly [string, string])[]; user: string }) {
   const last = trail.at(-1);
   return (
-    <div className="app-top">
-      <Breadcrumbs className="app-crumbs">
+    <div className="-my-3 flex min-h-12 items-center gap-3 upto640:-my-2">
+      <Breadcrumbs className="h-auto shrink-0 grow-0 gap-1.5 me-0 text-[14px] leading-5 font-medium [&_a]:text-app-subtle [&_a:hover]:text-app-default">
         {trail.slice(0, -1).flatMap(([label, href]) => [
           <Breadcrumbs.Link key={href} href={href}>
             {label}
           </Breadcrumbs.Link>,
-          <span key={`${href}/`} className="app-sep" aria-hidden="true">
+          <span key={`${href}/`} className="text-app-subtle" aria-hidden="true">
             /
           </span>,
         ])}
         {last != null && <Breadcrumbs.Current>{last[0]}</Breadcrumbs.Current>}
       </Breadcrumbs>
-      <div className="app-user">
-        <Text variant="secondary" as="span" DANGEROUS_className="app-user-name">
+      <div className="ml-auto flex min-w-0 items-center gap-2">
+        <Text variant="secondary" as="span" DANGEROUS_className="truncate text-[14px] leading-5 text-app-subtle">
           {user}
         </Text>
         <Button
           variant="ghost"
           size="sm"
-          className="app-btn app-btn-sm app-btn-ghost"
+          className="inline-flex justify-center whitespace-nowrap text-app-default!"
           onClick={() => router.post("/logout")}
         >
           Sign out
@@ -112,7 +125,7 @@ function Shell({
   children: ReactNode;
 }) {
   return (
-    <main className="app-page app-shell">
+    <main className={`${PAGE} ${SHELL}`}>
       <Top trail={trail} user={user} />
       {children}
     </main>
@@ -143,7 +156,7 @@ function Player({ title, link }: { title: string; link: string }) {
 /** The menu of a repository: its branches, and Delete. */
 function RepositoryMenu({ repository }: { repository: string }) {
   return (
-    <div className="app-menu">
+    <div className="absolute top-4 right-4 flex-none">
       <DropdownMenu>
         <DropdownMenu.Trigger
           render={
@@ -151,22 +164,33 @@ function RepositoryMenu({ repository }: { repository: string }) {
               variant="ghost"
               shape="square"
               size="sm"
-              className="app-btn app-btn-sm app-btn-ghost app-btn-square"
+              className="inline-flex size-9 justify-center rounded-md p-0 whitespace-nowrap text-app-default! hover:bg-app-base"
               aria-label={`More about ${repository}`}
             />
           }
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 fill-current">
             <circle cx="5" cy="12" r="2" />
             <circle cx="12" cy="12" r="2" />
             <circle cx="19" cy="12" r="2" />
           </svg>
         </DropdownMenu.Trigger>
-        <DropdownMenu.Content align="end" sideOffset={4} className="app-sheet">
-          <DropdownMenu.Item onClick={() => router.visit(`${repositoryUrl(repository)}/branches`)}>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={4}
+          className="absolute top-[calc(100%_+_4px)] right-0 z-5 flex min-w-[140px] flex-col rounded-lg bg-app-base p-1 text-kumo-default ring-0 [box-shadow:0_0_0_1px_var(--color-app-line),0_8px_24px_oklch(0%_0_0/0.12)]!"
+        >
+          <DropdownMenu.Item
+            className="min-h-0 leading-5"
+            onClick={() => router.visit(`${repositoryUrl(repository)}/branches`)}
+          >
             Branches
           </DropdownMenu.Item>
-          <DropdownMenu.Item variant="danger" onClick={() => router.delete(repositoryUrl(repository))}>
+          <DropdownMenu.Item
+            variant="danger"
+            className="min-h-0 leading-5"
+            onClick={() => router.delete(repositoryUrl(repository))}
+          >
             Delete
           </DropdownMenu.Item>
         </DropdownMenu.Content>
@@ -179,17 +203,32 @@ function RepositoryMenu({ repository }: { repository: string }) {
  * page of a repository its description and its chapter count. A click opens its published link. */
 function VideoCard({ video, large }: { video: Video; large: boolean }) {
   return (
-    <LayerCard render={<li />} className="app-card">
+    <LayerCard render={<li />} className={`min-w-0 rounded-lg bg-app-elevated ring-0 ${CARD_SHADOW}`}>
       {/* A plain link: the published link is outside the app's pages. */}
-      <a className="app-video" href={video.link}>
-        <span className="app-picture" aria-hidden="true">
+      <a className="group/video block rounded-lg" href={video.link}>
+        <span
+          className={`flex aspect-video items-center justify-center rounded-t-lg px-[12%] text-center font-medium text-app-subtle ${PICTURE_FILL} ${
+            large ? "text-[22px] leading-7" : "text-[16px] leading-6 upto640:text-[13px] upto640:leading-[18px]"
+          }`}
+          aria-hidden="true"
+        >
           <span>{video.title}</span>
         </span>
-        <span className="app-card-text">
-          <span className="app-names">
-            <span className="app-name">{video.title}</span>
-            {large && video.description != null && <span className="app-subtle">{video.description}</span>}
-            {large && <span className="app-subtle app-small">{plural(video.chapters, "chapter", "chapters")}</span>}
+        <span
+          className={`flex items-start gap-2 ${
+            large ? "px-5 pt-4 pb-5" : "px-4 pt-3 pb-[14px] upto640:px-3 upto640:pt-2 upto640:pb-[10px]"
+          }`}
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-1 text-[16px] leading-6">
+            <span
+              className={`font-semibold text-app-strong group-hover/video:underline group-hover/video:underline-offset-[0.15em] ${
+                large ? "text-xl leading-7" : "text-lg leading-6 upto640:text-[14px] upto640:leading-5"
+              }`}
+            >
+              {video.title}
+            </span>
+            {large && video.description != null && <span className="text-app-subtle">{video.description}</span>}
+            {large && <span className={SMALL}>{plural(video.chapters, "chapter", "chapters")}</span>}
           </span>
         </span>
       </a>
@@ -215,19 +254,30 @@ function Videos({
 }) {
   return (
     <Shell trail={[["Videos", "/"]]} user={user}>
-      <div className="app-head">
-        <Text variant="heading" size="lg" as="h1" DANGEROUS_className="app-title">
+      <div className="flex items-center gap-3">
+        <Text
+          variant="heading"
+          size="lg"
+          as="h1"
+          DANGEROUS_className="text-[28px] leading-9 font-semibold text-app-strong"
+        >
           Videos
         </Text>
-        <div className="app-end">
+        <div className="ml-auto flex items-center gap-2">
           <Popover defaultOpen={errors.name != null}>
             <Popover.Trigger
-              render={<Button variant="secondary" size="sm" className="app-btn app-btn-sm app-btn-secondary" />}
+              render={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className={`inline-flex justify-center whitespace-nowrap text-app-default! ring-0 ${CARD_SHADOW}`}
+                />
+              }
             >
               Create
             </Popover.Trigger>
             <Popover.Content align="end">
-              <form onSubmit={create} className="app-create">
+              <form onSubmit={create}>
                 <Input name="name" label="New repository" {...(errors.name == null ? {} : { error: errors.name })} />
                 <Button type="submit" variant="primary">
                   Create repository
@@ -243,18 +293,23 @@ function Videos({
           description="An agent makes one with the MCP tool remote, or create one here."
         />
       ) : (
-        <ul className="app-banners">
+        <ul className="flex flex-col gap-12 pb-12 upto640:gap-8">
           {repositories.map(({ repository, series, videos }) => (
-            <li key={repository} aria-label={`Repository ${repository}`}>
-              <Link className="app-banner" href={repositoryUrl(repository)}>
-                <span className="app-banner-name">{repository}</span>
-                <span className="app-banner-count">{countLine(series, videos.length)}</span>
+            <li key={repository} className="relative flex flex-col gap-4" aria-label={`Repository ${repository}`}>
+              <Link
+                className={`group/banner flex min-h-32 flex-col justify-end gap-1 rounded-xl px-8 py-6 ${PICTURE_FILL} ${CARD_SHADOW} upto640:min-h-24 upto640:px-5 upto640:py-4`}
+                href={repositoryUrl(repository)}
+              >
+                <span className="text-[40px] leading-12 font-bold text-app-strong capitalize group-hover/banner:underline group-hover/banner:underline-offset-[0.12em] upto640:text-[28px] upto640:leading-9">
+                  {repository}
+                </span>
+                <span className={BANNER_TEXT}>{countLine(series, videos.length)}</span>
               </Link>
               <RepositoryMenu repository={repository} />
               {videos.length === 0 ? (
-                <p className="app-none">No videos yet</p>
+                <p className="text-lg leading-6 text-app-subtle">No videos yet</p>
               ) : (
-                <ol className="app-thumbs">
+                <ol className="grid grid-cols-4 gap-4 upto640:grid-cols-2 upto640:gap-3">
                   {videos.map((video) => (
                     <VideoCard key={video.video} video={video} large={false} />
                   ))}
@@ -283,8 +338,8 @@ function Repository({
 }) {
   const videos = series.flatMap((one) => one.videos);
   return (
-    <main className="app-page">
-      <div className="app-shell">
+    <main className={`app-page ${PAGE}`}>
+      <div className={SHELL}>
         <Top
           user={user}
           trail={[
@@ -293,28 +348,38 @@ function Repository({
           ]}
         />
       </div>
-      <section className="app-banner app-wide" aria-labelledby="repository">
-        <div className="app-in">
-          <h1 id="repository" className="app-banner-name">
+      <section
+        className={`relative flex min-h-[380px] flex-col justify-end gap-2 rounded-none p-10 ${PICTURE_FILL} upto640:min-h-60 upto640:p-5`}
+        aria-labelledby="repository"
+      >
+        <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-2">
+          <h1
+            id="repository"
+            className="m-0 text-[80px] leading-[88px] font-bold text-app-strong capitalize upto640:text-[40px] upto640:leading-12"
+          >
             {repository}
           </h1>
-          <span className="app-banner-count">
-            {countLine(kind === "library" ? series.length : null, videos.length)}
-          </span>
+          <span className={BANNER_TEXT}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
         </div>
         <RepositoryMenu repository={repository} />
       </section>
-      <div className="app-shell app-body">
-        {videos.length === 0 && <p className="app-none">No videos yet</p>}
+      <div className={SHELL_BODY}>
+        {videos.length === 0 && <p className="text-lg leading-6 text-app-subtle">No videos yet</p>}
         {series.map((one) => (
-          <section key={one.title} className="app-series" aria-label={kind === "video" ? repository : one.title}>
+          <section
+            key={one.title}
+            className="flex flex-col gap-4"
+            aria-label={kind === "video" ? repository : one.title}
+          >
             {kind !== "video" && (
-              <div className="app-series-head">
-                <h2 className="app-subtitle">{one.title}</h2>
-                <span className="app-subtle">{plural(one.videos.length, "video", "videos")}</span>
+              <div className="flex items-baseline gap-3 text-lg leading-5">
+                <h2 className="text-2xl leading-8 font-semibold text-app-strong upto640:text-xl upto640:leading-7">
+                  {one.title}
+                </h2>
+                <span className="text-app-subtle">{plural(one.videos.length, "video", "videos")}</span>
               </div>
             )}
-            <ol className="app-grid">
+            <ol className="grid grid-cols-3 gap-6 upto900:grid-cols-2 upto640:grid-cols-1">
               {one.videos.map((video) => (
                 <VideoCard key={video.video} video={video} large />
               ))}

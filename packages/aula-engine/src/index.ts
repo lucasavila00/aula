@@ -75,6 +75,7 @@ export type {
   Rect,
   RegionFact,
   Result,
+  RunVideo,
   RoleFont,
   SayPart,
   ScriptCue,
