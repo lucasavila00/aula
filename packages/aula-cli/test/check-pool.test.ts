@@ -26,7 +26,7 @@ import type { FsCapability } from "aula-voice/node";
 import type { RunStorageCapability, TexCapability, AssetsCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
-import { checkRoot } from "../src/commands.ts";
+import { checkRepository } from "../src/commands.ts";
 import { fakeThreads, type Reply, threads } from "./fixtures/test-pool.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
@@ -89,7 +89,7 @@ async function checkOn(
       narrator,
     }),
   );
-  const ok = await checkRoot(capabilities, ROOT, folder, [], false, includeDrafts, video);
+  const ok = await checkRepository(capabilities, ROOT, folder, [], false, includeDrafts, video);
   return { ok, out, err };
 }
 

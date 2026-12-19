@@ -1,4 +1,4 @@
-// `aula check` on a root: its entry module is one video or a series, in the order of `videos`.
+// `aula check` on a repository: its entry module is one video or a series, in the order of `videos`.
 // Drafts are skipped with the shared message unless `--include-drafts`; only-drafts exits 0 (#660).
 // A series prints progress and a short summary on stderr (#677). Each result prints as its video
 // finishes, with its time on stderr; a draft's skip line prints at once (#1367). With
@@ -18,11 +18,11 @@ import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "./fixtures/thumbnail-module.ts";
-import { checkRoot } from "../src/commands.ts";
+import { checkRepository } from "../src/commands.ts";
 import { runJson } from "../src/problems.ts";
 import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
-import { resolveRootProjects, rootPartFindings } from "../src/workspace-load.ts";
+import { resolveRepositoryProjects, repositoryPartFindings } from "../src/workspace-load.ts";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
@@ -43,8 +43,8 @@ const VOICE_LANGUAGE = path.join(ROOT, "packages/aula-cli/test/fixtures/voice-la
 // A series whose `beta` throws when any of its parts loads, and whose `alpha` has a chapter 2
 // that throws when it loads.
 const ISOLATED = path.join(ROOT, "packages/aula-cli/test/fixtures/isolated");
-// The shape of #1426 (in the method package, so its series root can give the theme of the
-// method in its theme.ts, #1433): the root gives the theme; neither video gives one.
+// The shape of #1426 (in the method package, so its series repository can give the theme of the
+// method in its theme.ts, #1433): the repository gives the theme; neither video gives one.
 const CHECK_VIDEO = path.join(ROOT, "packages/aula-method/test/check-video");
 const PLAYLIST = CHECK_VIDEO;
 const STRICT_PLAYLIST = path.join(CHECK_VIDEO, "strict-playlist");
@@ -107,15 +107,15 @@ async function withCaps<T>(
   return { ok: await run(capabilities, out, err), out, err };
 }
 
-/** `aula check --json` on `root`, as the CLI runs it: its exit code. */
+/** `aula check --json` on `repository`, as the CLI runs it: its exit code. */
 function checkJson(
   capabilities: Capabilities<
     AssetsCapability | ClockCapability | NarratorCapability | FsCapability | RunStorageCapability | LogCapability
   >,
-  root: string,
+  repository: string,
 ): Promise<number> {
-  return runJson(capabilities, ROOT, "root", async () =>
-    (await checkRoot(capabilities, ROOT, root, [], true, false, undefined)) ? 0 : 1,
+  return runJson(capabilities, ROOT, "repository", async () =>
+    (await checkRepository(capabilities, ROOT, repository, [], true, false, undefined)) ? 0 : 1,
   );
 }
 
@@ -134,23 +134,23 @@ function jsonResults(out: string[]): { name: string; errors: number }[] {
     });
 }
 
-/** A root whose `theme` is a package specifier (#1444): one video at the root, and a kit linked
+/** A repository whose `theme` is a package specifier (#1444): one video at the repository, and a kit linked
  * in its `node_modules` (a link, as a `file:` kit is: Node strips types outside `node_modules`,
  * and a published kit ships built files) whose `package.json` exports `./theme` to its
  * `theme.ts`. The kit theme gives a background and one rule of its own, inline (the folder
  * installs no `@beff/aula-method`), so a check that loads it warns `kit-only-rule`. The caller
  * disposes the folder (`await using`). */
-async function kitSpecifierRoot() {
+async function kitSpecifierRepository() {
   const temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-kit-specifier-"));
-  const root = temp.path;
-  await fs.mkdir(path.join(root, "kit"), { recursive: true });
-  await fs.mkdir(path.join(root, "node_modules"), { recursive: true });
+  const repository = temp.path;
+  await fs.mkdir(path.join(repository, "kit"), { recursive: true });
+  await fs.mkdir(path.join(repository, "node_modules"), { recursive: true });
   await fs.writeFile(
-    path.join(root, "kit/package.json"),
+    path.join(repository, "kit/package.json"),
     JSON.stringify({ name: "my-kit", exports: { ".": "./theme.ts", "./theme": "./theme.ts" } }),
   );
   await fs.writeFile(
-    path.join(root, "kit/theme.ts"),
+    path.join(repository, "kit/theme.ts"),
     [
       "export default {",
       '  picture: { background: "#102030" },',
@@ -164,17 +164,17 @@ async function kitSpecifierRoot() {
       "",
     ].join("\n"),
   );
-  await fs.symlink("../kit", path.join(root, "node_modules/my-kit"));
+  await fs.symlink("../kit", path.join(repository, "node_modules/my-kit"));
   // The project installs `@beff/aula` as a link, as a real project does (the test process loads
   // the entry natively, without the CLI's module hooks that remap it in `aula check`).
-  await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
-  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(root, "node_modules/@beff/aula"));
+  await fs.mkdir(path.join(repository, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(repository, "node_modules/@beff/aula"));
   await fs.writeFile(
-    path.join(root, "aula.json"),
+    path.join(repository, "aula.json"),
     JSON.stringify({ entry: "./index.ts", theme: "my-kit/theme", language: "en" }),
   );
   await fs.writeFile(
-    path.join(root, "chapter.ts"),
+    path.join(repository, "chapter.ts"),
     [
       'import { AulaChapter, paragraph, say } from "@beff/aula";',
       "",
@@ -189,7 +189,7 @@ async function kitSpecifierRoot() {
     ].join("\n"),
   );
   await fs.writeFile(
-    path.join(root, "index.ts"),
+    path.join(repository, "index.ts"),
     [
       'import { AulaVideo, say } from "@beff/aula";',
       "",
@@ -197,7 +197,7 @@ async function kitSpecifierRoot() {
       "",
     ].join("\n"),
   );
-  await fs.writeFile(path.join(root, "thumbnail.ts"), THUMBNAIL_MODULE);
+  await fs.writeFile(path.join(repository, "thumbnail.ts"), THUMBNAIL_MODULE);
   return temp;
 }
 
@@ -227,7 +227,7 @@ interface GatedControls {
   err: string[];
 }
 
-/** `checkRoot` on `folder` with a mutable fake clock and a gated narrator: the cues of video `i`
+/** `checkRepository` on `folder` with a mutable fake clock and a gated narrator: the cues of video `i`
  * of the series fixture wait `gates[i]`. `drive` runs while the check is in flight: it waits
  * for stderr lines (promises, no timers), sets the clock and opens gates, so completion order is
  * the test's choice, not the scheduler's. */
@@ -318,7 +318,7 @@ async function gatedCheck(
       }),
     }),
   );
-  const checking = checkRoot(capabilities, ROOT, folder, [], true, false, undefined);
+  const checking = checkRepository(capabilities, ROOT, folder, [], true, false, undefined);
   await drive({
     waitForErr,
     setNow: (ms) => {
@@ -333,18 +333,18 @@ async function gatedCheck(
 
 const checkArgs = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
-test("check options: the root, chapters, --video, --json, --include-drafts, --root", async () => {
+test("check options: the repository, chapters, --video, --json, --include-drafts, --repository", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(checkArgs([])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false, video: undefined });
-  expect(checkArgs(["--root", "fixtures", "--json", "--include-drafts"])).toEqual({
-    root: "/work/fixtures",
+  expect(checkArgs([])).toEqual({ repository: "/work", only: [], json: false, includeDrafts: false, video: undefined });
+  expect(checkArgs(["--repository", "fixtures", "--json", "--include-drafts"])).toEqual({
+    repository: "/work/fixtures",
     only: [],
     json: true,
     includeDrafts: true,
     video: undefined,
   });
   expect(checkArgs(["1", "--video", "intro"])).toEqual({
-    root: "/work",
+    repository: "/work",
     only: ["1"],
     json: false,
     includeDrafts: false,
@@ -355,16 +355,16 @@ test("check options: the root, chapters, --video, --json, --include-drafts, --ro
   expect(commandHelp("check").split("\n")[0]).toBe(usageLine("check"));
 });
 
-test("--video <id> <chapter> on a series checks only that video and chapter, with the theme of the series root (#1426, #1433)", async () => {
+test("--video <id> <chapter> on a series checks only that video and chapter, with the theme of the series repository (#1426, #1433)", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["1"], false, false, "intro"),
+    (capabilities) => checkRepository(capabilities, ROOT, PLAYLIST, ["1"], false, false, "intro"),
     () => 0,
     4,
   );
   expect(ok).toBe(true);
   const text = out.join("\n");
-  // The rule of `method` runs: the root theme came from the series root's theme.ts, not from
+  // The rule of `method` runs: the repository theme came from the series repository's theme.ts, not from
   // the video (which gives none, so a check of its folder alone has no such rule).
   expect(text).toContain("warning[paragraph-no-move]: the paragraph has no move");
   // Only the chapter `one` of `intro`: not `two` of intro, and not `outro` at all.
@@ -376,7 +376,7 @@ test("--video <id> <chapter> on a series checks only that video and chapter, wit
   expect(err).toEqual([]);
 
   const json = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["1"], true, false, "intro"),
+    (capabilities) => checkRepository(capabilities, ROOT, PLAYLIST, ["1"], true, false, "intro"),
     () => 0,
     4,
   );
@@ -386,7 +386,7 @@ test("--video <id> <chapter> on a series checks only that video and chapter, wit
 test("a series with no --video still checks every video, with no chapters (#1426)", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, PLAYLIST, [], true, false, undefined),
     () => 0,
     4,
   );
@@ -404,7 +404,7 @@ test("chapters on a series with no --video keep an error, with a hint to give --
   await using run = await videoRun(await nodeEngine());
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["1"], true, false, undefined),
+      (capabilities) => checkRepository(capabilities, ROOT, PLAYLIST, ["1"], true, false, undefined),
       () => 0,
       4,
     ),
@@ -422,7 +422,7 @@ test("an unknown --video id is an error that lists the ids, on a series and on o
   await using run = await videoRun(await nodeEngine());
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, "nope"),
+      (capabilities) => checkRepository(capabilities, ROOT, PLAYLIST, [], true, false, "nope"),
       () => 0,
       4,
     ),
@@ -438,7 +438,7 @@ test("an unknown --video id is an error that lists the ids, on a series and on o
   // On a folder that gives one video, --video must name that video, as in `timeline`.
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, INTRO, [], true, false, "outro"),
+      (capabilities) => checkRepository(capabilities, ROOT, INTRO, [], true, false, "outro"),
       () => 0,
       4,
     ),
@@ -448,14 +448,14 @@ test("an unknown --video id is an error that lists the ids, on a series and on o
 test("--video naming the one video of a folder works, with only its own theme (#1426, #1433)", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, INTRO, ["1"], false, false, "intro"),
+    (capabilities) => checkRepository(capabilities, ROOT, INTRO, ["1"], false, false, "intro"),
     () => 0,
     4,
   );
   expect(ok).toBe(true);
   const text = out.join("\n");
-  // The folder of the video alone: no root theme of its own, so no rule of the method runs,
-  // and nothing warns for the missing root theme.
+  // The folder of the video alone: no repository theme of its own, so no rule of the method runs,
+  // and nothing warns for the missing repository theme.
   expect(text).not.toContain("paragraph-no-move");
   expect(out).toContain("intro: 0 errors, 0 warnings, 0 open moves");
 });
@@ -463,7 +463,7 @@ test("--video naming the one video of a folder works, with only its own theme (#
 test("warningsAreErrors of aula.json applies under --video (#1426, #1652)", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, STRICT_PLAYLIST, ["1"], false, false, "intro"),
+    (capabilities) => checkRepository(capabilities, ROOT, STRICT_PLAYLIST, ["1"], false, false, "intro"),
     () => 0,
     4,
   );
@@ -476,13 +476,13 @@ test("--video naming a draft needs --include-drafts, as in the commands of one v
   await using run = await videoRun(await nodeEngine());
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, "wip"),
+      (capabilities) => checkRepository(capabilities, ROOT, SERIES, [], true, false, "wip"),
       () => 0,
       4,
     ),
   ).rejects.toThrow("aula check: wip is a draft");
   const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, true, "wip"),
+    (capabilities) => checkRepository(capabilities, ROOT, SERIES, [], true, true, "wip"),
     () => 0,
     4,
   );
@@ -493,7 +493,7 @@ test("--video naming a draft needs --include-drafts, as in the commands of one v
 test("multi list: skips drafts with the shared message and checks the rest", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, SERIES, [], true, false, undefined),
     () => 0,
     4,
   );
@@ -522,7 +522,7 @@ test("multi list: skips drafts with the shared message and checks the rest", asy
 test("singleton list: skips a draft project folder with the shared message and exits 0", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, DRAFT, [], true, false, undefined),
     () => 0,
     4,
   );
@@ -534,7 +534,7 @@ test("singleton list: skips a draft project folder with the shared message and e
 test("singleton list: --include-drafts checks a draft project folder", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true, true),
+    (capabilities) => checkRepository(capabilities, ROOT, DRAFT, [], true, true),
     () => 0,
     4,
   );
@@ -547,7 +547,7 @@ test("singleton list: --include-drafts checks a draft project folder", async () 
 test("a chapter that an import statement brings in is chapter-static-import, at the chapter (ADR 16)", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, STATIC_CHAPTER, [], true, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, STATIC_CHAPTER, [], true, false, undefined),
     () => 0,
     4,
   );
@@ -567,7 +567,7 @@ test("a chapter that an import statement brings in is chapter-static-import, at 
 test("a recommended narrator that does not speak the language of the video is voice-language at the AulaVideo call", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, VOICE_LANGUAGE, [], true, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, VOICE_LANGUAGE, [], true, false, undefined),
     () => 0,
     4,
   );
@@ -588,10 +588,10 @@ test("a recommended narrator that does not speak the language of the video is vo
   });
 });
 
-test("rootPartFindings gives the static-import findings of the bundle", async () => {
+test("repositoryPartFindings gives the static-import findings of the bundle", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok: findings } = await withCaps(
-    (capabilities) => rootPartFindings(capabilities, STATIC_CHAPTER, false, ["static-chapter"], false),
+    (capabilities) => repositoryPartFindings(capabilities, STATIC_CHAPTER, false, ["static-chapter"], false),
     () => 0,
     4,
   );
@@ -606,7 +606,7 @@ test("rootPartFindings gives the static-import findings of the bundle", async ()
 test("multi list: --include-drafts keeps draft projects in the list", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok: res } = await withCaps(
-    (capabilities) => resolveRootProjects(capabilities, SERIES, true),
+    (capabilities) => resolveRepositoryProjects(capabilities, SERIES, true),
     () => 0,
     4,
   );
@@ -617,9 +617,9 @@ test("multi list: --include-drafts keeps draft projects in the list", async () =
 
 test("a theme from a package specifier loads in aula check and its rules run (#1444)", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using temp = await kitSpecifierRoot();
+  await using temp = await kitSpecifierRepository();
   const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, temp.path, [], false, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, temp.path, [], false, false, undefined),
     () => 0,
     4,
   );
@@ -629,19 +629,19 @@ test("a theme from a package specifier loads in aula check and its rules run (#1
   expect(out).toContain("kit-video: 0 errors, 1 warnings, 0 open moves");
 });
 
-test("a theme from a package specifier bundles (site/web) from the declared root and applies (#1444)", async () => {
+test("a theme from a package specifier bundles (site/web) from the declared repository and applies (#1444)", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using temp = await kitSpecifierRoot();
+  await using temp = await kitSpecifierRepository();
   const { ok: res } = await withCaps(
-    (capabilities) => resolveRootProjects(capabilities, temp.path, false),
+    (capabilities) => resolveRepositoryProjects(capabilities, temp.path, false),
     () => 0,
     4,
   );
   expect(res._tag).toBe("Right");
-  if (res._tag !== "Right") throw new Error("the root did not resolve");
+  if (res._tag !== "Right") throw new Error("the repository did not resolve");
   const resolved = res.right;
   expect(resolved.projects.map((p) => p.id)).toEqual(["kit-video"]);
-  // The kit theme is in the bundle (the synthetic entry imports the specifier from the root)
+  // The kit theme is in the bundle (the synthetic entry imports the specifier from the repository)
   // and laid under the video: its background is the project's.
   expect(resolved.bundle.files.map((file) => file.code).join("\n")).toContain("kit-only-rule");
   expect(resolved.projects[0]?.background).toBe("#102030");
@@ -650,7 +650,7 @@ test("a theme from a package specifier bundles (site/web) from the declared root
 test("a series: the order of videos, not of the folder names; false when any video fails", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, FAILING, [], true, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, FAILING, [], true, false, undefined),
     () => 0,
     4,
   );
@@ -678,7 +678,7 @@ test("a series: the order of videos, not of the folder names; false when any vid
 test("multi list: progress and summary stay on stderr with --json", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out, err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, SERIES, [], true, false, undefined),
     () => 0,
     4,
   );
@@ -695,7 +695,7 @@ test("multi list: summary uses the clock for total time", async () => {
   await using run = await videoRun(await nodeEngine());
   let calls = 0;
   const { err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, SERIES, [], true, false, undefined),
     () => (calls++ === 0 ? 0 : 4500),
     4,
   );
@@ -706,7 +706,7 @@ test("multi list: a total of 119.6 seconds is 2 min 0 s, never 60 seconds", asyn
   await using run = await videoRun(await nodeEngine());
   let calls = 0;
   const { err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, SERIES, [], true, false, undefined),
     () => (calls++ === 0 ? 0 : 119_600),
     4,
   );
@@ -784,34 +784,40 @@ test("a series: a fast failure prints before a slow pass; the result stays false
 
 test("an entry module that exports something else is not-entry, naming the file and its aula.json", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-other-"));
-  const root = rootFolder.path;
-  await fs.writeFile(path.join(root, "aula.json"), '{"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}');
-  await fs.writeFile(path.join(root, "theme.ts"), "export default {};\n");
-  await fs.writeFile(path.join(root, "video.ts"), "export default 1;\n");
+  await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-other-"));
+  const repository = repositoryFolder.path;
+  await fs.writeFile(
+    path.join(repository, "aula.json"),
+    '{"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}',
+  );
+  await fs.writeFile(path.join(repository, "theme.ts"), "export default {};\n");
+  await fs.writeFile(path.join(repository, "video.ts"), "export default 1;\n");
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, root, [], false, false, undefined),
+      (capabilities) => checkRepository(capabilities, ROOT, repository, [], false, false, undefined),
       () => 0,
       4,
     ),
   ).rejects.toThrow(
-    `the default export of ${path.relative(ROOT, path.join(root, "video.ts"))} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${path.relative(ROOT, path.join(root, "aula.json"))} declares it as entry`,
+    `the default export of ${path.relative(ROOT, path.join(repository, "video.ts"))} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${path.relative(ROOT, path.join(repository, "aula.json"))} declares it as entry`,
   );
 });
 
 test("with --json, a chapter that imports a file outside its folder is one JSON object with the bundle-error of that chapter", async () => {
   await using run = await videoRun(await nodeEngine());
   await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-outside-"));
-  const root = path.join(tempFolder.path, "root");
-  await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
-  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(root, "node_modules/@beff/aula"));
+  const repository = path.join(tempFolder.path, "repository");
+  await fs.mkdir(path.join(repository, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(repository, "node_modules/@beff/aula"));
   await fs.writeFile(path.join(tempFolder.path, "outside.ts"), "export const word = 'a square.';\n");
-  await fs.writeFile(path.join(root, "aula.json"), '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}');
-  await fs.writeFile(path.join(root, "theme.ts"), "export default {};\n");
-  await fs.writeFile(path.join(root, "thumbnail.ts"), THUMBNAIL_MODULE);
   await fs.writeFile(
-    path.join(root, "chapter.ts"),
+    path.join(repository, "aula.json"),
+    '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}',
+  );
+  await fs.writeFile(path.join(repository, "theme.ts"), "export default {};\n");
+  await fs.writeFile(path.join(repository, "thumbnail.ts"), THUMBNAIL_MODULE);
+  await fs.writeFile(
+    path.join(repository, "chapter.ts"),
     [
       'import { AulaChapter, paragraph, say } from "@beff/aula";',
       'import { word } from "../outside.ts";',
@@ -827,7 +833,7 @@ test("with --json, a chapter that imports a file outside its folder is one JSON 
     ].join("\n"),
   );
   await fs.writeFile(
-    path.join(root, "index.ts"),
+    path.join(repository, "index.ts"),
     [
       'import { AulaVideo, say } from "@beff/aula";',
       "",
@@ -836,7 +842,7 @@ test("with --json, a chapter that imports a file outside its folder is one JSON 
     ].join("\n"),
   );
   const { ok: code, out } = await withCaps(
-    (capabilities) => checkJson(capabilities, root),
+    (capabilities) => checkJson(capabilities, repository),
     () => 0,
     4,
   );
@@ -863,14 +869,17 @@ test("with --json, a chapter that imports a file outside its folder is one JSON 
 test("with --json, a video module that throws an AulaError while it runs is one JSON object with that error", async () => {
   await using run = await videoRun(await nodeEngine());
   await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-throws-"));
-  const root = path.join(tempFolder.path, "root");
-  await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
-  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(root, "node_modules/@beff/aula"));
-  await fs.writeFile(path.join(root, "aula.json"), '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}');
-  await fs.writeFile(path.join(root, "theme.ts"), "export default {};\n");
-  await fs.writeFile(path.join(root, "thumbnail.ts"), THUMBNAIL_MODULE);
+  const repository = path.join(tempFolder.path, "repository");
+  await fs.mkdir(path.join(repository, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(repository, "node_modules/@beff/aula"));
   await fs.writeFile(
-    path.join(root, "index.ts"),
+    path.join(repository, "aula.json"),
+    '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}',
+  );
+  await fs.writeFile(path.join(repository, "theme.ts"), "export default {};\n");
+  await fs.writeFile(path.join(repository, "thumbnail.ts"), THUMBNAIL_MODULE);
+  await fs.writeFile(
+    path.join(repository, "index.ts"),
     [
       'import { AulaChapter, AulaVideo, paragraph, say } from "@beff/aula";',
       "",
@@ -887,7 +896,7 @@ test("with --json, a video module that throws an AulaError while it runs is one 
     ].join("\n"),
   );
   const { ok: code, out } = await withCaps(
-    (capabilities) => checkJson(capabilities, root),
+    (capabilities) => checkJson(capabilities, repository),
     () => 0,
     4,
   );
@@ -895,7 +904,7 @@ test("with --json, a video module that throws an AulaError while it runs is one 
   expect(out).toHaveLength(1);
   const parsed: unknown = JSON.parse(out[0] ?? "");
   expect(parsed).toMatchObject({
-    name: "root",
+    name: "repository",
     errors: 1,
     warnings: 0,
     openMoves: 0,
@@ -916,7 +925,7 @@ test("with --json, a wrong argument is one JSON object with the wrong-argument f
   const { ok: code, out } = await withCaps(
     (capabilities) =>
       runJson(capabilities, ROOT, "check-video", async () =>
-        (await checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, "nope")) ? 0 : 1,
+        (await checkRepository(capabilities, ROOT, PLAYLIST, [], true, false, "nope")) ? 0 : 1,
       ),
     () => 0,
     4,
@@ -931,10 +940,10 @@ test("with --json, a wrong argument is one JSON object with the wrong-argument f
   });
 });
 
-test("a check of the whole root reports each part that does not load at its place, and checks the rest", async () => {
+test("a check of the whole repository reports each part that does not load at its place, and checks the rest", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, ISOLATED, [], false, false, undefined),
+    (capabilities) => checkRepository(capabilities, ROOT, ISOLATED, [], false, false, undefined),
     () => 0,
     4,
   );
@@ -957,7 +966,7 @@ test("--video <id> loads no part of another video, and <chapter> loads no other 
     [["0"], "alpha: 0 errors, 0 warnings, 0 open moves"],
   ] as const) {
     const { ok, out } = await withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, ISOLATED, only, false, false, "alpha"),
+      (capabilities) => checkRepository(capabilities, ROOT, ISOLATED, only, false, false, "alpha"),
       () => 0,
       4,
     );
@@ -970,12 +979,12 @@ test("--video <id> loads no part of another video, and <chapter> loads no other 
 test("the videos of aula web load when a chapter of one of them does not load: the error is that video's", async () => {
   await using run = await videoRun(await nodeEngine());
   const { ok: res } = await withCaps(
-    (capabilities) => resolveRootProjects(capabilities, ISOLATED, false),
+    (capabilities) => resolveRepositoryProjects(capabilities, ISOLATED, false),
     () => 0,
     4,
   );
   expect(res._tag).toBe("Right");
-  if (res._tag !== "Right") throw new Error("the root did not resolve");
+  if (res._tag !== "Right") throw new Error("the repository did not resolve");
   const resolved = res.right;
   expect(resolved.projects.map((p) => p.id)).toEqual(["alpha", "beta"]);
   const texts = resolved.projects.map((p) => p.texts());
@@ -985,13 +994,13 @@ test("the videos of aula web load when a chapter of one of them does not load: t
   ]);
 });
 
-/** A series root in a temporary folder whose videos `alpha` and `beta` each have one chapter
+/** A series repository in a temporary folder whose videos `alpha` and `beta` each have one chapter
  * module, and the chapter of `beta` does not parse. The caller disposes the folder (`await using`). */
-async function syntaxErrorRoot() {
+async function syntaxErrorRepository() {
   const folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-syntax-"));
-  const root = folder.path;
-  await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
-  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(root, "node_modules/@beff/aula"));
+  const repository = folder.path;
+  await fs.mkdir(path.join(repository, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(repository, "node_modules/@beff/aula"));
   const files: Record<string, string> = {
     "aula.json": '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}',
     "theme.ts": "export default {};\n",
@@ -1018,15 +1027,15 @@ async function syntaxErrorRoot() {
     ].join("\n");
   }
   for (const [file, text] of Object.entries(files)) {
-    await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
-    await fs.writeFile(path.join(root, file), text);
+    await fs.mkdir(path.dirname(path.join(repository, file)), { recursive: true });
+    await fs.writeFile(path.join(repository, file), text);
   }
   return folder;
 }
 
 test("a chapter module that does not parse is an error of that chapter: the other videos check", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using folder = await syntaxErrorRoot();
+  await using folder = await syntaxErrorRepository();
   // The error of the chapter is Node's (vite's, under vitest): only its place is the same.
   const beta = ["error: video beta, chapter 1", "beta: 1 errors, 0 warnings, 0 open moves"];
   for (const [only, id, ok, lines] of [
@@ -1035,7 +1044,7 @@ test("a chapter module that does not parse is an error of that chapter: the othe
     [["1"], "beta", false, beta],
   ] as const) {
     const { ok: passed, out } = await withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, folder.path, only, false, false, id),
+      (capabilities) => checkRepository(capabilities, ROOT, folder.path, only, false, false, id),
       () => 0,
       4,
     );
@@ -1051,14 +1060,14 @@ test("a chapter module that does not parse is an error of that chapter: the othe
 
 test("the videos of aula web load when a chapter module of one of them does not parse: the error is that chapter's", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using folder = await syntaxErrorRoot();
+  await using folder = await syntaxErrorRepository();
   const { ok: res } = await withCaps(
-    (capabilities) => resolveRootProjects(capabilities, folder.path, false),
+    (capabilities) => resolveRepositoryProjects(capabilities, folder.path, false),
     () => 0,
     4,
   );
   expect(res._tag).toBe("Right");
-  if (res._tag !== "Right") throw new Error("the root did not resolve");
+  if (res._tag !== "Right") throw new Error("the repository did not resolve");
   const resolved = res.right;
   expect(resolved.projects.map((p) => p.id)).toEqual(["alpha", "beta"]);
   const texts = resolved.projects.map((p) => p.texts());

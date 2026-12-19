@@ -37,12 +37,12 @@ import { plays } from "../host-page.ts";
 // `aula-cloud dev` downloads nothing), and `aula-cloud dev` (Wrangler, on this machine, with its
 // Containers in Docker). The tokens come from a real Keycloak (Docker, the realms of ../keycloak/).
 // Through the MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with
-// one video each), checks each refusal, and Playwright plays a link. Then real `git` pushes a root
+// one video each), checks each refusal, and Playwright plays a link. Then real `git` pushes a repository
 // of two videos of the fixtures (with the packed aula and CLI in vendor/) to branches through the
 // git URL of `remote`. Each push is built in a Container: the test plays a preview link of `list`,
-// sees the errors of a broken commit and of a root of another language, the requests that code in
+// sees the errors of a broken commit and of a repository of another language, the requests that code in
 // the Container can make, and `publish` (the first main, a fast-forward, a merge and a conflict).
-// A second root of one video, "onboarding", is built and published too. The web app signs in at
+// A second repository of one video, "onboarding", is built and published too. The web app signs in at
 // Keycloak, creates a repository, lists the published videos of each repository and plays one,
 // plays a video of main in a frame, shows a branch (its check, its code diff, its video beside the
 // video of main), publishes it (the home page shows its new title), deletes a branch and deletes a
@@ -52,7 +52,7 @@ import { plays } from "../host-page.ts";
 /** The largest upload: the constant MAX_UPLOAD_BYTES of the Worker (500 MB). */
 const MAX_UPLOAD = 500_000_000;
 
-/** The published link of a video of the root of the test. */
+/** The published link of a video of the repository of the test. */
 const published = (video: string) => `${APP}/r/finance/${video}/`;
 
 /** The title of a published video, from its bundle. */
@@ -62,12 +62,12 @@ async function title(video: string): Promise<string> {
   return String(Reflect.get(Object(await bundle.json()), "title"));
 }
 
-/** The files of the root in git, in the work tree of a clone. */
+/** The files of the repository in git, in the work tree of a clone. */
 const COLUMNS = "two-columns/index.ts";
 const SHORT = "two-columns-short/index.ts";
 const CHAPTER = "two-columns/a-bank-in-two-columns.ts";
 
-/** The entry of the root "finance": a series of two videos. */
+/** The entry of the repository "finance": a series of two videos. */
 const FINANCE = [
   'import { AulaSeries } from "@beff/aula";',
   'import twoColumns from "./two-columns/index.ts";',
@@ -77,39 +77,39 @@ const FINANCE = [
   "",
 ].join("\n");
 
-/** The entry of the root "onboarding": one video, two-columns-short with another title. */
+/** The entry of the repository "onboarding": one video, two-columns-short with another title. */
 const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
 
-/** A root `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
+/** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
  * with the entry `entry`, the example kit and the packed aula and CLI in vendor/, and its
  * package-lock.json: what Claude pushes. Gives its folder. */
-async function testRoot(
+async function testRepository(
   folder: string,
   packed: { aula: string; cli: string },
   name: string,
   entry: string,
 ): Promise<string> {
-  const root = join(folder, `${name}-root`);
-  await mkdir(join(root, "vendor"), { recursive: true });
-  await cp(packed.aula, join(root, "vendor/aula.tgz"));
-  await cp(packed.cli, join(root, "vendor/aula-cli.tgz"));
+  const repository = join(folder, `${name}-repository`);
+  await mkdir(join(repository, "vendor"), { recursive: true });
+  await cp(packed.aula, join(repository, "vendor/aula.tgz"));
+  await cp(packed.cli, join(repository, "vendor/aula-cli.tgz"));
   for (const video of ["two-columns", "two-columns-short"]) {
-    await cp(join(ROOT, "fixtures", video), join(root, video), { recursive: true });
+    await cp(join(ROOT, "fixtures", video), join(repository, video), { recursive: true });
   }
   const kit = join(ROOT, "examples/example-kit");
   for (const file of await readdir(kit)) {
-    if (file.endsWith(".ts")) await cp(join(kit, file), join(root, "example-kit", file));
+    if (file.endsWith(".ts")) await cp(join(kit, file), join(repository, "example-kit", file));
   }
   await writeFile(
-    join(root, "example-kit/package.json"),
+    join(repository, "example-kit/package.json"),
     JSON.stringify({ name: "example-kit", private: true, type: "module", exports: { ".": "./index.ts" } }),
   );
   await writeFile(
-    join(root, "aula.json"),
+    join(repository, "aula.json"),
     '{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en"\n}\n',
   );
-  await writeFile(join(root, "theme.ts"), "const theme = {};\nexport default theme;\n");
-  await writeFile(join(root, "index.ts"), entry);
+  await writeFile(join(repository, "theme.ts"), "const theme = {};\nexport default theme;\n");
+  await writeFile(join(repository, "index.ts"), entry);
   const manifest = {
     name,
     private: true,
@@ -120,10 +120,10 @@ async function testRoot(
       "example-kit": "file:example-kit",
     },
   };
-  await writeFile(join(root, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
-  await writeFile(join(root, ".gitignore"), "node_modules/\n");
-  run("npm", ["install", "--package-lock-only", "--no-audit", "--no-fund"], root);
-  return root;
+  await writeFile(join(repository, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
+  await writeFile(join(repository, ".gitignore"), "node_modules/\n");
+  run("npm", ["install", "--package-lock-only", "--no-audit", "--no-fund"], repository);
+  return repository;
 }
 
 /** The script that the branch `egress` runs in the Container (the preinstall script of npm ci):
@@ -189,9 +189,9 @@ async function tool(bearer: string, name: string, args: object): Promise<{ text:
   return { text, refused: Reflect.get(Object(result), "isError") === true };
 }
 
-/** The git URL that the tool `remote` gives for `root`. */
-async function remoteUrl(bearer: string, root: string): Promise<string> {
-  const { text, refused } = await tool(bearer, "remote", { root });
+/** The git URL that the tool `remote` gives for `repository`. */
+async function remoteUrl(bearer: string, repository: string): Promise<string> {
+  const { text, refused } = await tool(bearer, "remote", { repository });
   expect(refused, text).toBe(false);
   const url = /http:\/\/x:[^@\s]+@localhost:\d+\/git\/[^\s]+\.git/.exec(text)?.[0];
   if (url == null) throw new Error(`the tool remote gave no git URL: ${text}`);
@@ -221,17 +221,17 @@ function gitOk(cwd: string, ...args: string[]): string {
   return output.trim();
 }
 
-test("aula-cloud: an upload gives a link that plays, and git keeps a root, with Keycloak's tokens", async ({
+test("aula-cloud: an upload gives a link that plays, and git keeps a repository, with Keycloak's tokens", async ({
   page,
   cloud,
 }) => {
   test.setTimeout(480_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
   // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
-  // roots in git, the player and aula-cloud for the app.
+  // repositories in git, the player and aula-cloud for the app.
   const { packed } = cloud;
-  const source = await testRoot(temp.path, packed, "finance", FINANCE);
-  const onboardingSource = await testRoot(temp.path, packed, "onboarding", ONBOARDING);
+  const source = await testRepository(temp.path, packed, "finance", FINANCE);
+  const onboardingSource = await testRepository(temp.path, packed, "onboarding", ONBOARDING);
   const short = join(onboardingSource, SHORT);
   await writeFile(short, (await readFile(short, "utf8")).replace("say`Two Columns Short`", "say`Your First Week`"));
   run("tar", ["-xzf", packed.cloud], temp.path);
@@ -279,8 +279,8 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     const calls: [string, object][] = [
       ["upload", {}],
       ["list", {}],
-      ["remote", { root: "finance" }],
-      ["publish", { root: "finance", commit: "0".repeat(40) }],
+      ["remote", { repository: "finance" }],
+      ["publish", { repository: "finance", commit: "0".repeat(40) }],
     ];
     for (const [name, args] of calls) {
       expect((await mcp(null, "tools/call", { name, arguments: args })).status, name).toBe(401);
@@ -309,7 +309,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
 
   const bearer = await token("aula", "claude");
 
-  // The source in git: the root "finance", cloned and pushed with real git through the Worker.
+  // The source in git: the repository "finance", cloned and pushed with real git through the Worker.
   // Each push to a branch is built in a Container (Docker, of `wrangler dev`). The pushes come
   // first: the builds run while the test checks the uploads.
   const work = join(temp.path, "finance");
@@ -330,14 +330,14 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(text).toContain(from);
     await writeFile(join(work, path), text.replace(from, to));
   };
-  /** The line of `list` of a branch of a root: its commit, then its links, its errors or
+  /** The line of `list` of a branch of a repository: its commit, then its links, its errors or
    * `building`. */
-  const listed = async (root: string, name: string): Promise<string> => {
+  const listed = async (repository: string, name: string): Promise<string> => {
     const { text } = await tool(bearer, "list", {});
     const all = text.split("\n");
-    const start = all.indexOf(root);
+    const start = all.indexOf(repository);
     if (start === -1) return "";
-    // The lines of the root: up to the next line that is not indented (the next root).
+    // The lines of the repository: up to the next line that is not indented (the next repository).
     const next = all.slice(start + 1).findIndex((line) => !line.startsWith(" "));
     const lines = all.slice(start + 1, next === -1 ? all.length : start + 1 + next);
     const at = lines.findIndex((line) => line.startsWith(`  ${name} @`));
@@ -347,16 +347,16 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     return [lines[at], ...rest.slice(0, end === -1 ? rest.length : end)].join("\n");
   };
   const preview = (name: string, video: string) => `${APP}/r/finance/@${commits[name] ?? ""}/${video}/`;
-  /** The second root, of one video, and the commit of its branch. */
+  /** The second repository, of one video, and the commit of its branch. */
   const onboarding = join(temp.path, "onboarding");
   let firstWeek = "";
 
-  await test.step("remote makes a root; a branch push goes through, also one over 1 MiB", async () => {
-    expect((await tool(bearer, "list", {})).text).toContain("no root yet");
-    expect((await tool(bearer, "remote", { root: "../finance" })).refused).toBe(true);
+  await test.step("remote makes a repository; a branch push goes through, also one over 1 MiB", async () => {
+    expect((await tool(bearer, "list", {})).text).toContain("no repository yet");
+    expect((await tool(bearer, "remote", { repository: "../finance" })).refused).toBe(true);
     const url = await remoteUrl(bearer, "finance");
     gitOk(temp.path, "clone", url, work);
-    // The root with the packed packages of aula in vendor/ (about 32 MB): over 1 MiB, git sends a
+    // The repository with the packed packages of aula in vendor/ (about 32 MB): over 1 MiB, git sends a
     // probe request first (its body is only a flush, 0000).
     await cp(source, work, { recursive: true });
     gitOk(work, "switch", "-c", "maria/two-columns");
@@ -379,7 +379,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   // The other branches start from the first commit: their builds run at the same time.
   const base = commits["maria/two-columns"] ?? "";
   await test.step("each push starts a build", async () => {
-    // A second root, of one video: its build runs with those of finance.
+    // A second repository, of one video: its build runs with those of finance.
     gitOk(temp.path, "clone", await remoteUrl(bearer, "onboarding"), onboarding);
     await cp(onboardingSource, onboarding, { recursive: true });
     gitOk(onboarding, "switch", "-c", "first-week");
@@ -394,7 +394,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
       edit(CHAPTER, "export default AulaChapter(", 'throw new Error("a broken chapter");\nexport default AulaChapter('),
     );
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
-    // Code of the root: npm ci runs the preinstall script of the root's package.json.
+    // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
     await branch("egress", base, async () => {
       await writeFile(join(work, "probe.cjs"), probe(hostedUrl));
       await edit(
@@ -520,7 +520,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     await expect
       .poll(
         async () =>
-          (await Promise.all(names.map(([root, name]) => listed(root, name)))).filter((line) =>
+          (await Promise.all(names.map(([repository, name]) => listed(repository, name)))).filter((line) =>
             line.endsWith(": building"),
           ),
         {
@@ -544,7 +544,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(broken).not.toContain(APP);
     expect((await fetch(preview("broken", "two-columns"), { redirect: "manual" })).status).toBe(404);
     expect(await listed("finance", "portuguese")).toContain(
-      "the root is in pt-BR: this app builds roots in en (AULA_LANGUAGE=en of .env), and R2 has only their hosted files",
+      "the repository is in pt-BR: this app builds repositories in en (AULA_LANGUAGE=en of .env), and R2 has only their hosted files",
     );
   });
 
@@ -578,27 +578,27 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   });
 
   await test.step("publish refuses a commit that failed its build, and makes main", async () => {
-    expect((await tool(bearer, "publish", { root: "finance", commit: "c3d4" })).refused).toBe(true);
-    expect((await tool(bearer, "publish", { root: "nosuchroot", commit: base })).refused).toBe(true);
-    const broken = await tool(bearer, "publish", { root: "finance", commit: commits["broken"] ?? "" });
+    expect((await tool(bearer, "publish", { repository: "finance", commit: "c3d4" })).refused).toBe(true);
+    expect((await tool(bearer, "publish", { repository: "nosuchrepository", commit: base })).refused).toBe(true);
+    const broken = await tool(bearer, "publish", { repository: "finance", commit: commits["broken"] ?? "" });
     expect(broken.refused).toBe(true);
     expect(broken.text).toContain("failed its build");
     expect(main()).toBe("");
     expect((await fetch(published("two-columns"), { redirect: "manual" })).status).toBe(404);
-    const madeMain = await tool(bearer, "publish", { root: "finance", commit: base });
+    const madeMain = await tool(bearer, "publish", { repository: "finance", commit: base });
     expect(madeMain).toEqual({
       text: [`main of finance is ${base}`, published("two-columns"), published("two-columns-short")].join("\n"),
       refused: false,
     });
     expect(main()).toBe(base);
-    expect(await tool(bearer, "publish", { root: "onboarding", commit: firstWeek })).toEqual({
+    expect(await tool(bearer, "publish", { repository: "onboarding", commit: firstWeek })).toEqual({
       text: [`main of onboarding is ${firstWeek}`, `${APP}/r/onboarding/two-columns-short/`].join("\n"),
       refused: false,
     });
   });
 
   /** The banner and the videos of a repository on the front page. */
-  const section = (root: string) => page.getByRole("listitem", { name: `Repository ${root}`, exact: true });
+  const section = (repository: string) => page.getByRole("listitem", { name: `Repository ${repository}`, exact: true });
 
   await test.step("the web app signs in at Keycloak, and a repository shows its series", async () => {
     await page.goto(`${APP}/`);
@@ -613,7 +613,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
       .getByRole("link", { name: /^finance/ })
       .click();
     await page.waitForURL(`${APP}/repositories/finance`);
-    // The root of finance is a series of two videos, and its main is published.
+    // The repository of finance is a series of two videos, and its main is published.
     const series = page.getByRole("region", { name: "Finance", exact: true });
     await expect(series.getByRole("heading", { name: "Finance" })).toBeVisible();
     await expect(series.getByRole("link", { name: /^Two Columns(?! Short)/ })).toHaveAttribute(
@@ -732,10 +732,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   await test.step("two branches that changed different videos both publish: the second merges", async () => {
     const bob = commits["bob/columns"] ?? "";
     const alice = commits["alice/short"] ?? "";
-    expect((await tool(bearer, "publish", { root: "finance", commit: bob })).text).toBe(
+    expect((await tool(bearer, "publish", { repository: "finance", commit: bob })).text).toBe(
       [`main of finance is ${bob}`, published("two-columns"), published("two-columns-short")].join("\n"),
     );
-    const merged = await tool(bearer, "publish", { root: "finance", commit: alice });
+    const merged = await tool(bearer, "publish", { repository: "finance", commit: alice });
     expect(merged.refused, merged.text).toBe(false);
     const merge = main();
     expect(merged.text).toBe(
@@ -756,7 +756,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
 
   await test.step("two branches that changed the same line conflict", async () => {
     const merge = main();
-    const carol = await tool(bearer, "publish", { root: "finance", commit: commits["carol/columns"] ?? "" });
+    const carol = await tool(bearer, "publish", { repository: "finance", commit: commits["carol/columns"] ?? "" });
     expect(carol.refused).toBe(true);
     expect(carol.text).toContain(`conflicts with main (${merge}) in ${COLUMNS}`);
     expect(main()).toBe(merge);

@@ -16,14 +16,17 @@ test("each input changes the resolved video", async () => {
     chapters: [],
   });
   const base = resolveVideo(video, EN);
-  expect(resolveVideo(video, { ...EN, rootTheme: { picture: { ink: "#123456" } } }).theme.picture.ink).toBe("#123456");
+  expect(resolveVideo(video, { ...EN, repositoryTheme: { picture: { ink: "#123456" } } }).theme.picture.ink).toBe(
+    "#123456",
+  );
   expect(base.theme.picture.ink).not.toBe("#123456");
   expect(resolveVideo(video, { ...EN, language: "pt-br" }).language).toBe("pt-br");
   expect(
-    resolveVideo(video, { ...EN, rootTheme: { narration: { narrator: "phonon/maeve" } } }).theme.narration.narrator,
+    resolveVideo(video, { ...EN, repositoryTheme: { narration: { narrator: "phonon/maeve" } } }).theme.narration
+      .narrator,
   ).toBe("phonon/maeve");
   expect(base.theme.narration.narrator).toBe("aula/aula");
-  expect(resolveVideo(video, { ...EN, rootTheme: { picture: { notice: "Draft" } } }).theme.picture.notice).toBe(
+  expect(resolveVideo(video, { ...EN, repositoryTheme: { picture: { notice: "Draft" } } }).theme.picture.notice).toBe(
     "Draft",
   );
   expect(base.theme.picture.notice).toBe(false);

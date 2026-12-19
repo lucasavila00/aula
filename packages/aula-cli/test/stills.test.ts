@@ -41,7 +41,7 @@ import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import { threads } from "./fixtures/test-pool.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { renderPictures } from "../src/render.ts";
-import { resolveRootProjects } from "../src/workspace-load.ts";
+import { resolveRepositoryProjects } from "../src/workspace-load.ts";
 import { nodeBundler, nodeTree } from "../src/bundler.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -136,7 +136,7 @@ test(
       fs: testFs,
       log: lineLog([], null),
     });
-    const resolved = await resolveRootProjects(capabilities, fixtures, false);
+    const resolved = await resolveRepositoryProjects(capabilities, fixtures, false);
     if (resolved._tag === "Left") throw new Error(resolved.left.map((d) => d.message).join("\n"));
     const { projects } = resolved.right;
     const siteProject = projects.find((one) => one.id === "bank-funding-and-solvency");

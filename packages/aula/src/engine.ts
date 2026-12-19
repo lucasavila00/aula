@@ -4231,11 +4231,11 @@ export interface ChapterSlot {
   /** The file of `file` (an asset) that `use` takes at the call `used`, or the error at the line
    * of the call (`resolveAsset`). */
   asset(file: unknown, used: Error, use: AssetUse): ResolvedAsset | Diagnostic;
-  /** The name of the file of `file` from the root of the run (`assetName`). */
+  /** The name of the file of `file` from the repository of the run (`assetName`). */
   assetName(file: unknown): string;
 }
 
-/** What the engine gets for an `embed`: the paths of the clip and of its image from the root of
+/** What the engine gets for an `embed`: the paths of the clip and of its image from the repository of
  * the run, the kind and the length of the clip, and the problems of its files (at the line of the
  * `embed`). With a problem, the clip is a sound of no length, as the engine takes a clip that
  * cannot play. */

@@ -131,9 +131,9 @@ pub fn languages() -> &'static [Language] {
     &LANGUAGES
 }
 
-/// The hosted files that `aula check` and `aula site` of a root in `language` load with the
+/// The hosted files that `aula check` and `aula site` of a repository in `language` load with the
 /// default voice: the aula-voice weight file of the language and the files that its tagger reads
-/// (none for English). A host that has these files of a language narrates its roots.
+/// (none for English). A host that has these files of a language narrates its repositories.
 pub fn hosted_files(language: NarrationLanguage) -> Vec<PinnedFile> {
     let mut files = vec![language.info().aula_voice.file()];
     if let Some(tagger) = crate::taggers::tagger(language) {

@@ -483,14 +483,14 @@ async function packageModule(tree: Tree, folder: string, subpath: string): Promi
 
 /** The module of the bare `specifier` imported by `importer`: in the `node_modules` folders
  * from the importer's folder up to the root, as Node finds it. A package that is a link to a
- * folder in the root has the real path of that folder (`Tree.real`); any other package keeps
+ * folder in the repository has the real path of that folder (`Tree.real`); any other package keeps
  * `node_modules/<name>/<path>`. */
 async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null | undefined> {
   const { name, subpath } = packageOf(specifier);
   for (let dir = dirname(importer); ; dir = dirname(dir)) {
     const linked = dir === "" ? `node_modules/${name}` : `${dir}/node_modules/${name}`;
-    // A file has one name: its real path from the root, when the package is a link to a folder
-    // in the root (#1072).
+    // A file has one name: its real path from the tree, when the package is a link to a folder
+    // in the tree (#1072).
     const found = await packageModule(tree, (await tree.real?.(linked)) ?? linked, subpath);
     if (found != null) return found;
     if (dir === "") return null;
@@ -571,12 +571,12 @@ export const ENTRY_HINT =
 export async function bundleWorkspace(
   bundler: Bundler,
   tree: Tree,
-  root: string,
+  name: string,
   entry: string,
 ): Promise<Either<Diagnostic[], BundledWorkspace>> {
-  if ((await tree.read(entry)) == null) throw new Error(`no ${entry} in ${root}`);
+  if ((await tree.read(entry)) == null) throw new Error(`no ${entry} in ${name}`);
   const bundled = await bundle(bundler, tree, entry, PROVIDED_IMPORTS);
   if (bundled._tag === "Left") return bundled;
   const { inputs, ...split } = bundled.right;
-  return { _tag: "Right", right: { bundle: { name: root, ...split }, inputs } };
+  return { _tag: "Right", right: { bundle: { name, ...split }, inputs } };
 }

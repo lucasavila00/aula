@@ -21,7 +21,7 @@ import type { UiStrings } from "./ui-catalog/index.ts";
 /** The homepage of aula, where the aula link of the bar goes: the one URL that the viewer UI links
  * to (#1550). */
 export const AULA_URL = "https://lucasavila00.github.io/aula/";
-/** The markup of the player, with the strings of its root (#1459). */
+/** The markup of the player, with the strings of its repository (#1459). */
 export function markup(strings: UiStrings): string {
   const controls = strings.controls;
   return `

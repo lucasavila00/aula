@@ -323,7 +323,7 @@ export class Page implements View {
   onViewerChoice: (name: string) => void = () => undefined;
 
   readonly document: Document;
-  /** The strings of the player in the language of its root (#1459), resolved by the app from
+  /** The strings of the player in the language of its repository (#1459), resolved by the app from
    * the page's hosts; English for a page made without one (the tests). */
   readonly strings: UiStrings;
 

@@ -34,7 +34,7 @@ export const VIEWS = [
 ] as const satisfies readonly ViewSpec[];
 
 /** The label of the view `view` for display, as the caller resolved it in the language of its
- * root (#1459). Display only: no bundle, page or route names a view by its label, and the name
+ * repository (#1459). Display only: no bundle, page or route names a view by its label, and the name
  * and path of a view stay the English machine ids. */
 export function viewLabel(view: ViewName, label: string): string {
   return label;
@@ -55,7 +55,7 @@ export const { VIDEO_PAGE_MARK } = engineConstants;
 /** The title of the page of the view `view` of a video on the site with the title `site`, which
  * the app sets when it starts and as it moves: the player has the title of its video (the site's
  * title for the list, `video` null), and another view the title of the video and its label
- * `label` (resolved by the caller in the language of its root, #1459). `site-files` of the engine
+ * `label` (resolved by the caller in the language of its repository, #1459). `site-files` of the engine
  * writes only the title of the video in the pages of a site. */
 export function viewTitle(
   site: string,

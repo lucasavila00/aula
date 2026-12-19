@@ -1,4 +1,4 @@
-// Load a fixture root through its bundle, as `aula check` does: the tree of files on the disk,
+// Load a fixture repository through its bundle, as `aula check` does: the tree of files on the disk,
 // the synthetic entry of `aula.json`, source maps that name the original modules and the host that
 // reads the files of the tree. Tests read the project and use the host for the files it names.
 
@@ -21,8 +21,8 @@ import {
 } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import { bundleWorkspace, noAulaJson, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "../src/bundle.ts";
-import { declaredRoot, writtenBundle } from "../src/node.ts";
-import { declaredEntryTree, loadBuiltVideos, ROOT_ENTRY, workspaceHost } from "../src/workspace.ts";
+import { declaredRepository, writtenBundle } from "../src/node.ts";
+import { declaredEntryTree, loadBuiltVideos, REPOSITORY_ENTRY, workspaceHost } from "../src/workspace.ts";
 import type { FsCapability } from "aula-voice/node";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
@@ -55,16 +55,16 @@ const player = () => ({
   "@beff/aula-method": new URL("../../aula-method/src/index.ts", import.meta.url).href,
 });
 
-/** The project `videoId` (or the one video) of the root `folder`, loaded through its bundle, and
+/** The project `videoId` (or the one video) of the repository `folder`, loaded through its bundle, and
  * the host of its files. */
 export async function loadFixture(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   folder: string,
   videoId?: string | null | undefined,
 ): Promise<{ project: ResolvedVideo; host: Host }> {
-  const root = path.resolve(folder);
-  const declared = await declaredRoot(capabilities, ROOT, root);
-  if (declared == null) throw new Problems([noAulaJson(root)]);
+  const repository = path.resolve(folder);
+  const declared = await declaredRepository(capabilities, ROOT, repository);
+  if (declared == null) throw new Problems([noAulaJson(repository)]);
   const rel = (file: string): string => path.relative(ROOT, file).split(path.sep).join("/");
   const tree = diskTree();
   const modules = {
@@ -77,9 +77,14 @@ export async function loadFixture(
     language: declared.language,
     warningsAreErrors: declared.warningsAreErrors,
   };
-  const bundled = await bundleWorkspace(esbuild, declaredEntryTree(tree, modules), path.basename(root), ROOT_ENTRY);
+  const bundled = await bundleWorkspace(
+    esbuild,
+    declaredEntryTree(tree, modules),
+    path.basename(repository),
+    REPOSITORY_ENTRY,
+  );
   if (bundled._tag === "Left") throw new Problems(bundled.left);
-  await using scratch = await fs.mkdtempDisposable(path.join(path.dirname(root), "aula-bundled-"));
+  await using scratch = await fs.mkdtempDisposable(path.join(path.dirname(repository), "aula-bundled-"));
   const parts: WorkspaceBundle = bundled.right.bundle;
   const maps = getSourceMapsMemoized(capabilities);
   const load = await writtenBundle(
@@ -105,6 +110,6 @@ export async function loadFixture(
   const loaded = await loadBuiltVideos(capabilities, parts, host, load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   const video = loaded.right.videos.find((each) => (videoId == null ? true : each.id === videoId));
-  if (video == null) throw new Error(`the root has no video ${String(videoId)}`);
+  if (video == null) throw new Error(`the repository has no video ${String(videoId)}`);
   return { project: await resolveChapters(video), host };
 }

@@ -79,7 +79,7 @@ export interface Stage {
 export interface ChapterFacts extends RawChapterText {
   number: number;
   count: number;
-  /** True when `path`, from the root (the folder of `aula.json` in the CLI), is a file
+  /** True when `path`, from the repository (the folder of `aula.json` in the CLI), is a file
    * (`Host.exists`). */
   exists(path: string): boolean;
 }
@@ -137,7 +137,7 @@ export interface Hooks {
   timedMove?: ((move: TimedMove, report: Report) => void) | null | undefined;
   /** The narrator's clock: one call for each chapter (not the title card). */
   timedChapter?: ((chapter: TimedChapter, report: Report) => void) | null | undefined;
-  /** `aula check`: one call with the videos of the root. */
+  /** `aula check`: one call with the videos of the repository. */
   series?: ((videos: readonly VideoFacts[], report: Report) => void) | null | undefined;
 }
 
@@ -178,7 +178,7 @@ export interface Rule<Options extends object = object> {
    * `"off"` (the run skips the rule). */
   readonly severity?: RuleSeverity | null | undefined;
   readonly options: Options;
-  /** The option defaults for a narration language: the language of the root's `aula.json` picks
+  /** The option defaults for a narration language: the language of the repository's `aula.json` picks
    * one. An option given in the theme wins for every language. */
   readonly languages?: Partial<Record<NarrationLanguage, Partial<Options>>> | null | undefined;
   /** aula calls it one time for each pass of a chapter (the order pass, the clock) and one time for
@@ -391,7 +391,7 @@ export function timedFindings(
 }
 
 /** The findings of the `series` hooks of the rules of `rules` on the videos of a checked folder,
- * in the narration `language` of the root. Each finding gives its place (`at`). */
+ * in the narration `language` of the repository. Each finding gives its place (`at`). */
 export function seriesFindings(
   rules: Readonly<Record<string, Rule>>,
   videos: readonly VideoFacts[],

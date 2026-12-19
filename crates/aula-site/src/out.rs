@@ -158,12 +158,14 @@ pub fn inside(outer: &str, inner: &str) -> bool {
     within(outer, inner).is_some()
 }
 
-/// The error when the output folder and the root folder hold each other.
-pub fn site_out(root: &str, out: &str) -> Result<(), Diagnostic> {
-    if inside(root, out) || inside(out, root) {
-        return Err(Diagnostic::error("the output folder and the root folder hold each other")
-            .code("wrong-argument")
-            .hint("give an output folder that is outside the root folder"));
+/// The error when the output folder and the repository folder hold each other.
+pub fn site_out(repository: &str, out: &str) -> Result<(), Diagnostic> {
+    if inside(repository, out) || inside(out, repository) {
+        return Err(Diagnostic::error(
+            "the output folder and the repository folder hold each other",
+        )
+        .code("wrong-argument")
+        .hint("give an output folder that is outside the repository folder"));
     }
     Ok(())
 }

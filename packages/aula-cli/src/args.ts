@@ -25,7 +25,7 @@ interface Option {
 }
 
 export const OPTIONS = {
-  "--root": { value: "<folder>", about: "read the aula.json of this folder (default: the current folder)" },
+  "--repository": { value: "<folder>", about: "read the aula.json of this folder (default: the current folder)" },
   "--video": {
     value: "<id>",
     about: "the video of a series, by the id of AulaVideo({ id })",
@@ -87,7 +87,7 @@ export type OptionName = keyof typeof OPTIONS;
 
 /** The options that every command takes. Only the help of each command lists them, not its
  * usage line. */
-const EVERY_COMMAND: readonly OptionName[] = ["--root"];
+const EVERY_COMMAND: readonly OptionName[] = ["--repository"];
 
 /** A command: its arguments and options in the order of its usage line, a one-line summary for
  * the list of the commands, and the description of its help. */

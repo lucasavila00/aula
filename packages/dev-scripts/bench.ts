@@ -35,7 +35,7 @@ import { writtenBundle } from "aula-project/node";
 import { assetCache, hostedBytes, requirePhonon } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { packagedFiles, requireTex } from "aula-engine/node";
-import { withRoot } from "../aula-cli/src/workspace-load.ts";
+import { withRepository } from "../aula-cli/src/workspace-load.ts";
 import { voiceNarrator, narratedChapter } from "aula-voice";
 import { videoRun } from "@beff/aula";
 
@@ -92,7 +92,7 @@ const DEFAULT_PROJECT = "fixtures/bank-funding-and-solvency";
 
 const since = (start: number): number => (performance.now() - start) / 1000;
 
-/** Runs `aula <args>` in the root folder `cwd` to the end and prints its output. With `profile`, each Node process writes
+/** Runs `aula <args>` in the repository folder `cwd` to the end and prints its output. With `profile`, each Node process writes
  * a CPU profile into that folder. Returns the seconds, each stdout line with its time, and the
  * CLI's pid. */
 async function aula(
@@ -284,20 +284,20 @@ const project = process.argv[2] || DEFAULT_PROJECT;
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(profiles, { recursive: true });
 
-// The spawned commands run in the root, the parent folder of the video (as in `sceneBuild`), with
+// The spawned commands run in the repository, the parent folder of the video (as in `sceneBuild`), with
 // `--video` for the video whose `AulaVideo` call is in the folder given.
 const projectFolder = path.resolve(root, project);
-const rootFolder = path.dirname(projectFolder);
+const repositoryFolder = path.dirname(projectFolder);
 const videoId = async (): Promise<string> => {
-  const found = await withRoot(
+  const found = await withRepository(
     effects,
     root,
-    rootFolder,
+    repositoryFolder,
     true,
-    { rules: true, folderLabel: path.relative(root, rootFolder) || "." },
+    { rules: true, folderLabel: path.relative(root, repositoryFolder) || "." },
     async (built) => {
       const video = built.workspace.videos.find((one) => {
-        const at = path.resolve(rootFolder, definedAt(one, built.host).file);
+        const at = path.resolve(repositoryFolder, definedAt(one, built.host).file);
         return !path.relative(projectFolder, at).startsWith("..");
       });
       if (video == null) throw new Error(`${project} has no AulaVideo of ${path.relative(root, built.declared.file)}`);
@@ -309,14 +309,14 @@ const videoId = async (): Promise<string> => {
 };
 const at = ["--video", await videoId()];
 
-const check = await aula(rootFolder, ["check", ...at], null);
+const check = await aula(repositoryFolder, ["check", ...at], null);
 const built = await sceneBuild(project);
 const chapter = firstChapter(built.script, built.names);
 const previews: { target: string; seconds: number; steps: Record<string, number>; cpu: Roles }[] = [];
 /** Runs `aula preview <out>/preview-<what> <target>` with a CPU profile and keeps its numbers. */
 async function preview(what: string, target: string): Promise<void> {
   const folder = path.join(profiles, `preview-${what}`);
-  const run = await aula(rootFolder, ["preview", path.join(out, `preview-${what}`), target, ...at], folder);
+  const run = await aula(repositoryFolder, ["preview", path.join(out, `preview-${what}`), target, ...at], folder);
   previews.push({ target, seconds: run.seconds, steps: previewSteps(run), cpu: await rolesOf(folder, run.pid) });
 }
 // `preview` names a chapter by its number (1 is the first after the title card) and a move by the
