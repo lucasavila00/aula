@@ -10,8 +10,8 @@ import { nodeEngine } from "../src/node.ts";
 
 test("m.theme gives every field of every group", async () => {
   await using run = await videoRun(await nodeEngine());
-  // aula has no default track (#1629).
-  expect(m.theme.music).toEqual({});
+  // The default track never changes (#2013).
+  expect(m.theme.music).toEqual({ track: "major-107" });
   expect(m.theme.mode).toBe("viewer");
   // The core has no style rule (#1392): a kit gives them.
   expect(m.theme.rules).toEqual({});
@@ -202,7 +202,7 @@ test("the music track of a series wins over the kit, and a video's over the seri
   expect(() => videoWith({ music: { seed: "a" } })).toThrow("AulaVideo: theme.music has no field seed");
 });
 
-test("a video with music needs a track: no theme gives one by default (#1629)", async () => {
+test("a video with music and no track gets major-107; a theme's track wins (#2013)", async () => {
   await using run = await videoRun(await nodeEngine());
   const video = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -211,13 +211,9 @@ test("a video with music needs a track: no theme gives one by default (#1629)", 
     music: { seed: "v" },
     chapters: [],
   });
-  expect(codeOf(() => resolveVideo(video, EN))).toBe("track-missing");
-  const ran = runUserCode(() => resolveVideo(video, EN));
-  expect(ran._tag === "Left" && ran.left instanceof AulaError ? ran.left.diagnostic.hint : null).toBe(
-    'give music: { track } in the theme of the repository, a series or the video, one of the tracks: "minor-94", "major-107", "major-125"',
-  );
-  const repositoryTheme: m.ThemePart = { music: { track: "major-107" } };
-  expect(resolveVideo(video, { ...EN, repositoryTheme }).music).toEqual({ seed: "v", track: "major-107" });
+  expect(resolveVideo(video, EN).music).toEqual({ seed: "v", track: "major-107" });
+  const repositoryTheme: m.ThemePart = { music: { track: "minor-94" } };
+  expect(resolveVideo(video, { ...EN, repositoryTheme }).music).toEqual({ seed: "v", track: "minor-94" });
   // A video with no music needs no track.
   const silent = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

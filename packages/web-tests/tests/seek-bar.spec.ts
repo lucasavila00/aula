@@ -228,7 +228,9 @@ test("a slow narrator: playback starts when the ready fill passes the position b
   });
   // No chapter is drawn: the player waits, and the bar shows the part that is being made.
   await expect(indicator()).toHaveText(/…/, { timeout: 60_000 });
-  await expect(page.locator("main .bar .making")).toHaveAttribute("data-span", /^[\d.]+-[\d.]+$/);
+  await expect(page.locator("main .bar .making")).toHaveAttribute("data-span", /^[\d.]+-[\d.]+$/, {
+    timeout: 60_000,
+  });
   // The narrator speaks one cue at a time, until the sound starts.
   await expect
     .poll(

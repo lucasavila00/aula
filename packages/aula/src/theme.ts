@@ -154,11 +154,11 @@ export interface Theme {
   captions: Captions;
   /** The music bed of the video (`AulaVideo({ music })`). */
   music: {
-    /** The track of the bed: one of `TRACKS`. A video with music needs one: `m.theme` gives
-     * none, and a video with music whose theme gives none is the error `track-missing`. The seed of the video picks the
-     * takes of the track. The track is fixed when the video is built: the player has no setting
-     * for it. */
-    track?: Track | null | undefined;
+    /** The track of the bed: one of `TRACKS`. `m.theme` gives `"major-107"`, and that default
+     * never changes, so the music of a video changes only when its theme names another track. The
+     * seed of the video picks the takes of the track. The track is fixed when the video is built:
+     * the player has no setting for it. */
+    track: Track;
   };
   /** The page of the player. */
   page: {
@@ -199,7 +199,7 @@ export type ThemePart = {
 
 /** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
  * the house font, the default card, the default voice of the catalog, and the captions on, white on dark.
- * It gives no music track: each repository gives its own (`theme.music.track`). */
+ * Its music track is `"major-107"`. */
 export const theme: Theme = {
   mode: "viewer",
   rules: {},
@@ -232,7 +232,7 @@ export const theme: Theme = {
     lexicon: {},
   },
   captions: { on: true, size: "medium", colors: "white-on-dark" },
-  music: {},
+  music: { track: "major-107" },
   page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
 };
 
@@ -379,25 +379,6 @@ const narrator: FieldCheck = (at, value) => {
 
 /** The tracks, for a hint: `"minor-94", "major-107", "major-125"`. */
 const trackList = TRACKS.map((t) => JSON.stringify(t)).join(", ");
-
-/** The music track of `complete`, the theme of a video with music: it throws `track-missing` at
- * `call` when the theme gives none. aula has no default track, so the music of a video never
- * changes with a new default. */
-export function trackOf(complete: Theme, call: Error): Track {
-  const { track: given } = complete.music;
-  if (given != null) return given;
-  throw new AulaError(
-    {
-      severity: "error",
-      code: "track-missing",
-      message: "AulaVideo: the video has music, and its theme gives no music track (theme.music.track)",
-      hint: `give music: { track } in the theme of the repository, a series or the video, one of the tracks: ${trackList}`,
-      stack: [],
-      related: [],
-    },
-    call,
-  );
-}
 
 const track: FieldCheck = (at, value, call) => {
   if ((TRACKS as readonly unknown[]).includes(value)) return;

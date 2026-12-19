@@ -41,7 +41,6 @@ import {
   type Theme,
   type ThemePart,
   type Track,
-  trackOf,
 } from "./theme.ts";
 
 // A frame of this module is never the line of a use: an error of a font file is at the line of
@@ -379,8 +378,7 @@ export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
    * its series, then its own part. Its narrator is only the recommended voice and its notice
    * only the notice of the video. */
   readonly theme: Theme;
-  /** The music of the video: `false`, or its seed and the track of its theme (`track-missing`
-   * when the theme gives none). */
+  /** The music of the video: `false`, or its seed and the track of its theme. */
   readonly music: ResolvedMusic;
   /** The language of the narration: the repository's. */
   readonly language: NarrationLanguage;
@@ -562,7 +560,7 @@ function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[],
     ...video,
     _tag: "LazyVideo",
     theme,
-    music: video.music === false ? false : { seed: video.music.seed, track: trackOf(theme, video.call) },
+    music: video.music === false ? false : { seed: video.music.seed, track: theme.music.track },
     language: inputs.language,
     warningsAreErrors: inputs.warningsAreErrors,
     series,
