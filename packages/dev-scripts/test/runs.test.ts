@@ -1,15 +1,38 @@
 // A run is one pass of one chapter (#901): when it ends, the engine frees the chapter and the
 // objects of the run. So one process renders many chapters in the memory of one, and an object
 // of a run that ended is an error, not a picture of freed memory.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { Capabilities } from "@beff/diy";
+import { getEngine, memoryStorage } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show, videoRun } from "@beff/aula";
-import type { SayTimelineItem } from "@beff/aula";
+import {
+  AulaChapter,
+  AulaThumbnail,
+  AulaVideo,
+  checkChapter,
+  m,
+  paragraph,
+  readChapter,
+  say,
+  show,
+  videoRun,
+  type AssetsCapability,
+  type RunStorageCapability,
+  type SayTimelineItem,
+  type TexCapability,
+} from "@beff/aula";
+
+import type { FsCapability } from "aula-voice/node";
 
 import { caseNamed, draw, hostOf } from "../stress-cases.ts";
+import { fixtureVideo } from "./fixture-video.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getEngine } from "aula-engine";
 
 /** The root bag of the tests. */
 const tested = await nodeEngine();
@@ -111,4 +134,34 @@ test("a run that an error stops also frees its objects", async () => {
   expect(second.diagnostics.map((d) => d.message)).toEqual([
     `video runs, chapter 2: ${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
   ]);
+});
+
+test("two engine clients one after the other run chapters with objects of their own", { timeout: 60_000 }, async () => {
+  const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+  await using firstStorage = memoryStorage();
+  await using secondStorage = memoryStorage();
+  const bag = (runStorage: typeof firstStorage) =>
+    Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+      ...tested,
+      fs: { ...fs, existsSync, statSync, readFileSync },
+      runStorage,
+    });
+  const first = bag(firstStorage);
+  const second = bag(secondStorage);
+  let loaded: Awaited<ReturnType<typeof fixtureVideo>>;
+  {
+    await using run = await videoRun(first);
+    loaded = await fixtureVideo(first, ROOT, path.join(ROOT, "fixtures"), "two-columns");
+    const errors = checkChapter(loaded.video, 1, { host: loaded.host })
+      .diagnostics.filter((d) => d.severity === "error")
+      .map((d) => d.message);
+    expect(errors).toEqual([]);
+  }
+  {
+    await using run = await videoRun(second);
+    const errors = checkChapter(loaded.video, 1, { host: loaded.host })
+      .diagnostics.filter((d) => d.severity === "error")
+      .map((d) => d.message);
+    expect(errors).toEqual([]);
+  }
 });
