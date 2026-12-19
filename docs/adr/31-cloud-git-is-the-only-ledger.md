@@ -38,7 +38,7 @@ Squashed: 1a2b3c4 Narration: the example
 
 The work already lives in git: each published version is a commit, each draft a ref, and git keeps them and copies them with the repository. A second record (a table of deployments, a log of publishes) can disagree with git, and then the app must decide which one is true. With one ledger, there is nothing to reconcile, and a clone holds the whole story.
 
-The ledger is append-only, like any ledger: nothing is deleted or rewritten, so what happened stays what happened.
+The ledger is append-only, like any ledger: nothing is deleted or rewritten, so what happened stays what happened. That makes every commit id a stable address. The app, its links (`/r/<project>/@<commit>/…`), comments, reviews and the trailers of later versions can name any old commit, and it stays there with its build, forever.
 
 A plain git log is not enough to read: a merge commit or a run of small commits says nothing about who published (and so accepted) it, or which draft it came from. One squash commit with fixed trailers holds that, in git, in a shape the app parses. The parser makes the shape a contract: a commit of `main` that it refuses is a defect of the app, never data to work around.
 
@@ -47,6 +47,6 @@ The `Source` trailer also gives the merge base of a later publish of the same dr
 ## Consequences
 
 - `main` must never get a commit that the app did not write. The refusal of a push to `main`, and of any force push, is part of this decision.
-- The `Source` of a version always stays in its draft's history, and a reviewed commit never disappears.
+- Every commit that ever existed in a project stays reachable from a ref, so any commit id that the app, a link, a comment or a trailer names keeps working. A reviewed commit never disappears.
 - A clone of the repository has the whole history, with who published each version.
 - A change to the trailers is a change to the parser, its writer and this ADR together.
