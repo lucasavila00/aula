@@ -176,7 +176,7 @@ voice-phonon/two-voices.ts
   21 note[unknown]: "aula": no dictionary has it, and eSpeak NG says /ˈɔːlə/
 voice-phonon: 0 errors, 0 warnings, 0 open moves, 1 notes
 fixtures: 24 videos, 0 errors, 2 warnings, 6 open moves, 4 notes, 1 draft skipped
-${out}: 24 videos, 181 files, 47247 kB
+${out}: 24 videos, 181 files, 47465 kB
 `,
     stderr: "",
   });

@@ -1446,6 +1446,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       "href",
       preview("bob/columns", "two-columns"),
     );
+    await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
   });
 
   await test.step("Publish in the web app moves main to the branch", async () => {

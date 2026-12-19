@@ -30,7 +30,7 @@ interface SnapshotItem {
 }
 
 /** One chapter of a snapshot. */
-interface SnapshotChapter {
+interface SnapshotChapterEntry {
   id: string;
   heading: string;
   fingerprint: string;
@@ -38,17 +38,17 @@ interface SnapshotChapter {
 }
 
 /** One video of a snapshot. */
-interface SnapshotVideo {
+interface SnapshotVideoEntry {
   id: string;
   title: string;
   head: string;
-  chapters: SnapshotChapter[];
+  chapters: SnapshotChapterEntry[];
 }
 
 /** The snapshot that `aula check --snapshot` writes. */
 export interface Snapshot {
   aula: string;
-  videos: SnapshotVideo[];
+  videos: SnapshotVideoEntry[];
 }
 
 /** `assets/<build>/provided.json` of the page (written by its Vite build): for each package that
