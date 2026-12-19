@@ -38,7 +38,7 @@ const hmacKey = (secret: string): Promise<CryptoKey> =>
   crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 
 /** 12 random letters and digits of base32: the id of a link. */
-function randomId(): string {
+export function randomId(): string {
   const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => alphabet[byte & 31]).join("");
 }
@@ -74,19 +74,51 @@ export async function receive(request: Request, env: Env, config: Settings, toke
     return text(401, "this upload URL was used: call the tool upload for a new one");
   }
   await env.BUNDLES.put(used, "");
-  const tooLarge = new Refusal(413, `the upload is larger than ${megabytes(config.maxBytes)} MB`);
-  if (Number(request.headers.get("Content-Length") ?? 0) > config.maxBytes) return text(413, tooLarge.message);
+  if (Number(request.headers.get("Content-Length") ?? 0) > config.maxBytes) {
+    return text(413, tooLargeRefusal(config.maxBytes).message);
+  }
   if (request.body == null) return text(400, "the upload is empty: send the folder that aula site wrote, as a tar");
+  const stored = await storeSite(request.body, env, config, claims.id);
+  if ("refused" in stored) return text(stored.refused.status, stored.refused.message);
+  return text(201, `${config.app.origin}/v/${claims.id}/`);
+}
+
+const tooLargeRefusal = (bytes: number): Refusal =>
+  new Refusal(413, `the upload is larger than ${megabytes(bytes)} MB`);
+
+/** A site in R2: its id, and the folder of each video in it ("" for a site of one video at its root). */
+export interface StoredSite {
+  readonly id: string;
+  readonly videos: readonly string[];
+}
+
+/** Stores a tar of the folder of aula site at sites/<id>/ and checks it, as an upload: the site,
+ * or why it is refused (then nothing of it stays in R2). Each build of the app goes through it too:
+ * the output of a Container is user input. */
+export async function storeSite(
+  body: ReadableStream<Uint8Array>,
+  env: Env,
+  config: Settings,
+  id: string,
+): Promise<StoredSite | { readonly refused: Refusal }> {
   const stored: string[] = [];
   try {
-    const upload = await store(request.body, env.BUNDLES, `sites/${claims.id}/`, config.maxBytes, tooLarge, stored);
+    const upload = await store(
+      body,
+      env.BUNDLES,
+      `sites/${id}/`,
+      config.maxBytes,
+      tooLargeRefusal(config.maxBytes),
+      stored,
+    );
     const site = await check(upload, env, config);
-    await env.BUNDLES.put(`sites/${claims.id}.json`, JSON.stringify(site));
-    return text(201, `${config.app.origin}/v/${claims.id}/`);
+    await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site));
+    const videos = [...upload.manifests.keys()].map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""));
+    return { id, videos: videos.toSorted() };
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
     for (let at = 0; at < stored.length; at += 1000) await env.BUNDLES.delete(stored.slice(at, at + 1000));
-    return text(error.status, error.message);
+    return { refused: error };
   }
 }
 

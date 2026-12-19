@@ -1,6 +1,7 @@
 // The roots in git: one repository of Artifacts for each root (the folder with aula.json). The
-// tools list, remote and publish. Branches hold the work; main is the saved version, and only
-// publish moves it, as a fast-forward push of isomorphic-git from the Worker.
+// tools list and remote, and the git of publish (build.ts): whether main is in the history of a
+// commit, and the push that moves main. Branches hold the work; main is the saved version, and only
+// publish moves it.
 
 import { fetch as fetchGit, init, isDescendent, listServerRefs } from "isomorphic-git";
 import http from "isomorphic-git/http/web";
@@ -14,7 +15,7 @@ const BRANCH = "refs/heads/";
 /** How long the token of remote works: one hour. */
 const REMOTE_SECONDS = 3600;
 /** How long the token of a publish works. */
-const PUBLISH_SECONDS = 600;
+export const PUBLISH_SECONDS = 600;
 /** The id of no commit: the old value of a branch that a push makes. */
 const ZERO = "0".repeat(40);
 const ROOT_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -37,10 +38,10 @@ export async function repository(artifacts: Artifacts, root: string): Promise<Ar
 }
 
 /** The password of a token in a git URL: the token without its "?expires=" part. */
-const password = (token: ArtifactsCreateTokenResult): string => token.plaintext.split("?expires=")[0] ?? "";
+export const password = (token: ArtifactsCreateTokenResult): string => token.plaintext.split("?expires=")[0] ?? "";
 
 /** The branches of a repository, with a read token that the call revokes. */
-async function branches(repo: ArtifactsRepo, url: string): Promise<{ ref: string; oid: string }[]> {
+export async function branches(repo: ArtifactsRepo, url: string): Promise<{ ref: string; oid: string }[]> {
   const token = await repo.createToken("read", 60);
   const refs = await listServerRefs({
     http,
@@ -52,10 +53,24 @@ async function branches(repo: ArtifactsRepo, url: string): Promise<{ ref: string
   return refs;
 }
 
+/** The commit of main of a root, or null when the root or its main does not exist. */
+export async function mainOf(artifacts: Artifacts, root: string): Promise<string | null | undefined> {
+  if (!validRoot(root)) return null;
+  using repo = await repository(artifacts, root);
+  if (repo == null) return null;
+  return (await branches(repo, (await repo.info()).remote)).find(({ ref }) => ref === MAIN)?.oid;
+}
+
+/** A branch and its commit. */
+interface Branch {
+  readonly name: string;
+  readonly commit: string;
+}
+
 /** A root and its branches. */
 export interface Root {
   readonly root: string;
-  readonly branches: readonly string[];
+  readonly branches: readonly Branch[];
 }
 
 /** The roots and their branches. */
@@ -67,7 +82,8 @@ export async function list(artifacts: Artifacts): Promise<Root[]> {
     for (const { name } of page.repos) {
       using repo = await artifacts.get(name);
       const refs = await branches(repo, (await repo.info()).remote);
-      roots.push({ root: name, branches: refs.map(({ ref }) => ref.slice(BRANCH.length)).toSorted() });
+      const named = refs.map(({ ref, oid }) => ({ name: ref.slice(BRANCH.length), commit: oid }));
+      roots.push({ root: name, branches: named.toSorted((a, b) => a.name.localeCompare(b.name)) });
     }
     cursor = page.cursor;
   } while (cursor != null);
@@ -97,44 +113,14 @@ export async function remote(artifacts: Artifacts, app: URL, root: string): Prom
   return `${app.protocol}//x:${password(token)}@${app.host}/git/${root}.git`;
 }
 
-/** What publish did: main is the commit now, or why it refused. */
-export type Published = { readonly main: string } | { readonly refused: string };
-
-/** Fast-forwards main of a root to commit. On a repository with no main, it makes main. */
-export async function publish(artifacts: Artifacts, root: string, commit: string): Promise<Published> {
-  if (!/^[0-9a-f]{40}$/.test(commit)) {
-    return { refused: `give the whole commit id (git rev-parse HEAD), not ${JSON.stringify(commit)}` };
-  }
-  using repo = await repository(artifacts, root);
-  if (repo == null) return { refused: `there is no root ${root}: call remote, then push a branch` };
-  if ((await repo.readCommit(commit)) == null) {
-    return { refused: `${root} has no commit ${commit}: push its branch first` };
-  }
-  const { remote: url } = await repo.info();
-  const token = await repo.createToken("write", PUBLISH_SECONDS);
-  const main = (await branches(repo, url)).find(({ ref }) => ref === MAIN)?.oid;
-  let result: Published = { main: commit };
-  if (main !== commit) {
-    const auth = { username: "x", password: password(token) };
-    result =
-      main != null && !(await descends(url, auth, main, commit)) ? moved(main) : await setMain(url, auth, main, commit);
-  }
-  await repo.revokeToken(token.id);
-  return result;
-}
-
-const moved = (main: string): Published => ({
-  refused: `main moved since this branch started (main is ${main}): pull main, rebase the branch on it, push it and publish again`,
-});
-
-interface Auth {
+export interface Auth {
   readonly username: string;
   readonly password: string;
 }
 
 /** Whether main is in the history of commit. It fetches only the commit and its history (a
  * Worker has 128 MB): when main is an ancestor of the commit, that has main too. */
-async function descends(url: string, auth: Auth, main: string, commit: string): Promise<boolean> {
+export async function descends(url: string, auth: Auth, main: string, commit: string): Promise<boolean> {
   const fs = memoryFs();
   const dir = "/root";
   await init({ fs, dir, defaultBranch: "main" });
@@ -148,10 +134,16 @@ async function emptyPack(): Promise<Uint8Array> {
   return concat([head, new Uint8Array(await crypto.subtle.digest("SHA-1", head))]);
 }
 
-/** Moves main from old (null: no main) to commit with one push of git's receive-pack: the
- * repository has the commit, so the push sends no object. If main is not old any more, the
- * repository refuses it. */
-async function setMain(url: string, auth: Auth, old: string | null | undefined, commit: string): Promise<Published> {
+/** Moves main from old (null: no main) to commit with one push of git's receive-pack, with the
+ * pack of the objects that the repository does not have (none when it has the commit). If main is
+ * not old any more, the repository refuses it. */
+export async function setMain(
+  url: string,
+  auth: Auth,
+  old: string | null | undefined,
+  commit: string,
+  pack: Uint8Array | null | undefined,
+): Promise<{ readonly refused: string } | { readonly moved: true }> {
   const command = `${old ?? ZERO} ${commit} ${MAIN}\0report-status\n`;
   const answer = await fetch(`${url}/git-receive-pack`, {
     method: "POST",
@@ -160,11 +152,11 @@ async function setMain(url: string, auth: Auth, old: string | null | undefined, 
       "Content-Type": "application/x-git-receive-pack-request",
       Accept: "application/x-git-receive-pack-result",
     },
-    body: concat([pkt(command), FLUSH, await emptyPack()]),
+    body: concat([pkt(command), FLUSH, pack ?? (await emptyPack())]),
   });
   const report = await answer.text();
   if (!answer.ok) throw new Error(`Artifacts gave ${String(answer.status)} for the push of main: ${report}`);
-  if (report.includes(`ok ${MAIN}`)) return { main: commit };
+  if (report.includes(`ok ${MAIN}`)) return { moved: true };
   if (report.includes(`ng ${MAIN}`)) return { refused: "main moved during publish: publish again" };
   throw new Error(`Artifacts gave no status for the push of main: ${report}`);
 }

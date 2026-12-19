@@ -3,14 +3,14 @@
 A Cloudflare Worker that gives a link for each video that Claude makes with aula, and keeps the source of each root in git. Claude builds the site with `aula site`, calls the MCP tool `upload`, and sends the folder to the upload URL. The app keeps it in R2 and plays it on the player of its own version of aula, so an old video keeps playing after an update.
 
 ```bash
-npx @beff/aula-cloud@<version> init videos-app
+npx @beff/aula-cloud@<version> init videos-app --language en
 cd videos-app
 npm install
 npm run dev      # test it locally
 npm run deploy   # then deploy it to Cloudflare
 ```
 
-`init` writes a Wrangler project. It copies the files of `template/` (`wrangler.jsonc`, `copy-players.js`, `.gitignore` and a README) and the built Worker (`src/worker.js`, with `licenses/`), and writes `package.json` and `.dev.vars`. The README of the project says how to set the issuer (`OIDC_ISSUER`), the app's URL (the audience of the tokens) and the media origin, and how to test with `npm run dev`.
+`init` writes a Wrangler project. It copies the files of `template/` (`wrangler.jsonc` with the language of `--language`, `copy-players.js`, `copy-hosted.js`, `container/Dockerfile`, `.gitignore` and a README) and the built Worker (`src/worker.js`, with `licenses/`), and writes `package.json` and `.dev.vars`. `--language` (`en`, `pt-BR` or `es`) is the language of the roots that the app builds. The README of the project says how to set the issuer (`OIDC_ISSUER`), the app's URL (the audience of the tokens) and the media origin, and how to test with `npm run dev`.
 
 ## What the Worker does
 
@@ -20,7 +20,9 @@ npm run deploy   # then deploy it to Cloudflare
 | `/.well-known/oauth-protected-resource` | app | Names the issuer, for the connector of Claude. |
 | `/git/<root>.git` | app | The git URL of a root: git's smart HTTP to its repository in Artifacts, with the token of `remote`. It refuses each push that names `main`. |
 | `/upload/<token>` | app | Takes a tar of the folder of `aula site`, stores it in R2 and answers with the link. It runs no code of the upload. It refuses an upload with no valid `aula-bundle.json`, of an aula version with no player (`no player for aula 0.30.0`), or over `MAX_UPLOAD_BYTES` (500 MB). |
-| `/v/<id>/` | app | The link. It sends the viewer to the media origin. It needs no token. |
+| `/v/<id>/` | app | The link of an upload. It sends the viewer to the media origin. It needs no token. |
+| `/r/<root>/@<commit>/<video>/` | app | The preview link of a video of a built commit. It sends the viewer to the media origin. |
+| `/r/<root>/<video>/` | app | The published link: the video of the build of `main`. |
 | `/s/<id>/` | media | The files of the upload, and the files of the player of its aula version (`assets/`, `isolation.js`). The page that runs the code of a video is here, not on the app's origin. |
 | `/players/<version>/` | app | Each player, from `public/players/`. |
 
@@ -32,12 +34,15 @@ Each root (the folder with `aula.json`) is one git repository of Cloudflare Arti
 
 | Tool | Does |
 | --- | --- |
-| `list()` | The roots and their branches. |
+| `list()` | The roots, and the last commit of each branch: the links of its videos, its errors, or `building`. |
 | `remote(root)` | The git URL of the root, `<APP_URL>/git/<root>.git`, with a write token of one hour. The first call makes the repository. |
-| `publish(root, commit)` | Moves `main` to the commit, as a fast-forward. On a repository with no `main`, it makes `main`. |
+| `publish(root, commit)` | Moves `main` to a commit whose build passed. If `main` moved since the branch started, it merges the commit into `main` and builds the merge. It answers with the published links. |
 
 - **The guard.** A push starts with one pkt-line for each branch that it changes (`<old> <new> refs/heads/<branch>`). The Worker reads only these lines. If one names `main`, it refuses the whole push with a report of receive-pack, so git shows `! [remote rejected] HEAD -> main (main is protected: push a branch, then publish)`. Else it streams the push to Artifacts as it is, with the user's token. A push over 1 MiB starts with a probe request (its body is only `0000`): it goes through.
-- **publish.** isomorphic-git fetches only the commit and its history into memory (a Worker has 128 MB) and checks that `main` is in it. Then one push of receive-pack moves `main` from its old value to the commit, with no object: the repository has the commit. If `main` moved since the branch started, `publish` refuses: Claude pulls `main`, rebases and publishes again.
+- **The builds.** Artifacts sends an event for each push to the Workflow `Build`. The Durable Object `Builder` of the commit starts a new Container (`container/Dockerfile`) that gets the commit with git and runs the CLI of the root: `npm ci`, `aula check`, `aula site`. The Worker stores the site with the checks of an upload, and writes the build of the commit to R2 (`builds/<root>/<commit>.json`): the site and its videos, or the errors.
+- **The Container runs code of a chat.** It has no Internet (`enableInternet: false`) and holds no token. The Worker answers its requests: a read of the commit at `http://source/<root>.git` (with a read token that only the Worker holds), GET and HEAD requests to `registry.npmjs.org`, and GET requests of aula's hosted files (`/<sha256>/<name>` on `aula.lucasavila.com`), from R2 only. Every other host fails.
+- **The hosted files.** `npm run dev` and `npm run deploy` first run `copy-hosted.js`: for each installed player, it copies the hosted files of the app's language that its `aula-player.json` lists (`hosted`) into R2 (`hosted/<sha256>/<name>`). It checks the SHA-256 of each file and skips a file that R2 has. At run time nothing calls `aula.lucasavila.com`. A root of another language fails its build: the hosted files of its language are not in R2, and the error names both languages.
+- **publish.** One publish at a time for each root (the Durable Object `publish:<root>`). If `main` is in the history of the commit (isomorphic-git fetches only the commit and its history: a Worker has 128 MB), one push of receive-pack moves `main` to it. Else the Container merges the commit into `main` with git, before any code of the root runs, and builds the merge. The Worker checks that the merge commit has the SHA-1 of its bytes and `main` and the commit as its parents, then pushes its objects to `main` with no force. A conflict or a failing build refuses, with the files or the errors.
 
 `package.json` of the project lists the players: `"aula-player-<version>": "npm:@beff/aula-player@<version>"` for each. `npm run dev` and `npm run deploy` copy each installed player into `public/players/<version>/`.
 
@@ -55,9 +60,9 @@ The version is the one in the player's `aula-player.json`. A site of `aula site`
 
 - `players.json` lists the released player versions. `pnpm version-packages` of a release adds the new version (`scripts/players.ts`). `init` adds the version of this package too.
 - `src/init.ts` writes the project; `template/` has its files; `src/cli.ts` is the command. The Worker is the package [`aula-cloud-worker`](../aula-cloud-worker/README.md): `pnpm build` builds it and copies `dist/worker.js` and `dist/licenses/` into `dist/`.
-- `packages/web-tests/tests/cloud.spec.ts` is the test of all of it. It packs both packages, runs `init`, points the player line at the packed player, runs `npm run dev` with a real Keycloak in Docker (the realms of `packages/web-tests/keycloak/`), and goes through each path: the discovery, the tokens (none, wrong audience, wrong issuer, expired), the upload URL (used, changed, expired), each refusal, two links, and a link that plays in Chromium. Then real `git` clones and pushes through `remote`: a branch over 1 MiB, a clone back, each push that names `main`, and `publish` (the first `main`, a fast-forward, and a refusal).
+- `packages/web-tests/tests/cloud.spec.ts` is the test of all of it. It packs the packages, runs `init`, points the player line at the packed player, puts the hosted files of English into the local R2, runs `npm run dev` with a real Keycloak in Docker (the realms of `packages/web-tests/keycloak/`), and goes through each path: the discovery, the tokens (none, wrong audience, wrong issuer, expired), the upload URL (used, changed, expired), each refusal, two links, and a link that plays in Chromium. Then real `git` pushes a root of two videos to branches through `remote`, and each push is built in a Container: a preview link that plays, the errors of a broken commit and of a root in Portuguese, the requests that code in the Container can make, each push that names `main`, and `publish` (the first `main`, a fast-forward, a merge, a conflict) with a published link that plays. CI runs it in a shard of its own.
 
-The test starts Keycloak itself. It needs Docker, Git 2.32 or later, the built player (`pnpm --filter @beff/aula-player build`) and the site of the fixtures (`pnpm --filter web-tests sites`):
+The test starts Keycloak itself. It needs Docker (also for the Containers), Git 2.32 or later, the built player (`pnpm --filter @beff/aula-player build`) and the site of the fixtures (`pnpm --filter web-tests sites`):
 
 ```bash
 pnpm --filter web-tests exec playwright test tests/cloud.spec.ts --project site-chromium

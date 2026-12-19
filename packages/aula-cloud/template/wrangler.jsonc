@@ -10,6 +10,54 @@
   "r2_buckets": [{ "binding": "BUNDLES", "bucket_name": "aula-cloud-bundles" }],
   // The source of the roots: one git repository for each.
   "artifacts": [{ "binding": "ARTIFACTS", "namespace": "default" }],
+  // The builds: each push to a branch starts the Workflow Build, which builds the commit in a
+  // Container of the Durable Object Builder (container/Dockerfile). The Container has no Internet:
+  // the Worker lets through only npm's registry and aula's hosted files from R2.
+  "containers": [
+    {
+      "class_name": "Builder",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./container/Dockerfile" } }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "BUILDER", "class_name": "Builder" }] },
+  "exports": {
+    "Builder": { "type": "durable-object", "storage": "sqlite" },
+    "Build": { "type": "workflow", "name": "aula-cloud-build" }
+  },
+  "triggers": {
+    "events": [
+      {
+        "type": "cf.artifacts.repo.pushed",
+        "filter": { "namespace": "default" },
+        "targets": [{ "type": "workflow", "workflow_name": "aula-cloud-build" }]
+      }
+    ]
+  },
+  // The builds: each push to a branch starts the Workflow Build, which builds the commit in a
+  // Container of the Durable Object Builder (container/Dockerfile). The Container has no Internet:
+  // the Worker lets through only npm's registry and aula's hosted files from R2.
+  "containers": [
+    {
+      "class_name": "Builder",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./container/Dockerfile" } }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "BUILDER", "class_name": "Builder" }] },
+  "exports": {
+    "Builder": { "type": "durable-object", "storage": "sqlite" },
+    "Build": { "type": "workflow", "name": "aula-cloud-build" }
+  },
+  "triggers": {
+    "events": [
+      {
+        "type": "cf.artifacts.repo.pushed",
+        "filter": { "namespace": "default" },
+        "targets": [{ "type": "workflow", "workflow_name": "aula-cloud-build" }]
+      }
+    ]
+  },
   "vars": {
     // The URL of the app: the MCP server is at /mcp, and the audience of each token is this URL.
     "APP_URL": "https://videos.example.com",
@@ -17,6 +65,9 @@
     "MEDIA_URL": "https://media.example.com",
     // The OIDC issuer of the tokens (a realm of Keycloak).
     "OIDC_ISSUER": "https://keycloak.example.com/realms/videos",
+    // The language of the roots that the app builds (aula-cloud init --language): en, pt-BR or
+    // es. `npm run dev` and `npm run deploy` copy its hosted files into R2 (copy-hosted.js).
+    "LANGUAGE": "en",
     // The largest upload: 500 MB.
     "MAX_UPLOAD_BYTES": "500000000"
   }

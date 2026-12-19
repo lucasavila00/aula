@@ -1,17 +1,32 @@
 // The bindings and the settings of the Worker (wrangler.jsonc of the project, and .dev.vars).
 
+import type { Builder } from "./build.ts";
+
+declare global {
+  namespace Cloudflare {
+    // The exports of the Worker, for ctx.exports (the entrypoints that the Container's requests go to).
+    interface GlobalProps {
+      mainModule: typeof import("./index.ts");
+      durableNamespaces: "Builder";
+    }
+  }
+}
+
 export interface Env {
   readonly APP_URL?: string | null | undefined;
   readonly MEDIA_URL?: string | null | undefined;
   readonly OIDC_ISSUER?: string | null | undefined;
   readonly UPLOAD_SECRET?: string | null | undefined;
   readonly MAX_UPLOAD_BYTES?: string | null | undefined;
+  readonly LANGUAGE?: string | null | undefined;
   /** The players: public/ of the project. */
   readonly ASSETS: Fetcher;
   /** The uploads. */
   readonly BUNDLES: R2Bucket;
   /** The source of the roots: one git repository for each. */
   readonly ARTIFACTS: Artifacts;
+  /** The builds: a Durable Object with a Container for each (build.ts). */
+  readonly BUILDER: DurableObjectNamespace<Builder>;
 }
 
 /** The settings that the Worker reads. */
@@ -21,11 +36,13 @@ export interface Settings {
   readonly issuer: string;
   readonly secret: string;
   readonly maxBytes: number;
+  /** The language of the roots that the app builds: R2 has its hosted files. */
+  readonly language: string;
 }
 
 function setting(
   env: Env,
-  name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "UPLOAD_SECRET" | "MAX_UPLOAD_BYTES",
+  name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "UPLOAD_SECRET" | "MAX_UPLOAD_BYTES" | "LANGUAGE",
 ): string {
   const value = env[name];
   if (value == null || value === "") {
@@ -44,6 +61,7 @@ export function settings(env: Env): Settings {
     issuer: setting(env, "OIDC_ISSUER"),
     secret: setting(env, "UPLOAD_SECRET"),
     maxBytes: Number(setting(env, "MAX_UPLOAD_BYTES")),
+    language: setting(env, "LANGUAGE"),
   };
 }
 

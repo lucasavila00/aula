@@ -10,7 +10,8 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/auth.ts` | The check of the OIDC tokens of `/mcp`. |
 | `src/mcp.ts` | The MCP server and its tools `upload`, `list`, `remote` and `publish`. |
 | `src/upload.ts`, `src/tar.ts` | The upload URL and the upload of a site. |
-| `src/repos.ts` | The roots in Artifacts: `list`, `remote`, `publish`. |
+| `src/repos.ts` | The roots in Artifacts: `list`, `remote`, and the git of `publish`. |
+| `src/build.ts` | The builds in Containers (the Workflow `Build`, the Durable Object `Builder`), the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
 | `src/guard.ts`, `src/pkt.ts` | `/git/<root>.git`: git's smart HTTP to Artifacts, with a refusal of each push that names `main`. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
 

@@ -1,7 +1,7 @@
 import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { once } from "node:events";
-import { cp, mkdtempDisposable, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -13,14 +13,20 @@ import { expect, test } from "@playwright/test";
 import { plays } from "../host-page.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
-// aula-cloud end to end, as a company runs it: `aula-cloud init` from the packed @beff/aula-cloud,
-// the player line of its package.json changed to the packed @beff/aula-player of this checkout
-// (no player of this version is on npm), `npm install`, and `npm run dev` (Wrangler, on this
-// machine). The tokens come from a real Keycloak (Docker, the realms of ../keycloak/). Through the
-// MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with one video
-// each), checks each refusal, and Playwright plays a link. Then real `git` clones and pushes
-// through the git URLs of the tools `remote` and `publish` (Artifacts of `wrangler dev`). Only in
-// Chromium: the other browsers play the same player in player-package.spec.ts.
+// aula-cloud end to end, as a company runs it: `aula-cloud init --language en` from the packed
+// @beff/aula-cloud, the player line of its package.json changed to the packed @beff/aula-player of
+// this checkout (no player of this version is on npm), `npm install`, the hosted files of English
+// put into the local R2 from the site of the fixtures (so the copy step of `npm run dev` downloads
+// nothing), and `npm run dev` (Wrangler, on this machine, with its Containers in Docker). The
+// tokens come from a real Keycloak (Docker, the realms of ../keycloak/). Through the MCP tool
+// `upload` the test sends sites of `aula site` (the site of the fixtures, with one video each),
+// checks each refusal, and Playwright plays a link. Then real `git` pushes a root of two videos of
+// the fixtures (with the packed aula and CLI in vendor/) to branches through the git URL of
+// `remote`. Each push is built in a Container: the test plays a preview link of `list`, sees the
+// errors of a broken commit and of a root of another language, the requests that code in the
+// Container can make, `publish` (the first main, a fast-forward, a merge and a conflict) and plays
+// a published link. Only in Chromium: the other browsers play the same player in
+// player-package.spec.ts.
 //
 // The ports are fixed: the realms put the app's URL in the audience of their tokens.
 
@@ -59,6 +65,8 @@ async function started(command: string, args: string[], options: SpawnOptions, r
   if (stopped !== "") throw new Error(stopped);
   return {
     output,
+    /** All its output so far. */
+    log: () => output,
     [Symbol.asyncDispose]: async () => {
       if (child.exitCode != null || child.pid == null) return;
       const exit = once(child, "exit");
@@ -87,19 +95,127 @@ function keycloak() {
   );
 }
 
-/** `npm run dev` in `folder` on the test's port. */
-const wranglerDev = (folder: string) =>
-  started(
+/** `npm run dev` in `folder` on the test's port. Its output goes to wrangler-dev.log of the
+ * test's results (with the logs of the Worker and of the builds). */
+async function wranglerDev(folder: string) {
+  const dev = await started(
     "npm",
     ["run", "dev", "--", "--port", String(PORT), "--ip", "127.0.0.1"],
     { cwd: folder, env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" } },
     "Ready on",
     () => undefined,
   );
+  return {
+    [Symbol.asyncDispose]: async () => {
+      await dev[Symbol.asyncDispose]();
+      await writeFile(test.info().outputPath("wrangler-dev.log"), dev.log());
+    },
+  };
+}
 
 /** Runs `command` in `cwd`, with its output in the test's. */
 const run = (command: string, args: string[], cwd: string) =>
   execFileSync(command, args, { cwd, stdio: "inherit", timeout: 180_000 });
+
+/** The files of the root in git, in the work tree of a clone. */
+const COLUMNS = "two-columns/index.ts";
+const SHORT = "two-columns-short/index.ts";
+const CHAPTER = "two-columns/a-bank-in-two-columns.ts";
+
+/** A root of two videos of the fixtures, with the example kit and the packed aula and CLI (in
+ * `packed`) in vendor/, and its package-lock.json: what Claude pushes. Gives its folder. */
+async function testRoot(packed: string): Promise<string> {
+  const root = join(packed, "root");
+  await mkdir(join(root, "vendor"), { recursive: true });
+  for (const name of ["aula", "aula-cli"]) await cp(join(packed, `${name}.tgz`), join(root, `vendor/${name}.tgz`));
+  for (const video of ["two-columns", "two-columns-short"]) {
+    await cp(join(ROOT, "fixtures", video), join(root, video), { recursive: true });
+  }
+  const kit = join(ROOT, "examples/example-kit");
+  for (const file of await readdir(kit)) {
+    if (file.endsWith(".ts")) await cp(join(kit, file), join(root, "example-kit", file));
+  }
+  await writeFile(
+    join(root, "example-kit/package.json"),
+    JSON.stringify({ name: "example-kit", private: true, type: "module", exports: { ".": "./index.ts" } }),
+  );
+  await writeFile(
+    join(root, "aula.json"),
+    '{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en"\n}\n',
+  );
+  await writeFile(join(root, "theme.ts"), "const theme = {};\nexport default theme;\n");
+  await writeFile(
+    join(root, "index.ts"),
+    [
+      'import { AulaSeries } from "@beff/aula";',
+      'import twoColumns from "./two-columns/index.ts";',
+      'import twoColumnsShort from "./two-columns-short/index.ts";',
+      "",
+      'export default AulaSeries({ id: "finance", title: "Finance", description: "Two videos.", videos: [twoColumns, twoColumnsShort] });',
+      "",
+    ].join("\n"),
+  );
+  const manifest = {
+    name: "finance",
+    private: true,
+    type: "module",
+    dependencies: {
+      "@beff/aula": "file:vendor/aula.tgz",
+      "@beff/aula-cli": "file:vendor/aula-cli.tgz",
+      "example-kit": "file:example-kit",
+    },
+  };
+  await writeFile(join(root, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
+  await writeFile(join(root, ".gitignore"), "node_modules/\n");
+  run("npm", ["install", "--package-lock-only", "--no-audit", "--no-fund"], root);
+  return root;
+}
+
+/** The script that the branch `egress` runs in the Container (the preinstall script of npm ci):
+ * one line for each request, with its status or `blocked`, then it fails the build. */
+const probe = (hosted: string) => `const net = require("node:net");
+const { createHash } = require("node:crypto");
+const tcp = (host, port) =>
+  new Promise((resolve) => {
+    // A connection counts only when bytes come back: a proxy may accept it and send nothing.
+    const socket = net.connect(port, host);
+    socket.setTimeout(5000);
+    socket.on("connect", () => socket.write("GET / HTTP/1.0\\r\\nHost: " + host + "\\r\\n\\r\\n"));
+    socket.on("data", () => { socket.destroy(); resolve("open"); });
+    socket.on("end", () => resolve("blocked"));
+    socket.on("timeout", () => { socket.destroy(); resolve("blocked"); });
+    socket.on("error", () => resolve("blocked"));
+  });
+async function http(method, url, hash) {
+  try {
+    const answer = await fetch(url, { method, signal: AbortSignal.timeout(10000), body: method === "GET" ? undefined : "x" });
+    const bytes = Buffer.from(await answer.arrayBuffer());
+    return String(answer.status) + (hash ? " " + createHash("sha256").update(bytes).digest("hex") : "");
+  } catch {
+    return "blocked";
+  }
+}
+(async () => {
+  for (const [method, url, hash] of [
+    ["GET", "https://example.com/"],
+    ["GET", "http://example.com/"],
+    ["GET", "http://1.1.1.1/"],
+    ["GET", "https://1.1.1.1/"],
+    ["GET", "https://registry.npmjs.org/left-pad"],
+    ["PUT", "https://registry.npmjs.org/left-pad"],
+    ["GET", "https://aula.lucasavila.com/"],
+    ["GET", "https://aula.lucasavila.com/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw"],
+    ["GET", ${JSON.stringify(hosted)}, true],
+    ["POST", "http://source/finance.git/git-receive-pack"],
+  ]) {
+    console.log(method + " " + url + " " + (await http(method, url, hash)));
+  }
+  for (const [host, port] of [["1.1.1.1", 80], ["github.com", 22]]) {
+    console.log("TCP " + host + ":" + String(port) + " " + (await tcp(host, port)));
+  }
+  process.exit(1);
+})();
+`;
 
 /** An access token of Keycloak for the user of the realm, by the client `client`. */
 async function token(realm: string, client: string): Promise<string> {
@@ -198,18 +314,25 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   browserName,
 }) => {
   test.skip(browserName !== "chromium", "one browser runs Wrangler");
-  test.setTimeout(420_000);
+  test.setTimeout(480_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
-  // Keycloak starts while the packages are packed and installed.
+  // Keycloak starts while the packages are packed and installed. It stops at the end, also when
+  // the setup fails.
   const issuer = keycloak();
+  await using stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
 
-  // The two packages at this checkout's version, packed.
-  run("pnpm", ["--dir", "packages/aula-player", "pack", "--out", join(temp.path, "aula-player.tgz")], ROOT);
+  // The packages at this checkout's version, packed: aula and its CLI for the root in git (its
+  // build makes the player too), the player and aula-cloud for the app.
+  run("pnpm", ["--filter", "@beff/aula", "--filter", "@beff/aula-cli", "build"], ROOT);
+  for (const name of ["aula", "aula-cli", "aula-player"]) {
+    run("pnpm", ["--dir", `packages/${name}`, "pack", "--out", join(temp.path, `${name}.tgz`)], ROOT);
+  }
+  const source = await testRoot(temp.path);
   run("pnpm", ["--filter", "@beff/aula-cloud", "build"], ROOT);
   run("pnpm", ["--dir", "packages/aula-cloud", "pack", "--out", join(temp.path, "aula-cloud.tgz")], ROOT);
   run("tar", ["-xzf", "aula-cloud.tgz"], temp.path);
   const app = join(temp.path, "videos-app");
-  run("node", ["package/dist/cli.js", "init", app], temp.path);
+  run("node", ["package/dist/cli.js", "init", app, "--language", "en"], temp.path);
 
   // The player line of package.json names the packed player.
   const manifest: unknown = JSON.parse(await readFile(join(PLAYER, "aula-player.json"), "utf8"));
@@ -231,6 +354,19 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
       "",
     ].join("\n"),
   );
+
+  // The hosted files of English in the R2 of `wrangler dev`, from the site of the fixtures: the
+  // copy step of `npm run dev` (copy-hosted.js) finds them there, and downloads nothing.
+  const hostedFiles: unknown = Reflect.get(Object(Reflect.get(Object(manifest), "hosted")), "en");
+  if (!Array.isArray(hostedFiles) || hostedFiles.length === 0) throw new Error("the player lists no hosted file of en");
+  for (const file of hostedFiles) {
+    const key = `${String(Reflect.get(Object(file), "sha256"))}/${String(Reflect.get(Object(file), "name"))}`;
+    const from = join(FIXTURES_SITE, "aula-assets", key);
+    run("npx", ["wrangler", "r2", "object", "put", `aula-cloud-bundles/hosted/${key}`, "--file", from, "--local"], app);
+  }
+
+  const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
+  const hostedSha256 = String(Reflect.get(Object(hostedFiles[0]), "sha256"));
 
   // The sites to upload: the list and the root page of the site of the fixtures, one video, and
   // the hosted files of its voice (the site has them: `--copy-assets`).
@@ -257,7 +393,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   const first = await site("first", "two-columns");
   const second = await site("second", "two-columns-short");
 
-  await using keycloakServer = await issuer;
+  const keycloakServer = await issuer;
   // Keycloak's own start time, for the log of CI.
   console.log(/Keycloak .* started in [\d.]+s/.exec(keycloakServer.output)?.[0]);
   await using dev = await wranglerDev(app);
@@ -416,78 +552,214 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   });
 
   // The source in git: the root "finance", cloned and pushed with real git through the Worker.
+  // Each push to a branch is built in a Container (Docker, of `wrangler dev`).
   const work = join(temp.path, "finance");
   const main = () => git(work, "ls-remote", "origin", "refs/heads/main").output.split("\t")[0] ?? "";
   const commits: Record<string, string> = {};
+  /** A branch of `from` with `change` applied, committed and pushed: its commit. */
+  const branch = async (name: string, from: string, change: () => Promise<void>) => {
+    gitOk(work, "switch", "-c", name, from);
+    await change();
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", name);
+    gitOk(work, "push", "origin", name);
+    commits[name] = gitOk(work, "rev-parse", "HEAD");
+  };
+  /** Replaces `from` with `to` in the file `path` of the work tree. */
+  const edit = async (path: string, from: string, to: string) => {
+    const text = await readFile(join(work, path), "utf8");
+    expect(text).toContain(from);
+    await writeFile(join(work, path), text.replace(from, to));
+  };
+  /** The line of `list` of a branch: its commit, then its links, its errors or `building`. */
+  const listed = async (name: string): Promise<string> => {
+    const { text } = await tool(bearer, "list", {});
+    const lines = text.split("\n");
+    const at = lines.findIndex((line) => line.startsWith(`  ${name} @`));
+    if (at === -1) return "";
+    const rest = lines.slice(at + 1);
+    const end = rest.findIndex((line) => !line.startsWith("    "));
+    return [lines[at], ...rest.slice(0, end === -1 ? rest.length : end)].join("\n");
+  };
+  const preview = (name: string, video: string) => `${APP}/r/finance/@${commits[name] ?? ""}/${video}/`;
+  const published = (video: string) => `${APP}/r/finance/${video}/`;
 
   await test.step("remote makes a root; a branch push goes through, also one over 1 MiB", async () => {
     expect((await tool(bearer, "list", {})).text).toContain("no root yet");
     expect((await tool(bearer, "remote", { root: "../finance" })).refused).toBe(true);
     const url = await remoteUrl(bearer, "finance");
     gitOk(temp.path, "clone", url, work);
-    gitOk(work, "switch", "-c", "maria/inflation");
-    await writeFile(join(work, "aula.json"), '{ "entry": "./index.ts" }\n');
+    // The root with the packed packages of aula in vendor/ (about 32 MB): over 1 MiB, git sends a
+    // probe request first (its body is only a flush, 0000).
+    await cp(source, work, { recursive: true });
+    gitOk(work, "switch", "-c", "maria/two-columns");
     gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", "start");
-    gitOk(work, "push", "origin", "maria/inflation");
-    commits["start"] = gitOk(work, "rev-parse", "HEAD");
-    // Over 1 MiB, git sends a probe request first (its body is only a flush, 0000).
-    await writeFile(join(work, "voice.bin"), randomBytes(3 * 1024 * 1024));
-    gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", "rate 5%");
-    gitOk(work, "push", "origin", "maria/inflation");
-    commits["rate"] = gitOk(work, "rev-parse", "HEAD");
-    expect((await tool(bearer, "list", {})).text).toBe("finance: maria/inflation");
+    gitOk(work, "commit", "-m", "two columns");
+    gitOk(work, "push", "origin", "maria/two-columns");
+    commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
+    expect(await listed("maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
   });
 
   await test.step("a second remote clones the branch back", async () => {
     const back = join(temp.path, "finance-back");
-    gitOk(temp.path, "clone", "--branch", "maria/inflation", await remoteUrl(bearer, "finance"), back);
-    expect(gitOk(back, "rev-parse", "HEAD")).toBe(commits["rate"]);
-    expect(await readFile(join(back, "voice.bin"))).toEqual(await readFile(join(work, "voice.bin")));
+    gitOk(temp.path, "clone", "--branch", "maria/two-columns", await remoteUrl(bearer, "finance"), back);
+    expect(gitOk(back, "rev-parse", "HEAD")).toBe(commits["maria/two-columns"]);
+    expect(await readFile(join(back, "vendor/aula-cli.tgz"))).toEqual(
+      await readFile(join(work, "vendor/aula-cli.tgz")),
+    );
   });
 
-  await test.step("publish makes main on a root with no main", async () => {
+  // The other branches start from the first commit: their builds run at the same time.
+  const base = commits["maria/two-columns"] ?? "";
+  await test.step("each push is built: list gives its links, or its errors", async () => {
+    await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
+    await branch("carol/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`"));
+    await branch("alice/short", base, () => edit(SHORT, "say`Two Columns Short`", "say`Two Columns Short by Alice`"));
+    await branch("broken", base, () =>
+      edit(CHAPTER, "export default AulaChapter(", 'throw new Error("a broken chapter");\nexport default AulaChapter('),
+    );
+    await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
+    // Code of the root: npm ci runs the preinstall script of the root's package.json.
+    await branch("egress", base, async () => {
+      await writeFile(join(work, "probe.cjs"), probe(hostedUrl));
+      await edit(
+        "package.json",
+        '"private": true,',
+        '"private": true,\n  "scripts": { "preinstall": "node probe.cjs" },',
+      );
+    });
+    const names = Object.keys(commits);
+    await expect
+      .poll(async () => (await Promise.all(names.map(listed))).filter((line) => line.endsWith(": building")), {
+        timeout: 300_000,
+        intervals: [2000],
+      })
+      .toEqual([]);
+    for (const name of ["maria/two-columns", "bob/columns", "carol/columns", "alice/short"]) {
+      expect(await listed(name)).toBe(
+        `  ${name} @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")}`,
+      );
+    }
+    const broken = await listed("broken");
+    expect(broken).toContain("the build failed");
+    expect(broken).toContain("aula check failed");
+    expect(broken).toContain("a broken chapter");
+    expect(broken).not.toContain(APP);
+    expect((await fetch(preview("broken", "two-columns"), { redirect: "manual" })).status).toBe(404);
+    expect(await listed("portuguese")).toContain(
+      "the root is in pt-BR: this app builds roots in en (LANGUAGE of wrangler.jsonc), and R2 has only their hosted files",
+    );
+  });
+
+  await test.step("code in the Container reaches only npm's registry and the hosted files of R2", async () => {
+    const egress = await listed("egress");
+    expect(egress).toContain("npm ci failed");
+    for (const line of [
+      "GET https://example.com/ blocked",
+      "GET http://example.com/ blocked",
+      "GET http://1.1.1.1/ blocked",
+      "GET https://1.1.1.1/ blocked",
+      "TCP 1.1.1.1:80 blocked",
+      "TCP github.com:22 blocked",
+      "GET https://registry.npmjs.org/left-pad 200",
+      "PUT https://registry.npmjs.org/left-pad 403",
+      "GET https://aula.lucasavila.com/ 403",
+      `GET https://aula.lucasavila.com/aula-voice/models/aula-voice/${"0".repeat(64)}/aula-voice.avw 404`,
+      `GET ${hostedUrl} 200 ${hostedSha256}`,
+      "POST http://source/finance.git/git-receive-pack 403",
+    ]) {
+      expect(egress, line).toContain(line);
+    }
+  });
+
+  await test.step("the preview link of a commit plays", async () => {
+    const target = await fetch(preview("maria/two-columns", "two-columns"), { redirect: "manual" });
+    expect(target.status).toBe(302);
+    expect(target.headers.get("location")).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await page.goto(preview("maria/two-columns", "two-columns"));
+    await plays(page);
+  });
+
+  await test.step("publish refuses a commit that failed its build, and makes main", async () => {
     expect((await tool(bearer, "publish", { root: "finance", commit: "c3d4" })).refused).toBe(true);
-    expect((await tool(bearer, "publish", { root: "nosuchroot", commit: commits["start"] ?? "" })).refused).toBe(true);
+    expect((await tool(bearer, "publish", { root: "nosuchroot", commit: base })).refused).toBe(true);
+    const broken = await tool(bearer, "publish", { root: "finance", commit: commits["broken"] ?? "" });
+    expect(broken.refused).toBe(true);
+    expect(broken.text).toContain("failed its build");
     expect(main()).toBe("");
-    const published = await tool(bearer, "publish", { root: "finance", commit: commits["start"] ?? "" });
-    expect(published).toEqual({ text: `main of finance is ${commits["start"] ?? ""}`, refused: false });
-    expect(main()).toBe(commits["start"]);
+    expect((await fetch(published("two-columns"), { redirect: "manual" })).status).toBe(404);
+    const madeMain = await tool(bearer, "publish", { root: "finance", commit: base });
+    expect(madeMain).toEqual({
+      text: [`main of finance is ${base}`, published("two-columns"), published("two-columns-short")].join("\n"),
+      refused: false,
+    });
+    expect(main()).toBe(base);
+  });
+
+  await test.step("the published link plays", async () => {
+    await page.goto(published("two-columns"));
+    expect(page.url()).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await plays(page);
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
     const protectedMain = "(main is protected: push a branch, then publish)";
+    // A commit that main does not have, so that each push changes main.
+    gitOk(work, "switch", "-c", "dave/rates", base);
+    await writeFile(join(work, "rates.txt"), "5%\n");
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", "rates");
     const toMain = git(work, "push", "origin", "HEAD:main");
     expect(toMain.status).not.toBe(0);
     expect(toMain.output).toContain(`! [remote rejected] HEAD -> main ${protectedMain}`);
     const deleteMain = git(work, "push", "origin", ":main");
     expect(deleteMain.status).not.toBe(0);
     expect(deleteMain.output).toContain(`! [remote rejected] main ${protectedMain}`);
-    gitOk(work, "switch", "-c", "bob/rates");
-    await writeFile(join(work, "rates.txt"), "5%\n");
-    gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", "rates");
-    const both = git(work, "push", "origin", "bob/rates", "HEAD:main");
+    const both = git(work, "push", "origin", "dave/rates", "HEAD:main");
     expect(both.status).not.toBe(0);
     expect(both.output).toContain(`! [remote rejected] HEAD -> main ${protectedMain}`);
-    expect(both.output).toContain("! [remote rejected] bob/rates -> bob/rates (the push names main");
-    expect(gitOk(work, "ls-remote", "origin", "refs/heads/bob/rates")).toBe("");
-    expect(main()).toBe(commits["start"]);
+    expect(both.output).toContain("! [remote rejected] dave/rates -> dave/rates (the push names main");
+    expect(gitOk(work, "ls-remote", "origin", "refs/heads/dave/rates")).toBe("");
+    expect(main()).toBe(base);
   });
 
-  await test.step("publish fast-forwards main, and refuses a commit that does not have main", async () => {
-    expect((await tool(bearer, "publish", { root: "finance", commit: commits["rate"] ?? "" })).refused).toBe(false);
-    expect(main()).toBe(commits["rate"]);
-    // A branch from the first commit: main moved since it started.
-    gitOk(work, "switch", "-c", "old/draft", commits["start"] ?? "");
-    await writeFile(join(work, "draft.txt"), "3%\n");
-    gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", "draft");
-    gitOk(work, "push", "origin", "old/draft");
-    const stale = await tool(bearer, "publish", { root: "finance", commit: gitOk(work, "rev-parse", "HEAD") });
-    expect(stale.refused).toBe(true);
-    expect(stale.text).toContain("main moved since this branch started");
-    expect(main()).toBe(commits["rate"]);
+  /** The title of a published video, from its bundle. */
+  const title = async (video: string) => {
+    const moved = await fetch(published(video), { redirect: "manual" });
+    const bundle = await fetch(`${moved.headers.get("location") ?? ""}aula-bundle.json`);
+    return String(Reflect.get(Object(await bundle.json()), "title"));
+  };
+
+  await test.step("two branches that changed different videos both publish: the second merges", async () => {
+    const bob = commits["bob/columns"] ?? "";
+    const alice = commits["alice/short"] ?? "";
+    expect((await tool(bearer, "publish", { root: "finance", commit: bob })).text).toBe(
+      [`main of finance is ${bob}`, published("two-columns"), published("two-columns-short")].join("\n"),
+    );
+    const merged = await tool(bearer, "publish", { root: "finance", commit: alice });
+    expect(merged.refused, merged.text).toBe(false);
+    const merge = main();
+    expect(merged.text).toBe(
+      [
+        `main of finance is ${merge} (${alice} merged with main)`,
+        published("two-columns"),
+        published("two-columns-short"),
+      ].join("\n"),
+    );
+    gitOk(work, "fetch", "origin", "main");
+    expect(gitOk(work, "rev-list", "--parents", "-n", "1", merge)).toBe(`${merge} ${bob} ${alice}`);
+    expect(await title("two-columns")).toBe("Two Columns by Bob");
+    expect(await title("two-columns-short")).toBe("Two Columns Short by Alice");
+    expect(await listed("main")).toBe(
+      `  main @${merge}: ${published("two-columns")} ${published("two-columns-short")}`,
+    );
+  });
+
+  await test.step("two branches that changed the same line conflict", async () => {
+    const merge = main();
+    const carol = await tool(bearer, "publish", { root: "finance", commit: commits["carol/columns"] ?? "" });
+    expect(carol.refused).toBe(true);
+    expect(carol.text).toContain(`conflicts with main (${merge}) in ${COLUMNS}`);
+    expect(main()).toBe(merge);
   });
 });

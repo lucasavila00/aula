@@ -1,0 +1,3 @@
+# The spec files of the third Chromium shard of CI (.github/workflows/ci.yml): cloud.spec.ts alone.
+# It builds commits of a root in Containers (Docker) of `wrangler dev`, and takes most of a job.
+cloud.spec.ts

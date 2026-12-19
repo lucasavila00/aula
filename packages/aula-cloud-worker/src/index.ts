@@ -2,9 +2,10 @@
 // README of @beff/aula-cloud.
 //
 // The Worker has two origins. The app (APP_URL) serves the MCP server (`/mcp`), the upload URL,
-// the git URLs of the roots (`/git/<root>.git`), the links (`/v/<id>/`) and the players. The
-// media origin (MEDIA_URL) serves each upload at `/s/<id>/`: the files of `aula site` from R2,
-// and the files of the player of its aula version from the static assets. The page that runs the
+// the git URLs of the roots (`/git/<root>.git`), the links of the uploads (`/v/<id>/`) and of the
+// builds of the roots (`/r/<root>/@<commit>/<video>/`, `/r/<root>/<video>/` for main), and the
+// players. The media origin (MEDIA_URL) serves each site at `/s/<id>/`: the files of `aula site`
+// from R2, and the files of the player of its aula version from the static assets. The page that runs the
 // code of a bundle is on the media origin, so that code cannot act as the app.
 
 import { createMcpHandler } from "agents/mcp/server";
@@ -12,8 +13,14 @@ import { createMcpHandler } from "agents/mcp/server";
 import { signedIn, unauthorized } from "./auth.ts";
 import { type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
+import { readBuild } from "./build.ts";
 import { mcpServer } from "./mcp.ts";
+import { mainOf } from "./repos.ts";
 import { PLAYER_FILES, receive, type Site } from "./upload.ts";
+
+// The Durable Object of the builds, its Workflow, and the entrypoints of the Container's requests
+// (build.ts).
+export { Build, Builder, Hosted, Registry, Source } from "./build.ts";
 
 // The headers of a cross-origin isolated page (isolation-headers of aula's engine).
 const ISOLATION = [
@@ -48,6 +55,8 @@ export default {
       if (request.method !== "POST") return text(405, "send the folder of aula site with POST");
       return receive(request, env, config, upload);
     }
+    const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
+    if (built?.[1] != null) return builtLink(env, config, built[1], built[2], built[3] ?? "");
     const link = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
     if (link != null) {
       const site = await env.BUNDLES.get(`sites/${link}.json`);
@@ -58,6 +67,26 @@ export default {
     return isolated(await env.ASSETS.fetch(request));
   },
 } satisfies ExportedHandler<Env>;
+
+/** The link of a video of a root: /r/<root>/@<commit>/<video>/ plays the build of a commit,
+ * /r/<root>/<video>/ the build of main (the published video). It sends the viewer to the site of
+ * the build on the media origin. */
+async function builtLink(
+  env: Env,
+  config: Settings,
+  root: string,
+  commit: string | null | undefined,
+  path: string,
+): Promise<Response> {
+  const video = path.replace(/\/$/, "");
+  if (path !== "" && !path.endsWith("/")) return text(404, "no video at this link");
+  const at = commit ?? (await mainOf(env.ARTIFACTS, root));
+  if (at == null) return text(404, `${root} has no published video`);
+  const build = await readBuild(env.BUNDLES, root, at);
+  if (build == null) return text(404, `${at} has no build yet`);
+  if ("errors" in build || !build.videos.includes(video)) return text(404, "no video at this link");
+  return Response.redirect(`${config.media.origin}/s/${build.site}/${video === "" ? "" : `${video}/`}`, 302);
+}
 
 /** The media origin: /s/<id>/<path>, the files of an upload, and the player of its aula version. */
 async function media(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
