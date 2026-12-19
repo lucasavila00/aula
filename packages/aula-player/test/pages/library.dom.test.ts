@@ -75,6 +75,13 @@ test("the arrow of a row shows only when cards are past its right edge", async (
   expect(more.hidden).toBe(true);
 });
 
+test("the cards and the series links point at their pages under the root of the site", async () => {
+  open = await listed("", LIBRARY, "list");
+  expect(element(".landing .card[data-id='first']").getAttribute("href")).toBe("/site/first/");
+  expect(element(".series-row .see-series").getAttribute("href")).toBe("/site/basics/");
+  expect(element(".landing header .play").getAttribute("href")).toBe("/site/first/");
+});
+
 test("the last series has no next series", async () => {
   open = await listed("embeds/", LIBRARY, "list");
   expect(texts(".series-page h1", null)).toEqual(["Embeds"]);

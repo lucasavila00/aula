@@ -97,8 +97,7 @@
       // file: early.ts bundles it by its path into the page's head.
       "entry": ["src/isolation/isolation-worker.ts", "src/narrator/voice-request.ts"],
       // The module `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
-      // aula-ui builds the one stylesheet of the repository (#2156), which vite.ts reads by path.
-      "ignoreDependencies": ["core-js", "aula-ui"]
+      "ignoreDependencies": ["core-js"]
     },
     "packages/aula-cli": {
       // The worker process of the pool: pool-node.ts starts it by its path. The task modules: a

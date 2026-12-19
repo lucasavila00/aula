@@ -5,21 +5,10 @@
 // opens at its published link, in the player of its aula version. The git views of a draft and
 // of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
 // `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
-// handler of the Worker at /api/artifacts/. The pictures are placeholders: what fills them comes
-// later.
-import {
-  Badge,
-  Banner,
-  Button,
-  DropdownMenu,
-  Empty,
-  Input,
-  LayerCard,
-  Loader,
-  Popover,
-  Table,
-  Text,
-} from "@cloudflare/kumo";
+// handler of the Worker at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
+// (#2155): the same look as the player. The cloud builds no stills yet, so the cards show its
+// empty stage box until the Worker gives a still URL.
+import { Badge, Banner, Button, DropdownMenu, Empty, Input, Loader, Popover, Table, Text } from "@cloudflare/kumo";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { Link, router, usePage } from "@inertiajs/react";
 import {
@@ -54,12 +43,13 @@ import {
   type RepositoryBuildsProps,
   type RepositoryProps,
   type VersionProps,
-  type Video as VideoData,
+  type Video as CloudVideo,
   type VideoProps,
   type VideosProps,
 } from "aula-cloud-core";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { TopBar, type TopBarData } from "aula-ui";
+import { Playlist, type PlaylistSeries, type PlaylistStrings, type PlaylistVideo } from "aula-ui/playlist";
 
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import {
@@ -99,6 +89,26 @@ const CARD_SHADOW = "[box-shadow:0_0_0_1px_var(--color-app-line)]!";
 const PICTURE_FILL = "bg-app-fill";
 const BANNER_TEXT = "text-[18px] leading-7 text-app-subtle upto640:text-lg upto640:leading-6";
 const SMALL = "text-app-subtle text-[14px] leading-5";
+
+/** The strings of the shared playlist in English: the web app has one language. */
+const PLAYLIST_STRINGS: PlaylistStrings = {
+  play: "Play",
+  playFirst: "Play the first video",
+  seeSeries: "See the series",
+  nextSeries: "Next series",
+  moreVideos: (series) => `Next videos of ${series}`,
+  seriesCount: (count) => plural(count, "series", "series"),
+  videosCount: (count) => plural(count, "video", "videos"),
+  chaptersCount: (count) => plural(count, "chapter", "chapters"),
+};
+
+/** A published video of a repository as the shared playlist takes it. */
+const playlistVideo = (video: CloudVideo): PlaylistVideo => ({
+  id: video.video,
+  title: video.title,
+  chapters: video.chapters,
+  href: video.link,
+});
 
 /** Signs the viewer out: ends the session in the app and at the issuer. */
 const signOut = (): void => {
@@ -289,43 +299,6 @@ function RepositoryMenu({ repository }: { repository: string }) {
   );
 }
 
-/** The card of a video: its picture (a placeholder with its title) and its title, and on the
- * page of a repository its description and its chapter count. A click opens its published link. */
-function VideoCard({ video, large }: { video: VideoData; large: boolean }) {
-  return (
-    <LayerCard render={<li />} className={`min-w-0 rounded-lg bg-app-elevated ring-0 ${CARD_SHADOW}`}>
-      {/* A plain link: the published link is outside the app's pages. */}
-      <a className="group/video block rounded-lg" href={video.link}>
-        <span
-          className={`flex aspect-video items-center justify-center rounded-t-lg px-[12%] text-center font-medium text-app-subtle ${PICTURE_FILL} ${
-            large ? "text-[22px] leading-7" : "text-[16px] leading-6 upto640:text-[13px] upto640:leading-[18px]"
-          }`}
-          aria-hidden="true"
-        >
-          <span>{video.title}</span>
-        </span>
-        <span
-          className={`flex items-start gap-2 ${
-            large ? "px-5 pt-4 pb-5" : "px-4 pt-3 pb-[14px] upto640:px-3 upto640:pt-2 upto640:pb-[10px]"
-          }`}
-        >
-          <span className="flex min-w-0 flex-1 flex-col gap-1 text-[16px] leading-6">
-            <span
-              className={`font-semibold text-app-strong group-hover/video:underline group-hover/video:underline-offset-[0.15em] ${
-                large ? "text-xl leading-7" : "text-lg leading-6 upto640:text-[14px] upto640:leading-5"
-              }`}
-            >
-              {video.title}
-            </span>
-            {large && video.description != null && <span className="text-app-subtle">{video.description}</span>}
-            {large && <span className={SMALL}>{plural(video.chapters, "chapter", "chapters")}</span>}
-          </span>
-        </span>
-      </a>
-    </LayerCard>
-  );
-}
-
 /** Creates the project of the name in the form. */
 function create(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
@@ -388,11 +361,17 @@ export function Videos({ bar, current, repositories, errors }: VideosProps) {
               {videos.length === 0 ? (
                 <p className="text-lg leading-6 text-app-subtle">No videos yet</p>
               ) : (
-                <ol className="grid grid-cols-4 gap-4 upto640:grid-cols-2 upto640:gap-3">
-                  {videos.map((video) => (
-                    <VideoCard key={video.video} video={video} large={false} />
-                  ))}
-                </ol>
+                <Playlist
+                  series={[
+                    {
+                      id: repository,
+                      title: repository,
+                      videos: videos.map(playlistVideo),
+                    },
+                  ]}
+                  strings={PLAYLIST_STRINGS}
+                  showSeriesTitles={false}
+                />
               )}
             </li>
           ))}
@@ -445,27 +424,15 @@ export function Repository({ bar, current, repository, kind, series }: Repositor
               </Link>
             </p>
           )}
-          {series.map((one) => (
-            <section
-              key={one.title}
-              className="flex flex-col gap-4"
-              aria-label={kind === "video" ? repository : one.title}
-            >
-              {kind !== "video" && (
-                <div className="flex items-baseline gap-3 text-lg leading-5">
-                  <h2 className="text-2xl leading-8 font-semibold text-app-strong upto640:text-xl upto640:leading-7">
-                    {one.title}
-                  </h2>
-                  <span className="text-app-subtle">{plural(one.videos.length, "video", "videos")}</span>
-                </div>
-              )}
-              <ol className="grid grid-cols-3 gap-6 upto900:grid-cols-2 upto640:grid-cols-1">
-                {one.videos.map((video) => (
-                  <VideoCard key={video.video} video={video} large />
-                ))}
-              </ol>
-            </section>
-          ))}
+          <Playlist
+            series={series.map((one, at): PlaylistSeries => ({
+              id: String(at),
+              title: kind === "video" ? repository : one.title,
+              videos: one.videos.map(playlistVideo),
+            }))}
+            strings={PLAYLIST_STRINGS}
+            showSeriesTitles={kind !== "video"}
+          />
         </div>
       </main>
     </>
