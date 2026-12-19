@@ -149,7 +149,7 @@ npx aula check
 | Check | Expected |
 | --- | --- |
 | The tool `list` | Claude calls it, and its answer names `smoke` and its published link. |
-| The tool `show` | The chat shows a card of `two-columns`, with `published`. **Open the video** plays it in a new tab. |
+| The tool `show` | The chat shows a card with the title `Two Columns`, `smoke · published`, and `Watch: <link>`. A click on the link plays it in a new tab. The card has no **Publish** button. |
 
 ## 7. Clean up
 

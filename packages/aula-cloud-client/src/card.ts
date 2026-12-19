@@ -1,13 +1,12 @@
 // The view of the tool show in the chat of Claude (MCP Apps): a card of each video. It speaks
 // JSON-RPC with the host over postMessage, and makes no request of its own (the host's CSP blocks
-// every one). Open asks the host to open the link (`ui/open-link`). Publish calls the tool publish
-// through the host, shows the result, and tells it to the model (`ui/update-model-context`). The
-// player does not run here: it needs a frame of the media origin (`frameDomains`), which Claude
-// gives a custom connector only in some organizations.
+// every one). The Watch link asks the host to open the link (`ui/open-link`). The card has no
+// buttons and does not publish. The player does not run here: it needs a frame of the media origin
+// (`frameDomains`), which Claude gives a custom connector only in some organizations.
 
 import type { Card } from "aula-cloud-core";
 
-import { cardView, element, type CardActions, type CardView, type CommitCard } from "./card-view.ts";
+import { cardView, element, type CardActions } from "./card-view.ts";
 
 /** What a tool call answers: its text, and whether it refused. */
 interface ToolResult {
@@ -53,47 +52,10 @@ function applyContext(context: unknown): void {
   }
 }
 
-/** The result of each Publish of this view, for the model: each call replaces the last. */
-const published = new Map<string, string>();
-
-/** Publishes a commit card: asks the tool publish, shows the result, and tells the model. */
-function publish(one: CommitCard, view: CardView): void {
-  const button = view.publish;
-  if (button == null) return;
-  button.disabled = true;
-  view.result.textContent = "Publishing…";
-  void request("tools/call", {
-    name: "publish",
-    arguments: { repository: one.repository, draft: one.branches[0] ?? "", commit: one.commit },
-  }).then((answer) => {
-    const done: ToolResult = Object(answer.result);
-    const said = answer.error?.message ?? text(done);
-    const refused = answer.error != null || done.isError === true;
-    // The published link of this video: publish lists it.
-    const main = one.link.replace(`/@${one.commit}/`, "/");
-    if (!refused && said.split("\n").includes(main)) {
-      view.link = main;
-      view.line.textContent = `${one.repository} · published`;
-      view.result.textContent = main;
-      view.result.className = "result";
-      button.remove();
-    } else {
-      view.result.textContent = said;
-      view.result.className = "result refused";
-      button.disabled = false;
-    }
-    published.set(one.link, `Publish of ${one.video} (${one.repository} @${one.commit}): ${said}`);
-    void request("ui/update-model-context", {
-      content: [{ type: "text", text: [...published.values()].join("\n\n") }],
-    });
-  });
-}
-
 const actions: CardActions = {
   open: (link: string): void => {
     void request("ui/open-link", { url: link });
   },
-  publish,
 };
 
 function render(result: ToolResult): void {
@@ -104,7 +66,7 @@ function render(result: ToolResult): void {
     list.append(element("p", "result refused", text(result)));
     return;
   }
-  for (const card of result.structuredContent?.cards ?? []) list.append(cardView(card, actions).root);
+  for (const card of result.structuredContent?.cards ?? []) list.append(cardView(card, actions));
 }
 
 window.addEventListener("message", (event) => {

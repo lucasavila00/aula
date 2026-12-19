@@ -49,7 +49,7 @@ A video in a repository:
 4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
    When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app.
-6. Call show with the links, so that the person sees the videos.
+6. Call show with the links, so that the person sees the videos and their links. The card has no buttons and does not publish.
 7. When the person wants the video published, call publish with the draft and its commit. Publish adds one commit to main: a new version, with a title, the draft, the commit, who published it and the commits that it squashed. Only publish moves main: a push to main is refused. The person can also publish or close the draft on its page in the web app.
 
 What a repository must have for its build. The build runs npm ci, aula check and aula site at the top of the repository:
@@ -229,7 +229,7 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
   server.registerTool(
     "show",
     {
-      description: `Shows a card of each video in the chat: its name, its repository, branch and commit, and whether it is published, with Open the video (the link plays in a new tab) and Publish (for the link of a commit). Call it when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list or publish gave.`,
+      description: `Shows a card of each video in the chat: its title, its project and draft (or published), and its link as Watch: <link> (a click opens the link in a new tab). The card shows the video and its link only: it has no buttons and does not publish. Call publish to publish a commit. Call show when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list or publish gave.`,
       inputSchema: fromJsonSchema<{ links: string[] }>({
         type: "object",
         properties: {

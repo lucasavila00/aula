@@ -1,8 +1,7 @@
 // The tool show and its view: a card of each video in the chat of Claude (MCP Apps). The view is
 // one HTML file (src/card.ts and src/card.html of aula-cloud-client, which its scripts/build.ts
 // puts into dist/card.html). It makes no request: it declares no CSP, so the host blocks every
-// one. Open is `ui/open-link`, and Publish calls the tool publish through the host, with the
-// token of the connector.
+// one. The Watch link is `ui/open-link`. The card has no buttons and does not publish.
 
 import type { Card } from "aula-cloud-core";
 
@@ -12,6 +11,8 @@ import type { Env, Settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
 import { archivedRepository } from "./records.ts";
 import { validRepository } from "./repos.ts";
+import { fileJson, readSite } from "./site.ts";
+import { MANIFEST } from "./upload.ts";
 
 /** The HTML of the view: scripts/build.ts defines it. */
 declare const CARD_HTML: string;
@@ -24,6 +25,15 @@ export const CARD_TYPE = "text/html;profile=mcp-app";
 export const MOST_CARDS = 8;
 
 export const cardHtml = (): string => CARD_HTML;
+
+/** The title of the video from the aula-bundle.json of the site, or the fallback name. */
+async function titleOf(env: Env, site: string, video: string, fallback: string): Promise<string> {
+  const stored = await readSite(env.BUNDLES, site);
+  if (stored == null) return fallback;
+  const path = `${video === "" ? "" : `${video}/`}${MANIFEST}`;
+  const manifest = await fileJson<{ readonly title?: string | null | undefined }>(env.BUNDLES, stored, path);
+  return typeof manifest?.title === "string" && manifest.title !== "" ? manifest.title : fallback;
+}
 
 /** The card of a link of this app, or why it is not one. */
 async function card(env: Env, config: Settings, link: string): Promise<Card | { readonly refused: string }> {
@@ -47,16 +57,16 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
   if ("errors" in build) return no(`is no video: the build of ${at} failed (list gives its errors)`);
   if (!build.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
   const name = video || named;
-  if (commit == null) return { kind: "main", link, video: name, repository: named };
+  const title = await titleOf(env, build.site, video, name);
+  if (commit == null) return { kind: "main", link, title, repository: named };
   const heads = ((await refsOf(env, named))?.heads ?? [])
     .filter(({ commit: oid, name: branch }) => oid === commit && branch !== "main")
     .map(({ name: branch }) => branch);
   return {
     kind: "commit",
     link,
-    video: name,
+    title,
     repository: named,
-    commit,
     branches: heads.toSorted(),
     behind: await behindOfBuild(env.BUNDLES, build),
   };

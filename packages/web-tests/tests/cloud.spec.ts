@@ -944,10 +944,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
     // The first version of onboarding: a commit with no parent, the tree of the draft, and a
     // message of the title and the trailers.
-    const first = await tool(bearer, "publish", { repository: "onboarding", draft: "first-week", commit: firstWeek });
-    expect(first.refused, first.text).toBe(false);
+    const onboardingFirst = await tool(bearer, "publish", {
+      repository: "onboarding",
+      draft: "first-week",
+      commit: firstWeek,
+    });
+    expect(onboardingFirst.refused, onboardingFirst.text).toBe(false);
     const onboardingMain = mainVersion(onboarding);
-    expect(first.text).toBe(
+    expect(onboardingFirst.text).toBe(
       [
         `version 1 of onboarding: "your first week", main is ${onboardingMain.commit} (the squash of 1 commit of first-week)`,
         `${APP}/r/onboarding/two-columns-short/`,
@@ -967,44 +971,59 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The draft keeps its ref, and the archive keeps the published head.
     expect(refOf(onboarding, "refs/heads/first-week")).toBe(firstWeek);
     expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
+
+    // The first version of finance.
+    const financeFirst = await tool(bearer, "publish", {
+      repository: "finance",
+      draft: "maria/two-columns",
+      commit: base,
+    });
+    const first = mainVersion(work);
+    expect(financeFirst).toEqual({
+      text: [
+        `version 1 of finance: "two columns", main is ${first.commit} (the squash of 1 commit of maria/two-columns)`,
+        published("two-columns"),
+        published("two-columns-short"),
+      ].join("\n"),
+      refused: false,
+    });
+    expect(first.parents).toEqual([]);
+    expect(tree(work, first.commit)).toBe(tree(work, base));
   });
 
-  await test.step("show gives a card in the chat: Open plays the commit, and Publish makes the first version", async () => {
+  await test.step("show gives one card for each video: its title, project, draft or published, and its link", async () => {
     const link = preview("maria/two-columns", "two-columns");
+    const publishedLink = published("two-columns");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
-    const { view, log } = await showInHost(chat.page, bearer, [link]);
-    const card = view.getByRole("article");
-    await expect(card.getByRole("heading")).toHaveText("two-columns");
-    await expect(card).toContainText(`finance · maria/two-columns @${base.slice(0, 7)} · not published`);
-    await card.getByRole("button", { name: "Open the video" }).click();
+    const { view, log } = await showInHost(chat.page, bearer, [link, publishedLink]);
+    const cards = view.getByRole("article");
+    await expect(cards).toHaveCount(2);
+    const draft = cards.nth(0);
+    await expect(draft.getByRole("heading")).toHaveText("Two Columns");
+    await expect(draft).toContainText("finance · draft maria/two-columns");
+    const watch = draft.getByRole("link", { name: `Watch: ${link}` });
+    await expect(watch).toHaveAttribute("href", link);
+    await expect(draft.getByRole("button")).toHaveCount(0);
+    await watch.click();
     await expect.poll(() => log.opened).toEqual([link]);
     await using tab = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => tab.page.close() };
     await tab.page.goto(link);
     await plays(tab.page);
 
-    await card.getByRole("button", { name: "Publish" }).click();
-    await expect(card).toContainText("finance · published");
-    await expect(card.getByRole("status")).toHaveText(published("two-columns"));
-    const first = mainVersion(work);
-    const said = [
-      `version 1 of finance: "two columns", main is ${first.commit} (the squash of 1 commit of maria/two-columns)`,
-      published("two-columns"),
-      published("two-columns-short"),
-    ].join("\n");
-    expect(log.calls).toEqual([
-      {
-        params: { name: "publish", arguments: { repository: "finance", draft: "maria/two-columns", commit: base } },
-        result: { content: [{ type: "text", text: said }], isError: false },
-      },
-    ]);
-    expect(log.context).toEqual([`Publish of two-columns (finance @${base}): ${said}`]);
-    expect(first.parents).toEqual([]);
-    expect(tree(work, first.commit)).toBe(tree(work, base));
-    // Open now opens the published link.
-    await card.getByRole("button", { name: "Open the video" }).click();
-    await expect.poll(() => log.opened).toEqual([link, published("two-columns")]);
-    await tab.page.goto(published("two-columns"));
+    const publishedCard = cards.nth(1);
+    await expect(publishedCard.getByRole("heading")).toHaveText("Two Columns");
+    await expect(publishedCard).toContainText("finance · published");
+    const watchPublished = publishedCard.getByRole("link", { name: `Watch: ${publishedLink}` });
+    await expect(watchPublished).toHaveAttribute("href", publishedLink);
+    await expect(publishedCard.getByRole("button")).toHaveCount(0);
+    await watchPublished.click();
+    await expect.poll(() => log.opened).toEqual([link, publishedLink]);
+    await tab.page.goto(publishedLink);
     await plays(tab.page);
+
+    await expect(view.getByRole("button", { name: "Publish" })).toHaveCount(0);
+    expect(log.calls).toEqual([]);
+    expect(log.context).toEqual([]);
     expect(log.requests).toEqual([]);
     expect(log.blocked).toEqual([]);
   });
@@ -1730,7 +1749,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const { view } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
     await expect(card).toContainText(warning);
-    await expect(card.getByRole("button", { name: "Publish" })).toBeEnabled();
+    await expect(card.getByRole("link", { name: `Watch: ${link}` })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Publish" })).toHaveCount(0);
 
     const publishedOlder = await tool(bearer, "publish", { repository: "legacy", draft: "old", commit: olderCommit });
     expect(publishedOlder.refused, publishedOlder.text).toBe(false);

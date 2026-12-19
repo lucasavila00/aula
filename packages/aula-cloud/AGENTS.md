@@ -27,7 +27,7 @@ Until aula v1, an install is disposable (ADR 27): no migration of data of an old
 - `pnpm --filter aula-cloud-worker build` builds the client and the Worker into `dist/`.
 - `package.json` has no dependency: the Worker and the command inline theirs. Wrangler is a peer dependency: an install lists it, so that `npx wrangler` runs.
 - The Worker gets the player of any aula version from npm the first time a site, a build or a hosted file needs it, stores it in R2 at `players/<version>/` with the hosted files of `AULA_LANGUAGE`, and serves it from R2. No step before the deploy fills R2.
-- The Worker makes the tables of D1 on first use (`records.ts` and `preferences.ts`), with no migration (ADR 27). `records.ts` keeps the builds (`builds`) and the archived repositories (`archived_repositories`). The history of a project is main in git, not D1 ([ADR 31](../../docs/adr/31-cloud-history-is-main-in-git.md)).
+- The Worker makes the tables of D1 on first use (`records.ts` and `preferences.ts`), with no migration (ADR 27). `records.ts` keeps the builds (`builds`) and the archived repositories (`archived_repositories`). The history of a project is main in git, not D1 ([ADR 31](../../docs/adr/31-cloud-git-is-the-only-ledger.md)).
 - A release that changes the fields of `aula-cloud.jsonc` says in its changeset what an install changes.
 
 ## What the Worker does
@@ -68,9 +68,10 @@ Each repository is one git repository of Cloudflare Artifacts.
 
 The tool `show` has a view (`ui://aula-cloud/videos.html`), an [MCP App](https://github.com/modelcontextprotocol/ext-apps).
 
-- **Open the video** asks the host to open the link (`ui/open-link`).
-- **Publish** calls the tool `publish` through the host, with the draft of the card, its commit and the token of the connector. The card tells the model the result (`ui/update-model-context`).
-- A card of a commit whose build used an older aula than the app shows the warning. Publish stays enabled.
+- The card shows the title of the video, its project and draft (`<project> · draft <branch>`) or `published`, and its link as `Watch: <link>`.
+- A click on the link asks the host to open it (`ui/open-link`).
+- The card has no buttons and does not publish. The MCP tool `publish` stays, for the agent.
+- A card of a commit whose build used an older aula than the app shows the warning.
 - The view makes no request: it declares no CSP, so the host blocks each one. It holds no token, and it runs and loads no file of a bundle.
 - The player does not run in the chat. In a view, Claude loads another site only in a frame (`frameDomains`), and it permits that for a custom connector only in some organizations. aula-cloud is always a custom connector.
 
