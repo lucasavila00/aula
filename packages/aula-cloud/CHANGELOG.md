@@ -1,5 +1,11 @@
 # @beff/aula-cloud
 
+## 0.36.3
+
+### Patch Changes
+
+- 3996ce2: Accept the access tokens of Cloudflare Access for SaaS: their `aud` is the redirect URI of the sign-in, and their `client_id` claim is `OIDC_CLIENT_ID`.
+
 ## 0.36.2
 
 ### Patch Changes
