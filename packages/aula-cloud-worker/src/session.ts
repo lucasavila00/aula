@@ -98,7 +98,8 @@ export async function issuerSignIn(config: Settings, state: string, verifier: st
     ["response_type", "code"],
     ["client_id", config.clientId],
     ["redirect_uri", `${config.app.origin}/callback`],
-    ["scope", "openid"],
+    // offline_access: Cloudflare Access gives a refresh token only for this scope.
+    ["scope", "openid offline_access"],
     ["state", state],
     ["code_challenge", challenge],
     ["code_challenge_method", "S256"],
