@@ -4,14 +4,14 @@
 
 Each install of aula-cloud has one setting, `VISIBILITY`: `private` (the default) or `public`.
 
-| Install | Who watches a video from its link | What the web app lists with no sign-in |
+| Install | A person who did not sign in | A member who signed in |
 | --- | --- | --- |
-| Private | Members who signed in | Nothing: it asks for sign-in |
-| Public | Anyone | The published videos |
+| Private | Nothing: every page and link asks for sign-in | Reader and writer |
+| Public | Reader | Reader and writer |
 
-On a public install, every link works for anyone: published, preview and upload links. The web app lists only the published videos to a person who did not sign in. It does not list branches, previews or uploads, but their links work when someone sends them. Members sign in to publish.
+A reader can open every page and every link that only reads. A writer can also change things, for example publish. The visibility gives only these levels. It does not decide what the pages list or show.
 
-On a private install, every page and every link needs sign-in: the web app, the published video links (`/r/<repository>/<video>/`), the preview links (`/r/<repository>/@<commit>/<video>/`), the upload links (`/v/<id>/`) and the files of the media origin. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
+On a private install, sign-in covers every page and every link: the web app, the video links, the upload links and the files of the media origin. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
 
 There is no share link, no unlisted link, and no token in a URL that lets a person without an account watch.
 
@@ -26,7 +26,7 @@ A team shares links in chats, in Claude conversations and in artifacts. If a lin
 
 One setting is enough. A per-repository or per-video visibility would need its own pages, its own checks and its own mistakes. A company that has public and private videos has two installs.
 
-The reader and editor levels of the pages stay the same in both kinds of install. If private installs get separate reader and editor roles later, only the rule that gives each person a level changes.
+The levels are the same in both kinds of install. If private installs get separate reader and writer roles later, only the rule that gives each person a level changes.
 
 ## Consequences
 
