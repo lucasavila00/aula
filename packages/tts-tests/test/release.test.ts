@@ -57,11 +57,11 @@ import { expect, test } from "vitest";
 
 import { difference, sha256 } from "../src/fixtures.ts";
 import { fft } from "../src/residual.ts";
-import { ASSETS, voiceBag } from "../../dev-scripts/assets.ts";
+import { ASSETS, sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getEngine, catalogLanguage, getCatalogMemoized, memoryStorage } from "aula-engine";
+import { getEngine, catalogLanguage, getCatalogMemoized } from "aula-engine";
 
 /** The root bag of the tests. */
 const tested = await nodeEngine();
@@ -141,24 +141,35 @@ function melFilters(): Float64Array[] {
 }
 const MEL_FILTERS = melFilters();
 
+const MEL_HANN = Float64Array.from(
+  { length: MEL_WINDOW },
+  (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / MEL_WINDOW),
+);
+
 /** The log-mel spectrum (dB) of each frame of `x`: Hann windows of `MEL_WINDOW` at `MEL_HOP`. */
 function logMel(x: ArrayLike<number>): Float64Array[] {
-  const window = Float64Array.from(
-    { length: MEL_WINDOW },
-    (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / MEL_WINDOW),
-  );
+  const re = new Float64Array(MEL_WINDOW);
+  const im = new Float64Array(MEL_WINDOW);
+  const power = new Float64Array(MEL_WINDOW / 2 + 1);
   const frames: Float64Array[] = [];
   for (let start = 0; start + MEL_WINDOW <= x.length; start += MEL_HOP) {
-    const re = Float64Array.from({ length: MEL_WINDOW }, (_, i) => (x[start + i] ?? 0) * (window[i] ?? 0));
-    const im = new Float64Array(MEL_WINDOW);
+    for (let i = 0; i < MEL_WINDOW; i++) re[i] = (x[start + i] ?? 0) * (MEL_HANN[i] ?? 0);
+    im.fill(0);
     fft(re, im);
-    frames.push(
-      Float64Array.from(MEL_FILTERS, (filter) => {
-        let power = 0;
-        for (let k = 0; k < filter.length; k++) power += (filter[k] ?? 0) * ((re[k] ?? 0) ** 2 + (im[k] ?? 0) ** 2);
-        return 10 * Math.log10(Math.max(power, 1e-10));
-      }),
-    );
+    for (let k = 0; k <= MEL_WINDOW / 2; k++) {
+      const r = re[k] ?? 0;
+      const m = im[k] ?? 0;
+      power[k] = r * r + m * m;
+    }
+    const frame = new Float64Array(MEL_BANDS);
+    for (let band = 0; band < MEL_BANDS; band++) {
+      const filter = MEL_FILTERS[band];
+      if (filter == null) continue;
+      let sum = 0;
+      for (let k = 0; k < filter.length; k++) sum += (filter[k] ?? 0) * (power[k] ?? 0);
+      frame[band] = 10 * Math.log10(Math.max(sum, 1e-10));
+    }
+    frames.push(frame);
   }
   return frames;
 }
@@ -185,7 +196,7 @@ function sentenceStarts(words: readonly string[]): number[] {
 
 /** The bag of the tests: the hosted files in the asset cache, as the CLI gets them. The values
  * of the run live as long as the test file. */
-const capabilities = voiceBag(memoryStorage());
+const capabilities = voiceBag(sharedStorage);
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -278,14 +289,17 @@ test(
       const model = load(tested, f32);
       const reference = await releaseBytes(kase.onnxFile, kase.release);
       const results = [];
+      /** The optimized build's output of each call, reused in the hosted comparison below. */
+      const optimized: ReturnType<typeof model.speak>[] = [];
       for (const parity of [true, false]) {
         model.setParity(parity);
         const session = await ort.InferenceSession.create(reference, {
           executionProviders: ["wasm"],
           graphOptimizationLevel: parity ? "disabled" : "all",
         });
-        for (const ids of calls) {
+        for (const [index, ids] of calls.entries()) {
           const ours = model.speak(Uint32Array.from(ids), options({}));
+          if (!parity) optimized[index] = ours;
           const out = await session.run({
             input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
             voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
@@ -320,8 +334,9 @@ test(
       model.setParity(false);
       const hosted = load(tested, avw);
       hosted.setParity(false);
-      for (const ids of calls) {
-        const exact = model.speak(Uint32Array.from(ids), options({}));
+      for (const [index, ids] of calls.entries()) {
+        const exact = optimized[index];
+        if (exact == null) throw new Error(`no optimized speech for call ${String(index)}`);
         const small = hosted.speak(Uint32Array.from(ids), options({}));
         const equal = Array.from(small.durations).join() === Array.from(exact.durations).join();
         const frameSnr = medianFrameSnr(Float32Array.from(small.audio), Float32Array.from(exact.audio));

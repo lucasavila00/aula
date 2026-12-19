@@ -8,7 +8,7 @@
 // beside it still fails. React context (`createContext`, `useContext`) fails in every file, also
 // in dom-effects.ts. Manual memoization (`useCallback`, `useMemo`, `memo`) fails only in the page
 // code, which the React Compiler compiles. The test runs the real oxlint with the real config, in a temporary copy
-// of the layout (the config's globs are relative to its folder).
+// of the layout (the config's globs are relative to its folder), one time for all three sets of rules.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -33,11 +33,35 @@ const FILES = [
 /** The one file that may import an effect hook. */
 const DOM_EFFECTS = "packages/aula-player/src/pages/dom-effects.ts";
 
-const SOURCE = `import { useEffect, useInsertionEffect, useLayoutEffect } from "react";
-import * as React from "react";
+/** Each of the five forms of a React API in `names`: named imports, uses through the namespace
+ * `React` and, for the effect hooks in a normal file, the properties of `React`. The DOM hooks
+ * file imports the effect hooks and uses none of them as a property. */
+function source(names: readonly string[], domHooks: boolean): string {
+  const props = names.filter((name) => !domHooks || !/^use(Effect|LayoutEffect|InsertionEffect)$/.test(name));
+  return [
+    `import { ${names.join(", ")} } from "react";`,
+    'import * as React from "react";',
+    "",
+    `export const hooks = [${[...names, ...props.map((name) => `React.${name}`)].join(", ")}];`,
+    "",
+  ].join("\n");
+}
 
-export const hooks = [useEffect, useLayoutEffect, useInsertionEffect, React.useEffect, React.useLayoutEffect, React.useInsertionEffect];
-`;
+/** One file of the layout and the source it is linted with. */
+const API = [
+  "useEffect",
+  "useInsertionEffect",
+  "useLayoutEffect",
+  "createContext",
+  "useContext",
+  "memo",
+  "useCallback",
+  "useMemo",
+];
+const SOURCES = new Map([
+  ...FILES.map((file) => [file, source(API, false)] as const),
+  [DOM_EFFECTS, source(API, true)] as const,
+]);
 
 /** True when `value` is the JSON report of oxlint: its diagnostics. */
 const isReport = (value: unknown): value is { diagnostics: LintDiagnostic[] } =>
@@ -50,24 +74,26 @@ interface LintDiagnostic {
   filename: string;
 }
 
-/** Lints `source` in each file of `FILES`, and `domEffects` in `DOM_EFFECTS`, with the real oxlint
- * and the real config, in a temporary copy of the layout. Gives the diagnostics of each file whose
- * help starts with `help`, as `<code>: <message>`. */
-async function banned(source: string, domEffects: string, help: string): Promise<Record<string, string[]>> {
+/** Lints every file with the real oxlint and config once: the diagnostics of each file whose help
+ * starts with `help`, as `<code>: <message>`. */
+interface Lint {
+  readonly diagnostics: LintDiagnostic[];
+}
+
+async function lint(): Promise<Lint> {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-react-lint-"));
   const root = folder.path;
   await fs.copyFile(path.join(ROOT, "oxlint.config.ts"), path.join(root, "oxlint.config.ts"));
   await fs.symlink(path.join(ROOT, "node_modules"), path.join(root, "node_modules"));
   await fs.mkdir(path.join(root, "packages"));
   await fs.symlink(path.join(ROOT, "packages/dev-scripts"), path.join(root, "packages/dev-scripts"));
-  for (const file of FILES) {
+  for (const [file, text] of SOURCES) {
     await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
-    await fs.writeFile(path.join(root, file), source);
+    await fs.writeFile(path.join(root, file), text);
   }
-  await fs.writeFile(path.join(root, DOM_EFFECTS), domEffects);
   const result = spawnSync(
     path.join(ROOT, "node_modules/.bin/oxlint"),
-    ["-c", "oxlint.config.ts", "-f", "json", ...FILES, DOM_EFFECTS],
+    ["-c", "oxlint.config.ts", "-f", "json", ...SOURCES.keys()],
     { cwd: root, encoding: "utf8" },
   );
   expect(result.status).toBe(1);
@@ -75,6 +101,15 @@ async function banned(source: string, domEffects: string, help: string): Promise
   const diagnostics = isReport(report) ? report.diagnostics : [];
   // Each file is linted: its other rules still report (the export of an import).
   expect(diagnostics.some((d) => d.filename === DOM_EFFECTS)).toBe(true);
+  return { diagnostics };
+}
+
+/** The diagnostics of the lint run, one time. */
+let ran: Promise<Lint> | undefined | null;
+const linted = (): Promise<Lint> => (ran ??= lint());
+
+/** The diagnostics of each file whose help starts with `help`, as `<code>: <message>`. */
+function forHelp({ diagnostics }: Lint, help: string): Record<string, string[]> {
   return Object.fromEntries(
     [...FILES, DOM_EFFECTS].map((file) => [
       file,
@@ -86,7 +121,6 @@ async function banned(source: string, domEffects: string, help: string): Promise
   );
 }
 
-// The real oxlint loads the JS plugins of the config: a few seconds.
 test(
   "each React effect hook fails the lint in every package but dom-effects.ts, whatever override sets the restricted imports and properties",
   { timeout: 60_000 },
@@ -100,25 +134,12 @@ test(
       "eslint(no-restricted-properties): 'React.useInsertionEffect' is restricted from being used.",
       "eslint(no-restricted-properties): 'React.useLayoutEffect' is restricted from being used.",
     ];
-    expect(
-      await banned(
-        SOURCE,
-        'import { useLayoutEffect } from "react";\n\nexport const hook = useLayoutEffect;\n',
-        "No React effects (#1554)",
-      ),
-    ).toEqual({
+    expect(forHelp(await linted(), "No React effects (#1554)")).toEqual({
       ...Object.fromEntries(FILES.map((file) => [file, each])),
       [DOM_EFFECTS]: [],
     });
   },
 );
-
-/** Each of the four forms of React context. */
-const CONTEXT_SOURCE = `import { createContext, useContext } from "react";
-import * as React from "react";
-
-export const hooks = [createContext, useContext, React.createContext, React.useContext];
-`;
 
 test(
   "each form of React context fails the lint in every package, dom-effects.ts too",
@@ -131,18 +152,11 @@ test(
       "eslint(no-restricted-properties): 'React.createContext' is restricted from being used.",
       "eslint(no-restricted-properties): 'React.useContext' is restricted from being used.",
     ];
-    expect(await banned(CONTEXT_SOURCE, CONTEXT_SOURCE, "No React context")).toEqual(
+    expect(forHelp(await linted(), "No React context")).toEqual(
       Object.fromEntries([...FILES, DOM_EFFECTS].map((file) => [file, each])),
     );
   },
 );
-
-/** Each form of manual memoization. */
-const MEMO_SOURCE = `import { memo, useCallback, useMemo } from "react";
-import * as React from "react";
-
-export const hooks = [memo, useCallback, useMemo, React.memo, React.useCallback, React.useMemo];
-`;
 
 /** The files of the page code, which the React Compiler compiles (vite.ts). */
 const COMPILED = new Set(["packages/aula-player/src/pages/effects.tsx", DOM_EFFECTS]);
@@ -160,7 +174,7 @@ test(
       "eslint(no-restricted-properties): 'React.useCallback' is restricted from being used.",
       "eslint(no-restricted-properties): 'React.useMemo' is restricted from being used.",
     ];
-    expect(await banned(MEMO_SOURCE, MEMO_SOURCE, "No manual memoization")).toEqual(
+    expect(forHelp(await linted(), "No manual memoization")).toEqual(
       Object.fromEntries([...FILES, DOM_EFFECTS].map((file) => [file, COMPILED.has(file) ? each : []])),
     );
   },

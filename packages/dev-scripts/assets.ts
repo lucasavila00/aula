@@ -10,7 +10,13 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 
 import { Capabilities } from "@beff/diy";
-import type { AssetsCapability, RunStorage, RunStorageCapability, TexCapability } from "aula-engine";
+import {
+  memoryStorage,
+  type AssetsCapability,
+  type RunStorage,
+  type RunStorageCapability,
+  type TexCapability,
+} from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { packagedFiles, requireTex } from "aula-engine/node";
 import type { PhononCapability } from "aula-voice";
@@ -29,6 +35,11 @@ export type VoiceBag = Capabilities<
   | RunStorageCapability
   | TexCapability
 >;
+
+/** The run storage of the narrating tests in one worker: the loaded models and the Phonon runtime
+ * stay for each file the worker runs, as in a long-lived process. Tests that need a new narrator
+ * give `memoryStorage()` of their own. */
+export const sharedStorage = memoryStorage();
 
 /** The bag of a test that narrates, with the values of the run in `runStorage`: aula's packages,
  * the hosted files in `ASSETS` as the CLI gets them (a line for each download: a run with a warm

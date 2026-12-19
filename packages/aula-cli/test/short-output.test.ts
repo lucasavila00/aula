@@ -131,25 +131,13 @@ two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
     stderr: "",
   });
 
-  const previewTwo = run(FIXTURES, ["preview", out, "1", "--video", "two-columns"]);
-  expect(previewTwo).toEqual({
-    status: 0,
-    stdout: `${out}/a-bank-in-two-columns: stills/sheet-00.png, motion/sheet-00..01.png
-`,
-    stderr: "",
-  });
-
-  const previewBank = run(FIXTURES, ["preview", out, "--video", "bank-funding-and-solvency"]);
-  expect(previewBank).toEqual({
+  const previewLight = run(FIXTURES, ["preview", out, "--video", "light-theme"]);
+  expect(previewLight).toEqual({
     status: 0,
     stdout: `${out}/title: stills/sheet-00.png, motion/sheet-00.png
-${out}/a-bank-in-two-columns: stills/sheet-00..02.png, motion/sheet-00..10.png
-${out}/how-a-run-feeds-itself: stills/sheet-00..02.png, motion/sheet-00..12.png
-${out}/insured-up-to-a-line: stills/sheet-00..02.png, motion/sheet-00..11.png
-${out}/who-absorbs-the-loss: stills/sheet-00..02.png, motion/sheet-00..11.png
-${out}/the-contract-and-the-court: stills/sheet-00..01.png, motion/sheet-00..07.png
+${out}/ink-on-paper: stills/sheet-00.png, motion/sheet-00..01.png
 ${out}/thumbnail.png
-bank-funding-and-solvency: 0 errors, 1 warnings, 0 open moves, 3 notes
+light-theme: 0 errors, 1 warnings, 0 open moves, 0 notes
 `,
     stderr: "",
   });

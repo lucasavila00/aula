@@ -20,14 +20,13 @@ import {
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
-  memoryStorage,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/node";
-import { voiceBag } from "../assets.ts";
+import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
 import { fixtureVideo } from "./fixture-video.ts";
@@ -52,15 +51,16 @@ test(
     await using run = await videoRun(await nodeEngine());
     const MIX = getEngine(tested).site.catalog().mix;
     await using lazies = Lazy.scope();
-    await using runStorage = memoryStorage();
     const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(PROJECT), path.basename(PROJECT));
     const project = loaded.video;
     if (project.music === false) throw new Error("the long music fixture has no music");
     const hosted = loaded.host;
     const script = narrationScript(tested, project, texts(project, hosted));
-    const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
+    const narrator = voiceNarrator(voiceBag(sharedStorage), "aula/aula", "en");
+    // The title and the first three chapters cover each set of the arc of the instruments (pad and
+    // bass, pulse, all four): the later chapters repeat the same set.
     const chapters = [];
-    for (const [index, cues] of script.entries()) {
+    for (const [index, cues] of script.slice(0, 4).entries()) {
       const speeches: Speech[] = [];
       for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
       const narrated = narratedChapter(tested, cues, speeches);
@@ -70,7 +70,7 @@ test(
     }
     for (const track of TRACKS) {
       const files = pickBed(tested, track, project.music.seed).files;
-      const bed = loadMusicBed(tested, track, await musicStems(voiceBag(runStorage), files), MIX);
+      const bed = loadMusicBed(tested, track, await musicStems(voiceBag(sharedStorage), files), MIX);
       const { samples, sampleRate } = exportAudio(tested, bed, chapters);
       const peak = truePeak(samples);
       console.log(

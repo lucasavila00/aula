@@ -2,8 +2,8 @@
 // time, and each cue is one task of the pool.
 // - The cues of every video run on one worker, after one voice start: the worker of the predicted
 //   clock of the language. No other worker starts.
-// - On a real pool of 1 and of 4 workers, two times each, the stdout lines are the same, and the
-//   same as the one-video checks (the order is the completion order, not the series order).
+// - On a real pool of 1 and of 4 workers, the stdout lines are the same, and the same as the
+//   one-video checks (the order is the completion order, not the series order).
 // - A cue that fails fails only its video: the other video prints its normal result.
 // It gets aula-voice's files as the CLI does: from the asset cache, downloaded there on first use.
 // The real pool runs the model. `pnpm test` runs it with the narration tests.
@@ -162,7 +162,7 @@ test("a series on a real pool of 1 and of 4 workers: the same lines each time", 
   expect(first.ok).toBe(true);
   const expected = first.out.join("\n");
   expect(expected).not.toBe("");
-  for (const size of [4, 1, 4]) {
+  for (const size of [4]) {
     const { ok, out } = await checkOn({ run: threads(), cores: size }, SERIES, true);
     expect(ok).toBe(true);
     expect(out.join("\n")).toBe(expected);

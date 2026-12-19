@@ -26,7 +26,6 @@ import {
   type ScriptCue,
   type TexCapability,
   type AssetsCapability,
-  memoryStorage,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -37,7 +36,7 @@ import { fixtureVideo } from "./fixture-video.ts";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
 import type { EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { testStorage } from "../../aula-cli/test/fixtures/test-pool.ts";
-import { ASSETS, voiceBag } from "../assets.ts";
+import { ASSETS, sharedStorage, voiceBag } from "../assets.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -165,24 +164,29 @@ test(
   { timeout: 900_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    await using runStorage = memoryStorage();
-    // The first four cues (the title, the heading and the first paragraphs) give work to all
-    // four workers: equality and dispatch are per cue, so more cues only speak again.
-    const chapters = [(await script()).flat().slice(0, 4)];
+    // Four headings (the title and three chapter headings) give work to all four workers with
+    // short speeches: equality and dispatch are per cue, so more cues only speak again.
+    const chapters = [
+      (await script())
+        .flat()
+        .filter((cue) => cue.kind === "title" || cue.kind === "heading")
+        .slice(0, 4),
+    ];
     expect(chapters.flat().length).toBe(4);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
-    const here = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
+    const here = voiceNarrator(voiceBag(sharedStorage), "aula/aula", "en");
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
+    // One cue in this process compares the engine of the browser too.
     const inProcess = await narrateScript(
       tested,
       (words, text) => here.speak(words, text),
-      chapters,
+      chapters.map((chapter) => chapter.slice(0, 1)),
       () => undefined,
     );
     expect(bytesOf(four.chapters)).toEqual(bytesOf(one.chapters));
-    expect(bytesOf(one.chapters)).toEqual(bytesOf(inProcess));
+    expect(bytesOf(one.chapters).slice(0, 1)).toEqual(bytesOf(inProcess));
     expect(four.chapters.map((c) => c.narration)).toEqual(one.chapters.map((c) => c.narration));
     expect(one.mostBusy).toBe(1);
     expect(four.mostBusy).toBe(4);

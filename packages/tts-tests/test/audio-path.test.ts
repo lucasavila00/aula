@@ -17,12 +17,12 @@ import * as ort from "onnxruntime-web";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { ASSETS, voiceBag } from "../../dev-scripts/assets.ts";
+import { ASSETS, sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { fit } from "../src/residual.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getEngine, catalogLanguage, getCatalogMemoized, memoryStorage } from "aula-engine";
+import { getEngine, catalogLanguage, getCatalogMemoized } from "aula-engine";
 
 /** The root bag of the tests. */
 const tested = await nodeEngine();
@@ -34,7 +34,7 @@ const FADE = RATE / 100;
 
 /** The bag of the tests: the hosted files in the asset cache, as the CLI gets them. The values
  * of the run live as long as the test file. */
-const capabilities = voiceBag(memoryStorage());
+const capabilities = voiceBag(sharedStorage);
 
 /** The place of `inner` in `whole`: the lag where they are the same samples, or -1. */
 function placeOf(inner: Float32Array, whole: Float32Array): number {

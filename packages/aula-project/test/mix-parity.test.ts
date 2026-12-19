@@ -163,27 +163,31 @@ const PAD_BASS = "pad+bass";
 const PULSE_PAD_BASS = "pulse+pad+bass";
 const ALL = "pulse+piano+pad+bass";
 
-/** Each example with the sets of the arc that its chapters play. The bank video has six chapters:
- * the title and chapter 1 are the pad and the bass, chapter 2 adds the pulse, and chapters 3 to 5
- * are all four instruments. The two others have the title card and one chapter: the pad and the
- * bass, then all four. */
-const FIXTURES: [string, string[]][] = [
-  ["fixtures/two-columns", [PAD_BASS, ALL]],
-  ["fixtures/embed-clip", [PAD_BASS, ALL]],
-  ["fixtures/bank-funding-and-solvency", [PAD_BASS, PULSE_PAD_BASS, ALL]],
+/** Each example with the sets of the arc that its chapters play. The bank video's first three
+ * chapters (the title, chapter 1 and chapter 2) are the pad and the bass, the pulse with them, and
+ * all four instruments; its later chapters repeat all four. The two others have the title card and
+ * one chapter: the pad and the bass, then all four. */
+const FIXTURES: [string, string[], number | null | undefined][] = [
+  ["fixtures/two-columns", [PAD_BASS, ALL], null],
+  ["fixtures/embed-clip", [PAD_BASS, ALL], null],
+  ["fixtures/bank-funding-and-solvency", [PAD_BASS, PULSE_PAD_BASS, ALL], 3],
 ];
 
 test.each(FIXTURES)(
   "%s: the web app and aula export give the same samples for each chapter",
   { timeout: 120_000 },
-  async (folder, want) => {
+  async (folder, want, chapters) => {
     await using run = await videoRun(await nodeEngine());
     const loaded = await loadFixture(
       capabilities,
       path.dirname(path.join(ROOT, folder)),
       path.basename(path.join(ROOT, folder)),
     );
-    const project = { ...loaded.project, music: { seed: "parity", track: "major-125" as const } };
+    const project = {
+      ...loaded.project,
+      ...(chapters == null ? {} : { chapters: loaded.project.chapters.slice(0, chapters) }),
+      music: { seed: "parity", track: "major-125" as const },
+    };
     const web = await webAudio(project, loaded.host);
     const exported = exportedAudio(project, loaded.host);
     expect(web).toHaveLength(exported.length);

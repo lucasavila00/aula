@@ -46,6 +46,9 @@ const RATE = 24_000;
 
 /** The default format of `aula export`: 1280×720 at 60 fps. */
 const VIDEO = { width: 1280, height: 720, fps: 60 };
+/** A small format for the tests that assert the audio or the clips of the picture, not its size:
+ * the export draws every frame at the width and height given. */
+const SMALL = { width: 640, height: 360, fps: 10 };
 
 /** The format of the `--resolution` and `--fps` options `values`. */
 const formatOf = (values: [string, number][]) => exportFormat(tested, new Map(values));
@@ -485,9 +488,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   },
 );
 
-/** A project of one word of narration, for the resolution cases below: they assert only the size
- * and rate ffprobe reports (and the length line), so encoding the long `project` at 3840x2160
- * would only multiply the frames. */
+/** A project of one word of narration, for the caption and notice cases below. */
 const shortChapter = AulaChapter({
   id: "one-word",
   heading: say`One`,
@@ -512,6 +513,20 @@ const shortVideo = AulaVideo({
 const shortProject = await resolvedVideo(shortVideo);
 /** For the non-commercial voice `phonon/noa`, whose language is es. */
 const shortSpanish = await resolvedVideo(shortVideo, { ...EN, language: "es" });
+
+/** A project of the title card alone, for the resolution cases below: they assert only the size
+ * and rate ffprobe reports (and the length line), so encoding the longer video at 3840x2160
+ * would only multiply the frames. */
+const titleProject = await resolvedVideo(
+  AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id: "export-title",
+    music: false,
+    title: say`Go.`,
+    theme,
+    chapters: [],
+  }),
+);
 
 test.skipIf(!media && process.env["CI"] == null)(
   "export --resolution and --fps: the file has the size and the rate asked for, as ffprobe reports them",
@@ -573,7 +588,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         temp,
         temp,
         "export",
-        shortProject,
+        titleProject,
         [path.join("out", name)],
         new Set(),
         each.values,
@@ -720,6 +735,7 @@ const EMBED_ITEMS = fileURLToPath(new URL("fixtures/embed-items", import.meta.ur
 async function greenSeconds(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
   file: string,
+  x: number,
   y: number,
 ): Promise<number[]> {
   const pixels = `${file}.rgb`;
@@ -729,7 +745,7 @@ async function greenSeconds(
     "-i",
     file,
     "-vf",
-    `fps=4,format=rgb24,crop=1:1:640:${String(y)}`,
+    `fps=4,format=rgb24,crop=1:1:${String(x)}:${String(y)}`,
     "-f",
     "rawvideo",
     "-pix_fmt",
@@ -779,20 +795,22 @@ test.skipIf(!media && process.env["CI"] == null)(
     // The embed rows of fixtures/embed-clip, with short says and no animation.
     const loaded = await fixtureVideo(capabilities, ROOT, EMBED_ITEMS);
     const file = path.join(temp, "out", "embed.mp4");
-    expect(await exportVideo(capabilities, ROOT, ROOT, loaded.video, file, VIDEO, "picture", loaded.host)).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, ROOT, loaded.video, file, SMALL, "picture", loaded.host)).toBe(true);
     // With the captions in the picture, export writes the MP4 and nothing else.
     expect(await fs.readdir(path.join(temp, "out"))).toEqual(["embed.mp4"]);
     expect(out.some((line) => line.startsWith(`${file}: `))).toBe(true);
     // The video is encoded again with the clips, and the captions are drawn over them: no track.
     expect(await streams(capabilities, file)).toMatchObject({
       streams: [
-        { codec_type: "video", codec_name: "h264", width: 1280, height: 720 },
+        { codec_type: "video", codec_name: "h264", width: SMALL.width, height: SMALL.height },
         { codec_type: "audio", codec_name: "aac", sample_rate: "48000", channels: 1 },
       ],
     });
     expect(await streams(capabilities, file)).toHaveProperty("streams.length", 2);
     // Two sounds with a picture of their own: each covers 1.2 s and more, so at least 4 quarters.
-    expect((await greenSeconds(capabilities, file, 360)).length).toBeGreaterThanOrEqual(8);
+    expect((await greenSeconds(capabilities, file, SMALL.width / 2, SMALL.height / 2)).length).toBeGreaterThanOrEqual(
+      8,
+    );
   },
 );
 
@@ -916,7 +934,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
     const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures"), "embed-top-band");
     const file = path.join(temp, "embed.mp4");
-    expect(await exportVideo(capabilities, ROOT, ROOT, loaded.video, file, VIDEO, "picture", loaded.host)).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, ROOT, loaded.video, file, SMALL, "picture", loaded.host)).toBe(true);
     const rate = 48_000;
     const audio = await decoded(capabilities, file, rate, path.join(temp, "decoded.f32"));
     // The loudest 50 ms of the tone in the track: within 1 dB of the clip.

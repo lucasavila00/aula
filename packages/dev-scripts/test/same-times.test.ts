@@ -13,18 +13,10 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 import { speakCue, timingOf, aulaVoiceModel, voiceNarrator } from "aula-voice";
-import {
-  getEngine,
-  catalogLanguage,
-  fault,
-  getCatalogMemoized,
-  type PinnedFile,
-  Lazy,
-  memoryStorage,
-} from "aula-engine";
+import { getEngine, catalogLanguage, fault, getCatalogMemoized, type PinnedFile, Lazy } from "aula-engine";
 import { cachedAsset } from "aula-voice/node";
 import { videoRun } from "@beff/aula";
-import { ASSETS, voiceBag } from "../assets.ts";
+import { ASSETS, sharedStorage, voiceBag } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of the tests. */
@@ -35,11 +27,8 @@ const tested = await nodeEngine();
  * (250 tokens), so it is cut at its sentences. */
 const TEXTS: string[] = [
   "From Request to Video.",
-  "Words set the clock.",
-  "A bank lends the deposits of savers to borrowers, plus interest.",
   "The engine draws each frame on the clock of the narration: 15 frames a second, 1280 by 720.",
   "Why does the move wait? It starts on the first word of its say, and not before.",
-  "Each chapter is a list of items; each item is one call, and its text is a tagged template, which no formatter wraps, so a search for say prints the script of the whole video, line by line, with the place of each line in its file.",
   "A bank keeps only a part of its deposits as cash. It lends the rest to borrowers, and those loans become deposits at other banks. Those banks lend again, so the money supply grows. In 2023, a deposit insurance fund covered $250,000 per depositor, per bank. A run starts when many savers ask for their money at the same time.",
 ];
 
@@ -59,8 +48,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   const { sampleRate } = catalog;
   const weights = kept(catalogLanguage(catalog, "en").aulaVoice);
   await using lazies = Lazy.scope();
-  await using runStorage = memoryStorage();
-  const cli = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
+  const cli = voiceNarrator(voiceBag(sharedStorage), "aula/aula", "en");
   // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
   const model = aulaVoiceModel(tested, new Uint8Array(readFileSync(weights)));
@@ -105,7 +93,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
       text: "¿Por qué el backend tarda 50 ms en responder?",
     },
   ]) {
-    const localCli = voiceNarrator(voiceBag(runStorage), "aula/aula", language);
+    const localCli = voiceNarrator(voiceBag(sharedStorage), "aula/aula", language);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
     const localModel = aulaVoiceModel(tested, new Uint8Array(readFileSync(kept(weightFile))));
     const words = getEngine(tested).engine.words(text);

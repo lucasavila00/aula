@@ -106,19 +106,13 @@ test(
     await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-pre-push-"));
     const { worktree, subfolder } = await setup(folder.path);
 
-    const format = await push(worktree, subfolder, "export const answer:number=42\n");
-    expect(format.status).not.toBe(0);
-    expect(format.output).toContain("  format: pnpm --silent format:check: exit 1\n    fix: pnpm format");
-
-    const lint = await push(worktree, subfolder, "export const answer: number = 42;\ndebugger;\n");
-    expect(lint.status).not.toBe(0);
-    expect(lint.output).toContain("  lint: ");
-    expect(lint.output).not.toContain("  format: ");
-
-    const types = await push(worktree, subfolder, 'export const answer: number = "42";\n');
-    expect(types.status).not.toBe(0);
-    expect(types.output).toContain("  typecheck: ");
-    expect(types.output).not.toContain("  lint: ");
+    // One source with a format error, a lint error and a type error: every check reports its
+    // error (check-static runs every check also after a failure).
+    const failing = await push(worktree, subfolder, 'export const answer:number="42"\ndebugger\n');
+    expect(failing.status).not.toBe(0);
+    expect(failing.output).toContain("  format: pnpm --silent format:check: exit 1\n    fix: pnpm format");
+    expect(failing.output).toContain("  lint: ");
+    expect(failing.output).toContain("  typecheck: ");
 
     const clean = await push(worktree, subfolder, CLEAN);
     expect(clean).toMatchObject({ status: 0 });

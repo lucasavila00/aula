@@ -27,32 +27,78 @@ function dot(a: ArrayLike<number>, i: number, b: ArrayLike<number>, j: number, n
   return sum;
 }
 
+/** The bit reversal and twiddle factors of one FFT size, computed one time. */
+interface FftPlan {
+  readonly rev: Uint32Array;
+  readonly twiddles: readonly { readonly cos: Float64Array; readonly sin: Float64Array }[];
+}
+
+const FFT_PLANS = new Map<number, FftPlan>();
+
+function fftPlan(n: number): FftPlan {
+  const known = FFT_PLANS.get(n);
+  if (known != null) return known;
+  const rev = new Uint32Array(n);
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; (j & bit) !== 0; bit >>= 1) j ^= bit;
+    j ^= bit;
+    rev[i] = j;
+  }
+  const twiddles: { readonly cos: Float64Array; readonly sin: Float64Array }[] = [];
+  for (let size = 2; size <= n; size <<= 1) {
+    const half = size / 2;
+    const angle = (-2 * Math.PI) / size;
+    const cos = new Float64Array(half);
+    const sin = new Float64Array(half);
+    for (let k = 0; k < half; k++) {
+      cos[k] = Math.cos(angle * k);
+      sin[k] = Math.sin(angle * k);
+    }
+    twiddles.push({ cos, sin });
+  }
+  const plan = { rev, twiddles };
+  FFT_PLANS.set(n, plan);
+  return plan;
+}
+
 /** The in-place radix-2 FFT of `re` and `im` (the length is a power of 2). */
 export function fft(re: Float64Array, im: Float64Array): void {
   const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
+  const { rev, twiddles } = fftPlan(n);
+  for (let i = 1; i < n; i++) {
+    const j = rev[i] ?? 0;
     if (i < j) {
-      [re[i], re[j]] = [re[j] ?? 0, re[i] ?? 0];
-      [im[i], im[j]] = [im[j] ?? 0, im[i] ?? 0];
+      const r = re[i] ?? 0;
+      const m = im[i] ?? 0;
+      re[i] = re[j] ?? 0;
+      im[i] = im[j] ?? 0;
+      re[j] = r;
+      im[j] = m;
     }
   }
+  let twiddle = 0;
   for (let size = 2; size <= n; size <<= 1) {
-    const angle = (-2 * Math.PI) / size;
+    const wr = twiddles[twiddle]?.cos;
+    const wi = twiddles[twiddle]?.sin;
+    if (wr == null || wi == null) throw new Error("no FFT twiddles");
+    twiddle += 1;
     for (let start = 0; start < n; start += size) {
       for (let k = 0; k < size / 2; k++) {
-        const wr = Math.cos(angle * k);
-        const wi = Math.sin(angle * k);
+        const cosine = wr[k] ?? 0;
+        const sine = wi[k] ?? 0;
         const a = start + k;
         const b = a + size / 2;
-        const xr = (re[b] ?? 0) * wr - (im[b] ?? 0) * wi;
-        const xi = (re[b] ?? 0) * wi + (im[b] ?? 0) * wr;
-        re[b] = (re[a] ?? 0) - xr;
-        im[b] = (im[a] ?? 0) - xi;
-        re[a] = (re[a] ?? 0) + xr;
-        im[a] = (im[a] ?? 0) + xi;
+        const br = re[b] ?? 0;
+        const bi = im[b] ?? 0;
+        const xr = br * cosine - bi * sine;
+        const xi = br * sine + bi * cosine;
+        const ar = re[a] ?? 0;
+        const ai = im[a] ?? 0;
+        re[b] = ar - xr;
+        im[b] = ai - xi;
+        re[a] = ar + xr;
+        im[a] = ai + xi;
       }
     }
   }
@@ -60,19 +106,27 @@ export function fft(re: Float64Array, im: Float64Array): void {
 
 /** The power of `x` in each band of `bandHz` at `rate`: Welch's method, Hann windows of 2048 with
  * half overlap. The sum over the bands is the energy of `x` (Parseval, within the window's loss). */
+const BAND_WINDOW_SIZE = 2048;
+const BAND_WINDOW = Float64Array.from(
+  { length: BAND_WINDOW_SIZE },
+  (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / BAND_WINDOW_SIZE),
+);
+const BAND_NORM = BAND_WINDOW.reduce((s, w) => s + w * w, 0);
+
 function bandPower(x: ArrayLike<number>, rate: number, bandHz: number): number[] {
-  const size = 2048;
-  const window = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
-  const norm = window.reduce((s, w) => s + w * w, 0);
+  const size = BAND_WINDOW_SIZE;
   const bands = Array.from({ length: Math.ceil(rate / 2 / bandHz) }, () => 0);
   const padded = Math.max(x.length, size);
+  const re = new Float64Array(size);
+  const im = new Float64Array(size);
   for (let start = 0; start + size <= padded; start += size / 2) {
-    const re = new Float64Array(size);
-    const im = new Float64Array(size);
-    for (let i = 0; i < size; i++) re[i] = (x[start + i] ?? 0) * (window[i] ?? 0);
+    for (let i = 0; i < size; i++) re[i] = (x[start + i] ?? 0) * (BAND_WINDOW[i] ?? 0);
+    im.fill(0);
     fft(re, im);
     for (let k = 0; k <= size / 2; k++) {
-      const power = ((re[k] ?? 0) ** 2 + (im[k] ?? 0) ** 2) / norm;
+      const r = re[k] ?? 0;
+      const m = im[k] ?? 0;
+      const power = (r * r + m * m) / BAND_NORM;
       const band = Math.min(bands.length - 1, Math.floor((k * rate) / size / bandHz));
       // The bins inside the spectrum count twice (their negative frequency).
       bands[band] = (bands[band] ?? 0) + (k === 0 || k === size / 2 ? power : 2 * power) / 2;

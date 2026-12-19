@@ -28,6 +28,9 @@ import { BY_NAME, edges, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const WIT = path.join(ROOT, "crates/aula-engine/wit/engine.wit");
 
+/** The imports of the workspace, read once for every test of the file. */
+const EDGES = edges();
+
 type Layer = "shell" | "core" | "userspace" | "tooling";
 
 /** The layer of each workspace package, by its folder. A new package needs a row here. */
@@ -90,7 +93,7 @@ test("each workspace package has a layer", () => {
 });
 
 test("imports go down only: shells import core, core imports only core, nothing imports tooling", () => {
-  const bad = edges().flatMap(({ from, to, where }) => {
+  const bad = EDGES.flatMap(({ from, to, where }) => {
     const a = LAYERS[from];
     const b = LAYERS[to];
     if (a == null) return [];
@@ -103,7 +106,7 @@ test("imports go down only: shells import core, core imports only core, nothing 
 
 test("the check sees the imports of the packages", () => {
   // A guard against a check that passes because it reads nothing.
-  const all = edges().map(({ from, to }) => `${from} -> ${to}`);
+  const all = EDGES.map(({ from, to }) => `${from} -> ${to}`);
   expect(all).toContain("packages/aula-cli -> packages/aula-voice");
   expect(all).toContain("packages/aula-cli -> packages/aula-video");
   expect(all).toContain("packages/aula-player -> packages/aula-project");
@@ -113,7 +116,7 @@ test("the check sees the imports of the packages", () => {
 });
 
 test("aula-cloud-client imports no file of aula-cloud-worker", () => {
-  const bad = edges().filter(
+  const bad = EDGES.filter(
     ({ from, to }) => from === "packages/aula-cloud-client" && to === "packages/aula-cloud-worker",
   );
   expect(bad.map(({ where }) => where)).toEqual([]);
@@ -126,7 +129,7 @@ function specOf(where: string): string | null | undefined {
 }
 
 test("only tooling reaches into another package by a relative path", () => {
-  const bad = edges().filter(
+  const bad = EDGES.filter(
     ({ from, to, where }) => LAYERS[from] !== "tooling" && to !== OUTSIDE && (specOf(where)?.startsWith(".") ?? false),
   );
   expect(bad.map(({ where }) => where)).toEqual([]);
@@ -236,7 +239,7 @@ function exportKeys(folder: string): string[] {
 
 test("an import of a package names an entry that the package exports", () => {
   const names = new Map([...BY_NAME].map(([name, folder]) => [folder, name]));
-  const bad = edges().filter(({ to, where }) => {
+  const bad = EDGES.filter(({ to, where }) => {
     const spec = specOf(where);
     const name = names.get(to);
     if (spec == null || spec.startsWith(".") || name == null) return false;
@@ -297,7 +300,7 @@ function entries(folder: string): string[] {
     .map((file) => path.join(folder, file));
 }
 
-// It starts one Node process per entry file: more than the default 5 seconds on a CI runner.
+// One Node process requires each entry file: its module graph must not await at the top level.
 test("an import of a core package does no async work: no top-level await", { timeout: 60_000 }, () => {
   // A module worker adds its `message` listener when its imports are done. A top-level await
   // under them (the engine's WebAssembly, #384) holds the worker, and the worker loses the
@@ -309,13 +312,23 @@ test("an import of a core package does no async work: no top-level await", { tim
   expect(files).toContain("packages/aula/src/index.ts");
   expect(files).toContain("packages/aula/src/node.ts");
   expect(files).toContain("packages/aula-voice/src/index.ts");
-  const bad = files.flatMap((file) => {
-    const run = spawnSync(process.execPath, ["-e", "require(process.argv[1])", path.join(ROOT, file)], {
-      cwd: ROOT,
-      encoding: "utf8",
-    });
-    if (run.status === 0) return [];
-    return [`${file}: ${run.stderr.split("\n").find((line) => line.includes("Error")) ?? run.stderr}`];
+  const probe = [
+    "const bad = [];",
+    "for (const file of process.argv.slice(1)) {",
+    "  try {",
+    "    require(file);",
+    "  } catch (error) {",
+    "    const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);",
+    '    bad.push({ file, message: text.split("\\n").find((line) => line.includes("Error")) ?? text });',
+    "  }",
+    "}",
+    "process.stdout.write(JSON.stringify(bad));",
+  ].join("\n");
+  const run = spawnSync(process.execPath, ["-e", probe, ...files.map((file) => path.join(ROOT, file))], {
+    cwd: ROOT,
+    encoding: "utf8",
   });
+  if (run.status !== 0) throw new Error(run.stderr);
+  const bad: { file: string; message: string }[] = JSON.parse(run.stdout);
   expect(bad).toEqual([]);
 });

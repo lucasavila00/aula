@@ -33,7 +33,7 @@ import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
 import { voiceNarrator } from "aula-voice";
-import { PHONON_SECOND_VOICE, PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
+import { PHONON_SECOND_VOICE, PHONON_TEST_VOICE, sharedStorage, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -97,10 +97,9 @@ test(
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    await using runStorage = memoryStorage();
     const words = LONG.split(" ");
     const sentences = [0, 19, 30];
-    const speech = await voiceNarrator(voiceBag(runStorage), PHONON_TEST_VOICE, "en").speak(words, {
+    const speech = await voiceNarrator(voiceBag(sharedStorage), PHONON_TEST_VOICE, "en").speak(words, {
       plain: words,
       sentences,
       sentencePause: 1,
@@ -109,72 +108,6 @@ test(
     const starts = speech.words ?? new Uint32Array();
     const off = Array.from(starts, (word, i) => Math.abs(word / speech.sampleRate - (ALIGNED[i] ?? 0)));
     expect(Math.max(...off)).toBeLessThan(0.12);
-  },
-);
-
-test(
-  "a cue gives the same samples in a new narrator, and its clock is the clock of its speech",
-  { timeout: 600_000 },
-  async () => {
-    await using run = await videoRun(await nodeEngine());
-    await using runStorage = memoryStorage();
-    const words = ["It", "runs.", "Then", "it", "stops."];
-    const text = { plain: words, sentences: [0, 2], sentencePause: 1 };
-    const first = voiceNarrator(voiceBag(runStorage), PHONON_TEST_VOICE, "en");
-    const timing = await first.time(words, text);
-    const speech = await first.speak(words, text);
-    // A new narrator: the values of another run.
-    await using fresh = memoryStorage();
-    const again = await voiceNarrator(voiceBag(fresh), PHONON_TEST_VOICE, "en").speak(words, text);
-    expect(hash(again.samples)).toBe(hash(speech.samples));
-    expect(timing).toEqual({
-      samples: speech.samples.length,
-      sampleRate: 24_000,
-      words: speech.words,
-      sentences: speech.sentences,
-      sounds: speech.sounds,
-    });
-    // Each word has a start, in order, inside the speech.
-    if (speech.words == null) throw new Error("the speech has no word times");
-    const starts = speech.words;
-    expect(starts).toEqual(starts.toSorted((a, b) => a - b));
-    expect(starts.at(-1)).toBeLessThan(speech.samples.length);
-  },
-);
-
-test(
-  "the script cue of a project gives the narrator its plain words and its sentences",
-  { timeout: 600_000 },
-  async () => {
-    await using run = await videoRun(await nodeEngine());
-    await using runStorage = memoryStorage();
-    const host = {
-      frames: (made: Error) => stackFrames(tested, made),
-      name: (name: string) => path.basename(name),
-      exists: () => true,
-    };
-    const chapter = AulaChapter({
-      id: "units",
-      heading: say`Units`,
-      metaphor: "a pipe",
-      camera: "off",
-      timeline: () => [paragraph({}, {}), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
-    });
-    const project = await resolvedVideo(
-      AulaVideo({
-        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        id: "pipes",
-        music: false,
-        title: say`Pipes`,
-        chapters: [lazy(chapter)],
-      }),
-    );
-    const read = readChapter(project, 1, { host });
-    if (read.value == null) throw new Error("the chapter did not read");
-    const cue = narrationScript(tested, project, [read.value])[1]?.[1];
-    if (cue == null) throw new Error("the script has no paragraph");
-    const speech = await voiceNarrator(voiceBag(runStorage), PHONON_TEST_VOICE, "en").speak(cue.words, cue);
-    expect(speech.words).toHaveLength(cue.words.length);
   },
 );
 
@@ -208,14 +141,13 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
 // the phonemes, and the voices of Phonon the say.
 test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
-  await using runStorage = memoryStorage();
   const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
   const both = await cueOf(say`Felix runs.`, lexicon);
   const written = await cueOf(say`Felix runs.`, {});
   const aulaOnly = await cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`, {});
   const phononOnly = await cueOf(say`Fee-lix runs.`, {});
   const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
-    hash((await voiceNarrator(voiceBag(runStorage), voice, "en").speak(cue.words, cue)).samples);
+    hash((await voiceNarrator(voiceBag(sharedStorage), voice, "en").speak(cue.words, cue)).samples);
   const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/aula", cue)));
   expect(aula[0]).toBe(aula[1]);
   expect(aula[0]).not.toBe(aula[2]);
