@@ -40,7 +40,7 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   plays a video at 2× (#1151); downloads.spec.ts serves the site from a server of its own that
 //   breaks the answer for the weight file (#1530); bundles.spec.ts serves the bundle of a video from
 //   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
-//   bundles from the packed @beff/aula-player under another path, as a host of players serves it;
+//   bundles from the built page under another path, as a host of players serves it;
 //   library.spec.ts the page of a series and the link "All videos" (#1642).
 // - "cloud": aula-cloud, with the site of the fixtures, one test at a time (it uses the ports of
 //   `wrangler dev` and Keycloak) in one worker, which packs the packages and starts Keycloak one

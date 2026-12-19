@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,21 +7,18 @@ import { hostPage, plays } from "../host-page.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
-// The npm package @beff/aula-player (the folder that it packs, packages/aula-player/dist/) as a
-// host of players uses it: the host serves the player at its own path, fills its `index.html`
-// with `player-page` of the engine, and writes a list of videos whose bundles are at other paths.
-// The bundles and the hosted files are the ones of the site of the fixtures.
+// The built page (packages/aula-cli/web/site/) as a host of players uses it: the host serves the
+// player at its own path, fills its `index.html` with `player-page` of the engine, and writes a
+// list of videos whose bundles are at other paths. The bundles and the hosted files are the ones
+// of the site of the fixtures.
 
-const PLAYER = fileURLToPath(new URL("../../aula-player/dist/", import.meta.url));
+const PLAYER = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url));
 /** The videos of the list, each with the path of its bundle on the host. */
 const BUNDLES: Readonly<Record<string, string>> = { "two-columns": "/b/k3j9/", "two-columns-short": "/b/p8x2/" };
 const LIST = "/v/k3j9/site.json";
 
-test("a host fills the packed player's page with a list of two bundles at other paths, and both play", async ({
-  page,
-}) => {
-  const manifest: unknown = JSON.parse(await readFile(join(PLAYER, "aula-player.json"), "utf8"));
-  const base = `/players/${String(Reflect.get(Object(manifest), "aula"))}/`;
+test("a host fills the built page with a list of two bundles at other paths, and both play", async ({ page }) => {
+  const base = "/player/";
   const { list, html } = await hostPage(PLAYER, { base, list: LIST, bundles: BUNDLES, hosted: "/aula-assets/" });
   const asked: string[] = [];
   await using host = await siteServer(PLAYER, (path, response) => {

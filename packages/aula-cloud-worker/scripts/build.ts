@@ -1,8 +1,8 @@
 // `pnpm build`: writes dist/ of @beff/aula-cloud, the published package, which has no build of
 // its own. It bundles the Worker (src/index.ts and its dependencies) into one ES module,
 // dist/worker.js, with node:* and cloudflare:* external: the Wrangler of an install bundles it
-// again from node_modules. It writes in the version of @beff/aula-cloud as AULA_CLOUD_VERSION
-// (players.ts), the version of @beff/aula as AULA_VERSION (behind.ts), and embeds the view of
+// again from node_modules. It writes in the version of @beff/aula as AULA_VERSION (behind.ts), and
+// embeds the view of
 // the tool show (../aula-cloud-client/dist/card.html) as the constant CARD_HTML (src/show.ts). It copies the web app (../aula-cloud-client/dist/app/) into
 // dist/public/app/: the static assets of an install, served at /app/. The license file of each
 // package that the bundles inline goes into dist/licenses/: the client's licenses are copied, and
@@ -23,9 +23,6 @@ const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const CLIENT = join(PACKAGE, "../aula-cloud-client/dist");
 const PUBLISHED = join(PACKAGE, "../aula-cloud");
 const DIST = join(PUBLISHED, "dist");
-const manifest: unknown = JSON.parse(readFileSync(join(PUBLISHED, "package.json"), "utf8"));
-const version: unknown = Reflect.get(Object(manifest), "version");
-if (typeof version !== "string") throw new Error("the package.json of @beff/aula-cloud has no version");
 const aulaManifest: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula/package.json"), "utf8"));
 const aulaVersion: unknown = Reflect.get(Object(aulaManifest), "version");
 if (typeof aulaVersion !== "string") throw new Error("the package.json of @beff/aula has no version");
@@ -46,7 +43,6 @@ const worker = await esbuild.build({
   external: ["node:*", "cloudflare:*"],
   define: {
     CARD_HTML: JSON.stringify(card),
-    AULA_CLOUD_VERSION: JSON.stringify(version),
     AULA_VERSION: JSON.stringify(aulaVersion),
   },
   logLevel: "warning",

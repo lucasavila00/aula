@@ -305,8 +305,6 @@ const CODE: &str = "code/";
 const MEDIA: &str = "media/";
 /// The manifest of a video bundle, in its folder.
 pub const MANIFEST: &str = "aula-bundle.json";
-/// The manifest of a player, next to its `index.html`.
-pub const PLAYER_MANIFEST: &str = "aula-player.json";
 /// The version of the format of a video bundle: the player refuses another.
 pub const BUNDLE_FORMAT: u32 = 1;
 /// The attribute of the root element of a page that plays a video: the player, the article and
@@ -566,63 +564,6 @@ fn page_data(data: &PageData) -> String {
     out
 }
 
-/// The version of the format of a player (`aula-player.json` of `@beff/aula-player`): aula
-/// writes pages only for a player of this format.
-pub const PLAYER_FORMAT: u32 = 1;
-
-/// The text of `aula-player.json`, the manifest of the player of the version `aula`: the build of
-/// the page writes it next to `index.html`. `hosted` gives, by the tag of each language, the URL,
-/// the name and the SHA-256 of each hosted file that a repository in it can load
-/// ([`crate::catalog::hosted_files`]): aula-cloud copies them, and serves its repositories from
-/// the copies.
-pub fn player_manifest(aula: &str) -> String {
-    let mut out = format!("{{\"format\":{PLAYER_FORMAT},\"aula\":");
-    push_string(&mut out, aula);
-    out.push_str(",\"hosted\":{");
-    for (index, language) in crate::catalog::languages().iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        push_string(&mut out, language.tag);
-        out.push_str(":[");
-        for (at, file) in crate::catalog::hosted_files(language.language).iter().enumerate() {
-            if at > 0 {
-                out.push(',');
-            }
-            out.push_str("{\"url\":");
-            push_string(&mut out, &crate::hosted_file(file, None).url);
-            out.push_str(",\"name\":");
-            push_string(&mut out, &file.name);
-            out.push_str(",\"sha256\":");
-            push_string(&mut out, &file.sha256);
-            out.push('}');
-        }
-        out.push(']');
-    }
-    out.push_str("}}");
-    out
-}
-
-/// An error when `player` (the text of an `aula-player.json`) is not the manifest of a player of
-/// `PLAYER_FORMAT`.
-fn check_player(player: &str) -> Result<(), Diagnostic> {
-    let error = |message: String| {
-        Diagnostic::error(message)
-            .code("player-format")
-            .hint("use the @beff/aula-player of the same version as aula")
-    };
-    let not_manifest = || error("the player has no aula-player.json that aula reads".to_owned());
-    let json: serde_json::Value = serde_json::from_str(player).map_err(|_| not_manifest())?;
-    let format = json.get("format").and_then(serde_json::Value::as_u64).ok_or_else(not_manifest)?;
-    if format != u64::from(PLAYER_FORMAT) {
-        return Err(error(format!(
-            "the player has the format {format}, and aula writes pages for the format {PLAYER_FORMAT}"
-        )));
-    }
-    json.get("aula").and_then(serde_json::Value::as_str).ok_or_else(not_manifest)?;
-    Ok(())
-}
-
 /// A page of a player: its title, whether it plays a video, its base (none: no `<base href>`),
 /// the tags of its head after the title and its data.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -641,10 +582,8 @@ pub struct PlayerPage {
 
 /// The HTML of `page`: the template `template` (the `index.html` of a player, with its slots
 /// `{{aula:<name>}}`) with every slot filled. `aula site`, `aula web` and a host of players write
-/// each page with it. An error when `player` (the player's `aula-player.json`) is not of
-/// `PLAYER_FORMAT`, or when the template is not one of this version.
-pub fn player_page(player: &str, template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
-    check_player(player)?;
+/// each page with it. An error when the template is not one of this version.
+pub fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
     let template = Template::new(template, &page_data(&page.data))?;
     Ok(template.page(
         page.data.language.tag(),
@@ -769,15 +708,13 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
 /// the page of each series and of each view of each video, the bundle of each video (its
 /// manifest, its code and its media files), `llms.txt` and, with
 /// `local_assets`, the copies of the hosted files. `source` is what the repository gives the site:
-/// none for a site of diagnostics. `player` is the page's `aula-player.json`. An error when the
-/// player is not of `PLAYER_FORMAT`, when the page is not a template of this version, when
+/// none for a site of diagnostics. An error when the page is not a template of this version, when
 /// `--base` does not start and end with `/`, or when a video needs a voice that the site does
 /// not bundle. With no videos and no diagnostics, the site has no files.
 pub fn site_files(
     projects: &[SiteSourceVideo],
     source: Option<&SiteSource>,
     page: &str,
-    player: &str,
     page_files: &[String],
     options: &SiteFilesOptions,
 ) -> Result<SiteFiles, Diagnostic> {
@@ -849,7 +786,6 @@ pub fn site_files(
     let base = options.base.as_deref();
     let html = |title: &str, video: bool, base: Option<&str>, head: &str| {
         player_page(
-            player,
             page,
             &PlayerPage {
                 title: title.to_owned(),
@@ -863,7 +799,7 @@ pub fn site_files(
 
     let mut files: Vec<SiteFile> = page_files
         .iter()
-        .filter(|one| *one != "index.html" && *one != PLAYER_MANIFEST)
+        .filter(|one| *one != "index.html")
         .map(|one| {
             file(
                 one.as_str(),
@@ -1640,8 +1576,6 @@ mod tests {
         "    <title>{{aula:title}}</title>\n  </head>\n",
         "  <body><p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
     );
-    /// The manifest of the built page.
-    const PLAYER: &str = "{\"format\":1,\"aula\":\"0.34.0\"}";
 
     fn pinned(name: &str, sha256: &str) -> PinnedFile {
         PinnedFile {
@@ -1801,9 +1735,8 @@ mod tests {
     #[test]
     fn the_files_of_a_site_of_two_videos_with_copies_of_the_hosted_files() {
         let videos = [video("start-here", true), video("next", false)];
-        let files = site_files(&videos, Some(&source()), PAGE, PLAYER, &page_files(), &options())
-            .unwrap()
-            .files;
+        let files =
+            site_files(&videos, Some(&source()), PAGE, &page_files(), &options()).unwrap().files;
         assert_eq!(
             listing(&files),
             concat!(
@@ -1869,9 +1802,8 @@ mod tests {
     #[test]
     fn a_manifest_names_its_format_its_version_and_each_file_with_its_sha256() {
         let videos = [video("start-here", true)];
-        let files = site_files(&videos, Some(&source()), PAGE, PLAYER, &page_files(), &options())
-            .unwrap()
-            .files;
+        let files =
+            site_files(&videos, Some(&source()), PAGE, &page_files(), &options()).unwrap().files;
         let Some(SiteContent::Bundle(BundleFile::Manifest(manifest))) = files
             .iter()
             .find(|file| file.path == "start-here/aula-bundle.json")
@@ -1927,41 +1859,16 @@ mod tests {
         let videos = [video("a", false)];
         let unknown = PAGE.replace("</body>", "{{aula:splash.loadingAula}}</body>");
         let error =
-            site_files(&videos, Some(&source()), &unknown, PLAYER, &page_files(), &options())
-                .unwrap_err();
+            site_files(&videos, Some(&source()), &unknown, &page_files(), &options()).unwrap_err();
         assert_eq!(error.code.as_deref(), Some("site-page"));
         assert!(error.message.contains("`{{aula:splash.loadingAula}}`"), "{}", error.message);
-        let error =
-            site_files(&videos, Some(&source()), PAGE, PLAYER, &["index.html".into()], &options())
-                .unwrap_err();
+        let error = site_files(&videos, Some(&source()), PAGE, &["index.html".into()], &options())
+            .unwrap_err();
         assert_eq!(error.message, "the site page has no entry chunk");
     }
 
     #[test]
-    fn a_player_page_fills_every_slot_for_a_player_of_its_format_only() {
-        let manifest: serde_json::Value = serde_json::from_str(&player_manifest("0.34.0")).unwrap();
-        assert_eq!(manifest["format"], 1);
-        assert_eq!(manifest["aula"], "0.34.0");
-        let names = |tag: &str| -> Vec<String> {
-            manifest["hosted"][tag]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|file| file["name"].as_str().unwrap().to_owned())
-                .collect()
-        };
-        // aula-voice and the tagger first, then each voice of the language and the stems.
-        assert_eq!(names("en")[..1], ["aula-voice.avw"]);
-        assert_eq!(names("pt-BR")[..3], ["aula-voice.avw", "tagger_pt.bin", "labels_pt.txt"]);
-        assert_eq!(names("es")[..3], ["aula-voice.avw", "tagger_es.bin", "labels_es.txt"]);
-        for tag in ["en", "pt-BR", "es"] {
-            assert!(names(tag).iter().any(|name| name == "major-125-pulse-0.wav"), "{tag}");
-        }
-        assert!(names("en").iter().any(|name| name == "tokenizer.json"));
-        assert_eq!(
-            manifest["hosted"]["en"][0]["url"],
-            "https://aula.lucasavila.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw"
-        );
+    fn a_player_page_fills_every_slot() {
         let page = PlayerPage {
             title: "Finance".into(),
             video: false,
@@ -1975,17 +1882,9 @@ mod tests {
                 voices: vec!["aula/aula".into()],
             },
         };
-        let html = player_page(PLAYER, PAGE, &page).unwrap();
+        let html = player_page(PAGE, &page).unwrap();
         assert!(!html.contains("{{aula:"), "{html}");
         assert!(html.contains("<base href=\"/players/0.34.0/\" />"), "{html}");
         assert!(html.contains("{\"list\":\"/v/k3j9/site.json\","), "{html}");
-        let other = player_page(&PLAYER.replace("\"format\":1", "\"format\":2"), PAGE, &page);
-        let other = other.unwrap_err();
-        assert_eq!(other.code.as_deref(), Some("player-format"));
-        assert_eq!(
-            other.message,
-            "the player has the format 2, and aula writes pages for the format 1"
-        );
-        assert!(player_page("not json", PAGE, &page).is_err());
     }
 }

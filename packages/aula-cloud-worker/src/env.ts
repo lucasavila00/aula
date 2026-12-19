@@ -46,13 +46,14 @@ export interface Env {
       options?: { readonly returnRawResponse?: boolean | null | undefined } | null | undefined,
     ): unknown;
   };
-  /** The registry of a player package: npm, or the fake registry of the cloud tests. */
-  readonly PLAYER_REGISTRY?: string | null | undefined;
+  /** The origin of aula's hosted files: https://aula.lucasavila.com, or the fake host of the cloud
+   * tests. */
+  readonly HOSTED_ORIGIN?: string | null | undefined;
   /** The D1 database: the records of the builds (records.ts makes its table) and the preferences. */
   readonly DB: D1Database;
   /** The web app's files: dist/public/ of @beff/aula-cloud. */
   readonly ASSETS: Fetcher;
-  /** The sites, builds, players and hosted files. */
+  /** The sites, builds, player files (`blobs/`, `players/`) and hosted files. */
   readonly BUNDLES: R2Bucket;
   /** The source of the repositories: one git repository for each. */
   readonly ARTIFACTS: Artifacts;
