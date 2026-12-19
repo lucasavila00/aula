@@ -25,7 +25,7 @@ export const shown = (
 ): ShownDiagnostic[] =>
   diagnostics.map((diagnostic) => ({
     ...diagnostic,
-    text: getEngine(capabilities).engine.renderDiagnostic(diagnostic),
+    text: getEngine(capabilities).engine.renderDiagnostic(diagnostic, undefined),
   }));
 
 /** The text of a diagnostic that the build worker gave (`shown`), in the page. */

@@ -1771,7 +1771,15 @@ interface engine {
   /// cue); for a text that is not a cue of a script.
   words: func(text: string) -> list<string>;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
-  render-diagnostic: func(d: diagnostic) -> string;
+  /// `d` rendered as one text block (`render-diagnostic`): with `text`, the text of the file
+  /// at `d.location.file`, its `source` line is the line `location.line` (from 1) when
+  /// `source` is none, without a trailing `\r` (a final empty line after the last `\n` is not
+  /// a line).
+  render-diagnostic: func(d: diagnostic, text: option<string>) -> string;
+  /// `d` with its `source` line from the file text `text` when it has a location and no source
+  /// yet: the line `location.line` (from 1) without a trailing `\r` (a final empty line after
+  /// the last `\n` is not a line).
+  with-source: func(d: diagnostic, text: string) -> diagnostic;
   /// A thrown JS value as the host gives it: an `Error` (`error` true) or any other value (its
   /// text in `message`). `frames` are its frames as the host maps and names them (a bundle's
   /// source map), the innermost first, with the frames that are not user code left out. `place`
@@ -1954,6 +1962,12 @@ interface engine {
   /// thumbnail). The page imports the entry to list the videos, so a chapter must load only
   /// when it plays.
   static-chapters: func(graph: bundle-graph, videos: list<bundle-video>) -> list<list<diagnostic>>;
+  /// The findings of the lazy parts of one video: `parts` of its bundle (`static-chapters`,
+  /// paths from `tree-root`), the `module` diagnostic of its thumbnail module that did not
+  /// load (paths from `host-repository`), and the `scene` diagnostics of its thumbnail scene
+  /// (paths from `host-repository`), all names from the folder `folder` of `aula.json`. The
+  /// thumbnail findings come before `parts`: the module's when they are there, else the scene's.
+  part-findings: func(parts: list<diagnostic>, module: list<diagnostic>, scene: list<diagnostic>, tree-root: string, host-repository: string, folder: string) -> list<diagnostic>;
   /// The findings of a check, in the order of the timeline.
   check-findings: func(v: checked-video) -> list<diagnostic>;
   /// The findings of a check with no model (`aula preview`, whose drawing of a chapter is its
@@ -2030,6 +2044,59 @@ interface engine {
   update-due: func(file: string, now: f64) -> bool;
   /// Writes the cache file `file` with the time `now` and the version `latest`, atomically.
   keep-latest: func(file: string, now: f64, latest: string) -> result<_, diagnostic>;
+
+  // the command line of the CLI
+  /// What the CLI does with a command around its run.
+  record command-plan {
+    /// True when the command narrates: the CLI starts the voice of the language of its
+    /// repository before it loads the repository.
+    narrates: bool,
+    /// True when the CLI checks that the three aula packages have one version before it runs
+    /// (`aula install` puts them at one version, so it skips the check).
+    checks-version: bool,
+    /// True when the command checks every video of its repository before its own step
+    /// (`aula site`).
+    checks-videos: bool,
+  }
+  /// The plan of `command`.
+  plan-command: func(command: string) -> command-plan;
+  /// The language of `aula tokens` from `--language <tag>` (`language`, as given) and
+  /// `--video <id>` (`video`, as given): the tag must be one of the catalog's, `--language`
+  /// takes no `--video`, and without `--video` a language is needed. A Left is a
+  /// `wrong-argument` diagnostic with the same text and the hint for `aula tokens`.
+  tokens-language: func(language: option<string>, video: option<string>) -> result<option<narration-language>, diagnostic>;
+  /// The `version-mismatch` diagnostic when `@beff/aula` (`aula`) or `@beff/aula-method`
+  /// (`method`) has another version than the running CLI `cli`; none when each installed
+  /// package has the CLI's version (a package that is not installed is not compared).
+  one-version: func(cli: string, aula: option<string>, method: option<string>) -> option<diagnostic>;
+  /// A path in a package of `node_modules`: the package's name (`@scope/name` or `name`) and
+  /// the path inside its folder, with `/`.
+  record package-parts {
+    /// The path before the `node_modules` folder of the package; empty when the path starts
+    /// with it.
+    prefix: string,
+    /// The package name: `@scope/name` or `name`.
+    name: string,
+    /// The path inside the package folder, with `/`; may be empty.
+    inside: string,
+    /// The folder of the package: `<prefix>/node_modules/<name>`, or `node_modules/<name>`
+    /// when `prefix` is empty.
+    folder: string,
+  }
+  /// The package of `path` in `node_modules`: the package at the start of a path that starts
+  /// with `node_modules/`, else the last `node_modules` folder of an absolute path (`/`
+  /// separators). None when there is no package there or no name after it.
+  package-path: func(path: string) -> option<package-parts>;
+  /// The package whose folder a host of Node remembers, and its folder.
+  record host-package { name: string, folder: string }
+  /// How the host of Node names a file for diagnostics: `name` is none for a file that is not
+  /// an absolute path, for a file of `glue`, or for a file of an `@beff/aula` package;
+  /// otherwise `node_modules/<name>/<inside>` for a file of a package, or its path from
+  /// `repository`. `package` is the package to remember when the file is of a package.
+  record host-name { name: option<string>, %package: option<host-package> }
+  /// The name of `file` as the host of Node gives it from `repository`, with `glue` its glue
+  /// paths.
+  host-file-name: func(repository: string, file: string, glue: list<string>) -> host-name;
 }
 
 /// The plan of `aula install` (#1758): the package manager of the lockfiles, the `tsconfig.json`
@@ -2577,9 +2644,58 @@ interface site {
   /// it does not exist. `module` is the display path of the module, none for a `theme` package
   /// specifier.
   missing-module: func(shown: string, kind: module-kind, written: string, module: option<string>) -> diagnostic;
-  /// The `bad-entry` diagnostic of a `theme` package specifier (#1444) that no resolver resolves
+  /// The `bad-entry` diagnostic of a theme package specifier (#1444) that no resolver resolves
   /// from `folder`; both paths are display paths.
   unresolved-theme: func(shown: string, folder: string, specifier: string) -> diagnostic;
+
+  /// What the repository of a folder declares, as `withRepository` reads its `aula.json`.
+  record repository-input {
+    /// The display path of `aula.json` from the working directory.
+    shown: string,
+    /// The working directory: display paths are from it.
+    repository: string,
+    /// The folder of `aula.json`.
+    folder: string,
+    /// The entry module, absolute.
+    entry: string,
+    /// The `entry` field, as written.
+    entry-written: string,
+    /// The theme module, absolute; none for a package specifier.
+    theme: option<string>,
+    /// The `theme` field, as written.
+    theme-written: string,
+    /// The `theme` field when it is a package specifier (#1444).
+    theme-specifier: option<string>,
+    /// True when the entry module exists.
+    entry-exists: bool,
+    /// True when the theme module exists; not read when `theme` is none.
+    theme-exists: bool,
+  }
+  /// The plan of a repository from its `aula.json`: the tree root of its bundle, the paths
+  /// of its entry and theme modules from it, the display path of its entry, and the first
+  /// module that does not exist.
+  record repository-plan {
+    /// The folder of the tree of the bundle: `repository` when `folder` is inside it, else
+    /// `folder`.
+    tree-root: string,
+    /// The path of the entry module from `tree-root`, with `/`.
+    entry-path: string,
+    /// The path of the theme module from `tree-root` with `/`, or its package specifier as
+    /// written.
+    theme-path: string,
+    /// The display path of the entry module from `repository`.
+    entry-name: string,
+    /// The `bad-entry` diagnostic of the first module that does not exist, in the order entry,
+    /// then theme; a theme package specifier is not checked.
+    missing: option<diagnostic>,
+  }
+  /// The plan of the repository described by `input`.
+  plan-repository: func(input: repository-input) -> repository-plan;
+  /// The `bad-entry` diagnostic of a repository whose bundle failed because its `theme`
+  /// package specifier (`theme-specifier`) could not be found: one of `errors` names it as
+  /// missing, or has its place at line 1 of the synthetic repository entry (`aula-entry.ts`).
+  /// None when the theme is not a package specifier or no error is about it.
+  repository-theme-error: func(errors: list<diagnostic>, shown: string, theme-written: string, theme-specifier: option<string>) -> option<diagnostic>;
 
   /// The provider of a voice: the narrator code that runs it, and the first part of its id.
   enum provider { aula, phonon }

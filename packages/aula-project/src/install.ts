@@ -21,9 +21,6 @@ import type { FsCapability } from "aula-voice/node";
 
 import { apply, type Outcome, type SpawnCapability } from "./effects.ts";
 
-/** The command that installs and updates aula. */
-export const INSTALL_COMMAND = "npx -y @beff/aula-cli@latest install";
-
 /** What `install` uses: the files and the package manager (`spawn`). */
 type InstallCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability | SpawnCapability>;
 

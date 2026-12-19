@@ -45,25 +45,7 @@ fn check_out(out: &str) -> Result<(), Diagnostic> {
 
 /// The absolute path of `out` in `cwd` (as `path.resolve`, for `/` paths).
 fn resolve(cwd: &str, out: &str) -> String {
-    let absolute = out.starts_with('/');
-    let raw = if absolute {
-        out.to_string()
-    } else if cwd.starts_with('/') {
-        format!("{}/{}", cwd.trim_end_matches('/'), out)
-    } else {
-        format!("/{cwd}/{out}")
-    };
-    let mut parts: Vec<&str> = Vec::new();
-    for part in raw.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            other => parts.push(other),
-        }
-    }
-    format!("/{}", parts.join("/"))
+    crate::paths::resolve(cwd, out)
 }
 
 /// The scene files of `chapters` in `work` (`export-scenes`).

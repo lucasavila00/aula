@@ -25,7 +25,8 @@ export async function printDiagnostics(
   print: (text: string) => void,
 ): Promise<void> {
   const engine = await getEngineMemoized(capabilities);
-  for (const d of diagnostics) print(engine.engine.renderDiagnostic(await withSource(capabilities, repository, d)));
+  for (const d of diagnostics)
+    print(engine.engine.renderDiagnostic(await withSource(capabilities, repository, d), undefined));
 }
 
 /** Runs `run`, a command with `--json`, named `name`: an error that stops it prints as one JSON

@@ -9,6 +9,7 @@
 mod caption;
 mod chapter;
 mod check;
+mod command;
 mod convert;
 mod cues;
 mod files;
@@ -17,6 +18,7 @@ mod lexicon;
 mod mobject;
 mod music;
 mod parts;
+mod paths;
 mod plan;
 mod scene;
 mod sentences;
@@ -49,11 +51,11 @@ mod bindings {
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
     AnimationBorrow, BarChartLayoutInfo, BooleanOp, CircumscribeFrame, CircumscribeSettings,
-    CodeSettings, ExpandDirection, FieldRange, FlashSettings, Glyph, GraphLayout, Guest,
-    GuestAnimation, InputSampleType, LayoutOptions, MarkedText, Mismatches, PolarLabel,
-    PolarPlaneSettings, Rate, RateName, RiemannRectangle, RiemannSamples, SecantSettings,
-    ShapeStyleOptions, StreamLine as StreamLineRecord, TableGridOptions, TextSettings,
-    TracedPathState,
+    CodeSettings, CommandPlan, ExpandDirection, FieldRange, FlashSettings, Glyph, GraphLayout,
+    Guest, GuestAnimation, HostName, InputSampleType, LayoutOptions, MarkedText, Mismatches,
+    PackageParts, PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle, RiemannSamples,
+    SecantSettings, ShapeStyleOptions, StreamLine as StreamLineRecord, TableGridOptions,
+    TextSettings, TracedPathState,
 };
 
 /// The component.
@@ -2850,8 +2852,15 @@ impl Guest for Component {
     fn paragraph_at(t: bindings::aula::engine::types::ChapterText, line: u32) -> Option<u32> {
         convert::chapter_text(t).paragraph_at(line).map(|i| i as u32)
     }
-    fn render_diagnostic(d: Diagnostic) -> String {
-        convert::from_wit(d).render()
+    fn render_diagnostic(d: Diagnostic, text: Option<String>) -> String {
+        let mut x = convert::from_wit(d);
+        if let Some(text) = text {
+            x = convert::with_source(x, &text);
+        }
+        x.render()
+    }
+    fn with_source(d: Diagnostic, text: String) -> Diagnostic {
+        convert::diagnostic(&convert::with_source(convert::from_wit(d), &text))
     }
     fn thrown_diagnostic(
         chain: Vec<bindings::exports::aula::engine::engine::Thrown>,
@@ -2905,6 +2914,16 @@ impl Guest for Component {
         videos: Vec<bindings::exports::aula::engine::engine::BundleVideo>,
     ) -> Vec<Vec<Diagnostic>> {
         parts::static_chapters(&graph, &videos)
+    }
+    fn part_findings(
+        parts: Vec<Diagnostic>,
+        module: Vec<Diagnostic>,
+        scene: Vec<Diagnostic>,
+        tree_root: String,
+        host_repository: String,
+        folder: String,
+    ) -> Vec<Diagnostic> {
+        self::parts::part_findings(parts, module, scene, &tree_root, &host_repository, &folder)
     }
     fn order_check(
         video: Vec<Diagnostic>,
@@ -3004,6 +3023,28 @@ impl Guest for Component {
     }
     fn keep_latest(file: String, now: f64, latest: String) -> Result<(), Diagnostic> {
         update::keep_latest(&file, now, &latest)
+    }
+    fn plan_command(command: String) -> CommandPlan {
+        command::plan_command(&command)
+    }
+    fn tokens_language(
+        language: Option<String>,
+        video: Option<String>,
+    ) -> Result<Option<bindings::aula::engine::types::NarrationLanguage>, Diagnostic> {
+        command::tokens_language(language, video)
+    }
+    fn one_version(
+        cli: String,
+        aula: Option<String>,
+        method: Option<String>,
+    ) -> Option<Diagnostic> {
+        command::one_version(&cli, aula.as_deref(), method.as_deref())
+    }
+    fn package_path(path: String) -> Option<PackageParts> {
+        command::package_path(&path)
+    }
+    fn host_file_name(repository: String, file: String, glue: Vec<String>) -> HostName {
+        command::host_file_name(&repository, &file, &glue)
     }
 }
 
