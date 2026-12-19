@@ -125,3 +125,4 @@ Open limits that we keep. Do not report them again. If one causes a real problem
 | aula does not stop chapter code that uses `Math.random()`, `Date` or outside state. | #414 |
 | Playwright's WebKit on Linux sometimes freezes during playback. Re-run the job. Remove this row when Playwright ships WebKit r2411. | #1565 |
 | Each pool worker holds its own G2P data and voice weights: the component model has no shared memory. | #948 |
+| eSpeak NG reads some words badly (for example a hyphenated or dotted word such as `aula-cloud`). The fix is a lexicon entry in the video, not a change to the engine. | #2012 |
