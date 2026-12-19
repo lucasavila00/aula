@@ -33,6 +33,7 @@ import { Parsers } from "../cli/parsers.ts";
 import { concat } from "./pkt.ts";
 import { ownPlayer, PLAYER_MANIFEST, player, playerOrRefusal } from "./players.ts";
 import {
+  archivedRepository,
   buildEnded,
   buildStarted,
   buildId,
@@ -417,6 +418,9 @@ export class Builder extends DurableObject<Env> {
   }
 
   private async publishNow(repository: string, commit: string, user: string, via: PublishVia): Promise<Published> {
+    if ((await archivedRepository(this.env.DB, repository)) != null) {
+      return { refused: `the repository ${repository} is archived` };
+    }
     const verdict = await verdictOfCommit(this.env.DB, repository, commit);
     if (verdict?.verdict !== "approved") {
       return {
@@ -866,6 +870,12 @@ export class Build extends WorkflowEntrypoint<Env> {
   override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<null> {
     const push = pushed(event.payload);
     if (push == null) return null;
+    const archived = await step.do(
+      "archived",
+      { retries: { limit: 0, delay: 0 }, timeout: "1 minute" },
+      async () => (await archivedRepository(this.env.DB, push.repository)) != null,
+    );
+    if (archived) return null;
     await step.do("head", { retries: { limit: 0, delay: 0 }, timeout: "1 minute" }, async () => {
       if (push.commit == null) await deleteHead(this.env.DB, push.repository, push.branch);
       else

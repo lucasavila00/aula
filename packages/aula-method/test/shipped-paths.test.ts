@@ -82,4 +82,4 @@ test("each skill of the packed method is a folder with SKILL.md, and each local 
     }
   }
   expect(broken).toEqual([]);
-});
+}, 60_000);

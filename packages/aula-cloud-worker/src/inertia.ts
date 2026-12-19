@@ -49,6 +49,18 @@ export function page<Name extends keyof Pages>(request: Request, component: Name
 /** The answer of an action: the browser goes to the page at `path`. */
 export const redirect = (path: string): Response => new Response(null, { status: 303, headers: { Location: path } });
 
+/** The named string fields of the JSON body of an action. The body is read once, as
+ * `Request.json()` consumes it; a field that is missing or not a string is "". */
+export async function actionFields(request: Request, names: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  const json: unknown = await request.json();
+  return new Map(
+    names.map((name) => {
+      const value: unknown = Reflect.get(Object(json), name);
+      return [name, typeof value === "string" ? value : ""];
+    }),
+  );
+}
+
 /** Sends the browser to a URL outside the pages: a full load, also from a visit of the client. */
 export function away(request: Request, path: string): Response {
   if (isVisit(request)) return new Response(null, { status: 409, headers: { "X-Inertia-Location": path } });

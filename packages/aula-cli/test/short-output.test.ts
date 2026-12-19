@@ -58,7 +58,7 @@ async function repositoryWithChapter(theme: string, chapter: string): Promise<st
   return folder;
 }
 
-test("aula check, timeline, preview and site on fixtures print the short output", { timeout: 300_000 }, async () => {
+test("aula check, timeline and preview on fixtures print the short output", { timeout: 300_000 }, async () => {
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-short-output-"));
   const out = path.join(temp.path, "out");
 
@@ -150,33 +150,6 @@ ${out}/who-absorbs-the-loss: stills/sheet-00..02.png, motion/sheet-00..11.png
 ${out}/the-contract-and-the-court: stills/sheet-00..01.png, motion/sheet-00..07.png
 ${out}/thumbnail.png
 bank-funding-and-solvency: 0 errors, 1 warnings, 0 open moves, 3 notes
-`,
-    stderr: "",
-  });
-
-  const site = run(FIXTURES, ["site", out]);
-  expect(site).toEqual({
-    status: 0,
-    stdout: `bank-funding-and-solvency/a-bank-in-two-columns.ts
-  229:13 warning[layout-frame]: out of the safe area: a Dot
-         fix: move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)
-bank-funding-and-solvency/how-a-run-feeds-itself.ts
-  339 note[unknown]: "Deutsche": no dictionary has it, and eSpeak NG says /dˈYʧ/
-      fix: give the word its reading with pronounce or in the video lexicon
-  339 note[unknown]: "Société": no dictionary has it, and eSpeak NG says /sˌQsɪˈAtˈA/
-  339 note[unknown]: "Générale": no dictionary has it, and eSpeak NG says /ɡˈAnAɹˌAl./
-bank-funding-and-solvency: 0 errors, 1 warnings, 0 open moves, 3 notes
-first-video-draft: 0 errors, 0 warnings, 3 open moves, 0 notes
-light-theme/ink-on-paper.ts
-  5:12 warning[fast-chapter]: this chapter speaks 191 words a minute (33 words in 10 s)
-       fix: cut words, not pauses: remove words, or split a long paragraph; at most 185 words a minute
-light-theme: 0 errors, 1 warnings, 0 open moves, 0 notes
-two-columns-draft: 0 errors, 0 warnings, 3 open moves, 0 notes
-voice-phonon/two-voices.ts
-  21 note[unknown]: "aula": no dictionary has it, and eSpeak NG says /ˈɔːlə/
-voice-phonon: 0 errors, 0 warnings, 0 open moves, 1 notes
-fixtures: 24 videos, 0 errors, 2 warnings, 6 open moves, 4 notes, 1 draft skipped
-${out}: 24 videos, 181 files, 47465 kB
 `,
     stderr: "",
   });
@@ -286,6 +259,30 @@ test("a repository with 6 findings of one code caps the code and names --json", 
 … 1 more layout-frame: aula check --video one --json gives all
 one: 0 errors, 6 warnings, 0 open moves, 0 notes
 next: aula timeline --video one
+`,
+      stderr: "",
+    });
+  } finally {
+    await fs.rm(folder, { recursive: true, force: true });
+  }
+});
+
+test("aula site prints the short check output and the summary line", { timeout: 120_000 }, async () => {
+  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-short-site-"));
+  const folder = await repositoryWithChapter(ruleTheme(4), CHAPTER);
+  try {
+    const out = path.join(temp.path, "out");
+    const ran = run(folder, ["site", out]);
+    expect(ran).toEqual({
+      status: 0,
+      stdout: `chapter.ts
+  5:12 warning[layout-frame]: out of the safe area: dot 1
+       fix: move it into the safe area
+  5:12 warning[layout-frame]: out of the safe area: dot 2
+  5:12 warning[layout-frame]: out of the safe area: dot 3
+  5:12 warning[layout-frame]: out of the safe area: dot 4
+one: 0 errors, 4 warnings, 0 open moves, 0 notes
+${out}: 1 videos, 0 files, 41395 kB
 `,
       stderr: "",
     });

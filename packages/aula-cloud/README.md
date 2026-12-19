@@ -99,4 +99,6 @@ Every page has the same top bar: the name of the app, the breadcrumbs of the pag
 
 **Publish** works when a person approved the latest version on the draft page and its check passed. A new push has no approval, and the page shows that a newer version is not approved until a person approves it. Only people approve: the MCP tools write no verdict. If Publish cannot publish, the page shows why. The published link of a video does not change: after a publish it plays the new video.
 
+The menu of a project has **Archive**. It asks for the name of the project, then hides the project and closes it: its pages and video links give 404, and `remote`, push, publish and a new project of that name are refused. Its git repository and its sites stay, and the operator can restore it or delete it for good, as [OPERATING.md](OPERATING.md#archive-a-repository) says.
+
 A contributor to aula-cloud reads [AGENTS.md](AGENTS.md).
