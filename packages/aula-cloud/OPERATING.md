@@ -6,13 +6,13 @@ This file is for the agent that installs, configures, deploys, upgrades and runs
 
 An install is a small project in a git repository of the company. It has only the settings of the company. The Wrangler config (the Worker, its bindings, its Container, its Workflow) comes from the release of `@beff/aula-cloud`. `example/` of the package (`node_modules/@beff/aula-cloud/example/`) has each file, and [aula-cloud-consumer-example](https://github.com/lucasavila00/aula-cloud-consumer-example) is a copy of it.
 
-| File | Has |
-| --- | --- |
-| `package.json` | `@beff/aula-cloud` and `wrangler`, each at an exact version. |
-| `aula-cloud.jsonc` | The settings of the company. Refer to [The settings](#the-settings). |
-| `.github/workflows/deploy.yml` | `npm ci`, `npx aula-cloud wrangler`, then `npx wrangler deploy`, for each push to `main`. |
-| `.env.example` | The secret of the first deploy. |
-| `.gitignore` | Keeps `.env`, `.dev.vars`, `node_modules/` and `.wrangler/` out of git. npm does not ship this file: write it. |
+| File                           | Has                                                                                                            |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `package.json`                 | `@beff/aula-cloud` and `wrangler`, each at an exact version.                                                   |
+| `aula-cloud.jsonc`             | The settings of the company. Refer to [The settings](#the-settings).                                           |
+| `.github/workflows/deploy.yml` | `npm ci`, `npx aula-cloud wrangler`, then `npx wrangler deploy`, for each push to `main`.                      |
+| `.env.example`                 | The secret of the first deploy.                                                                                |
+| `.gitignore`                   | Keeps `.env`, `.dev.vars`, `node_modules/` and `.wrangler/` out of git. npm does not ship this file: write it. |
 
 Each deploy is two commands:
 
@@ -21,21 +21,21 @@ npx aula-cloud wrangler
 npx wrangler deploy
 ```
 
-| Command | Does |
-| --- | --- |
+| Command                   | Does                                                                                                                                                                                                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npx aula-cloud wrangler` | Reads `aula-cloud.jsonc`, adds its routes and vars to the Wrangler config of the release, and writes `.aula-cloud/wrangler.jsonc`. Git ignores that folder. It also writes `.wrangler/deploy/config.json`, which points Wrangler at the generated file. An error names the field of `aula-cloud.jsonc` and the fix. |
-| `npx wrangler deploy` | Deploys the generated config. `wrangler dev` and `wrangler secret put` read it too. |
+| `npx wrangler deploy`     | Deploys the generated config. `wrangler dev` and `wrangler secret put` read it too.                                                                                                                                                                                                                                 |
 
 Do not edit `.aula-cloud/wrangler.jsonc`: the next `npx aula-cloud wrangler` writes it again.
 
-| On Cloudflare | Who makes it |
-| --- | --- |
-| The Worker `aula-cloud`, its Durable Object, its Workflow and the image of its Container | `wrangler deploy`. |
-| The R2 bucket, the D1 database and the KV namespaces `OAUTH_KV` and `CACHE` | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: `OAUTH_KV` keeps the MCP clients, their grants and their tokens, and `CACHE` keeps a copy of the refs and the versions of each repository, which the Worker can make again from git. It makes the tables of D1 on first use (`builds`, `preferences` and `archived_repositories`). |
-| The two custom domains | `wrangler deploy`, from the hosts of `app` and `media`. |
-| The git repositories of the videos | The Worker, in Cloudflare Artifacts, the namespace `default`. |
-| The players and the hosted files of the language, in R2 | The Worker, from npm and from aula's host, the first time it needs them. |
-| The client of the app | You, or the admin of the issuer, at the OIDC issuer. |
+| On Cloudflare                                                                            | Who makes it                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Worker `aula-cloud`, its Durable Object, its Workflow and the image of its Container | `wrangler deploy`.                                                                                                                                                                                                                                                                                                                                                                                                           |
+| The R2 bucket, the D1 database and the KV namespaces `OAUTH_KV` and `CACHE`              | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: `OAUTH_KV` keeps the MCP clients, their grants and their tokens, and the single-use ids of media grants; `CACHE` keeps a copy of the refs and the versions of each repository, which the Worker can make again from git. It makes the tables of D1 on first use (`builds`, `preferences` and `archived_repositories`). |
+| The two custom domains                                                                   | `wrangler deploy`, from the hosts of `app` and `media`.                                                                                                                                                                                                                                                                                                                                                                      |
+| The git repositories of the videos                                                       | The Worker, in Cloudflare Artifacts, the namespace `default`.                                                                                                                                                                                                                                                                                                                                                                |
+| The players and the hosted files of the language, in R2                                  | The Worker, from npm and from aula's host, the first time it needs them.                                                                                                                                                                                                                                                                                                                                                     |
+| The client of the app                                                                    | You, or the admin of the issuer, at the OIDC issuer.                                                                                                                                                                                                                                                                                                                                                                         |
 
 The largest site that a build stores (500 MB) is a constant, not a setting.
 
@@ -43,16 +43,16 @@ The largest site that a build stores (500 MB) is a constant, not a setting.
 
 Do the steps in this order. Node 26 or later and Docker (for the image of the Container) are necessary.
 
-| Step | Do | Check |
-| --- | --- | --- |
-| 1 | Copy the files of `example/` into a new git repository, and write its `.gitignore`. Run `npm install --save-exact @beff/aula-cloud@latest` in it. | `package.json` has the latest version. |
-| 2 | Set the fields of `aula-cloud.jsonc`. Refer to [The settings](#the-settings). | `npx aula-cloud wrangler` writes `.aula-cloud/wrangler.jsonc`. |
-| 3 | Make the client of the app. Refer to [The OIDC issuer](#the-oidc-issuer). | Its access token has `app` or `clientId` in `aud`, or `clientId` in `client_id`. |
-| 4 | Copy `.env.example` to `.env`, and write the secret of the client for `OIDC_CLIENT_SECRET`. | Git does not show `.env`. |
-| 5 | `npx wrangler deploy --dry-run` | It lists the bindings, the five vars and no error. |
-| 6 | `npx wrangler deploy --secrets-file .env`, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment. Refer to [The Cloudflare account](#the-cloudflare-account). | [Check a deploy](#check-a-deploy). |
-| 7 | Push the repository to GitHub, and add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets. | The workflow `deploy` passes. |
-| 8 | Give the person the URL of the app, and the URL of the connector: `<APP_URL>/mcp`. Refer to [The MCP clients](#the-mcp-clients). | The person signs in. |
+| Step | Do                                                                                                                                                                                 | Check                                                                            |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1    | Copy the files of `example/` into a new git repository, and write its `.gitignore`. Run `npm install --save-exact @beff/aula-cloud@latest` in it.                                  | `package.json` has the latest version.                                           |
+| 2    | Set the fields of `aula-cloud.jsonc`. Refer to [The settings](#the-settings).                                                                                                      | `npx aula-cloud wrangler` writes `.aula-cloud/wrangler.jsonc`.                   |
+| 3    | Make the client of the app. Refer to [The OIDC issuer](#the-oidc-issuer).                                                                                                          | Its access token has `app` or `clientId` in `aud`, or `clientId` in `client_id`. |
+| 4    | Copy `.env.example` to `.env`, and write the secret of the client for `OIDC_CLIENT_SECRET`.                                                                                        | Git does not show `.env`.                                                        |
+| 5    | `npx wrangler deploy --dry-run`                                                                                                                                                    | It lists the bindings, the five vars and no error.                               |
+| 6    | `npx wrangler deploy --secrets-file .env`, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment. Refer to [The Cloudflare account](#the-cloudflare-account). | [Check a deploy](#check-a-deploy).                                               |
+| 7    | Push the repository to GitHub, and add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets.                                                                          | The workflow `deploy` passes.                                                    |
+| 8    | Give the person the URL of the app, and the URL of the connector: `<APP_URL>/mcp`. Refer to [The MCP clients](#the-mcp-clients).                                                   | The person signs in.                                                             |
 
 The Worker keeps its secrets. Each later deploy is `npx aula-cloud wrangler`, then `npx wrangler deploy`, with no `.env`.
 
@@ -60,15 +60,15 @@ The Worker keeps its secrets. Each later deploy is `npx aula-cloud wrangler`, th
 
 The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worker keeps. Each field is necessary, except `traces`. `npx aula-cloud wrangler` gives each field to the Worker as a var.
 
-| Field | Var | What | From |
-| --- | --- | --- | --- |
-| `app` | `APP_URL` | The URL of the app, for example `https://videos.acme.com`. The MCP server is at `<app>/mcp`. | Ask the person. |
-| `media` | `MEDIA_URL` | A second origin that serves the videos, for example `https://media.acme.com`. The code of a video runs there, so that it cannot act as the app. | Ask the person. |
-| `issuer` | `OIDC_ISSUER` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. | Ask the person. |
-| `clientId` | `OIDC_CLIENT_ID` | The client of the app at the issuer. | The example has `aula-cloud`. |
-| `language` | `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. | Ask the person. |
-| `traces` | | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`. | Leave it out. |
-| | `OIDC_CLIENT_SECRET` | A secret: the secret of the client `clientId`. | The issuer (step 4). |
+| Field      | Var                  | What                                                                                                                                                                                                            | From                          |
+| ---------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `app`      | `APP_URL`            | The URL of the app, for example `https://videos.acme.com`. The MCP server is at `<app>/mcp`.                                                                                                                    | Ask the person.               |
+| `media`    | `MEDIA_URL`          | A second origin that serves the videos in a frame of the app, for example `https://media.acme.com`. The code of a video runs there, so that it cannot act as the app. A person sees only the domain of the app. | Ask the person.               |
+| `issuer`   | `OIDC_ISSUER`        | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery.                                                                                | Ask the person.               |
+| `clientId` | `OIDC_CLIENT_ID`     | The client of the app at the issuer.                                                                                                                                                                            | The example has `aula-cloud`. |
+| `language` | `AULA_LANGUAGE`      | The language of the videos that the app builds: `en`, `pt-BR` or `es`.                                                                                                                                          | Ask the person.               |
+| `traces`   |                      | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`.                                                                                                                   | Leave it out.                 |
+|            | `OIDC_CLIENT_SECRET` | A secret: the secret of the client `clientId`.                                                                                                                                                                  | The issuer (step 4).          |
 
 - The hosts of `app` and `media` become the two custom domains of the Worker.
 - Do not guess a value that the person must give.
@@ -86,13 +86,13 @@ The app accepts a sign-in when the issuer signed the access token and its audien
 
 In the realm of `OIDC_ISSUER`, make one client, `OIDC_CLIENT_ID`:
 
-| Setting | Value |
-| --- | --- |
-| Client authentication | On. Its secret is `OIDC_CLIENT_SECRET`. |
-| Flow | The standard flow, with PKCE (`S256`). |
-| Redirect URI | `<APP_URL>/callback` |
-| Post logout redirect URI | `<APP_URL>/` |
-| Mapper | A mapper of the type _Audience_, with `APP_URL` as its _Included Custom Audience_, added to the access token. |
+| Setting                  | Value                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Client authentication    | On. Its secret is `OIDC_CLIENT_SECRET`.                                                                       |
+| Flow                     | The standard flow, with PKCE (`S256`).                                                                        |
+| Redirect URI             | `<APP_URL>/callback`                                                                                          |
+| Post logout redirect URI | `<APP_URL>/`                                                                                                  |
+| Mapper                   | A mapper of the type _Audience_, with `APP_URL` as its _Included Custom Audience_, added to the access token. |
 
 ### Cloudflare Access
 
@@ -115,14 +115,14 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 }
 ```
 
-| Setting | Value |
-| --- | --- |
-| `OIDC_ISSUER` | `https://<team>.cloudflareaccess.com/cdn-cgi/access/sso/oidc/<client_id>` |
-| `OIDC_CLIENT_ID` | `saas_app.client_id` of the answer. |
+| Setting              | Value                                                                        |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `OIDC_ISSUER`        | `https://<team>.cloudflareaccess.com/cdn-cgi/access/sso/oidc/<client_id>`    |
+| `OIDC_CLIENT_ID`     | `saas_app.client_id` of the answer.                                          |
 | `OIDC_CLIENT_SECRET` | `saas_app.client_secret` of the answer. Access shows it only in this answer. |
 
 - The refresh tokens must be on: the app keeps the refresh token of Access for each MCP client, and refreshes it at each refresh of the client (refer to [The MCP clients](#the-mcp-clients)).
-- The session of the web app lasts as long as its token: `access_token_lifetime`. A video link checks the session at the app and gives the media origin a signed grant for one site; the media origin keeps its own cookie for that site for one hour.
+- The session of the web app lasts as long as its token: `access_token_lifetime`. A video link is a page of the app: the app checks the session and gives the frame a signed grant for one site that works once. The media origin trades the grant for its own cookie for that site for one hour and drops the grant from the frame's URL.
 - Access has no `end_session_endpoint`. **Sign out** ends the session of the app and shows `/signed-out`. The session at Access stays.
 
 ## The web app
@@ -134,6 +134,8 @@ The history of a project is `main` in git ([ADR 31](../../docs/adr/31-cloud-git-
 Git only grows. No ref is deleted or moved back: a force push, a deletion and a push of other history to a taken draft name are refused. **Publish** and **Close** write an archive ref (`refs/archive/<draft>/published-<n>` or `closed-<unix seconds>`) and keep the draft's own ref. A new push to a published or closed draft opens it again.
 
 A draft name stays taken forever. Tell each person to name a draft with their name, what it changes and the date: `lucas-video-01-edit-1219`. Two people who pick the same name collide: the second push is refused, and that person pushes to a new name.
+
+A video link stays on the app: the address bar keeps `/r/<repository>/<video>/` or `/r/<repository>/@<commit>/<video>/`, the app's top bar shows above the video, and the media domain is only the frame. The trail goes back to the project, the version or draft, and the build with developer mode on. The top bar works for every video, including videos made with an older aula.
 
 ## Archive a repository
 
@@ -165,10 +167,10 @@ claude mcp add --transport http aula-cloud <APP_URL>/mcp
 
 In claude.ai, add a custom connector with the URL `<APP_URL>/mcp`, and nothing in **Advanced settings**.
 
-| Step | What happens |
-| --- | --- |
-| Sign-in | The app asks the person to allow the client, then sends the browser to the issuer. |
-| Tokens | The app gives the client an access token of 1 hour and a refresh token. The grant lasts 30 days from the sign-in. |
+| Step    | What happens                                                                                                                                                                                                                                                   |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in | The app asks the person to allow the client, then sends the browser to the issuer.                                                                                                                                                                             |
+| Tokens  | The app gives the client an access token of 1 hour and a refresh token. The grant lasts 30 days from the sign-in.                                                                                                                                              |
 | Refresh | The app first refreshes the token of the issuer. If the issuer refuses (the person is no longer in the policy, the session at the issuer was revoked, or its refresh token expired), the app refuses too and deletes the grant. The client must sign in again. |
 
 To cut a person off, remove them from the policy of the issuer, or revoke their session there. Their client can still call the app until its access token expires: one hour at most.
@@ -177,10 +179,10 @@ To cut a person off, remove them from the policy of the issuer, or revoke their 
 
 The API token is an account token with these permissions:
 
-| Scope | Permissions |
-| --- | --- |
-| The account | Workers Scripts Write, Workers Containers Write, D1 Write, Workers R2 Storage Write, Workers KV Storage Write, Artifacts Write, Account Settings Read |
-| The zone of the two hosts | Workers Routes Write, Zone Read |
+| Scope                     | Permissions                                                                                                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The account               | Workers Scripts Write, Workers Containers Write, D1 Write, Workers R2 Storage Write, Workers KV Storage Write, Artifacts Write, Account Settings Read |
+| The zone of the two hosts | Workers Routes Write, Zone Read                                                                                                                       |
 
 On the Free and Pro plans of Cloudflare, a Worker takes a request body of at most 100 MB. That limits a git push.
 
@@ -188,14 +190,14 @@ On the Free and Pro plans of Cloudflare, a Worker takes a request body of at mos
 
 An install has one language. The first time the Worker needs the player of an aula version, it gets the player from npm, stores it in R2 at `players/<version>/`, and copies each hosted file of `AULA_LANGUAGE` that it lists to `hosted/<sha256>/<name>`: aula-voice, the tagger, the Phonon voices and the music stems (about 170 MB for English). It checks the SHA-256 of each file, and skips a file that R2 has.
 
-| When | The Worker gets |
-| --- | --- |
-| A build, after `npm ci` (the step `player`) | The player of the aula version of the repository. |
-| A request of a hosted file that R2 does not have | The player of the aula version of the Worker. |
+| When                                             | The Worker gets                                   |
+| ------------------------------------------------ | ------------------------------------------------- |
+| A build, after `npm ci` (the step `player`)      | The player of the aula version of the repository. |
+| A request of a hosted file that R2 does not have | The player of the aula version of the Worker.     |
 
-| Reader of the hosted files | How |
-| --- | --- |
-| A build | From R2 only. Its Container cannot reach aula's host. |
+| Reader of the hosted files                                                         | How                                                                                |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| A build                                                                            | From R2 only. Its Container cannot reach aula's host.                              |
 | The CLI and the pages of a repository whose `aula.json` has `"cloud": "<APP_URL>"` | From the app, at `<APP_URL>/<sha256>/<name>`. Each person can read them: no token. |
 
 - A repository of another language fails each build.
@@ -222,13 +224,13 @@ OIDC_ISSUER=http://127.0.0.1:8080/realms/aula
 OIDC_CLIENT_SECRET=<the secret of the client>
 ```
 
-| `wrangler dev` uses | Value |
-| --- | --- |
-| The app | `http://localhost:8787` |
-| The media origin | `http://127.0.0.1:8787` (the same port, another host name) |
-| The issuer | `http://127.0.0.1:8080/realms/aula`, with the client `aula-cloud` and the secret of the tests. You must run it. |
-| Docker | For the builds. |
-| Git 2.32 or later | For the git repositories. |
+| `wrangler dev` uses | Value                                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| The app             | `http://localhost:8787`                                                                                         |
+| The media origin    | `http://127.0.0.1:8787` (the same port, another host name)                                                      |
+| The issuer          | `http://127.0.0.1:8080/realms/aula`, with the client `aula-cloud` and the secret of the tests. You must run it. |
+| Docker              | For the builds.                                                                                                 |
+| Git 2.32 or later   | For the git repositories.                                                                                       |
 
 ## Check a deploy
 
@@ -249,20 +251,20 @@ curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<sha256>/<name>
 # 200, for a hosted file of AULA_LANGUAGE that aula-player.json of the version of the package lists
 ```
 
-| Result | Cause |
-| --- | --- |
-| No answer at `APP_URL` | The zone of the host of `app` is not in the account. |
-| `<NAME> is not set: set <field> in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy` | Set the field, and deploy. |
-| `OIDC_CLIENT_SECRET is not set: run npx wrangler secret put OIDC_CLIENT_SECRET` | Run the command. |
-| `APP_URL and MEDIA_URL must be two origins` | The two settings have the same origin. Change one and deploy. |
-| `the issuer <url> gave <status> for its OIDC discovery` | `OIDC_ISSUER` is wrong, or the Worker cannot reach the issuer. |
-| `the token of <issuer> is not for <APP_URL>: give the client <OIDC_CLIENT_ID> this audience` | The access token of the issuer has the wrong `aud` and `client_id`: the client has no audience mapper. |
-| `the issuer gave no token for the code (<status>)` | `OIDC_CLIENT_SECRET` is wrong, or the issuer does not have the redirect URI `<APP_URL>/callback`. |
-| `<issuer> gave no refresh token: turn on the refresh tokens of the client <OIDC_CLIENT_ID>` | An MCP client signed in, and the client of the app has no refresh tokens. |
-| `the sign-in at <issuer> failed: …`, or an error page of the issuer, in the browser | The issuer refused the sign-in. Compare the client of the app with [The OIDC issuer](#the-oidc-issuer). |
-| A client must sign in again before 30 days | The issuer refused a refresh: the person left the policy, or the session or the refresh token at the issuer ended. |
-| **Sign out** stops at a page of the issuer | The client of the web app has no post logout redirect URI `<APP_URL>/`. |
-| A link does not play | The zone of the host of `media` is not in the account. |
+| Result                                                                                                         | Cause                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| No answer at `APP_URL`                                                                                         | The zone of the host of `app` is not in the account.                                                               |
+| `<NAME> is not set: set <field> in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy` | Set the field, and deploy.                                                                                         |
+| `OIDC_CLIENT_SECRET is not set: run npx wrangler secret put OIDC_CLIENT_SECRET`                                | Run the command.                                                                                                   |
+| `APP_URL and MEDIA_URL must be two origins`                                                                    | The two settings have the same origin. Change one and deploy.                                                      |
+| `the issuer <url> gave <status> for its OIDC discovery`                                                        | `OIDC_ISSUER` is wrong, or the Worker cannot reach the issuer.                                                     |
+| `the token of <issuer> is not for <APP_URL>: give the client <OIDC_CLIENT_ID> this audience`                   | The access token of the issuer has the wrong `aud` and `client_id`: the client has no audience mapper.             |
+| `the issuer gave no token for the code (<status>)`                                                             | `OIDC_CLIENT_SECRET` is wrong, or the issuer does not have the redirect URI `<APP_URL>/callback`.                  |
+| `<issuer> gave no refresh token: turn on the refresh tokens of the client <OIDC_CLIENT_ID>`                    | An MCP client signed in, and the client of the app has no refresh tokens.                                          |
+| `the sign-in at <issuer> failed: …`, or an error page of the issuer, in the browser                            | The issuer refused the sign-in. Compare the client of the app with [The OIDC issuer](#the-oidc-issuer).            |
+| A client must sign in again before 30 days                                                                     | The issuer refused a refresh: the person left the policy, or the session or the refresh token at the issuer ended. |
+| **Sign out** stops at a page of the issuer                                                                     | The client of the web app has no post logout redirect URI `<APP_URL>/`.                                            |
+| A link does not play                                                                                           | The zone of the host of `media` is not in the account.                                                             |
 
 The last check is a real video: ask the person to add the connector in Claude and to make one video.
 
@@ -293,11 +295,11 @@ A trace gives the time of each binding call and subrequest of one request: D1, R
 
 ## Read the logs
 
-| You want | Read |
-| --- | --- |
-| The errors of one build | The page of the branch in the web app, or the history of the branch, which shows the state of each commit's build. The branch page shows the end of the output of the command that failed. |
-| The logs of the Worker | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment. |
-| The logs of `wrangler dev` | Its output. |
+| You want                   | Read                                                                                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The errors of one build    | The page of the branch in the web app, or the history of the branch, which shows the state of each commit's build. The branch page shows the end of the output of the command that failed. |
+| The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                       |
+| The logs of `wrangler dev` | Its output.                                                                                                                                                                                |
 
 For each pushed commit, the app runs a build in a new Container: `npm ci`, `player`, `aula check`, `aula site`. The Worker logs the time of each step:
 
@@ -314,33 +316,33 @@ aula-cloud build finance@1a2b3c4: store 0.8 s
 
 The build of a publish that merges has `with main` after the commit, and a step `merge`.
 
-| A build fails with | Cause | Fix |
-| --- | --- | --- |
-| `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc), and R2 has only their hosted files` | A repository of another language. | None in the install: an install has one language. |
-| `the repository needs hosted files that this app does not have: …` | R2 does not have a hosted file that the build asked for. | Check that npm has the aula version of the repository, then run the build again. |
-| `player failed: no player for aula <version>` | npm has no player for the aula version of the repository. | Use an aula version that has a release on npm. |
-| `npm ci failed`, `aula check failed` or `aula site failed` | The repository. | None in the install: the agent that makes the video fixes it. |
+| A build fails with                                                                                                                                          | Cause                                                     | Fix                                                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc), and R2 has only their hosted files` | A repository of another language.                         | None in the install: an install has one language.                                |
+| `the repository needs hosted files that this app does not have: …`                                                                                          | R2 does not have a hosted file that the build asked for.  | Check that npm has the aula version of the repository, then run the build again. |
+| `player failed: no player for aula <version>`                                                                                                               | npm has no player for the aula version of the repository. | Use an aula version that has a release on npm.                                   |
+| `npm ci failed`, `aula check failed` or `aula site failed`                                                                                                  | The repository.                                           | None in the install: the agent that makes the video fixes it.                    |
 
 A build has 30 minutes, and the app does not start it again. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files in R2.
 
 ## What R2 holds
 
-| Key | Is | If you delete it |
-| --- | --- | --- |
-| `sites/<id>.tar`, `sites/<id>.json` | The files of one build's site as one tar, and the index of its files (their offsets, sizes and content types, the aula version and the open path). | Each link of that site stops, a published link too. |
-| `builds/<repository>/<commit>.json` | The result of the build of a commit. | The commit shows as building, gets no new build, and cannot be published. |
-| `running/<repository>/<commit>.json` | The step of a build that runs. The build deletes it when it ends. | `list` shows only `building` for that commit. |
-| `hosted/<sha256>/<name>` | The hosted files of the language. | Each build fails, and the repositories with `cloud` cannot download them. Delete the install and deploy it again. |
-| `players/<version>/…` | The files of the player of an aula version. | Each video of that version stops, until the next build fetches the player from npm again. |
+| Key                                  | Is                                                                                                                                                 | If you delete it                                                                                                  |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `sites/<id>.tar`, `sites/<id>.json`  | The files of one build's site as one tar, and the index of its files (their offsets, sizes and content types, the aula version and the open path). | Each link of that site stops, a published link too.                                                               |
+| `builds/<repository>/<commit>.json`  | The result of the build of a commit.                                                                                                               | The commit shows as building, gets no new build, and cannot be published.                                         |
+| `running/<repository>/<commit>.json` | The step of a build that runs. The build deletes it when it ends.                                                                                  | `list` shows only `building` for that commit.                                                                     |
+| `hosted/<sha256>/<name>`             | The hosted files of the language.                                                                                                                  | Each build fails, and the repositories with `cloud` cannot download them. Delete the install and deploy it again. |
+| `players/<version>/…`                | The files of the player of an aula version.                                                                                                        | Each video of that version stops, until the next build fetches the player from npm again.                         |
 
 ## Never do this
 
-| Never | Why |
-| --- | --- |
-| Commit `.env` or `.dev.vars`, or remove them from `.gitignore` | They have `OIDC_CLIENT_SECRET`. |
-| Write a value of a secret in the chat, in a log, in an issue, in a pull request or in `aula-cloud.jsonc` | Give the name of the setting, not its value. |
-| Edit `.aula-cloud/wrangler.jsonc`, or add a `wrangler.jsonc` to the install | The Worker needs the bindings and classes of its release. `npx aula-cloud wrangler` writes the config again. |
+| Never                                                                                                                                            | Why                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Commit `.env` or `.dev.vars`, or remove them from `.gitignore`                                                                                   | They have `OIDC_CLIENT_SECRET`.                                                                                                              |
+| Write a value of a secret in the chat, in a log, in an issue, in a pull request or in `aula-cloud.jsonc`                                         | Give the name of the setting, not its value.                                                                                                 |
+| Edit `.aula-cloud/wrangler.jsonc`, or add a `wrangler.jsonc` to the install                                                                      | The Worker needs the bindings and classes of its release. `npx aula-cloud wrangler` writes the config again.                                 |
 | Delete or change an object of R2, a row of D1 or a repository of Artifacts by hand, except as [Archive a repository](#archive-a-repository) says | Links stop and builds fail, and the history of git is no longer the record. A person archives a repository or closes a draft in the web app. |
-| Delete the R2 bucket or the D1 database | They have the videos of the company. |
-| Change the Worker in the Cloudflare dashboard | The next deploy undoes it. |
-| Change `app`, `media` or `language` of a live install without the person | Each link that people have starts with `app`, the tokens name it, and the repositories of the old language stop to build. |
+| Delete the R2 bucket or the D1 database                                                                                                          | They have the videos of the company.                                                                                                         |
+| Change the Worker in the Cloudflare dashboard                                                                                                    | The next deploy undoes it.                                                                                                                   |
+| Change `app`, `media` or `language` of a live install without the person                                                                         | Each link that people have starts with `app`, the tokens name it, and the repositories of the old language stop to build.                    |

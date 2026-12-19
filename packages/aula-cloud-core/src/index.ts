@@ -71,6 +71,7 @@ export type {
   Video,
   VideoChange,
   VideoLink,
+  VideoProps,
   VideosProps,
   VersionProps,
   VersionRow,

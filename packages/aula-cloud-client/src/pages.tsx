@@ -54,7 +54,8 @@ import {
   type RepositoryBuildsProps,
   type RepositoryProps,
   type VersionProps,
-  type Video,
+  type Video as VideoData,
+  type VideoProps,
   type VideosProps,
 } from "aula-cloud-core";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -225,17 +226,16 @@ function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?:
   );
 }
 
-/** A video in the player of its aula version, at its link. */
-function Player({ title, link }: { title: string; link: string }) {
+/** A video in the player of its aula version, in a frame of the media origin. */
+function VideoFrame({ title, src, full }: { title: string; src: string; full?: boolean | null | undefined }) {
   return (
     <iframe
       title={title}
-      src={link}
-      // The link redirects to the media origin: `*`, as the default allowlist is the origin of
-      // the link.
+      src={src}
+      // The frame is on the media origin: `*`, as the default allowlist is the origin of the link.
       allow="cross-origin-isolated *; autoplay *; fullscreen *"
-      className="w-full rounded-lg border border-kumo-hairline"
-      style={{ height: 480 }}
+      className={full ? "block h-full w-full border-0" : "w-full rounded-lg border border-kumo-hairline"}
+      {...(full ? {} : { style: { height: 480 } })}
     />
   );
 }
@@ -287,7 +287,7 @@ function RepositoryMenu({ repository }: { repository: string }) {
 
 /** The card of a video: its picture (a placeholder with its title) and its title, and on the
  * page of a repository its description and its chapter count. A click opens its published link. */
-function VideoCard({ video, large }: { video: Video; large: boolean }) {
+function VideoCard({ video, large }: { video: VideoData; large: boolean }) {
   return (
     <LayerCard render={<li />} className={`min-w-0 rounded-lg bg-app-elevated ring-0 ${CARD_SHADOW}`}>
       {/* A plain link: the published link is outside the app's pages. */}
@@ -669,14 +669,14 @@ export function Branch({
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1">
               <Text variant="secondary">This draft</Text>
-              <Player title={`${video.video} on ${branch}`} link={video.link} />
+              <VideoFrame title={`${video.video} on ${branch}`} src={video.frame} />
             </div>
             <div className="flex flex-col gap-1">
               <Text variant="secondary">Published</Text>
-              {video.main == null ? (
+              {video.mainFrame == null ? (
                 <Empty title="Not published" description="Publish adds this video to main." />
               ) : (
-                <Player title={`${video.video} on main`} link={video.main} />
+                <VideoFrame title={`${video.video} on main`} src={video.mainFrame} />
               )}
             </div>
           </div>
@@ -1073,6 +1073,19 @@ export function Build({ bar, current, build }: BuildProps) {
   );
 }
 
+/** The page of a video link: the app's top bar, then the video in a frame of the media origin.
+ * The address bar keeps the app's URL. */
+export function Video({ bar, current, title, frame }: VideoProps) {
+  return (
+    <div className={`flex h-dvh flex-col ${PAGE}`}>
+      <TopBar data={bar} current={current} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
+      <main className="min-h-0 flex-1">
+        <VideoFrame title={title} src={frame} full />
+      </main>
+    </div>
+  );
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** A date of a version (ISO 8601, UTC) as `19 Dec 2026`. */
@@ -1255,4 +1268,5 @@ export const pages: { readonly [Name in keyof Pages]: (props: Pages[Name]) => Re
   Build,
   History,
   Version,
+  Video,
 };

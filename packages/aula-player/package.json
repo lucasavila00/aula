@@ -54,7 +54,6 @@
     "aula-music": "workspace:*",
     "aula-project": "workspace:*",
     "aula-site": "workspace:*",
-    "aula-ui": "workspace:*",
     "aula-video": "workspace:*",
     "aula-voice": "workspace:*",
     "esbuild-wasm": "^0.28.2"

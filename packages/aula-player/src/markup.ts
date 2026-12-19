@@ -43,7 +43,6 @@ const ARROW_TEXT = "font-[sans-serif] text-[7px] font-semibold";
 export function markup(strings: UiStrings): string {
   const controls = strings.controls;
   return `
-    <div class="top-bar-mount"></div>
     <main data-build="idle" data-playback="idle" class="group/main relative flex min-h-dvh flex-col [--aula-ratio:16/9] [--aula-column:min(100%_-_48px,(100dvh_-_var(--aula-space-4))*var(--aula-ratio))] medium:pt-aula-4 wide:grid wide:min-h-dvh wide:grid-cols-[minmax(0,1fr)_360px] wide:pt-0 wide:[--aula-column:min(100%_-_24px,100dvh*var(--aula-ratio))] short:block short:pt-0 print:[&:not([data-view=video])]:block">
       <div class="player group/player relative z-5 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-lg bg-stage text-fg max-medium:rounded-none max-medium:portrait:sticky max-medium:portrait:top-0 medium:mx-auto medium:w-(--aula-column) wide:col-start-1 wide:row-start-1 wide:self-center short:m-0 short:h-dvh short:w-screen short:rounded-none [&:fullscreen]:m-0 [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:rounded-none [&:fullscreen[data-controls=hidden]]:cursor-none" data-controls="shown" data-input="mouse">
         <div class="recommend col-start-1 row-start-1 flex flex-wrap items-center gap-aula-2 bg-bar px-aula-3 py-aula-2 text-[0.9rem]" role="status" hidden>

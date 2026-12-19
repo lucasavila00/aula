@@ -91,7 +91,7 @@ The web app shows each project's videos and drafts. Git words stay in the MCP to
 | The history of a draft | Each change, newest first: its message, author and time. A row opens the page of that change. |
 | A change | Its message and the links of its videos when the build passed. With Developer mode on, the page also shows the code diff against its parent. |
 
-Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video page has the same top bar: the player downloads its description from the media origin, and the breadcrumbs go back to the project and the draft.
+Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video link is a page of the app with the same top bar, and the video in a frame of the media origin. The address bar keeps the link of the app, and the breadcrumbs go back to the project, the version or draft, and the build with developer mode on.
 
 **Developer mode** is off by default. With it off, a person sees the projects, the videos and the drafts. The **Code** tab, the **Builds** tab, the build state of a draft and the code diffs stay hidden. With it on, those parts show. The setting belongs to the person and stays on each device and after a sign-out. Developer mode hides the code; it does not protect it: a person who opens the URL of the Code tab directly still sees it (ADR 25).
 

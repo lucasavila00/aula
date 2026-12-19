@@ -76,11 +76,13 @@ export async function playerPage(
   return getEngine(bag).site.playerPage(manifest, template, options);
 }
 
-/** Waits until the build of the page (or of the player in a frame) is done, and plays. */
+/** Waits until the build of the page (or of the player in a frame) is done, and plays. A page of
+ * the app shows the player in an iframe: `plays` goes into it. */
 export async function plays(page: Page | FrameLocator): Promise<void> {
-  const main = page.locator("main");
+  const frame = "goto" in page ? page.frameLocator("iframe") : page;
+  const main = frame.locator("main");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-  await page.locator("main .play").click();
+  await frame.locator("main .play").click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
+  await expect(frame.getByRole("alert")).toBeHidden();
 }
