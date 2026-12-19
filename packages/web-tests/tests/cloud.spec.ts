@@ -325,12 +325,34 @@ function weightsOfFixtures(): { url: string; sha256: string; name: string } {
 /** The keys (`<sha256>/<name>`) of the hosted files of the site of the fixtures: the test
  * repositories name the same files (two of its videos, with `phonon/maeve`). */
 function hostedOfFixtures(): string[] {
-  const name = readdirSync(FIXTURES_SITE).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
-  if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
-  const list: unknown = JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8"));
+  const list = fixtureSiteList();
   const paths: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "paths");
   const hosted: unknown = Reflect.get(Object(paths), "hosted");
   return (Array.isArray(hosted) ? hosted : []).map((file: unknown) => String(Reflect.get(Object(file), "path")));
+}
+
+/** The site list of the fixtures site. */
+function fixtureSiteList(): unknown {
+  const name = readdirSync(FIXTURES_SITE).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
+  if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
+  return JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8"));
+}
+
+/** The path of each hosted file of the voice `id` on aula's host, as the fake host receives it. */
+function hostedPathsOfVoice(id: string): string[] {
+  const list = fixtureSiteList();
+  const catalog: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "catalog");
+  const voices: unknown = Reflect.get(Object(catalog), "voices");
+  const voice = (Array.isArray(voices) ? voices : []).find((one: unknown) => Reflect.get(Object(one), "id") === id);
+  const files: unknown = Reflect.get(Object(voice), "files");
+  return (Array.isArray(files) ? files : []).flatMap((file: unknown) => {
+    const host: unknown = Reflect.get(Object(file), "host");
+    const sha256: unknown = Reflect.get(Object(file), "sha256");
+    const name: unknown = Reflect.get(Object(file), "name");
+    return typeof host === "string" && typeof sha256 === "string" && typeof name === "string"
+      ? [`${new URL(host).pathname}${sha256}/${name}`]
+      : [];
+  });
 }
 
 /** The player id of the card URL of `watch`'s player (`/public/player/<id>/lite.html`). */
@@ -952,6 +974,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
     // The fake host gives other bytes for the files of this voice: the build fails, and R2 keeps
     // none of them.
+    for (const path of hostedPathsOfVoice("phonon/zoey")) cloud.host.corrupt.add(path);
     await branch("zoey", base, () => edit("aula.json", '"phonon/maeve"', '"phonon/zoey"'));
     // The dev AI fails a text with the word xyzzy: the build fails at the step narration.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));

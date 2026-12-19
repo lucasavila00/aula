@@ -347,7 +347,8 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/player-files.ts#storePlayer",
           "packages/aula-cloud-worker/src/hosted.ts#putChecked",
           "packages/aula-cloud-worker/src/build.ts#repositoryLanguage",
-          "packages/aula-cloud-worker/src/build.ts#hostedUrls",
+          "packages/aula-cloud-worker/src/build.ts#repositoryBundledVoices",
+          "packages/aula-cloud-worker/src/build.ts#siteHostedUrls",
           // A failed call of Cloudflare AI is the error of the step narration of the build.
           "packages/aula-cloud-worker/src/narration.ts#speak",
           // A body of POST /api/preferences that is not JSON is a 400, not a crash of the Worker.
@@ -595,7 +596,6 @@ export default defineConfig({
         "packages/aula-cli/test/fixtures/pool-tasks/*.ts",
         "packages/aula-cli/test/export.test.ts",
         "packages/aula-cli/test/fixtures/large-morph/preview.ts",
-        "packages/aula-cli/test/reproducibility.test.ts",
         "packages/aula-cli/test/check-pool.test.ts",
         "packages/aula-cli/test/web/web.test.ts",
         "packages/tts-tests/test/release.test.ts",
