@@ -10,9 +10,7 @@ import { fileURLToPath } from "node:url";
 
 import { AULA_VOICE_RELEASE } from "aula-voice";
 import { BROWSER_TARGETS, BROWSERS } from "aula-project";
-import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
-import reactCompiler from "babel-plugin-react-compiler";
 import compat from "core-js-compat";
 import type { Plugin, UserConfig } from "vite";
 
@@ -20,6 +18,7 @@ import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./early.ts";
 import { byLanguage, SPLASH_STYLE, splashMarkup, splashScript } from "./src/splash/markup.ts";
 import { faviconHref, getEngine, PAGE_STYLE } from "aula-engine";
+import { reactCompiler } from "aula-engine/web";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { PAGE_DATA_ID } from "aula-site";
@@ -287,7 +286,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       AULA_ISOLATION_HEADERS: JSON.stringify(isolationHeaders),
     },
     plugins: [
-      babel({ include: /(?:\/src\/pages\/|\/aula-ui\/src\/)[^?]*\.tsx?$/, plugins: [reactCompiler] }),
+      reactCompiler(/(?:\/src\/pages\/|\/aula-ui\/src\/)[^?]*\.tsx?$/),
       tailwindcss(),
       splash(),
       polyfills(),

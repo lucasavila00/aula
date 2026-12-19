@@ -5,13 +5,11 @@ import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, truncate,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
-import { setTimeout as sleep } from "node:timers/promises";
 
 import { expect } from "@playwright/test";
 
 import {
   APP,
-  aulaCloudDev,
   install,
   fixtureSite,
   ISSUER,
@@ -23,24 +21,28 @@ import {
   ROOT,
   run,
   SECRET,
-  setEnv,
+  setDevVar,
+  signIn,
   tar,
   test,
-  token,
+  appToken,
   upload,
   uploadUrl,
   wrangler,
+  wranglerDev,
 } from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
 
-// aula-cloud end to end, as a company runs it (../cloud-setup.ts): `aula-cloud init --language en`
-// from the packed @beff/aula-cloud, its .env, the hosted files of English put into the local R2
-// from the site of the fixtures (so the copy step of `aula-cloud dev` downloads nothing), the
-// packed player served by a local fake npm registry, and `aula-cloud dev` (Wrangler, on this
-// machine, with its Containers in Docker). The Worker starts with no player in R2: the first
+// aula-cloud end to end, as a company runs it (../cloud-setup.ts): a copy of example/ of
+// @beff/aula-cloud with the packed package, the hosted files of English put into the local R2
+// from the site of the fixtures (so the first player downloads none of them), the packed player
+// served by a local fake npm registry, and `wrangler dev` with the local URLs (on this machine,
+// with its Containers in Docker). The Worker starts with no player in R2: the first
 // upload gets the player of this checkout from the fake registry and stores it in R2, and the
-// site plays from R2. The tokens come from a real Keycloak (Docker, the realms of ../keycloak/).
+// site plays from R2. The app is the OAuth server of the MCP clients, and a real Keycloak (Docker,
+// the realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
+// its token and calls again, and a refresh fails once the session at Keycloak ended.
 // Through the MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with
 // one video each), checks each refusal, and Playwright plays a link. With no route to
 // aula.lucasavila.com, the CLI of this checkout checks a repository whose aula.json has the app as
@@ -118,8 +120,8 @@ const FINANCE = [
 /** The entry of the repository "onboarding": one video, two-columns-short with another title. */
 const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
 
-/** The packed aula and CLI of this checkout (no version of them is on npm), put into the R2 of
- * `aula-cloud dev` of `app` as hosted files: the Worker serves them to the Container at `origin`,
+/** The packed aula and CLI of this checkout (no version of them is on npm), put into the local R2 of
+ * the install `app` as hosted files: the Worker serves them to the Container at `origin`,
  * as it serves npm's registry. Gives the path and the URL of each. */
 async function hostPacked(app: string, origin: string, packed: { aula: string; cli: string }) {
   const hosted: Record<string, { path: string; url: string }> = {};
@@ -360,7 +362,8 @@ function gitShellOk(cwd: string, script: string): string {
 /** A string for the shell, in single quotes. */
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
-test("aula-cloud: an upload gives a link that plays, and git keeps a repository, with Keycloak's tokens", async ({
+test("aula-cloud: an upload gives a link that plays, and git keeps a repository, with the tokens of the app", async ({
+  browser,
   page,
   cloud,
 }) => {
@@ -370,13 +373,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
   // repositories in git, the player and aula-cloud for the app.
   const { packed } = cloud;
-  run("tar", ["-xzf", packed.cloud], temp.path);
   const app = join(temp.path, "videos-app");
-  run("node", ["package/dist/cli.js", "init", app, "--language", "en"], temp.path);
+  await install(app, packed.cloud);
   const { version, manifest } = await playerVersion();
-  await install(app, packed.cloud, { [version]: packed.player });
-  await setEnv(app, "UPLOAD_SECRET", SECRET);
-  await setEnv(app, "VISIBILITY", "public");
   const hostedFiles = await putHosted(app, manifest);
   const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
   const hostedSha256 = String(Reflect.get(Object(hostedFiles[0]), "sha256"));
@@ -404,23 +403,25 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(r2Has(app, `players/${version}/aula-player.json`)).toBe(false);
     expect(cloud.registry.requests).toEqual([]);
   });
-  let dev = await aulaCloudDev(app, "aula-cloud-dev.log", { PLAYER_REGISTRY: cloud.registry.url });
+  let dev = await wranglerDev(app, "wrangler-dev.log", cloud.registry.url);
   await using stopped = {
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
     },
   };
 
-  await test.step("the discovery names Keycloak", async () => {
-    for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
-      const answer = await fetch(`${APP}${path}`);
-      expect(answer.status).toBe(200);
-      expect(await answer.json()).toMatchObject({
-        resource: APP,
-        authorization_servers: [ISSUER],
-        scopes_supported: ["openid"],
-      });
-    }
+  await test.step("the discovery names the app as the authorization server of /mcp", async () => {
+    const resource = await fetch(`${APP}/.well-known/oauth-protected-resource/mcp`);
+    expect(resource.status).toBe(200);
+    expect(await resource.json()).toMatchObject({ resource: `${APP}/mcp`, authorization_servers: [APP] });
+    const server = await fetch(`${APP}/.well-known/oauth-authorization-server`);
+    expect(server.status).toBe(200);
+    expect(await server.json()).toMatchObject({
+      issuer: APP,
+      authorization_endpoint: `${APP}/authorize`,
+      token_endpoint: `${APP}/token`,
+      registration_endpoint: `${APP}/register`,
+    });
   });
 
   await test.step("/signed-out answers with no session, and does not send the browser to the issuer", async () => {
@@ -444,30 +445,52 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   await test.step("the MCP server refuses a call with no token or a wrong token", async () => {
-    const expiring = await token("aula", "claude-short");
-    const wrong = {
-      none: null,
-      "not a token": "abc",
-      "wrong audience": await token("aula", "other-app"),
-      "wrong issuer": await token("elsewhere", "claude"),
-    };
-    for (const [what, bearer] of Object.entries(wrong)) {
+    for (const [what, bearer] of Object.entries({ none: null, "not a token": "abc" })) {
       const answer = await mcp(bearer, "tools/call", { name: "upload", arguments: {} });
       expect(answer.status, what).toBe(401);
       expect(answer.headers.get("www-authenticate"), what).toContain(
-        `resource_metadata="${APP}/.well-known/oauth-protected-resource"`,
+        `resource_metadata="${APP}/.well-known/oauth-protected-resource/mcp"`,
       );
     }
-    // The token of claude-short lasts 1 s.
-    await sleep(2500);
-    expect((await mcp(expiring, "tools/call", { name: "upload", arguments: {} })).status).toBe(401);
   });
 
-  const bearer = await token("aula", "claude");
+  // An MCP client of its own browser context: the web app signs in later in `page`.
+  const clientBrowser = await browser.newContext();
+  await using closeClientBrowser = { [Symbol.asyncDispose]: () => clientBrowser.close() };
+  let bearer = "";
 
-  await test.step("the MCP server takes a token whose audience is the client of the web app", async () => {
-    // An issuer with no custom audience gives its client ID.
-    expect((await tool(await token("aula", "web-audience"), "list", {})).refused).toBe(false);
+  await test.step("an MCP client registers, signs in, calls a tool, refreshes its token and calls a tool again", async () => {
+    const signed = await signIn(clientBrowser);
+    expect(signed.expiresIn).toBe(3600);
+    expect((await tool(signed.access, "list", {})).refused).toBe(false);
+    const refreshed = await appToken({
+      grant_type: "refresh_token",
+      refresh_token: signed.refresh,
+      client_id: signed.client,
+    });
+    expect(refreshed.status).toBe(200);
+    if (refreshed.tokens == null) throw new Error("the refresh gave no tokens");
+    expect(refreshed.tokens.access).not.toBe(signed.access);
+    expect((await tool(refreshed.tokens.access, "list", {})).refused).toBe(false);
+    bearer = refreshed.tokens.access;
+  });
+
+  await test.step("a refresh fails once the session at Keycloak ended, and the client must sign in again", async () => {
+    // A second client, in its own context: the sign-out at Keycloak ends only its session.
+    const other = await browser.newContext();
+    await using closeOther = { [Symbol.asyncDispose]: () => other.close() };
+    const signed = await signIn(other);
+    const keycloak = await other.newPage();
+    await keycloak.goto(`${ISSUER}/protocol/openid-connect/logout`);
+    await keycloak.locator("#kc-logout").click();
+    await keycloak.waitForURL((url) => !url.pathname.endsWith("/logout"));
+    const grant = { grant_type: "refresh_token", refresh_token: signed.refresh, client_id: signed.client };
+    const refused = await appToken(grant);
+    expect(refused.status).toBe(400);
+    expect(refused.error).toBe("invalid_grant");
+    // The refusal deleted the grant: its tokens are gone too.
+    expect((await appToken(grant)).error).toBe("invalid_grant");
+    expect((await mcp(signed.access, "tools/call", { name: "list", arguments: {} })).status).toBe(401);
   });
 
   await test.step("the MCP server says how to use the app: its instructions and the tool descriptions", async () => {
@@ -784,7 +807,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula site \d+ s · store \d+ s \(total \d+ s\)$/;
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · player \d+ s · aula check \d+ s · aula site \d+ s · store \d+ s \(total \d+ s\)$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns", "alice/short"]) {
       const [line, steps] = (await listed("finance", name)).split("\n");
       expect(line).toBe(
@@ -802,7 +825,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(broken).not.toContain(APP);
     expect((await fetch(preview("broken", "two-columns"), { redirect: "manual" })).status).toBe(404);
     expect(await listed("finance", "portuguese")).toContain(
-      "the repository is in pt-BR: this app builds repositories in en (AULA_LANGUAGE=en of .env), and R2 has only their hosted files",
+      "the repository is in pt-BR: this app builds repositories in en (AULA_LANGUAGE=en of wrangler.jsonc), and R2 has only their hosted files",
     );
   });
 
@@ -1097,6 +1120,30 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     // The reads of the git views need the writer's session: no session on a public install is a
     // reader, which gets 404.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(404);
+  });
+
+  await test.step("a new person sees no Code tab or code diff until they turn on developer mode", async () => {
+    const tabs = page.getByRole("navigation", { name: "Repository tabs" });
+    await expect(tabs.getByRole("link", { name: "Code", exact: true })).toHaveCount(0);
+    await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
+    await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
+
+    // The profile menu shows who is signed in, with developer mode off.
+    await page.getByRole("button", { name: "alice@example.com" }).click();
+    const menu = page.getByRole("menu", { name: "Profile" });
+    await expect(menu).toContainText("alice@example.com");
+    const developer = menu.getByRole("switch", { name: "Developer mode" });
+    await expect(developer).toHaveAttribute("aria-checked", "false");
+
+    // Turning it on saves the preference and loads the page again: the code diff is there.
+    const reloaded = page.waitForEvent("load");
+    await developer.click();
+    await reloaded;
+    await expect(page.getByRole("region", { name: "Code diff" })).toBeVisible();
+
+    // The repository page now has the Code tab too.
+    await page.goto(`${APP}/repositories/finance`);
+    await expect(tabs.getByRole("link", { name: "Code", exact: true })).toBeVisible();
   });
 
   await test.step("builds and deployments list the builds and publishes, and link to each other and to the repository", async () => {
@@ -1429,20 +1476,21 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   await test.step("Sign out ends the session at Keycloak too", async () => {
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("button", { name: "alice@example.com" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
     // Keycloak asks to confirm a sign-out that has no ID token, then comes back to the app, which
     // has no session: it shows the published videos as a reader.
     await page.locator("#kc-logout").click();
     await page.waitForURL(`${APP}/`);
     await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "Sign out" })).toHaveCount(0);
     await expect(page.getByText("alice@example.com")).toHaveCount(0);
   });
 
   await test.step("a private install sends every link to sign-in, and the media origin refuses a direct request", async () => {
     await dev[Symbol.asyncDispose]();
-    await setEnv(app, "VISIBILITY", "private");
-    dev = await aulaCloudDev(app, "aula-cloud-dev-private.log", { PLAYER_REGISTRY: cloud.registry.url });
+    await setDevVar(app, "VISIBILITY", "private");
+    dev = await wranglerDev(app, "wrangler-dev-private.log", cloud.registry.url);
     const uploadId = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
     for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns"), links[0] ?? ""]) {
       const path = new URL(link).pathname;

@@ -22,6 +22,7 @@ import {
 import { ArtifactsProvider, useArtifactsLoaders, useCompareBranches } from "@cloudflare/artifacts/react";
 import { Link, type ResolvedComponent, router, usePage } from "@inertiajs/react";
 import {
+  type AuthorizeProps,
   branchUrl,
   buildUrl,
   codeUrl,
@@ -63,6 +64,15 @@ import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.ts
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
 
+/** A fetch for the Artifacts blocks: the Storybook fixtures give one that answers from a fixture
+ * repository. The Worker sends no such field. */
+export type StoryArtifacts = {
+  readonly artifacts?:
+    | { readonly fetch: (input: RequestInfo | URL, init?: RequestInit | null | undefined) => Promise<Response> }
+    | null
+    | undefined;
+};
+
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-app-default";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
@@ -79,6 +89,22 @@ const SMALL = "text-app-subtle text-[14px] leading-5";
 /** Signs the viewer out: ends the session in the app and at the issuer. */
 const signOut = (): void => {
   router.post("/logout");
+};
+
+/** Saves the developer mode of the signed-in person, then loads the page again. */
+async function saveDeveloperMode(developerMode: boolean): Promise<void> {
+  const answer = await window.fetch("/api/preferences", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ developerMode }),
+  });
+  if (!answer.ok) throw new Error(`the preference was not saved: HTTP ${String(answer.status)}`);
+  window.location.reload();
+}
+
+/** Turns developer mode on or off for the signed-in person. */
+const changeDeveloperMode = (developerMode: boolean): void => {
+  void saveDeveloperMode(developerMode);
 };
 
 /** The look of a tab of the page: the selected tab has the line of the accent. */
@@ -128,16 +154,16 @@ function HomeTabs({ current }: { current: "repositories" | "builds" | "deploymen
 
 type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments";
 
-/** The tabs of a repository, as GitHub shows them: Videos, Code, Branches and Builds for a writer,
- * and Deployments for a writer and for a reader. */
+/** The tabs of a repository, as GitHub shows them: Videos, Code (with developer mode on),
+ * Branches and Builds for a writer, and Deployments for a writer and for a reader. */
 function RepositoryTabs({ repository, current }: { repository: string; current: RepositoryTab }) {
-  const { level } = usePage<{ level: Level }>().props;
+  const { level, bar } = usePage<{ level: Level; bar: TopBarData }>().props;
   const tabs: { id: RepositoryTab; href: string; label: ReactNode }[] = [
     { id: "videos", href: repositoryUrl(repository), label: "Videos" },
   ];
   if (level === "writer") {
-    tabs.push(
-      {
+    if (bar.developerMode) {
+      tabs.push({
         id: "code",
         href: `${repositoryUrl(repository)}/tree`,
         label: (
@@ -148,7 +174,9 @@ function RepositoryTabs({ repository, current }: { repository: string; current: 
             Code
           </>
         ),
-      },
+      });
+    }
+    tabs.push(
       { id: "branches", href: `${repositoryUrl(repository)}/branches`, label: "Branches" },
       { id: "builds", href: `${repositoryUrl(repository)}/builds`, label: "Builds" },
     );
@@ -172,7 +200,12 @@ function Shell({
 }) {
   return (
     <>
-      <TopBar data={bar} current={current} onSignOut={level === "writer" ? signOut : null} />
+      <TopBar
+        data={bar}
+        current={current}
+        onSignOut={level === "writer" ? signOut : null}
+        onDeveloperModeChange={level === "writer" ? changeDeveloperMode : null}
+      />
       <main className={`app-page ${PAGE} ${SHELL}`}>
         {tabs != null && <div className="-mb-4">{tabs}</div>}
         {children}
@@ -286,7 +319,7 @@ function create(event: FormEvent<HTMLFormElement>) {
   router.post("/repositories", { name: typeof name === "string" ? name : "" });
 }
 
-function Videos({ level, bar, current, repositories, errors }: VideosProps) {
+export function Videos({ level, bar, current, repositories, errors }: VideosProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="repositories" />}>
       <div className="flex items-center gap-3">
@@ -366,11 +399,16 @@ function Videos({ level, bar, current, repositories, errors }: VideosProps) {
 
 /** The page of a repository: its banner, then its series, each with the cards of its videos. A
  * repository of one video has no series heading. */
-function Repository({ level, bar, current, repository, kind, series }: RepositoryProps) {
+export function Repository({ level, bar, current, repository, kind, series }: RepositoryProps) {
   const videos = series.flatMap((one) => one.videos);
   return (
     <>
-      <TopBar data={bar} current={current} onSignOut={level === "writer" ? signOut : null} />
+      <TopBar
+        data={bar}
+        current={current}
+        onSignOut={level === "writer" ? signOut : null}
+        onDeveloperModeChange={level === "writer" ? changeDeveloperMode : null}
+      />
       <main className={`app-page ${PAGE}`}>
         <div className={SHELL}>
           <RepositoryTabs repository={repository} current="videos" />
@@ -419,7 +457,7 @@ function Repository({ level, bar, current, repository, kind, series }: Repositor
   );
 }
 
-function Branches({ level, bar, current, repository, branches }: BranchesProps) {
+export function Branches({ level, bar, current, repository, branches }: BranchesProps) {
   return (
     <Shell
       bar={bar}
@@ -495,7 +533,19 @@ function BranchDiff({ repository, head }: { repository: string; head: string }) 
   );
 }
 
-function Branch({ level, bar, current, repository, branch, commit, main, check, videos, refused }: BranchProps) {
+export function Branch({
+  level,
+  bar,
+  current,
+  repository,
+  branch,
+  commit,
+  main,
+  check,
+  videos,
+  refused,
+  artifacts,
+}: BranchProps & StoryArtifacts) {
   return (
     <Shell
       bar={bar}
@@ -541,16 +591,18 @@ function Branch({ level, bar, current, repository, branch, commit, main, check, 
           </div>
         </section>
       ))}
-      <section aria-label="Code diff" className="flex flex-col gap-2">
-        <Text variant="heading">Code diff against main</Text>
-        {main == null ? (
-          <Empty title="main has no commit yet" description="Publish makes main." />
-        ) : (
-          <ArtifactsProvider baseUrl="/api/artifacts" namespace={NAMESPACE}>
-            <BranchDiff repository={repository} head={commit} />
-          </ArtifactsProvider>
-        )}
-      </section>
+      {bar.developerMode && (
+        <section aria-label="Code diff" className="flex flex-col gap-2">
+          <Text variant="heading">Code diff against main</Text>
+          {main == null ? (
+            <Empty title="main has no commit yet" description="Publish makes main." />
+          ) : (
+            <ArtifactsScope artifacts={artifacts}>
+              <BranchDiff repository={repository} head={commit} />
+            </ArtifactsScope>
+          )}
+        </section>
+      )}
     </Shell>
   );
 }
@@ -567,13 +619,31 @@ function artifactsLocation(location: CodeLocation): ArtifactsRepoLocation {
   };
 }
 
+/** The Artifacts provider of a page: the Worker's `/api/artifacts` endpoint, or the fake `fetch`
+ * that a Storybook story passes in its fixture props. */
+function ArtifactsScope({ artifacts, children }: StoryArtifacts & { readonly children: ReactNode }) {
+  return artifacts == null ? (
+    <ArtifactsProvider baseUrl="/api/artifacts" namespace={NAMESPACE}>
+      {children}
+    </ArtifactsProvider>
+  ) : (
+    <ArtifactsProvider config={{ baseUrl: "/api/artifacts", fetch: artifacts.fetch }} namespace={NAMESPACE}>
+      {children}
+    </ArtifactsProvider>
+  );
+}
+
 /** The code browser of a repository: the Kumo Artifacts block, at a ref and a path, controlled by
  * the URL of the page. */
-function CodeBrowser({ repository, location }: { repository: string; location: ArtifactsRepoLocation }) {
+function CodeBrowser({
+  repository,
+  location,
+  artifacts,
+}: { repository: string; location: ArtifactsRepoLocation } & StoryArtifacts) {
   return (
-    <ArtifactsProvider baseUrl="/api/artifacts" namespace={NAMESPACE}>
+    <ArtifactsScope artifacts={artifacts}>
       <CodeBlock repository={repository} location={location} />
-    </ArtifactsProvider>
+    </ArtifactsScope>
   );
 }
 
@@ -601,10 +671,10 @@ function CodeBlock({ repository, location }: { repository: string; location: Art
 }
 
 /** The page of the code of a repository: its files, a file, its README, and its commits. */
-function Code({ level, bar, current, repository, location }: CodeProps) {
+export function Code({ level, bar, current, repository, location, artifacts }: CodeProps & StoryArtifacts) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<RepositoryTabs repository={repository} current="code" />}>
-      <CodeBrowser repository={repository} location={artifactsLocation(location)} />
+      <CodeBrowser repository={repository} location={artifactsLocation(location)} artifacts={artifacts} />
     </Shell>
   );
 }
@@ -659,7 +729,7 @@ function BuildsTable({ builds }: { builds: readonly BuildRow[] }) {
 }
 
 /** The global page of the builds: every build, newest first. */
-function Builds({ level, bar, current, builds }: BuildsProps) {
+export function Builds({ level, bar, current, builds }: BuildsProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="builds" />}>
       <Text variant="heading" size="lg">
@@ -671,7 +741,7 @@ function Builds({ level, bar, current, builds }: BuildsProps) {
 }
 
 /** The page of the builds of one repository. */
-function RepositoryBuilds({ level, bar, current, repository, builds }: RepositoryBuildsProps) {
+export function RepositoryBuilds({ level, bar, current, repository, builds }: RepositoryBuildsProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<RepositoryTabs repository={repository} current="builds" />}>
       <Text variant="heading" size="lg">
@@ -684,7 +754,7 @@ function RepositoryBuilds({ level, bar, current, repository, builds }: Repositor
 
 /** The page of one build: its state, the failed step and its errors, its video links and its
  * deployment. */
-function Build({ level, bar, current, build }: BuildProps) {
+export function Build({ level, bar, current, build }: BuildProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="builds" />}>
       <div className="flex items-center gap-3">
@@ -811,7 +881,7 @@ function DeploymentsTable({ deployments, level }: { deployments: readonly Deploy
 }
 
 /** The global page of the deployments: every publish, newest first. */
-function Deployments({ level, bar, current, deployments }: DeploymentsProps) {
+export function Deployments({ level, bar, current, deployments }: DeploymentsProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="deployments" />}>
       <Text variant="heading" size="lg">
@@ -823,7 +893,7 @@ function Deployments({ level, bar, current, deployments }: DeploymentsProps) {
 }
 
 /** The page of the deployments of one repository. */
-function RepositoryDeployments({ level, bar, current, repository, deployments }: RepositoryDeploymentsProps) {
+export function RepositoryDeployments({ level, bar, current, repository, deployments }: RepositoryDeploymentsProps) {
   return (
     <Shell
       bar={bar}
@@ -841,7 +911,7 @@ function RepositoryDeployments({ level, bar, current, repository, deployments }:
 
 /** The page of one deployment: its repository, commit, user, time and published videos, and its
  * build for a writer. */
-function Deployment({ level, bar, current, deployment }: DeploymentProps) {
+export function Deployment({ level, bar, current, deployment }: DeploymentProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="deployments" />}>
       <Text variant="heading" size="lg">
@@ -891,8 +961,42 @@ function Deployment({ level, bar, current, deployment }: DeploymentProps) {
   );
 }
 
+/** The consent page of a sign-in of an MCP client: Allow sends the browser to sign in at the
+ * issuer, then back to the client. The form is a plain post, not an Inertia visit: the answer is
+ * a redirect out of the app. */
+function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
+  return (
+    <main className={`${PAGE} mx-auto flex max-w-[560px] flex-col gap-4 px-10 py-16 upto640:p-4`}>
+      <Text variant="heading" size="lg">
+        Allow {client} to use aula-cloud?
+      </Text>
+      <Text DANGEROUS_className={SMALL}>
+        The app registered this name itself: aula-cloud did not check it. Your access goes to{" "}
+        <strong>{redirectHost}</strong>.
+      </Text>
+      {local && (
+        <Banner
+          variant="alert"
+          title="An app on your computer"
+          description="Allow it only if you started this sign-in from that app just now."
+        />
+      )}
+      <form method="post" action="/authorize" className="flex gap-2">
+        <input type="hidden" name="handle" value={handle} />
+        <Button type="submit" variant="primary" name="decision" value="allow">
+          Allow
+        </Button>
+        <Button type="submit" variant="secondary" name="decision" value="deny">
+          Deny
+        </Button>
+      </form>
+    </main>
+  );
+}
+
 /** The component of each page, by the name that the Worker gives. */
 export const pages: Readonly<Record<string, ResolvedComponent>> = {
+  Authorize,
   Videos,
   Repository,
   Code,

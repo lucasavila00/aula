@@ -57,7 +57,9 @@ import {
   repository as openRepository,
   validRepository,
 } from "./repos.ts";
-import { callback, levelOf, login, logout, sessionUser, signedOut } from "./session.ts";
+import { clientCallback } from "./oauth.ts";
+import { developerModeOf, updatePreferences } from "./preferences.ts";
+import { callback, levelOf, login, logout, sessionEmail, sessionUser, signedOut, webSignIn } from "./session.ts";
 import { MANIFEST, SITE_LIST } from "./upload.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
@@ -186,25 +188,30 @@ const relativeTime = (time: string): string => {
 };
 
 /** A page, with the level of the visitor and the top bar: its name, its home, the trail and the
- * current breadcrumb, the signed-in user and the link to sign in when there is none. A reader has
- * no user. */
-const page = (
+ * current breadcrumb, the signed-in user, its email and developer mode, and the link to sign in
+ * when there is none. A reader has no user. */
+const page = async (
   request: Request,
+  env: Env,
   level: Level,
   component: string,
   props: Props,
   trail: readonly Crumb[],
   current: string,
-): Response => {
+): Promise<Response> => {
   const url = new URL(request.url);
   const signedIn = level === "writer";
-  const user = signedIn ? sessionUser(request) : null;
+  const user = signedIn ? sessionUser(request) : "";
+  const email = signedIn ? sessionEmail(request) : null;
+  const developerMode = signedIn && user !== "" ? await developerModeOf(env.DB, user) : false;
   const bar: TopBarData = {
     name: "aula-cloud",
     home: "/",
     trail,
-    user: user == null || user === "" ? null : user,
-    signIn: signedIn || user != null ? null : `/login?next=${encodeURIComponent(url.pathname + url.search)}`,
+    user: user === "" ? null : user,
+    email,
+    developerMode,
+    signIn: signedIn ? null : `/login?next=${encodeURIComponent(url.pathname + url.search)}`,
   };
   return inertiaPage(request, component, { level, bar, current, ...props });
 };
@@ -248,7 +255,7 @@ async function videosPage(
     }),
   );
   const props: Omit<VideosProps, "level" | "bar" | "current"> = { repositories: rows, errors };
-  return page(request, level, "Videos", props, [], "Repositories");
+  return page(request, env, level, "Videos", props, [], "Repositories");
 }
 
 /** The page of a repository: the published videos of its main, by series. */
@@ -262,7 +269,7 @@ async function mainPage(
   if ((await refsOf(env, repository)) == null) return text(404, `there is no repository ${repository}`);
   const { kind, series } = await publishedOf(env, config, repository);
   const props: Omit<RepositoryProps, "level" | "bar" | "current"> = { repository, kind, series };
-  return page(request, level, "Repository", props, [], repository);
+  return page(request, env, level, "Repository", props, [], repository);
 }
 
 /** The page of the branches of a repository (not main): the last commit of each, and its check. */
@@ -290,6 +297,7 @@ async function branchesPage(request: Request, env: Env, repository: string): Pro
   };
   return page(
     request,
+    env,
     "writer",
     "Branches",
     props,
@@ -330,6 +338,7 @@ async function branchPage(
   };
   return page(
     request,
+    env,
     "writer",
     "Branch",
     props,
@@ -371,6 +380,7 @@ async function buildsPage(
   const props: Omit<BuildsProps, "level" | "bar" | "current"> = { repository, builds: listed };
   return page(
     request,
+    env,
     level,
     repository == null ? "Builds" : "RepositoryBuilds",
     props,
@@ -400,6 +410,7 @@ async function buildPage(request: Request, env: Env, config: Settings, id: strin
   const props: Omit<BuildProps, "level" | "bar" | "current"> = { build: detail };
   return page(
     request,
+    env,
     "writer",
     "Build",
     props,
@@ -441,6 +452,7 @@ async function deploymentsPage(
   const props: Omit<DeploymentsProps, "level" | "bar" | "current"> = { repository, deployments: listed };
   return page(
     request,
+    env,
     level,
     repository == null ? "Deployments" : "RepositoryDeployments",
     props,
@@ -471,6 +483,7 @@ async function deploymentPage(
   const props: Omit<DeploymentProps, "level" | "bar" | "current"> = { deployment: row };
   return page(
     request,
+    env,
     level,
     "Deployment",
     props,
@@ -507,7 +520,7 @@ async function codePage(
       ? { repo: repository, ref, tab: "files", path: slash < 0 ? "" : path.slice(0, slash), file: path }
       : { repo: repository, ref, tab: "files", path, file: null };
   const props: Omit<CodeProps, "level" | "bar" | "current"> = { repository, location };
-  return page(request, level, "Code", props, [{ label: repository, href: repositoryUrl(repository) }], "Code");
+  return page(request, env, level, "Code", props, [{ label: repository, href: repositoryUrl(repository) }], "Code");
 }
 
 /** The body of an action: a JSON object of the web app. */
@@ -525,8 +538,14 @@ export async function web(
 ): Promise<Response | null | undefined> {
   const { pathname } = url;
   if (pathname === "/login") return login(url, config);
-  if (pathname === "/callback") return callback(request, url, config);
+  if (pathname === "/callback") {
+    return webSignIn(request, url) ? callback(request, url, config) : clientCallback(request, url, env, config);
+  }
   if (pathname === "/signed-out") return signedOut(config);
+  if (pathname === "/api/preferences") {
+    const level = await levelOf(request, config);
+    return updatePreferences(request, env, config.app.origin, level === "writer" ? sessionUser(request) : null);
+  }
   if (pathname.startsWith(`${API}/`)) {
     // A reader gets the answer of no route, not 403, so branch names do not leak.
     if ((await levelOf(request, config)) === "reader") return text(404, "not found");

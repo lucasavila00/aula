@@ -43,14 +43,11 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   bundles from the packed @beff/aula-player under another path, as a host of players serves it;
 //   library.spec.ts the page of a series and the link "All videos" (#1642).
 // - "cloud": aula-cloud, with the site of the fixtures, one test at a time (it uses the ports of
-//   `aula-cloud dev` and Keycloak) in one worker, which packs the packages and starts Keycloak one
-//   time (cloud-setup.ts). cloud.spec.ts installs the packed @beff/aula-cloud as `aula-cloud init`
-//   writes it, runs `aula-cloud dev` (Wrangler) with a Keycloak in Docker, uploads sites through
-//   its MCP tool and plays a link, then pushes a repository in git, which the app builds in Containers,
-//   and publishes it. It is one of the first groups: the slowest.
-// - "cloud-upgrade": cloud-upgrade.spec.ts upgrades such an install to a next version. It uses the
-//   same ports and fixture as "cloud", so it runs one test at a time in its Chromium job of its
-//   own (a different shard of CHROMIUM_SHARDS), never next to "cloud".
+//   `wrangler dev` and Keycloak) in one worker, which packs the packages and starts Keycloak one
+//   time (cloud-setup.ts). cloud.spec.ts makes an install of the packed @beff/aula-cloud from its
+//   example/, runs `wrangler dev` with a Keycloak in Docker, uploads sites through its MCP tool and
+//   plays a link, then pushes a repository in git, which the app builds in Containers, and
+//   publishes it. It is one of the first groups: the slowest.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
@@ -77,7 +74,6 @@ const BROWSERS: readonly [Browser, (typeof devices)[string]][] = [
 /** The server of each group (groups.ts has its files, its browsers and the packages it tests). */
 const SERVERS: Readonly<Record<string, { port: number | string; path?: string | null | undefined }>> = {
   cloud: { port: site },
-  "cloud-upgrade": { port: site },
   node: { port: node },
   edit: { port: node },
   pages: { port: pages },
