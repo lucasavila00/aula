@@ -1,4 +1,4 @@
-// The entry file of the page of `aula site` and `aula web` (ADR 04): the app with the files of the
+// The entry file of the player full, the page of `aula site` and `aula web` (ADR 04): the app with the files of the
 // site root (the site list that the page's data names, and the bundle of each video), and the change events of
 // `aula web` (`changes`). aula-voice in the browser is its narrator. The page is one app (#1281):
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
@@ -43,6 +43,7 @@ const files = siteFiles(
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
 const platform = window as unknown as Platform;
 const app = await createApp(platform, {
+  page: "full",
   files: { files: () => files },
   // A worker of the pool: the entry chunk `assets/<id>/pool-worker.js`, beside this file's chunk.
   worker: new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),
@@ -52,7 +53,12 @@ const app = await createApp(platform, {
   settings: siteStore(localStorage, root.href),
   // undefined when the page is not a secure context.
   caches: window.isSecureContext ? caches : null,
-  weights: window.aulaVoice,
+  // aula-voice's weight file, from the request of the page's head (`voiceScript` of early.ts). Only
+  // this page has the code that reads it: a dynamic import, which the player lite never loads.
+  weights: async (capabilities, file) => {
+    const { readWeights } = await import("./narrator/weights.ts");
+    return readWeights(capabilities, file, window.aulaVoice);
+  },
   isolated: crossOriginIsolated,
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);

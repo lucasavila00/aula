@@ -333,9 +333,9 @@ function hostedOfFixtures(): string[] {
   return (Array.isArray(hosted) ? hosted : []).map((file: unknown) => String(Reflect.get(Object(file), "path")));
 }
 
-/** The player id of the card URL of `watch`'s player (`/public/player/<id>/card.html`). */
+/** The player id of the card URL of `watch`'s player (`/public/player/<id>/lite.html`). */
 const playerIdOf = (player: string): string =>
-  new RegExp(`^${MEDIA}/public/player/([0-9a-f]{64})/card\\.html$`).exec(player)?.[1] ?? "";
+  new RegExp(`^${MEDIA}/public/player/([0-9a-f]{64})/lite\\.html$`).exec(player)?.[1] ?? "";
 
 /** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
  * with the entry `entry`, the example kit, and its package-lock.json, whose aula and CLI are the
@@ -1209,7 +1209,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    // The page of the site is the player full: it has the Narrator row.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
+    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeVisible();
     await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
     const dialog = frame.getByRole("dialog", { name: "Narrator" });
     const cueRequest = page.waitForRequest(/\/aula-cue\/[0-9a-f]{64}$/, { timeout: 120_000 });
@@ -1304,18 +1306,18 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(refused.text).toContain(`${other} is not a link of this app`);
   });
 
-  await test.step("card.html builds the video of watch in a blob: frame of a page of another origin, with no isolation; an expired token shows the error screen", async () => {
+  await test.step("lite.html (the player lite) builds the video of watch in a blob: frame of a page of another origin, with no isolation; an expired token shows the error screen", async () => {
     const result = await rpc(bearer, "tools/call", {
       name: "watch",
       arguments: { link: preview("maria/two-columns", "two-columns") },
     });
     const card = String(Reflect.get(Object(result["structuredContent"]), "site"));
     const player = String(Reflect.get(Object(result["structuredContent"]), "player"));
-    expect(player).toMatch(new RegExp(`^${MEDIA}/public/player/[0-9a-f]{64}/card\\.html$`));
+    expect(player).toMatch(new RegExp(`^${MEDIA}/public/player/[0-9a-f]{64}/lite\\.html$`));
     const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/`).exec(card)?.[1] ?? "";
     expect(token, "the card URL has a token").not.toBe("");
     // A page of a third origin, with no isolation headers, makes the frame as the card of show
-    // does: a `blob:` document of card.html with each URL absolute (no `<base>`) and the meta of
+    // does: a `blob:` document of lite.html with each URL absolute (no `<base>`) and the meta of
     // the video, in a sandbox of scripts only.
     const host = "http://localhost:8790";
     const hostPage = (link: string): string => `<!DOCTYPE html>
@@ -1355,7 +1357,8 @@ document.body.append(frame);
     const frame = viewer.frameLocator("iframe");
     const shown = frame.locator("main");
     await expect(shown).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    // The card has only cloud/voice: no Narrator row in the settings menu.
+    // The player lite has only cloud/voice: no Narrator row in the settings menu (the player full
+    // of the same build has it: the step "Cloud speaks the video").
     await press(frame.getByRole("button", { name: "Settings" }), frame);
     await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
     await viewer.keyboard.press("Escape");
@@ -1371,6 +1374,10 @@ document.body.append(frame);
         !url.startsWith("data:"),
     );
     expect(outside).toEqual([]);
+    // The player lite asked for no voice model file and no chunk of the code that reads it.
+    expect(requests.filter((url) => url.includes(hostedSha256) || /\/assets\/weights-[\w-]+\.js$/.test(url))).toEqual(
+      [],
+    );
     // A card whose token expired shows the error screen, in the frame.
     await viewer.goto(`${host}/expired`);
     await expect(viewer.frameLocator("iframe").getByRole("alert")).toContainText(
@@ -1517,6 +1524,9 @@ document.body.append(frame);
     await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await expect(player).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
     await expect(frame.getByRole("alert")).toBeHidden();
+    // The card plays the player lite: no Narrator row.
+    await press(frame.getByRole("button", { name: "Settings" }), frame);
+    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
     // The link stays.
     await card.getByRole("link", { name: `Open in the app: ${link}` }).click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
@@ -1527,6 +1537,10 @@ document.body.append(frame);
     // The card and its player made requests to the media origin only, with the cues of the build.
     expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
     expect(log.requests.some((url) => /\/aula-cue\/[0-9a-f]{64}$/.test(url))).toBe(true);
+    // No voice model file, and no chunk of the code that reads it.
+    expect(
+      log.requests.filter((url) => url.includes(hostedSha256) || /\/assets\/weights-[\w-]+\.js$/.test(url)),
+    ).toEqual([]);
     expect(log.blocked).toEqual([]);
   });
 

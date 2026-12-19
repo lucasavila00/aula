@@ -1,6 +1,6 @@
-// The entry file of the card page, `card.html` (#2144): the player of one video of aula-cloud, in a
-// sandboxed frame that a page of any origin makes from a `blob:` document. The host makes each URL
-// of `card.html` absolute at the folder of the player (`/public/player/<player id>/`), with no
+// The entry file of the player lite, `lite.html` (#2144, #2184): the player of one video of
+// aula-cloud in the card of the tool show, in a sandboxed frame that a page of any origin makes
+// from a `blob:` document. The host makes each URL of `lite.html` absolute at the folder of the player (`/public/player/<player id>/`), with no
 // `<base>` (the CSP of Claude has `base-uri 'self'`), and adds `<meta name="aula-site" content="…">`,
 // the URL of the page of the video on its site (`/card/<token>/s/<id>/<video>/`, which the tool
 // `watch` gives). The page reads no base URL of its own: the files of the player resolve from the
@@ -12,7 +12,9 @@
 //
 // - The page's data comes from the page of the video on the site: the entry puts it in this page
 //   (the `PAGE_DATA_ID` element), with no voice of the site, and `cloud/voice` as the one voice of
-//   the host. The card plays only the cues of its build: it downloads no voice.
+//   the host. The player lite plays only the cues of its build: it downloads no voice, and it has
+//   no Narrator row, no dialog of the voices and no "Use recommended" banner. The code that reads
+//   aula-voice's weight file is not in its chunks (src/narrator/weights.ts, test/vite.test.ts).
 // - The settings are in memory (a card keeps no setting), with `cloud/voice` picked.
 // - Each worker of the pool starts from a `blob:` URL that imports the worker of the player: an
 //   opaque origin starts no worker by a URL of another origin. The page shares copies of its bytes
@@ -31,6 +33,7 @@ import "virtual:polyfills";
 import { fault, PAGE_DATA_ID } from "aula-engine";
 
 import { crashOf, placeText, showCrash } from "./crash.ts";
+import { CLOUD_VOICE } from "./narrator/page-narrator.ts";
 import { pageData } from "./page-data.ts";
 import { mountDialogs } from "./pages/mount.tsx";
 import { bugReport } from "./report.ts";
@@ -39,9 +42,6 @@ import { createApp, type Platform } from "./services.ts";
 import { SETTINGS, type SettingStore, viewer, writeSetting } from "./settings.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { uiStrings } from "./ui-catalog/index.ts";
-
-/** The one voice of the card: the cues that aula-cloud made in the build of the video. */
-const CLOUD_VOICE = "cloud/voice";
 
 /** Shows the error screen of `error` at `place`. */
 const crashed = (error: unknown, place: string | null | undefined): void => {
@@ -105,7 +105,7 @@ const video = decodeURIComponent(
 // voice of the host.
 document.documentElement.lang = data.language;
 const element =
-  document.getElementById(PAGE_DATA_ID) ?? fault(`card.html has no element #${PAGE_DATA_ID}`, "report it");
+  document.getElementById(PAGE_DATA_ID) ?? fault(`lite.html has no element #${PAGE_DATA_ID}`, "report it");
 element.textContent = JSON.stringify({ ...data, voices: [] });
 const voice = document.createElement("meta");
 voice.name = "aula-voice";
@@ -147,6 +147,7 @@ let workerBlob: string | null | undefined = null;
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform, as in main.ts
 const platform = window as unknown as Platform;
 const app = await createApp(platform, {
+  page: "lite",
   files: { files: () => files },
   // A worker of the pool: the entry chunk `assets/<id>/pool-worker.js`, beside this file's chunk.
   worker: new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),
@@ -158,7 +159,6 @@ const app = await createApp(platform, {
   },
   settings,
   caches: null,
-  weights: null,
   isolated: false,
 });
 // The app's handler takes each error from now.

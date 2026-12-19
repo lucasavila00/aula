@@ -385,7 +385,7 @@ function hostedUrls(text: string): readonly string[] | string {
 
 /** The command that gives the player id of the site in OUT: the SHA-256 of the output of
  * `sha256sum` of its player files, sorted by path (`playerId` of player-files.ts). */
-const PLAYER_ID_COMMAND = `cd ${OUT} && test -d assets && test -f isolation.js && test -f card.html && find assets isolation.js card.html -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`;
+const PLAYER_ID_COMMAND = `cd ${OUT} && test -d assets && test -f isolation.js && test -f lite.html && find assets isolation.js lite.html -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`;
 
 /** A Durable Object for each build (`build:<repository>:<commit>`) and for the publish of each
  * repository (`publish:<repository>`): each runs its jobs one at a time in its Container. */
@@ -1042,10 +1042,10 @@ export class Builder extends DurableObject<Env> {
     const hashed = await run(container, ["sh", "-c", PLAYER_ID_COMMAND], "/", COMMAND_TIMEOUT_MS);
     const player = /^([0-9a-f]{64})\s/.exec(hashed.output)?.[1];
     if (hashed.code !== 0 || player == null || !PLAYER_ID.test(player)) {
-      return failed("aula site", "the site has no player files (assets/, isolation.js, card.html)");
+      return failed("aula site", "the site has no player files (assets/, isolation.js, lite.html)");
     }
     if (!(await hasPlayer(this.env.BUNDLES, player))) {
-      const files = await container.exec(["tar", "-C", OUT, "-c", "./assets", "./isolation.js", "./card.html"], {
+      const files = await container.exec(["tar", "-C", OUT, "-c", "./assets", "./isolation.js", "./lite.html"], {
         stderr: "ignore",
       });
       if (files.stdout == null) throw new Error("the Container gave no output for the tar of the player files");
@@ -1055,7 +1055,7 @@ export class Builder extends DurableObject<Env> {
     }
     const execStart = Date.now();
     const tar = await container.exec(
-      ["tar", "-C", OUT, "-c", "--exclude=./assets", "--exclude=./isolation.js", "--exclude=./card.html", "."],
+      ["tar", "-C", OUT, "-c", "--exclude=./assets", "--exclude=./isolation.js", "--exclude=./lite.html", "."],
       { stderr: "ignore" },
     );
     // The time to start tar in the Container; storeSite logs the rest of the store.

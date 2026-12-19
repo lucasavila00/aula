@@ -74,9 +74,9 @@ function stylesheet(): Plugin {
  * weight file (early.ts), which starts in parallel with the page's finished bundle. The page is a
  * template with three slots (`{{aula:<name>}}`): its language, its title and its data, which a
  * host fills in each page it writes (`player-page` of the engine). It carries the text of each
- * language, and shows the text of its `lang` (#1943). The card (`card.html`, src/main-card.ts)
- * fills its data itself, downloads no voice and keeps no setting: it has no request for the weight
- * file, and its splash reads no kept mode. */
+ * language, and shows the text of its `lang` (#1943). The player lite (`lite.html`,
+ * src/main-lite.ts) fills its data itself, downloads no voice and keeps no setting: it has no
+ * request for the weight file, and its splash reads no kept mode. */
 function splash(): Plugin {
   return {
     name: "aula-splash",
@@ -87,7 +87,7 @@ function splash(): Plugin {
         children: "{{aula:data}}",
         injectTo: "head-prepend",
       },
-      ...(context.filename.endsWith("/card.html")
+      ...(context.filename.endsWith("/lite.html")
         ? []
         : [
             {
@@ -100,7 +100,7 @@ function splash(): Plugin {
         tag: "script",
         children: splashScript(
           byLanguage((strings) => strings.splash.appDidNotLoad),
-          !context.filename.endsWith("/card.html"),
+          !context.filename.endsWith("/lite.html"),
         ),
         injectTo: "head-prepend",
       },
@@ -171,12 +171,16 @@ function isolationWorker(): Plugin {
   };
 }
 
-/** The pages of the build: the page of a site, and the card (src/main-card.ts). */
-const PAGES = ["index.html", "card.html"];
+/** The pages of the build: the player full (the page of a site, src/main.ts) and the player lite
+ * (the page of the card of aula-cloud, src/main-lite.ts). */
+const PAGES = ["index.html", "lite.html"];
+
+/** The manifest of the build (`build.manifest`): it names the build's folder too. */
+const MANIFEST = ".vite/manifest.json";
 
 /** Gives the build's folder its id: 8 hex digits of the SHA-256 of all the build's files, which
  * Rollup wrote with the name `FOLDER` for the folder. The id is the same for the same files, and
- * it changes when one file changes. Only the pages (`PAGES`) name the folder: the entry chunks name
+ * it changes when one file changes. Only the pages (`PAGES`) and the manifest name the folder: the entry chunks name
  * each other with `./`. A chunk with a hashed name that named the folder would keep its name
  * when the id changes, so the build stops on it. Rolldown writes no new name of a chunk from
  * `generateBundle`, so the plugin renames the folder after the write. */
@@ -198,7 +202,8 @@ function buildFolder(): Plugin {
             if (file.code.includes(FOLDER) && !file.fileName.startsWith(`assets/${FOLDER}/`))
               this.error(`${file.fileName} has a hashed name and names the build's folder`);
           } else if (typeof file.source === "string" && file.source.includes(FOLDER)) {
-            if (!PAGES.includes(file.fileName)) this.error(`${file.fileName} names the build's folder`);
+            if (!PAGES.includes(file.fileName) && file.fileName !== MANIFEST)
+              this.error(`${file.fileName} names the build's folder`);
             file.source = file.source.replaceAll(FOLDER, id);
           }
         }
@@ -273,8 +278,8 @@ function thirdPartyNotices(): Plugin {
  * very modules that the build task runs (aula-project). The worker of the pool is an entry
  * chunk too, `assets/<id>/pool-worker.js`, not a Vite worker bundle: so it shares those modules with
  * the bundles, and the projects' code calls the engine that the worker loaded. The page's entry
- * is `assets/<id>/index.js`, beside the worker of the pool; the entry of the card page
- * (`card.html`, src/main-card.ts) is `assets/<id>/card.js`.
+ * is `assets/<id>/index.js`, beside the worker of the pool; the entry of the player lite
+ * (`lite.html`, src/main-lite.ts) is `assets/<id>/lite.js`.
  *
  * `<id>` is the build's id (`buildFolder`). The other chunks and assets have a hash of their
  * content in their names, in `assets/`. Thus the pages are the only files with a fixed name, and
@@ -325,6 +330,10 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       // lowered to the supported browsers (#1051).
       target: [...BROWSER_TARGETS],
       chunkSizeWarningLimit: 4096,
+      // `.vite/manifest.json`: the chunks of each page and their imports. test/vite.test.ts reads it
+      // (the player lite has no chunk of src/narrator/weights.ts). `aula site` copies no hidden
+      // file, and the CLI package leaves it out (packages/aula-cli/scripts/bundle.ts).
+      manifest: true,
       // The license texts of the packages that the build inlines (MathJax, React, …): `aula site`
       // copies them into each site with the page, and `thirdPartyNotices` the rest (#1603).
       license: { fileName: "third-party-licenses.md" },
@@ -337,7 +346,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       rollupOptions: {
         input: {
           index: `${options.root}/index.html`,
-          card: `${options.root}/card.html`,
+          lite: `${options.root}/lite.html`,
           aula: here("../aula/src/index.ts"),
           "aula-method": here("../aula-method/src/index.ts"),
           "pool-worker": here("src/pool/pool-worker.ts"),
