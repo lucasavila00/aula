@@ -8,5 +8,5 @@
 **/*.css
 **/generated/
 # Cloudflare's Kumo block of aula-cloud's web app, as `kumo add` copies it.
-packages/aula-cloud-worker/web/kumo/
+packages/aula-cloud-client/src/kumo/
 **/*.toml

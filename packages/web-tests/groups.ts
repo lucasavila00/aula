@@ -48,7 +48,12 @@ export type Group = {
 export const GROUPS: readonly Group[] = [
   {
     name: "cloud",
-    packages: ["packages/aula-cloud", "packages/aula-cloud-worker"],
+    packages: [
+      "packages/aula-cloud",
+      "packages/aula-cloud-worker",
+      "packages/aula-cloud-client",
+      "packages/aula-cloud-core",
+    ],
     workers: 1,
     testMatch: ["cloud.spec.ts", "cloud-upgrade.spec.ts"],
   },

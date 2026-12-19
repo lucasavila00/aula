@@ -1,0 +1,11 @@
+# aula-cloud-core
+
+The data of aula-cloud's web pages and chat cards, and the link formats that the Worker and the web app share. It has no I/O, no React and no Worker API. Its layer is `core`: it imports no other package.
+
+| File | Contents |
+| --- | --- |
+| `src/pages.ts` | `Level`, `Check`, `Video`, `Series`, `RepositoryRow`, `Published`, `BranchRow`, `BranchVideo`, `CodeLocation`, the props of each page, and the link formats (`repositoryUrl`, `branchUrl`, `codeUrl`, `splitCodePath`, `videoLinks`). |
+| `src/card.ts` | `Card`, the data of one card of the tool `show`, and `cardLine`. |
+| `src/index.ts` | The package entry: every type and helper above. |
+
+`aula-cloud-worker` uses it for the props that it sends and the cards that it returns; `aula-cloud-client` uses it for the pages and the card view. The shared types make a wrong prop a type error in both.

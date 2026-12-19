@@ -9,7 +9,9 @@ Until aula v1, an install is disposable (ADR 27): no migrations, no upgrade code
 | Package | Is |
 | --- | --- |
 | `@beff/aula-cloud` (this folder) | The published package: the command `aula-cloud`, and the Wrangler project that it writes. |
-| [`aula-cloud-worker`](../aula-cloud-worker/README.md) | The Worker and its web app. It is private: this package ships its build. Its README has its files. |
+| [`aula-cloud-core`](../aula-cloud-core/README.md) | The data of the pages and cards, and the link formats. It is private: the client and the Worker use it. |
+| [`aula-cloud-client`](../aula-cloud-client/README.md) | The web app and the MCP card. It is private: the Worker embeds its build. Its README has its files. |
+| [`aula-cloud-worker`](../aula-cloud-worker/README.md) | The Worker only. It is private: this package ships its build. Its README has its files. |
 
 | File | Does |
 | --- | --- |
@@ -22,7 +24,7 @@ Until aula v1, an install is disposable (ADR 27): no migrations, no upgrade code
 | `migrations/` | The D1 migrations. There is none yet, and npm packs no empty folder. |
 | `scripts/build.ts` | The published manifest: it adds the player of its own version. |
 
-- `pnpm build` builds the Worker and copies `dist/worker.js`, `dist/app/` and `dist/licenses/` into `dist/`.
+- `pnpm build` builds the client and the Worker, and copies `dist/worker.js`, `dist/app/` and `dist/licenses/` into `dist/`.
 - `package.json` depends on Wrangler only. The published manifest depends also on the player of its own version (`"aula-player-<version>": "npm:@beff/aula-player@<version>"`), whose hosted files `deploy` and `dev` read. The Worker gets the player of any aula version from npm the first time a site needs it, stores it in R2 at `players/<version>/`, and serves it from R2.
 - A release adds only D1 migrations and Durable Objects.
 

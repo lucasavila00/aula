@@ -54,14 +54,6 @@ export interface Running {
 const buildKey = (repository: string, commit: string): string => `builds/${repository}/${commit}.json`;
 const runningKey = (repository: string, commit: string): string => `running/${repository}/${commit}.json`;
 
-/** The link of each video of a build: of the commit (`@<commit>`), or of main (published). */
-export const videoLinks = (
-  app: URL,
-  repository: string,
-  videos: readonly string[],
-  commit: string | null | undefined,
-): string[] => videos.map((video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video}/`);
-
 /** The build of a commit, or null while it runs (or before it starts). */
 export async function readBuild(
   bucket: R2Bucket,
