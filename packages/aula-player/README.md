@@ -9,7 +9,7 @@ It is private: the CLI holds the build, and `aula site` copies it into each site
 | File | What it is |
 | --- | --- |
 | `index.html` | The page template, with no video in it: the slots `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`. It has the text of each language and shows the text of its `lang`. `player-page` of the engine fills it. |
-| `card.html` | The card: the player of one video of aula-cloud in a sandboxed `blob:` frame of any origin (`src/main-card.ts`). Its host adds a `<base href>` at the player folder and `<meta name="aula-site" content="<URL of the video>">`. |
+| `card.html` | The card: the player of one video of aula-cloud in a sandboxed `blob:` frame of any origin (`src/main-card.ts`). Its host makes each `src` and `href` absolute at the player folder (no `<base>`) and adds `<meta name="aula-site" content="<URL of the video>">`. |
 | `assets/`, `isolation.js` | The engine wasm, the player JS, the fonts and the data files. |
 | `third-party-licenses/` | The license texts of the code and the data in the files. |
 
