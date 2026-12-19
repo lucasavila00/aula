@@ -51,12 +51,12 @@ export async function buildStarted(
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO builds (id, repository, branch, commit, site, state, step, started_at, ended_at)
+      `INSERT INTO builds (id, repository, branch, "commit", site, state, step, started_at, ended_at)
        VALUES (?, ?, ?, ?, NULL, 'building', NULL, ?, NULL)
        ON CONFLICT(id) DO UPDATE SET
          repository = excluded.repository,
          branch = excluded.branch,
-         commit = excluded.commit,
+         "commit" = excluded."commit",
          site = NULL,
          state = 'building',
          step = NULL,
@@ -96,7 +96,7 @@ export async function deployed(
   },
 ): Promise<void> {
   await db
-    .prepare('INSERT INTO deployments (repository, commit, build, "user", via, at) VALUES (?, ?, ?, ?, ?, ?)')
+    .prepare('INSERT INTO deployments (repository, "commit", build, "user", via, at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(deployment.repository, deployment.commit, deployment.build, deployment.user, deployment.via, now())
     .run();
 }
@@ -120,7 +120,7 @@ export async function builds(
   const clause = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
   const result = await db
     .prepare(
-      `SELECT id, repository, branch, commit, site, state, step, started_at, ended_at FROM builds${clause} ORDER BY started_at DESC, id DESC LIMIT ${String(PAGE)}`,
+      `SELECT id, repository, branch, "commit", site, state, step, started_at, ended_at FROM builds${clause} ORDER BY started_at DESC, id DESC LIMIT ${String(PAGE)}`,
     )
     .bind(...values)
     .all<BuildRecord>();
@@ -146,7 +146,7 @@ export async function deployments(
   const clause = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
   const result = await db
     .prepare(
-      `SELECT id, repository, commit, build, "user" AS user, via, at FROM deployments${clause} ORDER BY at DESC, id DESC LIMIT ${String(PAGE)}`,
+      `SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments${clause} ORDER BY at DESC, id DESC LIMIT ${String(PAGE)}`,
     )
     .bind(...values)
     .all<DeploymentRecord>();
@@ -156,7 +156,9 @@ export async function deployments(
 /** The build with the id `id`, or null. */
 export async function buildOf(db: D1Database, id: string): Promise<BuildRecord | null | undefined> {
   const row = await db
-    .prepare("SELECT id, repository, branch, commit, site, state, step, started_at, ended_at FROM builds WHERE id = ?")
+    .prepare(
+      'SELECT id, repository, branch, "commit", site, state, step, started_at, ended_at FROM builds WHERE id = ?',
+    )
     .bind(id)
     .first<BuildRecord>();
   return row;
@@ -166,7 +168,7 @@ export async function buildOf(db: D1Database, id: string): Promise<BuildRecord |
 export async function buildOfSite(db: D1Database, site: string): Promise<BuildRecord | null | undefined> {
   const row = await db
     .prepare(
-      "SELECT id, repository, branch, commit, site, state, step, started_at, ended_at FROM builds WHERE site = ? ORDER BY started_at DESC LIMIT 1",
+      'SELECT id, repository, branch, "commit", site, state, step, started_at, ended_at FROM builds WHERE site = ? ORDER BY started_at DESC LIMIT 1',
     )
     .bind(site)
     .first<BuildRecord>();
@@ -176,7 +178,7 @@ export async function buildOfSite(db: D1Database, site: string): Promise<BuildRe
 /** The deployment with the id `id`, or null. */
 export async function deploymentOf(db: D1Database, id: number): Promise<DeploymentRecord | null | undefined> {
   const row = await db
-    .prepare('SELECT id, repository, commit, build, "user" AS user, via, at FROM deployments WHERE id = ?')
+    .prepare('SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments WHERE id = ?')
     .bind(id)
     .first<DeploymentRecord>();
   return row;
@@ -186,7 +188,7 @@ export async function deploymentOf(db: D1Database, id: number): Promise<Deployme
 export async function deploymentOfBuild(db: D1Database, build: string): Promise<DeploymentRecord | null | undefined> {
   const row = await db
     .prepare(
-      'SELECT id, repository, commit, build, "user" AS user, via, at FROM deployments WHERE build = ? ORDER BY id DESC LIMIT 1',
+      'SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments WHERE build = ? ORDER BY id DESC LIMIT 1',
     )
     .bind(build)
     .first<DeploymentRecord>();

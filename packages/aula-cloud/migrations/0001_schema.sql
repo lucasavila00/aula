@@ -4,7 +4,7 @@ CREATE TABLE builds (
   id TEXT PRIMARY KEY,
   repository TEXT NOT NULL,
   branch TEXT NOT NULL,
-  commit TEXT NOT NULL,
+  "commit" TEXT NOT NULL,
   site TEXT,
   state TEXT NOT NULL,
   step TEXT,
@@ -19,7 +19,7 @@ CREATE INDEX builds_site ON builds (site);
 CREATE TABLE deployments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   repository TEXT NOT NULL,
-  commit TEXT NOT NULL,
+  "commit" TEXT NOT NULL,
   build TEXT NOT NULL,
   "user" TEXT NOT NULL,
   via TEXT NOT NULL,
