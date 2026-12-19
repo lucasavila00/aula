@@ -1,0 +1,145 @@
+/* The style of the pages of the web app, as the mockup of #1961 draws them. Kumo's standalone style
+   has only the utilities of its own components, so the pages set their layout here, with Kumo's
+   light tokens. A Kumo component on a page takes the class of its part of the mockup. */
+.app-page {
+  --app-text-default: oklch(21% 0.006 285.885);   
+  --app-text-strong: oklch(14.5% 0 0);            
+  --app-text-subtle: oklch(48% 0 0);              
+  --app-text-danger: oklch(50.5% 0.213 27.518);   
+  --app-elevated: oklch(98% 0 0);                 
+  --app-base: #fff;                               
+  --app-tint: oklch(97% 0 0);                     
+  --app-fill: oklch(92.2% 0 0);                   
+  --app-line: oklch(14.5% 0 0 / 0.1);             
+  --app-brand: oklch(0.5772 0.2324 260);          
+}
+.app-page, .app-page * { box-sizing: border-box; }
+body { margin: 0; background: #fff; }
+.app-page {
+  color: var(--app-text-default);
+  font: 14px/20px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+:where(.app-page) :is(h1, h2, p, ul, ol) { margin: 0; padding: 0; }
+:where(.app-page) :is(ul, ol) { list-style: none; }
+:where(.app-page) a { color: inherit; text-decoration: none; }
+:where(.app-page) :focus-visible { outline: 2px solid var(--app-brand); outline-offset: 2px; }
+
+
+.app-shell { max-width: 1360px; margin: 0 auto; padding: 24px 40px; display: flex; flex-direction: column; gap: 32px; }
+.app-shell.app-body { padding-bottom: 72px; gap: 48px; }
+.app-top { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: -12px 0; }
+.app-crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; }
+.app-crumbs a { color: var(--app-text-subtle); }
+.app-crumbs a:hover { color: var(--app-text-default); }
+.app-crumbs .app-sep { color: var(--app-text-subtle); }
+.app-user { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.app-user-name { color: var(--app-text-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-head { display: flex; align-items: center; gap: 12px; }
+.app-head .app-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.app-title { font-size: 28px; line-height: 36px; font-weight: 600; color: var(--app-text-strong); }
+.app-subtitle { font-size: 24px; line-height: 32px; font-weight: 600; color: var(--app-text-strong); }
+.app-subtle { color: var(--app-text-subtle); }
+.app-small { font-size: 12px; line-height: 16px; }
+
+
+.app-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
+  height: 36px; padding: 0 12px; border: 0; border-radius: 8px;
+  font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.app-btn-sm { height: 26px; padding: 0 8px; border-radius: 6px; font-size: 12px; line-height: 16px; gap: 4px; }
+.app-btn-secondary { background: var(--app-base); color: var(--app-text-default); box-shadow: 0 0 0 1px var(--app-line); }
+.app-btn-secondary:hover, .app-btn-ghost:hover { background: var(--app-tint); }
+.app-btn-ghost { background: transparent; color: var(--app-text-default); }
+.app-btn-square { width: 26px; padding: 0; }
+.app-btn svg { width: 16px; height: 16px; fill: currentColor; }
+
+
+.app-menu { position: relative; flex: none; }
+.app-menu summary { list-style: none; }
+.app-menu summary::-webkit-details-marker { display: none; }
+.app-sheet {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 140px; padding: 4px;
+  display: flex; flex-direction: column; background: var(--app-base); border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--app-line), 0 8px 24px oklch(0% 0 0 / 0.12);
+}
+.app-sheet a { padding: 6px 8px; border-radius: 6px; }
+.app-sheet a:hover { background: var(--app-tint); }
+.app-sheet .app-danger { color: var(--app-text-danger); }
+
+
+.app-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.app-card { background: var(--app-elevated); border-radius: 8px; box-shadow: 0 0 0 1px var(--app-line); min-width: 0; }
+.app-video { display: block; border-radius: 8px; }
+
+.app-picture {
+  display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
+  padding: 0 12%; background: var(--app-fill); border-radius: 8px 8px 0 0;
+  color: var(--app-text-subtle); font-size: 22px; line-height: 28px; font-weight: 500; text-align: center;
+}
+.app-card-text { display: flex; align-items: flex-start; gap: 8px; padding: 16px 20px 20px; }
+.app-names { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; font-size: 16px; line-height: 24px; }
+.app-name { font-size: 20px; line-height: 28px; font-weight: 600; color: var(--app-text-strong); }
+.app-names .app-small { font-size: 14px; line-height: 20px; }
+a.app-name:hover, .app-video:hover .app-name { text-decoration: underline; text-underline-offset: 0.15em; }
+.app-series { display: flex; flex-direction: column; gap: 16px; }
+.app-series-head { display: flex; align-items: baseline; gap: 12px; font-size: 16px; }
+
+
+.app-banners { display: flex; flex-direction: column; gap: 48px; padding-bottom: 48px; }
+.app-banners > li { position: relative; display: flex; flex-direction: column; gap: 16px; }
+
+.app-banners .app-banner { min-height: 128px; padding: 24px 32px; gap: 4px; }
+.app-banners .app-banner-name { font-size: 40px; line-height: 48px; }
+
+.app-thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.app-thumbs .app-picture { font-size: 16px; line-height: 24px; }
+.app-thumbs .app-card-text { padding: 12px 16px 14px; }
+.app-thumbs .app-name { font-size: 16px; line-height: 24px; }
+.app-none { color: var(--app-text-subtle); font-size: 16px; line-height: 24px; }
+.app-banner {
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 8px;
+  min-height: 260px; padding: 40px; background: var(--app-fill); border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--app-line);
+}
+.app-banner.app-wide { position: relative; min-height: 380px; border-radius: 0; box-shadow: none; }
+.app-banner .app-in { width: 100%; max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.app-banner-name { font-size: 56px; line-height: 64px; font-weight: 700; color: var(--app-text-strong); text-transform: capitalize; }
+.app-banner.app-wide .app-banner-name { font-size: 80px; line-height: 88px; }
+.app-banner-count { font-size: 18px; line-height: 28px; color: var(--app-text-subtle); }
+a.app-banner:hover .app-banner-name { text-decoration: underline; text-underline-offset: 0.12em; }
+.app-banners .app-menu, .app-banner.app-wide .app-menu { position: absolute; top: 16px; right: 16px; }
+.app-btn-ghost.app-btn-square { width: 36px; height: 36px; }
+.app-btn-ghost.app-btn-square svg { width: 20px; height: 20px; }
+.app-btn-ghost.app-btn-square:hover { background: var(--app-base); }
+
+@media (max-width: 900px) { .app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .app-shell { padding: 16px; gap: 20px; }
+  .app-shell.app-body { gap: 32px; padding-bottom: 48px; }
+  .app-banner { min-height: 180px; padding: 20px; }
+  .app-banner.app-wide { min-height: 240px; }
+  .app-banner-name, .app-banner.app-wide .app-banner-name { font-size: 40px; line-height: 48px; }
+  .app-banner-count { font-size: 16px; line-height: 24px; }
+  .app-banners { gap: 32px; }
+  .app-banners .app-banner { min-height: 96px; padding: 16px 20px; }
+  .app-banners .app-banner-name { font-size: 28px; line-height: 36px; }
+  .app-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .app-thumbs .app-picture { font-size: 13px; line-height: 18px; }
+  .app-thumbs .app-card-text { padding: 8px 12px 10px; }
+  .app-thumbs .app-name { font-size: 14px; line-height: 20px; }
+  .app-subtitle { font-size: 20px; line-height: 28px; }
+  .app-top { margin: -8px 0; }
+  .app-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Kumo's own classes on the components that take a class of the mockup. */
+.app-crumbs { flex-grow: 0; height: auto; margin-inline-end: 0; font-size: 14px; line-height: 20px; }
+.app-user-name { font-size: 14px; line-height: 20px; }
+/* Kumo sets the colour of these buttons with !important in a layer: the token carries it. */
+.app-btn-ghost, .app-btn-secondary { --text-color-kumo-default: var(--app-text-default); }
+.app-crumbs { gap: 6px; }
+.app-crumbs { flex-shrink: 0; }
+/* The popup of the menu of a repository (Kumo DropdownMenu), as the sheet of the mockup. */
+.app-sheet { min-width: 140px; padding: 4px; border-radius: 8px; background: var(--app-base, #fff); box-shadow: 0 0 0 1px oklch(14.5% 0 0 / 0.1), 0 8px 24px oklch(0% 0 0 / 0.12); }
+.app-sheet [role="menuitem"] { min-height: 0; padding: 6px 8px; border-radius: 6px; font-size: 14px; line-height: 20px; }

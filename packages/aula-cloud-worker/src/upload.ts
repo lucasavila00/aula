@@ -14,6 +14,8 @@ const UPLOAD_SECONDS = 3600;
 /** The files of the player in a folder of aula site: the app serves its own copy of them. */
 export const PLAYER_FILES = /^(assets\/|isolation\.js$)/;
 export const MANIFEST = "aula-bundle.json";
+/** The site list of aula site: what the root is, and its series. */
+export const SITE_LIST = /^site-[0-9a-f]+\.json$/;
 const encoder = new TextEncoder();
 
 /** What sites/<id>.json keeps: the aula version, and the path that the link opens. */
@@ -129,6 +131,8 @@ interface Upload {
   readonly files: Map<string, number>;
   /** The text of each aula-bundle.json. */
   readonly manifests: Map<string, string>;
+  /** The text of each site list. */
+  readonly lists: string[];
 }
 
 /** Stores each file of the tar in R2 under prefix (keys in stored), but the player's files. */
@@ -142,17 +146,19 @@ async function store(
 ): Promise<Upload> {
   const files = new Map<string, number>();
   const manifests = new Map<string, string>();
+  const lists: string[] = [];
   await readTar(body, limit, tooLarge, async (path, size, data) => {
     if (PLAYER_FILES.test(path)) return;
     const key = prefix + path;
     stored.push(key);
     files.set(path, size);
     const options = { httpMetadata: { contentType: contentType(path) } };
-    if (path === MANIFEST || path.endsWith(`/${MANIFEST}`) || size === 0) {
+    if (path === MANIFEST || path.endsWith(`/${MANIFEST}`) || SITE_LIST.test(path) || size === 0) {
       const parts: Uint8Array[] = [];
       for await (const chunk of data) parts.push(chunk);
       const bytes = concat(parts);
       if (path.endsWith(MANIFEST)) manifests.set(path, new TextDecoder().decode(bytes));
+      if (SITE_LIST.test(path)) lists.push(new TextDecoder().decode(bytes));
       await bucket.put(key, bytes, options);
       return;
     }
@@ -173,7 +179,7 @@ async function store(
     const failed = await put;
     if (failed != null) throw failed;
   });
-  return { files, manifests };
+  return { files, manifests, lists };
 }
 
 interface Manifest {
@@ -199,6 +205,7 @@ function parseManifest(source: string): Manifest | null | undefined {
   // The web app shows them (web.ts).
   const description = get("description");
   if (typeof get("title") !== "string" || (description != null && typeof description !== "string")) return null;
+  if (typeof get("chapters") !== "number") return null;
   const listed: { path: string; bytes: number }[] = [];
   for (const file of files) {
     const path: unknown = Reflect.get(Object(file), "path");
@@ -211,14 +218,44 @@ function parseManifest(source: string): Manifest | null | undefined {
 }
 
 /** The checks of an upload: what sites/<id>.json keeps, or a refusal. */
-async function check({ files, manifests }: Upload, env: Env, config: Settings): Promise<Site> {
+/** Whether the text is a site list of aula site: what the web app reads of it (web.ts), the
+ * kind of the root and the title and the videos of each series. */
+function isSiteList(source: string): boolean {
+  let json: unknown;
+  try {
+    json = JSON.parse(source);
+  } catch {
+    return false;
+  }
+  const right: unknown = Reflect.get(Object(json), "right");
+  const series: unknown = Reflect.get(Object(right), "series");
+  const root: unknown = Reflect.get(Object(right), "root");
+  if (root !== "video" && root !== "series" && root !== "library") return false;
+  if (!Array.isArray(series)) return false;
+  return series.every((one: unknown) => {
+    const videos: unknown = Reflect.get(Object(one), "videos");
+    return (
+      typeof Reflect.get(Object(one), "title") === "string" &&
+      Array.isArray(videos) &&
+      videos.every((video: unknown) => typeof Reflect.get(Object(video), "id") === "string")
+    );
+  });
+}
+
+async function check({ files, manifests, lists }: Upload, env: Env, config: Settings): Promise<Site> {
   if (manifests.size === 0) {
     throw new Refusal(400, `the upload has no ${MANIFEST}: send the folder that aula site wrote (tar -C out -c .)`);
   }
-  if (![...files.keys()].some((path) => /^site-[0-9a-f]+\.json$/.test(path))) {
+  if (![...files.keys()].some((path) => SITE_LIST.test(path))) {
     throw new Refusal(
       400,
       "the upload has no site list (site-<build>.json): send the whole folder that aula site wrote, not one video of it",
+    );
+  }
+  if (lists.length !== 1 || !lists.every(isSiteList)) {
+    throw new Refusal(
+      400,
+      "the site list (site-<build>.json) is not the one of aula site: send the folder that it wrote",
     );
   }
   let aula: string | null | undefined = null;

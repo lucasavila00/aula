@@ -582,7 +582,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     });
   });
 
-  await test.step("the web app signs in at Keycloak, and plays a video of main at its published link", async () => {
+  /** The banner and the videos of a repository on the front page. */
+  const section = (root: string) => page.getByRole("listitem", { name: `Repository ${root}`, exact: true });
+
+  await test.step("the web app signs in at Keycloak, and a repository shows its series", async () => {
     await page.goto(`${APP}/`);
     // The app sends the browser to the issuer: Keycloak's sign-in page.
     expect(page.url()).toContain(`${ISSUER}/protocol/openid-connect/auth`);
@@ -590,27 +593,30 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
     await page.waitForURL(`${APP}/`);
-    await page.getByRole("link", { name: "finance", exact: true }).click();
+    await expect(page.getByText("alice@example.com")).toBeVisible();
+    await section("finance")
+      .getByRole("link", { name: /^finance/ })
+      .click();
     await page.waitForURL(`${APP}/repositories/finance`);
-    await expect(page.getByText(base.slice(0, 7))).toBeVisible();
-    // The Kumo block shows the files of main.
-    await expect(page.getByText("aula.json").first()).toBeVisible();
-    const frame = page.locator('iframe[title="two-columns on main"]');
-    await expect(frame).toHaveAttribute("src", published("two-columns"));
-    await plays(page.frameLocator('iframe[title="two-columns on main"]'));
+    // The root of finance is a series of two videos, and its main is published.
+    const series = page.getByRole("region", { name: "Finance", exact: true });
+    await expect(series.getByRole("heading", { name: "Finance" })).toBeVisible();
+    await expect(series.getByRole("link", { name: /^Two Columns(?! Short)/ })).toHaveAttribute(
+      "href",
+      published("two-columns"),
+    );
+    await expect(series).toContainText("2 videos");
     // The reads of the git views need the session.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
   });
 
-  /** The section of a repository on the home page. */
-  const section = (root: string) => page.getByRole("region", { name: root, exact: true });
-
-  await test.step("the home page lists the published videos of each repository, and one plays", async () => {
+  await test.step("the front page lists the published videos of each repository, and one plays", async () => {
     await page.goto(`${APP}/`);
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByLabel("New repository").fill("safety");
-    await page.getByRole("button", { name: "Create" }).click();
+    await page.getByRole("button", { name: "Create repository" }).click();
     await page.waitForURL(`${APP}/repositories/safety`);
-    await expect(page.getByText("main has no commit yet")).toBeVisible();
+    await expect(page.getByText("No videos yet")).toBeVisible();
     expect((await tool(bearer, "list", {})).text).toContain("safety: no branch");
 
     await page.goto(`${APP}/`);
@@ -625,7 +631,21 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     );
     const firstWeekLink = section("onboarding").getByRole("link", { name: "Your First Week", exact: true });
     await expect(firstWeekLink).toHaveAttribute("href", `${APP}/r/onboarding/two-columns-short/`);
-    await expect(section("safety")).toContainText("No published video");
+    await expect(section("finance")).toContainText("2 videos");
+    await expect(section("onboarding")).toContainText("1 video");
+    await expect(section("safety")).toContainText("No videos yet");
+    // The front page as a person sees it, on a desktop and on a phone.
+    for (const [width, height] of [
+      [1280, 800],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await test.info().attach(`front page ${String(width)}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: "image/png",
+      });
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
     // The click opens the published link, which sends the browser to the site of main.
     const opened = page.waitForRequest(`${APP}/r/onboarding/two-columns-short/`);
     await firstWeekLink.click();
@@ -682,7 +702,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     await page.getByRole("button", { name: "Publish" }).click();
     await page.waitForURL(`${APP}/repositories/finance`);
     expect(main()).toBe(bob);
-    await expect(page.getByText(bob.slice(0, 7))).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Two Columns by Bob\b/ })).toHaveAttribute(
+      "href",
+      published("two-columns"),
+    );
     expect(await title("two-columns")).toBe("Two Columns by Bob");
     await page.goto(`${APP}/`);
     await expect(section("finance").getByRole("link", { name: "Two Columns by Bob", exact: true })).toHaveAttribute(
@@ -732,9 +755,19 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(gitOk(work, "ls-remote", "origin", "refs/heads/egress")).not.toBe("");
 
     await page.goto(`${APP}/`);
-    await page.getByRole("button", { name: "Delete onboarding" }).click();
+    await page.getByRole("button", { name: "More about onboarding" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await expect(section("onboarding")).toBeHidden();
     await expect(section("finance")).toBeVisible();
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
+  });
+
+  await test.step("Sign out ends the session at Keycloak too", async () => {
+    await page.getByRole("button", { name: "Sign out" }).click();
+    // Keycloak asks to confirm a sign-out that has no ID token, then comes back to the app, which
+    // has no session: the sign-in page again.
+    await page.locator("#kc-logout").click();
+    await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
+    await expect(page.locator("#username")).toBeVisible();
   });
 });

@@ -1,6 +1,7 @@
 // The web app of the app's origin: a person sees the published videos of every repository (one
-// for each root), main and the branches of each, what a branch changes, in the code and in the player, and publishes it.
-// The agent writes every change; the web app writes no video.
+// for each root) and of each of its series, the branches of each, what a branch changes, in the
+// code and in the player, and publishes it. The agent writes every change; the web app writes no
+// video.
 //
 // Each page is a route here that reads its data and answers an Inertia page (inertia.ts): the
 // React component of web/pages.tsx and its props. Each action (create, delete, Publish) is a
@@ -13,10 +14,10 @@ import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } fr
 
 import { type Built, readBuild, videoLinks } from "./build.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
-import { away, page, type Props, redirect } from "./inertia.ts";
+import { away, page as inertiaPage, type Props, redirect } from "./inertia.ts";
 import { branches, deleteBranch, makeRepository, repository, ROOT_RULE, validRoot } from "./repos.ts";
-import { callback, hasSession, login } from "./session.ts";
-import { MANIFEST } from "./upload.ts";
+import { callback, hasSession, login, logout, sessionUser } from "./session.ts";
+import { MANIFEST, SITE_LIST } from "./upload.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
 const NAMESPACE = "default";
@@ -73,13 +74,21 @@ const check = (built: Built | null | undefined): Check =>
 const foldersOf = (built: Built | null | undefined): readonly string[] =>
   built == null || "errors" in built ? [] : built.videos;
 
-/** A video of a page: its folder in the root ("" for a root of one video), its title and its
- * description, and its link. */
+/** A video of a page: its folder in the root, its title, its description and its chapter count
+ * (of its aula-bundle.json), and its link. */
 interface Video {
   readonly video: string;
   readonly title: string;
   readonly description: string | null | undefined;
+  readonly chapters: number;
   readonly link: string;
+}
+
+/** What the root of a build is (one video, one series or a library), and its series with their
+ * videos, in the order of its site. */
+interface Published {
+  readonly kind: "video" | "series" | "library";
+  readonly series: readonly { readonly title: string; readonly videos: readonly Video[] }[];
 }
 
 /** The videos of the build of a commit of a root, with the title and the description of the
@@ -97,13 +106,48 @@ async function videosOf(
   return Promise.all(
     built.videos.map(async (video, at): Promise<Video> => {
       const object = await env.BUNDLES.get(`sites/${built.site}/${video === "" ? "" : `${video}/`}${MANIFEST}`);
-      // The check of the site (upload.ts) let in only a manifest with a title and a description.
-      const manifest = await object?.json<{ title: string; description: string | null | undefined }>();
+      // The check of the site (upload.ts) let in only a manifest with a title, a description and
+      // a chapter count.
+      const manifest = await object?.json<{
+        title: string;
+        description: string | null | undefined;
+        chapters: number;
+      }>();
       if (manifest == null) throw new Error(`the site ${built.site} has no ${MANIFEST} for ${video}`);
-      return { video, title: manifest.title, description: manifest.description, link: links[at] ?? "" };
+      const { title, description, chapters } = manifest;
+      return { video, title, description, chapters, link: links[at] ?? "" };
     }),
   );
 }
+
+/** The published videos of a root: the build of its main, by series (its site list). */
+async function publishedOf(env: Env, config: Settings, root: string): Promise<Published> {
+  const main = (await refsOf(env, root))?.find(({ name }) => name === "main")?.commit;
+  const built = main == null ? null : await readBuild(env.BUNDLES, root, main);
+  if (built == null || "errors" in built) return { kind: "series", series: [] };
+  const videos = await videosOf(env, config, root, built, null);
+  const listed = await env.BUNDLES.list({ prefix: `sites/${built.site}/site-`, delimiter: "/" });
+  const key = listed.objects.find((object) => SITE_LIST.test(object.key.slice(`sites/${built.site}/`.length)))?.key;
+  const object = key == null ? null : await env.BUNDLES.get(key);
+  // The check of the site (upload.ts) let in only a site list with a root and its series.
+  const list = await object?.json<{
+    right: { root: Published["kind"]; series: { title: string; videos: { id: string }[] }[] };
+  }>();
+  if (list == null) throw new Error(`the site ${built.site} has no site list`);
+  return {
+    kind: list.right.root,
+    series: list.right.series
+      .map(({ title, videos: ids }) => ({
+        title,
+        videos: ids.flatMap(({ id }) => videos.filter((video) => video.video === id)),
+      }))
+      .filter((series) => series.videos.length > 0),
+  };
+}
+
+/** A page, with the signed-in user that each page shows. */
+const page = (request: Request, component: string, props: Props): Response =>
+  inertiaPage(request, component, { user: sessionUser(request), ...props });
 
 /** The commit of each branch of a root (main too), or null when there is no root. */
 async function refsOf(env: Env, root: string): Promise<{ name: string; commit: string }[] | null | undefined> {
@@ -129,26 +173,18 @@ async function repositories(env: Env): Promise<string[]> {
 async function videosPage(request: Request, env: Env, config: Settings, errors: Props): Promise<Response> {
   const rows = await Promise.all(
     (await repositories(env)).map(async (root) => {
-      const main = (await refsOf(env, root))?.find(({ name }) => name === "main")?.commit;
-      const built = main == null ? null : await readBuild(env.BUNDLES, root, main);
-      return { root, videos: await videosOf(env, config, root, built, null) };
+      const { kind, series } = await publishedOf(env, config, root);
+      return { root, series: kind === "library" ? series.length : null, videos: series.flatMap((one) => one.videos) };
     }),
   );
   return page(request, "Videos", { repositories: rows, errors });
 }
 
-/** The page of main of a root: its files and history (the Kumo block), and its videos. */
+/** The page of a root: the published videos of its main, by series. */
 async function mainPage(request: Request, env: Env, config: Settings, root: string): Promise<Response> {
-  const refs = await refsOf(env, root);
-  if (refs == null) return text(404, `there is no repository ${root}`);
-  const main = refs.find(({ name }) => name === "main")?.commit;
-  const built = main == null ? null : await readBuild(env.BUNDLES, root, main);
-  return page(request, "Repository", {
-    root,
-    main,
-    check: main == null ? null : check(built),
-    videos: await videosOf(env, config, root, built, null),
-  });
+  if ((await refsOf(env, root)) == null) return text(404, `there is no repository ${root}`);
+  const { kind, series } = await publishedOf(env, config, root);
+  return page(request, "Repository", { root, kind, series });
 }
 
 /** The page of the branches of a root (not main): the last commit of each, and its check. */
@@ -222,7 +258,7 @@ export async function web(
   if (pathname === "/login") return login(url, config);
   if (pathname === "/callback") return callback(request, url, config);
   if (pathname.startsWith(`${API}/`)) return artifactsHandler(env, config)(request);
-  const route = /^\/(?:repositories(?:\/([^/]+)(\/branches(?:\/(.+))?)?)?)?$/.exec(pathname);
+  const route = /^\/(?:logout|repositories(?:\/([^/]+)(\/branches(?:\/(.+))?)?)?)?$/.exec(pathname);
   if (route == null) return null;
   if (!(await hasSession(request, config))) return away(request, `/login?next=${encodeURIComponent(pathname)}`);
   const method = request.method;
@@ -230,6 +266,7 @@ export async function web(
   if (method !== "GET" && method !== "HEAD" && request.headers.get("Origin") !== config.app.origin) {
     return text(403, "an action of the web app comes from its own pages");
   }
+  if (pathname === "/logout") return method === "POST" ? logout(request, config) : text(405, "sign out with POST");
   const [, root, rest, branch] = route;
   if (root == null) {
     if (method === "GET" && pathname === "/") return videosPage(request, env, config, {});
