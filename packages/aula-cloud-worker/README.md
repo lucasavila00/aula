@@ -18,6 +18,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/mcp.ts` | The MCP server and its tools `upload`, `list`, `remote`, `publish` and `show`. |
 | `src/show.ts`, `web/card.ts`, `web/card.html` | The tool `show` and its view in the chat (MCP Apps): one HTML file with its script inside. |
 | `src/upload.ts`, `src/tar.ts` | The upload URL and the upload of a site. |
+| `src/players.ts`, `src/mime.ts` | The player of an aula version from npm into R2, and the content type of each stored file. |
 | `src/repos.ts` | The repositories in Artifacts: `list`, `remote` (a plain git URL and a write token), and the git of `publish`. |
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, the Durable Object `Builder`), the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
 | `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, and a refusal of each push that names `main`. |
@@ -25,4 +26,4 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 
 - `pnpm build` bundles `src/index.ts` with esbuild into `dist/worker.js`, and `web/main.tsx` into `dist/app/` (with the standalone style of Kumo). It puts the bundle of `web/card.ts` into `web/card.html`, the view of `show`, and the Worker gets that page as a constant. It puts the license file of each bundled package into `dist/licenses/`. `pnpm --filter @beff/aula-cloud build` runs it first.
 - The dependencies are pinned. `@modelcontextprotocol/server` is the version that `agents` needs.
-- The tests are `packages/web-tests/tests/cloud.spec.ts` and `cloud-upgrade.spec.ts`: they run the Worker with `aula-cloud dev`, in an install of the packed `@beff/aula-cloud`.
+- The tests are `packages/web-tests/tests/cloud.spec.ts` and `cloud-upgrade.spec.ts`: they run the Worker with `aula-cloud dev`, in an install of the packed `@beff/aula-cloud`, with a local fake npm registry for players. The unit tests of `src/` are in `test/`.

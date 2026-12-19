@@ -51,7 +51,7 @@ Do steps 1, 2 and 4 to 7 of [The first install](../OPERATING.md#the-first-instal
 | Check | Expected |
 | --- | --- |
 | The last line of `deploy` | `deployed aula-cloud <V> at <APP_URL>` |
-| `curl -s -o /dev/null -w "%{http_code}\n" <APP_URL>/players/<V>/` | `200`. The certificate of a new custom domain can take some minutes. |
+| `curl -s -o /dev/null -w "%{http_code}\n" <APP_URL>/players/<V>/` | `404`. The certificate of a new custom domain can take some minutes. |
 | [Check a deploy](../OPERATING.md#check-a-deploy) of OPERATING.md | Each result as it shows. |
 
 ## 3. Test the web app

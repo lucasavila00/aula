@@ -21,11 +21,10 @@ Until aula v1, an install is disposable (ADR 27): no migrations, no upgrade code
 | `template/` | `wrangler.jsonc` and the Container of the builds. |
 | `migrations/` | The D1 migrations. There is none yet, and npm packs no empty folder. |
 | `scripts/build.ts` | The published manifest: it adds the player of its own version. |
-| `scripts/players.ts` | `pnpm version-packages` adds the player of the version that it releases. |
 
 - `pnpm build` builds the Worker and copies `dist/worker.js`, `dist/app/` and `dist/licenses/` into `dist/`.
-- `package.json` depends on Wrangler and on each released player (`"aula-player-<version>": "npm:@beff/aula-player@<version>"`). Thus an install goes from any version to any later version in one `deploy`.
-- A release only adds D1 migrations and Durable Objects.
+- `package.json` depends on Wrangler only. The published manifest depends also on the player of its own version (`"aula-player-<version>": "npm:@beff/aula-player@<version>"`), whose hosted files `deploy` and `dev` read. The Worker gets the player of any aula version from npm the first time a site needs it, stores it in R2 at `players/<version>/`, and serves it from R2.
+- A release adds only D1 migrations and Durable Objects.
 
 ## What `deploy` and `dev` write
 
@@ -37,9 +36,8 @@ Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
 | `src/worker.js`, `licenses/`, `public/app/` | `dist/` |
 | `container/` | `template/container/` |
 | `migrations/` | `migrations/` |
-| `public/players/<version>/` | Each player dependency |
 
-- The hosted files that `deploy` copies are those that the `aula-player.json` of each player lists (`hosted`). The D1 step is `wrangler d1 migrations apply --remote`.
+- The hosted files that `deploy` copies are those that the `aula-player.json` of the player of its own version lists (`hosted`). When the Worker first needs a player of another aula version, it gets its package from npm, stores it at `players/<version>/` in R2, and copies its hosted files of `AULA_LANGUAGE`. The D1 step is `wrangler d1 migrations apply --remote`.
 - [OPERATING.md](OPERATING.md) has the steps of `deploy` and the local URLs of `dev`.
 
 ## What the Worker does
@@ -55,13 +53,12 @@ Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
 | `/git/<repository>.git` | app | git's smart HTTP to the repository in Artifacts, with the write token of `remote` in the `Authorization` header. The URL holds no token: `remote` gives a plain URL and a `git clone -c http.<APP_URL>/git/.extraHeader="Authorization: Bearer <token>" <URL>` command, so the path `/git/` is the only one that gets the header. |
 | `/upload/<token>` | app | Takes a tar of the folder of `aula site` and stores it in R2. It runs no code of the upload. |
 | `/v/<id>/`, `/r/<repository>/@<commit>/<video>/`, `/r/<repository>/<video>/` | app | The links. Each sends the viewer to the media origin. On a public install they need no session. On a private install they need a session (else `/login?next=…`), then send a short-lived signed grant for the site to the media origin. |
-| `/s/<id>/` | media | The files of a site, and the player files of its aula version (`assets/`, `isolation.js`). On a public install they are open; on a private install they need the grant or the site's cookie, else 403. The page that runs the code of a video is here. |
-| `/players/<version>/` | app | Each player, from `public/players/`. |
+| `/s/<id>/` | media | The files of a site from R2, and the player files of its aula version (`assets/`, `isolation.js`) from `players/<aula>/` in R2. On a public install they are open; on a private install they need the grant or the site's cookie, else 403. The page that runs the code of a video is here. |
 | `/<sha256>/<name>` | app | A hosted file of R2, for anyone, with CORS. 404 when R2 does not have it. The CLI and the players of a repository whose `cloud` is the app read it. |
 
 ### The upload
 
-The upload is the whole folder of `aula site`. The Worker cannot run the engine, so it cannot fill the page of a player or make a site list. `aula site` made both: the page of each video (`<video>/index.html`) and the site list (`site-<build>.json`). The media origin serves them as they are, with the player files of the same aula version. The link opens the page of the video when the upload has one bundle, else the root of the site.
+The upload is the whole folder of `aula site`. The Worker cannot run the engine, so it cannot fill the page of a player or make a site list. `aula site` made both: the page of each video (`<video>/index.html`) and the site list (`site-<build>.json`). The media origin serves them as they are, with the player files of the same aula version from R2. The first upload of an aula version gets its player from npm (`players.ts`) before it answers. The link opens the page of the video when the upload has one bundle, else the root of the site.
 
 The upload URL is `<payload>.<HMAC>`, signed with `UPLOAD_SECRET`. R2 keeps `sites/<id>/` (the files), `sites/<id>.json` (the aula version and the path that the link opens) and `used/<id>`.
 
@@ -104,8 +101,8 @@ The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com
 | --- | --- |
 | `test/init.test.ts` | The files of `init`. |
 | `test/r2.test.ts` | The local check with Wrangler's local R2, and the list of the R2 API with a fake API. |
-| `packages/web-tests/tests/cloud.spec.ts` | The app, in an install of the packed package with `aula-cloud dev` and a real Keycloak in Docker: the tokens, the uploads and each refusal, the pushes and their builds in Containers, the guard of `main`, the requests that the Container can make, the card of `show`, `publish` (a fast-forward, a merge, a conflict), and the web app from the sign-in to the sign-out. |
-| `packages/web-tests/tests/cloud-upgrade.spec.ts` | An upgrade: an install of the version N, then the same checkout packed as N+1 with one more D1 migration, Durable Object and player. `deploy --dry-run` prints the plan and changes no state. `dev` of N+1 plays the link of N and keeps the data of N in D1. A setting with no value stops `dev` and `deploy --dry-run`. |
+| `packages/web-tests/tests/cloud.spec.ts` | The app, in an install of the packed package with `aula-cloud dev`, a local fake npm registry for players and a real Keycloak in Docker: the first upload gets the player from npm, a second upload of the same version does not, the tokens, the uploads and each refusal, the pushes and their builds in Containers, the guard of `main`, the requests that the Container can make, the card of `show`, `publish` (a fast-forward, a merge, a conflict), and the web app from the sign-in to the sign-out. |
+| `packages/web-tests/tests/cloud-upgrade.spec.ts` | An upgrade: an install of the version N, then the same checkout packed as N+1 with one more D1 migration, Durable Object and player. `deploy --dry-run` prints the plan and changes no state. `dev` of N+1 plays the link of N, an upload of N+1 gets the player of N+1 from npm, and D1 keeps the data of N. A setting with no value stops `dev` and `deploy --dry-run`. |
 
 CI runs the two web tests (the `cloud` group of `packages/web-tests/groups.ts`) in a Chromium job, when a change affects aula-cloud. One worker packs the packages and starts Keycloak one time for both.
 
