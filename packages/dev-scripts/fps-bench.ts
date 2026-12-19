@@ -227,8 +227,7 @@ async function serve(folder: string): Promise<{ url: string } & AsyncDisposable>
   };
 }
 
-/** The page side: the narrator workers are a fake that gives silence at once (as in
- * packages/web-tests/tests/smooth.spec.ts). */
+/** The page side: the narrator workers are a fake that gives silence at once. */
 const FAKE_NARRATOR = `
 const speech = (given) => {
   const words = Uint32Array.from({ length: given.length }, (_, i) => Math.round(24000 * 0.3 * i));

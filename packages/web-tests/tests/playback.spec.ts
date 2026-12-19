@@ -19,8 +19,6 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // The test knows that the sound started from the page (each sound that the page starts), and that
 // the build is ready from `data-build`: it uses no fixed sleeps.
 
-test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
-
 test.describe.configure({ mode: "serial" });
 
 const VIDEO = "Bank Funding and Solvency";
@@ -69,7 +67,7 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => {
   release();
-  // In the browsers this file skips, the page was never opened.
+  // A failed beforeAll opened no page.
   await page?.close();
 });
 

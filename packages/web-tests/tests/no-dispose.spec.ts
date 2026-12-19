@@ -52,8 +52,7 @@ const open = async (page: Page): Promise<void> => {
   await page.goto("/bank-funding-and-solvency/");
 };
 
-test("with no Symbol.dispose, as in Safari, the page builds a video", async ({ browser, browserName }) => {
-  test.skip(browserName !== "webkit", "the simulation of Safari runs in WebKit (Safari's engine) only");
+test("with no Symbol.dispose, as in Safari, the page builds a video", async ({ browser }) => {
   await using page = await browser.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

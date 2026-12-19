@@ -101,9 +101,7 @@ async function pick(page: Page, id: string): Promise<void> {
 
 test("the notice of a non-commercial voice shows in the picture and in the side column, and a pick of aula/aula removes both", async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== "chromium", "Chromium only");
   test.setTimeout(2 * 60_000);
   await fakeNarrator(page, fastNarrators, 0);
   await page.goto(SITE);

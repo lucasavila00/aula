@@ -18,10 +18,15 @@ const USES_BY_PATH: readonly Omit<Edge, "where">[] = [
   { from: "packages/aula-cli", to: "packages/aula-player" },
   // The sites of the web tests are the fixtures.
   { from: "packages/web-tests", to: "fixtures" },
-  // aula-cloud ships the build of its Worker, and cloud.spec.ts packs aula-cloud.
+  // aula-cloud ships the build of its Worker.
   { from: "packages/aula-cloud", to: "packages/aula-cloud-worker" },
-  { from: "packages/web-tests", to: "packages/aula-cloud" },
 ];
+
+/** The files of web-tests that only the aula-cloud tests use: cloud.spec.ts and
+ * cloud-upgrade.spec.ts pack aula-cloud, with cloud-setup.ts and the Keycloak of keycloak/. */
+function isCloudTest(file: string): boolean {
+  return /^packages\/web-tests\/(tests\/cloud[^/]*\.spec\.ts|cloud-setup\.ts|keycloak\/)/u.test(file);
+}
 
 /** The roots that `aula check` of the job `lint` checks. */
 const ROOTS = ["projects/en", "projects/pt-br", "projects/es", "fixtures"] as const;
@@ -54,6 +59,8 @@ export type CiJobs = {
   /** `all`, empty for no Vitest, or the folders of the Vitest filters, each with a `/` at the end. */
   vitest: string;
   web: boolean;
+  /** The aula-cloud tests in the first Chromium shard of the web tests. */
+  cloud: boolean;
 };
 
 /** All the jobs: a run on main, or a change that can affect everything. */
@@ -64,6 +71,7 @@ export const ALL_JOBS: CiJobs = {
   roots: ROOTS.join(" "),
   vitest: "all",
   web: true,
+  cloud: true,
 };
 
 /** The jobs that a change of `paths` runs. `folders` are the workspace package folders, `edges`
@@ -86,6 +94,7 @@ export function ciJobs(
   for (const folder of affected) for (const user of users.get(folder) ?? []) affected.add(user);
   const has = affected.has.bind(affected);
   const allVitest = has("fixtures") || has("examples/example-kit");
+  const cloud = has("packages/aula-cloud") || paths.some(isCloudTest);
   return {
     rust: false,
     lint: affected.size > 0,
@@ -98,6 +107,7 @@ export function ciJobs(
           .toSorted()
           .map((f) => `${f}/`)
           .join(" "),
-    web: has("packages/web-tests"),
+    web: has("packages/web-tests") || cloud,
+    cloud,
   };
 }

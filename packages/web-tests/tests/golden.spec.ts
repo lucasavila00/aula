@@ -159,8 +159,6 @@ async function showFrame(page: Page, chapter: number, frame: number): Promise<vo
 
 test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });
 
-test.skip(({ browserName }) => browserName === "firefox", "the golden frames are carried by Chromium and WebKit");
-
 /** The frames of each example, in the order of frames.json. */
 const EXAMPLES = Map.groupBy(FRAMES, (golden) => golden.example);
 
@@ -185,7 +183,7 @@ for (const [example, frames] of EXAMPLES) {
     });
 
     test.afterAll(async () => {
-      // In Firefox, which this file skips, the page was never opened.
+      // A failed beforeAll opened no page.
       await page?.close();
     });
 

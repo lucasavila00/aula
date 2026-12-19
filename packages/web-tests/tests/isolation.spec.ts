@@ -24,8 +24,6 @@ import { fakeNarrator } from "../narrator-swap.ts";
 
 test.use({ serviceWorkers: "allow" });
 
-test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
-
 const SPEAK_MS = 50;
 
 test.beforeEach(async ({ page }) => {
@@ -235,9 +233,7 @@ test("in a frame of a page of another origin, the page is not isolated: it shows
 
 test("after a hard reload, which skips the service worker, the page is not isolated: it shows the error screen and does not load again", async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== "chromium", "only Chromium has a hard reload in Playwright (CDP)");
   await page.goto(`${ISOLATION_SITE}first-video/`);
   await waitForPage(page, () => crossOriginIsolated, undefined, { timeout: 30_000 });
   const documents = loads(page, () => true);

@@ -16,8 +16,6 @@ const MARK = readFileSync(new URL("../../aula-engine/src/mark.svg", import.meta.
 // at a phone width and at a desktop width. The splash is the HTML and CSS of the build alone, so
 // the page here is that markup and nothing else (no server, no script).
 
-test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
-
 const LANGUAGES = ["en", "pt-BR", "es"];
 const WIDTHS = [360, 1280];
 
