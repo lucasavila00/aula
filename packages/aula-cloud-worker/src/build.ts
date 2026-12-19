@@ -528,7 +528,7 @@ export class Builder extends DurableObject<Env> {
     }
     const main = refs.find(({ ref }) => ref === MAIN)?.oid;
     const versions = await versionsAt(this.env, repository, main);
-    const history = await historyOf(url, auth, commit);
+    const history = await historyOf(repo, commit);
     const base = publishBase(versions, history);
     const squashed = squashedOf(history, base?.commit, versions);
     if (squashed.length === 0) {

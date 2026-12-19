@@ -19,7 +19,7 @@ import { createMcpHandler } from "agents/mcp/server";
 import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { readHosted } from "./build.ts";
-import { authorizeMedia } from "./media-auth.ts";
+import { authorizeMedia, mediaRedirect } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
 import { authorize, grantName, grantUser, oauthServer } from "./oauth.ts";
 import { contentType } from "./mime.ts";
@@ -78,11 +78,7 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   const access = await authorizeMedia(env.OAUTH_KV, request, url, config, id);
   if ("denied" in access) return access.denied;
   const { setCookie, redirect } = access;
-  if (redirect != null) {
-    const headers = new Headers({ Location: redirect });
-    if (setCookie != null) headers.append("Set-Cookie", setCookie);
-    return new Response(null, { status: 302, headers });
-  }
+  if (redirect != null) return mediaRedirect(redirect, setCookie);
   const site = await readSite(env.BUNDLES, id);
   if (site == null) return text(404, "no video at this link");
   const { aula } = site;

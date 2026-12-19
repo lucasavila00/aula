@@ -103,6 +103,15 @@ async function mediaCookie(config: Settings, site: string, user: string | null |
   return `${MEDIA_COOKIE}=${token}; Path=/s/${site}/; Max-Age=${String(COOKIE_SECONDS)}; HttpOnly; SameSite=None; Secure; Partitioned`;
 }
 
+/** The redirect that trades a grant for the site's cookie: the same URL without the grant. The
+ * app's page has COEP require-corp and frames the media origin, so the redirect carries
+ * Cross-Origin-Resource-Policy: cross-origin or the browser blocks the frame navigation. */
+export function mediaRedirect(redirect: string, setCookie: string | null | undefined): Response {
+  const headers = new Headers({ Location: redirect, "Cross-Origin-Resource-Policy": "cross-origin" });
+  if (setCookie != null) headers.append("Set-Cookie", setCookie);
+  return new Response(null, { status: 302, headers });
+}
+
 /** What the media origin may do with a request: refuse it with 403, or serve it with the user of
  * the request (null when the token has no user), set the cookie of a valid grant, and redirect to
  * the same URL without the grant. */

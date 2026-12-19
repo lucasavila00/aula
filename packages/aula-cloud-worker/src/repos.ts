@@ -4,10 +4,6 @@
 // main is the published history, and only publish moves it. Git is append-only (ADR 31): no ref
 // is deleted, and a ref moves only forward.
 
-import { fetch as fetchGit, init, isDescendent, readCommit } from "isomorphic-git";
-import http from "isomorphic-git/http/web";
-
-import { memoryFs } from "./memory-fs.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
 /** The branch that only publish moves. */
@@ -170,14 +166,24 @@ export interface Auth {
   readonly password: string;
 }
 
-/** Whether `ancestor` is in the history of `commit`. It fetches only the commit and its history (a
- * Worker has 128 MB). */
-export async function descends(url: string, auth: Auth, ancestor: string, commit: string): Promise<boolean> {
-  const fs = memoryFs();
-  const dir = "/root";
-  await init({ fs, dir, defaultBranch: "main" });
-  await fetchGit({ fs, http, dir, url, onAuth: () => auth, ref: commit, singleBranch: true, tags: false });
-  return isDescendent({ fs, dir, oid: commit, ancestor, depth: -1 });
+/** Whether `ancestor` is in the history of `commit`, strictly before it (as isomorphic-git's
+ * isDescendent): the parents of `commit` and their ancestors. */
+export async function descends(repo: ArtifactsRepo, ancestor: string, commit: string): Promise<boolean> {
+  if (commit === ancestor) return false;
+  const seen = new Set<string>([commit]);
+  const stack = [commit];
+  for (let oid = stack.pop(); oid != null; oid = stack.pop()) {
+    const read = await repo.readCommit(oid);
+    if (read == null) continue;
+    for (const parent of read.parents) {
+      if (parent === ancestor) return true;
+      if (!seen.has(parent)) {
+        seen.add(parent);
+        stack.push(parent);
+      }
+    }
+  }
+  return false;
 }
 
 /** A pack with no object: the push of a commit that the repository has. */
@@ -231,24 +237,32 @@ export interface HistoryCommit {
   readonly time: number;
 }
 
-/** The whole history of a commit: each commit that it has (itself too), by id. It fetches only the
- * commit and its history (a Worker has 128 MB). */
-export async function historyOf(url: string, auth: Auth, commit: string): Promise<Map<string, HistoryCommit>> {
-  const fs = memoryFs();
-  const dir = "/root";
-  await init({ fs, dir, defaultBranch: "main" });
-  await fetchGit({ fs, http, dir, url, onAuth: () => auth, ref: commit, singleBranch: true, tags: false });
+/** The whole history of a commit: each commit that it has (itself too), by id. Each first-parent
+ * chain comes in one page of `repo.log`; a merge's other parents start their own chain. It reads
+ * the binding, not a git fetch: a repository whose default branch has no commit advertises no
+ * HEAD, which isomorphic-git's fetch refuses. */
+export async function historyOf(repo: ArtifactsRepo, commit: string): Promise<Map<string, HistoryCommit>> {
   const history = new Map<string, HistoryCommit>();
-  const next = [commit];
-  for (let oid = next.pop(); oid != null; oid = next.pop()) {
-    if (history.has(oid)) continue;
-    const { commit: read } = await readCommit({ fs, dir, oid });
-    history.set(oid, {
-      parents: read.parent,
-      subject: read.message.split("\n")[0] ?? "",
-      time: read.committer.timestamp,
-    });
-    next.push(...read.parent);
+  const pending = new Set<string>([commit]);
+  const limit = 1000;
+  while (pending.size > 0) {
+    const [ref] = pending;
+    if (ref == null) break;
+    pending.delete(ref);
+    if (history.has(ref)) continue;
+    for (let offset = 0; ; offset += limit) {
+      const page = await repo.log({ ref, limit, offset });
+      for (const read of page) {
+        if (history.has(read.hash)) continue;
+        history.set(read.hash, {
+          parents: read.parents,
+          subject: read.message.split("\n")[0] ?? "",
+          time: read.committedAt,
+        });
+        for (const parent of read.parents) if (!history.has(parent)) pending.add(parent);
+      }
+      if (page.length < limit) break;
+    }
   }
   return history;
 }
