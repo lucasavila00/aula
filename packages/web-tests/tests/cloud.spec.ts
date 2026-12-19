@@ -959,40 +959,47 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       text: [`main of onboarding is ${firstWeek}`, `${APP}/r/onboarding/two-columns-short/`].join("\n"),
       refused: false,
     });
-    // The finance branch is approved for the card's Publish.
+    // A person approves the finance branch, then the MCP tool publish publishes it.
     await verdictAs(session, "finance", "maria/two-columns", base, "approved");
+    expect(await tool(bearer, "publish", { repository: "finance", commit: base })).toEqual({
+      text: [`main of finance is ${base}`, published("two-columns"), published("two-columns-short")].join("\n"),
+      refused: false,
+    });
   });
 
-  await test.step("show gives a card in the chat: Open plays the commit, and Publish makes main", async () => {
+  await test.step("show gives one card for each video: its title, project, draft or published, and its link", async () => {
     const link = preview("maria/two-columns", "two-columns");
+    const publishedLink = published("two-columns");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
-    const { view, log } = await showInHost(chat.page, bearer, [link]);
-    const card = view.getByRole("article");
-    await expect(card.getByRole("heading")).toHaveText("two-columns");
-    await expect(card).toContainText(`finance · maria/two-columns @${base.slice(0, 7)} · not published`);
-    await card.getByRole("button", { name: "Open the video" }).click();
+    const { view, log } = await showInHost(chat.page, bearer, [link, publishedLink]);
+    const cards = view.getByRole("article");
+    await expect(cards).toHaveCount(2);
+    const draft = cards.nth(0);
+    await expect(draft.getByRole("heading")).toHaveText("Two Columns");
+    await expect(draft).toContainText("finance · draft maria/two-columns");
+    const watch = draft.getByRole("link", { name: `Watch: ${link}` });
+    await expect(watch).toHaveAttribute("href", link);
+    await expect(draft.getByRole("button")).toHaveCount(0);
+    await watch.click();
     await expect.poll(() => log.opened).toEqual([link]);
     await using tab = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => tab.page.close() };
     await tab.page.goto(link);
     await plays(tab.page);
 
-    await card.getByRole("button", { name: "Publish" }).click();
-    await expect(card).toContainText("finance · published");
-    await expect(card.getByRole("status")).toHaveText(published("two-columns"));
-    const said = [`main of finance is ${base}`, published("two-columns"), published("two-columns-short")].join("\n");
-    expect(log.calls).toEqual([
-      {
-        params: { name: "publish", arguments: { repository: "finance", commit: base } },
-        result: { content: [{ type: "text", text: said }], isError: false },
-      },
-    ]);
-    expect(log.context).toEqual([`Publish of two-columns (finance @${base}): ${said}`]);
-    expect(main()).toBe(base);
-    // Open now opens the published link.
-    await card.getByRole("button", { name: "Open the video" }).click();
-    await expect.poll(() => log.opened).toEqual([link, published("two-columns")]);
-    await tab.page.goto(published("two-columns"));
+    const publishedCard = cards.nth(1);
+    await expect(publishedCard.getByRole("heading")).toHaveText("Two Columns");
+    await expect(publishedCard).toContainText("finance · published");
+    const watchPublished = publishedCard.getByRole("link", { name: `Watch: ${publishedLink}` });
+    await expect(watchPublished).toHaveAttribute("href", publishedLink);
+    await expect(publishedCard.getByRole("button")).toHaveCount(0);
+    await watchPublished.click();
+    await expect.poll(() => log.opened).toEqual([link, publishedLink]);
+    await tab.page.goto(publishedLink);
     await plays(tab.page);
+
+    await expect(view.getByRole("button", { name: "Publish" })).toHaveCount(0);
+    expect(log.calls).toEqual([]);
+    expect(log.context).toEqual([]);
     expect(log.requests).toEqual([]);
     expect(log.blocked).toEqual([]);
   });
@@ -1688,7 +1695,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const { view } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
     await expect(card).toContainText(warning);
-    await expect(card.getByRole("button", { name: "Publish" })).toBeEnabled();
+    await expect(card.getByRole("link", { name: `Watch: ${link}` })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Publish" })).toHaveCount(0);
 
     await verdictAs(session, "legacy", "old", olderCommit, "approved");
     const publishedOlder = await tool(bearer, "publish", { repository: "legacy", commit: olderCommit });

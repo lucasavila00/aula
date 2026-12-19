@@ -882,21 +882,20 @@ export const videoLongNames: VideoProps = {
 };
 
 // The MCP card of the tool show.
-export const cardCommit: Card = {
+export const cardDraft: Card = {
   kind: "commit",
   link: `${APP}/r/demo-videos/@7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2/intro/`,
-  video: "intro",
+  title: "Getting started",
   repository: "demo-videos",
-  commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
   branches: ["feature/add-docs"],
 };
 export const cardOlderAula: Card = {
-  ...cardCommit,
+  ...cardDraft,
   behind: behindWarning("0.38.0", "0.41.0"),
 };
 export const cardPublished: Card = {
   kind: "main",
   link: `${APP}/r/demo-videos/intro/`,
-  video: "intro",
+  title: "Getting started",
   repository: "demo-videos",
 };

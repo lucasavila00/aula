@@ -4,7 +4,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 
 | Who | Gets |
 | --- | --- |
-| A person who asks Claude for a video | A card for the video in the chat, which opens it and publishes it. |
+| A person who asks Claude for a video | A card for the video in the chat, which opens it. |
 | A viewer | A link that plays the video in the browser. The person signs in first. |
 | A reviewer | A page for each change: the new video beside the published video, the code diff and the result of the checks. A person approves the change or asks for changes there. |
 | The IT admin | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`. |
@@ -68,12 +68,13 @@ claude mcp add --transport http aula-cloud https://videos.acme.com/mcp
 
 The first time, the app asks you to allow Claude, then sends you to the sign-in page of your company. The connection then lasts 30 days. If your company removes your access, it stops within one hour.
 
-Then ask Claude for a video. Claude shows a card for each video:
+Then ask Claude for a video. Claude shows a card for each video with its title, its project and draft (or `published`), and its link:
 
-| Button | Does |
+| Part | Does |
 | --- | --- |
-| **Open the video** | Plays the video in a new browser tab. |
-| **Publish** | Publishes the video after a person approved the latest version on the branch page. The card shows the published link, or why the app refused. |
+| `Watch: <link>` | Plays the video in a new browser tab. |
+
+The card has no buttons and does not publish. The agent publishes with the MCP tool `publish`, after a person approved the latest version on the branch page.
 
 ### See and publish the videos
 

@@ -68,9 +68,10 @@ Each repository is one git repository of Cloudflare Artifacts.
 
 The tool `show` has a view (`ui://aula-cloud/videos.html`), an [MCP App](https://github.com/modelcontextprotocol/ext-apps).
 
-- **Open the video** asks the host to open the link (`ui/open-link`).
-- **Publish** calls the tool `publish` through the host, with the token of the connector. The card tells the model the result (`ui/update-model-context`). It refuses, as the branch page does, until a person approved the head commit on the branch page.
-- A card of a commit whose build used an older aula than the app shows the warning. Publish stays enabled.
+- The card shows the title of the video, its project and draft (`<project> · draft <branch>`) or `published`, and its link as `Watch: <link>`.
+- A click on the link asks the host to open it (`ui/open-link`).
+- The card has no buttons and does not publish. The MCP tool `publish` stays, for the agent.
+- A card of a commit whose build used an older aula than the app shows the warning.
 - The view makes no request: it declares no CSP, so the host blocks each one. It holds no token, and it runs and loads no file of a bundle.
 - The player does not run in the chat. In a view, Claude loads another site only in a frame (`frameDomains`), and it permits that for a custom connector only in some organizations. aula-cloud is always a custom connector.
 
