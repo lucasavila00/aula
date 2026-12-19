@@ -85,7 +85,6 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
             ...tested,
             runStorage,
             fs: testFs,
-            log: silentLog,
             http: (url) => {
               asked.push(url);
               return Promise.resolve(new Response("not here", { status: 404 }));

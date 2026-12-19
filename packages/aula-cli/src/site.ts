@@ -59,7 +59,6 @@ import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { cliVersion, PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { Parsers, type ProvidedModules } from "./parsers.ts";
-import { printDiagnostics } from "./problems.ts";
 import { resolveRepositoryProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the base path (null: none), whether draft
@@ -351,7 +350,8 @@ export async function site(
   // A build does not finish with a chapter that fails: no file is written.
   const failed = scriptProblems(projects);
   if (failed.length > 0) {
-    await printDiagnostics(capabilities, folder, failed, (line) => capabilities.log.err(line.trimEnd()));
+    const problems = engine.engine.renderDiagnostics(failed);
+    if (problems !== "") capabilities.log.err(problems.trimEnd());
     return false;
   }
   const { files, copied } = await siteFiles(capabilities, folder, resolved, {

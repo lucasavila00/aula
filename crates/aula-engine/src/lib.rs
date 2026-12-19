@@ -683,8 +683,10 @@ impl Guest for Component {
         checked: bindings::exports::aula::engine::engine::PreviewCheck,
         timing: Vec<bindings::exports::aula::engine::engine::PreviewTiming>,
         written: Vec<String>,
+        thumbnail: Option<String>,
+        notes: u32,
     ) -> bindings::exports::aula::engine::engine::CheckEnd {
-        plan::preview::preview_end(checked, timing, written)
+        plan::preview::preview_end(checked, timing, written, thumbnail, notes)
     }
     fn export_format(
         height: Option<u32>,
@@ -713,12 +715,7 @@ impl Guest for Component {
     fn export_drawn_stop(drawn: Vec<bindings::exports::aula::engine::engine::ExportDrawn>) -> bool {
         plan::export::export_drawn_stop(drawn)
     }
-    fn export_sync(
-        out: String,
-        video: f64,
-        narration: f64,
-        fps: u32,
-    ) -> Result<String, Diagnostic> {
+    fn export_sync(out: String, video: f64, narration: f64, fps: u32) -> Result<(), Diagnostic> {
         plan::export::export_sync(out, video, narration, fps)
     }
     fn slide_layout(
@@ -2852,15 +2849,11 @@ impl Guest for Component {
     fn paragraph_at(t: bindings::aula::engine::types::ChapterText, line: u32) -> Option<u32> {
         convert::chapter_text(t).paragraph_at(line).map(|i| i as u32)
     }
-    fn render_diagnostic(d: Diagnostic, text: Option<String>) -> String {
-        let mut x = convert::from_wit(d);
-        if let Some(text) = text {
-            x = convert::with_source(x, &text);
-        }
-        x.render()
+    fn render_diagnostic(d: Diagnostic) -> String {
+        convert::from_wit(d).render()
     }
-    fn with_source(d: Diagnostic, text: String) -> Diagnostic {
-        convert::diagnostic(&convert::with_source(convert::from_wit(d), &text))
+    fn render_diagnostics(findings: Vec<Diagnostic>) -> String {
+        check::render_diagnostics_text(&findings)
     }
     fn thrown_diagnostic(
         chain: Vec<bindings::exports::aula::engine::engine::Thrown>,
@@ -2938,8 +2931,22 @@ impl Guest for Component {
     ) -> Diagnostic {
         check::cue_no_spoken(&cue, chapter)
     }
-    fn check_text(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
-        check::check_text(&v)
+    fn check_report(report: bindings::exports::aula::engine::engine::CheckReportInput) -> String {
+        check::check_report(
+            &report.label,
+            &report.videos,
+            report.skipped,
+            &report.series,
+            report.site,
+        )
+    }
+    fn word_notes(
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
+        script: Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>>,
+        scope: Option<Vec<u32>>,
+        unclear: Vec<Vec<Vec<bindings::exports::aula::engine::engine::UnclearWord>>>,
+    ) -> Vec<bindings::exports::aula::engine::engine::WordNote> {
+        check::check_notes(language, script, scope, unclear)
     }
     fn check_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::check_json(&v)
@@ -2953,8 +2960,8 @@ impl Guest for Component {
     fn timeline_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::timeline_json(&v)
     }
-    fn count_line(name: String, errors: u32, warnings: u32, open_moves: u32) -> String {
-        check::count_line(&name, errors, warnings, open_moves)
+    fn count_line(name: String, errors: u32, warnings: u32, open_moves: u32, notes: u32) -> String {
+        check::count_line(&name, errors, warnings, open_moves, notes)
     }
     fn phonemize(
         text: String,

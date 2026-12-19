@@ -1,5 +1,5 @@
-//! The one format in which the aula tools report a problem: the severity and the code, what is
-//! wrong, the place, the source line and a hint for the fix.
+//! The one format in which the aula tools report a problem: the place, the severity and the code,
+//! and what is wrong. The report of a command adds the fixes, one time each.
 //!
 //! It is a separate crate so that every part of aula reports a problem in the same shape. Agents
 //! read these reports and act on them, so the format has one home.
@@ -43,15 +43,6 @@ impl Location {
     pub fn new(file: impl Into<String>, line: u32, col: u32) -> Location {
         Location { file: file.into(), line, col }
     }
-
-    /// `file:line:col` (or `file:line` without a column).
-    pub(crate) fn full(&self) -> String {
-        if self.col > 0 {
-            format!("{}:{}:{}", self.file, self.line, self.col)
-        } else {
-            format!("{}:{}", self.file, self.line)
-        }
-    }
 }
 
 /// `file:line`, as the script prints it.
@@ -71,18 +62,12 @@ pub struct Frame {
 }
 
 /// One problem: JS errors in chapters and kit files, engine rule violations, `check`, and render
-/// and web failures. It prints as plain text: the severity, what is wrong, the place, the source
-/// line with a caret, and the fix. A diagnostic with a code shows it after the severity, as
+/// and web failures. It prints as one line with the place, the severity, the code (when it has
+/// one) and what is wrong. A diagnostic with a code shows it after the severity, as
 /// `error[<code>]:`, so that a reader can search the docs for it:
 ///
 /// ```text
-/// error: shape.part: no part "lbel"; parts are: label, outline
-///   --> videos/shapes/a-chapter.ts:58:9
-///    |
-/// 58 |   s.play(m.FadeIn(shape.part("lbel")));
-///    |                         ^
-///    = in part (kit/shape.ts:21:13)
-///    = hint: the parts are label and outline
+/// 58:9 error: shape.part: no part "lbel"; parts are: label, outline
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diagnostic {
@@ -153,38 +138,22 @@ impl Diagnostic {
         self
     }
 
-    /// The plain-text form (see the crate documentation). No colours, stable wording.
+    /// The one-line plain-text form (see the crate documentation). No colours, stable wording.
     pub fn render(&self) -> String {
-        let mut out = match &self.code {
-            Some(code) => format!("{}[{code}]: {}\n", self.severity.name(), self.message),
-            None => format!("{}: {}\n", self.severity.name(), self.message),
-        };
-        let gutter = self.location.as_ref().map_or(1, |l| l.line.to_string().len());
-        let pad = " ".repeat(gutter);
+        let mut out = String::new();
         if let Some(at) = &self.location {
-            out.push_str(&format!("{pad}--> {}\n", at.full()));
-            if let Some(source) = &self.source {
-                out.push_str(&format!("{pad} |\n{} | {source}\n", at.line));
-                if at.col > 0 {
-                    // Tabs keep their width so the caret lines up.
-                    let lead: String = source
-                        .chars()
-                        .take(at.col as usize - 1)
-                        .map(|c| if c == '\t' { '\t' } else { ' ' })
-                        .collect();
-                    out.push_str(&format!("{pad} | {lead}^\n"));
-                }
+            out.push_str(&at.line.to_string());
+            if at.col > 0 {
+                out.push(':');
+                out.push_str(&at.col.to_string());
             }
+            out.push(' ');
         }
-        for frame in &self.stack {
-            let name = if frame.function.is_empty() { "<anonymous>" } else { &frame.function };
-            out.push_str(&format!("{pad} = in {name} ({})\n", frame.location.full()));
-        }
-        for (label, at) in &self.related {
-            out.push_str(&format!("{pad} = {label}: {}\n", at.full()));
-        }
-        if let Some(hint) = &self.hint {
-            out.push_str(&format!("{pad} = hint: {hint}\n"));
+        match &self.code {
+            Some(code) => {
+                out.push_str(&format!("{}[{code}]: {}\n", self.severity.name(), self.message))
+            }
+            None => out.push_str(&format!("{}: {}\n", self.severity.name(), self.message)),
         }
         out
     }
@@ -245,17 +214,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renders_plain_text_with_a_caret() {
+    fn renders_one_line_with_the_place() {
         let mut d = Diagnostic::error("shape.part: no part \"lbel\"")
             .at(Location::new("chapter.js", 58, 9))
             .hint("the parts are label and outline");
         d.source = Some("  c.play(shape.part(\"lbel\"));".into());
         d.stack.push(Frame { function: "part".into(), location: Location::new("kit/b.js", 3, 5) });
+        assert_eq!(d.render(), "58:9 error: shape.part: no part \"lbel\"\n");
         assert_eq!(
-            d.render(),
-            "error: shape.part: no part \"lbel\"\n  \
-             --> chapter.js:58:9\n   |\n58 |   c.play(shape.part(\"lbel\"));\n   |         ^\n   \
-             = in part (kit/b.js:3:5)\n   = hint: the parts are label and outline\n"
+            d.at(Location::new("chapter.js", 12, 0)).render(),
+            "12 error: shape.part: no part \"lbel\"\n"
         );
     }
 

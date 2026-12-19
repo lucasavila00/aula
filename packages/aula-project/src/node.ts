@@ -1,5 +1,5 @@
-// The parts of the project operations that need Node: the host of Node, the load of the entry
-// module of a repository and the source lines of diagnostics. The default export of the entry is a video
+// The parts of the project operations that need Node: the host of Node and the load of the entry
+// module of a repository. The default export of the entry is a video
 // (`AulaVideo` in @beff/aula: its id, its title, its theme and its chapters in order) or a
 // series (`AulaSeries`: its videos, in order) or a library (`AulaLibrary`: its series, in order).
 
@@ -12,7 +12,6 @@ import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
   type Host,
-  type Diagnostic,
   getEngine,
   getEngineMemoized,
   once,
@@ -147,21 +146,6 @@ export function host(
       return { size: stat.size, read: () => capabilities.fs.readFileSync(full) };
     },
   };
-}
-
-/** `d` with its source line from the file under `repository` (the workspace folder), when it has a
- * location, no source yet, and the file has that line. */
-export async function withSource(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  repository: string,
-  d: Diagnostic,
-): Promise<Diagnostic> {
-  if (d.source != null || d.location == null) return d;
-  const engine = await getEngineMemoized(capabilities);
-  const file = diskPath(capabilities, repository, d.location.file);
-  if (!capabilities.fs.existsSync(file)) return d;
-  const text = await capabilities.fs.readFile(file, "utf8");
-  return engine.engine.withSource(d, text);
 }
 
 export { oneVersion } from "./versions.ts";

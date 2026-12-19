@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaVideo, checkTitle, m, readChapter, renderChapter, say, videoRun } from "@beff/aula";
 import {
-  getEngine,
+  getEngineMemoized,
   estimateNarration,
   narrationScript,
   type Diagnostic,
@@ -24,7 +24,6 @@ import { nodeEngine } from "@beff/aula/node";
 import type { FsCapability } from "aula-voice/node";
 import { host } from "../../../src/video.ts";
 import { pickVideo } from "../../../src/workspace-load.ts";
-import { printDiagnostics } from "../../../src/problems.ts";
 import badTitle from "./bad-title.ts";
 import errors from "./index.ts";
 import { theme } from "./theme.ts";
@@ -46,11 +45,10 @@ const capabilities = Capabilities.create<
 await using run = await videoRun(capabilities);
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const h = host(capabilities, ROOT);
-/** The diagnostics as the CLI prints them, with their source lines. */
+/** The diagnostics as the CLI prints them. */
 async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
-  printed = [];
-  await printDiagnostics(capabilities, ROOT, diagnostics, (line) => capabilities.log.out(line));
-  return printed.join("\n");
+  const engine = await getEngineMemoized(capabilities);
+  return engine.engine.renderDiagnostics([...diagnostics]).trimEnd();
 }
 const out: string[] = [];
 for (const chapter of errors.chapters) {
@@ -96,9 +94,9 @@ const loaded = await importUserModule(() =>
 out.push(
   loaded._tag === "Right"
     ? "loaded"
-    : diagnosticsOf(capabilities, loaded.left, h)
-        .map((d) => getEngine(capabilities).engine.renderDiagnostic(d, undefined))
-        .join("\n"),
+    : (await getEngineMemoized(capabilities)).engine
+        .renderDiagnostics(diagnosticsOf(capabilities, loaded.left, h))
+        .trimEnd(),
 );
 // The title's pronounce problems, as `aula check` gives them for the project.
 out.push(await text(checkTitle(await resolvedVideo(badTitle), { host: h })));

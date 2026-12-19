@@ -249,10 +249,14 @@ impl Notes {
 /// capital first letter (the start of a sentence) and the same word in lower case are one word,
 /// and the note has the form in lower case. A language with no data for the word notes
 /// gets one `missing-data` note in their place.
-fn word_notes(o: &CheckOptions, unclear: &[Vec<Vec<UnclearWord>>]) -> Vec<WordNote> {
-    let scope = o.scope.as_deref();
+fn word_notes(
+    language: crate::bindings::aula::engine::types::NarrationLanguage,
+    script: &[Vec<ScriptCue>],
+    scope: Option<&[u32]>,
+    unclear: &[Vec<Vec<UnclearWord>>],
+) -> Vec<WordNote> {
     let mut notes = Notes::default();
-    for (index, cues) in o.script.iter().enumerate() {
+    for (index, cues) in script.iter().enumerate() {
         if !in_scope(scope, index) {
             continue;
         }
@@ -286,7 +290,7 @@ fn word_notes(o: &CheckOptions, unclear: &[Vec<Vec<UnclearWord>>]) -> Vec<WordNo
             }
         }
     }
-    let mut out = missing_data(o);
+    let mut out = missing_data(language, script, scope);
     out.extend(notes.0.into_iter().map(|(_, n)| n));
     out
 }
@@ -294,20 +298,23 @@ fn word_notes(o: &CheckOptions, unclear: &[Vec<Vec<UnclearWord>>]) -> Vec<WordNo
 /// The one `missing-data` note of a language with no data for the word notes: no ambiguous list,
 /// and no dictionary for a word to miss. Its `uses` is the cues in the scope, its `place` the
 /// first cue.
-fn missing_data(o: &CheckOptions) -> Vec<WordNote> {
-    if crate::lexicon::FrontEnd::of(o.language.into()).has_word_data() {
+fn missing_data(
+    language: crate::bindings::aula::engine::types::NarrationLanguage,
+    script: &[Vec<ScriptCue>],
+    scope: Option<&[u32]>,
+) -> Vec<WordNote> {
+    if crate::lexicon::FrontEnd::of(language.into()).has_word_data() {
         return vec![];
     }
-    let cues: Vec<&ScriptCue> = o
-        .script
+    let cues: Vec<&ScriptCue> = script
         .iter()
         .enumerate()
-        .filter(|(index, _)| in_scope(o.scope.as_deref(), *index))
+        .filter(|(index, _)| in_scope(scope, *index))
         .flat_map(|(_, cues)| cues)
         .collect();
     let Some(first) = cues.first() else { return vec![] };
     vec![WordNote {
-        word: aula_site::catalog::NarrationLanguage::from(o.language).tag().to_string(),
+        word: aula_site::catalog::NarrationLanguage::from(language).tag().to_string(),
         kind: NoteKind::MissingData,
         reading: "no ambiguous list and no dictionary to miss".into(),
         uses: cues.len() as u32,
@@ -340,10 +347,10 @@ fn written_word(spoken: &str) -> String {
 /// The notes of the two readers: one for each word that has a reading (`pronounce` or the
 /// project lexicon) for one reader but none for the other, at its first use, naming the
 /// reader with no reading.
-fn reader_notes(o: &CheckOptions) -> Vec<WordNote> {
+fn reader_notes(script: &[Vec<ScriptCue>], scope: Option<&[u32]>) -> Vec<WordNote> {
     let mut notes = Notes::default();
-    for (index, cues) in o.script.iter().enumerate() {
-        if !in_scope(o.scope.as_deref(), index) {
+    for (index, cues) in script.iter().enumerate() {
+        if !in_scope(scope, index) {
             continue;
         }
         for cue in cues {
@@ -381,6 +388,19 @@ fn reader_notes(o: &CheckOptions) -> Vec<WordNote> {
     notes.0.into_iter().map(|(_, n)| n).collect()
 }
 
+/// The notes of the words of `script` (the word notes and the reader notes) in `scope`.
+pub(crate) fn check_notes(
+    language: crate::bindings::aula::engine::types::NarrationLanguage,
+    script: Vec<Vec<ScriptCue>>,
+    scope: Option<Vec<u32>>,
+    unclear: Vec<Vec<Vec<UnclearWord>>>,
+) -> Vec<WordNote> {
+    let scope = scope.as_deref();
+    let mut notes = word_notes(language, &script, scope, &unclear);
+    notes.extend(reader_notes(&script, scope));
+    notes
+}
+
 /// `d` as an error.
 fn as_error(mut d: Diagnostic) -> Diagnostic {
     d.severity = Severity::Error;
@@ -412,8 +432,7 @@ pub(crate) fn video_check(
             })
             .collect::<Result<Vec<_>, _>>()?,
     };
-    let mut notes = word_notes(&o, &unclear);
-    notes.extend(reader_notes(&o));
+    let notes = check_notes(o.language, o.script.clone(), o.scope.clone(), unclear.clone());
     let mut own = o.findings.clone();
     own.extend(joined(&o.title_card));
     let (mut errors, mut warnings) = count(&own);
@@ -620,13 +639,32 @@ pub(crate) fn duration_text(seconds: f64) -> String {
     format!("{} min {} s", whole / 60, whole % 60)
 }
 
+/// The fix of a note.
+const NOTE_FIX: &str = "give the word its reading with pronounce or in the video lexicon";
+
 /// The last line of `check`, `timeline` and `preview`: the counts of the video.
-pub(crate) fn count_line(name: &str, errors: u32, warnings: u32, open_moves: u32) -> String {
-    format!("{name}: {errors} errors, {warnings} warnings, {open_moves} open moves")
+pub(crate) fn count_line(
+    name: &str,
+    errors: u32,
+    warnings: u32,
+    open_moves: u32,
+    notes: u32,
+) -> String {
+    format!("{name}: {errors} errors, {warnings} warnings, {open_moves} open moves, {notes} notes")
 }
 
-/// The line of one note.
-fn note_line(note: &WordNote) -> String {
+/// The code of a note: its kind.
+fn note_kind_name(kind: NoteKind) -> &'static str {
+    match kind {
+        NoteKind::Ambiguous => "ambiguous",
+        NoteKind::Unknown => "unknown",
+        NoteKind::Reader => "reader",
+        NoteKind::MissingData => "missing-data",
+    }
+}
+
+/// The message of a note: the word and why its reading is not clear.
+fn note_message(note: &WordNote) -> String {
     let r = &note.reading;
     let why = match note.kind {
         NoteKind::Ambiguous => {
@@ -642,64 +680,288 @@ fn note_line(note: &WordNote) -> String {
         ),
         NoteKind::Unknown => format!("no dictionary has it, and eSpeak NG says /{r}/"),
     };
-    let place = note.place.as_deref().unwrap_or("the title");
-    let uses = if note.uses == 1 {
-        format!("1 use, at {place}")
-    } else {
-        format!("{} uses, the first at {place}", note.uses)
-    };
-    format!("note: {}: {why} ({uses})", quoted(&note.word))
+    format!("{}: {why}", quoted(&note.word))
 }
 
-/// The line after the notes: how many there are, and what to do.
-fn notes_line(count: usize) -> String {
-    let count = if count == 1 { "1 note".to_string() } else { format!("{count} notes") };
-    format!(
-        "{count}: a note is not an error. Give each word its reading with pronounce or in the video lexicon"
-    )
-}
-
-/// The text of `aula check` after its findings: a line for each note, the line that counts them,
-/// and the count line.
-pub(crate) fn check_text(v: &CheckedVideo) -> String {
-    let notes = notes(v);
-    let mut out = String::new();
-    for note in &notes {
-        out.push_str(&note_line(note));
-        out.push('\n');
-    }
-    if !notes.is_empty() {
-        out.push_str(&notes_line(notes.len()));
-        out.push('\n');
-    }
-    out.push_str(&count_line(&v.name, v.errors, v.warnings, v.open_moves));
-    out.push('\n');
-    out
+/// The line of a note as a finding of the severity `note`.
+fn note_text(note: &WordNote) -> String {
+    format!("note[{}]: {}", note_kind_name(note.kind), note_message(note))
 }
 
 /// The indent of a finding or a note under its item: the column of the text of the items.
 const UNDER: &str = "              ";
 
-/// The lines of a finding with no source block: the item or the chapter above it is the source.
-/// Under an item (`item_line`), the `-->` line is there only when the line of the finding is not
-/// the line of the item.
-fn finding_lines(d: &Diagnostic, item_line: Option<u32>) -> Vec<String> {
-    let mut shown = crate::convert::from_wit(d.clone());
-    shown.source = None;
-    if shown.location.as_ref().is_some_and(|l| Some(l.line) == item_line) {
-        shown.location = None;
+/// One finding line of a report: its file (when it has one), its place prefix
+/// (`line:col`, or `line` for a note), its text, its code and its fix.
+struct Entry {
+    file: Option<String>,
+    prefix: String,
+    text: String,
+    code: Option<String>,
+    fix: Option<String>,
+}
+
+/// The prefix of a location: `line:col`, or `line` without a column.
+fn location_prefix(at: &Location) -> String {
+    if at.col > 0 { format!("{}:{}", at.line, at.col) } else { at.line.to_string() }
+}
+
+/// The entry of a diagnostic.
+fn diagnostic_entry(d: &Diagnostic) -> Entry {
+    let location = d.location.as_ref();
+    let file = location.map(|l| l.file.clone()).filter(|file| !file.is_empty());
+    let prefix = location.map(location_prefix).unwrap_or_default();
+    let severity = match d.severity {
+        Severity::Error => "error",
+        Severity::Warning => "warning",
+    };
+    let text = match &d.code {
+        Some(code) => format!("{severity}[{code}]: {}", d.message),
+        None => format!("{severity}: {}", d.message),
+    };
+    Entry { file, prefix, text, code: d.code.clone(), fix: d.hint.clone() }
+}
+
+/// The entry of a note.
+fn note_entry(note: &WordNote) -> Entry {
+    let place = note_place(note);
+    let file = place.map(|(file, _)| file.to_string());
+    let prefix = place.map(|(_, line)| line.to_string()).unwrap_or_default();
+    let kind = note_kind_name(note.kind);
+    Entry {
+        file,
+        prefix,
+        text: note_text(note),
+        code: Some(kind.to_string()),
+        fix: Some(NOTE_FIX.to_string()),
     }
-    shown.render().trim_end().split('\n').map(str::to_string).collect()
+}
+
+/// A finding line with its prefix, and with the indent of a file block when it has a file.
+fn finding_line(file: Option<&str>, prefix: &str, text: &str) -> String {
+    let body = if prefix.is_empty() { text.to_string() } else { format!("{prefix} {text}") };
+    if file.is_some() { format!("  {body}") } else { body }
+}
+
+/// The lines of `entries`: findings of a file under one line with its path, a fix once below the
+/// first finding that has it, and at most 5 lines of each code of the video `video_id` when
+/// `cap` (then one line with the rest). The fixes already printed are in `seen_fixes`.
+fn render_entries(
+    entries: &[Entry],
+    video_id: Option<&str>,
+    cap: bool,
+    seen_fixes: &mut std::collections::HashSet<String>,
+) -> Vec<String> {
+    let capped = cap && video_id.is_some();
+    let mut totals: Vec<(String, usize)> = Vec::new();
+    if capped {
+        for e in entries {
+            if let Some(code) = e.code.as_deref() {
+                if let Some((_, count)) = totals.iter_mut().find(|(each, _)| each == code) {
+                    *count += 1;
+                } else {
+                    totals.push((code.to_string(), 1));
+                }
+            }
+        }
+    }
+    let mut seen_count: Vec<(String, usize)> = Vec::new();
+    let mut printable = Vec::with_capacity(entries.len());
+    for e in entries {
+        if capped && let Some(code) = e.code.as_deref() {
+            let count = match seen_count.iter_mut().find(|(each, _)| each == code) {
+                Some((_, count)) => {
+                    *count += 1;
+                    *count
+                }
+                None => {
+                    seen_count.push((code.to_string(), 1));
+                    1
+                }
+            };
+            printable.push(count <= 5);
+        } else {
+            printable.push(true);
+        }
+    }
+    let mut groups: Vec<(Option<String>, Vec<usize>)> = Vec::new();
+    for (index, e) in entries.iter().enumerate().filter(|(index, _)| printable[*index]) {
+        match groups.iter().position(|(file, _)| file.as_deref() == e.file.as_deref()) {
+            Some(at) => groups[at].1.push(index),
+            None => groups.push((e.file.clone(), vec![index])),
+        }
+    }
+    let mut out = Vec::new();
+    for (file, indexes) in groups {
+        if let Some(file) = &file {
+            out.push(file.clone());
+        }
+        for index in indexes {
+            let e = &entries[index];
+            out.push(finding_line(file.as_deref(), &e.prefix, &e.text));
+            if let Some(fix) = &e.fix
+                && seen_fixes.insert(fix.clone())
+            {
+                let base = if file.is_some() { 2 } else { 0 };
+                let extra = e.prefix.chars().count() + usize::from(!e.prefix.is_empty());
+                out.push(format!("{}fix: {fix}", " ".repeat(base + extra)));
+            }
+        }
+    }
+    if capped && let Some(id) = video_id {
+        for (code, total) in totals {
+            if total > 5 {
+                out.push(format!(
+                    "… {} more {code}: aula check --video {id} --json gives all",
+                    total - 5
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// The entries of a checked video: its findings, then its notes.
+fn video_entries(v: &CheckedVideo) -> Vec<Entry> {
+    let findings = findings(v);
+    let mut entries: Vec<Entry> = findings.iter().map(diagnostic_entry).collect();
+    entries.extend(notes(v).into_iter().map(note_entry));
+    entries
+}
+
+/// The lines of `diagnostics`, with their fixes once each. With `video_id`, at most 5 lines of
+/// each code and one line with the rest.
+pub(crate) fn render_diagnostics(
+    diagnostics: &[Diagnostic],
+    video_id: Option<&str>,
+    cap: bool,
+) -> Vec<String> {
+    let entries: Vec<Entry> = diagnostics.iter().map(diagnostic_entry).collect();
+    let mut seen_fixes = std::collections::HashSet::new();
+    render_entries(&entries, video_id, cap, &mut seen_fixes)
+}
+
+/// The text of `diagnostics` as the top-level errors print: one finding per file block, each fix
+/// one time.
+pub(crate) fn render_diagnostics_text(diagnostics: &[Diagnostic]) -> String {
+    let lines = render_diagnostics(diagnostics, None, false);
+    if lines.is_empty() { String::new() } else { format!("{}\n", lines.join("\n")) }
+}
+
+/// The report of a check run of `videos` (the checked videos, in order), `skipped` drafts and the
+/// findings of the series checks. In a run of more than one video, a clean video prints no line
+/// and the last line gives the totals. A run that is not clean ends with one `next:` line, unless
+/// it is the report of `aula site`.
+pub(crate) fn check_report(
+    label: &str,
+    videos: &[CheckedVideo],
+    skipped: u32,
+    series: &[Diagnostic],
+    site: bool,
+) -> String {
+    let repository_run = videos.len() + skipped as usize > 1;
+    let mut seen_fixes = std::collections::HashSet::new();
+    let mut lines: Vec<String> = Vec::new();
+    let (mut errors, mut warnings, mut open_moves, mut notes_count) = (0u32, 0u32, 0u32, 0u32);
+    let mut first_non_clean: Option<String> = None;
+    for v in videos {
+        let count = notes(v).len() as u32;
+        let clean = v.errors == 0 && v.warnings == 0 && v.open_moves == 0 && count == 0;
+        errors += v.errors;
+        warnings += v.warnings;
+        open_moves += v.open_moves;
+        notes_count += count;
+        if !clean && first_non_clean.is_none() {
+            first_non_clean = Some(v.name.clone());
+        }
+        if !repository_run || !clean {
+            let entries = video_entries(v);
+            lines.extend(render_entries(&entries, Some(&v.name), true, &mut seen_fixes));
+            lines.push(count_line(&v.name, v.errors, v.warnings, v.open_moves, count));
+        }
+    }
+    if !series.is_empty() {
+        let entries: Vec<Entry> = series.iter().map(diagnostic_entry).collect();
+        lines.extend(render_entries(&entries, None, false, &mut seen_fixes));
+        for d in series {
+            match d.severity {
+                Severity::Error => errors += 1,
+                Severity::Warning => warnings += 1,
+            }
+        }
+        if first_non_clean.is_none() {
+            first_non_clean = videos.first().map(|v| v.name.clone());
+        }
+    }
+    if repository_run {
+        let mut total = format!(
+            "{label}: {} videos, {errors} errors, {warnings} warnings, {open_moves} open moves, {notes_count} notes",
+            videos.len()
+        );
+        if skipped > 0 {
+            total.push_str(&format!(", {skipped} draft skipped"));
+        }
+        lines.push(total);
+    }
+    let not_clean = errors > 0 || warnings > 0 || open_moves > 0 || notes_count > 0;
+    if !site && not_clean {
+        let id = first_non_clean
+            .or_else(|| videos.first().map(|v| v.name.clone()))
+            .unwrap_or_else(|| label.to_string());
+        if errors > 0 {
+            lines.push(format!(
+                "next: fix the first error of each file, then run aula check --video {id}"
+            ));
+        } else {
+            lines.push(format!("next: aula timeline --video {id}"));
+        }
+    }
+    if lines.is_empty() { String::new() } else { format!("{}\n", lines.join("\n")) }
+}
+
+/// Adds a fix line below a timeline finding, aligned to the text after its `prefix`, when that
+/// fix text was not printed yet.
+fn add_fix(
+    out: &mut Vec<String>,
+    prefix: &str,
+    fix: Option<&str>,
+    seen_fixes: &mut std::collections::HashSet<String>,
+) {
+    if let Some(fix) = fix
+        && seen_fixes.insert(fix.to_string())
+    {
+        let extra = prefix.chars().count() + usize::from(!prefix.is_empty());
+        out.push(format!("{UNDER}{}fix: {fix}", " ".repeat(extra)));
+    }
 }
 
 /// The findings and the notes under an item (`item_line`), a chapter or the video.
-fn under(findings: &[Diagnostic], notes: &[WordNote], item_line: Option<u32>) -> Vec<String> {
-    findings
-        .iter()
-        .flat_map(|d| finding_lines(d, item_line))
-        .chain(notes.iter().map(note_line))
-        .map(|line| format!("{UNDER}{line}"))
-        .collect()
+fn under(
+    findings: &[Diagnostic],
+    notes: &[WordNote],
+    item_line: Option<u32>,
+    seen_fixes: &mut std::collections::HashSet<String>,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    for d in findings {
+        let prefix = match d.location.as_ref() {
+            Some(at) if Some(at.line) != item_line => location_prefix(at),
+            _ => String::new(),
+        };
+        let line = finding_line(None, &prefix, &diagnostic_entry(d).text);
+        out.push(format!("{UNDER}{line}"));
+        add_fix(&mut out, &prefix, d.hint.as_deref(), seen_fixes);
+    }
+    for note in notes {
+        let prefix = match note_place(note) {
+            Some((_, line)) if Some(line) != item_line => line.to_string(),
+            _ => String::new(),
+        };
+        let line = finding_line(None, &prefix, &note_text(note));
+        out.push(format!("{UNDER}{line}"));
+        add_fix(&mut out, &prefix, Some(NOTE_FIX), seen_fixes);
+    }
+    out
 }
 
 /// The second column of an item: `  12.5s`, or `      -` when the chapter is not timed.
@@ -740,7 +1002,7 @@ fn item_lines(item: &CheckedItem) -> Vec<String> {
 /// The view of one chapter: `## name`, its metaphor, its camera mode, the chapter line, the
 /// findings and notes of the chapter, and each item with its findings and notes under it. A
 /// chapter that did not load has only its `##` line and its findings.
-fn chapter_text(c: &ChapterCheck) -> String {
+fn chapter_text(c: &ChapterCheck, seen_fixes: &mut std::collections::HashSet<String>) -> String {
     let mut lines = vec![format!("## {}", c.name)];
     let loaded = !c.file.is_empty() || !c.items.is_empty();
     if loaded {
@@ -751,11 +1013,11 @@ fn chapter_text(c: &ChapterCheck) -> String {
         lines.push(format!("Camera: {}", c.camera));
         lines.push(format!("{}{length}  {}", c.heading, c.file));
     }
-    lines.extend(under(&c.findings, &c.notes, None));
+    lines.extend(under(&c.findings, &c.notes, None, seen_fixes));
     if loaded {
         for item in &c.items {
             lines.extend(item_lines(item));
-            lines.extend(under(&item.findings, &item.unclear, Some(item.line)));
+            lines.extend(under(&item.findings, &item.unclear, Some(item.line), seen_fixes));
         }
     }
     format!("{}\n", lines.join("\n"))
@@ -800,9 +1062,9 @@ fn pace_text(pace: Option<&Pace>) -> String {
 }
 
 /// `aula timeline`: the storyboard header with the findings and notes of the video, then each
-/// chapter with its items, the findings under them, and its pace; then the pace of the video,
-/// the line that counts the notes, and the count line. With no timing or with only one
-/// paragraph, there is no pace.
+/// chapter with its items, the findings under them, and its pace; then the pace of the video
+/// when the video has more than one timed chapter, and the count line. With no timing or with
+/// only one paragraph, there is no pace.
 pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
     let body = v.storyboard.trim();
     let mut out = if body.is_empty() {
@@ -810,7 +1072,8 @@ pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
     } else {
         format!("# {}\n\n{body}\n", v.title)
     };
-    let head = under(&v.findings, &v.notes, None);
+    let mut seen_fixes = std::collections::HashSet::new();
+    let head = under(&v.findings, &v.notes, None, &mut seen_fixes);
     if !head.is_empty() {
         out.push_str(&head.join("\n"));
         out.push('\n');
@@ -818,23 +1081,18 @@ pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
     let has_pace = |c: &ChapterCheck| c.seconds.is_some() && c.line.is_none();
     for c in &v.chapters {
         out.push('\n');
-        out.push_str(&chapter_text(c));
+        out.push_str(&chapter_text(c, &mut seen_fixes));
         if has_pace(c) {
             out.push('\n');
             out.push_str(&pace_text(c.pace.as_ref()));
         }
     }
-    if v.chapters.iter().any(has_pace) {
+    if v.chapters.iter().filter(|c| has_pace(c)).count() > 1 {
         out.push_str("\n## Pace of the video\n");
         out.push_str(&pace_text(v.video.as_ref()));
     }
     out.push('\n');
-    let notes = notes(v);
-    if !notes.is_empty() {
-        out.push_str(&notes_line(notes.len()));
-        out.push('\n');
-    }
-    out.push_str(&count_line(&v.name, v.errors, v.warnings, v.open_moves));
+    out.push_str(&count_line(&v.name, v.errors, v.warnings, v.open_moves, notes(v).len() as u32));
     out.push('\n');
     out
 }
@@ -842,21 +1100,6 @@ pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
 /// The line of a series check before a video starts.
 fn check_progress_line(index: u32, total: u32, label: &str) -> String {
     format!("checking {index}/{total} {label}")
-}
-
-/// The line when a video of a series check ends. A skipped draft ends at once, so it reads
-/// `skipped`, not `checked`.
-fn check_done_line(index: u32, total: u32, label: &str, skipped: bool, seconds: f64) -> String {
-    let verb = if skipped { "skipped" } else { "checked" };
-    format!("{verb} {index}/{total} {label}, {}", duration_text(seconds.max(0.0)))
-}
-
-/// The short summary after a series check.
-fn check_summary_line(passed: u32, failed: u32, skipped: u32, seconds: f64) -> String {
-    format!(
-        "{passed} passed, {failed} failed, {skipped} skipped, {}",
-        duration_text(seconds.max(0.0))
-    )
 }
 
 // --- the result of a check run --------------------------------------------------------------
@@ -896,19 +1139,24 @@ pub(crate) fn check_error_json(name: String, findings: Vec<Diagnostic>) -> Strin
     findings_json(&name, findings)
 }
 
-/// The text of `d` as the host renders a diagnostic, with its source line when it has one.
-fn render_finding(d: &Diagnostic) -> String {
-    crate::convert::from_wit(d.clone()).render()
+/// The outcome of one video of a check run.
+enum CheckOutcome {
+    Pending,
+    Checked(Box<CheckedVideo>),
+    Failed(Vec<Diagnostic>),
+    Skipped,
 }
 
-/// The result of a `check-run`: the videos of the run, the counts and the exit sense.
+/// The result of a `check-run`: the videos of the run, their outcomes and the exit sense.
 struct CheckRun {
+    label: String,
     videos: Vec<RunVideo>,
+    outcomes: Vec<CheckOutcome>,
     json: bool,
     warnings_are_errors: bool,
     site: bool,
-    passed: u32,
-    failed: u32,
+    series_name: String,
+    series: Vec<Diagnostic>,
     skipped: u32,
     ok: bool,
 }
@@ -922,14 +1170,6 @@ impl CheckRun {
         self.videos.get(index as usize).map_or("", |video| video.id.as_str())
     }
 
-    fn done_lines(&self, index: u32, skipped: bool, seconds: f64) -> Vec<String> {
-        if self.videos.len() > 1 {
-            vec![check_done_line(index + 1, self.total(), self.label(index), skipped, seconds)]
-        } else {
-            vec![]
-        }
-    }
-
     fn started(&self, index: u32) -> CheckLines {
         let err = if self.videos.len() > 1 {
             vec![check_progress_line(index + 1, self.total(), self.label(index))]
@@ -939,66 +1179,42 @@ impl CheckRun {
         check_lines(vec![], err)
     }
 
-    fn checked(
-        &mut self,
-        index: u32,
-        v: CheckedVideo,
-        findings: Vec<Diagnostic>,
-        seconds: f64,
-    ) -> CheckLines {
-        let out = if self.json {
-            vec![check_json(&v).trim_end().to_string()]
-        } else {
-            let mut out: Vec<String> = findings.iter().map(render_finding).collect();
-            let text = check_text(&v);
-            out.extend(text.trim_end().split('\n').map(str::to_string));
-            out
-        };
-        let err = self.done_lines(index, false, seconds);
-        if v.errors == 0 {
-            self.passed += 1;
-        } else {
-            self.failed += 1;
+    fn checked(&mut self, index: u32, v: CheckedVideo) -> CheckLines {
+        if v.errors > 0 {
             self.ok = false;
         }
-        check_lines(out, err)
+        if let Some(slot) = self.outcomes.get_mut(index as usize) {
+            *slot = CheckOutcome::Checked(Box::new(v));
+        }
+        check_lines(vec![], vec![])
     }
 
     fn failed(
         &mut self,
         index: u32,
         findings: Vec<Diagnostic>,
-        seconds: f64,
     ) -> Result<CheckLines, Vec<Diagnostic>> {
         if self.videos.len() == 1 {
             return Err(findings);
         }
-        let out = if self.json {
-            vec![findings_json(self.label(index), findings)]
+        let findings: Vec<Diagnostic> = if self.warnings_are_errors {
+            findings.into_iter().map(as_error).collect()
         } else {
-            let joined: String = findings
-                .iter()
-                .map(|d| render_finding(d).trim_end().to_string())
-                .collect::<Vec<_>>()
-                .join("\n");
-            joined.split('\n').map(str::to_string).collect()
+            findings
         };
-        let err = self.done_lines(index, false, seconds);
-        self.failed += 1;
         self.ok = false;
-        Ok(check_lines(out, err))
+        if let Some(slot) = self.outcomes.get_mut(index as usize) {
+            *slot = CheckOutcome::Failed(findings);
+        }
+        Ok(check_lines(vec![], vec![]))
     }
 
-    fn skipped(&mut self, index: u32, seconds: f64) -> CheckLines {
-        let out = self
-            .videos
-            .get(index as usize)
-            .and_then(|video| video.skip.clone())
-            .into_iter()
-            .collect();
-        let err = self.done_lines(index, true, seconds);
+    fn skipped(&mut self, index: u32) -> CheckLines {
+        if let Some(slot) = self.outcomes.get_mut(index as usize) {
+            *slot = CheckOutcome::Skipped;
+        }
         self.skipped += 1;
-        check_lines(out, err)
+        check_lines(vec![], vec![])
     }
 
     fn series(&mut self, name: &str, findings: Vec<Diagnostic>) -> CheckLines {
@@ -1013,12 +1229,9 @@ impl CheckRun {
         if findings.iter().any(|d| matches!(d.severity, Severity::Error)) {
             self.ok = false;
         }
-        let out = if self.json {
-            vec![findings_json(name, findings)]
-        } else {
-            findings.iter().map(render_finding).collect()
-        };
-        check_lines(out, vec![])
+        self.series_name = name.to_string();
+        self.series = findings;
+        check_lines(vec![], vec![])
     }
 
     fn thumbnails(&self) -> bool {
@@ -1029,16 +1242,36 @@ impl CheckRun {
         self.ok
     }
 
-    fn end(&self, seconds: f64) -> CheckEnd {
-        let lines = if self.videos.len() > 1 {
-            check_lines(
-                vec![],
-                vec![check_summary_line(self.passed, self.failed, self.skipped, seconds)],
-            )
+    fn end(&mut self) -> CheckEnd {
+        let mut videos: Vec<CheckedVideo> = Vec::new();
+        let ids: Vec<String> = self.videos.iter().map(|video| video.id.clone()).collect();
+        for (index, outcome) in self.outcomes.iter_mut().enumerate() {
+            let outcome = std::mem::replace(outcome, CheckOutcome::Pending);
+            match outcome {
+                CheckOutcome::Checked(v) => videos.push(*v),
+                CheckOutcome::Failed(findings) => {
+                    videos
+                        .push(findings_model(ids.get(index).map_or("", String::as_str), findings));
+                }
+                CheckOutcome::Skipped | CheckOutcome::Pending => {}
+            }
+        }
+        let out = if self.json {
+            let mut lines: Vec<String> =
+                videos.iter().map(|v| check_json(v).trim_end().to_string()).collect();
+            if !self.series.is_empty() {
+                lines.push(findings_json(&self.series_name, self.series.clone()));
+            }
+            lines
         } else {
-            check_lines(vec![], vec![])
+            let report = check_report(&self.label, &videos, self.skipped, &self.series, self.site);
+            if report.is_empty() {
+                vec![]
+            } else {
+                report.trim_end().split('\n').map(str::to_string).collect()
+            }
         };
-        CheckEnd { lines, ok: self.ok }
+        CheckEnd { lines: check_lines(out, vec![]), ok: self.ok }
     }
 }
 
@@ -1046,14 +1279,23 @@ impl CheckRun {
 pub(crate) struct CheckRunRes(std::cell::RefCell<CheckRun>);
 
 impl GuestCheckRun for CheckRunRes {
-    fn new(videos: Vec<RunVideo>, json: bool, warnings_are_errors: bool, site: bool) -> Self {
+    fn new(
+        label: String,
+        videos: Vec<RunVideo>,
+        json: bool,
+        warnings_are_errors: bool,
+        site: bool,
+    ) -> Self {
+        let outcomes = videos.iter().map(|_| CheckOutcome::Pending).collect();
         CheckRunRes(std::cell::RefCell::new(CheckRun {
+            label: label.clone(),
             videos,
+            outcomes,
             json,
             warnings_are_errors,
             site,
-            passed: 0,
-            failed: 0,
+            series_name: label,
+            series: vec![],
             skipped: 0,
             ok: true,
         }))
@@ -1071,35 +1313,24 @@ impl GuestCheckRun for CheckRunRes {
         self.0.borrow().started(index)
     }
 
-    fn checked(
-        &self,
-        index: u32,
-        v: CheckedVideo,
-        findings: Vec<Diagnostic>,
-        seconds: f64,
-    ) -> CheckLines {
-        self.0.borrow_mut().checked(index, v, findings, seconds)
+    fn checked(&self, index: u32, v: CheckedVideo) -> CheckLines {
+        self.0.borrow_mut().checked(index, v)
     }
 
-    fn failed(
-        &self,
-        index: u32,
-        findings: Vec<Diagnostic>,
-        seconds: f64,
-    ) -> Result<CheckLines, Vec<Diagnostic>> {
-        self.0.borrow_mut().failed(index, findings, seconds)
+    fn failed(&self, index: u32, findings: Vec<Diagnostic>) -> Result<CheckLines, Vec<Diagnostic>> {
+        self.0.borrow_mut().failed(index, findings)
     }
 
-    fn skipped(&self, index: u32, seconds: f64) -> CheckLines {
-        self.0.borrow_mut().skipped(index, seconds)
+    fn skipped(&self, index: u32) -> CheckLines {
+        self.0.borrow_mut().skipped(index)
     }
 
     fn series(&self, name: String, findings: Vec<Diagnostic>) -> CheckLines {
         self.0.borrow_mut().series(&name, findings)
     }
 
-    fn end(&self, seconds: f64) -> CheckEnd {
-        self.0.borrow().end(seconds)
+    fn end(&self) -> CheckEnd {
+        self.0.borrow_mut().end()
     }
 }
 

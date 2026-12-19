@@ -76,8 +76,7 @@ function readLines(): ReturnType<typeof createInterface> {
   return createInterface({ input: process.stdin, crlfDelay: Infinity });
 }
 
-/** The cores that this process may use: the worker pool has one worker for each, at most. The pool
- * writes one line with its size and these cores when its first worker starts (#1366). */
+/** The cores that this process may use: the worker pool has one worker for each, at most. */
 function cores(): number {
   const available = os.availableParallelism();
   const cpuinfo = existsSync("/proc/cpuinfo") ? readFileSync("/proc/cpuinfo", "utf8") : "";
@@ -90,6 +89,7 @@ const { runLog } = await import("./run-log.ts");
 using output = runLog(
   (text) => process.stdout.write(text),
   (text) => process.stderr.write(text),
+  process.stderr.isTTY,
 );
 
 const { diagnosticsOf, fault, getCatalogMemoized, getEngineMemoized, memoryStorage, once, planned, Problems, settled } =
@@ -197,7 +197,6 @@ const capabilities = Capabilities.create<CliCapability>({
   },
 });
 
-const { printDiagnostics } = await import("./problems.ts");
 const { host } = await import("./video.ts");
 const { selectVideo, withRepository } = await import("./workspace-load.ts");
 const { commandLine } = await import("./args.ts");
@@ -404,9 +403,9 @@ async function runCli(): Promise<number> {
     return await main(argv);
   } catch (e) {
     // An error of a user module is at its line, from the working directory.
-    await printDiagnostics(capabilities, cwd, diagnosticsOf(capabilities, e, host(capabilities, cwd)), (text) =>
-      capabilities.log.err(text.trimEnd()),
-    );
+    const engine = await getEngineMemoized(capabilities);
+    const text = engine.engine.renderDiagnostics(diagnosticsOf(capabilities, e, host(capabilities, cwd)));
+    if (text !== "") capabilities.log.err(text.trimEnd());
     return 1;
   }
 }

@@ -51,35 +51,6 @@ pub(crate) fn place(l: &Location) -> d::Location {
     d::Location::new(l.file.clone(), l.line, l.col)
 }
 
-/// The line `line` (from 1) of the file text `text`: split on `\n`, a final empty line after
-/// the last `\n` is not a line, and a trailing `\r` is dropped. None when there is no such
-/// line.
-fn source_line(text: &str, line: u32) -> Option<String> {
-    if line < 1 {
-        return None;
-    }
-    let mut lines: Vec<&str> = text.split('\n').collect();
-    if lines.last() == Some(&"") {
-        lines.pop();
-    }
-    let found = *lines.get((line - 1) as usize)?;
-    Some(found.strip_suffix('\r').unwrap_or(found).to_string())
-}
-
-/// `d` with its `source` line from the file text `text`, when it has a location and no source
-/// yet (`with-source`, and the text of `render-diagnostic`).
-pub(crate) fn with_source(mut d: d::Diagnostic, text: &str) -> d::Diagnostic {
-    if d.source.is_some() {
-        return d;
-    }
-    let Some(at) = &d.location else { return d };
-    let line = at.line;
-    if let Some(source) = source_line(text, line) {
-        d.source = Some(source);
-    }
-    d
-}
-
 /// The WIT form of a diagnostic.
 pub(crate) fn diagnostic(x: &d::Diagnostic) -> Diagnostic {
     Diagnostic {
@@ -638,30 +609,5 @@ impl From<aula_site::catalog::NarrationLanguage>
             Site::PtBr => Self::PtBr,
             Site::Es => Self::Es,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn source_line_splits_like_the_node_host() {
-        assert_eq!(source_line("one\n two\r\n", 1).as_deref(), Some("one"));
-        assert_eq!(source_line("one\n two\r\n", 2).as_deref(), Some(" two"));
-        assert_eq!(source_line("one\n", 2), None);
-        assert_eq!(source_line("one", 0), None);
-        assert_eq!(source_line("", 1), None);
-    }
-
-    #[test]
-    fn with_source_fills_only_a_missing_source_at_its_line() {
-        let mut d = d::Diagnostic::error("message").at(d::Location::new("file.ts", 2, 0));
-        let with = with_source(d.clone(), "one\ntwo\n");
-        assert_eq!(with.source.as_deref(), Some("two"));
-        d.source = Some("kept".into());
-        assert_eq!(with_source(d, "one\ntwo\n").source.as_deref(), Some("kept"));
-        let no_place = d::Diagnostic::error("message");
-        assert!(with_source(no_place, "one\n").source.is_none());
     }
 }

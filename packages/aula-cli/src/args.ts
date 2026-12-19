@@ -128,7 +128,7 @@ export const COMMANDS = {
     options: ["--video", "--include-drafts", "--json"],
     summary: "The gate: every check that draws no frames, on each video.",
     description:
-      "The gate: every check that draws no frames, on each video in order. It prints only the findings, a note for each word whose reading is not clear, and the count line. A series prints its progress and a short summary on stderr, and checks its videos at the same time. With --video <id>, it checks only that video, loaded from its series, so the theme of the series applies, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters.",
+      "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A series prints its progress on stderr when stderr is a terminal, and its videos print in repository order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its series, so the theme of the series applies, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters.",
   },
   timeline: {
     arguments: [CHAPTER_LINE],
@@ -140,14 +140,14 @@ export const COMMANDS = {
     arguments: [{ name: "<out>", about: "the folder of the pictures" }, CHAPTER_LINE],
     options: ["--video", "--include-drafts", "--no-guides"],
     summary: "The pictures: PNG stills of each move, motion stills and contact sheets.",
-    description: `The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints the errors that stop it or the paths of the sheets, then the count line (run timeline to see the findings). ${ONE_VIDEO}`,
+    description: `The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints one line for each chapter folder, the thumbnail, and the count line when a count is not 0 (run timeline to see the findings). ${ONE_VIDEO}`,
   },
   export: {
     arguments: [{ name: "<file.mp4>", about: "the video file to write" }],
     options: ["--video", "--include-drafts", "--captions", "--resolution", "--fps", "--voice"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
-      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions drawn in the picture by default (--captions gives a subtitle track, an SRT file or none). It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. A person who cannot open the address of aula web (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
+      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions drawn in the picture by default (--captions gives a subtitle track, an SRT file or none). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. A person who cannot open the address of aula web (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
   },
   web: {
     arguments: [],
