@@ -373,9 +373,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     const back = join(temp.path, "finance-back");
     gitOk(temp.path, "clone", "--branch", "maria/two-columns", await remoteUrl(bearer, "finance"), back);
     expect(gitOk(back, "rev-parse", "HEAD")).toBe(commits["maria/two-columns"]);
-    expect(await readFile(join(back, "vendor/aula-cli.tgz"))).toEqual(
-      await readFile(join(work, "vendor/aula-cli.tgz")),
-    );
+    // Buffer.equals, not toEqual: toEqual of 30 MB holds the event loop for seconds, so the next
+    // fetch takes a keep-alive socket that Wrangler closed meanwhile ("other side closed").
+    const cli = await readFile(join(back, "vendor/aula-cli.tgz"));
+    expect(cli.equals(await readFile(join(work, "vendor/aula-cli.tgz")))).toBe(true);
   });
 
   // The other branches start from the first commit: their builds run at the same time.
