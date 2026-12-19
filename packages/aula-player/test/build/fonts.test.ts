@@ -26,7 +26,7 @@ import {
   bundleWorkspace,
   declaredEntryTree,
   loadBuiltVideos,
-  ROOT_ENTRY,
+  REPOSITORY_ENTRY,
   type Tree,
   type WorkspaceBundle,
   type WorkspaceFiles,
@@ -78,7 +78,7 @@ const mediaOf = (file: string) => {
 };
 
 /** The files of the example on the disk, by paths from the workspace root, with the theme of
- * its root (`fixtures/theme.ts`) as `theme.ts`, as the root's `aula.json` declares it. */
+ * its repository (`fixtures/theme.ts`) as `theme.ts`, as the repository's `aula.json` declares it. */
 const files: Tree = {
   read: async (file) => {
     const full = file === "theme.ts" ? path.join(ROOT, "fixtures/theme.ts") : diskPath(file);
@@ -92,7 +92,8 @@ const files: Tree = {
   },
 };
 
-/** The tree of the example with the entry module of its root: the video, and the root's theme. */
+/** The tree of the example with the entry module of its repository: the video, and the repository's
+ * theme. */
 const tree = declaredEntryTree(files, {
   file: "aula.json",
   entryWritten: "./index.ts",
@@ -168,7 +169,7 @@ test(
     let building = true;
     const channel = new MessageChannel();
     fakeNarrator(channel.port2);
-    const bundled = await bundleWorkspace(esbuild, tree, NAME, ROOT_ENTRY);
+    const bundled = await bundleWorkspace(esbuild, tree, NAME, REPOSITORY_ENTRY);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
     const bundle = bundled.right.bundle;
     const player = {

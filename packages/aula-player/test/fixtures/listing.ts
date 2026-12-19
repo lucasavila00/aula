@@ -1,5 +1,5 @@
 // What a site lists (`Listing` of aula-site), for the tests: a video, a series, and a site whose
-// root is one series (the shape of a root `AulaSeries`) or a library of series.
+// root is one series (the shape of a repository that exports an `AulaSeries`) or a library of series.
 
 import type { Listing, Series, Video, ViewName } from "aula-site";
 

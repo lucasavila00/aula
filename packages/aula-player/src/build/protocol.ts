@@ -12,7 +12,7 @@ import type { VoiceChoice } from "aula-voice";
 
 import type { SiteBundles } from "aula-project";
 
-/** A diagnostic with its text, as `renderDiagnostic` of `aula-engine` writes it. The text
+/** A diagnostic with its text, as `renderDiagnostics` of `aula-engine` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
  * page shows it (`diagnosticText`). Every diagnostic the page shows comes from `shown` in the
  * same run, so it is read as this type. */
@@ -22,11 +22,13 @@ export type ShownDiagnostic = Diagnostic & { text: string };
 export const shown = (
   capabilities: Capabilities<RunStorageCapability>,
   diagnostics: readonly Diagnostic[],
-): ShownDiagnostic[] =>
-  diagnostics.map((diagnostic) => ({
+): ShownDiagnostic[] => {
+  const { engine } = getEngine(capabilities);
+  return diagnostics.map((diagnostic) => ({
     ...diagnostic,
-    text: getEngine(capabilities).engine.renderDiagnostic(diagnostic),
+    text: engine.renderDiagnostics([diagnostic]).trimEnd(),
   }));
+};
 
 /** The text of a diagnostic that the build worker gave (`shown`), in the page. */
 export function diagnosticText(diagnostic: ShownDiagnostic): string {

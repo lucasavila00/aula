@@ -45,7 +45,7 @@ export const nextSteps = (folder: string): string =>
   ].join("\n");
 
 /** Writes package.json, .env and .gitignore into `folder`, for the `version` of this package and
- * the `language` of the roots that the app builds. */
+ * the `language` of the repositories that the app builds. */
 export async function init(
   fs: InitFs,
   folder: string,

@@ -1,5 +1,5 @@
-// The parts of the project operations that need Node: the host of Node, the load of the entry
-// module of a root and the source lines of diagnostics. The default export of the entry is a video
+// The parts of the project operations that need Node: the host of Node and the load of the entry
+// module of a repository. The default export of the entry is a video
 // (`AulaVideo` in @beff/aula: its id, its title, its theme and its chapters in order) or a
 // series (`AulaSeries`: its videos, in order) or a library (`AulaLibrary`: its series, in order).
 
@@ -12,7 +12,7 @@ import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
   type Host,
-  type Diagnostic,
+  getEngine,
   getEngineMemoized,
   once,
   type RunStorageCapability,
@@ -22,15 +22,15 @@ import type { BundleOutput, ImportMap } from "./bundle.ts";
 import type { LoadFile } from "./workspace.ts";
 import type { FsCapability } from "aula-voice/node";
 
-import { declaredRoot, type DeclaredRoot } from "./root.ts";
+import { declaredRepository, type DeclaredRepository } from "./repository.ts";
 
 /** The file operations of the tools (aula-voice defines them, so the core packages and
  * the CLI take the same capability). */
 export type { FsCapability };
 
-export type { DeclaredRoot };
+export type { DeclaredRepository };
 export { refreshLatest } from "./update.ts";
-export { INSTALL_COMMAND, install } from "./install.ts";
+export { install } from "./install.ts";
 export { runShown } from "./effects.ts";
 export type { Outcome, SpawnCapability } from "./effects.ts";
 
@@ -64,16 +64,18 @@ export async function writtenBundle(
   };
 }
 
-export { declaredRoot };
+export { declaredRepository };
 
-/** The root that the `aula.json` of `folder` declares (`declaredRoot`), read one time in the run
- * and kept in `runStorage`: the start of a command and the load of the root read the same file. */
-export function getDeclaredRootMemoized(
+/** The repository that the `aula.json` of `folder` declares (`declaredRepository`), read one time in the run
+ * and kept in `runStorage`: the start of a command and the load of the repository read the same file. */
+export function getDeclaredRepositoryMemoized(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  root: string,
+  repository: string,
   folder: string,
-): Promise<DeclaredRoot | null | undefined> {
-  return once(capabilities, `root:${path.resolve(folder)}`, () => declaredRoot(capabilities, root, folder));
+): Promise<DeclaredRepository | null | undefined> {
+  return once(capabilities, `repository:${path.resolve(folder)}`, () =>
+    declaredRepository(capabilities, repository, folder),
+  );
 }
 
 /** Absolute paths that mark engine frames (never a chapter place). In the workspace these are
@@ -96,82 +98,54 @@ const GLUE = gluePaths();
  * `node_modules/<name>`: `diskPath` reads their files. */
 const PACKAGES = new Map<string, string>();
 
-/** The package in `node_modules` that holds the absolute path `file`: its name and its folder. */
-function installedPackage(file: string): { name: string; folder: string } | undefined | null {
-  const at = file.lastIndexOf(`${path.sep}node_modules${path.sep}`);
-  if (at < 0) return undefined;
-  const after = file.slice(at + "/node_modules/".length).split(path.sep);
-  const size = after[0]?.startsWith("@") === true ? 2 : 1;
-  if (after.length <= size) return undefined;
-  const name = after.slice(0, size).join("/");
-  return { name, folder: path.join(file.slice(0, at), "node_modules", ...after.slice(0, size)) };
-}
-
-/** The absolute path of `file`, a path from `root` as a host of Node names it: a file of a
- * package in `node_modules` is `node_modules/<name>/…`, in the folder where the package was
- * found (else in the first `node_modules` from `root` up that has it). */
-export function diskPath(capabilities: Capabilities<FsCapability>, root: string, file: string): string {
-  const match = /^node_modules\/((?:@[^/]+\/)?[^/]+)(?:\/(.*))?$/.exec(file);
-  if (match?.[1] == null) return path.resolve(root, file);
-  const rest = match[2] ?? "";
-  const known = PACKAGES.get(match[1]);
-  if (known != null) return path.join(known, rest);
-  for (let dir = path.resolve(root); ;) {
-    const folder = path.join(dir, "node_modules", match[1]);
-    if (capabilities.fs.existsSync(folder)) return path.join(folder, rest);
+/** The absolute path of `file`, a path from `repository` as a host of Node names it: a file of
+ * a package in `node_modules` is `node_modules/<name>/…`, in the folder where the package was
+ * found (else in the first `node_modules` from `repository` up that has it). */
+export function diskPath(
+  capabilities: Capabilities<FsCapability | RunStorageCapability>,
+  repository: string,
+  file: string,
+): string {
+  const parsed = getEngine(capabilities).engine.packagePath(file);
+  if (parsed == null) return path.resolve(repository, file);
+  const known = PACKAGES.get(parsed.name);
+  if (known != null) return path.join(known, parsed.inside);
+  for (let dir = path.resolve(repository); ;) {
+    const folder = path.join(dir, "node_modules", parsed.name);
+    if (capabilities.fs.existsSync(folder)) return path.join(folder, parsed.inside);
     const parent = path.dirname(dir);
-    if (parent === dir) return path.resolve(root, file);
+    if (parent === dir) return path.resolve(repository, file);
     dir = parent;
   }
 }
 
-/** The host of Node, with `root` (the working directory). It names the absolute paths of the
- * user's own files from `root`, and a file of a package in `node_modules` as
+/** The host of Node, with `repository` (the working directory). It names the absolute paths of the
+ * user's own files from `repository`, and a file of a package in `node_modules` as
  * `node_modules/<name>/…`. aula's own files (the engine, and the files `glue`: the caller's
  * own files) have no name. An imported file is named the same way (`assetModule`: its absolute
  * path). It reads the file system for `exists` and `media`. */
 export function host(
   capabilities: Capabilities<FsCapability | RunStorageCapability>,
-  root: string,
+  repository: string,
   glue: readonly string[],
 ): Host {
   const all = [...GLUE, ...glue];
   const name = (file: string): string | undefined | null => {
-    if (!file.startsWith("/") || all.some((g) => file.startsWith(g))) return undefined;
-    const installed = installedPackage(file);
-    if (installed == null) return path.relative(root, file);
-    if (installed.name.startsWith("@beff/aula")) return undefined;
-    PACKAGES.set(installed.name, installed.folder);
-    return `node_modules/${installed.name}/${path.relative(installed.folder, file).split(path.sep).join("/")}`;
+    const named = getEngine(capabilities).engine.hostFileName(repository, file, all);
+    if (named.package != null) PACKAGES.set(named.package.name, named.package.folder);
+    return named.name;
   };
   return {
     frames: (made) => stackFrames(capabilities, made),
     name,
-    exists: (file) => capabilities.fs.existsSync(path.resolve(root, file)),
+    exists: (file) => capabilities.fs.existsSync(path.resolve(repository, file)),
     media: (file) => {
-      const full = diskPath(capabilities, root, file);
+      const full = diskPath(capabilities, repository, file);
       const stat = capabilities.fs.statSync(full, { throwIfNoEntry: false });
       if (stat == null || !stat.isFile()) return undefined;
       return { size: stat.size, read: () => capabilities.fs.readFileSync(full) };
     },
   };
-}
-
-/** `d` with its source line from the file under `root` (the workspace root), when it has a
- * location, no source yet, and the file has that line. */
-export async function withSource(
-  capabilities: Capabilities<FsCapability>,
-  root: string,
-  d: Diagnostic,
-): Promise<Diagnostic> {
-  if (d.source != null || d.location == null) return d;
-  const file = diskPath(capabilities, root, d.location.file);
-  if (!capabilities.fs.existsSync(file)) return d;
-  const text = await capabilities.fs.readFile(file, "utf8");
-  const lines = text.split("\n");
-  if (lines.at(-1) === "") lines.pop();
-  const line = lines[d.location.line - 1];
-  return line == null || d.location.line < 1 ? d : { ...d, source: line.replace(/\r$/, "") };
 }
 
 export { oneVersion } from "./versions.ts";

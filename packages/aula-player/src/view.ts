@@ -1,5 +1,5 @@
 // The player island (#1039, #1281): the player's controls and pictures and the "Next" button at the
-// end of a video. markup.ts holds its markup, and app.css lays it out for each width. The UI state
+// end of a video. markup.ts holds its markup, with its Tailwind classes. The UI state
 // (src/ui/) shows or hides the controls over the picture. React renders the rest of the page
 // (src/pages/): the island keeps what the side column shows (the title of the site, the list of
 // videos, the chosen one, the errors, the chapters, the transcript and the place in them) in the
@@ -323,7 +323,7 @@ export class Page implements View {
   onViewerChoice: (name: string) => void = () => undefined;
 
   readonly document: Document;
-  /** The strings of the player in the language of its root (#1459), resolved by the app from
+  /** The strings of the player in the language of its repository (#1459), resolved by the app from
    * the page's hosts; English for a page made without one (the tests). */
   readonly strings: UiStrings;
 
@@ -463,7 +463,7 @@ export class Page implements View {
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button. The playlist box starts open
     // in the two columns of the wide layout, where the side column has room: there, and only
-    // there, app.css makes `main` a grid.
+    // there, the classes of `main` make it a grid.
     this.send({
       type: "browser",
       touch: view?.matchMedia("(hover: none)").matches ?? false,
@@ -485,7 +485,7 @@ export class Page implements View {
       now,
     );
     this.canvas = document.createElement("canvas");
-    this.canvas.className = "frame";
+    this.canvas.className = "frame absolute inset-0 size-full";
     this.canvas.hidden = true;
     this.stage.prepend(this.canvas);
     if (renderer) this.startRenderer(renderer());
@@ -579,7 +579,7 @@ export class Page implements View {
     captions: readonly (readonly string[])[],
   ): void {
     const id = ++this.scenes;
-    // The picture takes the aspect ratio of the scene (app.css).
+    // The picture takes the aspect ratio of the scene.
     this.writes.style(this.main, "--aula-ratio", `${String(width)} / ${String(height)}`);
     // The bytes leave the page now, on the scene port; the `add` task may wait for the worker.
     this.renderer?.scene({ id, scene: new Uint8Array(scene) });
@@ -691,8 +691,7 @@ export class Page implements View {
     if (this.clip?.key !== clip.key) {
       this.clip?.element.remove();
       const element = this.document.createElement("div");
-      element.className = "embed";
-      element.style.zIndex = "1";
+      element.className = "embed absolute inset-0 z-[1]";
       const media = this.document.createElement(clip.kind === "video" ? "video" : "audio");
       media.preload = "auto";
       media.volume = this.level;
@@ -729,7 +728,7 @@ export class Page implements View {
         pictures.push(picture);
       }
       for (const picture of pictures) {
-        picture.style.cssText = "width:100%;height:100%;object-fit:contain;display:block";
+        picture.className = "block size-full object-contain";
       }
       if (pictures.length === 0) {
         element.append(...pictures);
@@ -741,7 +740,7 @@ export class Page implements View {
         const box = this.document.createElement("div");
         box.style.cssText = `position:absolute;left:0;width:100%;top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND_SHARE)});background:${clip.background}`;
         box.append(...pictures);
-        element.style.containerType = "size";
+        element.classList.add("[container-type:size]");
         element.append(box);
       }
       if (clip.kind === "sound") element.append(media);
@@ -824,6 +823,7 @@ export class Page implements View {
     this.publish({ chapters, duration });
     const marks = chapters.slice(1).map((chapter) => {
       const mark = this.document.createElement("span");
+      mark.className = "absolute top-0 -ml-px h-full w-[3px] bg-bar";
       mark.style.left = `${String((100 * chapter.start) / duration)}%`;
       return mark;
     });
@@ -984,7 +984,7 @@ export class Page implements View {
         fill(this.strings.slow.text, { name: voiceName(this.ui.state, slow), aula }),
       );
     }
-    // The center buttons hide while the indicator shows (app.css).
+    // The center buttons hide while the indicator shows.
     this.writes.attribute(this.box, "data-loading", error != null || wait ? "true" : null);
   }
 
@@ -1038,7 +1038,7 @@ export class Page implements View {
     const shown = pixels > 0 ? barStep(this.share, pixels) / pixels : this.share;
     this.writes.style(this.played, "transform", `scaleX(${String(shown)})`);
     // The head stays on the bar, as the thumb of a range input does: its left edge goes from 0 to
-    // the width less its own width (app.css).
+    // the width less its own width.
     this.writes.style(this.head, "transform", `translateX(${String(shown * Math.max(0, width - this.track.head))}px)`);
   }
 

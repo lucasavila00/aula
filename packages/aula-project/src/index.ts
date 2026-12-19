@@ -1,6 +1,5 @@
-// aula-project: roots, workspace, series, the bundler, the video load, the worker pool, the build
-// loop and its schedule. `./node` has the parts that need Node: the host, the video load and the
-// source lines.
+// aula-project: repositories, workspace, series, the bundler, the video load, the worker pool, the build
+// loop and its schedule. `./node` has the parts that need Node: the host and the video load.
 export { BROWSERS, BROWSER_TARGETS } from "./browsers.ts";
 export {
   PROVIDED_IMPORTS,
@@ -60,7 +59,7 @@ export {
   loadedVideo,
   loadProject,
   loadVideos,
-  ROOT_ENTRY,
+  REPOSITORY_ENTRY,
   workspaceHost,
 } from "./workspace.ts";
 export type { DeclaredModules, LoadedWorkspace, LoadFile, LocalVideo } from "./workspace.ts";

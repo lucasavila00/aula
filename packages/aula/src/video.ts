@@ -2,8 +2,8 @@
 // playlist of videos, and `AulaLibrary`, the series of a site. Each keeps only what its author
 // wrote (#1461).
 // Everything else is derived in one place, `resolveVideos`, from them and the inputs of the run
-// (`VideoInputs`: the root's theme, language and warnings-are-errors mode). The theme of each
-// video (#1157, #1433) is `m.theme`, then the root's theme, then the part of its library and of
+// (`VideoInputs`: the repository's theme, language and warnings-are-errors mode). The theme of each
+// video (#1157, #1433) is `m.theme`, then the repository's theme, then the part of its library and of
 // its series, then its own part. Its narrator is only the recommendation of a voice (ADR 22), and
 // its notice is only the one its author wrote: the voice that speaks and its notice are chosen at
 // the narration step (`renderChapter`, the build, `aula export`). The warnings-are-errors mode
@@ -61,7 +61,7 @@ export interface AulaVideoFields {
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string | null | undefined;
   /** The house style of the video: its part of a theme. For each field, the video's value wins,
-   * then its series, then its library, then the theme of the root's `aula.json`,
+   * then its series, then its library, then the theme of the repository's `aula.json`,
    * then `m.theme` (`resolveVideos`). The font files, the words of
    * the lexicon and the rules (`rules`) add up. */
   theme?: ThemePart | null | undefined;
@@ -221,7 +221,7 @@ export function isAulaVideo(v: unknown): v is AulaVideo {
 export interface AulaSeriesFields {
   /** The id of the series: lowercase letters and digits, in words joined by one `-`. In a
    * library it is the URL of its page (`/<id>/`): the ids of the series and of the videos of a
-   * root are one namespace. */
+   * repository are one namespace. */
   id: string;
   /** The title of the series: a plain string, for people. */
   title: string;
@@ -230,7 +230,7 @@ export interface AulaSeriesFields {
   /** The videos, in order. A series holds only videos: `AulaLibrary` holds series. */
   videos: readonly AulaVideo[];
   /** The house style of its videos: its part of a theme. A video takes each field from its own
-   * part, else from its series, else from its library, else from the theme of the root's
+   * part, else from its series, else from its library, else from the theme of the repository's
    * `aula.json`, else from `m.theme` (`resolveVideos`); the font files, the words of the lexicon
    * and the rules (`rules`) add up. */
   theme?: ThemePart | null | undefined;
@@ -361,11 +361,11 @@ export function isAulaLibrary(v: unknown): v is AulaLibrary {
 /** The inputs of a run beside what the authors wrote: `resolveVideos` derives every
  * video from them and the entry module's video, series or library. */
 export interface VideoInputs {
-  /** The theme part of the root's `aula.json`, `{}` with no `aula.json`. */
-  readonly rootTheme: ThemePart;
-  /** The language of the root. */
+  /** The theme part of the repository's `aula.json`, `{}` with no `aula.json`. */
+  readonly repositoryTheme: ThemePart;
+  /** The language of the repository. */
   readonly language: NarrationLanguage;
-  /** The `warningsAreErrors` field of the root's `aula.json`: `aula check` reports each warning
+  /** The `warningsAreErrors` field of the repository's `aula.json`: `aula check` reports each warning
    * as an error. False with no field. */
   readonly warningsAreErrors: boolean;
 }
@@ -375,18 +375,18 @@ export interface VideoInputs {
 export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   /** The kind of the value: a video that `resolveVideos` derived. */
   readonly _tag: "LazyVideo";
-  /** The complete theme: `m.theme`, then the root's theme, then the part of its library and of
+  /** The complete theme: `m.theme`, then the repository's theme, then the part of its library and of
    * its series, then its own part. Its narrator is only the recommended voice and its notice
    * only the notice of the video. */
   readonly theme: Theme;
   /** The music of the video: `false`, or its seed and the track of its theme (`track-missing`
    * when the theme gives none). */
   readonly music: ResolvedMusic;
-  /** The language of the narration: the root's. */
+  /** The language of the narration: the repository's. */
   readonly language: NarrationLanguage;
-  /** The warnings-are-errors mode of the root's `aula.json`. */
+  /** The warnings-are-errors mode of the repository's `aula.json`. */
   readonly warningsAreErrors: boolean;
-  /** The id of its series. A root video is its own series: its id. */
+  /** The id of its series. A single video is its own series: its id. */
   readonly series: string;
 }
 
@@ -489,7 +489,7 @@ export interface ResolvedRoot {
   readonly kind: "library" | "series" | "video";
   readonly title: string;
   readonly description: string | null | undefined;
-  /** The series, in order. A root series or a root video is one series. */
+  /** The series, in order. A series or a video exported alone is one series. */
   readonly series: readonly ResolvedSeries[];
   /** Every video, in the order of the series, then of `videos`. */
   readonly videos: LazyVideo[];
@@ -552,10 +552,10 @@ function checkRules(theme: Theme, call: Error): void {
   }
 }
 
-/** `video`, in the series `series`, under the theme parts `parts` from the root down, for
+/** `video`, in the series `series`, under the theme parts `parts` from the repository down, for
  * `inputs`. */
 function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
-  const theme = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme);
+  const theme = mergeTheme(defaultTheme, inputs.repositoryTheme, ...parts, video.theme);
   checkRules(theme, video.call);
   checkAccent("AulaVideo", theme, video.call);
   return {
@@ -591,23 +591,23 @@ function duplicate(first: AulaVideo | AulaSeries, second: AulaVideo | AulaSeries
   );
 }
 
-/** The videos of `root` (the default export of the entry module), in order, with its series,
+/** The videos of `entry` (the default export of the entry module), in order, with its series,
  * its title and its description, each video derived from what its authors wrote and `inputs`
  * (`ResolvedVideo`). A video alone is a series of one. Two videos or series with one id, or the
  * same video two times, throw `id-duplicate` at the call of the second. */
-export function resolveVideos(root: AulaVideo | AulaSeries | AulaLibrary, inputs: VideoInputs): ResolvedRoot {
-  if (isAulaVideo(root)) {
-    const video = resolveVideo(root, inputs);
+export function resolveVideos(entry: AulaVideo | AulaSeries | AulaLibrary, inputs: VideoInputs): ResolvedRoot {
+  if (isAulaVideo(entry)) {
+    const video = resolveVideo(entry, inputs);
     return {
       kind: "video",
-      title: root.title,
+      title: entry.title,
       description: null,
-      series: [{ id: root.id, title: root.title, description: null, videos: [root.id] }],
+      series: [{ id: entry.id, title: entry.title, description: null, videos: [entry.id] }],
       videos: [video],
     };
   }
-  const library = isAulaLibrary(root) ? root : null;
-  const all = isAulaLibrary(root) ? root.series : [root];
+  const library = isAulaLibrary(entry) ? entry : null;
+  const all = isAulaLibrary(entry) ? entry.series : [entry];
   const above = library?.theme == null ? [] : [library.theme];
   const videos: LazyVideo[] = [];
   const seen = new Map<string, AulaVideo | AulaSeries>();
@@ -632,8 +632,8 @@ export function resolveVideos(root: AulaVideo | AulaSeries | AulaLibrary, inputs
   });
   return {
     kind: library == null ? "series" : "library",
-    title: root.title,
-    description: root.description,
+    title: entry.title,
+    description: entry.description,
     series,
     videos,
   };

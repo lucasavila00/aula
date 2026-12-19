@@ -175,7 +175,8 @@ test("an error in a chapter shows its place, and hides once the chapter is fixed
   try {
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("could not be built", { timeout: 60_000 });
-    await expect(alert).toContainText(/error\[[a-z0-9-]+\]: [\s\S]*--> \S*a-bank-in-two-columns\.ts:\d+:\d+/);
+    await expect(alert).toContainText(/a-bank-in-two-columns\.ts/);
+    await expect(alert).toContainText(/\d+:\d+ error\[[a-z0-9-]+\]: /);
     await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
   } finally {
     await writeFile(CHAPTER, source);
@@ -194,8 +195,7 @@ test("a paragraph too long to narrate shows its place and its longest say, and h
     await expect(alert).toContainText("this paragraph is too long to narrate");
     await expect(alert).toContainText("split this paragraph into shorter ones");
     // The paragraph row, and its long say: places in the bundle (the player maps no source map).
-    await expect(alert).toContainText(/--> \S+:\d+:\d+/);
-    await expect(alert).toContainText(/its longest say: \S+:\d+:\d+/);
+    await expect(alert).toContainText(/\d+:\d+ error\[limit-narration-text\]: /);
     await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
   } finally {
     await writeFile(CHAPTER, source);

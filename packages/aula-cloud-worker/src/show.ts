@@ -5,7 +5,7 @@
 
 import { readBuild } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
-import { branches, mainOf, repository, validRoot } from "./repos.ts";
+import { branches, mainOf, repository, validRepository } from "./repos.ts";
 import type { Site } from "./upload.ts";
 
 /** The HTML of the view: scripts/build.ts defines it. */
@@ -27,12 +27,12 @@ export type Card =
       readonly kind: "commit";
       readonly link: string;
       readonly video: string;
-      readonly root: string;
+      readonly repository: string;
       readonly commit: string;
       /** The branches at the commit, when one is. */
       readonly branches: readonly string[];
     }
-  | { readonly kind: "main"; readonly link: string; readonly video: string; readonly root: string };
+  | { readonly kind: "main"; readonly link: string; readonly video: string; readonly repository: string };
 
 /** The card of a link of this app, or why it is not one. */
 async function card(env: Env, config: Settings, link: string): Promise<Card | { readonly refused: string }> {
@@ -52,33 +52,33 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
     return { kind: "upload", link, video: open.replace(/\/$/, "") || upload };
   }
   const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(?:([^/]+)\/)?$/.exec(url.pathname);
-  const root = built?.[1];
-  if (root == null || !validRoot(root)) return no("is not a link of a video of this app");
+  const named = built?.[1];
+  if (named == null || !validRepository(named)) return no("is not a link of a video of this app");
   const commit = built?.[2];
   const video = built?.[3] ?? "";
-  const at = commit ?? (await mainOf(env.ARTIFACTS, root));
-  if (at == null) return no(`is no video: ${root} has no published video`);
-  const build = await readBuild(env.BUNDLES, root, at);
+  const at = commit ?? (await mainOf(env.ARTIFACTS, named));
+  if (at == null) return no(`is no video: ${named} has no published video`);
+  const build = await readBuild(env.BUNDLES, named, at);
   if (build == null) return no(`is no video yet: the build of ${at} has not ended`);
   if ("errors" in build) return no(`is no video: the build of ${at} failed (list gives its errors)`);
   if (!build.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
-  const name = video || root;
-  if (commit == null) return { kind: "main", link, video: name, root };
-  using repo = await repository(env.ARTIFACTS, root);
-  const named =
+  const name = video || named;
+  if (commit == null) return { kind: "main", link, video: name, repository: named };
+  using repo = await repository(env.ARTIFACTS, named);
+  const heads =
     repo == null
       ? []
       : (await branches(repo, (await repo.info()).remote))
           .filter(({ oid, ref }) => oid === commit && ref !== "refs/heads/main")
           .map(({ ref }) => ref.slice("refs/heads/".length));
-  return { kind: "commit", link, video: name, root, commit, branches: named.toSorted() };
+  return { kind: "commit", link, video: name, repository: named, commit, branches: heads.toSorted() };
 }
 
 /** The line of a card, as text: what the model reads, and a host with no MCP Apps shows. */
 export function cardLine(one: Card): string {
   if (one.kind === "upload") return `${one.video} (upload): ${one.link}`;
-  if (one.kind === "main") return `${one.video} (${one.root}, published): ${one.link}`;
-  const at = [one.root, ...one.branches].join(" ");
+  if (one.kind === "main") return `${one.video} (${one.repository}, published): ${one.link}`;
+  const at = [one.repository, ...one.branches].join(" ");
   return `${one.video} (${at} @${one.commit.slice(0, 7)}, not published): ${one.link}`;
 }
 

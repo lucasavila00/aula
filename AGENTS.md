@@ -16,7 +16,7 @@ pnpm install
 
 ## Code
 
-- A root is a folder with an `aula.json`. No file lists the videos, and `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
+- A repository is a folder with an `aula.json`. No file lists the videos, and `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
 - The JS packages have layers: shells (the CLI and the app) do only I/O, core packages bind the engine (the logic is in Rust, [ADR 21](docs/adr/21-every-boundary-is-chosen.md)), userspace builds on the core, and tooling can import all. Imports go down only. `LAYERS` and `MAY_IMPORT` of `packages/dev-scripts/test/boundary.test.ts` give the layer of each package and check the imports. A new package needs a line in `LAYERS`. Put new logic in the engine (Rust).
 - Import a package only by an entry of its `exports`. Only `@beff/aula`, `@beff/aula-method`, `@beff/aula-cli`, `@beff/aula-player` and `@beff/aula-cloud` are public; split code by role, not by what npm publishes.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the docked heading, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. `kit` is only an example of one: add to it only what the videos and fixtures need.
@@ -67,13 +67,13 @@ pnpm test:web         # Playwright
 
 ## Videos and fixtures
 
-- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one root per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage and four docs pages (`packages/aula-homepage`) at the site root and the `aula site` of each root under `/<lang>/`.
+- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one repository per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage and four docs pages (`packages/aula-homepage`) at the site root and the `aula site` of each repository under `/<lang>/`.
 - `fixtures/` has the small fixture videos that the tests, the docs and the bench use, in `fixtures/<name>/`. The public website does not show them.
 - Tests never read `projects/`: no test, bench or script reads a real video's folder, text, audio or scene. What `projects/` still needs checked stays the `aula check` step of CI.
-- A new real video is a new folder in `projects/<lang>/` and a new line in the `videos` of `projects/<lang>/index.ts`, at its place in the list of the site. A new fixture is a new folder in `fixtures/` and a new line in the `videos` of `fixtures/index.ts`. `fixtures/pages/`, `language-pt-br/` and `language-es/` are their own roots.
+- A new real video is a new folder in `projects/<lang>/` and a new line in the `videos` of `projects/<lang>/index.ts`, at its place in the list of the site. A new fixture is a new folder in `fixtures/` and a new line in the `videos` of `fixtures/index.ts`. `fixtures/pages/`, `language-pt-br/` and `language-es/` are their own repositories.
 - Do not add a draft or a fixture to `projects/`. For work that is not complete in a series, use `AulaVideo({ draft: true })`. A fixture name with "draft" is a script with open moves, not a draft.
 - `first-video` and `first-video-draft` use only `m`; the other fixtures use the kit (`examples/example-kit`). `two-columns` is the fixture of the CLI, renderer and player tests. `bank-funding-and-solvency` is the full model video.
-- Run `pnpm aula check` in the root (`projects/<lang>` or `fixtures`; one video with `--video <id>`).
+- Run `pnpm aula check` in the repository (`projects/<lang>` or `fixtures`; one video with `--video <id>`).
 - The first-level folder says what its code is for. JS and TS live only in `packages/` (aula's code, tooling included), `examples/`, `fixtures/` and `projects/`. The boundary test fails on code anywhere else. Rust lives in `crates/`.
 
 ## The documentation

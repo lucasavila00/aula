@@ -1,32 +1,13 @@
-// The printing of diagnostics. The diagnostics themselves are aula-video's.
+// The JSON of an error that stops a command.
 
 import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 
-import {
-  type AssetsCapability,
-  diagnosticsOf,
-  getEngineMemoized,
-  type Diagnostic,
-  type RunStorageCapability,
-} from "aula-engine";
+import { type AssetsCapability, diagnosticsOf, getEngineMemoized, type RunStorageCapability } from "aula-engine";
 import { PoolFailure } from "aula-project";
-import { withSource } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
 import { host } from "./video.ts";
-
-/** Prints each diagnostic in the engine's one text form, with its source line from the file
- * under `root`: each with `print`. */
-export async function printDiagnostics(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  root: string,
-  diagnostics: readonly Diagnostic[],
-  print: (text: string) => void,
-): Promise<void> {
-  const engine = await getEngineMemoized(capabilities);
-  for (const d of diagnostics) print(engine.engine.renderDiagnostic(await withSource(capabilities, root, d)));
-}
 
 /** Runs `run`, a command with `--json`, named `name`: an error that stops it prints as one JSON
  * object, with the error as its finding, made as the text output makes it, and the exit code is

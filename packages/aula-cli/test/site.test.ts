@@ -34,11 +34,8 @@ import type { LogCapability } from "aula-engine/capability";
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
 import { site } from "../src/site.ts";
-import { withRoot } from "../src/workspace-load.ts";
+import { withRepository } from "../src/workspace-load.ts";
 import { nodeEngine } from "@beff/aula/node";
-
-/** The line of `aula check` for the draft `wip` that it skips. */
-const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts to check it)";
 
 /** The engine of the tests. */
 /** The root bag of a test. */
@@ -66,7 +63,7 @@ type SiteCapabilities =
   | HostedFilesCapability
   | LogCapability;
 
-/** The sorted keys of the bundle `right`, with `description` whether the root gives one or not. */
+/** The sorted keys of the bundle `right`, with `description` whether the repository gives one or not. */
 const withDescription = (right: SiteList): string[] => [...new Set([...Object.keys(right), "description"])].toSorted();
 
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
@@ -114,21 +111,21 @@ async function temp(): Promise<fs.DisposableTempDir> {
   return fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-site-"));
 }
 
-/** The `aula.json` of a root whose entry is `index.ts`, and its theme module, with the `bundle`
+/** The `aula.json` of a repository whose entry is `index.ts`, and its theme module, with the `bundle`
  * field `bundle` and the `warningsAreErrors` field `warningsAreErrors`. */
 const aulaJson = (bundle: unknown, warningsAreErrors?: boolean | null | undefined): Record<string, string> => ({
   "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", bundle, warningsAreErrors }),
   "theme.ts": "export default {};\n",
 });
 
-/** The `aula.json` of a root whose entry is `index.ts`, and its theme module. */
+/** The `aula.json` of a repository whose entry is `index.ts`, and its theme module. */
 const ROOT_FILES = aulaJson(undefined);
 
-/** Writes `files` in `root`, with the thumbnail module of each video that imports one. */
-async function write(root: string, files: Record<string, string>): Promise<void> {
+/** Writes `files` in `repository`, with the thumbnail module of each video that imports one. */
+async function write(repository: string, files: Record<string, string>): Promise<void> {
   for (const [file, text] of Object.entries(withThumbnails(files))) {
-    await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
-    await fs.writeFile(path.join(root, file), text);
+    await fs.mkdir(path.dirname(path.join(repository, file)), { recursive: true });
+    await fs.writeFile(path.join(repository, file), text);
   }
 }
 
@@ -261,7 +258,7 @@ test(
     const { out, lines, ok } = await builtSeries();
     expect(ok).toBe(true);
     const { root, title, description, series, paths } = await listJson(out);
-    // A root series is a site of one series, with no series page.
+    // A repository that exports a series is a site of one series, with no series page.
     expect({ root, title, description }).toEqual({
       root: "series",
       title: "Series",
@@ -350,7 +347,7 @@ test(
     // The site list at the build's name: `site-<id>.json`, `<id>` the folder of the entry chunk
     // the page names.
     expect(await listFile(out)).toBe(`site-${entryId(html)}.json`);
-    expect(lines).toContain(WIP_SKIPPED);
+    expect(lines.some((line) => line.includes("skipping"))).toBe(false);
     expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 videos, \d+ files, \d+ kB$/));
   },
 );
@@ -460,12 +457,12 @@ test(
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    await using rootFolder = await temp();
-    const root = rootFolder.path;
-    await write(root, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
+    await using repositoryFolder = await temp();
+    const repository = repositoryFolder.path;
+    await write(repository, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
     await using outFolder = await temp();
     const out = outFolder.path;
-    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+    expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
     const pictures = (await fs.readdir(out, { recursive: true })).filter((file) => file.endsWith(".png"));
     expect(pictures).toEqual([]);
@@ -487,12 +484,12 @@ test(
 // stay. With `page.slides: false` there is no slides page (#1262): its URL is the host's 404.
 test("page.article: false gives neither an article nor stills, but its slides stay", { timeout: 60_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
-  await write(root, { ...ROOT_FILES, ...chapterProject("solo", false, undefined, "") });
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
+  await write(repository, { ...ROOT_FILES, ...chapterProject("solo", false, undefined, "") });
   await using outFolder = await temp();
   const out = outFolder.path;
-  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect(existsSync(path.join(out, "solo", "article"))).toBe(false);
   expect(existsSync(path.join(out, "solo", "slides", "index.html"))).toBe(true);
 });
@@ -502,15 +499,15 @@ test(
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    await using rootFolder = await temp();
-    const root = rootFolder.path;
-    await write(root, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
+    await using repositoryFolder = await temp();
+    const repository = repositoryFolder.path;
+    await write(repository, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
     await using outFolder = await temp();
     const out = outFolder.path;
-    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+    expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides", "index.html"))).toBe(true);
-    await write(root, { ...ROOT_FILES, ...chapterProject("solo", undefined, false, "") });
-    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+    await write(repository, { ...ROOT_FILES, ...chapterProject("solo", undefined, false, "") });
+    expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
     expect(videosOf(await listJson(out))).toEqual([
@@ -622,11 +619,11 @@ const playsVideo = (html: string): boolean => new RegExp(`<html[^>]*\\s${VIDEO_P
 
 test("a library: the order of the code, a series page for each series, nested package overrides, and the imported files without raw sources", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, {
+  await write(repository, {
     // The order of the code: 10-last first. 99-unlisted has index.ts, but no series imports it.
     "videos/aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
     "videos/theme.ts": "export default {};\n",
@@ -651,7 +648,7 @@ test("a library: the order of the code, a series page for each series, nested pa
     "videos/01-intro/index.ts": project("intro", "lib", "Intro"),
     "videos/99-unlisted/index.ts": emptyProject("unlisted", "Unlisted", false),
   });
-  await site(capabilities([]), { folder: path.join(root, "videos"), out, base: "/aula/" });
+  await site(capabilities([]), { folder: path.join(repository, "videos"), out, base: "/aula/" });
   const bundle = await listJson(out);
   const { root: kind, title, series: listed } = bundle;
   const media = await mediaOf(out);
@@ -688,12 +685,12 @@ test("a library: the order of the code, a series page for each series, nested pa
 });
 
 // llms.txt of a library (#1642): the videos under the title of each series, as `##`; a series
-// root lists them with no heading (the site of fixtures/series).
+// that exports a series lists them with no heading (the site of fixtures/series).
 test("llms.txt of a library lists the videos under the title of each series", { timeout: 60_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
-  await write(root, {
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
+  await write(repository, {
     ...ROOT_FILES,
     "index.ts": library("lib", "Library", [
       ["first", "First series", ["a", "b"]],
@@ -705,7 +702,7 @@ test("llms.txt of a library lists the videos under the title of each series", { 
   });
   await using outFolder = await temp();
   const out = outFolder.path;
-  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect(await fs.readFile(path.join(out, "llms.txt"), "utf8")).toBe(
     "# Library\n\n## First series\n\n- [A](a/article/)\n- [B](b/article/)\n\n## Second series\n\n- [C](c/article/)\n",
   );
@@ -713,60 +710,61 @@ test("llms.txt of a library lists the videos under the title of each series", { 
   expect(existsSync(path.join(out, "second/index.html"))).toBe(true);
 });
 
-// A series root is the page of its series (#1642): the site has no series page, but the root.
-test("a series root has no series page; a rerun as a library writes them, and a rerun as a series removes them", async () => {
+// A repository that exports a series has its series page at the site root (#1642): the site has
+// no separate series page.
+test("a repository that exports a series has no separate series page; a rerun as a library writes them, and a rerun as a series removes them", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
-  await write(root, {
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
+  await write(repository, {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "S", ["a"], ""),
     "a/index.ts": emptyProject("a", "A", false),
   });
   await using outFolder = await temp();
   const out = outFolder.path;
-  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect(existsSync(path.join(out, "s"))).toBe(false);
-  await write(root, { "index.ts": library("lib", "L", [["s", "S", ["a"]]]) });
-  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  await write(repository, { "index.ts": library("lib", "L", [["s", "S", ["a"]]]) });
+  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect(await fs.readFile(path.join(out, "s/index.html"), "utf8")).toContain("<title>S</title>");
-  await write(root, { "index.ts": seriesModule("s", "S", ["a"], "") });
-  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  await write(repository, { "index.ts": seriesModule("s", "S", ["a"], "") });
+  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect(existsSync(path.join(out, "s"))).toBe(false);
   expect(existsSync(path.join(out, "a/index.html"))).toBe(true);
 });
 
 test("two videos with one id are an error that names both titles", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
-  await write(root, {
+  await write(repository, {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "S", ["a", "b"], ""),
     "a/index.ts": emptyProject("same", "Alpha", false),
     "b/index.ts": emptyProject("same", "Beta", false),
   });
-  await expect(site(capabilities([]), { folder: root, out: outFolder.path, base: null })).rejects.toThrow(
+  await expect(site(capabilities([]), { folder: repository, out: outFolder.path, base: null })).rejects.toThrow(
     'two parts of the site have the id "same": the video "Alpha" and the video "Beta"',
   );
 });
 
 test("draft: true videos stay out of the site list", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
   const lines: string[] = [];
-  await write(root, {
+  await write(repository, {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "T", ["01-done", "02-wip"], ""),
     "01-done/index.ts": emptyProject("done", "Done", false),
     "02-wip/index.ts": emptyProject("wip", "WIP", true),
   });
-  await site(capabilities(lines), { folder: root, out, base: null });
-  expect(lines).toContain(WIP_SKIPPED);
+  await site(capabilities(lines), { folder: repository, out, base: null });
+  expect(lines.some((line) => line.includes("skipping"))).toBe(false);
   expect(videosOf(await listJson(out))).toEqual([
     { id: "done", title: "Done", description: null, chapters: 0, views: ["video", "article", "slides"] },
   ]);
@@ -775,8 +773,8 @@ test("draft: true videos stay out of the site list", async () => {
 
 test("a video with a chapter that throws: no site is written, the error prints, and the site fails", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
   const errs: string[] = [];
@@ -793,14 +791,14 @@ test("a video with a chapter that throws: no site is written, the error prints, 
     'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "broken", music: false, title: say`Broken`, chapters: [() => import("./chapter.ts")] });',
     "",
   ].join("\n");
-  await write(root, {
+  await write(repository, {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "T", ["01-good", "02-broken"], ""),
     ...chapterProject("good", undefined, undefined, "01-good/"),
     "02-broken/index.ts": broken,
     "02-broken/chapter.ts": brokenChapter,
   });
-  expect(await site(capabilities([], errs), { folder: root, out, base: null })).toBe(false);
+  expect(await site(capabilities([], errs), { folder: repository, out, base: null })).toBe(false);
   expect(errs.join("\n")).toContain("video broken, chapter 1: halfEditedSymbol is not defined");
   expect(await fs.readdir(out)).toEqual([]);
 });
@@ -823,8 +821,8 @@ test(
 
 test("aula site runs aula check first: a check error means no site and exit 1", { timeout: 120_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = path.join(outFolder.path, "site");
   // A warning of a move is an error under the warningsAreErrors of aula.json: only the check sees it.
@@ -844,9 +842,9 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
     'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "strict", music: false, title: say`Strict`, chapters: [() => import("./chapter.ts")] });',
     "",
   ].join("\n");
-  await write(root, { ...aulaJson(undefined, true), "index.ts": strict, "chapter.ts": strictChapter });
+  await write(repository, { ...aulaJson(undefined, true), "index.ts": strict, "chapter.ts": strictChapter });
   const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-  const ran = spawnSync("node", [cli, "site", out], { cwd: root, encoding: "utf8" });
+  const ran = spawnSync("node", [cli, "site", out], { cwd: repository, encoding: "utf8" });
   expect(ran.status).toBe(1);
   expect(ran.stdout).toContain("error[strict-warning]: a warning that is an error here");
   expect(existsSync(out)).toBe(false);
@@ -854,17 +852,17 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
 
 test("only drafts: skip lines and no site files, --include-drafts keeps them", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
   const lines: string[] = [];
-  await write(root, { ...ROOT_FILES, "index.ts": emptyProject("wip", "WIP", true) });
-  expect(await site(capabilities(lines), { folder: root, out, base: null })).toBe(true);
-  expect(lines).toEqual([WIP_SKIPPED]);
+  await write(repository, { ...ROOT_FILES, "index.ts": emptyProject("wip", "WIP", true) });
+  expect(await site(capabilities(lines), { folder: repository, out, base: null })).toBe(true);
+  expect(lines).toEqual([]);
   expect((await fs.readdir(out)).filter((name) => /^site-[0-9a-f]+\.json$/.test(name))).toEqual([]);
   const kept: string[] = [];
-  expect(await site(capabilities(kept), { folder: root, out, base: null, includeDrafts: true })).toBe(true);
+  expect(await site(capabilities(kept), { folder: repository, out, base: null, includeDrafts: true })).toBe(true);
   expect(kept.some((line) => line.includes("skipping"))).toBe(false);
   expect(videosOf(await listJson(out))).toEqual([
     { id: "wip", title: "WIP", description: null, chapters: 0, views: ["video", "article", "slides"] },
@@ -873,22 +871,22 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
 
 test("a second run replaces the files of the first", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, {
+  await write(repository, {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "T", ["a", "b"], ""),
     "a/index.ts": emptyProject("a", "A", false),
     "b/index.ts": `import old from "./pictures/old.png";\nexport const picture = old;\n${emptyProject("b", "B", false)}`,
     "b/pictures/old.png": "old",
   });
-  await site(capabilities([]), { folder: root, out, base: null });
+  await site(capabilities([]), { folder: repository, out, base: null });
   expect(await mediaOf(out)).toEqual(["b/pictures/old.png"]);
-  await fs.rm(path.join(root, "b"), { recursive: true });
-  await write(root, { ...ROOT_FILES, "index.ts": seriesModule("s", "T", ["a"], "") });
-  await site(capabilities([]), { folder: root, out, base: null });
+  await fs.rm(path.join(repository, "b"), { recursive: true });
+  await write(repository, { ...ROOT_FILES, "index.ts": seriesModule("s", "T", ["a"], "") });
+  await site(capabilities([]), { folder: repository, out, base: null });
   const parsed = await listJson(out);
   expect(videosOf(parsed)).toEqual([
     { id: "a", title: "A", description: null, chapters: 0, views: ["video", "article", "slides"] },
@@ -917,25 +915,25 @@ async function filesIn(out: string): Promise<{ files: string[]; empty: string[] 
 
 test("a second run into the same folder leaves only the files that it wrote, and no empty folder", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, {
+  await write(repository, {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "T", ["a", "b"], ""),
     "a/index.ts": emptyProject("a", "A", false),
     "b/index.ts": `import old from "./pictures/old.png";\nexport const picture = old;\n${emptyProject("b", "B", false)}`,
     "b/pictures/old.png": "old",
   });
-  await site(capabilities([]), { folder: root, out, base: null });
+  await site(capabilities([]), { folder: repository, out, base: null });
   const first = await filesIn(out);
   expect(first.files).toEqual((await listJson(out)).files.toSorted());
   expect(first.files).toContain("b/index.html");
   expect(first.files).toContain("b/media/b/pictures/old.png");
-  await fs.rm(path.join(root, "b"), { recursive: true });
-  await write(root, { ...ROOT_FILES, "index.ts": seriesModule("s", "T", ["a"], "") });
-  await site(capabilities([]), { folder: root, out, base: null });
+  await fs.rm(path.join(repository, "b"), { recursive: true });
+  await write(repository, { ...ROOT_FILES, "index.ts": seriesModule("s", "T", ["a"], "") });
+  await site(capabilities([]), { folder: repository, out, base: null });
   const second = await filesIn(out);
   expect(second.files).toEqual((await listJson(out)).files.toSorted());
   expect(second.empty).toEqual([]);
@@ -944,31 +942,33 @@ test("a second run into the same folder leaves only the files that it wrote, and
 
 test("the site list is named from the entry chunk, the same on each run", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
-  await site(capabilities([]), { folder: root, out, base: null });
+  await write(repository, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
+  await site(capabilities([]), { folder: repository, out, base: null });
   const html = await fs.readFile(path.join(out, "index.html"), "utf8");
   expect(await listFile(out)).toBe(`site-${entryId(html)}.json`);
   await using againFolder = await temp();
-  await site(capabilities([]), { folder: root, out: againFolder.path, base: null });
+  await site(capabilities([]), { folder: repository, out: againFolder.path, base: null });
   expect(await listFile(againFolder.path)).toBe(await listFile(out));
 });
 
 test("a site list in the output folder that lists no files is an error, before the old site goes", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
+  await write(repository, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
   await write(out, {
     "site-deadbeef.json": JSON.stringify({ _tag: "Right", right: { videos: [{ id: "old-one" }] } }),
     "old-one/index.html": "old page",
   });
-  await expect(site(capabilities([]), { folder: root, out, base: null })).rejects.toThrow(/does not list its files/);
+  await expect(site(capabilities([]), { folder: repository, out, base: null })).rejects.toThrow(
+    /does not list its files/,
+  );
   expect(existsSync(path.join(out, "old-one/index.html"))).toBe(true);
 });
 
@@ -977,11 +977,11 @@ test(
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    await using rootFolder = await temp();
-    const root = rootFolder.path;
+    await using repositoryFolder = await temp();
+    const repository = repositoryFolder.path;
     await using outFolder = await temp();
     const out = outFolder.path;
-    await write(root, {
+    await write(repository, {
       ...ROOT_FILES,
       "index.ts": seriesModule("s", "T", ["a", "b", "c", "d"], ""),
       "a/index.ts": music("a", "a"),
@@ -990,7 +990,7 @@ test(
       "d/index.ts": music("d", "d").replace("title:", "draft: true, title:"),
     });
     const lines: string[] = [];
-    await site(capabilities(lines), { folder: root, out, base: "/videos/", copyAssets: true });
+    await site(capabilities(lines), { folder: repository, out, base: "/videos/", copyAssets: true });
     const pinned = [
       aulaVoiceWeights(),
       ...pickBed(tested, "major-125", "a").files,
@@ -1019,7 +1019,7 @@ test(
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
 
     // A run with no --copy-assets removes the copies, and the page loads the files from the hosts.
-    await site(capabilities([]), { folder: root, out, base: null });
+    await site(capabilities([]), { folder: repository, out, base: null });
     expect(existsSync(path.join(out, COPIES))).toBe(false);
     expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
       list: LIST,
@@ -1032,11 +1032,11 @@ test(
 
 test("--copy-assets copies the Phonon files of the voices of bundle.voices, and the dialog lists only those (#1560)", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, {
+  await write(repository, {
     ...aulaJson({ voices: ["phonon/maeve", "phonon/hugh"] }),
     "index.ts": seriesModule("s", "T", ["a", "b"], ' theme: { narration: { narrator: "phonon/hugh" } },'),
     "a/index.ts": emptyProject("a", "A", false).replace(
@@ -1045,7 +1045,7 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
     ),
     "b/index.ts": emptyProject("b", "B", false),
   });
-  await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
+  await site(capabilities([]), { folder: repository, out, base: null, copyAssets: true });
   const files = [
     aulaVoiceWeights(),
     ...catalogVoice(catalogNow(), "phonon/maeve").files,
@@ -1056,8 +1056,8 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
     voices: englishVoices().filter((voice) => ["aula/aula", "phonon/maeve", "phonon/hugh"].includes(voice)),
   });
   // `"all"` bundles every voice.
-  await write(root, aulaJson({ voices: "all" }));
-  await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
+  await write(repository, aulaJson({ voices: "all" }));
+  await site(capabilities([]), { folder: repository, out, base: null, copyAssets: true });
   const freya = catalogVoice(catalogNow(), "phonon/freya").files[0];
   if (freya == null) throw new Error("phonon/freya has no file");
   expect(existsSync(path.join(out, copyOf(freya)))).toBe(true);
@@ -1065,11 +1065,11 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
 
 test("--copy-assets stops at a voice of a video that bundle.voices does not have; with no --copy-assets, bundle does nothing (#1560)", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, {
+  await write(repository, {
     ...aulaJson({ voices: ["phonon/maeve"] }),
     "index.ts": seriesModule("s", "T", ["intro"], ""),
     "intro/index.ts": emptyProject("intro", "A", false).replace(
@@ -1077,16 +1077,18 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
       'theme: { narration: { narrator: "phonon/hugh" } }, title:',
     ),
   });
-  await expect(site(capabilities([]), { folder: root, out, base: null, copyAssets: true })).rejects.toThrow(
+  await expect(site(capabilities([]), { folder: repository, out, base: null, copyAssets: true })).rejects.toThrow(
     'video "intro" recommends "phonon/hugh", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
   );
   expect(existsSync(path.join(out, "index.html"))).toBe(false);
-  // A root with no bundle field bundles only the aula voice.
-  await write(root, { "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }) });
-  await expect(site(capabilities([]), { folder: root, out, base: null, copyAssets: true })).rejects.toThrow(
+  // A repository with no bundle field bundles only the aula voice.
+  await write(repository, {
+    "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
+  });
+  await expect(site(capabilities([]), { folder: repository, out, base: null, copyAssets: true })).rejects.toThrow(
     /video "intro" recommends "phonon\/hugh"/,
   );
-  await site(capabilities([]), { folder: root, out, base: null });
+  await site(capabilities([]), { folder: repository, out, base: null });
   expect(existsSync(path.join(out, COPIES))).toBe(false);
   expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
     voices: englishVoices(),
@@ -1095,33 +1097,35 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
 
 test("a folder with no aula.json, a missing folder and an output inside the folder stop the command", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
-  await write(root, { "notes.md": "# Notes\n", "a/index.ts": emptyProject("a", "A", false) });
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
+  await write(repository, { "notes.md": "# Notes\n", "a/index.ts": emptyProject("a", "A", false) });
   await using outFolder = await temp();
   const out = outFolder.path;
   const options = { base: null };
-  await expect(site(capabilities([]), { ...options, folder: root, out })).rejects.toThrow(`no aula.json in ${root}`);
-  await expect(site(capabilities([]), { ...options, folder: path.join(root, "none"), out })).rejects.toThrowError(
+  await expect(site(capabilities([]), { ...options, folder: repository, out })).rejects.toThrow(
+    `no aula.json in ${repository}`,
+  );
+  await expect(site(capabilities([]), { ...options, folder: path.join(repository, "none"), out })).rejects.toThrowError(
     /is not a folder/,
   );
-  await expect(site(capabilities([]), { ...options, folder: root, out: path.join(root, "out") })).rejects.toThrowError(
-    /hold each other/,
-  );
+  await expect(
+    site(capabilities([]), { ...options, folder: repository, out: path.join(repository, "out") }),
+  ).rejects.toThrowError(/hold each other/);
 });
 
 test("the title and the base path go into the page, escaped", { timeout: 60_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, {
+  await write(repository, {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", 'A & "B" <c>', ["intro"], ""),
     "intro/index.ts": emptyProject("intro", "A & B", false),
   });
-  expect(await site(capabilities([]), { folder: root, out, base: "/a/" })).toBe(true);
+  expect(await site(capabilities([]), { folder: repository, out, base: "/a/" })).toBe(true);
   const index = await fs.readFile(path.join(out, "index.html"), "utf8");
   expect(index).toContain('<head>\n    <base href="/a/" />');
   expect(index).toContain("<title>A &amp; &quot;B&quot; &lt;c&gt;</title>\n");
@@ -1133,17 +1137,17 @@ test("the title and the base path go into the page, escaped", { timeout: 60_000 
 
 test("a site with music beds has no stems: the page loads them from their host", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, {
+  await write(repository, {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "Music", ["01-a", "02-b"], ""),
     "01-a/index.ts": music("a", "video-22"),
     "02-b/index.ts": music("b", "video-23"),
   });
-  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   expect((await fs.readdir(out, { recursive: true })).filter((name) => name.endsWith(".wav"))).toEqual([]);
 });
 
@@ -1151,17 +1155,17 @@ const PROJECT_FONTS = fileURLToPath(new URL("../../../fixtures/video-fonts", imp
 
 test("the site of fixtures/video-fonts has its four font files in the media/ of its bundle", async () => {
   await using run = await videoRun(await nodeEngine());
-  // A root of the one video: its files and the packages of fixtures/, linked.
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
-  await write(root, ROOT_FILES);
+  // A repository of the one video: its files and the packages of fixtures/, linked.
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
+  await write(repository, ROOT_FILES);
   for (const name of await fs.readdir(PROJECT_FONTS)) {
-    await fs.symlink(path.join(PROJECT_FONTS, name), path.join(root, name));
+    await fs.symlink(path.join(PROJECT_FONTS, name), path.join(repository, name));
   }
-  await fs.symlink(path.join(PROJECT_FONTS, "../node_modules"), path.join(root, "node_modules"));
+  await fs.symlink(path.join(PROJECT_FONTS, "../node_modules"), path.join(repository, "node_modules"));
   await using outFolder = await temp();
   const out = outFolder.path;
-  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   const fonts = [
     "fonts/NotoSansMono-Regular.ttf",
     "fonts/NotoSerif-Bold.ttf",
@@ -1188,9 +1192,9 @@ async function siteBytes(out: string): Promise<Map<string, Buffer>> {
   return found;
 }
 
-// A kit ships its files (#922). Each file has one name: its real path from the root, after the
+// A kit ships its files (#922). Each file has one name: its real path from the repository, after the
 // links (#1072). The series fixtures/kit-logo gives the kit's card and font to its videos, and its
-// kit logo-kit is a link from fixtures/node_modules to kit-logo/logo-kit, a folder in the root.
+// kit logo-kit is a link from fixtures/node_modules to kit-logo/logo-kit, a folder in the repository.
 test(
   "the site of fixtures/kit-logo has each file of its linked kit one time, at the name that aula check gives it",
   { timeout: 120_000 },
@@ -1215,12 +1219,19 @@ test(
 
     // `aula check` in the folder: the host names each file that the videos read.
     const caps = capabilities([]);
-    const root = await withRoot(caps, folder, folder, false, { rules: true, folderLabel: folder }, async (built) => ({
-      _tag: "Right" as const,
-      right: built,
-    }));
-    if (root._tag === "Left") throw new Error(root.left.map((d) => d.message).join("\n"));
-    const disk = root.right.host;
+    const resolved = await withRepository(
+      caps,
+      folder,
+      folder,
+      false,
+      { rules: true, folderLabel: folder },
+      async (built) => ({
+        _tag: "Right" as const,
+        right: built,
+      }),
+    );
+    if (resolved._tag === "Left") throw new Error(resolved.left.map((d) => d.message).join("\n"));
+    const disk = resolved.right.host;
     const asked = new Set<string>();
     const reading: Host = {
       ...disk,
@@ -1229,7 +1240,7 @@ test(
         return disk.media?.(file);
       },
     };
-    for (const lazy of root.right.workspace.videos) {
+    for (const lazy of resolved.right.workspace.videos) {
       const video = await resolveChapters(lazy);
       narrationScript(tested, video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, {
@@ -1257,14 +1268,14 @@ test(
 const kitVideo = (id: string): string =>
   `import { AulaVideo, m, say } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "${id}", music: false, title: say\`Video\`, storyboard: String(logo !== undefined), chapters: [] });\n`;
 
-// A `file:` kit in the root, which 2 videos of a series use: node_modules/kit is a link to ./kit.
+// A `file:` kit in the repository, which 2 videos of a series use: node_modules/kit is a link to ./kit.
 test("a linked kit that 2 videos use: each file of the kit has one path in the media/ of each bundle", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
+  await using repositoryFolder = await temp();
+  const repository = repositoryFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, {
+  await write(repository, {
     "package.json": JSON.stringify({ name: "videos", private: true, dependencies: { kit: "file:./kit" } }),
     "kit/package.json": JSON.stringify({ name: "kit", private: true, type: "module", exports: "./index.ts" }),
     "kit/index.ts": `import logo from "./brand/logo.svg";\nexport { logo };\n`,
@@ -1274,9 +1285,9 @@ test("a linked kit that 2 videos use: each file of the kit has one path in the m
     ...ROOT_FILES,
     "index.ts": `import { AulaSeries } from "@beff/aula";\nimport one from "./one/index.ts";\nimport two from "./two/index.ts";\nexport default AulaSeries({ id: "kits", title: "Kits", videos: [one, two] });\n`,
   });
-  await fs.mkdir(path.join(root, "node_modules"));
-  await fs.symlink("../kit", path.join(root, "node_modules", "kit"));
-  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  await fs.mkdir(path.join(repository, "node_modules"));
+  await fs.symlink("../kit", path.join(repository, "node_modules", "kit"));
+  expect(await site(capabilities([]), { folder: repository, out, base: null })).toBe(true);
   const bundle = await listJson(out);
   expect(videosOf(bundle).map((each) => each.id)).toEqual(["one", "two"]);
   expect(await mediaOf(out)).toEqual(["kit/brand/logo.svg"]);
@@ -1284,26 +1295,26 @@ test("a linked kit that 2 videos use: each file of the kit has one path in the m
   expect(written).toEqual(["one/media/kit/brand/logo.svg", "two/media/kit/brand/logo.svg"]);
 });
 
-// A video is a series of one (#1072): a root that exports a video and a root that is a series of
-// that one video go through the same code path, so their sites have the same site list shape,
-// the same videos and the same media.
-test("a root that exports a video and a root that is a series of that video give the same site list shape and media", async () => {
+// A video is a series of one (#1072): a repository that exports a video and a repository that is a
+// series of that one video go through the same code path, so their sites have the same site list
+// shape, the same videos and the same media.
+test("a repository that exports a video and a repository that is a series of that video give the same site list shape and media", async () => {
   await using run = await videoRun(await nodeEngine());
   const video = `import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
-  await using videoRoot = await temp();
-  await write(videoRoot.path, { ...ROOT_FILES, "index.ts": video, "pictures/a.svg": picture });
-  await using seriesRoot = await temp();
-  await write(seriesRoot.path, {
+  await using videoRepository = await temp();
+  await write(videoRepository.path, { ...ROOT_FILES, "index.ts": video, "pictures/a.svg": picture });
+  await using seriesRepository = await temp();
+  await write(seriesRepository.path, {
     "video.ts": video,
     ...ROOT_FILES,
     "index.ts": `import { AulaSeries } from "@beff/aula";\nimport solo from "./video.ts";\nexport default AulaSeries({ id: "solos", title: "Solo", videos: [solo] });\n`,
     "pictures/a.svg": picture,
   });
   const sites = [];
-  for (const root of [videoRoot.path, seriesRoot.path]) {
+  for (const repository of [videoRepository.path, seriesRepository.path]) {
     await using outFolder = await temp();
-    expect(await site(capabilities([]), { folder: root, out: outFolder.path, base: null })).toBe(true);
+    expect(await site(capabilities([]), { folder: repository, out: outFolder.path, base: null })).toBe(true);
     const json: SiteListJson = JSON.parse(
       await fs.readFile(path.join(outFolder.path, await listFile(outFolder.path)), "utf8"),
     );
@@ -1323,7 +1334,7 @@ test("a root that exports a video and a root that is a series of that video give
   }
   const [one, ofOne] = sites;
   if (one?.json._tag !== "Right" || ofOne?.json._tag !== "Right") throw new Error("a site has diagnostics");
-  // A description that a root does not give is null or out of the JSON: the same to the app.
+  // A description that a repository does not give is null or out of the JSON: the same to the app.
   expect(withDescription(ofOne.json.right)).toEqual(withDescription(one.json.right));
   expect(videosOf(ofOne.json.right)).toEqual(videosOf(one.json.right));
   expect(videosOf(one.json.right)).toEqual([
@@ -1334,7 +1345,7 @@ test("a root that exports a video and a root that is a series of that video give
   expect(ofOne.media).toEqual(one.media);
   expect(one.media).toEqual(["pictures/a.svg"]);
   expect(ofOne.files).toEqual(one.files);
-  // The root of a video root plays the video; the root of a series is the page of the series.
+  // The site root of a repository that exports a video plays the video; the site root of a repository that exports a series is the page of the series.
   expect(playsVideo(one.index)).toBe(true);
   expect(playsVideo(ofOne.index)).toBe(false);
 });
@@ -1389,25 +1400,25 @@ test("each file of the built page, and each kind of media file, has a content ty
 const title = (html: string) => /<title>(.*)<\/title>/.exec(html)?.[1];
 
 test(
-  "a pt-BR and an es site (#1459, #1418, #1943): the lang of the root, and the title of the video with no view label",
+  "a pt-BR and an es site (#1459, #1418, #1943): the lang of the repository, and the title of the video with no view label",
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    for (const [root, language] of [
+    for (const [repository, language] of [
       ["language-pt-br", "pt-BR"],
       ["language-es", "es"],
     ] as const) {
       await using outFolder = await temp();
       const out = outFolder.path;
-      expect(await site(capabilities([]), { folder: path.join(FIXTURES, root), out, base: null })).toBe(true);
-      for (const page of ["index.html", `${root}/article/index.html`]) {
+      expect(await site(capabilities([]), { folder: path.join(FIXTURES, repository), out, base: null })).toBe(true);
+      for (const page of ["index.html", `${repository}/article/index.html`]) {
         const html = await fs.readFile(path.join(out, page), "utf8");
         expect(html).toContain(`lang="${language}"`);
         expect(html).not.toContain("{{aula:");
       }
       // A host writes the title of the video; the player adds the label of the view.
-      const video = await fs.readFile(path.join(out, root, "index.html"), "utf8");
-      const article = await fs.readFile(path.join(out, root, "article", "index.html"), "utf8");
+      const video = await fs.readFile(path.join(out, repository, "index.html"), "utf8");
+      const article = await fs.readFile(path.join(out, repository, "article", "index.html"), "utf8");
       expect(title(article)).toBe(title(video));
       expect(article).not.toContain(" · ");
     }

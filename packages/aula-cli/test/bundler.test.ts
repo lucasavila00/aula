@@ -37,9 +37,9 @@ test("the close of a bundler stops its esbuild, also after a build error", async
 test("a nested package is the copy the host loaded, in the tree and in diskPath", async () => {
   await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-diskpath-"));
-  const root = folder.path;
-  const nested = path.join(root, "node_modules", "kit-a", "node_modules", "nested-copy-pkg");
-  const top = path.join(root, "node_modules", "nested-copy-pkg");
+  const repository = folder.path;
+  const nested = path.join(repository, "node_modules", "kit-a", "node_modules", "nested-copy-pkg");
+  const top = path.join(repository, "node_modules", "nested-copy-pkg");
   await fs.mkdir(nested, { recursive: true });
   await fs.mkdir(top, { recursive: true });
   await fs.writeFile(path.join(nested, "logo.svg"), "nested");
@@ -48,14 +48,14 @@ test("a nested package is the copy the host loaded, in the tree and in diskPath"
     ...(await nodeEngine()),
     fs: testFs,
   });
-  const tree = nodeTree(capabilities, root);
+  const tree = nodeTree(capabilities, repository);
   // The host of Node loaded the package from the nested copy (its `name` records the folder):
-  // walking up from the root would find the other copy instead.
-  expect(host(capabilities, root, []).name(path.join(nested, "logo.svg"))).toBe(
+  // walking up from the folder would find the other copy instead.
+  expect(host(capabilities, repository, []).name(path.join(nested, "logo.svg"))).toBe(
     "node_modules/nested-copy-pkg/logo.svg",
   );
   const file = "node_modules/nested-copy-pkg/logo.svg";
-  expect(diskPath(capabilities, root, file)).toBe(path.join(nested, "logo.svg"));
+  expect(diskPath(capabilities, repository, file)).toBe(path.join(nested, "logo.svg"));
   expect(tree.diskPath(file)).toBe(path.join(nested, "logo.svg"));
   expect(await tree.read(file)).toBe("nested");
 });

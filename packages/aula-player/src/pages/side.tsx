@@ -660,7 +660,7 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
       ? { title: "", series: "", meta: "" }
       : titleOf(listing, chosen, (place, total) => fill(shell.strings.title.place, { place, total }));
   const Title = view === "video" ? "h1" : "p";
-  // The layouts of main (app.css): narrow, medium (`medium`), wide (`wide`: the side column at the
+  // The layouts of main: narrow, medium (`medium`), wide (`wide`: the side column at the
   // right, as high as the viewport) and short (`short`: a landscape phone, over the others). In
   // another view than the player, the side column is above the view, but in the wide layout, and a
   // print has the view only.

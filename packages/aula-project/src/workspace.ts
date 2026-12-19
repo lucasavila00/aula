@@ -1,4 +1,4 @@
-// The videos of a tree of files, as the web app runs them: the entry module of its root, a video
+// The videos of a tree of files, as the web app runs them: the entry module of its repository, a video
 // (`AulaVideo`) or a series (`AulaSeries`), in the order of `videos`. Each load bundles the
 // modules afresh from the files (aula-project), imports the bundle with the caller's
 // `LoadFile`, and runs the chapters on the engine with the same functions as the CLI.
@@ -72,7 +72,7 @@ export interface LocalVideo {
   music: Engine.ResolvedMusic;
   /** The voice that the theme of the video recommends: the voice of "Use recommended". */
   narrator: string;
-  /** The language of the narration of the video: the `language` of its root's `aula.json`. */
+  /** The language of the narration of the video: the `language` of its repository's `aula.json`. */
   language: Engine.NarrationLanguage;
   /** The captions of the theme of the video: the video's value of the player's captions setting. */
   captions: Engine.Theme["captions"];
@@ -203,14 +203,14 @@ export function declaredModulesOf(exports: unknown): DeclaredModules {
   return { ...rest, entryWritten: entry, themeWritten: theme };
 }
 
-/** The synthetic entry module of the bundle of a root (#1435). */
-export const ROOT_ENTRY = "aula-entry.ts";
+/** The synthetic entry module of the bundle of a repository (#1435). */
+export const REPOSITORY_ENTRY = "aula-entry.ts";
 
-/** `tree` with a synthetic entry module (`ROOT_ENTRY`) that re-exports the entry module that
+/** `tree` with a synthetic entry module (`REPOSITORY_ENTRY`) that re-exports the entry module that
  * `declared` names and also exports its theme module (#1435, #1433), so the bundle carries both
  * and `loadBuiltVideos` applies the theme under the entry's parts. The synthetic entry stands
  * at the root of the tree, so a `theme` package specifier (#1444) imports as written and the
- * bundler resolves it from the root folder, as Node does. */
+ * bundler resolves it from the repository folder, as Node does. */
 export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
   const theme = declared.themeIsPackage === true ? declared.themeWritten : `./${declared.themePath}`;
   const { entryWritten, themeWritten, ...rest } = declared;
@@ -221,7 +221,7 @@ export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
     `export const __aulaTheme = theme;`,
     "",
   ].join("\n");
-  return { ...tree, read: (file: string) => (file === ROOT_ENTRY ? Promise.resolve(text) : tree.read(file)) };
+  return { ...tree, read: (file: string) => (file === REPOSITORY_ENTRY ? Promise.resolve(text) : tree.read(file)) };
 }
 
 /** The theme part of a theme module's default export (#1433), validated as a part of a theme.
@@ -274,7 +274,7 @@ export async function loadBuiltVideos(
 }
 
 /** The videos of the entry file of an already-built `WorkspaceBundle`: it imports the file through
- * `load` (the host has written its files), and resolves each video for its own root part, language
+ * `load` (the host has written its files), and resolves each video for its own repository part, language
  * and warnings-are-errors mode. It loads no chapter. It imports the file outside an aula run, and
  * resolves the videos in an aula run (`videoRun`). */
 export async function entryVideos(
@@ -286,7 +286,7 @@ export async function entryVideos(
   await getEngineMemoized(capabilities);
   const loaded = await importUserModule(() => load(bundled.entry));
   if (loaded._tag === "Left")
-    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, ROOT_ENTRY, host)] };
+    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, REPOSITORY_ENTRY, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
   const declared = declaredModulesOf(loaded.right.exports);
   const at = host.name(declared.entryPath) ?? declared.entryPath;
@@ -302,7 +302,7 @@ export async function entryVideos(
       ],
     };
   }
-  // The theme part and the language of the root's aula.json (#1433, #1429).
+  // The theme part and the language of the repository's aula.json (#1433, #1429).
   const shownTheme =
     declared.themeIsPackage === true ? declared.themePath : (host.name(declared.themePath) ?? declared.themePath);
   const part = themePartOf(
@@ -311,7 +311,7 @@ export async function entryVideos(
   );
   if (part._tag === "Left") return { _tag: "Left", left: part.left };
   const { language, warningsAreErrors } = declared;
-  const inputs = { rootTheme: part.right, language, warningsAreErrors };
+  const inputs = { repositoryTheme: part.right, language, warningsAreErrors };
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(capabilities, listed.left, at, host)] };
   const tree = listed.right;
@@ -342,9 +342,9 @@ export async function loadVideos(
   bundler: Bundler,
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
-  const root = await files.name();
+  const name = await files.name();
   const text = await files.read("aula.json");
-  if (text == null) return { _tag: "Left", left: [noAulaJson(root)] };
+  if (text == null) return { _tag: "Left", left: [noAulaJson(name)] };
   const engine = await getEngineMemoized(capabilities);
   const parsed = engineCall(capabilities, () => engine.site.aulaJson("aula.json", text));
   if (parsed._tag === "Left") return { _tag: "Left", left: [parsed.left] };
@@ -360,7 +360,7 @@ export async function loadVideos(
     warningsAreErrors,
   };
   const [bundled] = await Promise.all([
-    bundleWorkspace(bundler, declaredEntryTree(files, declared), root, ROOT_ENTRY),
+    bundleWorkspace(bundler, declaredEntryTree(files, declared), name, REPOSITORY_ENTRY),
     textEngine(capabilities, language).then(() => {
       engineLoaded?.();
     }),

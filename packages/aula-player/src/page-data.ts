@@ -1,6 +1,6 @@
 // The data of the page (`PageData` of aula-project): `aula site` and `aula web` write it in the
 // page's HTML, in the element `PAGE_DATA_ID` of aula-site. It names the site list, the weight
-// file of aula-voice in the language of the root, the language and the voices of the site. The
+// file of aula-voice in the language of the repository, the language and the voices of the site. The
 // page builds no path: it reads them here and in the site list (`SiteList.paths`).
 //
 // The JSON of that element comes from the CLI, so it is data this build did not write: it is
@@ -35,7 +35,7 @@ export function pageData(document: {
   return { ...data, weights: { ...data.weights, url: new URL(data.weights.url, document.baseURI).href } };
 }
 
-/** The language of the root, from the page's data. */
+/** The language of the repository, from the page's data. */
 export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): NarrationLanguage =>
   pageData(capabilities.document).language;
 

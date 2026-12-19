@@ -19,7 +19,6 @@ import { Capabilities } from "@beff/diy";
 import { type LazyVideo, resolveChapters, noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
-  type ChapterFindings,
   type CheckLines,
   Problems,
   narrationScript,
@@ -52,7 +51,7 @@ import { type NarratedChapter, projectNarrator, type NarratorCapability } from "
 import {
   checkTimed,
   checkedChapter,
-  clock,
+  clockPredicted,
   checkModel,
   exportAudio,
   narrationAt,
@@ -64,7 +63,7 @@ import {
 } from "aula-video";
 import { PoolFailure, thumbnailModule, thumbnailScene } from "aula-project";
 import { stillPng } from "./still-png.ts";
-import { diskPath, type SpawnCapability, withSource } from "aula-project/node";
+import { diskPath, type SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
 
@@ -72,11 +71,10 @@ import { duration, ffmpeg, hasAudio } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { renderClip, renderPictures } from "./render.ts";
 import { Parsers } from "./parsers.ts";
-import { printDiagnostics } from "./problems.ts";
 
 import { tempFolder } from "./temp.ts";
-import { rootHost } from "./video.ts";
-import { rootPartFindingsOf, withRoot } from "./workspace-load.ts";
+import { repositoryHost } from "./video.ts";
+import { repositoryPartFindingsOf, withRepository } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw =
@@ -117,7 +115,7 @@ type Drawn =
  * open move runs as a hold. The callers report the problems that stopped it, and go on. */
 async function drawChapter(
   capabilities: Capabilities<FsCapability | RunStorageCapability>,
-  root: string,
+  repository: string,
   folder: string,
   project: ResolvedVideo,
   index: number,
@@ -127,7 +125,7 @@ async function drawChapter(
   files?: Host | null | undefined,
 ): Promise<Drawn> {
   const built = renderChapter(project, index, {
-    host: files ?? rootHost(capabilities, root, folder),
+    host: files ?? repositoryHost(capabilities, repository, folder),
     narration,
     voice,
   });
@@ -136,35 +134,39 @@ async function drawChapter(
   return { ok: true, findings: built.diagnostics, timeline: built.value.timeline };
 }
 
-/** The files of the clips of `video` on the disk (their paths are from `root`, the root of the
+/** The files of the clips of `video` on the disk (their paths are from `repository`, the working directory of the
  * run, as the host names them), and whether ffmpeg finds sound in each. */
 function clipFiles(
-  capabilities: Capabilities<FsCapability | SpawnCapability>,
-  root: string,
+  capabilities: Capabilities<FsCapability | RunStorageCapability | SpawnCapability>,
+  repository: string,
   video: TimedVideo,
 ): Promise<ExportClip[]> {
   return Promise.all(
     video.chapters
       .flatMap((chapter) => chapter.clips)
       .map(async (clip) => {
-        const file = diskPath(capabilities, root, clip.path);
+        const file = diskPath(capabilities, repository, clip.path);
         const heard = await hasAudio(capabilities, file);
         return clip.image == null
           ? { file, heard }
-          : { file, picture: diskPath(capabilities, root, clip.image), heard };
+          : { file, picture: diskPath(capabilities, repository, clip.image), heard };
       }),
   );
 }
 
 /** `sheets` with the pictures of their `embed` stills as files on the disk (their paths are from
- * `root`, the root of the run). */
-const onDisk = (capabilities: Capabilities<FsCapability>, root: string, sheets: readonly Sheet[]): Sheet[] =>
+ * `repository`, the working directory of the run). */
+const onDisk = (
+  capabilities: Capabilities<FsCapability | RunStorageCapability>,
+  repository: string,
+  sheets: readonly Sheet[],
+): Sheet[] =>
   sheets.map((sheet) => ({
     ...sheet,
     tiles: sheet.tiles.map((tile) => {
       const { embed } = tile;
       if (embed?.picture == null) return tile;
-      return { ...tile, embed: { ...embed, picture: diskPath(capabilities, root, embed.picture) } };
+      return { ...tile, embed: { ...embed, picture: diskPath(capabilities, repository, embed.picture) } };
     }),
   }));
 
@@ -175,7 +177,7 @@ async function modelOf(
   capabilities: Capabilities<
     AssetsCapability | ClockCapability | FsCapability | RunStorageCapability | NarratorCapability
   >,
-  root: string,
+  repository: string,
   folder: string,
   project: ResolvedVideo,
   given: readonly string[],
@@ -184,7 +186,7 @@ async function modelOf(
   return await videoTimeline(
     capabilities,
     project,
-    files ?? rootHost(capabilities, root, folder),
+    files ?? repositoryHost(capabilities, repository, folder),
     given,
     () => capabilities.clock.pause(),
     [],
@@ -193,22 +195,16 @@ async function modelOf(
   );
 }
 
-/** The diagnostics with their source line from `root` when the output is text: a file read; the
- * engine makes the text. */
-async function findingsWithSources(
-  capabilities: Capabilities<FsCapability>,
-  root: string,
-  findings: readonly Diagnostic[],
-  json: boolean,
-): Promise<Diagnostic[]> {
-  if (json) return [...findings];
-  return await Promise.all(findings.map((finding) => withSource(capabilities, root, finding)));
-}
-
 /** Prints the stdout and stderr lines of a check-run step. */
 function printCheckLines(capabilities: Capabilities<LogCapability>, lines: CheckLines): void {
+  capabilities.log.progress?.(null);
   for (const line of lines.err) capabilities.log.err(line);
   for (const line of lines.out) capabilities.log.out(line);
+}
+
+/** Shows the progress lines of a check-run step, when stderr is a terminal. */
+function showProgress(capabilities: Capabilities<LogCapability>, lines: CheckLines): void {
+  for (const line of lines.err) capabilities.log.progress?.(line);
 }
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given):
@@ -217,13 +213,13 @@ function printCheckLines(capabilities: Capabilities<LogCapability>, lines: Check
  * waits, slow moves, long paragraphs and fast chapters). After the findings, it prints a note for
  * each word of the narration of those chapters whose reading is not clear: a note does not change
  * the result. With `json`, it prints one JSON object in place of the text: the counts, the findings
- * and the notes. When the `warningsAreErrors` of the root's `aula.json` is true (#1409, #1652), each warning
+ * and the notes. When the `warningsAreErrors` of the repository's `aula.json` is true (#1409, #1652), each warning
  * of the model becomes an error here — this one funnel for the text, the JSON and the exit code —
  * after every pass has run; `timeline`, `preview` and `export` do not take this form. `parts`
  * has the diagnostics of the lazy parts, which the caller runs (ADR 16). */
 export async function check(
   capabilities: Capabilities<CheckCapability | LogCapability>,
-  root: string,
+  repository: string,
   folder: string,
   project: ResolvedVideo,
   only: readonly string[],
@@ -231,7 +227,17 @@ export async function check(
   parts: readonly Diagnostic[],
   files?: Host | null | undefined,
 ): Promise<boolean> {
-  const { ok, lines } = await checkProjectLines(capabilities, root, folder, project, only, json, parts, false, files);
+  const { ok, lines } = await checkProjectLines(
+    capabilities,
+    repository,
+    folder,
+    project,
+    only,
+    json,
+    parts,
+    false,
+    files,
+  );
   printCheckLines(capabilities, lines);
   return ok;
 }
@@ -243,7 +249,7 @@ type CheckCapability = AssetsCapability | ClockCapability | FsCapability | Narra
  * lines that it prints. With `openMovesAreErrors` (`aula export`), each open move is an error. */
 async function checkProjectLines(
   capabilities: Capabilities<CheckCapability>,
-  root: string,
+  repository: string,
   folder: string,
   project: ResolvedVideo,
   only: readonly string[],
@@ -256,33 +262,38 @@ async function checkProjectLines(
   const model = await checkModel(
     capabilities,
     project,
-    files ?? rootHost(capabilities, root, folder),
+    files ?? repositoryHost(capabilities, repository, folder),
     only,
     () => capabilities.clock.pause(),
     parts,
     openMovesAreErrors,
   );
-  using checks = new engine.engine.CheckRun([{ id: project.id, skip: null }], json, project.warningsAreErrors, false);
-  const findings = await findingsWithSources(capabilities, root, engine.engine.checkFindings(model), json);
-  const lines = checks.checked(0, model, findings, 0);
-  return { ok: checks.ok(), lines };
+  using checks = new engine.engine.CheckRun(
+    project.id,
+    [{ id: project.id, skip: false }],
+    json,
+    project.warningsAreErrors,
+    false,
+  );
+  checks.checked(0, model);
+  const end = checks.end();
+  return { ok: end.ok, lines: end.lines };
 }
 
-/** `aula check`: checks the videos of the entry module of the root `folder` (a video, or a series in
+/** `aula check`: checks the videos of the entry module of the repository `folder` (a video, or a series in
  * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
- * false when any fail. Chapters need one video: the root gives one, or `videoId` (`--video <id>`)
+ * false when any fail. Chapters need one video: the repository gives one, or `videoId` (`--video <id>`)
  * picks one of its series, as the engine's `runVideos` picks it for `timeline`, `preview` and `export`; the
  * picked video is the one `resolveVideos` derived from the series module, so the theme parts of the series
  * apply to it. With no `videoId`, it checks every video of a
  * series, and takes no chapters. A series of more than one video prints progress
  * and a short summary on stderr. All the videos run `check` in this process at the same time, and
  * each cue is one task of the pool: the queue of the pool is the only limit (ADR 02, rule 3).
- * In a series a cue that fails fails only its video, and the other videos give their results. A pool that fails stops the check. Each result
- * prints as its video finishes (a draft's skip line at once), headed on stderr by its
- * `checked N/M <id>, <time>` line (or `skipped ...` for a draft), so a finished video is never
- * hidden behind an earlier one that is still running. With `site` (the checks of `aula site`), it
- * draws no thumbnail: the page draws them. */
-export async function checkRoot(
+ * In a series a cue that fails fails only its video, and the other videos give their results. A pool that fails stops the check. The
+ * results print at the end in the order of the repository, and a progress line on stderr
+ * (`checking N/M <id>`, when stderr is a terminal) follows the start of each video. With `site`
+ * (the checks of `aula site`), it draws no thumbnail: the page draws them. */
+export async function checkRepository(
   capabilities: Capabilities<
     AssetsCapability | ClockCapability | NarratorCapability | FsCapability | RunStorageCapability | LogCapability
   >,
@@ -294,7 +305,7 @@ export async function checkRoot(
   videoId?: string | null | undefined,
   site?: boolean | null | undefined,
 ): Promise<boolean> {
-  const found = await withRoot(
+  const found = await withRepository(
     capabilities,
     cwd,
     folder,
@@ -302,38 +313,29 @@ export async function checkRoot(
     {
       rules: true,
       folderLabel: path.relative(cwd, folder) || ".",
+      command: "check",
+      only: videoId,
+      one: only.length > 0,
     },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
       const engine = await getEngineMemoized(capabilities);
       const listed = built.workspace.videos;
-      // The videos of the check (the engine's `runVideos`): with `--video <id>` only that one, as
-      // the commands of one video pick theirs; a draft is skipped with its line unless
-      // `includeDrafts`.
-      const loaded = planned(capabilities, () =>
-        engine.engine.runVideos(
-          {
-            command: "check",
-            entry: path.relative(cwd, built.declared.entry),
-            series: built.workspace.root !== "video",
-            ...(videoId == null ? {} : { only: videoId }),
-            includeDrafts,
-            one: only.length > 0,
-          },
-          listed.map((video) => ({ id: video.id, draft: video.draft ?? false })),
-        ),
-      ).map(({ id, skip }) => ({
+      // The videos of the check (`run-videos` of the run that loaded the repository): with
+      // `--video <id>` only that one, as the commands of one video pick theirs; a draft is
+      // skipped with its line unless `includeDrafts`.
+      const loaded = built.run.map(({ id, skip }) => ({
         label: id,
         skip,
         video: listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
       }));
-      const projects = loaded.filter((each) => each.skip == null);
+      const projects = loaded.filter((each) => !each.skip);
       using checks = new engine.engine.CheckRun(
+        path.basename(folder),
         loaded.map((entry) => ({ id: entry.label, skip: entry.skip })),
         json,
         built.declared.warningsAreErrors,
         site === true,
       );
-      const started = capabilities.clock.now();
 
       // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
       await using lazies = Lazy.scope();
@@ -347,29 +349,27 @@ export async function checkRoot(
           return { _tag: "Left", left: error };
         }
       });
-      // A check of whole videos reads the lazy parts from the bundle of the root, as `aula site`
-      // does (ADR 16): the one bundle of the root. `aula check` also draws each thumbnail, so it
+      // A check of whole videos reads the lazy parts from the bundle of the repository, as `aula site`
+      // does (ADR 16): the one bundle of the repository. `aula check` also draws each thumbnail, so it
       // finds a thumbnail that throws; the checks of `aula site` (`site`) draw none: the page draws
       // them. A video whose chapters do not resolve fails in its own check.
       const parts =
         only.length > 0
           ? new Map<string, Diagnostic[]>()
-          : await rootPartFindingsOf(
+          : await repositoryPartFindingsOf(
               capabilities,
               built,
               projects.map((each) => each.video.id),
               checks.thumbnails(),
             );
-      const failedVideo = async (index: number, projectStarted: number, error: Error): Promise<void> => {
+      const failedVideo = async (index: number, error: Error): Promise<void> => {
         const diagnostics = diagnosticsOf(capabilities, error, built.host);
-        const findings = await findingsWithSources(capabilities, cwd, diagnostics, json);
-        const seconds = (capabilities.clock.now() - projectStarted) / 1000;
-        printCheckLines(capabilities, checks.failed(index, findings, seconds));
+        showProgress(capabilities, checks.failed(index, diagnostics));
       };
-      const checkOne = async (video: LazyVideo, index: number, projectStarted: number): Promise<void> => {
+      const checkOne = async (video: LazyVideo, index: number): Promise<void> => {
         const chapterLoad = await chapters(video.id);
         if (chapterLoad._tag === "Left") {
-          await failedVideo(index, projectStarted, chapterLoad.left);
+          await failedVideo(index, chapterLoad.left);
           return;
         }
         try {
@@ -382,12 +382,10 @@ export async function checkRoot(
             parts.get(chapterLoad.right.id) ?? [],
             false,
           );
-          const findings = await findingsWithSources(capabilities, cwd, engine.engine.checkFindings(model), json);
-          const seconds = (capabilities.clock.now() - projectStarted) / 1000;
-          printCheckLines(capabilities, checks.checked(index, model, findings, seconds));
+          showProgress(capabilities, checks.checked(index, model));
         } catch (error: unknown) {
           if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
-          await failedVideo(index, projectStarted, error);
+          await failedVideo(index, error);
         }
       };
 
@@ -395,27 +393,24 @@ export async function checkRoot(
       // pool in that order.
       await Promise.all(
         loaded.map(async (entry, index) => {
-          const projectStarted = capabilities.clock.now();
-          printCheckLines(capabilities, checks.started(index));
-          if (entry.skip != null) {
-            const seconds = (capabilities.clock.now() - projectStarted) / 1000;
-            printCheckLines(capabilities, checks.skipped(index, seconds));
+          showProgress(capabilities, checks.started(index));
+          if (entry.skip) {
+            showProgress(capabilities, checks.skipped(index));
             return;
           }
-          await checkOne(entry.video, index, projectStarted);
+          await checkOne(entry.video, index);
         }),
       );
 
       // The series hooks of the rules: one call with every video of the check (two videos with
       // the same music bed). An error of a rule fails the check.
-      const checkedSeries = seriesChecks(
+      const series = seriesChecks(
         capabilities,
         projects.map((each) => each.video),
         built.host,
       );
-      const series = await findingsWithSources(capabilities, cwd, checkedSeries, json);
-      printCheckLines(capabilities, checks.series(path.basename(folder), series));
-      const end = checks.end((capabilities.clock.now() - started) / 1000);
+      showProgress(capabilities, checks.series(path.basename(folder), series));
+      const end = checks.end();
       printCheckLines(capabilities, end.lines);
       return { _tag: "Right", right: end.ok };
     },
@@ -435,54 +430,45 @@ export async function timeline(
   capabilities: Capabilities<
     AssetsCapability | ClockCapability | FsCapability | RunStorageCapability | LogCapability | NarratorCapability
   >,
-  root: string,
+  repository: string,
   folder: string,
   project: ResolvedVideo,
   given: readonly string[],
   json: boolean,
   files?: Host | null | undefined,
 ): Promise<boolean> {
-  const model = await modelOf(capabilities, root, folder, project, given, files);
+  const model = await modelOf(capabilities, repository, folder, project, given, files);
   const engine = await getEngineMemoized(capabilities);
   capabilities.log.write(json ? engine.engine.timelineJson(model) : engine.engine.timelineText(model));
   return model.errors === 0;
 }
 
 /** The lines at the end of a preview (`preview-end`): the errors and the count line when a
- * chapter stopped it, or the paths of the pictures and the count line. */
+ * chapter stopped it, or one line for each chapter folder, the thumbnail, and the count line
+ * when a count is not 0. */
 async function endPreview(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>,
-  root: string,
+  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
   project: ResolvedVideo,
   checked: Checked,
   timing: ReadonlyMap<number, readonly Diagnostic[]>,
   written: readonly string[],
+  notes: number,
+  thumbnail?: string | null | undefined,
 ): Promise<boolean> {
-  const source = (d: Diagnostic) => withSource(capabilities, root, d);
-  const sourceAll = (diagnostics: readonly Diagnostic[]) => Promise.all(diagnostics.map(source));
-  const sourceFindings = async (findings: ChapterFindings): Promise<ChapterFindings> => ({
-    read: await sourceAll(findings.read),
-    rules: await sourceAll(findings.rules),
-    ...(findings.order == null ? {} : { order: await sourceAll(findings.order) }),
-    timing: await sourceAll(findings.timing),
-    unspoken: await sourceAll(findings.unspoken),
-  });
-  const chapters = await Promise.all(
-    [...checked.chapters.entries()].map(async ([index, findings]) => ({
-      index,
-      chapter: { ...checkedChapter(project, checked, index, {}), findings: await sourceFindings(findings) },
-    })),
-  );
-  const timings = await Promise.all(
-    [...timing.entries()].map(async ([chapter, findings]) => ({
-      chapter,
-      findings: await sourceAll(findings),
-    })),
-  );
+  const chapters = [...checked.chapters.entries()].map(([index]) => ({
+    index,
+    chapter: checkedChapter(project, checked, index, {}),
+  }));
+  const timings = [...timing.entries()].map(([chapter, findings]) => ({ chapter, findings: [...findings] }));
   const engine = await getEngineMemoized(capabilities);
-  const end = engine.engine.previewEnd({ name: project.id, video: await sourceAll(checked.video), chapters }, timings, [
-    ...written,
-  ]);
+  const end = engine.engine.previewEnd(
+    { name: project.id, video: checked.video, chapters },
+    timings,
+    [...written],
+    thumbnail,
+    notes,
+  );
+  capabilities.log.progress?.(null);
   for (const line of end.lines.out) capabilities.log.out(line);
   for (const line of end.lines.err) capabilities.log.err(line);
   return end.ok;
@@ -492,13 +478,13 @@ async function endPreview(
  * them on the narrator's clock into `<out>/<chapter>/` (or `<chapter>-L<line>/`, the frames of
  * that paragraph): one still for each move, motion stills every 0.5 seconds, and contact sheets.
  * The pictures are the frames of the scene that the engine gives. It writes only PNG files. It
- * prints the errors that stop it, or the paths of the contact sheets; then the count line, as
- * `aula check` prints it: `aula timeline` shows each finding under its item. With `noGuides` the
- * stills leave out the dashed guide of the safe area, so each still is the frame as the player
- * and the export show it. */
+ * prints the errors that stop it, or one line for each chapter folder and the thumbnail, then the
+ * count line when a count is not 0: `aula timeline` shows each finding under its item. With
+ * `noGuides` the stills leave out the dashed guide of the safe area, so each still is the frame
+ * as the player and the export show it. */
 export async function preview(
   capabilities: Capabilities<Draw>,
-  root: string,
+  repository: string,
   folder: string,
   project: ResolvedVideo,
   out: string,
@@ -509,25 +495,42 @@ export async function preview(
   const engine = await getEngineMemoized(capabilities);
   const names = chapterNames(project);
   const targets = planned(capabilities, () => engine.engine.previewTargets(names, [...given]));
-  if (targets.thumbnailOnly) return previewThumbnail(capabilities, root, folder, project, out, hostFiles);
+  if (targets.thumbnailOnly) return previewThumbnail(capabilities, repository, folder, project, out, hostFiles);
   const only = targets.chapters == null ? null : [...targets.chapters];
-  const files = hostFiles ?? rootHost(capabilities, root, folder);
+  const files = hostFiles ?? repositoryHost(capabilities, repository, folder);
   // The cues go to the narrator during the order pass.
   const { defaultVoice } = await getCatalogMemoized(capabilities);
-  const { checked, timed: n } = await checkTimed(
+  const {
+    checked,
+    cues,
+    timed: clocked,
+  } = await checkTimed(
     capabilities,
     project,
     files,
     only,
     () => capabilities.clock.pause(),
-    async (cues) => clock(capabilities, await projectNarrator(capabilities, project, defaultVoice, files), cues, only),
+    async (script) => {
+      const narrator = await projectNarrator(capabilities, project, defaultVoice, files);
+      const timed = await clockPredicted(capabilities, project.language, narrator, script, only);
+      if (timed.unspoken.size > 0) throw new Problems([...timed.unspoken.values()].flat());
+      return timed;
+    },
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
     [],
   );
   // Only an error of the chapters that it draws stops the preview (and then there is no clock).
-  if (n == null) {
-    return endPreview(capabilities, root, project, checked, new Map(), []);
+  if (clocked == null) {
+    return endPreview(capabilities, project, checked, new Map(), [], 0);
   }
+  const n = clocked.narrations;
+  const scope = only == null ? undefined : Uint32Array.from(only);
+  const notes = engine.engine.wordNotes(
+    project.language,
+    cues,
+    scope,
+    clocked.unclear.map((chapter) => chapter.map((cue) => [...cue])),
+  );
   const jobPlan = planned(capabilities, () => engine.engine.previewJobs(names, [...given], checked.texts));
   const jobs = jobPlan.jobs.map((job) => ({
     ...job,
@@ -542,7 +545,7 @@ export async function preview(
       const scene = path.join(work, `${job.folder}.scene`);
       const chapter = await drawChapter(
         capabilities,
-        root,
+        repository,
         folder,
         project,
         job.chapter,
@@ -554,7 +557,7 @@ export async function preview(
       timing.set(job.chapter, [...(timing.get(job.chapter) ?? []), ...chapter.findings]);
       if (!chapter.ok) continue;
       // One task for each contact sheet, so that the idle workers of the pool draw too.
-      const pages = onDisk(capabilities, root, engine.engine.previewPlan(chapter.timeline, job.cue));
+      const pages = onDisk(capabilities, repository, engine.engine.previewPlan(chapter.timeline, job.cue));
       drawn.push({ job, scene, pages });
     }
     const writes = drawn.map(({ job, scene, pages }) =>
@@ -570,9 +573,17 @@ export async function preview(
       ),
     );
     const written = (await Promise.all(writes)).flat();
-    const ok = await endPreview(capabilities, root, project, checked, timing, written);
-    if (!ok) return false;
-    return jobPlan.thumbnail ? previewThumbnail(capabilities, root, folder, project, out, files) : true;
+    let thumbnail: string | null | undefined;
+    if (jobPlan.thumbnail) {
+      const made = await thumbnailFile(capabilities, repository, folder, project, out, files);
+      if (made._tag === "Left") {
+        const problems = engine.engine.renderDiagnostics(made.left.filter(isError));
+        if (problems !== "") capabilities.log.out(problems.trimEnd());
+        return false;
+      }
+      thumbnail = made.right;
+    }
+    return endPreview(capabilities, project, checked, timing, written, notes.length, thumbnail);
   });
 }
 
@@ -580,37 +591,54 @@ export async function preview(
  * draws one frame. A Left has the diagnostics. */
 async function nativeThumbnail(
   capabilities: Capabilities<FsCapability | RunStorageCapability>,
-  root: string,
+  repository: string,
   folder: string,
   project: ResolvedVideo,
   files?: Host | null | undefined,
 ): Promise<Either<Diagnostic[], Uint8Array<ArrayBuffer>>> {
-  const hostFiles = files ?? rootHost(capabilities, root, folder);
+  const hostFiles = files ?? repositoryHost(capabilities, repository, folder);
   const module = await thumbnailModule(capabilities, project, hostFiles);
   if (module._tag === "Left") return module;
   return thumbnailScene(project, module.right, hostFiles);
+}
+
+/** Writes the thumbnail of `project` into `<out>/thumbnail.png` and gives its path, or its
+ * diagnostics. */
+async function thumbnailFile(
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  repository: string,
+  folder: string,
+  project: ResolvedVideo,
+  out: string,
+  files?: Host | null | undefined,
+): Promise<Either<Diagnostic[], string>> {
+  const drawn = await nativeThumbnail(capabilities, repository, folder, project, files);
+  if (drawn._tag === "Left") return drawn;
+  const engine = await getEngineMemoized(capabilities);
+  const file = engine.engine.previewThumbnailFile(out);
+  await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
+  await capabilities.fs.writeFile(file, stillPng(drawn.right));
+  return { _tag: "Right", right: file };
 }
 
 /** `aula preview <out> thumbnail`: draws the thumbnail of the video into
  * `<out>/thumbnail.png` and prints its path, or prints its errors. */
 async function previewThumbnail(
   capabilities: Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>,
-  root: string,
+  repository: string,
   folder: string,
   project: ResolvedVideo,
   out: string,
   files?: Host | null | undefined,
 ): Promise<boolean> {
-  const drawn = await nativeThumbnail(capabilities, root, folder, project, files);
-  if (drawn._tag === "Left") {
-    await printDiagnostics(capabilities, root, drawn.left.filter(isError), (text) => capabilities.log.out(text));
+  const made = await thumbnailFile(capabilities, repository, folder, project, out, files);
+  if (made._tag === "Left") {
+    const engine = await getEngineMemoized(capabilities);
+    const problems = engine.engine.renderDiagnostics(made.left.filter(isError));
+    if (problems !== "") capabilities.log.out(problems.trimEnd());
     return false;
   }
-  const engine = await getEngineMemoized(capabilities);
-  const file = engine.engine.previewThumbnailFile(out);
-  await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-  await capabilities.fs.writeFile(file, stillPng(drawn.right));
-  capabilities.log.out(file);
+  capabilities.log.out(made.right);
   return true;
 }
 
@@ -628,7 +656,7 @@ async function previewThumbnail(
  * the ffmpeg arguments; the file has the notice in its `comment` and `copyright` tags. */
 export async function exportVideo(
   capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
-  root: string,
+  repository: string,
   folder: string,
   project: ResolvedVideo,
   out: string,
@@ -638,20 +666,20 @@ export async function exportVideo(
   givenVoice?: string | null | undefined,
 ): Promise<boolean> {
   const engine = await getEngineMemoized(capabilities);
-  const file = planned(capabilities, () => engine.engine.exportPath(root, out));
+  const file = planned(capabilities, () => engine.engine.exportPath(repository, out));
   const chosen = planned(capabilities, () =>
     engine.site.runVoice(givenVoice, project.theme.narration.narrator, project.language),
   );
   const voice = chosen.id;
   if (chosen.notice != null) capabilities.log.out(chosen.notice);
   const names = chapterNames(project);
-  const files = hostFiles ?? rootHost(capabilities, root, folder);
+  const files = hostFiles ?? repositoryHost(capabilities, repository, folder);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
   // not stop it.
   // An open move is an error too: a video has no hold for a move that is not written.
-  const thumbnail = await nativeThumbnail(capabilities, root, folder, project, files);
+  const thumbnail = await nativeThumbnail(capabilities, repository, folder, project, files);
   const parts = thumbnail._tag === "Left" ? thumbnail.left : [];
-  const checked = await checkProjectLines(capabilities, root, folder, project, [], false, parts, true, files);
+  const checked = await checkProjectLines(capabilities, repository, folder, project, [], false, parts, true, files);
   printCheckLines(capabilities, checked.lines);
   const stop = engine.engine.exportCheck(project.id, checked.ok);
   printCheckLines(capabilities, stop.lines);
@@ -673,7 +701,7 @@ export async function exportVideo(
       if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
       const chapter = await drawChapter(
         capabilities,
-        root,
+        repository,
         folder,
         project,
         index,
@@ -687,15 +715,15 @@ export async function exportVideo(
       done += 1;
       const drawnLine = { done, total: names.length, name, ok: chapter.ok };
       drawnLines.push(drawnLine);
-      capabilities.log.out(engine.engine.exportLine({ tag: "drawn", val: drawnLine }));
+      capabilities.log.progress?.(engine.engine.exportLine({ tag: "drawn", val: drawnLine }));
     }
     if (engine.engine.exportDrawnStop(drawnLines)) {
-      await printDiagnostics(capabilities, root, problems, (text) => capabilities.log.out(text));
+      const text = engine.engine.renderDiagnostics(problems);
+      if (text !== "") capabilities.log.out(text.trimEnd());
       return false;
     }
     // The audio: each chapter mixed by the engine, with the waits of its narration and its music.
     const { samples, sampleRate } = await videoAudio(capabilities, project, narrated, drawn);
-    capabilities.log.out(engine.engine.exportLine({ tag: "narrated", val: samples.length / sampleRate }));
     await getTaggerMemoized(capabilities, project.language);
     const video = engine.engine.videoTimeline(
       drawn.map((val) => ({ tag: "drawn", val })),
@@ -716,7 +744,7 @@ export async function exportVideo(
       background: theme.picture.background,
       ...(notice == null ? {} : { notice }),
       language: project.language,
-      clips: await clipFiles(capabilities, root, video),
+      clips: await clipFiles(capabilities, repository, video),
     });
     await capabilities.fs.writeFile(plan.audio, engine.music.wavFile(samples, sampleRate));
     await Promise.all(
@@ -736,10 +764,10 @@ export async function exportVideo(
     await capabilities.fs.writeFile(plan.concat[0], plan.concat[1]);
     await capabilities.fs.writeFile(plan.captions[0], plan.captions[1], "utf8");
     await ffmpeg(capabilities, plan.ffmpeg);
-    capabilities.log.out(
-      engine.engine.exportSync(file, await duration(capabilities, file), video.end.seconds, format.fps),
-    );
-    capabilities.log.out(file);
+    const seconds = await duration(capabilities, file);
+    engine.engine.exportSync(file, seconds, video.end.seconds, format.fps);
+    const music = project.music === false ? undefined : project.music.track;
+    capabilities.log.out(engine.engine.exportLine({ tag: "result-line", val: { file, seconds, music } }));
     if (plan.srt != null) {
       await capabilities.fs.mkdir(path.dirname(plan.srt), { recursive: true });
       await capabilities.fs.writeFile(plan.srt, plan.captions[1], "utf8");
@@ -752,7 +780,7 @@ export async function exportVideo(
 /** The audio of a video (`exportAudio`): each chapter's narration with its waits and the music
  * bed of `project`, mixed by the engine, and the chapters joined. */
 async function videoAudio(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   project: ResolvedVideo,
   narrated: readonly NarratedChapter[],
   drawn: readonly DrawnTimeline[],
@@ -767,9 +795,6 @@ async function videoAudio(
   const picked = pickBed(capabilities, track, project.music.seed);
   const { mix } = await getCatalogMemoized(capabilities);
   const bed = loadMusicBed(capabilities, track, await musicStems(capabilities, picked.files), mix);
-  const music = { bed: picked.name, seed: project.music.seed };
-  const engine = await getEngineMemoized(capabilities);
-  capabilities.log.out(engine.engine.exportLine({ tag: "music", val: music }));
   return exportAudio(capabilities, bed, chapters);
 }
 

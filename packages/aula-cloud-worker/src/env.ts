@@ -26,7 +26,7 @@ export interface Env {
   readonly ASSETS: Fetcher;
   /** The uploads. */
   readonly BUNDLES: R2Bucket;
-  /** The source of the roots: one git repository for each. */
+  /** The source of the repositories: one git repository for each. */
   readonly ARTIFACTS: Artifacts;
   /** The builds: a Durable Object with a Container for each (build.ts). */
   readonly BUILDER: DurableObjectNamespace<Builder>;
@@ -41,7 +41,7 @@ export interface Settings {
   readonly clientId: string;
   readonly secret: string;
   readonly maxBytes: number;
-  /** The language of the roots that the app builds: R2 has its hosted files. */
+  /** The language of the repositories that the app builds: R2 has its hosted files. */
   readonly language: string;
 }
 

@@ -241,7 +241,7 @@ describe("the title of the page", () => {
 });
 
 describe("the title of the page in Portuguese (#1459)", () => {
-  test("a pt-BR root titles another view with its Portuguese label; English is the default", () => {
+  test("a pt-BR repository titles another view with its Portuguese label; English is the default", () => {
     const strings = uiStrings("pt-BR");
     const labelOf = (view: typeof strings.views extends never ? never : keyof typeof strings.views) =>
       strings.views[view];

@@ -21,7 +21,8 @@ export async function narrate(
     (words, text) => narrator.speak(words, text),
     chapters,
     (spoken, count, cue) => {
-      capabilities.log.out(engine.engine.exportLine({ tag: "narrating", val: { spoken, count, text: cue.text } }));
+      const line = engine.engine.exportLine({ tag: "narrating", val: { spoken, count, text: cue.text } });
+      capabilities.log.progress?.(line);
     },
   );
 }

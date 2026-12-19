@@ -28,7 +28,7 @@ A picture of one video stays in its folder. When a second video needs it, move i
 
 The core has no style rule. The rules are in `theme.rules`: a record from the rule id to its rule or its setting. The types `Rule`, `Hooks` and the facts (`Stage`, `ParagraphFacts`, `ChapterFacts`, `TimedMove`, `TimedChapter`, `VideoFacts`) document each hook. `ThemePart["rules"]` types the ids and options of the rules that the program ships.
 
-- `method` of `@beff/aula-method` is a theme part that gives the rules of the method. The root gives it in its theme module.
+- `method` of `@beff/aula-method` is a theme part that gives the rules of the method. The repository gives it in its theme module.
 - A theme part that gives `rules` adds its rules and settings to the parts before it. So a video adds a rule with `theme: { rules: { mine } }` and turns a rule off with `theme: { rules: { "slow-move": "off" } }`.
 - A rule keeps its state between hooks in the closure of `create`.
 - A rule reports with `report`. It never throws: a throw is the error `rule-threw`.
@@ -42,7 +42,7 @@ The core has no style rule. The rules are in `theme.rules`: a record from the ru
 
 The rules run in the order in which their ids first appear. An unknown rule id (with the nearest id), a wrong severity, an option that the rule does not have, or an option of the wrong type is an error.
 
-To change a rule of the method, merge a part over `method` in the root theme:
+To change a rule of the method, merge a part over `method` in the repository theme:
 
 ```ts
 // theme.ts
@@ -94,7 +94,7 @@ The rules of the method, their default severity, their options and their values 
 
 ### Check the sources
 
-A chapter of the method writes ``paragraph`mechanism`({ sources })`` in place of `paragraph()`. A source with no space and no `://`, and with a `/` or a `.`, is a path from the root. `aula check` warns when the path is not a file (`method-missing-source`). The web app does not check paths.
+A chapter of the method writes ``paragraph`mechanism`({ sources })`` in place of `paragraph()`. A source with no space and no `://`, and with a `/` or a `.`, is a path from the repository. `aula check` warns when the path is not a file (`method-missing-source`). The web app does not check paths.
 
 ## Themes
 
@@ -103,8 +103,8 @@ The theme is the house style. The type `m.Theme` documents each field. `m.theme`
 The theme of a video is these parts, in order. For each field, the nearest part wins:
 
 1. `m.theme`.
-2. The theme module of the root's `aula.json`.
-3. The `theme` of each series, from the root down.
+2. The theme module of the repository's `aula.json`.
+3. The `theme` of each series, from the repository down.
 4. The `theme` of the video.
 
 Three fields add up: `picture.fonts`, `narration.lexicon` and `rules`. For one font face or word, the nearest part wins; for one rule id, the parts are applied in order ([Editorial rules](#editorial-rules)).
@@ -113,9 +113,9 @@ Three fields add up: `picture.fonts`, `narration.lexicon` and `rules`. For one f
 - An unknown field or a wrong value is an error at the call.
 - Give one meaning to each colour in all videos. Write the meanings in the doc comment of the palette.
 
-### The theme of the root and the two contracts
+### The theme of the repository and the two contracts
 
-The root theme is the default export of the theme module that `aula.json` names:
+The repository theme is the default export of the theme module that `aula.json` names:
 
 ```json
 { "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }
@@ -189,5 +189,5 @@ test("equity is derived", async () => {
 
 - Make Mobjects in a test or a function, not at the top level of a module: outside a run, `m.*` is an error.
 - A component test needs no chapter. Call the component and assert on the result.
-- To test a rule, run `aula check --json --root <fixture>` on a small fixture video. It exits with 1 on an error, and the JSON is still on stdout.
+- To test a rule, run `aula check --json --repository <fixture>` on a small fixture video. It exits with 1 on an error, and the JSON is still on stdout.
 - Assert on `code`, never on `message`.

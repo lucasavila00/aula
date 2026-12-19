@@ -1,5 +1,5 @@
 // The warnings-are-errors mode of `aula check` (#1409): when the `warningsAreErrors` of the
-// root's `aula.json` is true (#1652), each warning becomes an error in the text, in the JSON and in the exit
+// repository's `aula.json` is true (#1652), each warning becomes an error in the text, in the JSON and in the exit
 // code; without it, a warning stays a warning and the check passes. A note is not a warning and
 // does not change, and `aula timeline` keeps the warnings as warnings.
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
@@ -151,7 +151,7 @@ test("one warning with warningsAreErrors is an error in the JSON, the count line
   const text = await runCheck(await ruleProject(true), [], false);
   expect(text.ok).toBe(false);
   expect(text.out.join("\n")).toContain("error[one-warning-rule]: one warning from a rule");
-  expect(text.out).toContain("rule-warning: 1 errors, 0 warnings, 0 open moves");
+  expect(text.out).toContain("rule-warning: 1 errors, 0 warnings, 0 open moves, 0 notes");
 });
 
 test("the same warning without the field stays a warning and passes (#1409)", async () => {
@@ -166,12 +166,12 @@ test("the same warning without the field stays a warning and passes (#1409)", as
   const text = await runCheck(await ruleProject(), [], false);
   expect(text.ok).toBe(true);
   expect(text.out.join("\n")).toContain("warning[one-warning-rule]: one warning from a rule");
-  expect(text.out).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");
+  expect(text.out).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves, 0 notes");
 });
 
 test("the field of aula.json applies to every video of a library (#1652)", async () => {
   await using opened = await videoRun(await nodeEngine());
-  const root = AulaLibrary({
+  const entry = AulaLibrary({
     id: "strict-library",
     title: "Strict library",
     series: [
@@ -179,7 +179,7 @@ test("the field of aula.json applies to every video of a library (#1652)", async
       AulaSeries({ id: "other", title: "Other", videos: [warnVideo("second")] }),
     ],
   });
-  const strict = resolveVideos(root, STRICT).videos;
+  const strict = resolveVideos(entry, STRICT).videos;
   expect(strict.map((each) => each.warningsAreErrors)).toEqual([true, true]);
   for (const video of strict) {
     const run = await runCheck(await resolveChapters(video), [], true);
@@ -188,7 +188,7 @@ test("the field of aula.json applies to every video of a library (#1652)", async
       expect.objectContaining({ severity: "error", code: "one-warning-rule" }),
     ]);
   }
-  expect(resolveVideos(root, EN).videos.map((each) => each.warningsAreErrors)).toEqual([false, false]);
+  expect(resolveVideos(entry, EN).videos.map((each) => each.warningsAreErrors)).toEqual([false, false]);
 });
 
 // A rule of the theme that warns once per chapter, in the order pass.
@@ -214,10 +214,10 @@ const warnChapter = AulaChapter({
   ],
 });
 
-/** The inputs of a root whose `aula.json` has `"warningsAreErrors": true`. */
+/** The inputs of a repository whose `aula.json` has `"warningsAreErrors": true`. */
 const STRICT = { ...EN, warningsAreErrors: true };
 
-/** `video` alone, resolved in an aula run for a root with `"warningsAreErrors": true`. */
+/** `video` alone, resolved in an aula run for a repository with `"warningsAreErrors": true`. */
 async function strictVideo(video: AulaVideoType): Promise<ResolvedVideo> {
   await using run = await videoRun(await nodeEngine());
   return await resolveChapters(resolveVideo(video, STRICT));
@@ -291,5 +291,5 @@ test("timeline does not take the mode: the same warning stays a warning there (#
   const run = await runTimeline(await ruleProject(true));
   expect(run.ok).toBe(true);
   expect(run.text).toContain("warning[one-warning-rule]: one warning from a rule");
-  expect(run.text).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");
+  expect(run.text).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves, 0 notes");
 });

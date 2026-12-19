@@ -79,7 +79,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
     else groups.push({ chapter: slide.chapter, items: [{ slide, position }] });
   });
   // On a phone only the current chapter's dots show, flanked by the numbers of the chapter
-  // before and the chapter after it (app.css).
+  // before and the chapter after it.
   const groupChapters = groups.map((group) => group.chapter);
   const beforeChapter = groupChapters.filter((chapter) => chapter < current.chapter).at(-1);
   const afterChapter = groupChapters.find((chapter) => chapter > current.chapter);
@@ -102,7 +102,10 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
           step(dx < 0 ? 1 : -1);
         }}
       >
-        <div className="slides-frame mt-aula-3 touch-none" aria-busy={waiting == null ? undefined : true}>
+        <div
+          className="slides-frame relative mt-aula-3 aspect-video w-full touch-none wide:mx-auto wide:w-auto wide:max-w-[calc((100dvh_-_280px)*var(--aula-ratio,16/9))]"
+          aria-busy={waiting == null ? undefined : true}
+        >
           <canvas
             ref={canvas}
             role="img"
@@ -111,11 +114,15 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
             className="block size-full"
           />
           {/* The player's loading indicator (#1324): the same `.waits` box, `.busy` status
-              line and ring (app.css) as the player's, in the middle of the frame while the
+              line and ring as the player's, in the middle of the frame while the
               target's chapter draws. Empty — and hidden — when nothing waits, or the wait
               has not passed the player's delay yet. */}
-          <div className="waits">
-            <p className="busy" role="status" aria-live="polite">
+          <div className="waits absolute left-1/2 top-1/2 z-2 flex w-max max-w-[92%] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-aula-2 pointer-events-none">
+            <p
+              className="busy m-0 flex items-center gap-aula-2 rounded-round bg-caption-bg px-aula-3 py-aula-2 text-center text-[0.9rem] text-fg pointer-events-none empty:hidden before:flex-none before:size-[0.9rem] before:rounded-full before:border-2 before:border-solid before:border-t-fg before:border-r-fg before:border-b-track before:border-l-track before:content-[''] before:animate-ring motion-reduce:before:animate-none data-[wait=failed]:before:hidden"
+              role="status"
+              aria-live="polite"
+            >
               {showWaiting && waiting != null ? waitText({ kind: "draw", chapter: waiting }, shell.strings) : ""}
             </p>
           </div>
@@ -128,7 +135,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
         {embed ? (
           <p className="embed-note mt-aula-2 text-body text-page-fg-2">{shell.strings.slides.embedNote}</p>
         ) : null}
-        <div className="slides-controls mt-aula-3 flex items-center gap-aula-2">
+        <div className="slides-controls mt-aula-3 flex w-full items-center gap-aula-2 wide:mx-auto wide:w-auto wide:max-w-[calc((100dvh_-_280px)*var(--aula-ratio,16/9))]">
           <button
             type="button"
             className="previous-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
@@ -145,35 +152,58 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
             data-current-chapter={current.chapter}
           >
             {beforeChapter == null ? null : (
-              <span className="slide-chapter-before shrink-0 text-row text-page-fg-2">{beforeChapter}</span>
-            )}
-            {groups.map((group) => (
-              <span
-                key={group.chapter}
-                className="slide-dots-group"
-                data-chapter={group.chapter}
-                data-current-group={group.chapter === current.chapter}
-              >
-                {group.items.map(({ slide, position }) => (
-                  <button
-                    key={slide.id}
-                    type="button"
-                    className="slide-dot"
-                    data-slide={slide.id}
-                    data-state={position < index ? "before" : position === index ? "current" : "after"}
-                    aria-label={nameOf(slide)}
-                    aria-current={position === index ? true : undefined}
-                    onClick={() => {
-                      go(position);
-                    }}
-                  >
-                    <span aria-hidden="true" />
-                  </button>
-                ))}
+              <span className="slide-chapter-before hidden shrink-0 text-row text-page-fg-2 max-medium:block">
+                {beforeChapter}
               </span>
-            ))}
+            )}
+            {groups.map((group, groupIndex) => {
+              const currentGroup = group.chapter === current.chapter;
+              return (
+                <span
+                  key={group.chapter}
+                  className={`slide-dots-group flex flex-none items-center ${
+                    groupIndex > 0 ? "ml-aula-2" : ""
+                  } ${currentGroup ? "max-medium:min-w-0 max-medium:flex-[1_1_auto] max-medium:justify-center" : "max-medium:hidden"}`}
+                  data-chapter={group.chapter}
+                  data-current-group={currentGroup}
+                >
+                  {group.items.map(({ slide, position }) => {
+                    const state = position < index ? "before" : position === index ? "current" : "after";
+                    return (
+                      <button
+                        key={slide.id}
+                        type="button"
+                        className={`slide-dot group flex h-control min-w-4 flex-[0_1_20px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 ${
+                          currentGroup ? "max-medium:max-w-6 max-medium:min-w-3 max-medium:flex-[1_1_0]" : ""
+                        }`}
+                        data-slide={slide.id}
+                        data-state={state}
+                        aria-label={nameOf(slide)}
+                        aria-current={position === index ? true : undefined}
+                        onClick={() => {
+                          go(position);
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`rounded-full group-hover:opacity-100 ${
+                            state === "current"
+                              ? "h-3 w-3 bg-accent opacity-100"
+                              : state === "before"
+                                ? "h-2 w-2 bg-accent opacity-100"
+                                : "h-2 w-2 bg-page-fg-2 opacity-45"
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </span>
+              );
+            })}
             {afterChapter == null ? null : (
-              <span className="slide-chapter-after shrink-0 text-row text-page-fg-2">{afterChapter}</span>
+              <span className="slide-chapter-after hidden shrink-0 text-row text-page-fg-2 max-medium:block">
+                {afterChapter}
+              </span>
             )}
           </div>
           <button

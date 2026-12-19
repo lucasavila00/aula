@@ -2,7 +2,7 @@
   "name": "@beff/aula-cloud",
   "version": "0.35.0",
   "type": "module",
-  "description": "A Cloudflare Worker that plays the video bundles of aula and keeps the source of each root in git. A company keeps one version line of it and a .env; `aula-cloud deploy` installs and upgrades the app.",
+  "description": "A Cloudflare Worker that plays the video bundles of aula and keeps the source of each repository in git. A company keeps one version line of it and a .env; `aula-cloud deploy` installs and upgrades the app.",
   "license": "MIT",
   "keywords": [
     "manim",

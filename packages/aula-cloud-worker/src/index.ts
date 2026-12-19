@@ -2,9 +2,9 @@
 // @beff/aula-cloud.
 //
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
-// (`/mcp`), the upload URL, the git URLs of the roots (`/git/<root>.git`), the links of the
-// uploads (`/v/<id>/`) and of the builds of the roots (`/r/<root>/@<commit>/<video>/`,
-// `/r/<root>/<video>/` for main), and the players. The media origin (MEDIA_URL) serves each site
+// (`/mcp`), the upload URL, the git URLs of the repositories (`/git/<repository>.git`), the links of
+// the uploads (`/v/<id>/`) and of the builds of the repositories (`/r/<repository>/@<commit>/<video>/`,
+// `/r/<repository>/<video>/` for main), and the players. The media origin (MEDIA_URL) serves each site
 // at `/s/<id>/`: the files of `aula site` from R2, and the files of the player of its aula version
 // from the static assets. The page that runs the code of a bundle is on the media origin, so that
 // code cannot act as the app.
@@ -73,21 +73,21 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-/** The link of a video of a root: /r/<root>/@<commit>/<video>/ plays the build of a commit,
- * /r/<root>/<video>/ the build of main (the published video). It sends the viewer to the site of
- * the build on the media origin. */
+/** The link of a video of a repository: /r/<repository>/@<commit>/<video>/ plays the build of a
+ * commit, /r/<repository>/<video>/ the build of main (the published video). It sends the viewer
+ * to the site of the build on the media origin. */
 async function builtLink(
   env: Env,
   config: Settings,
-  root: string,
+  repository: string,
   commit: string | null | undefined,
   path: string,
 ): Promise<Response> {
   const video = path.replace(/\/$/, "");
   if (path !== "" && !path.endsWith("/")) return text(404, "no video at this link");
-  const at = commit ?? (await mainOf(env.ARTIFACTS, root));
-  if (at == null) return text(404, `${root} has no published video`);
-  const build = await readBuild(env.BUNDLES, root, at);
+  const at = commit ?? (await mainOf(env.ARTIFACTS, repository));
+  if (at == null) return text(404, `${repository} has no published video`);
+  const build = await readBuild(env.BUNDLES, repository, at);
   if (build == null) return text(404, `${at} has no build yet`);
   if ("errors" in build || !build.videos.includes(video)) return text(404, "no video at this link");
   return Response.redirect(`${config.media.origin}/s/${build.site}/${video === "" ? "" : `${video}/`}`, 302);

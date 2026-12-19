@@ -45,7 +45,7 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   `aula-cloud dev` and Keycloak) in one worker, which packs the packages and starts Keycloak one
 //   time (cloud-setup.ts). cloud.spec.ts installs the packed @beff/aula-cloud as `aula-cloud init`
 //   writes it, runs `aula-cloud dev` (Wrangler) with a Keycloak in Docker, uploads sites through
-//   its MCP tool and plays a link, then pushes a root in git, which the app builds in Containers,
+//   its MCP tool and plays a link, then pushes a repository in git, which the app builds in Containers,
 //   and publishes it; cloud-upgrade.spec.ts upgrades such an install to a next version. It is the
 //   first group: the slowest, it starts first, and the other groups run on the other worker.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
@@ -159,7 +159,8 @@ export default defineConfig({
   // takes longer: no limit there.
   globalTimeout: process.env.CI ? 8.5 * 60_000 : 0,
   workers: 1,
-  reporter: [["list"]],
+  // Each step with its time: the log of CI shows where a slow test spends it.
+  reporter: [["list", { printSteps: true }]],
   // A service worker (the cross-origin isolation of #933) hides the page's requests from
   // `page.route`, and loads the page again one time. Only isolation.spec.ts allows it. The
   // preview servers send the isolation headers (vite-preview.config.ts), so their pages are

@@ -9,6 +9,7 @@ function kept() {
   const output = runLog(
     (text) => written.push(`out ${text}`),
     (text) => written.push(`err ${text}`),
+    false,
   );
   return { written, output };
 }
@@ -33,4 +34,29 @@ test("flush prints the held notices now, one time", () => {
   output.log.out("aula web: open");
   output[Symbol.dispose]();
   expect(written).toEqual(["err aula is out of date\n", "out aula web: open\n"]);
+});
+
+test("a terminal replaces one progress line and clears it before a result; a pipe has no progress", () => {
+  const written: string[] = [];
+  const output = runLog(
+    (text) => written.push(`out ${text}`),
+    (text) => written.push(`err ${text}`),
+    true,
+  );
+  using run = output;
+  run.log.progress?.("checking 1/2 a");
+  run.log.progress?.("checking 2/2 b");
+  run.log.out("done");
+  expect(written).toEqual([
+    "err \r\x1b[2Kchecking 1/2 a",
+    "err \r\x1b[2Kchecking 2/2 b",
+    "err \r\x1b[2K",
+    "out done\n",
+  ]);
+  const piped = runLog(
+    () => undefined,
+    () => undefined,
+    false,
+  );
+  expect(piped.log.progress).toBeUndefined();
 });

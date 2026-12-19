@@ -48,7 +48,7 @@
     },
     "packages/aula-method": {
       // `aula check` loads the fixtures by their folder paths; no module imports them. The
-      // check-video root (the playlist) and strict-playlist series import intro and outro; intro
+      // check-video repository (the playlist) and strict-playlist series import intro and outro; intro
       // also runs alone, as a folder of one video.
       "entry": [
         "test/fixture/index.ts",
@@ -58,8 +58,8 @@
         "test/check-video/strict-playlist/index.ts",
         "test/check-video/strict-playlist/theme.ts",
         "test/check-video/intro/index.ts",
-        // The theme modules that the aula.json of a fixture root names.
-        "test/check-video/*/root-theme.ts"
+        // The theme modules that the aula.json of a fixture repository names.
+        "test/check-video/*/repository-theme.ts"
       ]
     },
     "packages/aula": {
@@ -107,8 +107,8 @@
         "test/fixtures/draft/index.ts",
         // The voice-language fixture: check-series.test.ts checks the folder by its path.
         "test/fixtures/voice-language/index.ts",
-        // The theme modules that the aula.json of a fixture root names.
-        "test/fixtures/**/root-theme.ts"
+        // The theme modules that the aula.json of a fixture repository names.
+        "test/fixtures/**/repository-theme.ts"
       ],
       // phonon-tts: the bundle in dist/ (built, ignored by Git) imports it.
       // asset-error-kit: assets.test.ts installs it in node_modules of its fixtures.

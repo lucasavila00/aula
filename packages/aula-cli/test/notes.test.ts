@@ -100,13 +100,15 @@ test("check prints one note for each unclear word, after the findings, and it st
       // "Vello" in the title and "vello" are one word. The project lexicon decides "Lottie",
       // in the heading too, but its reading has phonemes and no say, so it also gets a note for
       // text (#1385), in each run.
-      `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (3 uses, the first at the title)`,
-      `note: "Lottie": it has no say, so a voice that reads text says it as written (2 uses, the first at ${FIXTURE}/words.ts:6)`,
-      `note: "Manim": no dictionary has it, and eSpeak NG says /mˈanɪm/ (2 uses, the first at ${FIXTURE}/words.ts:10)`,
-      `note: "sin": the context decides its reading, and the lexicon says "sine" (1 use, at ${FIXTURE}/words.ts:10)`,
-      `note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at ${FIXTURE}/words.ts:16)`,
-      "5 notes: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
-      "notes: 0 errors, 0 warnings, 0 open moves",
+      `note[unknown]: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/`,
+      "fix: give the word its reading with pronounce or in the video lexicon",
+      `${FIXTURE}/words.ts`,
+      `  6 note[reader]: "Lottie": it has no say, so a voice that reads text says it as written`,
+      `  10 note[unknown]: "Manim": no dictionary has it, and eSpeak NG says /mˈanɪm/`,
+      `  10 note[ambiguous]: "sin": the context decides its reading, and the lexicon says "sine"`,
+      `  16 note[ambiguous]: "GB": the context decides its reading, and the lexicon says "gigabytes"`,
+      "notes: 0 errors, 0 warnings, 0 open moves, 5 notes",
+      "next: aula timeline --video notes",
     ],
   });
 });
@@ -116,9 +118,11 @@ test("check of a chapter by number prints only the notes of that chapter", async
   expect(await checkNotes(["2"], false, notes, EN)).toEqual({
     ok: true,
     out: [
-      `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (1 use, at ${FIXTURE}/decided.ts:9)`,
-      "1 note: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
-      "notes: 0 errors, 0 warnings, 0 open moves",
+      `${FIXTURE}/decided.ts`,
+      `  9 note[unknown]: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/`,
+      "    fix: give the word its reading with pronounce or in the video lexicon",
+      "notes: 0 errors, 0 warnings, 0 open moves, 1 notes",
+      "next: aula timeline --video notes",
     ],
   });
 });
@@ -172,15 +176,15 @@ test("check of a pt-BR video gives the missing-data note and the reader notes (#
   const { ok, out } = await checkNotes([], false, ptVideo, { ...EN, language: "pt-br" });
   expect(ok).toBe(true);
   expect(out).toContain(
-    'note: "pt-BR": aula has no ambiguous list and no dictionary to miss for pt-BR, so a word whose reading the context decides gets no note here (3 uses, the first at the title)',
+    'note[missing-data]: "pt-BR": aula has no ambiguous list and no dictionary to miss for pt-BR, so a word whose reading the context decides gets no note here',
   );
   expect(
-    out.some((line) => line.startsWith('note: "Docker": it has no say, so a voice that reads text says it as written')),
+    out.some((line) =>
+      line.includes('note[reader]: "Docker": it has no say, so a voice that reads text says it as written'),
+    ),
   ).toBe(true);
-  expect(out).toContain(
-    "2 notes: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
-  );
-  expect(out.at(-1)).toBe("notes-pt: 0 errors, 0 warnings, 0 open moves");
+  expect(out).toContain("notes-pt: 0 errors, 0 warnings, 0 open moves, 2 notes");
+  expect(out.at(-1)).toBe("next: aula timeline --video notes-pt");
 });
 
 test("check gives the same notes whatever narrator the theme recommends (#1385, #1384)", async () => {
@@ -196,7 +200,7 @@ test("check gives the same notes whatever narrator the theme recommends (#1385, 
   const phonon = await checkNotes([], false, phononTheme, EN);
   expect(phonon).toEqual(aula);
   expect(aula.out).toContain(
-    `note: "Lottie": it has no say, so a voice that reads text says it as written (2 uses, the first at ${FIXTURE}/words.ts:6)`,
+    `  6 note[reader]: "Lottie": it has no say, so a voice that reads text says it as written`,
   );
 });
 
@@ -231,5 +235,6 @@ test("check gives the same lines when the recommended narrator changes from aula
   const aula = await checkNotes([], false, video, inputs);
   const noticed = await checkNotes([], false, nonCommercial, inputs);
   expect(noticed).toEqual(aula);
-  expect(aula.out.at(-1)).toBe("notes-voice: 0 errors, 0 warnings, 0 open moves");
+  expect(aula.out).toContain("notes-voice: 0 errors, 0 warnings, 0 open moves, 1 notes");
+  expect(aula.out.at(-1)).toBe("next: aula timeline --video notes-voice");
 });

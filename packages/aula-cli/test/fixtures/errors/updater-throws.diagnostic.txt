@@ -1,5 +1,2 @@
-error[thrown]: video errors, chapter 1: the updater broke
-  --> packages/aula-cli/test/fixtures/errors/updater-throws.ts:15:17
-   |
-15 |           throw new Error("the updater broke");
-   |                 ^
+packages/aula-cli/test/fixtures/errors/updater-throws.ts
+  15:17 error[thrown]: video errors, chapter 1: the updater broke

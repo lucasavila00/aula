@@ -6,7 +6,7 @@
 // The engine makes the list (`site-files` of its `site` interface, crates/aula-site): every path
 // of the site, its media type, the HTML of each page (its title, its head and its language) and
 // which hosted files the site has. This file reads the
-// built page and what the root gives, calls the engine once, and reads the bytes of each file of
+// built page and what the repository gives, calls the engine once, and reads the bytes of each file of
 // the list:
 // - a page: its HTML, from the engine (`player-page`: the built page with its slots filled, for
 //   the player's `aula-player.json`);
@@ -59,8 +59,7 @@ import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { cliVersion, PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { Parsers, type ProvidedModules } from "./parsers.ts";
-import { printDiagnostics } from "./problems.ts";
-import { resolveRootProjects } from "./workspace-load.ts";
+import { resolveRepositoryProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the base path (null: none), whether draft
  * videos are included, and whether the site has the hosted files (`--copy-assets`). */
@@ -85,7 +84,7 @@ export interface Site {
   copied: number;
 }
 
-/** The videos of a folder and what its root gives the site, as `resolveRootProjects` gives
+/** The videos of a folder and what its repository gives the site, as `resolveRepositoryProjects` gives
  * them, or the diagnostics of its code. */
 export type Resolved = Either<
   Diagnostic[],
@@ -94,7 +93,7 @@ export type Resolved = Either<
     bundle: WorkspaceBundle;
     inputs: readonly string[];
     bundled: "all" | readonly string[];
-    /** The `language` of the root's `aula.json`. */
+    /** The `language` of the repository's `aula.json`. */
     language: NarrationLanguage;
   }
 >;
@@ -137,7 +136,7 @@ function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
  * package ships a file of the page that is the same as another file of the package one time
  * (`packageFile`). */
-async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<string, URL>> {
+async function pageFiles(capabilities: Capabilities<FsCapability | RunStorageCapability>): Promise<Map<string, URL>> {
   if (!capabilities.fs.existsSync(new URL("index.html", PAGE))) {
     fault("the site page is not built", "run `pnpm --filter @beff/aula-player build`");
   }
@@ -150,7 +149,7 @@ async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<
   return new Map(
     files.map((file) => [
       file,
-      packageFile(shared, own + file, PACKAGE, (specifier) => new URL(import.meta.resolve(specifier))),
+      packageFile(capabilities, shared, own + file, PACKAGE, (specifier) => new URL(import.meta.resolve(specifier))),
     ]),
   );
 }
@@ -208,7 +207,7 @@ export async function siteFiles(
       listed.files,
       page,
       {
-        root: (file) => fault(`a site with diagnostics has no file ${file}`),
+        repository: (file) => fault(`a site with diagnostics has no file ${file}`),
         bundle: (file) => fault(`no ${file.tag}`),
       },
       listed.copied,
@@ -264,7 +263,7 @@ export async function siteFiles(
     {
       // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
       // the package.
-      root: (file) => tree.diskPath(file),
+      repository: (file) => tree.diskPath(file),
       bundle: async (file) => {
         // Each file of the bundle, linked to the module of each provided package in its bundle.
         if (file.tag === "code") return engine.site.linkBundle(codeOf(file.val.path).code, file.val.links);
@@ -277,7 +276,7 @@ export async function siteFiles(
 }
 
 /** The bytes of each file of `listed`: a page is its text, a copy is read from the page (`page`)
- * or from the root (`make.root`, the path on disk of a file of the root), a hosted file from its
+ * or from the repository (`make.repository`, the path on disk of a file of the repository), a hosted file from its
  * host through the asset cache, the manifest of a video bundle from the bytes of the other files
  * of its folder (`bundle-manifest` of the engine), and another file of the bundle is made by
  * `make.bundle`. */
@@ -286,7 +285,7 @@ function filesOf(
   listed: readonly EngineSiteFile[],
   page: ReadonlyMap<string, URL>,
   make: {
-    root: (file: string) => string;
+    repository: (file: string) => string;
     bundle: (file: Exclude<BundleFile, { tag: "manifest" }>) => string | Promise<string>;
   },
   copied: number,
@@ -307,7 +306,8 @@ function filesOf(
     if (content.tag === "text") return text(content.val);
     if (content.tag === "copy") {
       const { source, file } = content.val;
-      const from = source === "page" ? (page.get(file) ?? fault(`no file ${file} in the site page`)) : make.root(file);
+      const from =
+        source === "page" ? (page.get(file) ?? fault(`no file ${file} in the site page`)) : make.repository(file);
       return () => capabilities.fs.readFile(from);
     }
     if (content.tag === "hosted") {
@@ -344,13 +344,14 @@ export async function site(
   }
   const engine = await getEngineMemoized(capabilities);
   planned(capabilities, () => engine.site.siteOut(folder, out));
-  const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
+  const resolved = await resolveRepositoryProjects(capabilities, folder, includeDrafts);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { projects } = resolved.right;
   // A build does not finish with a chapter that fails: no file is written.
   const failed = scriptProblems(projects);
   if (failed.length > 0) {
-    await printDiagnostics(capabilities, folder, failed, (line) => capabilities.log.err(line.trimEnd()));
+    const problems = engine.engine.renderDiagnostics(failed);
+    if (problems !== "") capabilities.log.err(problems.trimEnd());
     return false;
   }
   const { files, copied } = await siteFiles(capabilities, folder, resolved, {

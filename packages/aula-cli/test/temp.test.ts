@@ -19,7 +19,7 @@ import { oneNarrator, silentLog, testFs } from "./fixtures/capabilities.ts";
 import { preview } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "../src/temp.ts";
-import { resolveRootProjects } from "../src/workspace-load.ts";
+import { resolveRepositoryProjects } from "../src/workspace-load.ts";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -104,13 +104,13 @@ test("a preview that a render error stops removes its work folder", async () => 
 
 test("a project that does not load removes the folder of its loader", async () => {
   await using run = await videoRun(await nodeEngine());
-  await using root = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-root-"));
-  await fs.writeFile(path.join(root.path, "index.ts"), 'throw new Error("the project stopped");\n');
+  await using repository = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-repository-"));
+  await fs.writeFile(path.join(repository.path, "index.ts"), 'throw new Error("the project stopped");\n');
   await fs.writeFile(
-    path.join(root.path, "aula.json"),
+    path.join(repository.path, "aula.json"),
     '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}',
   );
-  await fs.writeFile(path.join(root.path, "theme.ts"), "export default {};\n");
+  await fs.writeFile(path.join(repository.path, "theme.ts"), "export default {};\n");
   const removed: string[] = [];
   const capabilities = Capabilities.create<
     AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
@@ -125,7 +125,7 @@ test("a project that does not load removes the folder of its loader", async () =
     },
     log: silentLog,
   });
-  const resolved = await resolveRootProjects(capabilities, root.path, false);
+  const resolved = await resolveRepositoryProjects(capabilities, repository.path, false);
   expect(resolved._tag).toBe("Left");
   expect(resolved._tag === "Left" ? resolved.left.map((diagnostic) => diagnostic.message).join("\n") : "").toContain(
     "the project stopped",

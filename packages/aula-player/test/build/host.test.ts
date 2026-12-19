@@ -32,7 +32,7 @@ const stillClock = {
 };
 
 /** The exports of the synthetic entry of a bundle besides its default: the `aula.json` of the
- * root and its theme. */
+ * repository and its theme. */
 const ROOT_EXPORTS = {
   __aulaJson: {
     file: "aula.json",

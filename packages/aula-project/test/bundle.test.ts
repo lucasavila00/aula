@@ -1,4 +1,4 @@
-// The bundle of a root is split at each `import()` (ADR 16): the entry file has the entry module
+// The bundle of a repository is split at each `import()` (ADR 16): the entry file has the entry module
 // and what it imports with an `import` statement, and each lazy part is an entry file of its own.
 import * as esbuild from "esbuild-wasm";
 import { describe, expect, test } from "vitest";
@@ -18,7 +18,7 @@ import {
   resolvePackage,
   type Tree,
 } from "../src/bundle.ts";
-import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
+import { bundled, chapter, thumbnail, video } from "./repository-tree.ts";
 
 /** The root bag of the tests. */
 const tested = await nodeEngine();
@@ -210,7 +210,7 @@ describe("resolvePackage", () => {
 });
 
 describe("packages of a nested video", () => {
-  test("a video in a section finds its packages: node_modules of the root, and the workspace packages", async () => {
+  test("a video in a section finds its packages: node_modules of the repository, and the workspace packages", async () => {
     await using run = await videoRun(await nodeEngine());
     const t = tree(
       {
@@ -235,23 +235,23 @@ describe("a package that is a link (#1072)", () => {
     "node_modules/kit/index.ts": `export const logo = "logo";\n`,
   };
 
-  test("a link to a folder in the root has the real path of the folder, and the bundle names its package", async () => {
+  test("a link to a folder in the repository has the real path of the folder, and the bundle names its package", async () => {
     await using run = await videoRun(await nodeEngine());
     const t: Tree = {
       ...tree(linked, {}),
       real: (folder) => Promise.resolve(folder === "node_modules/kit" ? "kit" : null),
     };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("kit/index.ts");
-    const out = await bundleWorkspace(esbuild, t, "root", "index.ts");
+    const out = await bundleWorkspace(esbuild, t, "repository", "index.ts");
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "kit/index.ts"]);
   });
 
-  test("a package with no real folder in the root keeps node_modules/<name>/<path>", async () => {
+  test("a package with no real folder in the repository keeps node_modules/<name>/<path>", async () => {
     await using run = await videoRun(await nodeEngine());
     const t: Tree = { ...tree(linked, {}), real: () => Promise.resolve(null) };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("node_modules/kit/index.ts");
-    const out = await bundleWorkspace(esbuild, t, "root", "index.ts");
+    const out = await bundleWorkspace(esbuild, t, "repository", "index.ts");
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "node_modules/kit/index.ts"]);
   });

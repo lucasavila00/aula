@@ -18,7 +18,7 @@ import { SOURCE_PREFIX } from "../src/bundle.ts";
 import { writtenBundle } from "../src/node.ts";
 import { partFindings } from "../src/parts.ts";
 import { loadBuiltVideos, loadProject, workspaceHost } from "../src/workspace.ts";
-import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
+import { bundled, chapter, thumbnail, video } from "./repository-tree.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine as a capability. */
@@ -29,7 +29,7 @@ const DISK = Capabilities.create<AssetsCapability | FsCapability | RunStorageCap
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
-/** The findings of the lazy parts of the video `demo` of a root with `files`, as `aula site` finds
+/** The findings of the lazy parts of the video `demo` of a repository with `files`, as `aula site` finds
  * them: the files of its bundle are written and imported, in a temporary folder. */
 async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-parts-"));

@@ -10,6 +10,7 @@
 // packages and starts Keycloak one time for both spec files.
 import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,6 +41,8 @@ async function started(command: string, args: string[], options: SpawnOptions, r
   const stopped = await new Promise<string>((resolve) => {
     const read = (chunk: Buffer) => {
       output += chunk.toString();
+      // The time of each step of each build of aula-cloud, in the log of CI as it happens.
+      for (const line of chunk.toString().split("\n")) if (line.includes("aula-cloud build ")) console.log(line);
       if (output.includes(readyLine)) resolve("");
     };
     child.stdout?.on("data", read);
@@ -123,8 +126,43 @@ interface Packed {
   cloud: string;
 }
 
-/** Builds and packs the packages of this checkout into `folder`. The build of the CLI builds the
- * player, so the player is packed from its dist/ as it is, with no second build. */
+/** Packs `files` of the folder `from` into `out` with npm, from a copy: `from` does not change.
+ * `manifest`: the package.json of the package, in place of the one of `from`, with the
+ * repository's LICENSE. */
+async function packCopy(
+  from: string,
+  files: readonly string[],
+  manifest: string | null | undefined,
+  folder: string,
+  out: string,
+): Promise<void> {
+  await using stage = await mkdtempDisposable(join(folder, "stage-"));
+  for (const file of files) {
+    if (existsSync(join(from, file))) await cp(join(from, file), join(stage.path, file), { recursive: true });
+  }
+  if (manifest != null) {
+    await writeFile(join(stage.path, "package.json"), manifest);
+    await cp(join(ROOT, "LICENSE"), join(stage.path, "LICENSE"));
+  }
+  const name = execFileSync("npm", ["pack", stage.path, "--pack-destination", folder], { encoding: "utf8" });
+  await rename(join(folder, name.trim().split("\n").at(-1) ?? ""), out);
+}
+
+/** Packs the published package `name` of packages/ (built) into `out`, as `pnpm pack` with its
+ * prepack does: the published manifest (package.publish.json, that its build wrote), its files and
+ * the repository's LICENSE. prepack would swap the package.json of the workspace for a moment, and
+ * a test next to this one would then load the package from its dist/. */
+async function packPublished(name: string, folder: string, out: string): Promise<void> {
+  const from = join(ROOT, "packages", name);
+  const manifest = await readFile(join(from, "package.publish.json"), "utf8");
+  const files: unknown = Reflect.get(Object(JSON.parse(manifest)), "files");
+  if (!Array.isArray(files)) throw new Error(`the package.publish.json of ${name} has no files`);
+  await packCopy(from, files.map(String), manifest, folder, out);
+}
+
+/** Builds and packs the packages of this checkout into `folder`. The player is the one that
+ * `pnpm install` built (its dist/, which the CLI bundles too): no step builds it again. No step
+ * changes a package.json of the workspace: the node group runs next to the cloud tests. */
 async function pack(folder: string): Promise<Packed> {
   const packed = {
     aula: join(folder, "aula.tgz"),
@@ -132,12 +170,12 @@ async function pack(folder: string): Promise<Packed> {
     player: join(folder, "aula-player.tgz"),
     cloud: join(folder, "aula-cloud.tgz"),
   };
-  run("pnpm", ["--filter", "@beff/aula", "--filter", "@beff/aula-cli", "--filter", "@beff/aula-cloud", "build"], ROOT);
-  run("pnpm", ["--dir", "packages/aula", "pack", "--out", packed.aula], ROOT);
-  run("pnpm", ["--dir", "packages/aula-cli", "pack", "--out", packed.cli], ROOT);
-  run("pnpm", ["--dir", "packages/aula-cloud", "pack", "--out", packed.cloud], ROOT);
-  const player = execFileSync("npm", ["pack", PLAYER, "--pack-destination", folder], { encoding: "utf8" }).trim();
-  await rename(join(folder, player.split("\n").at(-1) ?? ""), packed.player);
+  run("pnpm", ["--filter", "@beff/aula", "--filter", "@beff/aula-cloud", "build"], ROOT);
+  run("node", ["packages/aula-cli/scripts/bundle.ts"], ROOT);
+  await packPublished("aula", folder, packed.aula);
+  await packPublished("aula-cli", folder, packed.cli);
+  await packPublished("aula-cloud", folder, packed.cloud);
+  await packCopy(PLAYER, await readdir(PLAYER), null, folder, packed.player);
   return packed;
 }
 
@@ -208,9 +246,11 @@ export async function token(realm: string, client: string): Promise<string> {
 export const mcp = (bearer: string | null | undefined, method: string, params: object) =>
   fetch(`${APP}/mcp`, {
     method: "POST",
+    // A fresh connection for each call: a long git clone can outlive the idle keep-alive socket.
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
+      Connection: "close",
       ...(bearer == null ? {} : { Authorization: `Bearer ${bearer}` }),
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
@@ -228,7 +268,12 @@ export async function uploadUrl(bearer: string): Promise<string> {
 /** The answer to the upload of `body` at `url`. */
 export async function upload(url: string, body: BodyInit): Promise<{ status: number; text: string }> {
   // `duplex` lets a stream be the body; Node's types do not have it.
-  const init: RequestInit & { duplex: "half" } = { method: "POST", body, duplex: "half" };
+  const init: RequestInit & { duplex: "half" } = {
+    method: "POST",
+    body,
+    duplex: "half",
+    headers: { Connection: "close" },
+  };
   const answer = await fetch(url, init);
   return { status: answer.status, text: await answer.text() };
 }

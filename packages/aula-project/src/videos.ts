@@ -314,7 +314,7 @@ class Build {
   /** The key of the voice in the language of the video (`voice-files` of the engine), set at each
    * load: the key of each kept cue has it. */
   voiceKey = "";
-  /** The language of the loaded video (#1429): the root's `aula.json` language. */
+  /** The language of the loaded video (#1429): the repository's `aula.json` language. */
   language(): NarrationLanguage {
     if (this.project == null) return fault("the language of a video that has not loaded", "report it");
     return this.project.language;

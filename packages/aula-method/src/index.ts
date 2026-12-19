@@ -1,6 +1,6 @@
 /** The aula method in code: ``paragraph`mechanism`({ sources })``, the paragraph item of the
  * method, `method`, the theme part of the rules of the method, and each rule of the method for
- * `aula check` (RULES.md tags each rule that a program checks with its code). A root gives
+ * `aula check` (RULES.md tags each rule that a program checks with its code). A repository gives
  * `export default method` in its `theme.ts`. */
 import { paragraph as coreParagraph, tagText, type TimelineItem } from "@beff/aula";
 export {
@@ -26,7 +26,7 @@ export { method } from "./base.ts";
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
   /** The sources that support it. A source with no space and no `://`, and with a `/` or a
-   * `.`, is a path from the root, and it must be a file
+   * `.`, is a path from the repository, and it must be a file
    * (`method-missing-source`). */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence (`method-no-mechanism`). */

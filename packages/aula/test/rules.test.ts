@@ -31,7 +31,7 @@ const tested = await nodeEngine();
 const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
 
 /** A video of one chapter: one paragraph, one say and one move that fades a label in, with the
- * `rules`, in the root language `language`. */
+ * `rules`, in the repository language `language`. */
 async function video(
   rules: Readonly<Record<string, Rule>>,
   lang?: NarrationLanguage | null | undefined,

@@ -14,7 +14,7 @@ The aula method: one way to make a narrated explainer video with [aula](https://
 
 Each skill is a folder with its `SKILL.md`. It reads METHOD.md, RULES.md, REVIEW.md and `reference/` from the package. `npx -y @beff/aula-cli@latest install` installs the packages and links the skills into `.claude/skills/` and `.agents/skills/`.
 
-A project writes a short skill that names the skill that it wraps (`aula-video`, `aula-video-research`, or both), and adds its sources, its guide, its extra rubric items and its gates. Its root gives the theme part of the method in its `theme.ts` (`export default method`), and its kit can add its own rules in the `rules` of its theme, which adds up over the rules of the method. Refer to [How a project adds to the skills](METHOD.md#how-a-project-adds-to-the-skills).
+A project writes a short skill that names the skill that it wraps (`aula-video`, `aula-video-research`, or both), and adds its sources, its guide, its extra rubric items and its gates. Its repository gives the theme part of the method in its `theme.ts` (`export default method`), and its kit can add its own rules in the `rules` of its theme, which adds up over the rules of the method. Refer to [How a project adds to the skills](METHOD.md#how-a-project-adds-to-the-skills).
 
 ## Upgrading
 

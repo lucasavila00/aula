@@ -7,7 +7,7 @@ description: Make or change a narrated explainer video with aula - a new video f
 
 **Goal**: the video says and shows what the sources support and what the person asks, and each part that the person did not reject stays as it is. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has how to make each asset and its check, the commands and the effort levels. [RULES.md](../../RULES.md) has the rules of each asset. [REVIEW.md](../../REVIEW.md) has the text review and the picture review.
 
-When an `aula` command says that aula is out of date, update first (refer to [Update aula](../../METHOD.md#update-aula)). `aula check` tells where the video is: the count line gives the errors and the open moves.
+When an `aula` command says that aula is out of date, update first (refer to [Update aula](../../METHOD.md#update-aula)). `aula check` tells where the video is: the count line gives the errors, the warnings, the open moves and the notes, and the last `next:` line gives the command to run.
 
 ## The assets
 
@@ -20,7 +20,7 @@ A video is a chain of four assets, each made from the one before it:
 | Storyboard | the `storyboard` header, each `metaphor` and `camera`, the note and the timing of each `show` |
 | Animation | the function of each `show`, and the kit functions of the recurring objects |
 
-The look (the theme, the recommended voice, the music and the title, in the video module) is outside the chain. The theme of the method is `method` of `@beff/aula-method`, exported by the root's `theme.ts` (named by its `aula.json`): it gives the rules of the method; the style values are in `m.theme`. Give the root one when a new series or video has none. A root can give `"warningsAreErrors": true` in its `aula.json` (refer to [Arguments](../../reference/cli.md#arguments)).
+The look (the theme, the recommended voice, the music and the title, in the video module) is outside the chain. The theme of the method is `method` of `@beff/aula-method`, exported by the repository's `theme.ts` (named by its `aula.json`): it gives the rules of the method; the style values are in `m.theme`. Give the repository one when a new series or video has none. A repository can give `"warningsAreErrors": true` in its `aula.json` (refer to [Arguments](../../reference/cli.md#arguments)).
 
 **The rule**: make the earliest asset that is missing or rejected, in the smallest part that holds the problem, and each asset after it in that part. Keep each asset before it. An asset is made from the one before it, so a new one makes the later ones out of date. A new video has every asset missing, and a video with open moves has its animation missing there.
 

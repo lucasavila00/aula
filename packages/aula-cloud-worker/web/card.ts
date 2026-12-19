@@ -12,11 +12,11 @@ type Card =
       readonly kind: "commit";
       readonly link: string;
       readonly video: string;
-      readonly root: string;
+      readonly repository: string;
       readonly commit: string;
       readonly branches: readonly string[];
     }
-  | { readonly kind: "main"; readonly link: string; readonly video: string; readonly root: string };
+  | { readonly kind: "main"; readonly link: string; readonly video: string; readonly repository: string };
 
 /** What a tool call answers: its text, and whether it refused. */
 interface ToolResult {
@@ -78,8 +78,8 @@ function element<K extends keyof HTMLElementTagNameMap>(
 
 function lineOf(card: Card): string {
   if (card.kind === "upload") return "upload";
-  if (card.kind === "main") return `${card.root} · published`;
-  return [card.root, ...card.branches].join(" · ") + ` @${card.commit.slice(0, 7)} · not published`;
+  if (card.kind === "main") return `${card.repository} · published`;
+  return [card.repository, ...card.branches].join(" · ") + ` @${card.commit.slice(0, 7)} · not published`;
 }
 
 function cardView(card: Card): HTMLElement {
@@ -103,30 +103,31 @@ function cardView(card: Card): HTMLElement {
     publish.addEventListener("click", () => {
       publish.disabled = true;
       result.textContent = "Publishing…";
-      void request("tools/call", { name: "publish", arguments: { root: card.root, commit: card.commit } }).then(
-        (answer) => {
-          const done: ToolResult = Object(answer.result);
-          const said = answer.error?.message ?? text(done);
-          const refused = answer.error != null || done.isError === true;
-          // The published link of this video: publish lists it.
-          const main = card.link.replace(`/@${card.commit}/`, "/");
-          if (!refused && said.split("\n").includes(main)) {
-            link = main;
-            line.textContent = `${card.root} · published`;
-            result.textContent = main;
-            result.className = "result";
-            publish.remove();
-          } else {
-            result.textContent = said;
-            result.className = "result refused";
-            publish.disabled = false;
-          }
-          published.set(card.link, `Publish of ${card.video} (${card.root} @${card.commit}): ${said}`);
-          void request("ui/update-model-context", {
-            content: [{ type: "text", text: [...published.values()].join("\n\n") }],
-          });
-        },
-      );
+      void request("tools/call", {
+        name: "publish",
+        arguments: { repository: card.repository, commit: card.commit },
+      }).then((answer) => {
+        const done: ToolResult = Object(answer.result);
+        const said = answer.error?.message ?? text(done);
+        const refused = answer.error != null || done.isError === true;
+        // The published link of this video: publish lists it.
+        const main = card.link.replace(`/@${card.commit}/`, "/");
+        if (!refused && said.split("\n").includes(main)) {
+          link = main;
+          line.textContent = `${card.repository} · published`;
+          result.textContent = main;
+          result.className = "result";
+          publish.remove();
+        } else {
+          result.textContent = said;
+          result.className = "result refused";
+          publish.disabled = false;
+        }
+        published.set(card.link, `Publish of ${card.video} (${card.repository} @${card.commit}): ${said}`);
+        void request("ui/update-model-context", {
+          content: [{ type: "text", text: [...published.values()].join("\n\n") }],
+        });
+      });
     });
     actions.append(publish);
   }

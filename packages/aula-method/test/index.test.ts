@@ -288,7 +288,7 @@ test("method is the theme part of the rules of the method, and nothing else", as
   expect(Object.keys(method)).toEqual(["rules"]);
   const complete = m.mergeTheme(m.theme, method);
   expect(complete).toEqual({ ...m.theme, rules });
-  // A root with `export default method` keeps the narrator, the pauses and the look of `m.theme`.
+  // A repository with `export default method` keeps the narrator, the pauses and the look of `m.theme`.
   expect(complete.narration).toEqual(m.theme.narration);
   expect(complete.narration.narrator).toBe("aula/aula");
   expect(complete.narration.paragraphPauseSeconds).toBe(2);

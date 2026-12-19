@@ -20,7 +20,7 @@ The `Capability<"…">` types are the list of the capabilities. A value that cod
 
 - the parts of the engine: `getEngineModulesMemoized`, `getG2pMemoized`, `getTaggerMemoized`, `getSamplerMemoized`, `getLexiconMemoized`, `getCatalogMemoized`;
 - the pool: `getPoolMemoized` (the cores and the free memory are in `env`);
-- the build: `getBundlerMemoized`, `getSourceMapsMemoized`, `getDeclaredRootMemoized`, `getBuildClientMemoized`, `getCueBuildMemoized`;
+- the build: `getBundlerMemoized`, `getSourceMapsMemoized`, `getDeclaredRepositoryMemoized`, `getBuildClientMemoized`, `getCueBuildMemoized`;
 - the narrators and voices: `getAulaVoiceNarratorMemoized`, `getPageNarratorMemoized`, `getPhononNarratorMemoized`, `getPhononModelMemoized`, `getVoiceLoadsMemoized`;
 - the pictures of the page: `getStillsMemoized`, `getSlidesMemoized`.
 

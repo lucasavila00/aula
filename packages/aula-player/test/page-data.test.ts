@@ -60,7 +60,7 @@ test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field
   expect(() => pageData(page(at, data(3, "en")))).toThrow(
     `the page's data (#${PAGE_DATA_ID}): (weights) expected object, received: 3`,
   );
-  // The language of the root is required declared data: null does not parse.
+  // The language of the repository is required declared data: null does not parse.
   expect(() => pageData(page(at, data(WEIGHTS, null)))).toThrow(
     `the page's data (#${PAGE_DATA_ID}): (language) expected one of`,
   );

@@ -1,7 +1,7 @@
 // The settings menu, the dialog of the voices and the Info dialog (#987, #1203, #1281): React
 // components in the player box, through a portal into `.player` (the player's container element),
-// so they show in full screen and keep the place and the sheet and viewport-cover layouts that
-// app.css encodes. The player island itself stays TypeScript/DOM (view.ts). The UI state
+// so they show in full screen and keep the place and the sheet and viewport-cover layouts of
+// their Tailwind classes. The player island itself stays TypeScript/DOM (view.ts). The UI state
 // (src/ui/state.ts) is the one store (the shell's `ui`): each component selects it and sends the same
 // `UiEvent`s the hand-written rendering sent (`menu click`, `menu key`, `field input`, `field change`,
 // `voice click`, `dialog closed`, `info closed`). The rows, notes, options and resets come from
@@ -44,6 +44,15 @@ import type { Shell } from "../shell.ts";
 import { useDialog } from "./dom-effects.ts";
 import { type Pauses } from "aula-site";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
+
+/** The classes of a row of the settings menu. */
+const MENU_BUTTON =
+  "relative flex h-auto min-h-control w-full cursor-default items-center gap-aula-3 whitespace-nowrap rounded-none border-0 bg-transparent px-aula-4 py-0 text-left text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:-outline-offset-2";
+/** The classes of a dialog of the player (the voices and Info): modal, in the colors of the menu. */
+const DIALOG =
+  "m-auto w-[min(480px,calc(100vw_-_var(--aula-space-4)*2))] max-h-[min(640px,calc(100vh_-_var(--aula-space-4)*2))] rounded-lg border-0 bg-menu p-0 text-[14px] text-fg backdrop:bg-caption-bg [&[open]]:flex [&[open]]:flex-col sheet:box-border sheet:h-dvh sheet:max-h-dvh sheet:w-screen sheet:max-w-screen sheet:rounded-none sheet:pt-[env(safe-area-inset-top,0px)] sheet:pr-[var(--aula-inset-right)] sheet:pb-[var(--aula-inset-bottom)] sheet:pl-[var(--aula-inset-left)]";
+/** The mark of the current choice before a value or a row of the voices dialog. */
+const CURRENT_MARK = "before:absolute before:left-aula-4 before:text-focus before:[content:'✓'_/_'']";
 
 /** A row whose submenu is a group of options. */
 type OptionsRow = keyof typeof MENU_OPTIONS;
@@ -162,28 +171,36 @@ const videoText = (state: UiState, name: SettingName, strings: UiStrings): strin
 
 /** The chevron of a row that opens a panel. */
 const Chevron = () => (
-  <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true">
+  <svg
+    className="chevron size-[18px] flex-none fill-none stroke-current stroke-2"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
     <path d="M9 6l6 6-6 6" />
   </svg>
 );
 
 /** The chevron of the Back row. */
 const ChevronBack = () => (
-  <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true">
+  <svg
+    className="chevron size-[18px] flex-none fill-none stroke-current stroke-2"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
     <path d="M15 6l-6 6 6 6" />
   </svg>
 );
 
 /** The close cross of a dialog. */
 const Close = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
+  <svg className="size-5 fill-none stroke-current stroke-2" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M6 6l12 12M18 6L6 18" />
   </svg>
 );
 
 /** Shows the setting `name` in its row of a panel of the menu: "Auto · <value>" for the video's
- * value, else the viewer's value alone, with a mark (`data-choice="viewer"`, app.css). The row
- * is one line: a value that is too long ends with "…" (app.css), so the full text is the name of
+ * value, else the viewer's value alone, with a mark (`data-choice="viewer"`). The row
+ * is one line: a value that is too long ends with "…"), so the full text is the name of
  * the row and its tooltip: "Narrator: Auto · aula-voice". */
 function rowValue(
   state: UiState,
@@ -212,6 +229,7 @@ function MenuRow({ state, id, strings }: { state: UiState; id: MenuRowId; string
       role="menuitem"
       aria-haspopup={dialog ? "dialog" : "menu"}
       tabIndex={-1}
+      className={MENU_BUTTON}
       data-open={id}
       data-item={id}
       aria-describedby={"note" in entry ? `settings-note-${id}` : undefined}
@@ -220,8 +238,16 @@ function MenuRow({ state, id, strings }: { state: UiState; id: MenuRowId; string
       data-choice={shown?.choice}
       hidden={!rowShown(state, id)}
     >
-      <span className="name">{rowLabel(strings, id)}</span>
-      <span className="value">{shown?.value}</span>
+      <span className="name flex-none whitespace-nowrap">{rowLabel(strings, id)}</span>
+      <span
+        className={`value min-w-0 flex-auto overflow-hidden text-ellipsis whitespace-nowrap text-right text-fg-2 ${
+          shown?.choice === "viewer"
+            ? "before:mr-aula-1 before:text-[0.6em] before:align-middle before:text-focus before:[content:'●'_/_'']"
+            : ""
+        }`}
+      >
+        {shown?.value}
+      </span>
       <Chevron />
     </button>
   );
@@ -234,7 +260,7 @@ function Back({ id, strings }: { id: MenuRowId; strings: UiStrings }) {
       type="button"
       role="menuitem"
       tabIndex={-1}
-      className="back"
+      className={`${MENU_BUTTON} back mb-aula-1 border-b border-b-menu-hover font-semibold`}
       data-item={`back:${id}`}
       aria-label={fill(strings.menu.backTo, { label: rowLabel(strings, id) })}
     >
@@ -251,7 +277,11 @@ function Note({ id, strings }: { id: MenuRowId; strings: UiStrings }) {
   const entry = MENU_ROWS[id];
   const notes: Readonly<Record<string, string>> = strings.menu.notes;
   return "note" in entry ? (
-    <p className="settings-note" id={`settings-note-${id}`} aria-hidden="true">
+    <p
+      className="settings-note box-border m-0 w-0 min-w-full px-aula-4 text-[12px] text-fg-2"
+      id={`settings-note-${id}`}
+      aria-hidden="true"
+    >
       {notes[id] ?? entry.note}
     </p>
   ) : null;
@@ -264,7 +294,7 @@ function Reset({ state, id, strings }: { state: UiState; id: MenuRowId; strings:
   if (!("setting" in entry)) return null;
   const shown = videoText(state, entry.setting, strings);
   return (
-    <button type="button" role="menuitem" tabIndex={-1} data-item={`reset:${id}`}>
+    <button type="button" role="menuitem" tabIndex={-1} className={MENU_BUTTON} data-item={`reset:${id}`}>
       {id === "mode"
         ? fill(strings.menu.resetBrowser, { value: shown })
         : fill(strings.menu.resetVideo, { value: shown })}
@@ -297,9 +327,10 @@ function NumberField({
     if (typed != null) send({ type: "field change", field: id, value: field.valueAsNumber });
   };
   return (
-    <label className="field">
-      <span className="name">{label}</span>
+    <label className="field flex min-h-control items-center gap-aula-3 px-aula-4">
+      <span className="name flex-none whitespace-nowrap">{label}</span>
       <input
+        className="ml-auto w-[6em] flex-none rounded-(--aula-radius-s) border border-menu-hover bg-transparent px-aula-2 py-aula-1 text-right text-inherit focus-visible:outline-offset-0"
         type="number"
         tabIndex={-1}
         data-item={id}
@@ -344,24 +375,31 @@ function OptionsPanel({
       <Note id={id} strings={strings} />
       <Reset state={state} id={id} strings={strings} />
       {groups.map((group, index) => (
-        <div key={group.label} role="group" aria-label={groupLabel(index)}>
+        <div key={group.label} role="group" aria-label={groupLabel(index)} className="flex flex-col">
           {groups.length > 1 ? (
-            <span className="settings-group" aria-hidden="true">
+            <span
+              className="settings-group px-aula-4 pt-aula-3 pb-aula-1 text-[12px] tracking-[0.04em] text-fg-2 uppercase"
+              aria-hidden="true"
+            >
               {groupLabel(index)}
             </span>
           ) : null}
-          {group.options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              role="menuitemradio"
-              tabIndex={-1}
-              aria-checked={checked(state, option.id) ?? false}
-              data-item={option.id}
-            >
-              {optionLabel(strings, option)}
-            </button>
-          ))}
+          {group.options.map((option) => {
+            const on = checked(state, option.id) ?? false;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="menuitemradio"
+                tabIndex={-1}
+                aria-checked={on}
+                data-item={option.id}
+                className={`${MENU_BUTTON} pl-9 ${on ? CURRENT_MARK : ""}`}
+              >
+                {optionLabel(strings, option)}
+              </button>
+            );
+          })}
         </div>
       ))}
     </div>
@@ -385,7 +423,7 @@ function PausesPanel({
       <Back id="pauses" strings={strings} />
       <Note id="pauses" strings={strings} />
       <Reset state={state} id="pauses" strings={strings} />
-      <div role="group" aria-label={rowLabel(strings, "pauses")}>
+      <div role="group" aria-label={rowLabel(strings, "pauses")} className="flex flex-col">
         <NumberField state={state} send={send} id="pause:paragraph" label={strings.menu.betweenParagraphs} min={0} />
         <NumberField state={state} send={send} id="pause:sentence" label={strings.menu.betweenSentences} min={0} />
       </div>
@@ -410,11 +448,14 @@ function MixPanel({
       <Back id="mix" strings={strings} />
       <Note id="mix" strings={strings} />
       <Reset state={state} id="mix" strings={strings} />
-      <div role="group" aria-label={strings.menu.levelGroup}>
+      <div role="group" aria-label={strings.menu.levelGroup} className="flex flex-col">
         <NumberField state={state} send={send} id="mix:level" label={strings.menu.levelField} />
       </div>
-      <div role="group" aria-label={strings.menu.duckGroup}>
-        <span className="settings-group" aria-hidden="true">
+      <div role="group" aria-label={strings.menu.duckGroup} className="flex flex-col">
+        <span
+          className="settings-group px-aula-4 pt-aula-3 pb-aula-1 text-[12px] tracking-[0.04em] text-fg-2 uppercase"
+          aria-hidden="true"
+        >
           {strings.menu.duckGroup}
         </span>
         <NumberField state={state} send={send} id="mix:pulse" label={strings.menu.pulse} />
@@ -423,8 +464,11 @@ function MixPanel({
         <NumberField state={state} send={send} id="mix:bass" label={strings.menu.bass} />
         <NumberField state={state} send={send} id="mix:card" label={strings.menu.titleCard} />
       </div>
-      <div role="group" aria-label={strings.menu.duckTimes}>
-        <span className="settings-group" aria-hidden="true">
+      <div role="group" aria-label={strings.menu.duckTimes} className="flex flex-col">
+        <span
+          className="settings-group px-aula-4 pt-aula-3 pb-aula-1 text-[12px] tracking-[0.04em] text-fg-2 uppercase"
+          aria-hidden="true"
+        >
           {strings.menu.duckTimes}
         </span>
         <NumberField state={state} send={send} id="mix:hold" label={strings.menu.hold} min={0} />
@@ -437,7 +481,7 @@ function MixPanel({
 }
 
 /** The settings menu: the main panel (with Info last), the Advanced panel, and the submenu of each
- * row. It is always in the DOM (app.css shows it with `data-open` on the menu, as it showed it
+ * row. It is always in the DOM (the menu shows it with `data-open`, as it showed it
  * with the expanded settings button): the stage needs no layout when it opens or closes, and the
  * panel that shows while it is closed is the main one, so the next open shows it. A click is a
  * `menu click` of its item; a key of the menu is a `menu key` with the item that has the focus
@@ -455,7 +499,7 @@ function SettingsMenu({
   return (
     // oxlint-disable-next-line jsx-a11y-js/interactive-supports-focus -- the menu's items take the focus (a roving focus, tabindex -1 on each item, as the menu button pattern of WAI-ARIA has it); the menu only hears their clicks and keys
     <div
-      className="settings-menu"
+      className="settings-menu absolute right-aula-3 bottom-[calc(var(--aula-bar-height)_+_var(--aula-space-1))] z-10 max-h-[min(380px,var(--aula-player-height,60vh)_-_var(--aula-bar-height)_-_var(--aula-space-4))] w-max min-w-[220px] max-w-[min(360px,calc(100vw_-_var(--aula-space-3)*2))] overflow-y-auto rounded-lg bg-menu py-aula-2 text-[14px] text-fg invisible [contain:layout_paint] data-[open=true]:visible sheet:fixed sheet:inset-x-0 sheet:bottom-0 sheet:w-auto sheet:min-w-0 sheet:max-w-none sheet:max-h-[70dvh] sheet:rounded-t-lg sheet:rounded-b-none sheet:pt-aula-2 sheet:pr-[var(--aula-inset-right)] sheet:pb-[calc(var(--aula-space-2)_+_var(--aula-inset-bottom))] sheet:pl-[var(--aula-inset-left)]"
       id="settings-menu"
       role="menu"
       // A click is a `menu click` of its item.
@@ -490,8 +534,15 @@ function SettingsMenu({
         {rowsIn("main").map((id) => (
           <MenuRow key={id} state={state} id={id} strings={strings} />
         ))}
-        <button type="button" role="menuitem" aria-haspopup="dialog" tabIndex={-1} data-item="info">
-          <span className="name">{strings.menu.info}</span>
+        <button
+          type="button"
+          role="menuitem"
+          aria-haspopup="dialog"
+          tabIndex={-1}
+          data-item="info"
+          className={MENU_BUTTON}
+        >
+          <span className="name flex-none whitespace-nowrap">{strings.menu.info}</span>
         </button>
       </div>
       <div className="panel" data-panel="advanced" hidden={shown !== "advanced"}>
@@ -568,13 +619,16 @@ function VoiceRow({
       onClick={() => {
         onPick(picked);
       }}
+      className={`relative flex min-h-control w-full cursor-pointer flex-col gap-0.5 rounded-none border-0 bg-transparent py-aula-2 pr-aula-4 pl-9 text-left text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:-outline-offset-2 ${
+        current ? CURRENT_MARK : ""
+      }`}
     >
-      <span className="voice-name">
+      <span className="voice-name overflow-hidden text-ellipsis whitespace-nowrap">
         {label}
-        {picked == null ? null : <span className="voice-id"> {picked}</span>}
+        {picked == null ? null : <span className="voice-id text-[12px] text-fg-2"> {picked}</span>}
       </span>
       {described == null ? null : (
-        <span className="voice-description" id={described}>
+        <span className="voice-description text-[12px] text-fg-2" id={described}>
           {description}
         </span>
       )}
@@ -627,7 +681,12 @@ function VoicesDialog({
     const sorted = [...shown.filter((v) => v.gender === "female"), ...shown.filter((v) => v.gender !== "female")];
     sections.push(
       <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>
-        <h3 id={`voices-group-${String(index)}`}>{group.heading}</h3>
+        <h3
+          id={`voices-group-${String(index)}`}
+          className="m-0 px-aula-4 pt-aula-3 pb-aula-1 text-[12px] font-normal tracking-[0.04em] text-fg-2 uppercase"
+        >
+          {group.heading}
+        </h3>
         {sorted.map((voice) => {
           const { id, name, gender, description } = voice;
           return (
@@ -652,17 +711,19 @@ function VoicesDialog({
   return (
     <dialog
       ref={ref}
-      className="voices"
+      className={`voices ${DIALOG}`}
       aria-labelledby="voices-title"
       {...closing(() => {
         send({ type: "dialog closed" });
       })}
     >
-      <div className="voices-head">
-        <h2 id="voices-title">{strings.menu.narrator}</h2>
+      <div className="voices-head flex items-center border-b border-b-menu-hover py-aula-2 pr-aula-2 pl-aula-4">
+        <h2 id="voices-title" className="m-0 flex-1 text-[16px] font-semibold">
+          {strings.menu.narrator}
+        </h2>
         <button
           type="button"
-          className="voices-close"
+          className="voices-close grid size-control min-h-control cursor-pointer place-items-center rounded-m border-0 bg-transparent p-0 text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover"
           aria-label={strings.menu.close}
           onClick={() => {
             send({ type: "dialog closed" });
@@ -671,7 +732,7 @@ function VoicesDialog({
           <Close />
         </button>
       </div>
-      <div className="voices-list">
+      <div className="voices-list overflow-y-auto pb-aula-2">
         <VoiceRow
           picked={null}
           label={fill(strings.menu.useRecommended, { name: shownName(state, recommended) })}
@@ -710,17 +771,19 @@ function InfoDialog({
   return (
     <dialog
       ref={ref}
-      className="info"
+      className={`info ${DIALOG}`}
       aria-labelledby="info-title"
       {...closing(() => {
         send({ type: "info closed" });
       })}
     >
-      <div className="info-head">
-        <h2 id="info-title">{strings.menu.info}</h2>
+      <div className="info-head flex items-center border-b border-b-menu-hover py-aula-2 pr-aula-2 pl-aula-4">
+        <h2 id="info-title" className="m-0 flex-1 text-[16px] font-semibold">
+          {strings.menu.info}
+        </h2>
         <button
           type="button"
-          className="info-close"
+          className="info-close grid size-control min-h-control cursor-pointer place-items-center rounded-m border-0 bg-transparent p-0 text-inherit hover:bg-menu-hover focus-visible:bg-menu-hover"
           aria-label={strings.menu.close}
           onClick={() => {
             send({ type: "info closed" });
@@ -729,8 +792,8 @@ function InfoDialog({
           <Close />
         </button>
       </div>
-      <p className="made-with">{strings.menu.madeWith}</p>
-      <p className="build-tag">
+      <p className="made-with m-0 px-aula-4 pt-aula-4 leading-[1.5]">{strings.menu.madeWith}</p>
+      <p className="build-tag m-0 p-aula-4 leading-[1.5] tabular-nums">
         {tag}
         {commit === "" ? null : (
           <>
