@@ -6,7 +6,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | --- | --- |
 | A person who asks Claude for a video | A card for the video in the chat, which opens it. |
 | A viewer | A link that plays the video in the browser. The person signs in first. |
-| A reviewer | A page for each change: the new video beside the published video, the code diff and the result of the checks. A person approves the change or asks for changes there. |
+| A reviewer | A page for each change: the new video beside the published video, what changed in the script, the code diff and the result of the checks. A person publishes the change or closes it there. |
 | The IT admin | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`. |
 
 An old video continues to play after an upgrade: the Worker keeps the player of each aula version in R2, from npm the first time a site needs it.
@@ -74,7 +74,7 @@ Then ask Claude for a video. Claude shows a card for each video with its title, 
 | --- | --- |
 | `Watch: <link>` | Plays the video in a new browser tab. |
 
-The card has no buttons and does not publish. The agent publishes with the MCP tool `publish`, after a person approved the latest version on the branch page.
+The card has no buttons and does not publish. The agent publishes with the MCP tool `publish`, or a person publishes the draft on its page in the web app.
 
 ### See and publish the videos
 
@@ -83,19 +83,21 @@ The web app shows each project's videos and drafts. Git words stay in the MCP to
 | Page | Shows |
 | --- | --- |
 | The front page | Each project with its published videos. The tab is **Projects**. With Developer mode on, the front page also has **Builds**. A project is one video, one series or a library of series. |
-| A project | Its published videos, by series. The tabs are **Videos** and **Drafts**. With Developer mode on, the tabs also have **Code** and **Builds**. |
+| A project | Its published videos, by series. The tabs are **Videos**, **Drafts** and **History**. With Developer mode on, the tabs also have **Code** and **Builds**. |
 | The builds | Every build of every project, newest first. This page shows only with Developer mode on. |
-| The drafts of a project | Each change that is not published. |
-| A draft | The new video beside the published video, **Approve**, **Ask for changes**, the review state, **Publish** and its **History**. With Developer mode on, the page also shows the code diff and the build state. |
-| The published versions of a project | The history of `main`. Each row shows who published that version. |
+| The drafts of a project | Each draft, by state: **Open**, **Published**, **Closed** or **All**. |
+| A draft | Its state, what it changes in each video, the new video beside the published video, **Publish** with the title of the version, **Close** and its **Commits**. With Developer mode on, the page also shows the code diff and the build state. |
+| The history of a project | The **History** tab: each version, newest first, with its title, who published it and what it changed. A version opens its page. |
 | The history of a draft | Each change, newest first: its message, author and time. A row opens the page of that change. |
 | A change | Its message and the links of its videos when the build passed. With Developer mode on, the page also shows the code diff against its parent. |
 
-Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video link is a page of the app with the same top bar, and the video in a frame of the media origin. The address bar keeps the link of the app, and the breadcrumbs go back to the project and the draft.
+Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video link is a page of the app with the same top bar, and the video in a frame of the media origin. The address bar keeps the link of the app, and the breadcrumbs go back to the project, the version or draft, and the build with developer mode on.
 
 **Developer mode** is off by default. With it off, a person sees the projects, the videos and the drafts. The **Code** tab, the **Builds** tab, the build state of a draft and the code diffs stay hidden. With it on, those parts show. The setting belongs to the person and stays on each device and after a sign-out. Developer mode hides the code; it does not protect it: a person who opens the URL of the Code tab directly still sees it (ADR 25).
 
-**Publish** works when a person approved the latest version on the draft page and its check passed. A new push has no approval, and the page shows that a newer version is not approved until a person approves it. Only people approve: the MCP tools write no verdict. If Publish cannot publish, the page shows why. The published link of a video does not change: after a publish it plays the new video.
+**Publish** works when the check of the draft passed. It makes a new version: one commit on `main` with the title, the draft and who published it. If the project changed since the draft started, the app merges the draft first. If Publish cannot publish, the page shows why. The published link of a video does not change: after a publish it plays the new video. **Close** ends a draft with no publish. A new push to a published or closed draft opens it again.
+
+Nothing is deleted: each version, each draft and each old commit stays, so an old link to a commit still plays. A draft name stays taken. Name a draft with your name, what it changes and the date, for example `lucas-video-01-edit-1219`.
 
 The menu of a project has **Archive**. It asks for the name of the project, then hides the project and closes it: its pages and video links give 404, and `remote`, push, publish and a new project of that name are refused. Its git repository and its sites stay, and the operator can restore it or delete it for good, as [OPERATING.md](OPERATING.md#archive-a-repository) says.
 

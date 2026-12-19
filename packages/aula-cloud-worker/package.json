@@ -24,10 +24,12 @@
     "aula-ui": "workspace:*",
     "isomorphic-git": "1.45.14",
     "jose": "6.3.1",
-    "jsonc-parser": "3.3.1"
+    "jsonc-parser": "3.3.1",
+    "pako": "1.0.11"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261216.1",
+    "@types/pako": "1.0.7",
     "esbuild-wasm": "^0.28.2"
   }
 }

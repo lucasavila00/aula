@@ -6,6 +6,7 @@ import { Commit } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
   commitBuildingWriter,
+  commitChanges,
   commitDeveloperModeOff,
   commitFailedWriter,
   commitLongNames,
@@ -32,4 +33,5 @@ export const FailedBuild: Story = { args: commitFailedWriter };
 export const Building: Story = { args: commitBuildingWriter };
 export const LongNames: Story = { args: commitLongNames };
 export const DeveloperModeOff: Story = { args: commitDeveloperModeOff };
+export const Changes: Story = { args: commitChanges };
 export const OlderAula: Story = { args: commitOlderAula };
