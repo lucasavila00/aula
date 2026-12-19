@@ -20,7 +20,13 @@ import {
   Table,
   Text,
 } from "@cloudflare/kumo";
-import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareBranches } from "@cloudflare/artifacts/react";
+import {
+  ArtifactsProvider,
+  useArtifactsLoaders,
+  useCommitDiff,
+  useCompareBranches,
+  useCompareCommits,
+} from "@cloudflare/artifacts/react";
 import { Link, router, usePage } from "@inertiajs/react";
 import {
   type AuthorizeProps,
@@ -577,19 +583,25 @@ export function Branches({ bar, current, repository, filter, counts, branches }:
   );
 }
 
-/** The code diff of a branch against main, from the merge base, as a pull request shows it. */
-function BranchDiff({ repository, head }: { repository: string; head: string }) {
+/** The code diff of a branch against main, from the merge base, as a pull request shows it. A
+ * draft with no commit of main (main is a line of squash commits, and a draft made before main
+ * existed has no shared commit) diffs the two tips instead: Artifacts refuses a compare without
+ * a merge base. */
+function BranchDiff({ repository, head, main }: { repository: string; head: string; main: string }) {
   const compare = useCompareBranches({ repo: repository, base: "main", head });
-  if (compare.data == null) {
-    return compare.error == null ? <Loader /> : <Banner variant="error" description={compare.error.message} />;
+  const direct = useCompareCommits({ repo: repository, base: main, head, enabled: compare.error != null });
+  const data = compare.data ?? direct.data;
+  const error = compare.error == null ? null : direct.error;
+  if (data == null) {
+    return error == null ? <Loader /> : <Banner variant="error" description={error.message} />;
   }
   return (
     <div className="@container/artifacts flex flex-col">
       <ArtifactsDiffBrowser
-        files={compare.data.files}
-        stats={compare.data.stats}
-        truncated={compare.data.truncated}
-        omittedFiles={compare.data.omittedFiles}
+        files={data.files}
+        stats={data.stats}
+        truncated={data.truncated}
+        omittedFiles={data.omittedFiles}
       />
     </div>
   );
@@ -689,7 +701,7 @@ export function Branch({
             <Empty title="main has no commit yet" description="Publish makes main." />
           ) : (
             <ArtifactsScope artifacts={artifacts}>
-              <BranchDiff repository={repository} head={commit} />
+              <BranchDiff repository={repository} head={commit} main={main} />
             </ArtifactsScope>
           )}
         </section>
