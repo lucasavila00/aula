@@ -10,7 +10,7 @@ An install is a small Wrangler project of the company: `package.json`, a `src/in
 | --- | --- |
 | The Worker and its classes | `export *` of the package. Wrangler bundles it from `node_modules`. |
 | The image of the Container, the web app | `wrangler.jsonc` names their paths in `node_modules`. |
-| R2, D1, the custom domains | Bindings with no name and no ID, and `routes`: the first deploy makes them. |
+| R2, D1, KV, the custom domains | Bindings with no name and no ID, and `routes`: the first deploy makes them. |
 | The tables of D1 | The Worker makes them on first use. |
 | The players and the hosted files | The Worker gets them the first time it needs them. |
 | The settings | `vars` of `wrangler.jsonc`, and secrets that Cloudflare keeps. |

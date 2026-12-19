@@ -52,7 +52,7 @@ The company changes only this part of `wrangler.jsonc`:
 },
 ```
 
-The first deploy makes the R2 bucket, the D1 database and the two custom domains. Nobody makes them by hand.
+The first deploy makes the R2 bucket, the D1 database, the KV namespace and the two custom domains. Nobody makes them by hand.
 
 ### Deploy from CI
 
@@ -68,7 +68,13 @@ There are no separate roles: each person who signs in is a writer and can see ea
 
 ### Add the connector in Claude
 
-In Claude, add a custom connector with the URL of the app and `/mcp` after it, for example `https://videos.acme.com/mcp`. Claude sends you to the sign-in page of your company one time.
+In Claude, add a custom connector with the URL of the app and `/mcp` after it, for example `https://videos.acme.com/mcp`. In Claude Code:
+
+```bash
+claude mcp add --transport http aula-cloud https://videos.acme.com/mcp
+```
+
+The first time, the app asks you to allow Claude, then sends you to the sign-in page of your company. The connection then lasts 30 days. If your company removes your access, it stops within one hour.
 
 Then ask Claude for a video. Claude shows a card for each video:
 

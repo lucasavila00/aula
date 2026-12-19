@@ -138,10 +138,11 @@ test.each<[string, string[], CiJobs]>([
   expect(ciJobs(paths, FOLDERS, EDGES, WITH_TESTS)).toEqual(jobs);
 });
 
-test("on main, the web matrix has 2 Chromium shards, Firefox and WebKit", () => {
+test("on main, the web matrix has 3 Chromium shards, Firefox and WebKit", () => {
   expect(ALL_JOBS.webJobs.map((j) => `${j.browser} ${String(j.shard)}/${String(j.shards)}`)).toEqual([
-    "chromium 1/2",
-    "chromium 2/2",
+    "chromium 1/3",
+    "chromium 2/3",
+    "chromium 3/3",
     "firefox 1/1",
     "webkit 1/1",
   ]);

@@ -1,5 +1,6 @@
 # Deploys each push to main. The repository has two secrets: CLOUDFLARE_ACCOUNT_ID and
-# CLOUDFLARE_API_TOKEN. The Worker keeps its own secrets (UPLOAD_SECRET) between deploys.
+# CLOUDFLARE_API_TOKEN. The Worker keeps its own secrets (UPLOAD_SECRET, OIDC_CLIENT_SECRET) between
+# deploys.
 name: deploy
 on:
   push:

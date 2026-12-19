@@ -1,6 +1,8 @@
 // The bindings and the settings of the Worker. The wrangler.jsonc of an install (example/ of
-// @beff/aula-cloud) has the bindings, and the settings as vars; UPLOAD_SECRET is a secret of the
-// Worker. `wrangler dev` reads both from .dev.vars too.
+// @beff/aula-cloud) has the bindings, and the settings as vars; UPLOAD_SECRET and OIDC_CLIENT_SECRET are
+// secrets of the Worker. `wrangler dev` reads both from .dev.vars too.
+
+import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 
 import type { Builder } from "./build.ts";
 
@@ -19,6 +21,7 @@ export interface Env {
   readonly MEDIA_URL?: string | null | undefined;
   readonly OIDC_ISSUER?: string | null | undefined;
   readonly OIDC_CLIENT_ID?: string | null | undefined;
+  readonly OIDC_CLIENT_SECRET?: string | null | undefined;
   readonly UPLOAD_SECRET?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
   readonly VISIBILITY?: string | null | undefined;
@@ -34,6 +37,10 @@ export interface Env {
   readonly ARTIFACTS: Artifacts;
   /** The builds: a Durable Object with a Container for each (build.ts). */
   readonly BUILDER: DurableObjectNamespace<Builder>;
+  /** The clients, grants and tokens of the OAuth server of the MCP clients (oauth.ts). */
+  readonly OAUTH_KV: KVNamespace;
+  /** The helpers of that server, which it gives each request that it passes on to the app. */
+  readonly OAUTH_PROVIDER?: OAuthHelpers | null | undefined;
 }
 
 /** The largest upload: 500 MB. */
@@ -44,8 +51,11 @@ export interface Settings {
   readonly app: URL;
   readonly media: URL;
   readonly issuer: string;
-  /** The client of the web app at the issuer: the browser signs in with it (session.ts). */
+  /** The client of the app at the issuer: the web app and the OAuth server of the MCP clients
+   * sign in with it (session.ts, oauth.ts). */
   readonly clientId: string;
+  /** The secret of that client. */
+  readonly clientSecret: string;
   readonly secret: string;
   readonly maxBytes: number;
   /** The language of the repositories that the app builds: R2 has its hosted files. */
@@ -56,12 +66,19 @@ export interface Settings {
 
 function setting(
   env: Env,
-  name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "OIDC_CLIENT_ID" | "UPLOAD_SECRET" | "AULA_LANGUAGE",
+  name:
+    | "APP_URL"
+    | "MEDIA_URL"
+    | "OIDC_ISSUER"
+    | "OIDC_CLIENT_ID"
+    | "OIDC_CLIENT_SECRET"
+    | "UPLOAD_SECRET"
+    | "AULA_LANGUAGE",
 ): string {
   const value = env[name];
   if (value == null || value === "") {
     throw new Error(
-      name === "UPLOAD_SECRET"
+      name === "UPLOAD_SECRET" || name === "OIDC_CLIENT_SECRET"
         ? `${name} is not set: run npx wrangler secret put ${name}`
         : `${name} is not set: add it to the vars of wrangler.jsonc, then run npx wrangler deploy`,
     );
@@ -86,6 +103,7 @@ export function settings(env: Env): Settings {
     media,
     issuer: setting(env, "OIDC_ISSUER"),
     clientId: setting(env, "OIDC_CLIENT_ID"),
+    clientSecret: setting(env, "OIDC_CLIENT_SECRET"),
     secret: setting(env, "UPLOAD_SECRET"),
     maxBytes: MAX_UPLOAD_BYTES,
     language: setting(env, "AULA_LANGUAGE"),

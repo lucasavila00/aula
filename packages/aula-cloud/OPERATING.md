@@ -12,17 +12,17 @@ An install is a small Wrangler project in a git repository of the company. It im
 | `src/index.js` | Two lines that export the Worker of the package. Do not change it. |
 | `wrangler.jsonc` | The Worker, its bindings and its settings. The company changes only `routes` and `vars`. |
 | `.github/workflows/deploy.yml` | `npm ci`, then `npx wrangler deploy`, for each push to `main`. |
-| `.env.example` | The secret of the first deploy. |
+| `.env.example` | The two secrets of the first deploy. |
 | `.gitignore` | Keeps `.env`, `.dev.vars`, `node_modules/` and `.wrangler/` out of git. |
 
 | On Cloudflare | Who makes it |
 | --- | --- |
 | The Worker `aula-cloud`, its Durable Object, its Workflow and the image of its Container | `wrangler deploy`. |
-| The R2 bucket and the D1 database | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them. It makes the tables of D1 on first use. |
+| The R2 bucket, the D1 database and the KV namespace of `OAUTH_KV` | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: KV keeps the MCP clients, their grants and their tokens. It makes the tables of D1 on first use. |
 | The two custom domains | `wrangler deploy`, from `routes`. |
 | The git repositories of the videos | The Worker, in Cloudflare Artifacts, the namespace `default`. |
 | The players and the hosted files of the language, in R2 | The Worker, from npm and from aula's host, the first time it needs them. |
-| The clients | You, or the admin of the issuer, at the OIDC issuer. |
+| The client of the app | You, or the admin of the issuer, at the OIDC issuer. |
 
 The largest upload (500 MB) is a constant, not a setting.
 
@@ -34,25 +34,26 @@ Do the steps in this order. Node 26 or later and Docker (for the image of the Co
 | --- | --- | --- |
 | 1 | Copy the files of `example/` into a new git repository. Run `npm install --save-exact @beff/aula-cloud@latest` in it. | `package.json` has the latest version. |
 | 2 | Set `routes` and `vars` in `wrangler.jsonc`. Refer to [The settings](#the-settings). | The two hosts of `routes` are the hosts of `APP_URL` and `MEDIA_URL`. |
-| 3 | Make the clients. Refer to [The OIDC issuer](#the-oidc-issuer). | An access token of each client has `APP_URL` or `OIDC_CLIENT_ID` in `aud`, or `OIDC_CLIENT_ID` in `client_id`. |
-| 4 | Copy `.env.example` to `.env`, and write a long random value for `UPLOAD_SECRET` (`openssl rand -hex 32`). | Git does not show `.env`. |
+| 3 | Make the client of the app. Refer to [The OIDC issuer](#the-oidc-issuer). | Its access token has `APP_URL` or `OIDC_CLIENT_ID` in `aud`, or `OIDC_CLIENT_ID` in `client_id`. |
+| 4 | Copy `.env.example` to `.env`, and write a long random value for `UPLOAD_SECRET` (`openssl rand -hex 32`) and the secret of the client for `OIDC_CLIENT_SECRET`. | Git does not show `.env`. |
 | 5 | `npx wrangler deploy --dry-run` | It lists the bindings and no error. |
 | 6 | `npx wrangler deploy --secrets-file .env`, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment. Refer to [The Cloudflare account](#the-cloudflare-account). | [Check a deploy](#check-a-deploy). |
 | 7 | Push the repository to GitHub, and add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets. | The workflow `deploy` passes. |
-| 8 | Give the person the URL of the app, and the URL of the connector: `<APP_URL>/mcp`. | The person signs in. |
+| 8 | Give the person the URL of the app, and the URL of the connector: `<APP_URL>/mcp`. Refer to [The MCP clients](#the-mcp-clients). | The person signs in. |
 
 The Worker keeps its secrets. Each later deploy is `npx wrangler deploy`, with no `.env`.
 
 ## The settings
 
-The settings are the `vars` of `wrangler.jsonc`, and one secret that the Worker keeps.
+The settings are the `vars` of `wrangler.jsonc`, and two secrets that the Worker keeps.
 
 | Setting | What | From |
 | --- | --- | --- |
 | `APP_URL` | The URL of the app, for example `https://videos.acme.com`. The MCP server is at `<APP_URL>/mcp`. | Ask the person. |
 | `MEDIA_URL` | A second origin that serves the videos, for example `https://media.acme.com`. The code of a video runs there, so that it cannot act as the app. | Ask the person. |
 | `OIDC_ISSUER` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. | Ask the person. |
-| `OIDC_CLIENT_ID` | The client of the web app at the issuer. | The example has `aula-cloud`. |
+| `OIDC_CLIENT_ID` | The client of the app at the issuer. | The example has `aula-cloud`. |
+| `OIDC_CLIENT_SECRET` | A secret: the secret of that client. | The issuer (step 4). |
 | `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. | Ask the person. |
 | `VISIBILITY` | `public` shows the published videos and every video link to anyone, without a sign-in; `private` needs a sign-in for every page, video link and file of the media origin. | The example has `private`. Ask the person. |
 | `UPLOAD_SECRET` | A secret: a long random value that signs the upload URLs. | You make it (step 4). |
@@ -60,24 +61,29 @@ The settings are the `vars` of `wrangler.jsonc`, and one secret that the Worker 
 - `routes` has the host of `APP_URL` and the host of `MEDIA_URL`, each with `"custom_domain": true`. The two go to the same Worker.
 - Do not guess a value that the person must give.
 - `APP_URL` and `MEDIA_URL` must be two origins.
-- `secrets.required` of `wrangler.jsonc` names `UPLOAD_SECRET`: a deploy stops when the Worker does not have it. To change it, run `npx wrangler secret put UPLOAD_SECRET`.
+- `secrets.required` of `wrangler.jsonc` names `UPLOAD_SECRET` and `OIDC_CLIENT_SECRET`: a deploy stops when the Worker does not have one of them. To change one, run `npx wrangler secret put <NAME>`.
 
 ## The OIDC issuer
 
-The app accepts a token when the issuer signed it and its audience (`aud`) is `APP_URL` or `OIDC_CLIENT_ID`, or its `client_id` claim is `OIDC_CLIENT_ID`. Cloudflare Access sets `aud` to the redirect URI of the sign-in and `client_id` to its client ID. The scope is `openid`. There are no separate roles: each valid token is a writer and can use each tool and each page. Who can sign in is a decision of the issuer.
+The issuer is only the sign-in. The app has one client at the issuer, `OIDC_CLIENT_ID` with its secret `OIDC_CLIENT_SECRET`, and one redirect URI, `<APP_URL>/callback`. The web app and the MCP clients sign in with it.
+
+The app accepts a sign-in when the issuer signed the access token and its audience (`aud`) is `APP_URL` or `OIDC_CLIENT_ID`, or its `client_id` claim is `OIDC_CLIENT_ID`. Cloudflare Access sets `aud` to the redirect URI of the sign-in and `client_id` to its client ID. The scope is `openid`. There are no separate roles: each person who signs in is a writer and can use each tool and each page. Who can sign in is a decision of the issuer.
 
 ### Keycloak
 
-In the realm of `OIDC_ISSUER`, make two clients:
+In the realm of `OIDC_ISSUER`, make one client, `OIDC_CLIENT_ID`:
 
-| Client | Settings |
+| Setting | Value |
 | --- | --- |
-| The client of Claude | A mapper of the type _Audience_, with `APP_URL` as its _Included Custom Audience_, added to the access token. |
-| The client of the web app (`OIDC_CLIENT_ID`) | The same mapper. A public client, with the standard flow and PKCE (`S256`). The redirect URI is `<APP_URL>/callback`. The post logout redirect URI is `<APP_URL>/`. |
+| Client authentication | On. Its secret is `OIDC_CLIENT_SECRET`. |
+| Flow | The standard flow, with PKCE (`S256`). |
+| Redirect URI | `<APP_URL>/callback` |
+| Post logout redirect URI | `<APP_URL>/` |
+| Mapper | A mapper of the type _Audience_, with `APP_URL` as its _Included Custom Audience_, added to the access token. |
 
 ### Cloudflare Access
 
-Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access/apps`. Claude's connector uses its client too, because the issuer of Access contains the client ID.
+Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access/apps`.
 
 ```json
 {
@@ -86,11 +92,7 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
   "policies": [{ "id": "<a policy that lets the company's people in>", "precedence": 1 }],
   "saas_app": {
     "auth_type": "oidc",
-    "redirect_uris": [
-      "<APP_URL>/callback",
-      "https://claude.ai/api/mcp/auth_callback",
-      "https://claude.com/api/mcp/auth_callback"
-    ],
+    "redirect_uris": ["<APP_URL>/callback"],
     "grant_types": ["authorization_code_with_pkce", "refresh_tokens"],
     "allow_pkce_without_client_secret": true,
     "scopes": ["openid", "email", "profile"],
@@ -103,11 +105,30 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 | Setting | Value |
 | --- | --- |
 | `OIDC_ISSUER` | `https://<team>.cloudflareaccess.com/cdn-cgi/access/sso/oidc/<client_id>` |
-| `OIDC_CLIENT_ID` | `saas_app.client_id` of the answer. Nothing uses the client secret. |
+| `OIDC_CLIENT_ID` | `saas_app.client_id` of the answer. |
+| `OIDC_CLIENT_SECRET` | `saas_app.client_secret` of the answer. Access shows it only in this answer. |
 
-- The session of the web app lasts as long as its token: `access_token_lifetime`. The default is `5m`. On a private install, a video link checks the session at the app and gives the media origin a signed grant for one site; the media origin keeps its own cookie for that site for one hour.
+- The refresh tokens must be on: the app keeps the refresh token of Access for each MCP client, and refreshes it at each refresh of the client (refer to [The MCP clients](#the-mcp-clients)).
+- The session of the web app lasts as long as its token: `access_token_lifetime`. On a private install, a video link checks the session at the app and gives the media origin a signed grant for one site; the media origin keeps its own cookie for that site for one hour.
 - Access has no `end_session_endpoint`. **Sign out** ends the session of the app and shows `/signed-out`. The session at Access stays.
-- In Claude, give `OIDC_CLIENT_ID` as the OAuth Client ID, under **Advanced settings** of the connector. Access has no dynamic client registration.
+
+## The MCP clients
+
+The app is the OAuth server of the MCP clients ([ADR 28](../../docs/adr/28-cloud-own-oauth-for-mcp.md)). A client registers itself (`/register`), so a person gives only the URL of the connector:
+
+```bash
+claude mcp add --transport http aula-cloud <APP_URL>/mcp
+```
+
+In claude.ai, add a custom connector with the URL `<APP_URL>/mcp`, and nothing in **Advanced settings**.
+
+| Step | What happens |
+| --- | --- |
+| Sign-in | The app asks the person to allow the client, then sends the browser to the issuer. |
+| Tokens | The app gives the client an access token of 1 hour and a refresh token. The grant lasts 30 days from the sign-in. |
+| Refresh | The app first refreshes the token of the issuer. If the issuer refuses (the person is no longer in the policy, the session at the issuer was revoked, or its refresh token expired), the app refuses too and deletes the grant. The client must sign in again. |
+
+To cut a person off, remove them from the policy of the issuer, or revoke their session there. Their client can still call the app until its access token expires: one hour at most.
 
 ## The Cloudflare account
 
@@ -115,7 +136,7 @@ The API token is an account token with these permissions:
 
 | Scope | Permissions |
 | --- | --- |
-| The account | Workers Scripts Write, Workers Containers Write, D1 Write, Workers R2 Storage Write, Artifacts Write, Account Settings Read |
+| The account | Workers Scripts Write, Workers Containers Write, D1 Write, Workers R2 Storage Write, Workers KV Storage Write, Artifacts Write, Account Settings Read |
 | The zone of the two hosts | Workers Routes Write, Zone Read |
 
 On the Free and Pro plans of Cloudflare, a Worker takes a request body of at most 100 MB. That limits an upload and a git push.
@@ -156,6 +177,7 @@ Run `npx wrangler dev --port 8787 --ip 127.0.0.1` in the folder of the install, 
 APP_URL=http://localhost:8787
 MEDIA_URL=http://127.0.0.1:8787
 OIDC_ISSUER=http://127.0.0.1:8080/realms/aula
+OIDC_CLIENT_SECRET=<the secret of the client>
 UPLOAD_SECRET=<a long random value>
 ```
 
@@ -163,18 +185,21 @@ UPLOAD_SECRET=<a long random value>
 | --- | --- |
 | The app | `http://localhost:8787` |
 | The media origin | `http://127.0.0.1:8787` (the same port, another host name) |
-| The issuer | `http://127.0.0.1:8080/realms/aula`, with the client `aula-cloud`. You must run it. |
+| The issuer | `http://127.0.0.1:8080/realms/aula`, with the client `aula-cloud` and the secret of the tests. You must run it. |
 | Docker | For the builds. |
 | Git 2.32 or later | For the git repositories. |
 
 ## Check a deploy
 
 ```bash
-curl -s https://videos.acme.com/.well-known/oauth-protected-resource
-# {"resource":"https://videos.acme.com","authorization_servers":["https://keycloak.acme.com/realms/videos"],"scopes_supported":["openid"],"bearer_methods_supported":["header"]}
+curl -s https://videos.acme.com/.well-known/oauth-protected-resource/mcp
+# "resource":"https://videos.acme.com/mcp", "authorization_servers":["https://videos.acme.com"]
+
+curl -s https://videos.acme.com/.well-known/oauth-authorization-server
+# "authorization_endpoint":"https://videos.acme.com/authorize", "registration_endpoint":"https://videos.acme.com/register"
 
 curl -s -i https://videos.acme.com/mcp
-# 401, with the header WWW-Authenticate: Bearer resource_metadata="https://videos.acme.com/.well-known/oauth-protected-resource"
+# 401, with the header WWW-Authenticate: Bearer … resource_metadata="https://videos.acme.com/.well-known/oauth-protected-resource/mcp"
 
 curl -s -i https://videos.acme.com/
 # a redirect to /login
@@ -187,11 +212,14 @@ curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<sha256>/<name>
 | --- | --- |
 | No answer at `APP_URL` | The host is not in `routes`, or the zone of the host is not in the account. |
 | `<NAME> is not set: add it to the vars of wrangler.jsonc, then run npx wrangler deploy` | Add the setting to `vars`, and deploy. |
-| `UPLOAD_SECRET is not set: run npx wrangler secret put UPLOAD_SECRET` | Run the command. |
+| `UPLOAD_SECRET is not set: run npx wrangler secret put UPLOAD_SECRET`, or the same for `OIDC_CLIENT_SECRET` | Run the command. |
 | `APP_URL and MEDIA_URL must be two origins` | The two settings have the same origin. Change one and deploy. |
 | `the issuer <url> gave <status> for its OIDC discovery` | `OIDC_ISSUER` is wrong, or the Worker cannot reach the issuer. |
-| `/mcp` answers 401 to a request with a token | The token is not of `OIDC_ISSUER`, or its `aud` is neither `APP_URL` nor `OIDC_CLIENT_ID` and its `client_id` is not `OIDC_CLIENT_ID`: the client has no audience mapper. |
-| `the sign-in at <issuer> failed: …`, or an error page of the issuer, in the browser | The issuer refused the sign-in. Compare the client of the web app with [The OIDC issuer](#the-oidc-issuer). |
+| `the token of <issuer> is not for <APP_URL>: give the client <OIDC_CLIENT_ID> this audience` | The access token of the issuer has the wrong `aud` and `client_id`: the client has no audience mapper. |
+| `the issuer gave no token for the code (<status>)` | `OIDC_CLIENT_SECRET` is wrong, or the issuer does not have the redirect URI `<APP_URL>/callback`. |
+| `<issuer> gave no refresh token: turn on the refresh tokens of the client <OIDC_CLIENT_ID>` | An MCP client signed in, and the client of the app has no refresh tokens. |
+| `the sign-in at <issuer> failed: …`, or an error page of the issuer, in the browser | The issuer refused the sign-in. Compare the client of the app with [The OIDC issuer](#the-oidc-issuer). |
+| A client must sign in again before 30 days | The issuer refused a refresh: the person left the policy, or the session or the refresh token at the issuer ended. |
 | **Sign out** stops at a page of the issuer | The client of the web app has no post logout redirect URI `<APP_URL>/`. |
 | A link does not play | The host of `MEDIA_URL` is not in `routes`. |
 
@@ -258,7 +286,7 @@ A build has 30 minutes, and the app does not start it again. The Worker logs a J
 
 | Never | Why |
 | --- | --- |
-| Commit `.env` or `.dev.vars`, or remove them from `.gitignore` | They have `UPLOAD_SECRET`. |
+| Commit `.env` or `.dev.vars`, or remove them from `.gitignore` | They have `UPLOAD_SECRET` and `OIDC_CLIENT_SECRET`. |
 | Write a value of a secret in the chat, in a log, in an issue, in a pull request or in `wrangler.jsonc` | Give the name of the setting, not its value. |
 | Change `src/index.js`, or a line of `wrangler.jsonc` other than `routes` and `vars` that the changelog does not name | The Worker needs the bindings and classes of its release. |
 | Delete or change an object of R2, a row of D1 or a repository of Artifacts by hand | Links stop and builds fail. A person deletes a repository or a branch in the web app. |
