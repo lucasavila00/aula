@@ -52,9 +52,7 @@ export interface Plan {
   /** The version of the last run, or null on the first run. */
   readonly from: string | null | undefined;
   readonly to: string;
-  /** The players that the last run did not have. */
-  readonly players: readonly string[];
-  /** The hosted files to copy into R2: those of the new players that the other players do not have. */
+  /** The hosted files to copy into R2: those of the player of this version. */
   readonly hosted: number;
   readonly language: string;
   /** The D1 migrations that the last run did not have. */
@@ -71,7 +69,6 @@ export function planText(plan: Plan): string {
   const migrations = plan.migrations.length === 0 ? "" : `: ${plan.migrations.join(", ")}`;
   return [
     `aula-cloud ${run}.aula-cloud/, nothing deployed)`,
-    `  players     ${plan.players.length === 0 ? "no new player" : plan.players.map((one) => `+ ${one}`).join(" ")}`,
     `  R2          ${count(plan.hosted, "hosted file")} of ${plan.language} to copy`,
     `  D1          ${count(plan.migrations.length, "migration")} to apply${migrations}`,
     "--- wrangler.jsonc",

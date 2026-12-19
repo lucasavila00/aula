@@ -146,8 +146,8 @@ Run each command in the folder of the install.
 | Step | Does |
 | --- | --- |
 | 1 | Checks the settings. |
-| 2 | Writes `.aula-cloud/`: `wrangler.jsonc`, the Worker and its web app, the Container of the builds, the D1 migrations, and the player of each aula version. |
-| 3 | Copies the hosted files of `AULA_LANGUAGE` from aula's host into R2. |
+| 2 | Writes `.aula-cloud/`: `wrangler.jsonc`, the Worker and its web app, the Container of the builds and the D1 migrations. |
+| 3 | Copies the hosted files of `AULA_LANGUAGE` of the player of this version from aula's host into R2. |
 | 4 | Applies the D1 migrations. This version has none: the D1 database stays empty, and the last line says `applied 0 migrations`. |
 | 5 | Runs `wrangler deploy`, with the settings as the secrets of the Worker. |
 
@@ -155,7 +155,9 @@ The first deploy and each upgrade are the same command. Each step is safe to run
 
 ### The hosted files of the language
 
-An install has one language. Step 3 copies each hosted file of that language, for each player, to `hosted/<sha256>/<name>` in R2: aula-voice, the tagger, the Phonon voices and the music stems (about 170 MB for English). It checks the SHA-256 of each file, and skips a file that R2 has.
+An install has one language. Step 3 copies each hosted file of that language of the player of this version to `hosted/<sha256>/<name>` in R2: aula-voice, the tagger, the Phonon voices and the music stems (about 170 MB for English). It checks the SHA-256 of each file, and skips a file that R2 has.
+
+The Worker gets the player of each aula version from npm the first time a site needs it. It stores the player in R2 at `players/<version>/` and copies that version's hosted files of `AULA_LANGUAGE` into `hosted/<sha256>/<name>`, skipping the files that R2 has. `deploy` copies no player into the Worker.
 
 | Reader of the hosted files | How |
 | --- | --- |
@@ -180,7 +182,6 @@ You do not set it: the MCP tool `remote` tells the agent that makes the video to
 ```console
 $ npx aula-cloud deploy --dry-run
 aula-cloud 0.36.0 → 0.37.0 (.aula-cloud/, nothing deployed)
-  players     + 0.37.0
   R2          1 hosted file of pt-BR to copy
   D1          1 migration to apply: 0002_review_comments.sql
 --- wrangler.jsonc
@@ -191,7 +192,8 @@ The plan compares this version with the `.aula-cloud/` of the last run on this m
 
 | Case | The plan shows |
 | --- | --- |
-| A machine with no `.aula-cloud/` (a new checkout, CI) | Each player, hosted file and migration as new. `deploy` still skips what Cloudflare has. |
+| A machine with no `.aula-cloud/` (a new checkout, CI) | Each hosted file and migration as new. `deploy` still skips what Cloudflare has. |
+| An upgrade to a new version | The hosted files of the player of the new version to copy. `deploy` skips the files that R2 has. |
 | A second dry run of the same version | No change: the first dry run wrote `.aula-cloud/`. |
 
 Show the plan to the person before an upgrade of a live install.
@@ -258,7 +260,8 @@ npx aula-cloud deploy
 ```
 
 - An install goes from each version to each later version in one `deploy`.
-- An upgrade adds the player of the new aula version. The old videos continue to play on their players.
+- An old video continues to play on the player of its aula version. The Worker keeps the players of the aula versions that sites used in R2.
+- An upgrade copies the hosted files of the new version and adds its D1 migrations. It copies no player.
 - There is no downgrade: `deploy` and `dev` stop when `.aula-cloud/` is of a later version.
 - With [Deploy from CI](README.md#deploy-from-ci), an upgrade is the merge of the pull request of the dependency bot. Then do not deploy from your machine too.
 
@@ -286,8 +289,8 @@ The build of a publish that merges has `with main` after the commit, and a step 
 | A build fails with | Cause | Fix |
 | --- | --- | --- |
 | `the repository is in <language>: this app builds repositories in <language> (AULA_LANGUAGE=<language> of .env), and R2 has only their hosted files` | A repository of another language. | None in the install: an install has one language. |
-| `the repository needs hosted files that this app does not have: …` | R2 does not have a hosted file that the build asked for. | Upgrade, so that the install has the player of the aula version of the repository, and deploy. |
-| `the site of aula site is refused: no player for aula <version>` | The repository uses an aula version that the install does not have. | Upgrade and deploy. |
+| `the repository needs hosted files that this app does not have: …` | R2 does not have a hosted file that the build asked for. | Check that npm has the aula version of the repository, then run the build again. |
+| `the site of aula site is refused: no player for aula <version>` | npm has no player for the aula version of the repository. | Use an aula version that has a release on npm. |
 | `npm ci failed`, `aula check failed` or `aula site failed` | The repository. | None in the install: the agent that makes the video fixes it. |
 
 A build has 30 minutes, and the app does not start it again. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files in R2.
@@ -299,7 +302,8 @@ A build has 30 minutes, and the app does not start it again. The Worker logs a J
 | `sites/<id>/…`, `sites/<id>.json` | The files of one upload or of one build. | Each link of that site stops, a published link too. |
 | `builds/<repository>/<commit>.json` | The result of the build of a commit. | The commit shows as building, gets no new build, and cannot be published. |
 | `running/<repository>/<commit>.json` | The step of a build that runs. The build deletes it when it ends. | `list` shows only `building` for that commit. |
-| `hosted/<sha256>/<name>` | The hosted files of the language. | Each build fails, and the repositories with `cloud` cannot download them, until the next `deploy` copies them again. |
+| `hosted/<sha256>/<name>` | The hosted files of the language. | Each build fails, and the repositories with `cloud` cannot download them, until the next `deploy` or a player fetch copies them again. |
+| `players/<version>/…` | The files of the player of an aula version. | Each video of that version stops, until the next upload or build fetches the player from npm again. |
 | `used/<id>` | An upload URL that was used. | That URL works a second time, during its hour. |
 
 ## Never do this

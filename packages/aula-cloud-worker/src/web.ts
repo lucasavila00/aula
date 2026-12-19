@@ -1,7 +1,7 @@
 // The web app of the app's origin: a reader sees the published videos of every repository and
-// of each of its series; a writer also sees the branches of each, what a branch changes, in the
-// code and in the player, and publishes it. The agent writes every change; the web app writes no
-// video. Only levelOf (session.ts) tells a reader from a writer.
+// of each of its series; a writer also sees the code of each repository, the branches, what a
+// branch changes, in the code and in the player, and publishes it. The agent writes every change;
+// the web app writes no video. Only levelOf (session.ts) tells a reader from a writer.
 //
 // Each page is a route here that reads its data and answers an Inertia page (inertia.ts): the
 // React component of web/pages.tsx and its props. Each action (create, delete, Publish) is a
@@ -272,6 +272,61 @@ async function branchPage(
   });
 }
 
+/** A place in the code browser of a repository: a folder, a file, or the commits of a ref. */
+interface CodeLocation {
+  readonly repo: string;
+  readonly ref: string;
+  readonly tab: "files" | "commits";
+  readonly path?: string | null | undefined;
+  readonly file?: string | null | undefined;
+  readonly commit?: string | null | undefined;
+}
+
+/** Splits the path after tree or blob into a ref and a path of the repository. A branch name can
+ * hold `/`: the longest branch of the repository that prefixes the path wins, else the first
+ * segment is the ref (a commit hash, for example). */
+function splitCodePath(decoded: string, branchNames: readonly string[]): { ref: string; path: string } {
+  const names = [...new Set([...branchNames, "main"])]
+    .filter((name) => decoded === name || decoded.startsWith(`${name}/`))
+    .toSorted((a, b) => b.length - a.length);
+  const ref = names[0];
+  if (ref != null) return { ref, path: decoded === ref ? "" : decoded.slice(ref.length + 1) };
+  const slash = decoded.indexOf("/");
+  return slash === -1
+    ? { ref: decoded === "" ? "main" : decoded, path: "" }
+    : { ref: decoded.slice(0, slash), path: decoded.slice(slash + 1) };
+}
+
+/** The page of the code browser: the Kumo Artifacts block at a ref and a path of the repository. */
+async function codePage(
+  request: Request,
+  env: Env,
+  url: URL,
+  level: Level,
+  repository: string,
+  kind: "tree" | "blob",
+  tail: string | null | undefined,
+): Promise<Response> {
+  const refs = await refsOf(env, repository);
+  if (refs == null) return text(404, `there is no repository ${repository}`);
+  const decoded = tail == null ? "" : decodePath(tail);
+  if (decoded == null) return text(404, "not a path");
+  const { ref, path } = splitCodePath(
+    decoded,
+    refs.map(({ name }) => name),
+  );
+  if (kind === "blob" && path === "") return text(404, `${repository} has no file at ${ref}`);
+  const commits = kind === "tree" && url.searchParams.get("tab") === "commits";
+  const commit = commits ? url.searchParams.get("commit") : null;
+  const slash = path.lastIndexOf("/");
+  const location: CodeLocation = commits
+    ? { repo: repository, ref, tab: "commits", ...(commit == null || commit === "" ? {} : { commit }) }
+    : kind === "blob"
+      ? { repo: repository, ref, tab: "files", path: slash < 0 ? "" : path.slice(0, slash), file: path }
+      : { repo: repository, ref, tab: "files", path, file: null };
+  return page(request, level, "Code", { repository, location });
+}
+
 /** The body of an action: a JSON object of the web app. */
 async function field(request: Request, name: string): Promise<string> {
   const value: unknown = Reflect.get(Object(await request.json()), name);
@@ -294,19 +349,19 @@ export async function web(
     if ((await levelOf(request, config)) === "reader") return text(404, "not found");
     return artifactsHandler(env, config)(request);
   }
-  const route = /^\/(?:logout|repositories(?:\/([^/]+)(\/branches(?:\/(.+))?)?)?)?$/.exec(pathname);
+  const route = /^\/(?:logout|repositories(?:\/([^/]+)(?:\/(branches|tree|blob)(?:\/(.+))?)?)?)?$/.exec(pathname);
   if (route == null) return null;
   const level = await levelOf(request, config);
   if (level == null) return away(request, `/login?next=${encodeURIComponent(pathname)}`);
   const method = request.method;
-  const [, repository, rest, branch] = route;
+  const [, repository, section, tail] = route;
   if (level === "reader") {
     if (method !== "GET") return text(404, "not found");
     if (repository == null) {
       if (pathname === "/") return videosPage(request, env, config, level, {});
       return text(404, "not found");
     }
-    if (rest == null) {
+    if (section == null) {
       if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
       return mainPage(request, env, config, level, repository);
     }
@@ -328,7 +383,7 @@ export async function web(
     return text(405, "not an action of the web app");
   }
   if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
-  if (rest == null) {
+  if (section == null) {
     if (method === "GET") return mainPage(request, env, config, level, repository);
     if (method === "DELETE") {
       await env.ARTIFACTS.delete(repository);
@@ -336,9 +391,13 @@ export async function web(
     }
     return text(405, "not an action of the web app");
   }
-  if (branch == null)
+  if (section === "tree" || section === "blob") {
+    if (method !== "GET") return text(405, "not an action of the web app");
+    return codePage(request, env, url, level, repository, section, tail);
+  }
+  if (tail == null)
     return method === "GET" ? branchesPage(request, env, repository) : text(405, "not an action of the web app");
-  const name = decodePath(branch);
+  const name = decodePath(tail);
   if (name == null) return text(404, "not a branch");
   if (name === "main") return redirect(`/repositories/${repository}`);
   if (method === "GET") return branchPage(request, env, config, repository, name, null);

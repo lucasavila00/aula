@@ -9,7 +9,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | A reviewer | A page for each change: the new video beside the published video, the code diff and the result of the checks. |
 | The IT admin | One dependency and one `.env`. The first deploy and each upgrade are the same command. |
 
-An old video continues to play after an upgrade: the app keeps the player of each aula version.
+An old video continues to play after an upgrade: the Worker keeps the player of each aula version in R2, from npm the first time a site needs it.
 
 ## Install it
 
@@ -78,6 +78,8 @@ Then ask Claude for a video. Claude shows a card for each video:
 | **Publish** | Publishes the video. The card shows the published link, or why the app refused. |
 
 ### See and publish the videos
+
+The web app shows each repository's videos, code and branches.
 
 With `VISIBILITY=public` in `.env`, the front page, the repository pages and every video link show the published videos to anyone; only people who sign in see the branches and the buttons to publish. With the default `VISIBILITY=private`, every page, video link and file of the media origin needs a sign-in.
 

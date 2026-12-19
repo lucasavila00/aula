@@ -9,13 +9,13 @@ import process from "node:process";
 import { expect } from "@playwright/test";
 
 import {
-  APP,
   aulaCloudDev,
   fixtureSite,
   install,
   MEDIA,
   playerVersion,
   putHosted,
+  r2Has,
   run,
   SECRET,
   setEnv,
@@ -70,12 +70,15 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
   cloud,
 }) => {
   test.setTimeout(420_000);
+  cloud.registry.clear();
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-upgrade-"));
   const { packed } = cloud;
   const { version, manifest } = await playerVersion();
   const [major, minor, patch] = version.split(".").map(Number);
   const next = `${String(major)}.${String(minor)}.${String((patch ?? 0) + 1)}`;
   const migration = "CREATE TABLE upgrade_test (note TEXT NOT NULL);\n";
+  const hosted = Reflect.get(Object(Reflect.get(Object(manifest), "hosted")), "en");
+  if (!Array.isArray(hosted)) throw new Error("the player lists no hosted file of en");
 
   // Version N: the packed aula-cloud with one D1 migration, so that it has data in D1.
   const n = join(temp.path, "n");
@@ -94,6 +97,7 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
   );
   await editJson(join(n1, "package/package.json"), (json) => {
     json["version"] = next;
+    delete Object(json["dependencies"])[`aula-player-${version}`];
     Object(json["dependencies"])[`aula-player-${next}`] = `npm:@beff/aula-player@${next}`;
   });
   const config = join(n1, "package/template/wrangler.jsonc");
@@ -141,17 +145,20 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
   await putHosted(app, manifest);
   await cloud.issuer;
   let link = "";
-  await test.step(`version ${version}: an upload gives a link, and D1 has its data`, async () => {
-    await using dev = await aulaCloudDev(app, "aula-cloud-dev-n.log");
+  await test.step(`version ${version}: an upload gets the player of ${version} from npm, and D1 has its data`, async () => {
+    expect(r2Has(app, `players/${version}/aula-player.json`)).toBe(false);
+    await using dev = await aulaCloudDev(app, "aula-cloud-dev-n.log", { PLAYER_REGISTRY: cloud.registry.url });
     const answer = await upload(
       await uploadUrl(await token("aula", "claude")),
       tar(await fixtureSite(join(temp.path, "first"), "two-columns")),
     );
     expect(answer.status, answer.text).toBe(201);
     link = answer.text.trim();
-    expect((await fetch(`${APP}/players/${next}/`)).status).toBe(404);
+    expect(cloud.registry.requests).toContain(`/@beff/aula-player/-/aula-player-${version}.tgz`);
     // The D1 of the test, written by Wrangler from outside the Worker, once `dev` stops.
     await dev[Symbol.asyncDispose]();
+    expect(r2Has(app, `players/${version}/aula-player.json`)).toBe(true);
+    expect(r2Has(app, `players/${next}/aula-player.json`)).toBe(false);
     wrangler(app, [
       "d1",
       "execute",
@@ -172,24 +179,37 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
     expect(status, output).toBe(0);
     for (const line of [
       `aula-cloud ${version} → ${next} (.aula-cloud/, nothing deployed)`,
-      `  players     + ${next}`,
-      "  R2          0 hosted files of en to copy",
+      `  R2          ${String(hosted.length)} hosted files of en to copy`,
       "  D1          1 migration to apply: 0002_upgrade_test.sql",
       "--- wrangler.jsonc",
       `+     ${upgradeLine}`,
     ]) {
       expect(output, line).toContain(line);
     }
+    expect(output).not.toContain("players");
     expect(await folderHash(state)).toBe(before);
   });
 
-  await test.step(`version ${next}: the link of ${version} plays, the player of ${next} answers, and D1 has the data of ${version}`, async () => {
-    await using dev = await aulaCloudDev(app, "aula-cloud-dev-n1.log");
-    expect((await fetch(`${APP}/players/${next}/`)).status).toBe(200);
+  await test.step(`version ${next}: the link of ${version} plays, an upload gets the player of ${next} from npm, and D1 has the data of ${version}`, async () => {
+    expect(r2Has(app, `players/${next}/aula-player.json`)).toBe(false);
+    await cloud.registry.serve(next, join(temp.path, "player-n1.tgz"));
+    await using dev = await aulaCloudDev(app, "aula-cloud-dev-n1.log", { PLAYER_REGISTRY: cloud.registry.url });
     await page.goto(link);
     expect(page.url()).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
     await plays(page);
+
+    const nextSite = await fixtureSite(join(temp.path, "next-site"), "two-columns");
+    const bundle = join(nextSite, "two-columns/aula-bundle.json");
+    const source = await readFile(bundle, "utf8");
+    expect(source).toContain(`"aula":"${version}"`);
+    await writeFile(bundle, source.replace(`"aula":"${version}"`, `"aula":"${next}"`));
+    const uploaded = await upload(await uploadUrl(await token("aula", "claude")), tar(nextSite));
+    expect(uploaded.status, uploaded.text).toBe(201);
+    await page.goto(uploaded.text.trim());
+    await plays(page);
+
     await dev[Symbol.asyncDispose]();
+    expect(r2Has(app, `players/${next}/aula-player.json`)).toBe(true);
     const rows = wrangler(app, [
       "d1",
       "execute",
