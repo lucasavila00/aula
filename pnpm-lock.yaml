@@ -375,7 +375,6 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
-    publishDirectory: dist
 
   packages/aula-project:
     dependencies:
