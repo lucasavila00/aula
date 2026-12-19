@@ -98,7 +98,8 @@ export async function issuerSignIn(config: Settings, state: string, verifier: st
     ["response_type", "code"],
     ["client_id", config.clientId],
     ["redirect_uri", `${config.app.origin}/callback`],
-    ["scope", "openid"],
+    // offline_access: Cloudflare Access gives a refresh token only for this scope.
+    ["scope", "openid offline_access"],
     ["state", state],
     ["code_challenge", challenge],
     ["code_challenge_method", "S256"],
@@ -128,7 +129,14 @@ export async function codeTokens(
   code: string,
   verifier: string,
 ): Promise<
-  | { readonly access: string; readonly seconds: number; readonly refresh: string | null | undefined }
+  | {
+      readonly access: string;
+      readonly seconds: number;
+      readonly refresh: string | null | undefined;
+      /** The names of the fields of the answer of the issuer: an error without a refresh token
+       * shows them. */
+      readonly fields: readonly string[];
+    }
   | { readonly refused: Response }
 > {
   const { status, tokens } = await issuerToken(config, {
@@ -154,6 +162,7 @@ export async function codeTokens(
     access,
     seconds: Number(Reflect.get(Object(tokens), "expires_in") ?? 300),
     refresh: typeof refresh === "string" ? refresh : null,
+    fields: Object.keys(Object(tokens)),
   };
 }
 

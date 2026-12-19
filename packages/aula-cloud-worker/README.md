@@ -11,12 +11,12 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/session.ts` | The sign-in of the web app (`/login`, `/callback`), its session cookie, and the level of a request (reader or writer). Its steps at the issuer serve `oauth.ts` too. |
 | `src/oauth.ts` | The OAuth server of the MCP clients (`@cloudflare/workers-oauth-provider`, ADR 28): the consent page, the sign-in at the issuer, and the refresh at the issuer of each refresh. It checks the token of each call of `/mcp`. |
 | `src/media-auth.ts` | The sign-in of the media origin on a private install: the signed grant in a link, and its cookie for one site. |
-| `src/token.ts` | The signed tokens of the app (upload URLs, media grants and media cookies), kept apart by their `kind`. |
+| `src/token.ts` | The signed tokens of the app (media grants and media cookies), kept apart by their `kind`. |
 | `src/web.ts` | The web app: its pages and actions (including the history of a branch and a commit page, with the build state of each commit), and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
 | `src/inertia.ts` | The Inertia protocol: a page as HTML or JSON, and the redirects. |
-| `src/mcp.ts` | The MCP server and its tools `upload`, `list`, `remote`, `publish` and `show`. |
+| `src/mcp.ts` | The MCP server and its tools `list`, `remote`, `publish` and `show`. |
 | `src/show.ts` | The tool `show`: the cards of the links that it reads, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |
-| `src/upload.ts` | The upload URL and the upload of a site: one multipart upload of its tar into R2 and the checks of the site. |
+| `src/upload.ts` | The store of a site of `aula site` from a build: one multipart upload of its tar into R2 and the checks of the site. |
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
 | `src/site.ts` | The index of a site in R2 (`sites/<id>.json`): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`), `byteRange` and `fileJson`. |
 | `src/players.ts`, `src/mime.ts` | The player of an aula version from npm into R2, with the hosted files of `AULA_LANGUAGE`, and the content type of each stored file. |

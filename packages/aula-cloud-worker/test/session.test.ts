@@ -22,7 +22,6 @@ const config: Settings = {
   issuer: `data:application/json,${encodeURIComponent(JSON.stringify(discovery))}#`,
   clientId: "aula-cloud",
   clientSecret: "client secret",
-  secret: "secret",
   maxBytes: 1000,
   language: "en",
   visibility: "private",

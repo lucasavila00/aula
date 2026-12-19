@@ -325,7 +325,7 @@ export default defineConfig({
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",
           // The Worker of aula-cloud: Cloudflare's and jose's errors that a caller handles, and the
-          // refusal of an upload or of a player, which becomes its answer or the error of a build.
+          // refusal of a site or of a player, which becomes its answer or the error of a build.
           "packages/aula-cloud-worker/src/auth.ts#validToken",
           "packages/aula-cloud-worker/src/env.ts#decodePath",
           "packages/aula-cloud-worker/src/oauth.ts#shown",

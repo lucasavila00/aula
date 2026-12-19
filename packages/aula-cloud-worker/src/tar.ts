@@ -2,7 +2,7 @@
 // no file in memory. Each file goes to onFile(path, size, data): data gives its bytes in chunks.
 // A path out of the folder, or a stream that is not a tar, is a refusal (400).
 
-/** An upload that the app refuses: the status and the message of its answer. */
+/** A site that the app refuses: the status and the message of its answer. */
 export class Refusal extends Error {
   readonly status: number;
 
@@ -18,9 +18,9 @@ export interface TarMessages {
   readonly outOfFolder: (name: string) => Refusal;
 }
 
-const UPLOAD_TAR: TarMessages = {
-  notTar: (why) => new Refusal(400, `the upload is not a tar of the folder of aula site (${why})`),
-  outOfFolder: (name) => new Refusal(400, `the upload has the path ${name}, which is out of its folder`),
+const SITE_TAR: TarMessages = {
+  notTar: (why) => new Refusal(400, `the site is not a tar of the folder of aula site (${why})`),
+  outOfFolder: (name) => new Refusal(400, `the site has the path ${name}, which is out of its folder`),
 };
 
 /** The bytes of a stream, with no more than limit in all. */
@@ -143,7 +143,7 @@ export async function readTar(
   onFile: OnFile,
   messages?: TarMessages | null | undefined,
 ): Promise<void> {
-  const refuse = messages ?? UPLOAD_TAR;
+  const refuse = messages ?? SITE_TAR;
   const input = new Input(body, limit, tooLarge);
   let longName: string | null | undefined = null;
   for (;;) {

@@ -2,7 +2,7 @@
 // keycloak/), an install of the packed @beff/aula-cloud as a company has it (a copy of example/
 // of the package, `npm install`), `wrangler dev` with the local URLs in .dev.vars (Wrangler, with
 // its Containers in Docker), the sign-in of an MCP client at the OAuth server of the app, and the
-// calls of the MCP server and of the upload URL.
+// calls of the MCP server.
 //
 // The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
 // `wrangler dev` serves the app at http://localhost:8787. So the cloud project of
@@ -12,7 +12,7 @@ import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_pr
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { cp, mkdtempDisposable, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { cp, mkdtempDisposable, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,7 +33,6 @@ export const ISSUER = `${KEYCLOAK}/realms/aula`;
 /** The app and the media origin of the install: one `wrangler dev`, two host names. */
 export const APP = "http://localhost:8787";
 export const MEDIA = "http://127.0.0.1:8787";
-export const SECRET = "the upload secret of the test";
 
 /** A child process whose output says when it is ready, until its disposal stops it. */
 async function started(command: string, args: string[], options: SpawnOptions, readyLine: string, stop: () => void) {
@@ -322,14 +321,13 @@ export const test = base.extend<
 });
 
 /** The settings of `wrangler dev` (.dev.vars of the install): the local URLs and issuer, and the
- * two secrets. They win over the vars of wrangler.jsonc. The client of the Keycloak of the tests is
- * a test client: its secret is not secret. */
+ * secret of the client. They win over the vars of wrangler.jsonc. The client of the Keycloak of
+ * the tests is a test client: its secret is not secret. */
 const DEV_VARS: Readonly<Record<string, string>> = {
   APP_URL: APP,
   MEDIA_URL: MEDIA,
   OIDC_ISSUER: ISSUER,
   VISIBILITY: "public",
-  UPLOAD_SECRET: SECRET,
   OIDC_CLIENT_SECRET: "the client secret of the tests",
 };
 
@@ -539,48 +537,4 @@ export const mcp = (bearer: string | null | undefined, method: string, params: o
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
 
-/** The upload URL that the tool `upload` gives. */
-export async function uploadUrl(bearer: string): Promise<string> {
-  const answer = await mcp(bearer, "tools/call", { name: "upload", arguments: {} });
-  expect(answer.status).toBe(200);
-  const url = new RegExp(`${APP}/upload/[^\\s"\\\\]+`).exec(await answer.text())?.[0];
-  if (url == null) throw new Error("the tool upload gave no upload URL");
-  return url;
-}
-
-/** The answer to the upload of `body` at `url`. */
-export async function upload(url: string, body: BodyInit): Promise<{ status: number; text: string }> {
-  // `duplex` lets a stream be the body; Node's types do not have it.
-  const init: RequestInit & { duplex: "half" } = {
-    method: "POST",
-    body,
-    duplex: "half",
-    headers: { Connection: "close" },
-  };
-  const answer = await fetch(url, init);
-  return { status: answer.status, text: await answer.text() };
-}
-
-/** The bytes of a tar of `folder`. */
-export const tar = (folder: string): Uint8Array<ArrayBuffer> =>
-  new Uint8Array(execFileSync("tar", ["-C", folder, "-c", "."], { maxBuffer: 256 * 1024 * 1024 }));
-
-/** The hosted files that the sites of the tests carry: the voice of two-columns, not the large
- * files of other voices. */
-const HOSTED_LIMIT = 25 * 1024 * 1024;
-
-/** A site to upload, in `folder`: the list and the root page of the site of the fixtures, the
- * folder of `video`, and the hosted files of its voice (the site has them: `--copy-assets`). */
-export async function fixtureSite(folder: string, video: string): Promise<string> {
-  const list = (await readdir(FIXTURES_SITE)).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
-  if (list == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
-  const hosted: string[] = [];
-  for (const file of await readdir(join(FIXTURES_SITE, "aula-assets"), { recursive: true })) {
-    const info = await stat(join(FIXTURES_SITE, "aula-assets", file));
-    if (info.isFile() && info.size <= HOSTED_LIMIT) hosted.push(join("aula-assets", file));
-  }
-  for (const file of [list, "index.html", video, ...hosted]) {
-    await cp(join(FIXTURES_SITE, file), join(folder, file), { recursive: true });
-  }
-  return folder;
-}
+/** A call of the MCP server, with the token `bearer`. */

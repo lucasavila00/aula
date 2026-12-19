@@ -1,13 +1,10 @@
-// The upload of a site of `aula site` (src/upload.ts): an upload over the limit of bytes is
-// refused with 413, also when it is streamed in chunks with no Content-Length.
+// The site store of a build (src/upload.ts): a site over the limit of bytes is refused with 413,
+// also when its tar is streamed in chunks with no Content-Length.
 
 import { expect, test } from "vitest";
 
 import type { Settings } from "../src/env.ts";
-import { signToken } from "../src/token.ts";
-import { receive, type UploadEnv, type UploadPartSession } from "../src/upload.ts";
-
-const SECRET = "the upload secret of the test";
+import { storeSite, type StoreEnv, type StorePartSession } from "../src/upload.ts";
 
 const config: Settings = {
   app: new URL("https://videos.example.com"),
@@ -15,7 +12,6 @@ const config: Settings = {
   issuer: "https://issuer.example.com",
   clientId: "aula-cloud",
   clientSecret: "client secret",
-  secret: SECRET,
   maxBytes: 2_000_000,
   language: "en",
   visibility: "public",
@@ -23,6 +19,7 @@ const config: Settings = {
 
 class FakeBucket {
   readonly keys: string[] = [];
+  aborted = false;
 
   async head(key: string): Promise<unknown> {
     return this.keys.includes(key) ? {} : null;
@@ -41,20 +38,21 @@ class FakeBucket {
     return {};
   }
 
-  async createMultipartUpload(): Promise<UploadPartSession> {
+  async createMultipartUpload(): Promise<StorePartSession> {
     return {
       uploadPart: async (partNumber: number) => ({ partNumber, etag: `part-${String(partNumber)}` }),
       complete: async () => ({}),
-      abort: async () => ({}),
+      abort: async () => {
+        this.aborted = true;
+        return {};
+      },
     };
   }
 }
 
-test("an upload over the limit is refused with 413 with no Content-Length", async () => {
+test("a site over the limit is refused with 413", async () => {
   const bucket = new FakeBucket();
-  const env: UploadEnv = { BUNDLES: bucket, AULA_LANGUAGE: "en" };
-  const id = "abcdefghijkl";
-  const token = await signToken(SECRET, { id, exp: 4_000_000_000 });
+  const env: StoreEnv = { BUNDLES: bucket, AULA_LANGUAGE: "en" };
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       controller.enqueue(new Uint8Array(1_200_000));
@@ -62,14 +60,10 @@ test("an upload over the limit is refused with 413 with no Content-Length", asyn
       controller.close();
     },
   });
-  const request = new Request(`${config.app.origin}/upload/${token}`, {
-    method: "POST",
-    body,
-    duplex: "half",
-  } as RequestInit);
-  expect(request.headers.get("content-length")).toBeNull();
-  const answer = await receive(request, env, config, token);
-  expect(answer.status).toBe(413);
-  expect(await answer.text()).toBe("the upload is larger than 2 MB\n");
-  expect(bucket.keys).toEqual([`used/${id}`]);
+  const stored = await storeSite(body, env, config, "abcdefghijkl");
+  expect("refused" in stored && stored.refused.status).toBe(413);
+  if (!("refused" in stored)) throw new Error("no refusal");
+  expect(stored.refused.message).toBe("the site is larger than 2 MB");
+  expect(bucket.aborted).toBe(true);
+  expect(bucket.keys).toEqual([]);
 });

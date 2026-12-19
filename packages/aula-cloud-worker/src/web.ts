@@ -127,8 +127,8 @@ async function videosOf(
   const site = await readSite(env.BUNDLES, built.site);
   return Promise.all(
     built.videos.map(async (video, at): Promise<Video> => {
-      // The check of the site (upload.ts) let in only a manifest with a title, a description and
-      // a chapter count.
+      // The check of the site (storeSite, upload.ts) let in only a manifest with a title, a
+      // description and a chapter count.
       const manifest =
         site == null
           ? null
@@ -152,7 +152,7 @@ async function publishedOf(env: Env, config: Settings, repository: string): Prom
   const videos = await videosOf(env, config, repository, built, null);
   const site = await readSite(env.BUNDLES, built.site);
   const path = site == null ? undefined : Object.keys(site.files).find((one) => SITE_LIST.test(one));
-  // The check of the site (upload.ts) let in only a site list with a root and its series.
+  // The check of the site (storeSite, upload.ts) let in only a site list with a root and its series.
   const list =
     site == null || path == null
       ? null

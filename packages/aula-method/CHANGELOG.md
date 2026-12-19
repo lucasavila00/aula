@@ -1,5 +1,7 @@
 # @beff/aula-method
 
+## 0.40.0
+
 ## 0.39.0
 
 ### Minor Changes

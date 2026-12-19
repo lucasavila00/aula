@@ -1,6 +1,6 @@
 // Signed tokens of the app: a JSON payload in base64url and its HMAC-SHA256 with the app's
-// secret. The `kind` of the payload keeps the uses apart: an upload URL (upload.ts), a media
-// grant and a media cookie (media-auth.ts) never stand for one another.
+// client secret. The `kind` of the payload keeps the uses apart: a media grant and a media
+// cookie (media-auth.ts) never stand for one another.
 
 const encoder = new TextEncoder();
 
