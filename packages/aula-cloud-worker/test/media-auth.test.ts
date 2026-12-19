@@ -55,7 +55,7 @@ test("authorizeMedia: a valid grant sets the site's cookie, and the cookie opens
   expect("setCookie" in access).toBe(true);
   const setCookie = "setCookie" in access ? access.setCookie : null;
   expect(setCookie).toMatch(
-    new RegExp(`^aula-media=[^;]+; Path=/s/${SITE}/; Max-Age=\\d+; HttpOnly; SameSite=Lax; Secure$`),
+    new RegExp(`^aula-media=[^;]+; Path=/s/${SITE}/; Max-Age=\\d+; HttpOnly; SameSite=None; Secure$`),
   );
   const value = /^aula-media=([^;]+)/.exec(setCookie ?? "")?.[1] ?? "";
   expect(value).not.toBe("");
@@ -68,6 +68,16 @@ test("authorizeMedia: a valid grant sets the site's cookie, and the cookie opens
   const otherUrl = new URL(`https://media.example.com/s/${OTHER}/two-columns/`);
   const other = await authorizeMedia(next, otherUrl, config, OTHER);
   expect("denied" in other && other.denied.status).toBe(403);
+});
+
+test("authorizeMedia: the cookie is SameSite=None; Secure also on an http media origin", async () => {
+  const httpConfig = { ...config, media: new URL("http://127.0.0.1:8787") };
+  const url = new URL(await mediaUrl(httpConfig, SITE, "two-columns/"));
+  const access = await authorizeMedia(new Request(url), url, httpConfig, SITE);
+  const setCookie = "setCookie" in access ? access.setCookie : null;
+  expect(setCookie).toMatch(
+    new RegExp(`^aula-media=[^;]+; Path=/s/${SITE}/; Max-Age=\\d+; HttpOnly; SameSite=None; Secure$`),
+  );
 });
 
 test("authorizeMedia: a grant of another site, an expired grant, and an upload token are refused", async () => {

@@ -53,8 +53,10 @@ async function mediaCookie(config: Settings, site: string): Promise<string> {
     site,
     exp: seconds() + COOKIE_SECONDS,
   });
-  const secure = config.media.protocol === "https:" ? "; Secure" : "";
-  return `${MEDIA_COOKIE}=${token}; Path=/s/${site}/; Max-Age=${String(COOKIE_SECONDS)}; HttpOnly; SameSite=Lax${secure}`;
+  // The branch page frames the media origin from the app origin: a third-party iframe does not
+  // send a SameSite=Lax cookie. SameSite=None needs Secure; browsers accept it on HTTPS, and on
+  // the loopback origins of dev.
+  return `${MEDIA_COOKIE}=${token}; Path=/s/${site}/; Max-Age=${String(COOKIE_SECONDS)}; HttpOnly; SameSite=None; Secure`;
 }
 
 /** What the media origin may do with a private request: refuse it with 403, or serve it and set

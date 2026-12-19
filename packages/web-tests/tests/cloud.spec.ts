@@ -1138,5 +1138,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/`));
       await plays(page);
     }
+    // The branch page frames the media origin from the app origin: the grant's cookie works in
+    // that cross-site iframe too.
+    await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
+    await plays(page.frameLocator('iframe[title="two-columns on bob/columns"]'));
   });
 });
