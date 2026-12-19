@@ -41,6 +41,8 @@ async function started(command: string, args: string[], options: SpawnOptions, r
   const stopped = await new Promise<string>((resolve) => {
     const read = (chunk: Buffer) => {
       output += chunk.toString();
+      // The time of each step of each build of aula-cloud, in the log of CI as it happens.
+      for (const line of chunk.toString().split("\n")) if (line.includes("aula-cloud build ")) console.log(line);
       if (output.includes(readyLine)) resolve("");
     };
     child.stdout?.on("data", read);
@@ -96,8 +98,6 @@ export async function aulaCloudDev(app: string, log: string) {
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
       await writeFile(test.info().outputPath(log), dev.log());
-      // The time of each step of each build, for the log of CI.
-      for (const line of dev.log().split("\n")) if (line.includes("aula-cloud build ")) console.log(line);
     },
   };
 }
