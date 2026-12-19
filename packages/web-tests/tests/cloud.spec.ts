@@ -1110,15 +1110,15 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     await expect(passedRow).toContainText("check passed");
     await expect(passedRow.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
-      `${APP}/repositories/finance`,
+      "/repositories/finance",
     );
     await expect(passedRow.getByRole("link", { name: "maria/two-columns", exact: true })).toHaveAttribute(
       "href",
-      `${APP}/repositories/finance/branches/maria/two-columns`,
+      "/repositories/finance/branches/maria/two-columns",
     );
     await expect(passedRow.getByRole("link", { name: base.slice(0, 7) })).toHaveAttribute(
       "href",
-      `${APP}/builds/finance@${base}`,
+      `/builds/finance@${base}`,
     );
     const passedDeploymentHref = await passedRow.getByRole("link", { name: "published" }).getAttribute("href");
     expect(passedDeploymentHref).toMatch(/^\/deployments\/\d+$/);
@@ -1134,7 +1134,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     await expect(page.locator("pre")).toContainText("a broken chapter");
     await expect(page.locator("dl").getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
-      `${APP}/repositories/finance`,
+      "/repositories/finance",
     );
 
     // A passed build links to its videos and to its deployment.
@@ -1156,11 +1156,11 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     await expect(onboard).toContainText("mcp");
     await expect(onboard.getByRole("link", { name: "onboarding", exact: true })).toHaveAttribute(
       "href",
-      `${APP}/repositories/onboarding`,
+      "/repositories/onboarding",
     );
     await expect(onboard.getByRole("link", { name: "build", exact: true })).toHaveAttribute(
       "href",
-      `${APP}/builds/${onboardBuild}`,
+      `/builds/${onboardBuild}`,
     );
     const deploymentLink = onboard.getByRole("link", { name: firstWeek.slice(0, 7), exact: true });
     const deploymentHref = await deploymentLink.getAttribute("href");
@@ -1213,11 +1213,11 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     await expect(tabs.getByRole("link", { name: "Branches", exact: true })).toBeVisible();
     await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toHaveAttribute(
       "href",
-      `${APP}/repositories/finance/builds`,
+      "/repositories/finance/builds",
     );
     await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toHaveAttribute(
       "href",
-      `${APP}/repositories/finance/deployments`,
+      "/repositories/finance/deployments",
     );
 
     // A video of the Videos tab plays at its published link.
