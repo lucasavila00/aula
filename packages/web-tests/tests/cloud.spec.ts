@@ -439,6 +439,8 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       "@beff/aula-cli in the dependencies",
       'The language of this app, en, as the "language" of aula.json',
       "no player for aula <version>",
+      // How long a build takes.
+      "call list again after about 15 seconds",
       // The build has no Internet.
       "The build has no Internet",
       "registry.npmjs.org",
@@ -465,7 +467,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     for (const phrase of ["git remote set-url origin", "refused as a whole", "holds the token"]) {
       expect(description("remote")).toContain(phrase);
     }
-    for (const phrase of ["the step that failed", "the last 20,000 characters"]) {
+    for (const phrase of ["the step that failed", "the last 20,000 characters", "building: <step>"]) {
       expect(description("list")).toContain(phrase);
     }
     expect(description("list")).not.toContain("<video> part");
@@ -669,31 +671,42 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect((await fetch(`${APP}/v/nosuchlinkxx/`)).status).toBe(404);
   });
 
-  await test.step("each push is built: list gives its links, or its errors", async () => {
+  await test.step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
     const names = [
       ...Object.keys(commits).map((name) => ["finance", name] as const),
       ["onboarding", "first-week"] as const,
     ];
+    const building: string[] = [];
     await expect
       .poll(
-        async () =>
-          (await Promise.all(names.map(([repository, name]) => listed(repository, name)))).filter((line) =>
-            line.endsWith(": building"),
-          ),
+        async () => {
+          const lines = await Promise.all(names.map(([repository, name]) => listed(repository, name)));
+          const now = lines.filter((line) => line.includes(": building"));
+          building.push(...now);
+          return now;
+        },
         {
           timeout: 300_000,
           intervals: [2000],
         },
       )
       .toEqual([]);
+    // A build that runs gives its step and the seconds since the push; before its Builder
+    // starts, only "building".
+    for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+, \d+ s)?$/);
+    // After the build, the time of each step, from the push to the store of the site.
+    const times =
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula site \d+ s · store \d+ s \(total \d+ s\)$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns", "alice/short"]) {
-      expect(await listed("finance", name)).toBe(
+      const [line, steps] = (await listed("finance", name)).split("\n");
+      expect(line).toBe(
         `  ${name} @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")}`,
       );
+      expect(steps).toMatch(times);
     }
-    expect(await listed("onboarding", "first-week")).toBe(
-      `  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/`,
-    );
+    const [firstWeekLine, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
+    expect(firstWeekLine).toBe(`  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/`);
+    expect(firstWeekSteps).toMatch(times);
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
     expect(broken).toContain("aula check failed");
@@ -1115,9 +1128,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(gitOk(work, "rev-list", "--parents", "-n", "1", merge)).toBe(`${merge} ${bob} ${alice}`);
     expect(await title("two-columns")).toBe("Two Columns by Bob");
     expect(await title("two-columns-short")).toBe("Two Columns Short by Alice");
-    expect(await listed("finance", "main")).toBe(
-      `  main @${merge}: ${published("two-columns")} ${published("two-columns-short")}`,
-    );
+    const [mainLine, mainSteps] = (await listed("finance", "main")).split("\n");
+    expect(mainLine).toBe(`  main @${merge}: ${published("two-columns")} ${published("two-columns-short")}`);
+    // The build of the merge has a step more: the merge.
+    expect(mainSteps).toMatch(/^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · merge \d+ s · npm ci /);
   });
 
   await test.step("two branches that changed the same line conflict", async () => {

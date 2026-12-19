@@ -95,7 +95,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 It reads JSON lines `{"id"?, "text"}` on stdin and writes the phonemes and token ids on stdout. With `--video <id>`, it uses the language and the lexicon of that video: use it to [test a reading](./narration.md#test-a-reading).
 
 ```sh
-echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens --language en
+echo '{"id": "a", "text": "It costs $5."}' | npx aula tokens --video <id>
 ```
 
 ## Files
