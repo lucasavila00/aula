@@ -36,7 +36,7 @@ function runBag(runStorage: RunStorage) {
   >({
     ...tested,
     runStorage,
-    assets: { ...tested.assets, hosted: (file) => hostedBytes(bag, ASSETS, file) },
+    assets: { ...tested.assets, hosted: (file) => hostedBytes(bag, ASSETS, null, file) },
     fs: testFs,
     http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
     log: silentLog,

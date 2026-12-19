@@ -256,11 +256,12 @@ jobs:
           path: ${{ runner.temp }}/playwright-transform-cache
           key: playwright-transform-${{ hashFiles('packages/web-tests/**/*.ts', 'pnpm-lock.yaml') }}
           restore-keys: playwright-transform-
-      # The 4 static sites of the tests, built at the same time (packages/web-tests/build-sites.ts).
-      # The setup built the page (the prepare script of aula-player), so this job does not run
-      # `pnpm test:web`, which builds it again.
+      # The 4 static sites of the tests, built at the same time (packages/web-tests/build-sites.ts),
+      # and the hosted files of English of the player in the asset cache (a miss of the cache
+      # downloads about 170 MB). The setup built the page (the prepare script of aula-player), so
+      # this job does not run `pnpm test:web`, which builds it again.
       - run: pnpm --filter web-tests sites
-        timeout-minutes: 2
+        timeout-minutes: 4
       # Playwright passes a `--test-list` that matches no test of the browser's projects: a shard
       # with no test fails here (a spec file that no project's testMatch names, for example).
       - run: |

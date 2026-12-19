@@ -15,8 +15,9 @@ runs:
   steps:
     # The tests get the pinned files as a user's install does (#1530): the product's download puts
     # a missing file in the asset cache and checks its SHA-256, and reads a kept file through the
-    # same check. A miss downloads through the product's code; a hit downloads nothing.
+    # same check. A miss downloads through the product's code; a hit downloads nothing. The pins
+    # are in the Rust files of the key.
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ~/.cache/aula/assets
-        key: aula-assets-${{ inputs.files }}-${{ hashFiles('packages/aula-voice/src/aula-voice.ts', 'packages/aula-music/src/music.ts', 'packages/aula-voice/src/phonon-files.ts', 'packages/tts-tests/src/release-files.ts') }}
+        key: aula-assets-${{ inputs.files }}-${{ hashFiles('packages/aula-voice/src/aula-voice.ts', 'packages/aula-music/src/music.ts', 'packages/tts-tests/src/release-files.ts', 'crates/aula-site/src/catalog.rs', 'crates/aula-site/src/voices.rs', 'crates/aula-site/src/stems.rs', 'crates/aula-site/src/taggers.rs') }}

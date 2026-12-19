@@ -1,6 +1,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, truncate, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -39,7 +40,9 @@ import { showInHost } from "../mcp-host.ts";
 // `aula-cloud dev` downloads nothing), and `aula-cloud dev` (Wrangler, on this machine, with its
 // Containers in Docker). The tokens come from a real Keycloak (Docker, the realms of ../keycloak/).
 // Through the MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with
-// one video each), checks each refusal, and Playwright plays a link. Then real `git` pushes a repository
+// one video each), checks each refusal, and Playwright plays a link. With no route to
+// aula.lucasavila.com, the CLI of this checkout checks a repository whose aula.json has the app as
+// its `cloud`, and its site plays with the voice weights of the app. Then real `git` pushes a repository
 // of two videos of the fixtures (npm ci gets the packed aula and CLI from R2) to branches through the
 // git URL of `remote`. Each push is built in a Container: the test plays a preview link of `list`,
 // sees the errors of a broken commit and of a repository of another language, the requests that code in
@@ -51,6 +54,19 @@ import { showInHost } from "../mcp-host.ts";
 // video of main), publishes it (the home page shows its new title), deletes a branch and deletes a
 // repository. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
+
+/** The CLI of this checkout. */
+const CLI = join(ROOT, "packages/aula-cli/src/cli.ts");
+
+/** The environment of a process with no route to aula.lucasavila.com, nor to any host but this
+ * machine: Node's fetch sends every other request to a proxy that is not there. */
+const OFFLINE = {
+  ...process.env,
+  NODE_USE_ENV_PROXY: "1",
+  HTTP_PROXY: "http://127.0.0.1:9",
+  HTTPS_PROXY: "http://127.0.0.1:9",
+  NO_PROXY: "localhost,127.0.0.1",
+};
 
 /** The largest upload: the constant MAX_UPLOAD_BYTES of the Worker (500 MB). */
 const MAX_UPLOAD = 500_000_000;
@@ -297,6 +313,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const hostedFiles = await putHosted(app, manifest);
   const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
   const hostedSha256 = String(Reflect.get(Object(hostedFiles[0]), "sha256"));
+  const hostedName = String(Reflect.get(Object(hostedFiles[0]), "name"));
   const hosted = await hostPacked(app, new URL(hostedUrl).origin, packed);
   const source = await testRepository(temp.path, hosted, "finance", FINANCE);
   const onboardingSource = await testRepository(temp.path, hosted, "onboarding", ONBOARDING);
@@ -613,6 +630,52 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(bundle.length).toBeGreaterThan(0);
     for (const url of bundle) expect(url.startsWith(`${MEDIA}/s/${id}/two-columns/`), url).toBe(true);
     expect(asked.filter((url) => url.startsWith(APP))).toEqual([links[0]]);
+  });
+
+  await test.step("with no route to aula.lucasavila.com, a repository whose cloud is the app checks and plays", async () => {
+    // A repository of two-columns whose aula.json names the app as its cloud, with the packages of the
+    // fixtures, and an empty asset cache: the CLI must download the voice weights.
+    const root = join(temp.path, "cloud-root");
+    await cp(join(ROOT, "fixtures/two-columns"), join(root, "two-columns"), { recursive: true });
+    await symlink(join(ROOT, "fixtures/node_modules"), join(root, "node_modules"));
+    await writeFile(join(root, "package.json"), JSON.stringify({ name: "cloud-root", private: true, type: "module" }));
+    await writeFile(
+      join(root, "aula.json"),
+      JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: APP }),
+    );
+    await writeFile(join(root, "theme.ts"), "const theme = {};\nexport default theme;\n");
+    await writeFile(join(root, "index.ts"), 'export { default } from "./two-columns/index.ts";\n');
+    const cache = join(temp.path, "cloud-cache");
+    const env = { ...OFFLINE, AULA_CACHE: cache };
+    const blocked = spawnSync(
+      process.execPath,
+      ["-e", 'fetch("https://aula.lucasavila.com/").then(() => process.exit(0), () => process.exit(3))'],
+      { env, timeout: 30_000 },
+    );
+    expect(blocked.status).toBe(3);
+    const aula = (...args: string[]) => {
+      const done = spawnSync(process.execPath, [CLI, ...args], { cwd: root, env, encoding: "utf8", timeout: 300_000 });
+      expect(done.status, done.stdout + done.stderr).toBe(0);
+    };
+    aula("check");
+    expect(existsSync(join(cache, hostedSha256, hostedName))).toBe(true);
+    const out = join(temp.path, "cloud-site");
+    aula("site", out);
+    const answer = await upload(await uploadUrl(bearer), tar(out));
+    expect(answer.status, answer.text).toBe(201);
+
+    // The browser has no route to aula.lucasavila.com either: the player loads the weights from
+    // the app.
+    const context = page.context();
+    await context.route("https://aula.lucasavila.com/**", (route) => route.abort());
+    const loaded: string[] = [];
+    context.on("response", (response) => {
+      if (response.ok()) loaded.push(response.url());
+    });
+    await page.goto(answer.text.trim());
+    await plays(page);
+    expect(loaded).toContain(`${APP}/${hostedSha256}/${hostedName}`);
+    await context.unroute("https://aula.lucasavila.com/**");
   });
 
   await test.step("code in the Container reaches only npm's registry and the hosted files of R2", async () => {

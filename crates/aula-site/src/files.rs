@@ -283,6 +283,9 @@ pub struct SiteFilesOptions {
     pub bundled: Option<Vec<String>>,
     /// True when the page loads the hosted files from the site, which has copies of them.
     pub local_assets: bool,
+    /// The aula-cloud install of the root (the `cloud` field of `aula.json`): the page loads the
+    /// hosted files from it, and the copies come from it. None: their hosts.
+    pub cloud: Option<String>,
     /// The diagnostics of a site that has them: the site list carries them.
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -567,8 +570,9 @@ pub const PLAYER_FORMAT: u32 = 1;
 
 /// The text of `aula-player.json`, the manifest of the player of the version `aula`: the build of
 /// the page writes it next to `index.html`. `hosted` gives, by the tag of each language, the URL,
-/// the name and the SHA-256 of each hosted file that a repository in it loads
-/// ([`crate::catalog::hosted_files`]): a host that runs the CLI copies them.
+/// the name and the SHA-256 of each hosted file that a repository in it can load
+/// ([`crate::catalog::hosted_files`]): aula-cloud copies them, and serves its repositories from
+/// the copies.
 pub fn player_manifest(aula: &str) -> String {
     let mut out = format!("{{\"format\":{PLAYER_FORMAT},\"aula\":");
     push_string(&mut out, aula);
@@ -584,7 +588,7 @@ pub fn player_manifest(aula: &str) -> String {
                 out.push(',');
             }
             out.push_str("{\"url\":");
-            push_string(&mut out, &crate::hosted_file(file).url);
+            push_string(&mut out, &crate::hosted_file(file, None).url);
             out.push_str(",\"name\":");
             push_string(&mut out, &file.name);
             out.push_str(",\"sha256\":");
@@ -818,6 +822,7 @@ pub fn site_files(
             series: page_series.iter().map(|series| series.id.clone()).collect(),
             hosted: hosted.clone(),
             local_assets: options.local_assets,
+            cloud: options.cloud.clone(),
         },
     );
     // The weight file where the page loads it from: `hosted` has it, in the order of `paths.hosted`.
@@ -899,7 +904,10 @@ pub fn site_files(
     }
     if options.local_assets {
         for (local, pinned) in paths.hosted.iter().zip(&hosted) {
-            files.push(file(local.url.as_str(), SiteContent::Hosted(hosted_file(pinned))));
+            files.push(file(
+                local.url.as_str(),
+                SiteContent::Hosted(hosted_file(pinned, options.cloud.as_deref())),
+            ));
         }
     }
     let every: Vec<String> = files.iter().map(|one| one.path.clone()).collect();
@@ -1708,6 +1716,7 @@ mod tests {
             }),
             bundled: Some(vec!["phonon/maeve".into()]),
             local_assets: true,
+            cloud: None,
             diagnostics: vec![],
         }
     }
@@ -1929,9 +1938,14 @@ mod tests {
                 .map(|file| file["name"].as_str().unwrap().to_owned())
                 .collect()
         };
-        assert_eq!(names("en"), ["aula-voice.avw"]);
-        assert_eq!(names("pt-BR"), ["aula-voice.avw", "tagger_pt.bin", "labels_pt.txt"]);
-        assert_eq!(names("es"), ["aula-voice.avw", "tagger_es.bin", "labels_es.txt"]);
+        // aula-voice and the tagger first, then each voice of the language and the stems.
+        assert_eq!(names("en")[..1], ["aula-voice.avw"]);
+        assert_eq!(names("pt-BR")[..3], ["aula-voice.avw", "tagger_pt.bin", "labels_pt.txt"]);
+        assert_eq!(names("es")[..3], ["aula-voice.avw", "tagger_es.bin", "labels_es.txt"]);
+        for tag in ["en", "pt-BR", "es"] {
+            assert!(names(tag).iter().any(|name| name == "major-125-pulse-0.wav"), "{tag}");
+        }
+        assert!(names("en").iter().any(|name| name == "tokenizer.json"));
         assert_eq!(
             manifest["hosted"]["en"][0]["url"],
             "https://aula.lucasavila.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw"

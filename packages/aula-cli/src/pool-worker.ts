@@ -21,6 +21,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import * as fs from "node:fs/promises";
+import net from "node:net";
 import os from "node:os";
 import { parentPort, workerData } from "node:worker_threads";
 
@@ -45,12 +46,17 @@ import type { SpawnCapability } from "aula-project/node";
 import { LOW_PRIORITY } from "./pool-node.ts";
 
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
+// Each address of a host of a download has 5 s, as in the main thread (cli.ts): a task keeps this
+// event loop busy for longer than Node's 250 ms.
+net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 /** The `workerData` that `nodePool` starts this worker with, written by the main thread of
  * this process in the same run: read as its type, with no check. Its `engine` is the
- * compiled core modules of the main thread (`getEngineModulesMemoized`), by the `href` of each file. */
+ * compiled core modules of the main thread (`getEngineModulesMemoized`), by the `href` of each file,
+ * and its `cloud` the aula-cloud install that the hosted files come from (null: aula's host). */
 interface PoolWorkerData {
   readonly engine: EngineModules;
+  readonly cloud: string | null | undefined;
 }
 const data: PoolWorkerData = workerData;
 
@@ -98,7 +104,7 @@ const capabilities: Capabilities<WorkerCapability> = Capabilities.create<WorkerC
   fs: nodeFs,
   assets: {
     packaged: (url) => nodeFs.readFile(new URL(url.href)),
-    hosted: (file) => hostedBytes(capabilities, cache, file),
+    hosted: (file) => hostedBytes(capabilities, cache, data.cloud, file),
     // The core modules that the main thread compiled.
     wasm: async (url) =>
       data.engine[url.href] ?? fault(`the main thread shares no compiled module ${url.href}`, "report it"),
@@ -119,7 +125,7 @@ const capabilities: Capabilities<WorkerCapability> = Capabilities.create<WorkerC
   // The narrator of each voice in this worker, loaded on its first cue.
   narrator: {
     of: (voice, language) => voiceNarrator(capabilities, voice, language),
-    files: (voice, language) => checkVoiceFiles(capabilities, cache, voice, language),
+    files: (voice, language) => checkVoiceFiles(capabilities, cache, data.cloud, voice, language),
   },
 });
 

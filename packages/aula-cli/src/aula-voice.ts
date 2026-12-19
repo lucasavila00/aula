@@ -19,6 +19,7 @@ import { checkVoiceFiles, CUE_TASK, keptPredict, keptTryTime, type FsCapability 
 import type * as cue from "aula-voice/cue-task";
 
 import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
+import { getCloud } from "./cloud.ts";
 import { getPoolMemoized, nodeTask } from "./pool-node.ts";
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
@@ -62,7 +63,8 @@ function getVoiceStartMemoized(
   });
 }
 
-/** The narrators on the worker pool, with the files of the voices in the asset cache `cache` and the
+/** The narrators on the worker pool, with the files of the voices in the asset cache `cache` (from
+ * their hosts, or from the aula-cloud install of the run: `getCloud`) and the
  * kept cue times in the folder `cues`: the `narrator` of the CLI. Each cue is a task (cue-task.ts
  * of aula-voice) with the narrator of its voice in its worker. A cue of the sound goes to the next
  * free worker, so a caller that gives many cues at once gets them made in parallel, with the same
@@ -72,7 +74,7 @@ function getVoiceStartMemoized(
  * and `predict` keep their results in `cues`: a kept cue is not timed again. */
 export function pooledNarrators(capabilities: PooledCapabilities, cache: string, cues: string): Narrators {
   const files = async (voice: string, language: NarrationLanguage): Promise<void> => {
-    const result = await checkVoiceFiles(capabilities, cache, voice, language);
+    const result = await checkVoiceFiles(capabilities, cache, await getCloud(capabilities), voice, language);
     if (result._tag === "Left") {
       const { site } = await getEngineMemoized(capabilities);
       const { hint, message } = site.downloadError(result.left.url, result.left.reason);
@@ -121,7 +123,7 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string,
         }),
     }),
     files: async (voice, language) => {
-      const result = await checkVoiceFiles(capabilities, cache, voice, language);
+      const result = await checkVoiceFiles(capabilities, cache, await getCloud(capabilities), voice, language);
       if (result._tag === "Right") void getVoiceStartMemoized(capabilities, language);
       return result;
     },

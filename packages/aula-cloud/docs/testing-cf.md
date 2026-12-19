@@ -1,16 +1,12 @@
 # Deploy and test aula-cloud on Cloudflare, with Cloudflare Access as the issuer
 
-This page is for an agent. It deploys aula-cloud to a real Cloudflare account, with Cloudflare Zero Trust (Access for SaaS, OIDC) as the identity provider. Then it tests each path of the app from end to end. The agent does each step with the Cloudflare MCP server (`execute`, `search`), `wrangler`, `curl`, `git` and a browser that it drives. The [README](../README.md) tells what each setting and each path does.
+This page is for an agent. It deploys aula-cloud to a real Cloudflare account, with Cloudflare Zero Trust (Access for SaaS, OIDC) as the identity provider. Then it tests each path of the app from end to end. The agent does each step with the Cloudflare MCP server (`execute`, `search`), `wrangler`, `curl`, `git` and a browser that it drives. [OPERATING.md](../OPERATING.md) tells what each setting does. This page links to it for the shared steps.
 
-## What a person must do
+## Prerequisites
 
-Cloudflare and Claude ask for a person at these steps only. Ask the person before the step, then continue.
+A claude.ai account, and a Cloudflare account with 2FA, Workers Paid, R2 and Zero Trust, a payment method and a zone.
 
-| Step | Why the agent cannot do it |
-| --- | --- |
-| A billing profile with a payment method, and the consent to activate Workers Paid and R2 ([Before you start](#before-you-start)) | Cloudflare activates a paid plan only for an account with a payment method, and asks the person for the price. |
-| The one-time PIN of each sign-in at Access ([Test the web app](#4-test-the-web-app), [Add the connector in Claude](#7-add-the-connector-in-claude)) | Access sends the PIN to the tester's email. |
-| The claude.ai account ([Add the connector in Claude](#7-add-the-connector-in-claude)) | The connector is added in the tester's claude.ai session. |
+The sign-in at Access is the one step with a person. Use a login method that the account has, for example Google or GitHub, where the tester's browser is signed in. If the account has none, use One-time PIN: the person types the code from the email one time, and Access keeps its session for the later sign-ins.
 
 ## Values
 
@@ -31,107 +27,46 @@ Set these once. Each later step uses them.
 | Need | Plan | Cost of this test |
 | --- | --- | --- |
 | Containers (the builds) | Workers Paid | Included: 25 GiB-hours of memory and 375 vCPU-minutes a month ([pricing](https://developers.cloudflare.com/containers/platform/pricing/)) |
-| Workers, Durable Objects, Workflows | Workers Paid | Included ([pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workflows](https://developers.cloudflare.com/workflows/reference/pricing/)) |
-| R2 (the uploads and the hosted files) | R2 subscription | Included: 10 GB-month ([pricing](https://developers.cloudflare.com/r2/pricing/)) |
-| D1 | Workers Paid | Included |
+| Workers, Durable Objects, Workflows, D1 | Workers Paid | Included ([pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workflows](https://developers.cloudflare.com/workflows/reference/pricing/)) |
+| R2 (the uploads and the hosted files) | R2 | Included: 10 GB-month ([pricing](https://developers.cloudflare.com/r2/pricing/)) |
 | Artifacts (the git repositories) | All plans | Included: 10,000 operations and 1 GB on Workers Paid ([pricing](https://developers.cloudflare.com/artifacts/platform/pricing/)) |
 | Access for SaaS | Zero Trust Free | Free for up to 50 users ([changelog](https://developers.cloudflare.com/changelog/product/cf/)) |
 
-The test costs the $5 of one month of Workers Paid. All other use is in the included amounts.
+The test uses only the included amounts.
 
-1. Check the subscriptions: `GET /accounts/<ACCOUNT_ID>/subscriptions`. If Workers Paid or R2 is not there, activate it with `POST /accounts/<ACCOUNT_ID>/subscriptions`. The person gives the consent.
-2. Check that the account has a Zero Trust organization (`GET /accounts/<ACCOUNT_ID>/access/organizations`). If not, activate Zero Trust Free (rate plan `teams_free`).
-3. On this machine: Node 26, Git 2.32 or later, and a running Docker (`wrangler deploy` builds the image of the Container).
-4. Make an account API token for `aula-cloud deploy` (`POST /accounts/<ACCOUNT_ID>/tokens`). Give it these permission groups (`GET /accounts/<ACCOUNT_ID>/tokens/permission_groups` gives their IDs): Workers Scripts Write, Workers R2 Storage Write, D1 Write, Workers Containers Write, Cloudchamber Write, Artifacts Write, Account Settings Read. This is `CLOUDFLARE_API_TOKEN`.
+1. On this machine: Node 26, Git 2.32 or later, and a running Docker (`wrangler deploy` builds the image of the Container).
+2. Make an account API token for `aula-cloud deploy` (`POST /accounts/<ACCOUNT_ID>/tokens`). Give it these permission groups (`GET /accounts/<ACCOUNT_ID>/tokens/permission_groups` gives their IDs): Workers Scripts Write, Workers R2 Storage Write, D1 Write, Workers Containers Write, Cloudchamber Write, Artifacts Write, Account Settings Read. This is `CLOUDFLARE_API_TOKEN`.
 
 ## 1. The Access for SaaS application
 
-1. Find the One-time PIN login method: `GET /accounts/<ACCOUNT_ID>/access/identity_providers`, the one with `type: "onetimepin"`. If there is none, make it: `POST` the same path with `{ "name": "One-time PIN", "type": "onetimepin", "config": {} }`.
+1. Find the login method: `GET /accounts/<ACCOUNT_ID>/access/identity_providers`. Take one that the tester's browser is signed in to; else the one with `type: "onetimepin"`. If there is none, make it: `POST` the same path with `{ "name": "One-time PIN", "type": "onetimepin", "config": {} }`.
 2. Make a policy that lets the tester in: `POST /accounts/<ACCOUNT_ID>/access/policies` with `{ "name": "aula-cloud test", "decision": "allow", "include": [{ "email": { "email": "<TESTER>" } }] }`.
-3. Make the application: `POST /accounts/<ACCOUNT_ID>/access/apps` with this body.
-
-```json
-{
-  "name": "aula-cloud test",
-  "type": "saas",
-  "app_launcher_visible": false,
-  "allowed_idps": ["<the ID of the One-time PIN login method>"],
-  "policies": [{ "id": "<the ID of the policy>", "precedence": 1 }],
-  "saas_app": {
-    "auth_type": "oidc",
-    "redirect_uris": [
-      "<APP_URL>/callback",
-      "https://claude.ai/api/mcp/auth_callback",
-      "https://claude.com/api/mcp/auth_callback"
-    ],
-    "grant_types": ["authorization_code_with_pkce", "refresh_tokens"],
-    "allow_pkce_without_client_secret": true,
-    "scopes": ["openid", "email", "profile"],
-    "access_token_lifetime": "1h",
-    "refresh_token_options": { "lifetime": "30d" }
-  }
-}
-```
-
-| Field | Why |
-| --- | --- |
-| `allow_pkce_without_client_secret` | aula-cloud and Claude's connector are public clients: they send PKCE, and no secret. |
-| One client for the web app and for Claude | The issuer of Access for SaaS contains the client ID. aula-cloud trusts one issuer, so Claude must use the same client. |
-| `access_token_lifetime` | The session of the web app lasts as long as its token. The default is `5m`. |
-| `refresh_tokens` | Access requires `refresh_token_options` with it. Claude's connector uses the refresh token. |
-
-Keep `saas_app.client_id` of the answer. Do not keep the client secret: nothing uses it.
-
-| Setting of `.env` | Value |
-| --- | --- |
-| `OIDC_ISSUER` | `https://<TEAM>/cdn-cgi/access/sso/oidc/<client_id>` |
-| `OIDC_CLIENT_ID` | `<client_id>` |
-
-4. Check the discovery: `curl -s <OIDC_ISSUER>/.well-known/openid-configuration`. It must have `issuer` equal to `OIDC_ISSUER`, `jwks_uri`, `authorization_endpoint`, `token_endpoint`, and `none` in `token_endpoint_auth_methods`. It has no `end_session_endpoint`: **Sign out** of aula-cloud then ends only the session of the app.
+3. Make the application as [Cloudflare Access](../OPERATING.md#cloudflare-access) of OPERATING.md tells, with the name `aula-cloud test`, this policy, `"app_launcher_visible": false` and `"allowed_idps": ["<the ID of the login method>"]`. Keep `OIDC_ISSUER` and `OIDC_CLIENT_ID`.
+4. Check the discovery: `curl -s <OIDC_ISSUER>/.well-known/openid-configuration`. It must have `issuer` equal to `OIDC_ISSUER`, `jwks_uri`, `authorization_endpoint`, `token_endpoint`, and `none` in `token_endpoint_auth_methods`.
 
 ## 2. The install
 
-```bash
-npx @beff/aula-cloud@<V> init videos-app --language en
-cd videos-app
-npm install
-```
+Do steps 1, 2 and 4 to 7 of [The first install](../OPERATING.md#the-first-install) of OPERATING.md, in a folder `videos-app`, with `@beff/aula-cloud@<V>` in place of `@latest`, the values above, `AULA_LANGUAGE=en` and the token of [Before you start](#before-you-start).
 
-Write the values into `.env`: `APP_URL`, `MEDIA_URL`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Keep `AULA_LANGUAGE=en` and the `UPLOAD_SECRET` that `init` wrote.
+| Check | Expected |
+| --- | --- |
+| The last line of `deploy` | `deployed aula-cloud <V> at <APP_URL>` |
+| `curl -s -o /dev/null -w "%{http_code}\n" <APP_URL>/players/<V>/` | `200`. The certificate of a new custom domain can take some minutes. |
+| [Check a deploy](../OPERATING.md#check-a-deploy) of OPERATING.md | Each result as it shows. |
 
-```bash
-export CLOUDFLARE_ACCOUNT_ID=<ACCOUNT_ID> CLOUDFLARE_API_TOKEN=<the token>
-npx wrangler r2 bucket create aula-cloud-bundles
-npx wrangler d1 create aula-cloud --update-config=false
-npx aula-cloud deploy --dry-run
-npx aula-cloud deploy
-```
-
-The last line of `deploy` is `deployed aula-cloud <V> at <APP_URL>`.
-
-## 3. The two host names
-
-Attach both host names to the Worker as Custom Domains: `PUT /accounts/<ACCOUNT_ID>/workers/domains`, one time for each.
-
-```json
-{ "hostname": "videos.<ZONE>", "service": "aula-cloud", "zone_id": "<ZONE_ID>" }
-```
-
-Check each: `curl -s -o /dev/null -w "%{http_code}\n" <APP_URL>/players/<V>/` gives `200`. The certificate of a new Custom Domain can take some minutes.
-
-## 4. Test the web app
+## 3. Test the web app
 
 | Check | Command or action | Expected |
 | --- | --- | --- |
 | No session | `curl -si <APP_URL>/` | `302` to `/login?next=%2F` |
 | The sign-in starts | `curl -si "<APP_URL>/login"` | `302` to `<OIDC_ISSUER>/authorization` with `code_challenge_method=S256` and `scope=openid` |
-| Sign in | In the browser, open `<APP_URL>/`. Access asks for the email: give `<TESTER>`. The person gives the PIN. | The front page of aula-cloud, with `<TESTER>` as the user |
+| Sign in | In the browser, open `<APP_URL>/`, and sign in at Access as `<TESTER>`. | The front page of aula-cloud, with `<TESTER>` as the user |
 | The token | Read the cookie `aula-session` of `<APP_URL>` from the browser. Decode the middle part of the JWT (base64url). | `iss` is `OIDC_ISSUER`, `aud` contains `OIDC_CLIENT_ID`, `email` is `<TESTER>`, `exp - iat` is `3600` |
 | Create a repository | On the front page, create the repository `smoke`. | The page of `smoke` |
 
 Keep the value of `aula-session`: it is `TOKEN` in the next steps. If the cookie is not a JWT, or one check of the token fails, stop and report the decoded token.
 
-## 5. Test the MCP server
+## 4. Test the MCP server
 
 ```bash
 curl -s <APP_URL>/.well-known/oauth-protected-resource
@@ -147,7 +82,7 @@ curl -s -X POST <APP_URL>/mcp -H "Authorization: Bearer $TOKEN" \
 | No token | `401`, with `WWW-Authenticate: Bearer resource_metadata="<APP_URL>/.well-known/oauth-protected-resource"` |
 | `list` with `TOKEN` | `200`, and the text names the repository `smoke` |
 
-## 6. Test an upload, a push, a build and a publish
+## 5. Test an upload, a push, a build and a publish
 
 The video of the test is the fixture `two-columns` of the release `v<V>` of this repository, with the example kit:
 
@@ -182,13 +117,13 @@ npx aula check && npx aula site out
 | Build | `tools/call` `list` again, until the branch `first` has no `building` (a build takes some minutes) | A preview link `<APP_URL>/r/smoke/@<commit>/two-columns/`. In the browser, it plays. |
 | Publish | `tools/call` `publish` with `{ "repository": "smoke", "commit": "<commit>" }` | The published link `<APP_URL>/r/smoke/two-columns/`. In the browser, it plays. |
 | The web app | Open `<APP_URL>/`. | The repository `smoke` shows the video `Two Columns` of `main`. |
-| Sign out | Select **Sign out**. Then open `<APP_URL>/`. | The page `<APP_URL>/signed-out`: "You signed out of aula-cloud". Then `/` sends the browser to `/login`. Access keeps its own session, so it signs the browser in again with no PIN. |
+| Sign out | Select **Sign out**. Then open `<APP_URL>/`. | The page `<APP_URL>/signed-out`: "You signed out of aula-cloud". Then `/` sends the browser to `/login`. Access keeps its own session, so it signs the browser in again with no new sign-in. |
 
-## 7. Add the connector in Claude
+## 6. Add the connector in Claude
 
 1. In claude.ai, open **Settings**, then **Connectors**, then **Add custom connector**.
 2. Name: `aula-cloud test`. URL: `<APP_URL>/mcp`. Under **Advanced settings**, OAuth Client ID: `OIDC_CLIENT_ID`. Leave the client secret empty.
-3. Select **Connect**. Access asks for the email and the PIN. The browser goes back to claude.ai, and the connector shows as connected.
+3. Select **Connect**. Access signs the tester in, and the browser goes back to claude.ai. The connector shows as connected.
 4. In a new chat, with the connector on, ask: "List the repositories of aula-cloud test, then show the published video of smoke."
 
 | Check | Expected |
@@ -198,7 +133,7 @@ npx aula check && npx aula site out
 
 If Claude refuses the issuer before the Access page opens, report the error of claude.ai: the discovery of Access has no `code_challenge_methods_supported`, and the [MCP specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#authorization-code-protection) tells a client to refuse such an issuer.
 
-## 8. Clean up
+## 7. Clean up
 
 | What | How |
 | --- | --- |
@@ -214,4 +149,4 @@ If Claude refuses the issuer before the Access page opens, report the error of c
 
 ## Report
 
-Give a table of each check of steps 4 to 7: passed or failed, and for a failure, the command and its answer.
+Give a table of each check of steps 3 to 6: passed or failed, and for a failure, the command and its answer.

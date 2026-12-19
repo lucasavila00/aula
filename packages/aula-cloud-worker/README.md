@@ -1,6 +1,6 @@
 # aula-cloud-worker
 
-The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is private: `@beff/aula-cloud` ships its build, and `aula-cloud deploy` and `dev` write it into the Wrangler project of each install. What the Worker does is in the README of [`@beff/aula-cloud`](../aula-cloud/README.md).
+The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is private: `@beff/aula-cloud` ships its build, and `aula-cloud deploy` and `dev` write it into the Wrangler project of each install. What the Worker does is in the [AGENTS.md](../aula-cloud/AGENTS.md) of `@beff/aula-cloud`.
 
 ## Work on it
 

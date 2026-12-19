@@ -2398,8 +2398,9 @@ interface site {
   record site-video { id: string, views: list<string> }
   /// What a site is made with besides its videos: the id of the page's build (the folder of its
   /// entry chunk), the ids of the series with a page, the hosted files that the page can load,
-  /// and whether the page loads them from the site (`aula-assets/`) or from their hosts.
-  record site-options { build: string, series: list<string>, hosted: list<pinned-file>, local-assets: bool }
+  /// whether the page loads them from the site (`aula-assets/`), and the aula-cloud install that
+  /// it loads them from when they are not in the site (`cloud` of `aula.json`; none: their hosts).
+  record site-options { build: string, series: list<string>, hosted: list<pinned-file>, local-assets: bool, cloud: option<string> }
   /// A file of a site: its URL from the site root (`href`, the ids percent-encoded as
   /// `encodeURIComponent` does), its path from the site root (`file`, the ids as written), and
   /// the site root from the folder of the file (`root`: `../` for each folder).
@@ -2415,8 +2416,9 @@ interface site {
 
   /// The paths of the site of `videos`.
   site-paths: func(videos: list<site-video>, options: site-options) -> paths;
-  /// Each of `files` at its place on its host (`<host><sha256>/<name>`).
-  hosted-files: func(files: list<pinned-file>) -> list<hosted-file>;
+  /// Each of `files` at its place on its host (`<host><sha256>/<name>`), or on the aula-cloud
+  /// install `cloud` (`<cloud>/<sha256>/<name>`), the `cloud` field of the root's `aula.json`.
+  hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
   /// What a site's entry module exports: a library, a series or one video.
@@ -2510,12 +2512,14 @@ interface site {
   /// page loads the hosted files from the site's copies. The taggers and the stems are in the
   /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
   /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
-  /// them.
+  /// them. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
+  /// the hosted files that are not in the site from it, and the copies come from it.
   record site-files-options {
     base: option<string>,
     code: option<site-code>,
     bundled: option<bundled-voices>,
     local-assets: bool,
+    cloud: option<string>,
     aula: string,
     diagnostics: option<list<diagnostic>>,
   }
@@ -2639,7 +2643,9 @@ interface site {
   /// The fields of an `aula.json`, as its text gives them. `language` is the tag of the file as
   /// a narration language of the catalog; `theme-is-package` is true when `theme` is a package
   /// specifier (#1444), not a relative path; `bundle-voices` is the field `bundle.voices`, none
-  /// when the file has no `bundle`; `warnings-are-errors` is false when the file has no value.
+  /// when the file has no `bundle`; `warnings-are-errors` is false when the file has no value;
+  /// `cloud` is the URL of the aula-cloud install that the hosted files come from, with no `/` at
+  /// its end (none when the file has no value).
   record aula-json-fields {
     entry: string,
     theme: string,
@@ -2647,14 +2653,15 @@ interface site {
     language: narration-language,
     bundle-voices: option<bundled-voices>,
     warnings-are-errors: bool,
+    cloud: option<string>,
   }
   /// The module that an `aula.json` names: its entry module or its theme module.
   enum module-kind { entry, theme }
 
   /// The `aula.json` `shown` from its text (`text` is none when the file cannot be read): its
   /// fields, or the `bad-aula-json` diagnostic of the first problem in this order: the text is
-  /// JSON, it has the five fields with their types, `language` is a tag of the catalog, each id
-  /// of `bundle.voices` is a voice of the catalog.
+  /// JSON, it has the six fields with their types, `language` is a tag of the catalog, each id
+  /// of `bundle.voices` is a voice of the catalog, and `cloud` is an http or https URL.
   aula-json: func(shown: string, text: option<string>) -> result<aula-json-fields, diagnostic>;
   /// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
   /// it does not exist. `module` is the display path of the module, none for a `theme` package
