@@ -154,6 +154,7 @@ function setup(options: {
   const project = (name: string, cues: () => ScriptCue[][]): LocalVideo => ({
     id: name,
     file: `${name}/index.ts`,
+    place: { file: `${name}/index.ts`, line: 1, col: 1 },
     series: "course",
     title: name,
     draft: false,

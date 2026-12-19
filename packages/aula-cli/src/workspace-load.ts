@@ -21,6 +21,7 @@ import {
   bundleWorkspace,
   type ImportMap,
   partFindings,
+  repositoryWarnings,
   declaredEntryTree,
   noAulaJson,
   REPOSITORY_ENTRY,
@@ -37,6 +38,7 @@ import { type DeclaredRepository, declaredRepository, writtenBundle } from "aula
 import type { FsCapability } from "aula-voice/node";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
+  definedAt,
   type Diagnostic,
   type Either,
   fault,
@@ -456,6 +458,41 @@ export async function repositoryPartFindingsOf(
     }),
   );
   return new Map(drawn);
+}
+
+/** The warnings of the repository layout and imports of `built` (`repository-layout`,
+ * `repository-import`): none for a repository of one video. `ids` are the checked videos whose
+ * chapters are already loaded (`LocalVideo`); the other listed videos contribute their id, module
+ * and `AulaVideo` call. */
+export async function repositoryLayoutWarnings(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  built: BuiltRepository,
+  ids: readonly string[],
+): Promise<Diagnostic[]> {
+  if (built.workspace.root === "video") return [];
+  const loaded = new Map<string, LocalVideo>();
+  for (const id of ids) {
+    const project = await built.project(id);
+    if (project._tag === "Right") loaded.set(id, project.right);
+  }
+  const relative = (at: string): string => path.relative(built.treeRoot, at).split(path.sep).join("/");
+  const videos = built.workspace.videos.map((video) => {
+    const project = loaded.get(video.id);
+    if (project != null) return project;
+    const at = definedAt(video, built.host);
+    return {
+      id: video.id,
+      file: at.file,
+      place: { file: at.file, line: at.line, col: at.col },
+      chapterPlaces: [],
+    };
+  });
+  return repositoryWarnings(capabilities, built.bundle, videos, {
+    entry: relative(built.declared.entry),
+    theme: built.declared.theme == null ? null : relative(built.declared.theme),
+    series: true,
+    root: relative(built.declared.folder),
+  });
 }
 
 /** The findings of the lazy parts of the listed videos `ids` of `repository`, by id (ADR 16):

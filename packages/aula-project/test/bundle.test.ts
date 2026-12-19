@@ -49,14 +49,21 @@ test("bundleGraph gives each part with what loads with it, and the import statem
     "shared.ts": "export const RADIUS = 2;\n",
     "thumbnail.ts": thumbnail('import { RADIUS } from "./shared.ts";\nexport const size = RADIUS;'),
   });
-  const graph = bundleGraph(built.metafile, built.entry);
+  const graph = bundleGraph(built.metafile, built.entry, built.imports);
   expect(graph.parts[0]?.module).toBeUndefined();
   expect(graph.parts[0]?.loads).toContain("index.ts");
   expect(graph.parts.find((part) => part.module === "one.ts")?.loads.toSorted()).toEqual(["one.ts", "shared.ts"]);
-  const importers = graph.imports.filter((m) => m.imports.includes("shared.ts")).map((m) => m.module);
+  const importers = graph.imports
+    .filter((m) => m.imports.some((one) => one.module === "shared.ts"))
+    .map((m) => m.module);
   expect(importers.toSorted()).toEqual(["one.ts", "thumbnail.ts"]);
   // An `import()` is not an import statement.
-  expect(graph.imports.filter((m) => m.imports.includes("one.ts"))).toEqual([]);
+  expect(graph.imports.filter((m) => m.imports.some((one) => one.module === "one.ts"))).toEqual([]);
+  // A module of a package is marked, and each statement gives its place.
+  expect(graph.imports.find((m) => m.module === "index.ts")?.packageModule).toBe(false);
+  expect(
+    graph.imports.find((m) => m.module === "one.ts")?.imports.find((one) => one.module === "shared.ts")?.place,
+  ).toEqual({ file: "one.ts", line: 2, col: 24 });
 });
 
 /** A checkout in memory. */
@@ -87,7 +94,9 @@ const files = {
 async function bundledTree(t: Tree, entry: string): Promise<Bundle> {
   const out = await bundle(esbuild, t, entry, imports);
   expect(out._tag).toBe("Right");
-  return out._tag === "Right" ? out.right : { entry: "", files: [], metafile: { inputs: {}, outputs: {} }, inputs: [] };
+  return out._tag === "Right"
+    ? out.right
+    : { entry: "", files: [], metafile: { inputs: {}, outputs: {} }, inputs: [], imports: [] };
 }
 
 /** The code of the entry file of `out`. */
