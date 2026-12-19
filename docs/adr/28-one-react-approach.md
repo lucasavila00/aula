@@ -1,0 +1,29 @@
+# ADR 28: One React approach for all of aula's own React code
+
+## Decision
+
+All of aula's own React code follows one set of rules and one build. This covers the player's React part (`packages/aula-player/src/pages/`), the aula-cloud web app (`packages/aula-cloud-client/src/`), their shared React packages, and the stories of `packages/aula-storybook`.
+
+| Aspect             | Rule                                                                                                                                                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lint               | One React profile in `oxlint.config.ts`: the recommended `eslint-plugin-react` rules (with `jsx-runtime`), the `recommended-latest` rules of `eslint-plugin-react-hooks` (rules of hooks and of the React Compiler), and the recommended `eslint-plugin-jsx-a11y` rules. |
+| Effects            | No React effects. The one exception is the player's `packages/aula-player/src/pages/dom-effects.ts`, which holds the DOM hooks that React cannot do with props.                                                                                                          |
+| Context            | No React context of aula. A component gets the DIY capabilities that it uses as a `capabilities` prop.                                                                                                                                                                   |
+| Manual memoization | No manual `useMemo`, `useCallback` or `memo`. The React Compiler memoizes the code.                                                                                                                                                                                      |
+| Build              | Vite with the React Compiler, through the shared plugin setup of `aula-engine/web`. Each build scopes the compiler to its own React source.                                                                                                                              |
+
+Vendored code is the only exception: Cloudflare's Kumo blocks in `packages/aula-cloud-client/src/kumo/` stay as `kumo add` copies them. Lint and format ignore them, and the React Compiler does not compile them.
+
+A new React package joins the same profile: add its files to the React override of `oxlint.config.ts` and call the shared React Compiler plugin in its Vite config, scoped to its own source.
+
+## Why
+
+The player and the aula-cloud web app are one codebase in one language with one React version. Two profiles would let them drift: a rule added to one would not check the other, and a component moved between them would change its behavior. The React Compiler needs the whole source of a component to memoize it well, and the hooks rules check what the compiler expects. One rule set and one compiler configuration make a React component work the same way wherever it lives.
+
+Vendored Kumo code is not aula's code. Editing it to satisfy a rule would make the next `kumo add` copy harder to keep.
+
+## Consequences
+
+- Effects, context and manual memoization are errors in all aula React code, including new React packages and Storybook stories.
+- The Storybook renders the app's own components and stylesheet, so an edit shows there without a release or deploy.
+- A UI change goes through Storybook and its stills before it is merged.
