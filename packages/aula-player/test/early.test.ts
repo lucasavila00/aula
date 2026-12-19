@@ -29,11 +29,14 @@ interface FakeWindow {
  * URLs that the page fetched. */
 function run(script: string, data: Record<string, unknown>, marks: readonly string[], caches: FakeWindow["caches"]) {
   const fetched: string[] = [];
+  let baseURI = "https://site.example/any/page/";
   const window: FakeWindow = {
     crossOriginIsolated: true,
     navigator: {},
     document: {
-      baseURI: "https://site.example/any/page/",
+      get baseURI(): string {
+        return baseURI;
+      },
       documentElement: { hasAttribute: (name: string): boolean => marks.includes(name) },
       getElementById: (id: string): { textContent: string } | null | undefined =>
         id === PAGE_DATA_ID ? { textContent: JSON.stringify(data) } : null,
@@ -47,7 +50,13 @@ function run(script: string, data: Record<string, unknown>, marks: readonly stri
   runInNewContext(script, { window, URL }, { filename: "voice-script.js" });
   const aulaVoice = window.aulaVoice;
   if (aulaVoice == null) throw new Error("the script set no window.aulaVoice");
-  return { aulaVoice, fetched };
+  return {
+    aulaVoice,
+    fetched,
+    setBaseURI: (value: string): void => {
+      baseURI = value;
+    },
+  };
 }
 
 /** Waits until the promises of the page that can settle have settled. */
@@ -88,6 +97,19 @@ const BASE = {
 test("a relative weights URL resolves against the page's base", async () => {
   const url = await fetchedUrl(SCRIPT, { ...BASE, weights: weightsAt("aula-assets/ensha/aula-voice.avw") });
   expect(url).toBe("https://site.example/any/page/aula-assets/ensha/aula-voice.avw");
+});
+
+test("a relative weights URL keeps the root when a move to a video changes the base of the root page", async () => {
+  const { aulaVoice, fetched, setBaseURI } = run(
+    SCRIPT,
+    { ...BASE, weights: weightsAt("aula-assets/ensha/aula-voice.avw") },
+    [],
+    null,
+  );
+  // The root page has no `<base>`: a move to a video's URL changes its base.
+  setBaseURI("https://site.example/any/page/short-formula/");
+  await aulaVoice();
+  expect(fetched).toEqual(["https://site.example/any/page/aula-assets/ensha/aula-voice.avw"]);
 });
 
 test("a page with no weights URL rejects the request and fetches nothing", async () => {

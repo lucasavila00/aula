@@ -123,6 +123,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     },
     language: "en",
     voices: pageVoices("en"),
+    page: "full",
     catalog: CATALOG,
     videoValues: {
       narrator: "aula/aula",
