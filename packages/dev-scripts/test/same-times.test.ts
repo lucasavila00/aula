@@ -45,7 +45,7 @@ const TEXTS: string[] = [
 
 /** The place of `file` in the asset cache. */
 const kept = (file: PinnedFile): string =>
-  cachedAsset(ASSETS, getEngine(tested).site.hostedFiles([file])[0] ?? fault(`no place for ${file.name}`));
+  cachedAsset(ASSETS, getEngine(tested).site.hostedFiles([file], undefined)[0] ?? fault(`no place for ${file.name}`));
 
 /** One short text in Brazilian Portuguese (#1429) and one in Spanish (#1418,
  * with `¿`), for the language cases below. The full pass of word times is the English one: the

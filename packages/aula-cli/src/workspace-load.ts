@@ -493,6 +493,9 @@ interface ResolvedRepository {
   /** `bundle.voices` of the repository's aula.json: `"all"`, or the voices that `--copy-assets`
    * bundles besides the aula voice. */
   bundled: "all" | readonly string[];
+  /** `cloud` of the root's aula.json: the aula-cloud install that the page loads the hosted files
+   * from. */
+  cloud: string | null | undefined;
 }
 
 /** The videos of the entry module of `repository` after draft filtering, with their chapters: one shared
@@ -541,6 +544,7 @@ export async function resolveRepositoryProjects(
       bundle,
       inputs,
       bundled: bundledVoices,
+      cloud: declared.cloud,
     },
   };
 }

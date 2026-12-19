@@ -134,6 +134,7 @@ jobs:
 | `/r/<repository>/<video>/`                    | app    | The published link: the video of the build of `main`.                                                                                                                                                                                                                            |
 | `/s/<id>/`                              | media  | The files of the upload, and the files of the player of its aula version (`assets/`, `isolation.js`). The page that runs the code of a video is here, not on the app's origin.                                                                                                   |
 | `/players/<version>/`                   | app    | Each player, from `public/players/`.                                                                                                                                                                                                                                             |
+| `/<sha256>/<name>`                      | app    | A hosted file of R2 (the voice weights), for anyone, with CORS. 404 when R2 does not have it. See [The hosted files of a root](#the-hosted-files-of-a-root). |
 
 The upload is the whole folder of `aula site`, not only the bundle folder of the video. The Worker cannot run the engine, so it cannot fill a player's page or make a site list. `aula site` already made both with the engine (`player-page`): the page of the video (`<video>/index.html`) and the site list (`site-<build>.json`). The media origin serves them as they are, at the same paths, with the player files of the same build. The link opens the page of the video when the upload has one bundle, else the root of the site.
 
@@ -149,9 +150,19 @@ Each repository (the folder with `aula.json`) is one git repository of Cloudflar
 
 - **The guard.** A push starts with one pkt-line for each branch that it changes (`<old> <new> refs/heads/<branch>`). The Worker reads only these lines. If one names `main`, it refuses the whole push with a report of receive-pack, so git shows `! [remote rejected] HEAD -> main (main is protected: push a branch, then publish)`. Else it streams the push to Artifacts as it is, with the user's token. A push over 1 MiB starts with a probe request (its body is only `0000`): it goes through.
 - **The builds.** Artifacts sends an event for each push to the Workflow `Build`. The Durable Object `Builder` of the commit starts a new Container (`container/Dockerfile`) that gets the commit with git and runs the CLI of the repository: `npm ci`, `aula check`, `aula site`. The Worker stores the site with the checks of an upload, and writes the build of the commit to R2 (`builds/<repository>/<commit>.json`): the site and its videos, or the errors.
-- **The Container runs code of a chat.** It has no Internet (`enableInternet: false`) and holds no token. The Worker answers its requests: a read of the commit at `http://source/<repository>.git` (with a read token that only the Worker holds), GET and HEAD requests to `registry.npmjs.org`, and GET requests of aula's hosted files (`/<sha256>/<name>` on `aula.lucasavila.com`), from R2 only. Every other host fails.
+- **The Container runs code of a chat.** It has no Internet (`enableInternet: false`) and holds no token. The Worker answers its requests: a read of the commit at `http://source/<repository>.git` (with a read token that only the Worker holds), GET and HEAD requests to `registry.npmjs.org`, and GET requests of aula's hosted files (`/<sha256>/<name>` on `aula.lucasavila.com`, or on the app when it has HTTPS), from R2 only. Every other host fails.
 - **The hosted files.** `deploy` and `dev` first copy, for each player, the hosted files of the app's language that its `aula-player.json` lists (`hosted`) into R2 (`hosted/<sha256>/<name>`). It checks the SHA-256 of each file and skips a file that R2 has. At run time nothing calls `aula.lucasavila.com`. A repository of another language fails its build: the hosted files of its language are not in R2, and the error names both languages.
 - **publish.** One publish at a time for each repository (the Durable Object `publish:<repository>`). If `main` is in the history of the commit (isomorphic-git fetches only the commit and its history: a Worker has 128 MB), one push of receive-pack moves `main` to it. Else the Container merges the commit into `main` with git, before any code of the repository runs, and builds the merge. The Worker checks that the merge commit has the SHA-1 of its bytes and `main` and the commit as its parents, then pushes its objects to `main` with no force. A conflict or a failing build refuses, with the files or the errors.
+
+## The hosted files of a repository
+
+Put the app's URL in the `aula.json` of each repository:
+
+```json
+{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en", "cloud": "https://videos.example.com" }
+```
+
+The `remote` tool tells Claude to set it. Then the CLI downloads the hosted files from the app (`<APP_URL>/<sha256>/<name>`), not from `aula.lucasavila.com`, with the same SHA-256 check and the same cache (`~/.cache/aula/assets/`). The pages of `aula site` load them from the app too. So behind a firewall, only the app's domain must be allowed. `deploy` copies every hosted file of `AULA_LANGUAGE` into R2: aula-voice, the tagger, the Phonon voices and the music stems (about 170 MB for English).
 
 ## The cards in the chat
 

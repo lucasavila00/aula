@@ -54,7 +54,7 @@ const effects = {
   fs: nodeFs,
   assets: {
     ...packagedFiles((url) => fs.readFile(url)),
-    hosted: (file: PinnedFile) => hostedBytes(effects, models, file),
+    hosted: (file: PinnedFile) => hostedBytes(effects, models, null, file),
   },
   http: (url: string, init?: { readonly headers?: Record<string, string> | null | undefined } | null | undefined) =>
     fetch(url, init?.headers == null ? {} : { headers: init.headers }),

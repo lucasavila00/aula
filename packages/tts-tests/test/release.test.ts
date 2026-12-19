@@ -260,7 +260,7 @@ test(
             new Response(new Uint8Array(avw), { status: 200, headers: { "Content-Length": String(avw.byteLength) } }),
           );
         for (const got of await Promise.all(
-          Array.from({ length: 6 }, () => hostedBytes({ ...capabilities, http: localFetch }, cold, weights)),
+          Array.from({ length: 6 }, () => hostedBytes({ ...capabilities, http: localFetch }, cold, null, weights)),
         )) {
           if (got._tag === "Left") throw new Error(got.left);
           concurrent.push(got.right);

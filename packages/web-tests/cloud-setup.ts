@@ -12,7 +12,7 @@ import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -217,18 +217,34 @@ export async function install(app: string, cloud: string, players: Readonly<Reco
   run("npm", ["install", "--no-audit", "--no-fund"], app);
 }
 
+/** aula's asset cache (`AULA_CACHE`, or ~/.cache/aula/assets): CI keeps it between runs. */
+const ASSETS = process.env["AULA_CACHE"] ?? join(homedir(), ".cache/aula/assets");
+
+/** The file `key` (`<sha256>/<name>`) of aula's host: from the site of the fixtures, or from the
+ * asset cache, which `pnpm --filter web-tests sites` fills. */
+function hostedPath(key: string): string {
+  const inSite = join(FIXTURES_SITE, "aula-assets", key);
+  if (existsSync(inSite)) return inSite;
+  const kept = join(ASSETS, key);
+  if (existsSync(kept)) return kept;
+  throw new Error(`the hosted file ${key} is not in ${ASSETS}: run pnpm --filter web-tests sites`);
+}
+
 /** Puts the hosted files of English of the player (its manifest) into the R2 of `aula-cloud dev`
- * of `app`, from the site of the fixtures: the copy step of `dev` finds them there, and downloads
- * nothing. Gives the hosted files. */
+ * of `app`, with one bulk put: the copy step of `dev` finds them there, and downloads nothing.
+ * Gives the hosted files; the first is aula-voice's weight file. */
 export async function putHosted(app: string, manifest: unknown): Promise<unknown[]> {
   const hostedFiles: unknown = Reflect.get(Object(Reflect.get(Object(manifest), "hosted")), "en");
   if (!Array.isArray(hostedFiles) || hostedFiles.length === 0) throw new Error("the player lists no hosted file of en");
   await mkdir(join(app, ".aula-cloud"), { recursive: true });
+  const puts: { key: string; file: string }[] = [];
   for (const file of hostedFiles) {
     const key = `${String(Reflect.get(Object(file), "sha256"))}/${String(Reflect.get(Object(file), "name"))}`;
-    const from = join(FIXTURES_SITE, "aula-assets", key);
-    wrangler(app, ["r2", "object", "put", `aula-cloud-bundles/hosted/${key}`, "--file", from, "--local"]);
+    puts.push({ key: `hosted/${key}`, file: hostedPath(key) });
   }
+  const list = join(app, ".aula-cloud", "hosted-puts.json");
+  await writeFile(list, JSON.stringify(puts));
+  wrangler(app, ["r2", "bulk", "put", "aula-cloud-bundles", "--filename", list, "--local"]);
   return hostedFiles;
 }
 
