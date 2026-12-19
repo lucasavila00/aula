@@ -281,10 +281,7 @@ async function packCloud(folder: string, out: string): Promise<void> {
 async function pack(folder: string): Promise<Packed> {
   const player = join(folder, "aula-player.tgz");
   const cloud = join(folder, "aula-cloud.tgz");
-  await Promise.all([
-    packCloud(folder, cloud),
-    packCopy(PLAYER, await readdir(PLAYER), null, folder, player),
-  ]);
+  await Promise.all([packCloud(folder, cloud), packCopy(PLAYER, await readdir(PLAYER), null, folder, player)]);
   return {
     player,
     cloud,
