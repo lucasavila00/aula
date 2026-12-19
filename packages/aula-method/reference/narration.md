@@ -116,7 +116,7 @@ theme: m.mergeTheme(theme, {
 ### Test a reading
 
 ```sh
-echo '{"text": "I like aula."}' | pnpm aula tokens --video video-lexicon
+echo '{"text": "I like aula."}' | npx aula tokens --video <id>
 # {"batches":[{"phonemes":"ˌI lˈIk ˈWlə.","ids":[...]}]}
 ```
 
