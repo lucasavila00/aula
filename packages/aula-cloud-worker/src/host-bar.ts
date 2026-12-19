@@ -3,9 +3,9 @@
 // sign-in check, and writes the meta element that names it into each HTML page of the site. A
 // person who opens a video link can go back to the project, to the build and to its version.
 //
-// The trail has only the pages that its visitor can open (ADR 25): a reader sees the project and,
-// when the build is a version of main, the version; a signed-in member also sees the draft, and
-// the build with developer mode on. All links are absolute URLs of the app origin.
+// The trail has the pages of the project, the version when the build is a version of main, the
+// draft when it is not, and the build with developer mode on. All links are absolute URLs of the
+// app origin.
 
 import { versionUrl } from "aula-cloud-core";
 import type { TopBarData } from "aula-ui/data";
@@ -30,8 +30,8 @@ const branchPath = (branch: string): string =>
 
 const shortCommit = (commit: string): string => commit.slice(0, 7);
 
-/** The description of the top bar of the site `site`, for the signed-in user `user` (null: a
- * reader, or a visitor with no session on a public install). */
+/** The description of the top bar of the site `site`, for the signed-in user `user` (null when
+ * the media token has no user claim). */
 export async function hostBar(
   env: Env,
   config: Settings,
@@ -57,16 +57,13 @@ export async function hostBar(
       label: `version ${String(version.number)}`,
       href: `${app}${versionUrl(build.repository, version.number)}`,
     });
+  } else if (build.branch !== "main") {
+    trail.push({
+      label: build.branch,
+      href: `${app}/projects/${encodeURIComponent(build.repository)}/drafts/${branchPath(build.branch)}`,
+    });
   }
-  if (signedIn) {
-    if (version == null) {
-      trail.push({
-        label: build.branch,
-        href: `${app}/projects/${encodeURIComponent(build.repository)}/drafts/${branchPath(build.branch)}`,
-      });
-    }
-    if (developerMode) trail.push({ label: shortCommit(build.commit), href: `${app}/builds/${build.id}` });
-  }
+  if (developerMode) trail.push({ label: shortCommit(build.commit), href: `${app}/builds/${build.id}` });
   return {
     name: "aula-cloud",
     home: `${app}/`,
@@ -74,6 +71,6 @@ export async function hostBar(
     user: name,
     email,
     developerMode,
-    signIn: signedIn ? null : `${app}/login?next=${encodeURIComponent(`${app}/builds/${build.id}`)}`,
+    signIn: null,
   };
 }

@@ -11,7 +11,6 @@ import {
   versionDeveloperMode,
   versionFirst,
   versionNoChange,
-  versionTypicalReader,
   versionTypicalWriter,
   versionWholeAndRemoved,
 } from "./fixtures.ts";
@@ -29,7 +28,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Typical: Story = { args: versionTypicalWriter };
-export const Reader: Story = { args: versionTypicalReader };
 export const DeveloperMode: Story = { args: versionDeveloperMode };
 export const WholeAndRemoved: Story = { args: versionWholeAndRemoved };
 export const NoChange: Story = { args: versionNoChange };

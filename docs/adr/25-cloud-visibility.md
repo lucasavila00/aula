@@ -1,35 +1,26 @@
-# ADR 25: An aula-cloud install is private or public, and no link opens more
+# ADR 25: An aula-cloud install is private
 
 ## Decision
 
-Each install of aula-cloud has one setting, `VISIBILITY`: `private` (the default) or `public`.
+Every install of aula-cloud is private. A person who signs in is a writer: they can see every page and every link and change things, for example publish. A request with no session goes to sign-in for a page, and gets 403 for a media file. The visibility setting is gone.
 
-| Install | A person who did not sign in | A member who signed in |
-| --- | --- | --- |
-| Private | Nothing: every page and link asks for sign-in | Reader and writer |
-| Public | Reader | Reader and writer |
-
-A reader can open every page and every link that only reads. A writer can also change things, for example publish. The visibility gives only these levels. It does not decide what the pages list or show.
-
-On a private install, sign-in covers every page and every link: the web app, the video links and the files of the media origin. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
+Sign-in covers every page and every link: the web app, the video links and the files of the media origin. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
 
 There is no share link, no unlisted link, and no token in a URL that lets a person without an account watch.
 
-To show videos outside the team:
-
-- **To everyone:** put them in a public install.
-- **To one customer:** render the video as an MP4 and send the file.
+To show videos outside the team, render the video as an MP4 and send the file.
 
 ## Why
 
-A team shares links in chats, in Claude conversations and in artifacts. If a link opened the video, every link that was copied out of the company would be a leak, and nobody could see which links were out. With sign-in on every link, the only way out is a decision: a public install, or a file that a person exports.
+A team shares links in chats, in Claude conversations and in artifacts. If a link opened the video, every link that was copied out of the company would be a leak, and nobody could see which links were out. With sign-in on every link, the only way out is a file that a person exports.
 
-One setting is enough. A per-repository or per-video visibility would need its own pages, its own checks and its own mistakes. A company that has public and private videos has two installs.
+One rule is enough. The visibility setting had a reader level that only made sense when a link could open without an account. With no public links, every signed-in person has the same access.
 
-The levels are the same in both kinds of install. If private installs get separate reader and writer roles later, only the rule that gives each person a level changes.
+A `visibility` field in `aula-cloud.jsonc` is refused as an unknown field. An install keeps no compatibility with the older format (ADR 27).
 
 ## Consequences
 
-- The media origin needs its own sign-in check. The app origin sends a member to the media origin with a short-lived grant, and the media origin keeps it in its own cookie for that site.
+- The media origin needs its own sign-in check on every request. The app origin sends a member to the media origin with a short-lived grant, and the media origin keeps it in its own cookie for that site.
+- The media origin sends its files with `Cache-Control: private`.
 - The card in Claude (MCP Apps) opens each link in the browser, so the member signs in there as on any other link.
 - Sending a video outside the company needs the MP4 render.

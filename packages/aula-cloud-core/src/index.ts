@@ -57,7 +57,6 @@ export type {
   DraftFilter,
   DraftState,
   HistoryProps,
-  Level,
   PageProps,
   Pages,
   Published,

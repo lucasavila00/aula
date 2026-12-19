@@ -8,9 +8,9 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | --- | --- |
 | `src/index.ts` | The entry: the routes of the app and of the media origin. |
 | `src/auth.ts` | The check of the access tokens of the issuer: of the web app, and of each sign-in and refresh of an MCP client. |
-| `src/session.ts` | The sign-in of the web app (`/login`, `/callback`), its session cookie, and the level of a request (reader or writer). Its steps at the issuer serve `oauth.ts` too. |
+| `src/session.ts` | The sign-in of the web app (`/login`, `/callback`), its session cookie, and whether a request has a session (a signed-in writer). Its steps at the issuer serve `oauth.ts` too. |
 | `src/oauth.ts` | The OAuth server of the MCP clients (`@cloudflare/workers-oauth-provider`, ADR 28): the consent page, the sign-in at the issuer, and the refresh at the issuer of each refresh. It checks the token of each call of `/mcp`. |
-| `src/media-auth.ts` | The sign-in of the media origin on a private install: the signed grant in a link, and its cookie for one site. |
+| `src/media-auth.ts` | The sign-in of the media origin: the signed grant in a link, and its cookie for one site. |
 | `src/token.ts` | The signed tokens of the app (media grants and media cookies), kept apart by their `kind`. |
 | `src/web.ts` | The web app: its pages and actions (including the history of a branch, a commit page with the build state of each commit, and Archive), and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
 | `src/inertia.ts` | The Inertia protocol: a page as HTML or JSON, and the redirects. |

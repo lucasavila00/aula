@@ -50,7 +50,6 @@ import {
   type DraftFilter,
   type DraftState,
   type HistoryProps,
-  type Level,
   type Pages,
   type RepositoryBuildsProps,
   type RepositoryProps,
@@ -154,42 +153,40 @@ function Tabs({
 
 /** The tabs of the home pages: Projects, and Builds with developer mode on. */
 function HomeTabs({ current }: { current: "repositories" | "builds" }) {
-  const { level, bar } = usePage<{ level: Level; bar: TopBarData }>().props;
+  const { bar } = usePage<{ bar: TopBarData }>().props;
   const tabs: { id: "repositories" | "builds"; href: string; label: string }[] = [
     { id: "repositories", href: "/", label: "Projects" },
   ];
-  if (level === "writer" && bar.developerMode) tabs.push({ id: "builds", href: "/builds", label: "Builds" });
+  if (bar.developerMode) tabs.push({ id: "builds", href: "/builds", label: "Builds" });
   return <Tabs label="Home tabs" current={current} tabs={tabs} />;
 }
 
 type RepositoryTab = "videos" | "code" | "branches" | "builds" | "history";
 
-/** The tabs of a project: Videos, Drafts for a writer, Code and Builds with developer mode on, and
- * History (the versions of main) for a writer and for a reader. */
+/** The tabs of a project: Videos, Drafts, Code and Builds with developer mode on, and History
+ * (the versions of main). */
 function RepositoryTabs({ repository, current }: { repository: string; current: RepositoryTab }) {
-  const { level, bar } = usePage<{ level: Level; bar: TopBarData }>().props;
+  const { bar } = usePage<{ bar: TopBarData }>().props;
   const tabs: { id: RepositoryTab; href: string; label: ReactNode }[] = [
     { id: "videos", href: repositoryUrl(repository), label: "Videos" },
   ];
-  if (level === "writer") {
-    tabs.push({ id: "branches", href: draftsUrl(repository), label: "Drafts" });
-    if (bar.developerMode) {
-      tabs.push(
-        {
-          id: "code",
-          href: `${repositoryUrl(repository)}/tree`,
-          label: (
-            <>
-              <span aria-hidden="true" className="font-mono text-[13px] text-app-subtle">
-                &lt;&gt;
-              </span>{" "}
-              Code
-            </>
-          ),
-        },
-        { id: "builds", href: `${repositoryUrl(repository)}/builds`, label: "Builds" },
-      );
-    }
+  tabs.push({ id: "branches", href: draftsUrl(repository), label: "Drafts" });
+  if (bar.developerMode) {
+    tabs.push(
+      {
+        id: "code",
+        href: `${repositoryUrl(repository)}/tree`,
+        label: (
+          <>
+            <span aria-hidden="true" className="font-mono text-[13px] text-app-subtle">
+              &lt;&gt;
+            </span>{" "}
+            Code
+          </>
+        ),
+      },
+      { id: "builds", href: `${repositoryUrl(repository)}/builds`, label: "Builds" },
+    );
   }
   tabs.push({ id: "history", href: historyUrl(repository), label: "History" });
   return <Tabs label="Project tabs" current={current} tabs={tabs} />;
@@ -198,24 +195,17 @@ function RepositoryTabs({ repository, current }: { repository: string; current: 
 function Shell({
   bar,
   current,
-  level,
   tabs,
   children,
 }: {
   bar: TopBarData;
   current: string;
-  level: Level;
   tabs?: ReactNode | null | undefined;
   children: ReactNode;
 }) {
   return (
     <>
-      <TopBar
-        data={bar}
-        current={current}
-        onSignOut={level === "writer" ? signOut : null}
-        onDeveloperModeChange={level === "writer" ? changeDeveloperMode : null}
-      />
+      <TopBar data={bar} current={current} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
       <main className={`app-page ${PAGE} ${SHELL}`}>
         {tabs != null && <div className="-mb-4">{tabs}</div>}
         {children}
@@ -339,9 +329,9 @@ function create(event: FormEvent<HTMLFormElement>) {
   router.post("/projects", { name: typeof name === "string" ? name : "" });
 }
 
-export function Videos({ level, bar, current, repositories, errors }: VideosProps) {
+export function Videos({ bar, current, repositories, errors }: VideosProps) {
   return (
-    <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="repositories" />}>
+    <Shell bar={bar} current={current} tabs={<HomeTabs current="repositories" />}>
       <div className="flex items-center gap-3">
         <Text
           variant="heading"
@@ -351,41 +341,32 @@ export function Videos({ level, bar, current, repositories, errors }: VideosProp
         >
           Projects
         </Text>
-        {level === "writer" && (
-          <div className="ml-auto flex items-center gap-2">
-            <Popover defaultOpen={errors.name != null}>
-              <Popover.Trigger
-                render={
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className={`inline-flex justify-center whitespace-nowrap text-app-default! ring-0 ${CARD_SHADOW}`}
-                  />
-                }
-              >
-                Create
-              </Popover.Trigger>
-              <Popover.Content align="end">
-                <form onSubmit={create}>
-                  <Input name="name" label="New project" {...(errors.name == null ? {} : { error: errors.name })} />
-                  <Button type="submit" variant="primary">
-                    Create project
-                  </Button>
-                </form>
-              </Popover.Content>
-            </Popover>
-          </div>
-        )}
+        <div className="ml-auto flex items-center gap-2">
+          <Popover defaultOpen={errors.name != null}>
+            <Popover.Trigger
+              render={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className={`inline-flex justify-center whitespace-nowrap text-app-default! ring-0 ${CARD_SHADOW}`}
+                />
+              }
+            >
+              Create
+            </Popover.Trigger>
+            <Popover.Content align="end">
+              <form onSubmit={create}>
+                <Input name="name" label="New project" {...(errors.name == null ? {} : { error: errors.name })} />
+                <Button type="submit" variant="primary">
+                  Create project
+                </Button>
+              </form>
+            </Popover.Content>
+          </Popover>
+        </div>
       </div>
       {repositories.length === 0 ? (
-        <Empty
-          title="No project yet"
-          description={
-            level === "writer"
-              ? "An agent makes one with the MCP tool remote, or create one here."
-              : "An agent makes one with the MCP tool remote."
-          }
-        />
+        <Empty title="No project yet" description="An agent makes one with the MCP tool remote, or create one here." />
       ) : (
         <ul className="flex flex-col gap-12 pb-12 upto640:gap-8">
           {repositories.map(({ repository, series, videos }) => (
@@ -399,7 +380,7 @@ export function Videos({ level, bar, current, repositories, errors }: VideosProp
                 </span>
                 <span className={BANNER_TEXT}>{countLine(series, videos.length)}</span>
               </Link>
-              {level === "writer" && <RepositoryMenu repository={repository} />}
+              <RepositoryMenu repository={repository} />
               {videos.length === 0 ? (
                 <p className="text-lg leading-6 text-app-subtle">No videos yet</p>
               ) : (
@@ -419,16 +400,11 @@ export function Videos({ level, bar, current, repositories, errors }: VideosProp
 
 /** The page of a project: its banner, then its series, each with the cards of its videos. A
  * project of one video has no series heading. */
-export function Repository({ level, bar, current, repository, kind, series }: RepositoryProps) {
+export function Repository({ bar, current, repository, kind, series }: RepositoryProps) {
   const videos = series.flatMap((one) => one.videos);
   return (
     <>
-      <TopBar
-        data={bar}
-        current={current}
-        onSignOut={level === "writer" ? signOut : null}
-        onDeveloperModeChange={level === "writer" ? changeDeveloperMode : null}
-      />
+      <TopBar data={bar} current={current} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
       <main className={`app-page ${PAGE}`}>
         <div className={SHELL}>
           <RepositoryTabs repository={repository} current="videos" />
@@ -454,20 +430,15 @@ export function Repository({ level, bar, current, repository, kind, series }: Re
               </Link>
             </div>
           </div>
-          {level === "writer" && <RepositoryMenu repository={repository} />}
+          <RepositoryMenu repository={repository} />
         </section>
         <div className={SHELL_BODY}>
           {videos.length === 0 && (
             <p className="text-lg leading-6 text-app-subtle">
-              Nothing is published yet. A draft becomes the published version when you publish it.
-              {level === "writer" && (
-                <>
-                  {" "}
-                  <Link href={`${repositoryUrl(repository)}/drafts`} className="underline">
-                    Drafts
-                  </Link>
-                </>
-              )}
+              Nothing is published yet. A draft becomes the published version when you publish it.{" "}
+              <Link href={`${repositoryUrl(repository)}/drafts`} className="underline">
+                Drafts
+              </Link>
             </p>
           )}
           {series.map((one) => (
@@ -519,7 +490,7 @@ const closeDraft = (repository: string, branch: string, commit: string): void =>
 
 /** The Drafts tab: the drafts of a filter (Open, Published, Closed, All), as the pull requests of
  * GitHub. */
-export function Branches({ level, bar, current, repository, filter, counts, branches }: BranchesProps) {
+export function Branches({ bar, current, repository, filter, counts, branches }: BranchesProps) {
   const filters: { id: DraftFilter; label: string }[] = [
     { id: "open", label: "Open" },
     { id: "published", label: "Published" },
@@ -527,12 +498,7 @@ export function Branches({ level, bar, current, repository, filter, counts, bran
     { id: "all", label: "All" },
   ];
   return (
-    <Shell
-      bar={bar}
-      current={current}
-      level={level}
-      tabs={<RepositoryTabs repository={repository} current="branches" />}
-    >
+    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
       <Text variant="heading" size="lg">
         Drafts of {repository}
       </Text>
@@ -641,7 +607,6 @@ function publishDraft(event: FormEvent<HTMLFormElement>, repository: string, bra
 }
 
 export function Branch({
-  level,
   bar,
   current,
   repository,
@@ -657,12 +622,7 @@ export function Branch({
   artifacts,
 }: BranchProps & StoryArtifacts) {
   return (
-    <Shell
-      bar={bar}
-      current={current}
-      level={level}
-      tabs={<RepositoryTabs repository={repository} current="branches" />}
-    >
+    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg">
           {branch}
@@ -800,9 +760,9 @@ function CodeBlock({ repository, location }: { repository: string; location: Art
 }
 
 /** The page of the code of a project: its files, a file, its README, and its commits. */
-export function Code({ level, bar, current, repository, location, artifacts }: CodeProps & StoryArtifacts) {
+export function Code({ bar, current, repository, location, artifacts }: CodeProps & StoryArtifacts) {
   return (
-    <Shell bar={bar} current={current} level={level} tabs={<RepositoryTabs repository={repository} current="code" />}>
+    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="code" />}>
       <CodeBrowser repository={repository} location={artifactsLocation(location)} artifacts={artifacts} />
     </Shell>
   );
@@ -820,17 +780,12 @@ const commitBody = (message: string): string => {
 /** The history of a draft, newest first: each change with its author and time. Developer mode
  * also shows the short hash and the state of the build. The history of main also shows who
  * published each version. A page has 30 commits. */
-export function Commits({ level, bar, current, repository, branch, commits, offset, hasMore }: CommitsProps) {
+export function Commits({ bar, current, repository, branch, commits, offset, hasMore }: CommitsProps) {
   const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
   const older = hasMore ? offset + COMMITS_PER_PAGE : null;
   const published = branch === "main";
   return (
-    <Shell
-      bar={bar}
-      current={current}
-      level={level}
-      tabs={<RepositoryTabs repository={repository} current="branches" />}
-    >
+    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
       <Text variant="heading" size="lg" as="h1">
         {published ? `Published versions of ${repository}` : `History of ${branch}`}
       </Text>
@@ -913,15 +868,10 @@ function CommitDiff({ repository, hash }: { repository: string; hash: string }) 
 
 /** One commit: its message, author and time, the state of its build, its videos when the build
  * passed, and, with developer mode on, the code diff against its parent. */
-export function Commit({ level, bar, current, repository, commit, changes, artifacts }: CommitProps & StoryArtifacts) {
+export function Commit({ bar, current, repository, commit, changes, artifacts }: CommitProps & StoryArtifacts) {
   const body = commitBody(commit.message);
   return (
-    <Shell
-      bar={bar}
-      current={current}
-      level={level}
-      tabs={<RepositoryTabs repository={repository} current="branches" />}
-    >
+    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg" as="h1">
           {commitSubject(commit.message)}
@@ -1028,9 +978,9 @@ function BuildsTable({ builds }: { builds: readonly BuildRow[] }) {
 }
 
 /** The global page of the builds: every build, newest first. */
-export function Builds({ level, bar, current, builds }: BuildsProps) {
+export function Builds({ bar, current, builds }: BuildsProps) {
   return (
-    <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="builds" />}>
+    <Shell bar={bar} current={current} tabs={<HomeTabs current="builds" />}>
       <Text variant="heading" size="lg">
         Builds
       </Text>
@@ -1040,9 +990,9 @@ export function Builds({ level, bar, current, builds }: BuildsProps) {
 }
 
 /** The page of the builds of one repository. */
-export function RepositoryBuilds({ level, bar, current, repository, builds }: RepositoryBuildsProps) {
+export function RepositoryBuilds({ bar, current, repository, builds }: RepositoryBuildsProps) {
   return (
-    <Shell bar={bar} current={current} level={level} tabs={<RepositoryTabs repository={repository} current="builds" />}>
+    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="builds" />}>
       <Text variant="heading" size="lg">
         Builds of {repository}
       </Text>
@@ -1053,9 +1003,9 @@ export function RepositoryBuilds({ level, bar, current, repository, builds }: Re
 
 /** The page of one build: its state, the failed step and its errors, its video links and its
  * version. */
-export function Build({ level, bar, current, build }: BuildProps) {
+export function Build({ bar, current, build }: BuildProps) {
   return (
-    <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="builds" />}>
+    <Shell bar={bar} current={current} tabs={<HomeTabs current="builds" />}>
       <div className="flex items-center gap-3">
         <Text variant="heading" size="lg">
           Build <span className="font-mono text-[16px]">{build.commit.slice(0, 7)}</span>
@@ -1127,14 +1077,9 @@ const versionDate = (date: string): string =>
   `${String(Number(date.slice(8, 10)))} ${MONTHS[Number(date.slice(5, 7)) - 1] ?? ""} ${date.slice(0, 4)}`;
 
 /** The History tab: the versions of main, newest first. Each opens what it changed. */
-export function History({ level, bar, current, repository, versions }: HistoryProps) {
+export function History({ bar, current, repository, versions }: HistoryProps) {
   return (
-    <Shell
-      bar={bar}
-      current={current}
-      level={level}
-      tabs={<RepositoryTabs repository={repository} current="history" />}
-    >
+    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="history" />}>
       <Text variant="heading" size="lg" as="h1">
         History of {repository}
       </Text>
@@ -1175,7 +1120,6 @@ export function History({ level, bar, current, repository, versions }: HistoryPr
 /** The page of one version: who published it, from which draft, the commits that it squashed, its
  * videos, and what it changed from the version before it. */
 export function Version({
-  level,
   bar,
   current,
   repository,
@@ -1186,12 +1130,7 @@ export function Version({
   artifacts,
 }: VersionProps & StoryArtifacts) {
   return (
-    <Shell
-      bar={bar}
-      current={current}
-      level={level}
-      tabs={<RepositoryTabs repository={repository} current="history" />}
-    >
+    <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="history" />}>
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg" as="h1">
           Version {String(version.number)} · {version.title}
@@ -1207,11 +1146,7 @@ export function Version({
         </dd>
         <dt className="text-app-subtle">Draft</dt>
         <dd>
-          {level === "writer" ? (
-            <Link href={branchUrl(repository, version.draft)}>{version.draft}</Link>
-          ) : (
-            version.draft
-          )}
+          <Link href={branchUrl(repository, version.draft)}>{version.draft}</Link>
         </dd>
         <dt className="text-app-subtle">aula</dt>
         <dd>{version.aula}</dd>
@@ -1221,11 +1156,7 @@ export function Version({
             <dd className="font-mono">{version.commit}</dd>
             <dt className="text-app-subtle">Source</dt>
             <dd className="font-mono">
-              {level === "writer" ? (
-                <Link href={commitUrl(repository, version.source)}>{version.source}</Link>
-              ) : (
-                version.source
-              )}
+              <Link href={commitUrl(repository, version.source)}>{version.source}</Link>
             </dd>
           </>
         )}
@@ -1261,7 +1192,7 @@ export function Version({
         developerMode={bar.developerMode}
         base={version.number === 1 ? "nothing: it is the first version" : `version ${String(version.number - 1)}`}
       />
-      {bar.developerMode && level === "writer" && version.number > 1 && (
+      {bar.developerMode && version.number > 1 && (
         <section aria-label="Code diff" className="flex flex-col gap-2">
           <Text variant="heading">Code diff against version {String(version.number - 1)}</Text>
           <ArtifactsScope artifacts={artifacts}>

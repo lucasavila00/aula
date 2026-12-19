@@ -1,16 +1,14 @@
 // The Builds page of the aula-cloud web app: empty, typical, long names, a failed build with its
-// failed step, a running build, and a reader or a writer.
+// failed step, a running build, with a signed-in user.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Builds } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
   buildsBuilding,
-  buildsEmptyReader,
   buildsEmptyWriter,
   buildsFailedBuild,
   buildsLongNames,
-  buildsTypicalReader,
   buildsTypicalWriter,
 } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
@@ -27,9 +25,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: buildsEmptyWriter };
-export const EmptyReader: Story = { args: buildsEmptyReader };
 export const Typical: Story = { args: buildsTypicalWriter };
-export const Reader: Story = { args: buildsTypicalReader };
 export const Writer: Story = { args: buildsTypicalWriter };
 export const FailedBuild: Story = { args: buildsFailedBuild };
 export const Building: Story = { args: buildsBuilding };
