@@ -77,19 +77,20 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
   const next = `${String(major)}.${String(minor)}.${String((patch ?? 0) + 1)}`;
   const migration = "CREATE TABLE upgrade_test (note TEXT NOT NULL);\n";
 
-  // Version N: the packed aula-cloud with one D1 migration, so that it has data in D1.
+  // Version N: the packed aula-cloud with one more D1 migration than the schema, so that it has
+  // data in D1.
   const n = join(temp.path, "n");
   await mkdir(n);
   run("tar", ["-xzf", packed.cloud, "-C", n], temp.path);
-  await mkdir(join(n, "package/migrations"));
-  await writeFile(join(n, "package/migrations/0001_upgrade_test.sql"), migration);
+  await mkdir(join(n, "package/migrations"), { recursive: true });
+  await writeFile(join(n, "package/migrations/0002_upgrade_test.sql"), migration);
   run("tar", ["-czf", join(temp.path, "cloud-n.tgz"), "package"], n);
 
   // Version N+1: one more D1 migration, one more Durable Object, and the player of N+1.
   const n1 = join(temp.path, "n1");
   await cp(n, n1, { recursive: true });
   await writeFile(
-    join(n1, "package/migrations/0002_upgrade_test.sql"),
+    join(n1, "package/migrations/0003_upgrade_test.sql"),
     "ALTER TABLE upgrade_test ADD COLUMN later TEXT;\n",
   );
   await editJson(join(n1, "package/package.json"), (json) => {
@@ -174,7 +175,7 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
       `aula-cloud ${version} → ${next} (.aula-cloud/, nothing deployed)`,
       `  players     + ${next}`,
       "  R2          0 hosted files of en to copy",
-      "  D1          1 migration to apply: 0002_upgrade_test.sql",
+      "  D1          1 migration to apply: 0003_upgrade_test.sql",
       "--- wrangler.jsonc",
       `+     ${upgradeLine}`,
     ]) {

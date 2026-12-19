@@ -1,0 +1,24 @@
+{
+  "name": "aula-ui",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The shared React UI of the aula web apps: components of the aula-cloud web app and the player.",
+  "type": "module",
+  "exports": {
+    ".": "./src/top-bar.tsx",
+    "./data": "./src/parsers.ts",
+    "./top-bar.css": "./src/top-bar.css"
+  },
+  "scripts": {
+    "prepare": "beff -p beff.json",
+    "build:parsers": "beff -p beff.json",
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  },
+  "dependencies": {
+    "@beff/client": "^1.0.1",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3"
+  }
+}

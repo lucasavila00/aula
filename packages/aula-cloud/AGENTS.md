@@ -2,7 +2,7 @@
 
 This file is for the contributor to aula-cloud. The [README](README.md) is for the people who install and use it. [OPERATING.md](OPERATING.md) is for the agent that installs and runs it. The agent that makes videos has no doc: it reads the descriptions of the MCP tools (`src/mcp.ts` of the Worker). The [repository instructions](../../AGENTS.md) apply here too. The decisions are [ADR 23](../../docs/adr/23-cloud-builds-ahead.md), [ADR 24](../../docs/adr/24-one-unit-a-repository.md) [ADR 25](../../docs/adr/25-cloud-visibility.md), [ADR 26](../../docs/adr/26-only-people-delete.md) and [ADR 27](../../docs/adr/27-cloud-reset-before-v1.md).
 
-Until aula v1, an install is disposable (ADR 27): no migrations, no upgrade code, no support for data of an older release. Change any stored format in place.
+Until aula v1, an install is disposable (ADR 27): one schema file, no migration of data of an older release, no upgrade code. Change any stored format in place; an install of an older release is deleted and deployed again.
 
 ## The packages
 
@@ -19,7 +19,7 @@ Until aula v1, an install is disposable (ADR 27): no migrations, no upgrade code
 | `src/plan.ts` | The text of `--dry-run`. |
 | `src/r2.ts` | Which hosted files R2 has: the R2 API lists them, or Wrangler reads the local R2. |
 | `template/` | `wrangler.jsonc` and the Container of the builds. |
-| `migrations/` | The D1 migrations. There is none yet, and npm packs no empty folder. |
+| `migrations/` | The D1 migrations: `0001_schema.sql` makes the `builds` and `deployments` tables. |
 | `scripts/build.ts` | The published manifest: it adds the player of its own version. |
 | `scripts/players.ts` | `pnpm version-packages` adds the player of the version that it releases. |
 
@@ -46,7 +46,7 @@ Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
 
 | Path | Origin | Does |
 | --- | --- | --- |
-| `/`, `/repositories/…` | app | The web app. A visitor with no session is a reader on a public install (`VISIBILITY=public`) and gets only the front page and the published repository pages. A writer (a session) sees every page and action. On a private install a visitor with no session goes to `/login`. |
+| `/`, `/repositories/…`, `/builds/…`, `/deployments/…` | app | The web app. A visitor with no session is a reader on a public install (`VISIBILITY=public`) and gets only the reader pages: the front page, the published repository pages and the deployments pages. A writer (a session) sees every page and action, including the builds. On a private install a visitor with no session goes to `/login`. |
 | `/login`, `/callback`, `/logout`, `/signed-out` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. `/logout` ends the session, and the session at the issuer. An issuer with no `end_session_endpoint` keeps its session: the browser goes to `/signed-out`. |
 | `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for a writer. A reader gets 404. |
 | `/app/…` | app | The scripts and the style of the web app, from `public/app/`. |
@@ -55,7 +55,8 @@ Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
 | `/git/<repository>.git` | app | git's smart HTTP to the repository in Artifacts, with the token of `remote`. |
 | `/upload/<token>` | app | Takes a tar of the folder of `aula site` and stores it in R2. It runs no code of the upload. |
 | `/v/<id>/`, `/r/<repository>/@<commit>/<video>/`, `/r/<repository>/<video>/` | app | The links. Each sends the viewer to the media origin. On a public install they need no session. On a private install they need a session (else `/login?next=…`), then send a short-lived signed grant for the site to the media origin. |
-| `/s/<id>/` | media | The files of a site, and the player files of its aula version (`assets/`, `isolation.js`). On a public install they are open; on a private install they need the grant or the site's cookie, else 403. The page that runs the code of a video is here. |
+| `/s/<id>/` | media | The files of a site, and the player files of its aula version (`assets/`, `isolation.js`). Each HTML page gets the `<meta name="aula-host">` element of its top bar. On a public install they are open; on a private install they need the grant or the site's cookie, else 403. The page that runs the code of a video is here. |
+| `/s/<id>/aula-host.json` | media | The description of the top bar of the site, after the media sign-in check, with `Cache-Control: no-store`: the repository, the branch and the build (or the repository and the deployment, for a reader), and the user of the session. |
 | `/players/<version>/` | app | Each player, from `public/players/`. |
 | `/<sha256>/<name>` | app | A hosted file of R2, for anyone, with CORS. 404 when R2 does not have it. The CLI and the players of a repository whose `cloud` is the app read it. |
 

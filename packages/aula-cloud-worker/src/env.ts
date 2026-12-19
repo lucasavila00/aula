@@ -23,6 +23,8 @@ export interface Env {
   readonly MAX_UPLOAD_BYTES?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
   readonly VISIBILITY?: string | null | undefined;
+  /** The D1 database: the builds and deployments records (records.ts). */
+  readonly DB: D1Database;
   /** The players: public/ of the project. */
   readonly ASSETS: Fetcher;
   /** The uploads. */

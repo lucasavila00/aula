@@ -8,6 +8,7 @@
 import { type Env, type Settings, text } from "./env.ts";
 import { concat } from "./pkt.ts";
 import { readTar, Refusal } from "./tar.ts";
+import { HOST_BAR_FILE } from "./host-bar.ts";
 import { readToken, signToken } from "./token.ts";
 
 /** How long an upload URL works. */
@@ -135,6 +136,9 @@ async function store(
   const lists: string[] = [];
   await readTar(body, limit, tooLarge, async (path, size, data) => {
     if (PLAYER_FILES.test(path)) return;
+    if (path === HOST_BAR_FILE || path.endsWith(`/${HOST_BAR_FILE}`)) {
+      throw new Refusal(400, `the upload has a file named ${HOST_BAR_FILE}: the media origin answers that path itself`);
+    }
     const key = prefix + path;
     stored.push(key);
     files.set(path, size);

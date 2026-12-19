@@ -78,7 +78,7 @@ function branchLine(
   return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}`;
 }
 
-export function mcpServer(env: Env, config: Settings): McpServer {
+export function mcpServer(env: Env, config: Settings, user: string): McpServer {
   const server = new McpServer({ name: "aula-cloud", version: "1.0.0" }, { instructions: instructions(config) });
   server.registerTool(
     "upload",
@@ -159,7 +159,7 @@ export function mcpServer(env: Env, config: Settings): McpServer {
           true,
         );
       }
-      const result = await env.BUILDER.getByName(`publish:${repository}`).publish(repository, commit);
+      const result = await env.BUILDER.getByName(`publish:${repository}`).publish(repository, commit, user, "mcp");
       if ("refused" in result) return answer(`publish refused: ${result.refused}`, true);
       const videos = "videos" in result.built ? result.built.videos : [];
       return answer(

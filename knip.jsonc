@@ -42,6 +42,10 @@
       "entry": ["web/main.tsx", "web/card.ts"],
       "ignore": ["web/kumo/**"]
     },
+    "packages/aula-ui": {
+      // The Beff parser in generated/ imports @beff/client/runtime; knip ignores generated/.
+      "ignoreDependencies": ["@beff/client"]
+    },
     "packages/aula-cloud": {
       // `pnpm version-packages` adds each released player as `aula-player-<version>`; no module imports it.
       "ignoreDependencies": ["aula-player-.*"]

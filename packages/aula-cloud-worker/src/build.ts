@@ -2,8 +2,8 @@
 // Container, and publish merges in one. Artifacts sends a push event to the Workflow `Build`, which
 // asks the Durable Object `Builder` of the commit to build it. The Builder starts a Container
 // (container/Dockerfile of the project) that runs the normal CLI: `npm ci`, `aula check` and
-// `aula site`. The Worker stores the site as an upload (storeSite) and writes the build of the
-// commit: the site and its videos, or the errors.
+// `aula site`. The Worker stores the site as an upload (storeSite), writes the build of the commit
+// in R2: the site and its videos, or the errors, and records the build in D1 (records.ts).
 //
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
@@ -26,6 +26,7 @@ import {
 
 import { type Env, settings } from "./env.ts";
 import { concat } from "./pkt.ts";
+import { buildEnded, buildStarted, buildId, deployed, type PublishVia } from "./records.ts";
 import { branches, descends, MAIN, password, PUBLISH_SECONDS, repository as openRepository, setMain } from "./repos.ts";
 import { randomId, storeSite } from "./upload.ts";
 
@@ -181,8 +182,15 @@ interface Conflicts {
   readonly conflicts: readonly string[];
 }
 
-/** What a job gave: the files in conflict, or the build (and the merge when it merged). */
-type Job = Conflicts | { readonly built: Built; readonly merge: Merge | null | undefined };
+/** What a job gave: the files in conflict, or the build (the merge when it merged, and the step
+ * that failed, if any). */
+type Job =
+  | Conflicts
+  | {
+      readonly built: Built;
+      readonly merge: Merge | null | undefined;
+      readonly step: string | null | undefined;
+    };
 
 /** What publish did: main is the commit now (merged: a merge of it), or why it refused. */
 export type Published =
@@ -202,21 +210,25 @@ export class Builder extends DurableObject<Env> {
   }
 
   /** Builds a commit of a repository and writes its build, if it has none. */
-  async build(repository: string, commit: string): Promise<void> {
+  async build(repository: string, commit: string, branch: string): Promise<void> {
     await locked(this.lock, async () => {
       if ((await readBuild(this.env.BUNDLES, repository, commit)) != null) return;
-      const job = await this.job(repository, commit, null);
-      if ("built" in job) await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
+      await buildStarted(this.env.DB, { repository, branch, commit });
+      const job = await this.job(repository, commit, null, null);
+      if ("built" in job) {
+        await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
+        await buildEnded(this.env.DB, repository, commit, job.built, job.step);
+      }
     });
   }
 
   /** Moves main of a repository to a commit whose build passed: a fast-forward, or a merge with main
-   * that passes its build too. */
-  async publish(repository: string, commit: string): Promise<Published> {
-    return locked(this.lock, () => this.publishNow(repository, commit));
+   * that passes its build too. Writes the deployment row with its user and where it came from. */
+  async publish(repository: string, commit: string, user: string, via: PublishVia): Promise<Published> {
+    return locked(this.lock, () => this.publishNow(repository, commit, user, via));
   }
 
-  private async publishNow(repository: string, commit: string): Promise<Published> {
+  private async publishNow(repository: string, commit: string, user: string, via: PublishVia): Promise<Published> {
     const built = await readBuild(this.env.BUNDLES, repository, commit);
     if (built == null)
       return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
@@ -239,27 +251,50 @@ export class Builder extends DurableObject<Env> {
     if (main === commit) return { main, merged: false, built };
     if (main == null || (await descends(url, auth, main, commit))) {
       const moved = await setMain(url, auth, main, commit, null);
-      return "refused" in moved ? moved : { main: commit, merged: false, built };
+      if ("refused" in moved) return moved;
+      await deployed(this.env.DB, { repository, commit, build: buildId(repository, commit), user, via });
+      return { main: commit, merged: false, built };
     }
-    const job = await this.job(repository, commit, main);
+    const job = await this.job(repository, commit, main, async (merge) => {
+      await buildStarted(this.env.DB, { repository, branch: "main", commit: merge.oid });
+    });
     if ("conflicts" in job) {
       return {
         refused: `${commit} conflicts with main (${main}) in ${job.conflicts.join(", ")}: pull main, merge it into the branch, fix these files, push and publish again`,
       };
     }
     if ("errors" in job.built) {
+      if (job.merge != null) {
+        await this.env.BUNDLES.put(buildKey(repository, job.merge.oid), JSON.stringify(job.built));
+        await buildEnded(this.env.DB, repository, job.merge.oid, job.built, job.step);
+      }
       return {
         refused: `the merge of ${commit} with main (${main}) failed its build: pull main, merge it into the branch, fix the errors, push and publish again\n${job.built.errors}`,
       };
     }
     if (job.merge == null) throw new Error("a job with main gave no merge commit");
     await this.env.BUNDLES.put(buildKey(repository, job.merge.oid), JSON.stringify(job.built));
+    await buildEnded(this.env.DB, repository, job.merge.oid, job.built, job.step);
     const moved = await setMain(url, auth, main, job.merge.oid, job.merge.pack);
-    return "refused" in moved ? moved : { main: job.merge.oid, merged: true, built: job.built };
+    if ("refused" in moved) return moved;
+    await deployed(this.env.DB, {
+      repository,
+      commit: job.merge.oid,
+      build: buildId(repository, job.merge.oid),
+      user,
+      via,
+    });
+    return { main: job.merge.oid, merged: true, built: job.built };
   }
 
-  /** Builds commit, or the merge of commit into main, in a new Container. */
-  private async job(repository: string, commit: string, main: string | null | undefined): Promise<Job> {
+  /** Builds commit, or the merge of commit into main, in a new Container. `onMerge` is called with
+   * the merge commit as soon as it is made, before its steps run. */
+  private async job(
+    repository: string,
+    commit: string,
+    main: string | null | undefined,
+    onMerge: ((merge: Merge) => Promise<void>) | null | undefined,
+  ): Promise<Job> {
     const done = lap(`${repository}@${commit.slice(0, 7)}${main == null ? "" : " with main"}`);
     await using box = await this.box(repository);
     const { container } = box;
@@ -283,6 +318,7 @@ export class Builder extends DurableObject<Env> {
       const merged = await mergeCommit(container, main, commit);
       if ("conflicts" in merged) return merged;
       merge = merged;
+      if (onMerge != null) await onMerge(merge);
       done("merge");
     }
     for (const [name, script] of STEPS) {
@@ -290,7 +326,7 @@ export class Builder extends DurableObject<Env> {
       done(name);
       if (ran.code !== 0) {
         const language = await this.otherLanguage(container);
-        return { built: { errors: `${language}${name} failed:\n${tail(ran.output)}` }, merge };
+        return { built: { errors: `${language}${name} failed:\n${tail(ran.output)}` }, merge, step: name };
       }
     }
     const tar = await container.exec(["tar", "-C", OUT, "-c", "--exclude=./assets", "."], { stderr: "ignore" });
@@ -299,11 +335,15 @@ export class Builder extends DurableObject<Env> {
     const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId());
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if ("refused" in stored) {
-      return { built: { errors: `the site of aula site is refused: ${stored.refused.message}` }, merge };
+      return {
+        built: { errors: `the site of aula site is refused: ${stored.refused.message}` },
+        merge,
+        step: "aula site",
+      };
     }
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
     done("store");
-    return { built: { site: stored.id, videos: stored.videos }, merge };
+    return { built: { site: stored.id, videos: stored.videos }, merge, step: null };
   }
 
   /** Why the build failed when its Container asked for hosted files that R2 does not have: the
@@ -448,8 +488,8 @@ export class Hosted extends WorkerEntrypoint<Env, { builder: string }> {
   }
 }
 
-/** The commit that a push event brings to a branch (not main, not a deletion), or null. */
-function pushed(event: unknown): { repository: string; commit: string } | null | undefined {
+/** The commit and branch that a push event brings (not main, not a deletion), or null. */
+function pushed(event: unknown): { repository: string; branch: string; commit: string } | null | undefined {
   const source: unknown = Reflect.get(Object(event), "source");
   const payload: unknown = Reflect.get(Object(event), "payload");
   const repository: unknown = Reflect.get(Object(source), "repoName");
@@ -458,7 +498,8 @@ function pushed(event: unknown): { repository: string; commit: string } | null |
   if (Reflect.get(Object(event), "type") !== "cf.artifacts.repo.pushed") return null;
   if (typeof repository !== "string" || typeof ref !== "string" || typeof commit !== "string") return null;
   if (!ref.startsWith("refs/heads/") || ref === MAIN || commit === ZERO || !COMMIT.test(commit)) return null;
-  return { repository, commit };
+  const branch = ref.slice("refs/heads/".length);
+  return branch === "" ? null : { repository, branch, commit };
 }
 
 /** The Workflow of each push event of Artifacts (triggers.events of wrangler.jsonc): it builds the
@@ -468,7 +509,11 @@ export class Build extends WorkflowEntrypoint<Env> {
     const push = pushed(event.payload);
     if (push == null) return null;
     await step.do("build", { retries: { limit: 0, delay: 0 }, timeout: "30 minutes" }, async () => {
-      await this.env.BUILDER.getByName(`build:${push.repository}:${push.commit}`).build(push.repository, push.commit);
+      await this.env.BUILDER.getByName(`build:${push.repository}:${push.commit}`).build(
+        push.repository,
+        push.commit,
+        push.branch,
+      );
       return null;
     });
     return null;

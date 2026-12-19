@@ -19,6 +19,7 @@
     "@modelcontextprotocol/server": "2.4.0",
     "@phosphor-icons/react": "2.1.10",
     "agents": "0.37.1",
+    "aula-ui": "workspace:*",
     "isomorphic-git": "1.45.14",
     "jose": "6.3.1",
     "react": "19.3.1",
