@@ -5,7 +5,7 @@
 import { printErrors } from "@beff/client";
 import { applyEdits, modify, type ParseError, parse, printParseErrorCode } from "jsonc-parser";
 
-import { Parsers } from "./parsers.ts";
+import { type InstallSettings, Parsers } from "./parsers.ts";
 
 /** The file of the install's settings. */
 export const SETTINGS_FILE = "aula-cloud.jsonc";
@@ -27,7 +27,8 @@ export function wranglerConfig(base: string, settings: string, dev: boolean): st
   }
   const parsed = Parsers.InstallSettings.safeParse(json, { disallowExtraProperties: true });
   if (!parsed.success) throw new Error(`${SETTINGS_FILE}: ${printErrors(parsed.errors)}: ${FIX}`);
-  const { app, media, issuer, clientId, language, traces } = parsed.data;
+  const parsedSettings: InstallSettings = parsed.data;
+  const { app, media, issuer, clientId, language, limits, traces } = parsedSettings;
   const appUrl = new URL(app);
   const mediaUrl = new URL(media);
   if (appUrl.origin === mediaUrl.origin) throw new Error(`${SETTINGS_FILE}: app and media must be two origins: ${FIX}`);
@@ -49,7 +50,26 @@ export function wranglerConfig(base: string, settings: string, dev: boolean): st
         OIDC_ISSUER: issuer,
         OIDC_CLIENT_ID: clientId,
         AULA_LANGUAGE: language,
+        BUILDS_PER_PERSON_PER_HOUR: limits.buildsPerPersonPerHour,
+        BUILDS_AT_ONCE: limits.buildsAtOnce,
+        TOKENS_PER_PERSON_PER_HOUR: limits.tokensPerPersonPerHour,
+        TOOL_CALLS_PER_PERSON_PER_HOUR: limits.toolCallsPerPersonPerHour,
       },
+    ],
+    [
+      "ratelimits",
+      [
+        {
+          name: "TOKEN_LIMIT",
+          namespace_id: "2132001",
+          simple: { limit: limits.tokensPerPersonPerHour, period: 60 },
+        },
+        {
+          name: "TOOL_CALL_LIMIT",
+          namespace_id: "2132002",
+          simple: { limit: limits.toolCallsPerPersonPerHour, period: 60 },
+        },
+      ],
     ],
   ];
   if (dev) {

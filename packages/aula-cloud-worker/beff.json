@@ -1,5 +1,6 @@
 {
   "parser": "./cli/parsers.ts",
   "outputDir": "./generated",
-  "stringFormats": [{ "name": "Url" }]
+  "stringFormats": [{ "name": "Url" }],
+  "numberFormats": [{ "name": "WholeNumber" }]
 }

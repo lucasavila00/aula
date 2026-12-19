@@ -137,7 +137,7 @@ cloud=$(mktemp -d)
   npm install --no-audit --no-fund
   npx aula-cloud wrangler
   WRANGLER_SEND_METRICS=false npx wrangler deploy --dry-run --outdir out
-  for name in Build Builder Hosted Registry Source; do grep -x "  $name," out/worker.js > /dev/null; done
+  for name in Build BuildGate Builder Hosted Registry Source; do grep -x "  $name," out/worker.js > /dev/null; done
 )
 rm -rf "$cloud"
 

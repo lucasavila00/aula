@@ -68,7 +68,10 @@ async function builtLink(env: Env, config: Settings, link: string): Promise<Buil
   if (at == null) return no(`is no video: ${named} has no published video`);
   const build = await readBuild(env.BUNDLES, named, at);
   if (build == null) return no(`is no video yet: the build of ${at} has not ended`);
-  if ("errors" in build) return no(`is no video: the build of ${at} failed (list gives its errors)`);
+  if ("errors" in build) {
+    const why = build.refused === true ? "was refused" : "failed";
+    return no(`is no video: the build of ${at} ${why} (list gives its errors)`);
+  }
   if (!build.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
   return { repository: named, commit, video, build };
 }

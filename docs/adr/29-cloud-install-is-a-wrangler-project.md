@@ -4,7 +4,7 @@
 
 `@beff/aula-cloud` is the Worker of aula-cloud, its web app, the Dockerfile of its builds and the Wrangler config of the release (`wrangler.base.jsonc`). It has one command, `aula-cloud wrangler`.
 
-An install is a small project of the company: `package.json` and `aula-cloud.jsonc`, with the six settings that the company chooses. The deploy is two steps: `npx aula-cloud wrangler` writes `.aula-cloud/wrangler.jsonc` (the config of the release, with the routes and the vars of the settings) and points Wrangler at it with `.wrangler/deploy/config.json`. Then `npx wrangler deploy` deploys it. The `example/` folder of the package is that project.
+An install is a small project of the company: `package.json` and `aula-cloud.jsonc`, with the settings that the company chooses. The deploy is two steps: `npx aula-cloud wrangler` writes `.aula-cloud/wrangler.jsonc` (the config of the release, with the routes, the vars and the rate limits of the settings) and points Wrangler at it with `.wrangler/deploy/config.json`. Then `npx wrangler deploy` deploys it. The `example/` folder of the package is that project.
 
 | Part | How it gets to Cloudflare |
 | --- | --- |

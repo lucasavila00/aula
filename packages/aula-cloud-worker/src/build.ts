@@ -49,7 +49,8 @@ import { Parsers } from "../cli/parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept, versionsOfRepository } from "./cache.ts";
 import { cueVoice } from "./narration.ts";
 import { ownPlayer, PLAYER_MANIFEST, player, playerOrRefusal } from "./players.ts";
-import { archivedRepository, buildEnded, buildStarted } from "./records.ts";
+import { archivedRepository, buildEnded, buildRefused, buildStarted, buildsSince, claimBuildStart } from "./records.ts";
+import { buildLimitReachedMessage, clockOf, HOUR_MS } from "./limits.ts";
 import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as openRepository } from "./repos.ts";
 import { objectId, onePack, publishBase, squashBytes, squashedOf } from "./squash.ts";
 import { randomId, storeSite } from "./upload.ts";
@@ -61,9 +62,12 @@ export interface StepTime {
 }
 
 /** The build of a commit, in R2 at builds/<repository>/<commit>.json: the id of its site and the
- * folder of each video, or why it failed; and the time of each step (none in a build of an older
- * release). */
-export type Built = ({ readonly site: string; readonly videos: readonly string[] } | { readonly errors: string }) & {
+ * folder of each video, or why it failed; a refused build has `errors` and `refused: true`; and
+ * the time of each step (none in a build of an older release). */
+export type Built = (
+  | { readonly site: string; readonly videos: readonly string[] }
+  | { readonly errors: string; readonly refused?: true | null | undefined }
+) & {
   readonly steps?: readonly StepTime[] | null | undefined;
 };
 
@@ -444,42 +448,96 @@ export class Builder extends DurableObject<Env> {
   }
 
   /** Builds a commit of a repository and writes its build, if it has none. `branch` is the branch
-   * of the push; `pushedAt` is its time, in milliseconds since the epoch. */
-  async build(repository: string, commit: string, branch: string, pushedAt: number): Promise<void> {
+   * of the push; `pushedAt` is its time, in milliseconds since the epoch; `pushedBy` is the email
+   * of the person who pushed it (null for a base build or a publish). A push over
+   * `buildsPerPersonPerHour` is written as refused and starts no Container. A build waits in the
+   * gate for a free slot when `buildsAtOnce` builds run; a base build of a running job holds its
+   * parent's slot (`holdsSlot`). */
+  async build(
+    repository: string,
+    commit: string,
+    branch: string,
+    pushedAt: number,
+    pushedBy?: string | null | undefined,
+    holdsSlot?: boolean | null | undefined,
+  ): Promise<void> {
     await locked(this.lock, async () => {
       if ((await readBuild(this.env.BUNDLES, repository, commit)) != null) return;
-      await buildStarted(this.env.DB, { repository, branch, commit });
-      const running = runningKey(repository, commit);
-      await using clearRunning = {
-        [Symbol.asyncDispose]: async () => {
-          await this.env.BUNDLES.delete(running);
-        },
-      };
-      const log = { repository, commit, main: null };
-      const steps = recordSteps(log, pushedAt, async (now) => {
-        await this.env.BUNDLES.put(running, JSON.stringify(now));
-      });
-      let job: Job;
-      try {
-        job = await this.job(repository, commit, null, branch, steps, null);
-      } catch (error) {
-        // A thrown Container or infrastructure error still ends the build, so list never leaves
-        // it "building" forever.
-        const message = error instanceof Error ? error.message : String(error);
-        job = { built: { errors: `the build failed:\n${message}`, steps: steps.end() }, merge: null, step: null };
-      }
-      if ("built" in job) {
-        await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
-        if (!("errors" in job.built)) {
-          if (job.snapshot != null) {
-            await this.env.BUNDLES.put(snapshotKey(repository, commit), job.snapshot);
-          }
-          if (job.diff != null) {
-            await this.env.BUNDLES.put(diffKey(repository, commit), JSON.stringify(job.diff));
-          }
+      const limits = settings(this.env).limits;
+      const now = Date.now();
+      const since = new Date(now - HOUR_MS).toISOString();
+      const pushedAtIso = new Date(pushedAt).toISOString();
+      const person = pushedBy == null || pushedBy === "" ? null : pushedBy;
+      const claimed = await claimBuildStart(
+        this.env.DB,
+        { repository, branch, commit, pushedBy: person, startedAt: pushedAtIso },
+        person == null ? null : { perHour: limits.buildsPerPersonPerHour, since },
+      );
+      if (!claimed) {
+        const stats = person == null ? null : await buildsSince(this.env.DB, person, since);
+        if (person != null && stats != null && stats.count >= limits.buildsPerPersonPerHour) {
+          const oldest = stats.oldest == null ? Number.NaN : Date.parse(stats.oldest);
+          const after = clockOf((Number.isNaN(oldest) ? now : oldest) + HOUR_MS);
+          const message = buildLimitReachedMessage({
+            limit: limits.buildsPerPersonPerHour,
+            email: person,
+            commit,
+            after,
+          });
+          await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify({ errors: message, refused: true }));
+          await buildRefused(this.env.DB, {
+            repository,
+            branch,
+            commit,
+            pushedBy: person,
+            startedAt: new Date().toISOString(),
+          });
+          console.log(JSON.stringify({ message: "aula-cloud build refused", repository, commit, pushedBy: person }));
         }
-        await buildEnded(this.env.DB, repository, commit, job.built, job.step);
-        ended(log, job.built);
+        return;
+      }
+      const slotKey = `build:${repository}:${commit}`;
+      const gate = this.env.BUILD_GATE.getByName("gate");
+      let slotted = false;
+      if (holdsSlot !== true) {
+        await gate.acquire(slotKey);
+        slotted = true;
+      }
+      try {
+        const running = runningKey(repository, commit);
+        await using clearRunning = {
+          [Symbol.asyncDispose]: async () => {
+            await this.env.BUNDLES.delete(running);
+          },
+        };
+        const log = { repository, commit, main: null };
+        const steps = recordSteps(log, pushedAt, async (next) => {
+          await this.env.BUNDLES.put(running, JSON.stringify(next));
+        });
+        let job: Job;
+        try {
+          job = await this.job(repository, commit, null, branch, steps, null);
+        } catch (error) {
+          // A thrown Container or infrastructure error still ends the build, so list never leaves
+          // it "building" forever.
+          const message = error instanceof Error ? error.message : String(error);
+          job = { built: { errors: `the build failed:\n${message}`, steps: steps.end() }, merge: null, step: null };
+        }
+        if ("built" in job) {
+          await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
+          if (!("errors" in job.built)) {
+            if (job.snapshot != null) {
+              await this.env.BUNDLES.put(snapshotKey(repository, commit), job.snapshot);
+            }
+            if (job.diff != null) {
+              await this.env.BUNDLES.put(diffKey(repository, commit), JSON.stringify(job.diff));
+            }
+          }
+          await buildEnded(this.env.DB, repository, commit, job.built, job.step);
+          ended(log, job.built);
+        }
+      } finally {
+        if (slotted) await gate.release(slotKey);
       }
     });
   }
@@ -513,7 +571,10 @@ export class Builder extends DurableObject<Env> {
       return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
     if ("errors" in built) {
       return {
-        refused: `${commit} failed its build: fix the errors that list gives, push, and publish the new commit`,
+        refused:
+          built.refused === true
+            ? `${commit} was refused its build: ${built.errors}`
+            : `${commit} failed its build: fix the errors that list gives, push, and publish the new commit`,
       };
     }
     const snapshot = await readSnapshot(this.env.BUNDLES, repository, commit);
@@ -580,16 +641,24 @@ export class Builder extends DurableObject<Env> {
       result = built;
     } else {
       const log = { repository, commit, main };
-      const job = await this.job(
-        repository,
-        commit,
-        { main, base: mergeBase, bytes },
-        null,
-        recordSteps(log, Date.now(), null),
-        async (merge) => {
-          await buildStarted(this.env.DB, { repository, branch: "main", commit: merge.oid });
-        },
-      );
+      const gate = this.env.BUILD_GATE.getByName("gate");
+      const slotKey = `publish:${repository}:${commit}:merge`;
+      await gate.acquire(slotKey);
+      let job: Job;
+      try {
+        job = await this.job(
+          repository,
+          commit,
+          { main, base: mergeBase, bytes },
+          null,
+          recordSteps(log, Date.now(), null),
+          async (merge) => {
+            await buildStarted(this.env.DB, { repository, branch: "main", commit: merge.oid });
+          },
+        );
+      } finally {
+        await gate.release(slotKey);
+      }
       if ("conflicts" in job) {
         return {
           refused: `${commit} conflicts with main (${main}) in ${job.conflicts.join(", ")}: pull main, merge it into the draft (never rebase), fix these files, push and publish again`,
@@ -640,15 +709,23 @@ export class Builder extends DurableObject<Env> {
       if (own != null && fits) {
         await this.env.BUNDLES.put(diffKey(repository, squash), JSON.stringify({ ...own, base: main }));
       } else {
-        const job = await this.job(
-          repository,
-          squash,
-          null,
-          "main",
-          recordSteps({ repository, commit: squash, main }, Date.now(), null),
-          null,
-          { base: main },
-        );
+        const gate = this.env.BUILD_GATE.getByName("gate");
+        const slotKey = `publish:${repository}:${commit}:diff`;
+        await gate.acquire(slotKey);
+        let job: Job;
+        try {
+          job = await this.job(
+            repository,
+            squash,
+            null,
+            "main",
+            recordSteps({ repository, commit: squash, main }, Date.now(), null),
+            null,
+            { base: main },
+          );
+        } finally {
+          await gate.release(slotKey);
+        }
         if ("built" in job && job.diff != null) {
           await this.env.BUNDLES.put(diffKey(repository, squash), JSON.stringify(job.diff));
         }
@@ -888,7 +965,14 @@ export class Builder extends DurableObject<Env> {
       if (base != null && base !== commit) {
         let built = await readBuild(this.env.BUNDLES, repository, base);
         if (built == null) {
-          await this.env.BUILDER.getByName(`build:${repository}:${base}`).build(repository, base, "main", Date.now());
+          await this.env.BUILDER.getByName(`build:${repository}:${base}`).build(
+            repository,
+            base,
+            "main",
+            Date.now(),
+            null,
+            true,
+          );
           built = await readBuild(this.env.BUNDLES, repository, base);
         }
         if (built == null) return failed("base build", `the build of ${base} gave no result`);
@@ -1193,11 +1277,26 @@ export class Hosted extends WorkerEntrypoint<Env, { builder: string }> {
   }
 }
 
-/** The branch that a push event moves or deletes: `commit` is null when the push deletes it. */
+/** The branch that a push event moves or deletes: `commit` is null when the push deletes it;
+ * `pusher` is the email of its committer (the person of the push). */
 interface PushEvent {
   readonly repository: string;
   readonly branch: string;
   readonly commit: string | null | undefined;
+  readonly pusher: string | null | undefined;
+}
+
+/** The committer email of the commit `commit` in the commits of the push `payload`, or null. */
+function pusherOf(payload: unknown, commit: string): string | null | undefined {
+  const commits: unknown = Reflect.get(Object(payload), "commits");
+  if (!Array.isArray(commits)) return null;
+  for (const entry of commits) {
+    if (Reflect.get(Object(entry), "id") !== commit) continue;
+    const committer: unknown = Reflect.get(Object(entry), "committer");
+    const email: unknown = Reflect.get(Object(committer), "email");
+    if (typeof email === "string" && email !== "") return email;
+  }
+  return null;
 }
 
 /** The branch and commit that a push event brings, or null for another event. */
@@ -1212,9 +1311,9 @@ function pushed(event: unknown): PushEvent | null | undefined {
   if (!ref.startsWith("refs/heads/")) return null;
   const branch = ref.slice("refs/heads/".length);
   if (branch === "") return null;
-  if (after === ZERO) return { repository, branch, commit: null };
+  if (after === ZERO) return { repository, branch, commit: null, pusher: null };
   if (!COMMIT.test(after)) return null;
-  return { repository, branch, commit: after };
+  return { repository, branch, commit: after, pusher: pusherOf(payload, after) };
 }
 
 /** The Workflow of each push event of Artifacts (triggers.events of wrangler.base.jsonc): it writes
@@ -1229,7 +1328,7 @@ export class Build extends WorkflowEntrypoint<Env> {
       async () => (await archivedRepository(this.env.DB, push.repository)) != null,
     );
     if (archived) return null;
-    await step.do("head", { retries: { limit: 0, delay: 0 }, timeout: "1 minute" }, async () => {
+    const pusher = await step.do("head", { retries: { limit: 0, delay: 0 }, timeout: "1 minute" }, async () => {
       await refMoved(
         this.env,
         push.repository,
@@ -1237,7 +1336,11 @@ export class Build extends WorkflowEntrypoint<Env> {
         push.commit,
         event.timestamp.toISOString(),
       );
-      return null;
+      if (push.pusher != null || push.commit == null) return push.pusher == null ? null : push.pusher;
+      using repo = await openRepository(this.env.ARTIFACTS, push.repository);
+      const read = repo == null ? null : await repo.readCommit(push.commit);
+      const email = read?.committer.email;
+      return email == null ? null : email;
     });
     const commit = push.commit;
     if (commit == null || push.branch === "main") return null;
@@ -1247,6 +1350,7 @@ export class Build extends WorkflowEntrypoint<Env> {
         commit,
         push.branch,
         event.timestamp.getTime(),
+        pusher,
       );
       return null;
     });

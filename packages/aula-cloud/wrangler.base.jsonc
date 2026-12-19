@@ -39,9 +39,30 @@
       "images": { "base": { "dockerfile": "../node_modules/@beff/aula-cloud/container/Dockerfile" } },
     },
   ],
-  "durable_objects": { "bindings": [{ "name": "BUILDER", "class_name": "Builder" }] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "BUILDER", "class_name": "Builder" },
+      { "name": "BUILD_GATE", "class_name": "BuildGate" },
+    ],
+  },
+  // The limits of `tokensPerPersonPerHour` and `toolCallsPerPersonPerHour`: the command sets each
+  // number from aula-cloud.jsonc. The Workers rate limiting binding counts per key (the email of
+  // the person) in its period.
+  "ratelimits": [
+    {
+      "name": "TOKEN_LIMIT",
+      "namespace_id": "2132001",
+      "simple": { "limit": 1, "period": 60 },
+    },
+    {
+      "name": "TOOL_CALL_LIMIT",
+      "namespace_id": "2132002",
+      "simple": { "limit": 1, "period": 60 },
+    },
+  ],
   "exports": {
     "Builder": { "type": "durable-object", "storage": "sqlite" },
+    "BuildGate": { "type": "durable-object", "storage": "sqlite" },
     "Build": { "type": "workflow", "name": "aula-cloud-build" },
   },
   "triggers": {

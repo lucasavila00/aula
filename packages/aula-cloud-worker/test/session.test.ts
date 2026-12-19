@@ -24,6 +24,12 @@ const config: Settings = {
   clientSecret: "client secret",
   maxBytes: 1000,
   language: "en",
+  limits: {
+    buildsPerPersonPerHour: 20,
+    buildsAtOnce: 4,
+    tokensPerPersonPerHour: 30,
+    toolCallsPerPersonPerHour: 600,
+  },
 };
 
 test("Sign out at an issuer with no sign-out ends the session and goes to /signed-out", async () => {

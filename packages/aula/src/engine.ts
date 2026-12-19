@@ -456,7 +456,10 @@ const collected = new FinalizationRegistry<number>((id) => {
  * handle is freed when it is collected (jco's dispose of a handle from a list frees the
  * wrong handle). */
 export function wrap(handle: RawMobject): Mobject {
-  return wrappers.get(handle.id())?.deref() ?? new Mobject(handle);
+  const existing = wrappers.get(handle.id())?.deref();
+  // A wrapper of an ended run holds a freed node: never reuse it when the engine gives its id to
+  // a node of a later run (the ids of freed nodes come back).
+  return existing != null && existing[RUN] === run ? existing : new Mobject(handle);
 }
 
 /** The handles that came in a list (`children`, `family`, `mobjects`): jco's dispose of one of

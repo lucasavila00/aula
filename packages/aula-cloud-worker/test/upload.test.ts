@@ -14,6 +14,12 @@ const config: Settings = {
   clientSecret: "client secret",
   maxBytes: 2_000_000,
   language: "en",
+  limits: {
+    buildsPerPersonPerHour: 20,
+    buildsAtOnce: 4,
+    tokensPerPersonPerHour: 30,
+    toolCallsPerPersonPerHour: 600,
+  },
 };
 
 class FakeBucket {

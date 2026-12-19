@@ -28,6 +28,12 @@ const config: Settings = {
   clientSecret: "client secret",
   maxBytes: 1000,
   language: "en",
+  limits: {
+    buildsPerPersonPerHour: 20,
+    buildsAtOnce: 4,
+    tokensPerPersonPerHour: 30,
+    toolCallsPerPersonPerHour: 600,
+  },
 };
 
 const token = (claims: Record<string, unknown>, audience: string): Promise<string> =>

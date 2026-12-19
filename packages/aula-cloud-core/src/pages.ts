@@ -12,11 +12,13 @@ export type PageProps = {
   readonly current: string;
 };
 
-/** The result of the check of a commit: its build (npm ci, aula check, aula site). */
+/** The result of the check of a commit: its build (npm ci, aula check, aula site). A build over
+ * `buildsPerPersonPerHour` is refused, with its message. */
 export type Check =
   | { readonly state: "building"; readonly step?: string | null | undefined }
   | { readonly state: "passed" }
-  | { readonly state: "failed"; readonly errors: string };
+  | { readonly state: "failed"; readonly errors: string }
+  | { readonly state: "refused"; readonly errors: string };
 
 /** A video of a build: its folder, the title, the description and the chapter count of its
  * bundle, and its link. */
@@ -56,7 +58,7 @@ export type VideoLink = {
 };
 
 /** The state of a build. */
-export type BuildState = "building" | "passed" | "failed";
+export type BuildState = "building" | "passed" | "failed" | "refused";
 
 /** A build row of the lists. */
 export type BuildRow = {
