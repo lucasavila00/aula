@@ -1,5 +1,13 @@
 # @beff/aula-player
 
+## 0.41.0
+
+### Patch Changes
+
+- 4cde1bb: The page loads the thumbnail modules of a wave together before it draws any of them, so the
+  thumbnails of the first screen show together.
+  - @beff/aula@0.41.0
+
 ## 0.40.0
 
 ### Patch Changes
