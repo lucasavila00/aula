@@ -179,12 +179,16 @@ test("a submenu's note describes its row, shows in the sheet at 360 px, and take
   await page.keyboard.press("Escape");
 });
 
-/** The mode of the page and its background colour. */
+/** The mode of the page, its background colour (`bg-page-bg` on the body, #2156) and the color
+ * scheme of the document. */
 const pageMode = (target: Page): Promise<{ mode: string | null | undefined; background: string; scheme: string }> =>
   target.evaluate(() => {
     const root = document.documentElement;
-    const style = getComputedStyle(root);
-    return { mode: root.getAttribute("data-mode"), background: style.backgroundColor, scheme: style.colorScheme };
+    return {
+      mode: root.getAttribute("data-mode"),
+      background: getComputedStyle(document.body).backgroundColor,
+      scheme: getComputedStyle(root).colorScheme,
+    };
   });
 
 /** The colour of the selected tab (the accent of the page) and of the player box. */
