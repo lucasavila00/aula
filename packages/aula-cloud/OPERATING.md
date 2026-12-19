@@ -293,7 +293,7 @@ The build of a publish that merges has `with main` after the commit, and a step 
 | `the site of aula site is refused: no player for aula <version>` | npm has no player for the aula version of the repository. | Use an aula version that has a release on npm. |
 | `npm ci failed`, `aula check failed` or `aula site failed` | The repository. | None in the install: the agent that makes the video fixes it. |
 
-A build has 30 minutes, and the app does not start it again. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files in R2.
+A build has 30 minutes, and the app does not start it again. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files in R2.
 
 ## What R2 holds
 
@@ -301,6 +301,7 @@ A build has 30 minutes, and the app does not start it again. The Container has n
 | --- | --- | --- |
 | `sites/<id>/…`, `sites/<id>.json` | The files of one upload or of one build. | Each link of that site stops, a published link too. |
 | `builds/<repository>/<commit>.json` | The result of the build of a commit. | The commit shows as building, gets no new build, and cannot be published. |
+| `running/<repository>/<commit>.json` | The step of a build that runs. The build deletes it when it ends. | `list` shows only `building` for that commit. |
 | `hosted/<sha256>/<name>` | The hosted files of the language. | Each build fails, and the repositories with `cloud` cannot download them, until the next `deploy` or a player fetch copies them again. |
 | `players/<version>/…` | The files of the player of an aula version. | Each video of that version stops, until the next upload or build fetches the player from npm again. |
 | `used/<id>` | An upload URL that was used. | That URL works a second time, during its hour. |
