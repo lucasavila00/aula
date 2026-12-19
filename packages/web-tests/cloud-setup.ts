@@ -123,8 +123,8 @@ interface Packed {
   cloud: string;
 }
 
-/** Builds and packs the packages of this checkout into `folder`. The build of the CLI builds the
- * player, so the player is packed from its dist/ as it is, with no second build. */
+/** Builds and packs the packages of this checkout into `folder`. The player is the one that
+ * `pnpm install` built (its dist/, which the CLI bundles too): no step builds it again. */
 async function pack(folder: string): Promise<Packed> {
   const packed = {
     aula: join(folder, "aula.tgz"),
@@ -132,7 +132,8 @@ async function pack(folder: string): Promise<Packed> {
     player: join(folder, "aula-player.tgz"),
     cloud: join(folder, "aula-cloud.tgz"),
   };
-  run("pnpm", ["--filter", "@beff/aula", "--filter", "@beff/aula-cli", "--filter", "@beff/aula-cloud", "build"], ROOT);
+  run("pnpm", ["--filter", "@beff/aula", "--filter", "@beff/aula-cloud", "build"], ROOT);
+  run("node", ["packages/aula-cli/scripts/bundle.ts"], ROOT);
   run("pnpm", ["--dir", "packages/aula", "pack", "--out", packed.aula], ROOT);
   run("pnpm", ["--dir", "packages/aula-cli", "pack", "--out", packed.cli], ROOT);
   run("pnpm", ["--dir", "packages/aula-cloud", "pack", "--out", packed.cloud], ROOT);
