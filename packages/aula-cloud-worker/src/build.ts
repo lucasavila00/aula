@@ -4,7 +4,7 @@
 // (container/Dockerfile of @beff/aula-cloud) that runs the normal CLI: `npm ci`, then the step
 // `player` gets the player of the CLI's aula version into R2 (`player()`), then `aula check`, the
 // step `narration` (`aula narrate`: the finished cues of `cloud/voice` that R2 does not have,
-// narration.ts) and `aula site`. The Worker stores the site with `storeSite` (upload.ts), writes the build of the
+// narration.ts, narration-worker.ts) and `aula site`. The Worker stores the site with `storeSite` (upload.ts), writes the build of the
 // commit in R2: the site and its videos, or the errors, and records the build in D1 (records.ts).
 //
 // The Container runs code that a chat wrote, so:
@@ -13,7 +13,7 @@
 //   narrates with the voice weights of aula's host, or of the app when the root's aula.json names
 //   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2
 //   only (`readHosted`; the first `player()` of an aula version fills it);
-// - it asks the Worker for the speech of Cloudflare AI at http://narration/ (narration.ts), and
+// - it asks the Worker for the speech of Cloudflare AI at http://narration/ (narration-worker.ts), and
 //   gives it each finished cue there;
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
 //   the repository: the Container holds no token, and a push there is refused;
@@ -163,7 +163,7 @@ export async function readHosted(
 }
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
-/** The host name of the narration of `cloud/voice` in the Container (narration.ts). */
+/** The host name of the narration of `cloud/voice` in the Container (narration-worker.ts). */
 const NARRATION_HOST = "narration";
 /** The longest errors that a build keeps: the end of the output. */
 export const ERRORS_LENGTH = 20_000;
