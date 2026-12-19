@@ -397,9 +397,25 @@ export async function putHosted(app: string, manifest: unknown): Promise<unknown
   return hostedFiles;
 }
 
-/** The redirect URI of the MCP client of the tests: a port of this machine where nothing listens.
- * The browser of a sign-in never loads it: the page of the sign-in answers it itself. */
-const CLIENT_CALLBACK = "http://127.0.0.1:9/callback";
+/** A local HTTP server at a free port that answers the callback of an MCP client with "signed
+ * in". The browser of the sign-in never loads a page of another host, and the port is not one
+ * that Chromium blocks as unsafe (9). */
+async function callbackServer(): Promise<{ url: string; [Symbol.asyncDispose]: () => Promise<void> }> {
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    response.end("signed in");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address == null || typeof address === "string") throw new Error("the callback server has no port");
+  return {
+    url: `http://127.0.0.1:${String(address.port)}/callback`,
+    [Symbol.asyncDispose]: async () => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
 
 /** The tokens of the app that /token gives an MCP client. */
 export interface Tokens {
@@ -432,12 +448,13 @@ export async function appToken(
  * `context` (a browser context of its own: the web app signs in in another), and the client takes
  * the tokens of the code (/token). */
 export async function signIn(context: BrowserContext): Promise<{ client: string } & Tokens> {
+  await using callback = await callbackServer();
   const registered = await fetch(`${APP}/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       client_name: "the MCP client of the tests",
-      redirect_uris: [CLIENT_CALLBACK],
+      redirect_uris: [callback.url],
       token_endpoint_auth_method: "none",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
@@ -450,7 +467,7 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
   for (const [name, value] of [
     ["response_type", "code"],
     ["client_id", client],
-    ["redirect_uri", CLIENT_CALLBACK],
+    ["redirect_uri", callback.url],
     ["code_challenge", createHash("sha256").update(verifier).digest("base64url")],
     ["code_challenge_method", "S256"],
     ["state", "the state of the client"],
@@ -459,12 +476,11 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
     authorize.searchParams.set(name, value);
   }
   const page = await context.newPage();
-  await page.route(`${CLIENT_CALLBACK}?**`, (route) => route.fulfill({ status: 200, body: "signed in" }));
   await page.goto(authorize.href);
   await expect(page.getByText("Allow the MCP client of the tests to use aula-cloud?")).toBeVisible();
   await expect(page.getByText("An app on your computer")).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
-  const back = (url: URL) => url.href.startsWith(`${CLIENT_CALLBACK}?`);
+  const back = (url: URL) => url.href.startsWith(`${callback.url}?`);
   await page.waitForURL((url) => back(url) || url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
   if (!back(new URL(page.url()))) {
     await page.locator("#username").fill("alice");
@@ -478,7 +494,7 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
   const { status, tokens } = await appToken({
     grant_type: "authorization_code",
     code: returned.get("code") ?? "",
-    redirect_uri: CLIENT_CALLBACK,
+    redirect_uri: callback.url,
     client_id: client,
     code_verifier: verifier,
   });
