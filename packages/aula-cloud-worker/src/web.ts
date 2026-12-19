@@ -59,6 +59,7 @@ import {
 } from "./repos.ts";
 import { clientCallback } from "./oauth.ts";
 import { callback, levelOf, login, logout, sessionUser, signedOut, webSignIn } from "./session.ts";
+import { fileJson, readSite } from "./site.ts";
 import { MANIFEST, SITE_LIST } from "./upload.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
@@ -123,16 +124,19 @@ async function videosOf(
 ): Promise<Video[]> {
   if (built == null || "errors" in built) return [];
   const links = videoLinks(config.app, repository, built.videos, commit);
+  const site = await readSite(env.BUNDLES, built.site);
   return Promise.all(
     built.videos.map(async (video, at): Promise<Video> => {
-      const object = await env.BUNDLES.get(`sites/${built.site}/${video}/${MANIFEST}`);
       // The check of the site (upload.ts) let in only a manifest with a title, a description and
       // a chapter count.
-      const manifest = await object?.json<{
-        title: string;
-        description: string | null | undefined;
-        chapters: number;
-      }>();
+      const manifest =
+        site == null
+          ? null
+          : await fileJson<{
+              title: string;
+              description: string | null | undefined;
+              chapters: number;
+            }>(env.BUNDLES, site, `${video}/${MANIFEST}`);
       if (manifest == null) throw new Error(`the site ${built.site} has no ${MANIFEST} for ${video}`);
       const { title, description, chapters } = manifest;
       return { video, title, description, chapters, link: links[at] ?? "" };
@@ -146,13 +150,15 @@ async function publishedOf(env: Env, config: Settings, repository: string): Prom
   const built = main == null ? null : await readBuild(env.BUNDLES, repository, main);
   if (built == null || "errors" in built) return { kind: "series", series: [] };
   const videos = await videosOf(env, config, repository, built, null);
-  const listed = await env.BUNDLES.list({ prefix: `sites/${built.site}/site-`, delimiter: "/" });
-  const key = listed.objects.find((object) => SITE_LIST.test(object.key.slice(`sites/${built.site}/`.length)))?.key;
-  const object = key == null ? null : await env.BUNDLES.get(key);
+  const site = await readSite(env.BUNDLES, built.site);
+  const path = site == null ? undefined : Object.keys(site.files).find((one) => SITE_LIST.test(one));
   // The check of the site (upload.ts) let in only a site list with a root and its series.
-  const list = await object?.json<{
-    right: { root: Published["kind"]; series: { title: string; videos: { id: string }[] }[] };
-  }>();
+  const list =
+    site == null || path == null
+      ? null
+      : await fileJson<{
+          right: { root: Published["kind"]; series: { title: string; videos: { id: string }[] }[] };
+        }>(env.BUNDLES, site, path);
   if (list == null) throw new Error(`the site ${built.site} has no site list`);
   return {
     kind: list.right.root,

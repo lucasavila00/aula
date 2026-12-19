@@ -26,8 +26,9 @@ import { authorize, grantUser, oauthServer } from "./oauth.ts";
 import { contentType } from "./mime.ts";
 import { mainOf } from "./repos.ts";
 import { levelOf, sessionUser } from "./session.ts";
+import { fileBody, readSite, siteFile } from "./site.ts";
 import { web } from "./web.ts";
-import { PLAYER_FILES, receive, type Site } from "./upload.ts";
+import { PLAYER_FILES, receive } from "./upload.ts";
 
 // The Durable Object of the builds, its Workflow, and the entrypoints of the Container's requests
 // (build.ts).
@@ -69,10 +70,9 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
   if (link != null) {
     const access = await linkAccess(request, url, config);
     if ("denied" in access) return access.denied;
-    const site = await env.BUNDLES.get(`sites/${link}.json`);
+    const site = await readSite(env.BUNDLES, link);
     if (site == null) return text(404, "no video at this link");
-    const { open } = await site.json<Site>();
-    return Response.redirect(await mediaUrl(config, link, open, access.user), 302);
+    return Response.redirect(await mediaUrl(config, link, site.open, access.user), 302);
   }
   // The web app: its pages are isolated too, so that the players in their frames are.
   const page = await web(request, url, env, config);
@@ -135,9 +135,9 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   if ("denied" in access) return access.denied;
   const { user, setCookie } = access;
   const open = config.visibility === "public";
-  const site = await env.BUNDLES.get(`sites/${id}.json`);
+  const site = await readSite(env.BUNDLES, id);
   if (site == null) return text(404, "no video at this link");
-  const { aula } = await site.json<Site>();
+  const { aula } = site;
   let path = decodePath(match?.[2] ?? "");
   if (path == null) return text(404, "not found");
   if (path === HOST_BAR_FILE) {
@@ -166,20 +166,38 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
     if (setCookie != null) headers.append("Set-Cookie", setCookie);
     return new Response(request.method === "HEAD" ? null : object.body, { headers });
   }
-  const object = await env.BUNDLES.get(`sites/${id}/${path}`);
-  if (object == null) return text(404, "not found");
+  if (siteFile(site, path) == null) return text(404, "not found");
+  const etag = JSON.stringify(`${id}:${path}`);
   const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set("ETag", object.httpEtag);
+  headers.set("ETag", etag);
   // A link never changes what it plays.
   headers.set("Cache-Control", `${open ? "public" : "private"}, max-age=31536000, immutable`);
   for (const [name, value] of ISOLATION) headers.set(name, value);
   // The page of a video plays in a frame of the web app, on the app's origin.
   if (path.endsWith(".html")) headers.set("Cross-Origin-Resource-Policy", "cross-origin");
-  const base = new Response(request.method === "HEAD" ? null : object.body, { headers });
-  const response = path.endsWith(".html") && request.method !== "HEAD" ? markHostBar(base, id) : base;
-  if (setCookie != null) response.headers.append("Set-Cookie", setCookie);
+  if (setCookie != null) headers.append("Set-Cookie", setCookie);
+  if (etagMatches(request.headers.get("If-None-Match"), etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  const fetched = await fileBody(env.BUNDLES, site, path, request.headers.get("Range"));
+  if (fetched == null) return text(404, "not found");
+  for (const [name, value] of fetched.headers) headers.set(name, value);
+  if (request.method === "HEAD") {
+    await fetched.body?.cancel();
+    return new Response(null, { status: fetched.status, headers });
+  }
+  const base = new Response(fetched.body, { status: fetched.status, headers });
+  const response = path.endsWith(".html") && fetched.status === 200 ? markHostBar(base, id) : base;
   return response;
+}
+
+/** Whether an If-None-Match header names the ETag `etag`: the tag, a weak tag, or `*`. */
+function etagMatches(header: string | null | undefined, etag: string): boolean {
+  if (header == null) return false;
+  return header.split(",").some((one) => {
+    const tag = one.trim();
+    return tag === "*" || tag === etag || tag === `W/${etag}`;
+  });
 }
 
 /** Adds the `aula-host` meta element to the `<head>` of an HTML page of a site. The mark names
@@ -194,6 +212,7 @@ function markHostBar(page: Response, site: string): Response {
       },
     })
     .transform(page);
+  rewritten.headers.delete("Content-Length");
   return new Response(rewritten.body, {
     status: rewritten.status,
     statusText: rewritten.statusText,

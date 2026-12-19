@@ -1,6 +1,7 @@
 // The upload of a site of `aula site`: the upload URL that the tool `upload` gives, and the
-// upload itself, a tar of the folder. The app runs none of its code: it stores the files in R2 at
-// sites/<id>/, checks each aula-bundle.json, and writes sites/<id>.json last.
+// upload itself, a tar of the folder. The app runs none of its code: it streams the tar into one
+// multipart upload at sites/<id>.tar, checks each aula-bundle.json and the site list, and writes
+// the index of its files at sites/<id>.json last.
 //
 // The upload URL is <payload>.<HMAC of the payload>, the payload { id, exp } in base64url. The
 // id is the id of the link. The URL works one time: R2 keeps used/<id>.
@@ -9,6 +10,7 @@ import { type Env, type Settings, text } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { player } from "./players.ts";
+import { type SiteFile, type SiteRecord } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 import { HOST_BAR_FILE } from "./host-bar.ts";
 import { readToken, signToken } from "./token.ts";
@@ -21,12 +23,8 @@ export const PLAYER_FILES = /^(assets\/|isolation\.js$)/;
 export const MANIFEST = "aula-bundle.json";
 /** The site list of aula site: what the root is, and its series. */
 export const SITE_LIST = /^site-[0-9a-f]+\.json$/;
-
-/** What sites/<id>.json keeps: the aula version, and the path that the link opens. */
-export interface Site {
-  readonly aula: string;
-  readonly open: string;
-}
+/** The size of one part of the multipart upload of a tar (R2 needs parts of at least 5 MB). */
+const PART = 10 * 1024 * 1024;
 
 /** 12 random letters and digits of base32: the id of a link. */
 export function randomId(): string {
@@ -84,157 +82,221 @@ export interface StoredSite {
   readonly videos: readonly string[];
 }
 
-/** Stores a tar of the folder of aula site at sites/<id>/ and checks it, as an upload: the site,
+/** Makes sure that R2 has the player of the aula version `aula`, whose files a site of it uses:
+ * the player step of a build, and the check of a site. */
+export async function sitePlayer(env: Env, aula: string): Promise<void> {
+  const prefix = await player(env, aula);
+  if (prefix !== `players/${aula}/`) throw new Refusal(400, `no player for aula ${aula}`);
+}
+
+/** Stores a tar of the folder of aula site at sites/<id>.tar and checks it, as an upload: the site,
  * or why it is refused (then nothing of it stays in R2). Each build of the app goes through it too:
- * the output of a Container is user input. */
+ * the output of a Container is user input. The index of the files goes to sites/<id>.json last. */
 export async function storeSite(
   body: ReadableStream<Uint8Array>,
   env: Env,
   config: Settings,
   id: string,
 ): Promise<StoredSite | { readonly refused: Refusal }> {
-  const stored: string[] = [];
-  const time: StoreTime = { read: 0, put: 0, player: 0, bytes: 0 };
+  const files = new Map<string, SiteFile>();
+  const manifests = new Map<string, string>();
+  const lists: string[] = [];
+  const time: StoreTime = { read: 0, upload: 0, player: 0, bytes: 0 };
+  const started = Date.now();
+  const multipart = await env.BUNDLES.createMultipartUpload(`sites/${id}.tar`, {
+    httpMetadata: { contentType: "application/x-tar" },
+  });
+  const parts = new Parts(multipart, time);
+  let completed = false;
   try {
-    const started = Date.now();
-    const upload = await store(
-      body,
-      env.BUNDLES,
-      `sites/${id}/`,
-      config.maxBytes,
-      tooLargeRefusal(config.maxBytes),
-      stored,
-      time,
-    );
+    const tooLarge = tooLargeRefusal(config.maxBytes);
+    const stream = indexedStream(body, parts, config.maxBytes, tooLarge, time);
+    await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset, raw) => {
+      if (PLAYER_FILES.test(path)) return;
+      if (path === HOST_BAR_FILE || path.endsWith(`/${HOST_BAR_FILE}`)) {
+        throw new Refusal(
+          400,
+          `the upload has a file named ${HOST_BAR_FILE}: the media origin answers that path itself`,
+        );
+      }
+      const isManifest = path === MANIFEST || path.endsWith(`/${MANIFEST}`);
+      const isList = SITE_LIST.test(path);
+      let source: string | null | undefined = null;
+      if (isManifest || isList) {
+        const chunks: Uint8Array[] = [];
+        for await (const chunk of raw) chunks.push(chunk);
+        source = new TextDecoder().decode(concat(chunks));
+      }
+      time.bytes += size;
+      files.set(path, { offset, size, type: contentType(path) });
+      if (isManifest && source != null) manifests.set(path, source);
+      if (isList && source != null) lists.push(source);
+    });
     const tarEnd = Date.now();
-    const site = await check(upload, env, time);
+    const site = await check({ files, manifests, lists }, env, time);
     const checked = Date.now();
-    await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site));
+    const completeStart = Date.now();
+    await multipart.complete(parts.uploaded);
+    completed = true;
+    time.upload += Date.now() - completeStart;
     // Where the time of a store goes (`wrangler tail`, the Workers logs, the output of `dev`).
+    console.log(
+      JSON.stringify({
+        message: "aula-cloud store upload",
+        site: id,
+        parts: parts.uploaded.length,
+        ms: time.upload,
+      }),
+    );
+    const recordStart = Date.now();
+    await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site));
     console.log(
       JSON.stringify({
         message: "aula-cloud store",
         site: id,
-        files: upload.files.size,
+        files: files.size,
         bytes: time.bytes,
         tarMs: tarEnd - started,
         readMs: time.read,
-        putMs: time.put,
+        uploadMs: time.upload,
         checkMs: checked - tarEnd - time.player,
         playerMs: time.player,
-        siteJsonMs: Date.now() - checked,
+        siteJsonMs: Date.now() - recordStart,
       }),
     );
-    const videos = [...upload.manifests.keys()].map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""));
+    const videos = [...manifests.keys()].map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""));
     return { id, videos: videos.toSorted() };
   } catch (error) {
+    if (!completed) await multipart.abort();
     if (!(error instanceof Refusal)) throw error;
-    for (let at = 0; at < stored.length; at += 1000) await env.BUNDLES.delete(stored.slice(at, at + 1000));
     return { refused: error };
   }
 }
 
 const megabytes = (bytes: number): string => String(Math.round(bytes / 1e6));
 
-/** The time of a store, in milliseconds: waiting for the bytes of the tar (read), the R2 puts of
- * its files (put), and the player of its aula version; and the bytes of its files. */
+/** The time of a store, in milliseconds: waiting for the bytes of the tar (read), the multipart
+ * upload of `sites/<id>.tar` (upload), and the player of its aula version; and the bytes of its
+ * files. */
 interface StoreTime {
   read: number;
-  put: number;
+  upload: number;
   player: number;
   bytes: number;
 }
 
-/** The chunks of `data`, adding the time spent waiting for each to `time.read`. */
-async function* timed(data: AsyncGenerator<Uint8Array>, time: StoreTime): AsyncGenerator<Uint8Array> {
-  for (;;) {
+/** The parts of the multipart upload of a tar: parts of PART bytes, and the last part smaller. */
+class Parts {
+  private readonly pending: Uint8Array[] = [];
+  private pendingBytes = 0;
+  readonly uploaded: R2UploadedPart[] = [];
+  private readonly upload: R2MultipartUpload;
+  private readonly time: StoreTime;
+
+  constructor(upload: R2MultipartUpload, time: StoreTime) {
+    this.upload = upload;
+    this.time = time;
+  }
+
+  /** Adds `chunk` to the parts, uploading a part each time PART bytes are ready. */
+  async write(chunk: Uint8Array): Promise<void> {
+    let rest = chunk;
+    while (rest.length > 0) {
+      const room = PART - this.pendingBytes;
+      if (rest.length < room) {
+        this.pending.push(rest);
+        this.pendingBytes += rest.length;
+        return;
+      }
+      this.pending.push(rest.subarray(0, room));
+      this.pendingBytes += room;
+      rest = rest.subarray(room);
+      await this.flush();
+    }
+  }
+
+  /** Uploads the bytes of the pending part, if there are any. */
+  async flush(): Promise<void> {
+    if (this.pendingBytes === 0) return;
+    const bytes = concat(this.pending);
+    this.pending.length = 0;
+    this.pendingBytes = 0;
+    const partNumber = this.uploaded.length + 1;
     const start = Date.now();
-    const next = await data.next();
-    time.read += Date.now() - start;
-    if (next.done === true) return;
-    yield next.value;
+    const part = await this.upload.uploadPart(partNumber, bytes);
+    this.time.upload += Date.now() - start;
+    this.uploaded.push(part);
+  }
+
+  /** Drops the pending bytes: the upload is too large and will be aborted. */
+  drop(): void {
+    this.pending.length = 0;
+    this.pendingBytes = 0;
   }
 }
 
+/** The tar stream for the index: each chunk of `body` goes to `parts` and on to the reader. Over
+ * the limit of the upload, it stops uploading and drains the body, then refuses with `tooLarge`. */
+function indexedStream(
+  body: ReadableStream<Uint8Array>,
+  parts: Parts,
+  limit: number,
+  tooLarge: Refusal,
+  time: StoreTime,
+): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  let total = 0;
+  let over = false;
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      for (;;) {
+        const start = Date.now();
+        const { value, done } = await reader.read();
+        time.read += Date.now() - start;
+        if (done) {
+          if (over) {
+            controller.error(tooLarge);
+            return;
+          }
+          try {
+            await parts.flush();
+          } catch (error) {
+            controller.error(error);
+            return;
+          }
+          controller.close();
+          return;
+        }
+        if (over) continue;
+        total += value.length;
+        if (total > limit) {
+          over = true;
+          parts.drop();
+          continue;
+        }
+        try {
+          await parts.write(value);
+        } catch (error) {
+          controller.error(error);
+          return;
+        }
+        controller.enqueue(value);
+        return;
+      }
+    },
+    async cancel(reason) {
+      await reader.cancel(reason);
+    },
+  });
+}
+
 interface Upload {
-  /** The size of each file. */
-  readonly files: Map<string, number>;
+  /** The index of each file but the player's: its offset and size in the tar, and its type. */
+  readonly files: Map<string, SiteFile>;
   /** The text of each aula-bundle.json. */
   readonly manifests: Map<string, string>;
   /** The text of each site list. */
   readonly lists: string[];
-}
-
-/** Stores each file of the tar in R2 under prefix (keys in stored), but the player's files. */
-async function store(
-  body: ReadableStream<Uint8Array>,
-  bucket: R2Bucket,
-  prefix: string,
-  limit: number,
-  tooLarge: Refusal,
-  stored: string[],
-  time: StoreTime,
-): Promise<Upload> {
-  const files = new Map<string, number>();
-  const manifests = new Map<string, string>();
-  const lists: string[] = [];
-  await readTar(body, limit, tooLarge, async (path, size, raw) => {
-    if (PLAYER_FILES.test(path)) return;
-    if (path === HOST_BAR_FILE || path.endsWith(`/${HOST_BAR_FILE}`)) {
-      throw new Refusal(400, `the upload has a file named ${HOST_BAR_FILE}: the media origin answers that path itself`);
-    }
-    const before = { read: time.read, put: time.put };
-    const data = timed(raw, time);
-    // One line for each file: the time of its bytes from the tar (read) and of its R2 put.
-    const logFile = (): void => {
-      time.bytes += size;
-      const read = time.read - before.read;
-      const put = time.put - before.put;
-      console.log(JSON.stringify({ message: "aula-cloud store file", path, bytes: size, readMs: read, putMs: put }));
-    };
-    const key = prefix + path;
-    stored.push(key);
-    files.set(path, size);
-    const options = { httpMetadata: { contentType: contentType(path) } };
-    if (path === MANIFEST || path.endsWith(`/${MANIFEST}`) || SITE_LIST.test(path) || size === 0) {
-      const parts: Uint8Array[] = [];
-      for await (const chunk of data) parts.push(chunk);
-      const bytes = concat(parts);
-      if (path.endsWith(MANIFEST)) manifests.set(path, new TextDecoder().decode(bytes));
-      if (SITE_LIST.test(path)) lists.push(new TextDecoder().decode(bytes));
-      const start = Date.now();
-      await bucket.put(key, bytes, options);
-      time.put += Date.now() - start;
-      logFile();
-      return;
-    }
-    const stream = new FixedLengthStream(size);
-    const writer = stream.writable.getWriter();
-    const put = bucket.put(key, stream.readable, options).then(
-      () => null,
-      (error: unknown) => error,
-    );
-    try {
-      for await (const chunk of data) {
-        const start = Date.now();
-        await writer.write(chunk);
-        time.put += Date.now() - start;
-      }
-      const start = Date.now();
-      await writer.close();
-      time.put += Date.now() - start;
-    } catch (error) {
-      await writer.abort(error);
-      await put;
-      throw error;
-    }
-    const start = Date.now();
-    const failed = await put;
-    time.put += Date.now() - start;
-    if (failed != null) throw failed;
-    logFile();
-  });
-  return { files, manifests, lists };
 }
 
 interface Manifest {
@@ -272,7 +334,6 @@ function parseManifest(source: string): Manifest | null | undefined {
   return { aula, files: listed };
 }
 
-/** The checks of an upload: what sites/<id>.json keeps, or a refusal. */
 /** Whether the text is a site list of aula site: what the web app reads of it (web.ts), the
  * kind of the root and the title and the videos of each series. */
 function isSiteList(source: string): boolean {
@@ -297,7 +358,8 @@ function isSiteList(source: string): boolean {
   });
 }
 
-async function check({ files, manifests, lists }: Upload, env: Env, time: StoreTime): Promise<Site> {
+/** The checks of an upload: the site record of sites/<id>.json, or a refusal. */
+async function check({ files, manifests, lists }: Upload, env: Env, time: StoreTime): Promise<SiteRecord> {
   if (manifests.size === 0) {
     throw new Refusal(400, `the upload has no ${MANIFEST}: send the folder that aula site wrote (tar -C out -c .)`);
   }
@@ -319,7 +381,7 @@ async function check({ files, manifests, lists }: Upload, env: Env, time: StoreT
     const manifest = parseManifest(source);
     if (manifest == null) throw new Refusal(400, `${path} is not the manifest of a video bundle of aula`);
     for (const file of manifest.files) {
-      if (files.get(folder + file.path) !== file.bytes) {
+      if (files.get(folder + file.path)?.size !== file.bytes) {
         throw new Refusal(
           400,
           `${path} lists ${file.path} (${String(file.bytes)} bytes), and the upload does not have it`,
@@ -336,8 +398,12 @@ async function check({ files, manifests, lists }: Upload, env: Env, time: StoreT
   }
   if (aula == null) throw new Refusal(400, `the upload has no ${MANIFEST}`);
   const start = Date.now();
-  await player(env, aula);
+  await sitePlayer(env, aula);
   time.player += Date.now() - start;
   const only = manifests.size === 1 ? [...manifests.keys()][0] : undefined;
-  return { aula, open: only == null ? "" : only.slice(0, -MANIFEST.length) };
+  return {
+    aula,
+    open: only == null ? "" : only.slice(0, -MANIFEST.length),
+    files: Object.fromEntries(files),
+  };
 }

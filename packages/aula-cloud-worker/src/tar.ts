@@ -31,6 +31,7 @@ class Input {
   private total = 0;
   private readonly limit: number;
   private readonly tooLarge: Refusal;
+  private position = 0;
 
   constructor(body: ReadableStream<Uint8Array>, limit: number, tooLarge: Refusal) {
     this.reader = body.getReader();
@@ -40,6 +41,11 @@ class Input {
 
   get ready(): number {
     return this.buffer.length - this.offset;
+  }
+
+  /** The number of bytes of the archive that the reader has given out. */
+  get at(): number {
+    return this.position;
   }
 
   /** Reads until n bytes are ready; false at the end of the stream. */
@@ -64,7 +70,10 @@ class Input {
 
   /** Reads the stream to its end, and drops what it reads. */
   async drain(): Promise<void> {
-    while (await this.fill(this.ready + 1)) this.offset = this.buffer.length;
+    while (await this.fill(this.ready + 1)) {
+      this.position += this.buffer.length - this.offset;
+      this.offset = this.buffer.length;
+    }
   }
 
   /** The next n bytes, or null at the end of the stream. */
@@ -72,6 +81,7 @@ class Input {
     if (!(await this.fill(n))) return null;
     const out = this.buffer.subarray(this.offset, this.offset + n);
     this.offset += n;
+    this.position += n;
     return out;
   }
 
@@ -80,6 +90,7 @@ class Input {
     if (this.ready === 0 && !(await this.fill(1))) return null;
     const out = this.buffer.subarray(this.offset, this.offset + Math.min(n, this.ready));
     this.offset += out.length;
+    this.position += out.length;
     return out;
   }
 }
@@ -121,8 +132,9 @@ function clean(name: string, messages: TarMessages): string | null | undefined {
   return path;
 }
 
-/** What the reader does with one file of the tar. */
-export type OnFile = (path: string, size: number, data: AsyncGenerator<Uint8Array>) => Promise<void>;
+/** What the reader does with one file of the tar: its path, size, offset of its bytes in the
+ * archive, and its bytes in chunks. */
+export type OnFile = (path: string, size: number, offset: number, data: AsyncGenerator<Uint8Array>) => Promise<void>;
 
 export async function readTar(
   body: ReadableStream<Uint8Array>,
@@ -166,7 +178,7 @@ export async function readTar(
       longName = type === "L" ? field(bytes) : paxPath(bytes);
     } else if (type === "0" || type === "\0" || type === "7") {
       const path = clean(name, refuse);
-      if (path != null) await onFile(path, size, data());
+      if (path != null) await onFile(path, size, input.at, data());
     }
     // The rest of the file, if onFile did not read it.
     const rest = data();

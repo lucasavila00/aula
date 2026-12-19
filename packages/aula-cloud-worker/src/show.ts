@@ -9,7 +9,7 @@ import type { Card } from "aula-cloud-core";
 import { readBuild } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { branches, mainOf, repository, validRepository } from "./repos.ts";
-import type { Site } from "./upload.ts";
+import { readSite } from "./site.ts";
 
 /** The HTML of the view: scripts/build.ts defines it. */
 declare const CARD_HTML: string;
@@ -34,11 +34,9 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
   }
   const upload = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
   if (upload != null) {
-    const site = await env.BUNDLES.get(`sites/${upload}.json`);
+    const site = await readSite(env.BUNDLES, upload);
     if (site == null) return no("is no video: no upload has this link");
-    // The app wrote it.
-    const { open } = await site.json<Site>();
-    return { kind: "upload", link, video: open.replace(/\/$/, "") || upload };
+    return { kind: "upload", link, video: site.open.replace(/\/$/, "") || upload };
   }
   const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(?:([^/]+)\/)?$/.exec(url.pathname);
   const named = built?.[1];

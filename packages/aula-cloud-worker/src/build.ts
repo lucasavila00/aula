@@ -30,7 +30,8 @@ import { concat } from "./pkt.ts";
 import { PLAYER_MANIFEST, player } from "./players.ts";
 import { buildEnded, buildStarted, buildId, deployed, type PublishVia } from "./records.ts";
 import { branches, descends, MAIN, password, PUBLISH_SECONDS, repository as openRepository, setMain } from "./repos.ts";
-import { randomId, storeSite } from "./upload.ts";
+import { Refusal } from "./tar.ts";
+import { randomId, sitePlayer, storeSite } from "./upload.ts";
 
 /** The time of one step of a build, in milliseconds. */
 export interface StepTime {
@@ -213,6 +214,16 @@ async function sh(container: Container, script: string, cwd: string): Promise<Ra
 
 const tail = (output: string): string =>
   output.length <= ERRORS_LENGTH ? output.trim() : `…${output.slice(-ERRORS_LENGTH).trim()}`;
+
+/** The version of the `@beff/aula-cli` that npm installed in the Container, or null when the
+ * package is not there. */
+async function cliVersion(container: Container): Promise<string | null | undefined> {
+  const cli = await sh(container, "cat ./node_modules/@beff/aula-cli/package.json", SOURCE);
+  if (cli.code !== 0) return null;
+  // The package.json of the CLI that npm installed: its version only.
+  const version: unknown = Reflect.get(Object(JSON.parse(cli.output)), "version");
+  return typeof version === "string" ? version : null;
+}
 
 /** The id of a git object: the SHA-1 of its header and its bytes. */
 async function objectId(type: string, bytes: Uint8Array): Promise<string> {
@@ -413,6 +424,19 @@ export class Builder extends DurableObject<Env> {
         };
       }
     }
+    await steps.next("player");
+    const version = await cliVersion(container);
+    if (version == null) throw new Error("the Container has no @beff/aula-cli package.json");
+    try {
+      await sitePlayer(this.env, version);
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      return {
+        built: { errors: `the player of aula ${version} is refused: ${error.message}`, steps: steps.end() },
+        merge,
+        step: "player",
+      };
+    }
     await steps.next("store");
     const execStart = Date.now();
     const tar = await container.exec(["tar", "-C", OUT, "-c", "--exclude=./assets", "."], { stderr: "ignore" });
@@ -441,11 +465,9 @@ export class Builder extends DurableObject<Env> {
     if (this.missing.length === 0) return "";
     const { language } = settings(this.env);
     const own = `this app builds repositories in ${language} (AULA_LANGUAGE=${language} of .env), and R2 has only their hosted files`;
-    const cli = await sh(container, "cat node_modules/@beff/aula-cli/package.json", SOURCE);
-    // The package.json of the CLI that npm installed: its version only.
-    const version: unknown = cli.code === 0 ? Reflect.get(Object(JSON.parse(cli.output)), "version") : null;
+    const version = await cliVersion(container);
     let hosted: unknown = null;
-    if (typeof version === "string") {
+    if (version != null) {
       const prefix = await player(this.env, version);
       const manifest = await this.env.BUNDLES.get(`${prefix}${PLAYER_MANIFEST}`);
       if (manifest != null) hosted = Reflect.get(Object(await manifest.json()), "hosted");
