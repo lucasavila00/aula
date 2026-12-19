@@ -34,7 +34,7 @@ import { fixtureVideo } from "./repository-video.ts";
 import { run } from "../src/process.ts";
 import { threads } from "./fixtures/test-pool.ts";
 import { exportFormat, run as runCommand } from "../src/run.ts";
-import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
@@ -501,16 +501,17 @@ const shortChapter = AulaChapter({
     }),
   ],
 });
-const shortProject = await resolvedVideo(
-  AulaVideo({
-    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-    id: "export-short",
-    music: false,
-    title: say`Export`,
-    theme,
-    chapters: [lazy(shortChapter)],
-  }),
-);
+const shortVideo = AulaVideo({
+  thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+  id: "export-short",
+  music: false,
+  title: say`Export`,
+  theme,
+  chapters: [lazy(shortChapter)],
+});
+const shortProject = await resolvedVideo(shortVideo);
+/** For the non-commercial voice `phonon/noa`, whose language is es. */
+const shortSpanish = await resolvedVideo(shortVideo, { ...EN, language: "es" });
 
 test.skipIf(!media && process.env["CI"] == null)(
   "export --resolution and --fps: the file has the size and the rate asked for, as ffprobe reports them",
@@ -541,10 +542,10 @@ test.skipIf(!media && process.env["CI"] == null)(
       narrator: oneNarrator(narrator),
       ...threads(),
     });
-    // The options as `parseArgs` gives them (numbers), and the video stream ffprobe must report:
-    // no option (the default, unchanged), a resolution, the other resolutions at 30 fps.
+    // The options as `parseArgs` gives them (numbers), and the video stream ffprobe must report.
+    // The default (no option) is already exported and checked at 1280x720 and 60 fps by the
+    // captions tests below.
     const cases: { values: Map<string, number | string>; width: number; height: number; rate: string }[] = [
-      { values: new Map(), width: 1280, height: 720, rate: "60/1" },
       { values: new Map([["--resolution", 1080]]), width: 1920, height: 1080, rate: "60/1" },
       {
         values: new Map([
@@ -816,21 +817,20 @@ test.skipIf(!media && process.env["CI"] == null)(
         ...threads(),
       }),
     );
-    const loaded = await fixtureVideo(capabilities, ROOT, path.join(ROOT, "fixtures/language-es"));
     // The video has no notice of its own: the voice notice still shows.
-    expect(loaded.video.theme.picture.notice).toBe(false);
+    expect(shortSpanish.theme.picture.notice).toBe(false);
     const notice = getEngine(tested).site.runNotice("phonon/noa", undefined);
     if (notice == null) throw new Error("phonon/noa has no notice");
     expect(notice).toContain("Phonon 40M");
     const noticed = path.join(temp, "noticed.mp4");
     expect(
-      await exportVideo(capabilities, ROOT, ROOT, loaded.video, noticed, VIDEO, "track", loaded.host, "phonon/noa"),
+      await exportVideo(capabilities, ROOT, ROOT, shortSpanish, noticed, VIDEO, "track", undefined, "phonon/noa"),
     ).toBe(true);
     expect(out).toContain(notice);
     const beforePlain = out.length;
     const plain = path.join(temp, "plain.mp4");
     expect(
-      await exportVideo(capabilities, ROOT, ROOT, loaded.video, plain, VIDEO, "track", loaded.host, "aula/aula"),
+      await exportVideo(capabilities, ROOT, ROOT, shortSpanish, plain, VIDEO, "track", undefined, "aula/aula"),
     ).toBe(true);
     expect(out.slice(beforePlain)).not.toContain(notice);
     const tagsOf = async (file: string): Promise<string> =>

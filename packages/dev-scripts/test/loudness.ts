@@ -75,78 +75,169 @@ export function loudness(samples: Float32Array, rate: number): number {
   return lufs(mean(loud.filter((z) => lufs(z) > gate)));
 }
 
+/** The side of the interpolation filter and its taps for the fractional phase `p` (p/4). */
+const SIDE = 32;
+function phaseTaps(p: number): Float64Array {
+  const taps = new Float64Array(2 * SIDE);
+  for (let k = -SIDE + 1; k <= SIDE; k++) {
+    // The value at n + p/4 from the samples n + k.
+    const x = k - p / 4;
+    const sinc = Math.sin(Math.PI * x) / (Math.PI * x);
+    const w = (x + SIDE) / (2 * SIDE);
+    taps[k + SIDE - 1] = sinc * (0.42 - 0.5 * Math.cos(2 * Math.PI * w) + 0.08 * Math.cos(4 * Math.PI * w));
+  }
+  return taps;
+}
+const PHASE_1 = phaseTaps(1);
+const PHASE_2 = phaseTaps(2);
+const PHASE_3 = phaseTaps(3);
+
 /** The true peak of mono `samples` in dBTP (ITU-R BS.1770-4, Annex 2): the largest absolute value
  * after 4× oversampling. The interpolation filter is a windowed sinc (Blackman) of 32 samples on
- * each side. */
+ * each side. The three phases share one pass over the taps; the edges read zero past the samples. */
 export function truePeak(samples: Float32Array): number {
-  const side = 32;
-  const phases = [1, 2, 3].map((p) => {
-    const taps: number[] = [];
-    for (let k = -side + 1; k <= side; k++) {
-      // The value at n + p/4 from the samples n + k.
-      const x = k - p / 4;
-      const sinc = Math.sin(Math.PI * x) / (Math.PI * x);
-      const w = (x + side) / (2 * side);
-      taps.push(sinc * (0.42 - 0.5 * Math.cos(2 * Math.PI * w) + 0.08 * Math.cos(4 * Math.PI * w)));
-    }
-    return taps;
-  });
+  const length = samples.length;
+  const start = SIDE - 1;
+  const last = length - SIDE;
   let peak = 0;
-  for (let n = 0; n < samples.length; n++) {
-    peak = Math.max(peak, Math.abs(samples[n] ?? 0));
-    for (const taps of phases) {
-      let y = 0;
-      for (let i = 0; i < taps.length; i++) y += (taps[i] ?? 0) * (samples[n - side + 1 + i] ?? 0);
-      peak = Math.max(peak, Math.abs(y));
+  const edge = (n: number): void => {
+    const x = samples[n] ?? 0;
+    if (Math.abs(x) > peak) peak = Math.abs(x);
+    const base = n - SIDE + 1;
+    let y0 = 0;
+    let y1 = 0;
+    let y2 = 0;
+    for (let i = 0; i < 2 * SIDE; i++) {
+      const at = base + i;
+      const sample = at >= 0 && at < length ? (samples[at] ?? 0) : 0;
+      y0 += (PHASE_1[i] ?? 0) * sample;
+      y1 += (PHASE_2[i] ?? 0) * sample;
+      y2 += (PHASE_3[i] ?? 0) * sample;
     }
+    const max = Math.max(Math.abs(y0), Math.abs(y1), Math.abs(y2));
+    if (max > peak) peak = max;
+  };
+  for (let n = 0; n < Math.min(start, length); n++) edge(n);
+  for (let n = start; n < last; n++) {
+    const x = samples[n] ?? 0;
+    if (x < 0 ? -x > peak : x > peak) peak = Math.abs(x);
+    const base = n - SIDE + 1;
+    let y0 = 0;
+    let y1 = 0;
+    let y2 = 0;
+    for (let i = 0; i < 2 * SIDE; i++) {
+      const sample = samples[base + i] ?? 0;
+      y0 += (PHASE_1[i] ?? 0) * sample;
+      y1 += (PHASE_2[i] ?? 0) * sample;
+      y2 += (PHASE_3[i] ?? 0) * sample;
+    }
+    if (Math.abs(y0) > peak) peak = Math.abs(y0);
+    if (Math.abs(y1) > peak) peak = Math.abs(y1);
+    if (Math.abs(y2) > peak) peak = Math.abs(y2);
   }
+  for (let n = Math.max(last, start); n < length; n++) edge(n);
   return 20 * Math.log10(peak);
 }
 
-/** A radix-2 FFT of `re` and `im` (length a power of two), in place. */
-function fft(re: Float64Array, im: Float64Array): void {
-  const n = re.length;
+/** A radix-2 FFT of `re` and `im` (length a power of two), in place. The bit reversal and the
+ * twiddle factors of each size are computed one time: every frame of the bands reuses them. */
+interface FftPlan {
+  readonly rev: Uint32Array;
+  readonly twiddles: readonly { readonly cos: Float64Array; readonly sin: Float64Array }[];
+}
+
+const FFT_PLANS = new Map<number, FftPlan>();
+
+function fftPlan(n: number): FftPlan {
+  const known = FFT_PLANS.get(n);
+  if (known != null) return known;
+  const rev = new Uint32Array(n);
   for (let i = 1, j = 0; i < n; i++) {
     let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
+    for (; (j & bit) !== 0; bit >>= 1) j ^= bit;
     j ^= bit;
+    rev[i] = j;
+  }
+  const twiddles: { readonly cos: Float64Array; readonly sin: Float64Array }[] = [];
+  for (let size = 2; size <= n; size <<= 1) {
+    const half = size / 2;
+    const angle = (-2 * Math.PI) / size;
+    const cos = new Float64Array(half);
+    const sin = new Float64Array(half);
+    for (let k = 0; k < half; k++) {
+      cos[k] = Math.cos(angle * k);
+      sin[k] = Math.sin(angle * k);
+    }
+    twiddles.push({ cos, sin });
+  }
+  const plan = { rev, twiddles };
+  FFT_PLANS.set(n, plan);
+  return plan;
+}
+
+function fft(re: Float64Array, im: Float64Array): void {
+  const n = re.length;
+  const { rev, twiddles } = fftPlan(n);
+  for (let i = 1; i < n; i++) {
+    const j = rev[i] ?? 0;
     if (i < j) {
-      [re[i], re[j]] = [re[j] ?? 0, re[i] ?? 0];
-      [im[i], im[j]] = [im[j] ?? 0, im[i] ?? 0];
+      const r = re[i] ?? 0;
+      const m = im[i] ?? 0;
+      re[i] = re[j] ?? 0;
+      im[i] = im[j] ?? 0;
+      re[j] = r;
+      im[j] = m;
     }
   }
+  let twiddle = 0;
   for (let size = 2; size <= n; size <<= 1) {
-    const angle = (-2 * Math.PI) / size;
+    const wr = twiddles[twiddle]?.cos;
+    const wi = twiddles[twiddle]?.sin;
+    if (wr == null || wi == null) throw new Error("no FFT twiddles");
+    twiddle += 1;
     for (let start = 0; start < n; start += size) {
       for (let k = 0; k < size / 2; k++) {
-        const wr = Math.cos(angle * k);
-        const wi = Math.sin(angle * k);
+        const cosine = wr[k] ?? 0;
+        const sine = wi[k] ?? 0;
         const a = start + k;
         const b = a + size / 2;
-        const tr = (re[b] ?? 0) * wr - (im[b] ?? 0) * wi;
-        const ti = (re[b] ?? 0) * wi + (im[b] ?? 0) * wr;
-        re[b] = (re[a] ?? 0) - tr;
-        im[b] = (im[a] ?? 0) - ti;
-        re[a] = (re[a] ?? 0) + tr;
-        im[a] = (im[a] ?? 0) + ti;
+        const br = re[b] ?? 0;
+        const bi = im[b] ?? 0;
+        const tr = br * cosine - bi * sine;
+        const ti = br * sine + bi * cosine;
+        const ar = re[a] ?? 0;
+        const ai = im[a] ?? 0;
+        re[b] = ar - tr;
+        im[b] = ai - ti;
+        re[a] = ar + tr;
+        im[a] = ai + ti;
       }
     }
   }
 }
 
+/** The Hann window of one frame of `bandLevels`. */
+const BAND_SIZE = 8192;
+const HANN = Float64Array.from({ length: BAND_SIZE }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / BAND_SIZE));
+
 /** The mean power of mono `samples` at `rate` in each 1/3-octave band with a center in
  * `centers` (Hz; the band is center × 2^(±1/6)), in dB: Welch's method, Hann frames of 8192
  * samples with half overlap. */
 export function bandLevels(samples: Float32Array, rate: number, centers: readonly number[]): number[] {
-  const size = 8192;
+  const size = BAND_SIZE;
   const power = new Float64Array(size / 2);
+  const re = new Float64Array(size);
+  const im = new Float64Array(size);
   let frames = 0;
   for (let start = 0; start + size <= samples.length; start += size / 2) {
-    const re = new Float64Array(size);
-    const im = new Float64Array(size);
-    for (let i = 0; i < size; i++) re[i] = (samples[start + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
+    for (let i = 0; i < size; i++) re[i] = (samples[start + i] ?? 0) * (HANN[i] ?? 0);
+    im.fill(0);
     fft(re, im);
-    for (let k = 0; k < size / 2; k++) power[k] = (power[k] ?? 0) + (re[k] ?? 0) ** 2 + (im[k] ?? 0) ** 2;
+    for (let k = 0; k < size / 2; k++) {
+      const r = re[k] ?? 0;
+      const m = im[k] ?? 0;
+      power[k] = (power[k] ?? 0) + r * r + m * m;
+    }
     frames += 1;
   }
   return centers.map((center) => {
