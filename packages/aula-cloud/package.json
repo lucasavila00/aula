@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-cloud",
-  "version": "0.37.0",
+  "version": "0.37.1",
   "type": "module",
   "description": "A Cloudflare Worker that plays the video bundles of aula and keeps the source of each repository in git. A company keeps one version line of it and a .env; `aula-cloud deploy` installs and upgrades the app.",
   "license": "MIT",
