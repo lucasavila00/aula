@@ -41,13 +41,13 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
 //   bundles from the packed @beff/aula-player under another path, as a host of players serves it;
 //   library.spec.ts the page of a series and the link "All videos" (#1642).
-// - "cloud": the site of the fixtures, uploaded to aula-cloud. cloud.spec.ts installs the packed
-//   @beff/aula-cloud as `aula-cloud init` writes it, runs `aula-cloud dev` (Wrangler) with a
-//   Keycloak in Docker, uploads sites through its MCP tool and plays a link, then pushes a root in
-//   git, which the app builds in Containers, and publishes it.
-// - "cloud-upgrade": after the cloud project of its browser, as both use the ports of
-//   `aula-cloud dev` and Keycloak. cloud-upgrade.spec.ts upgrades such an install to a next
-//   version.
+// - "cloud": aula-cloud, with the site of the fixtures, one test at a time (both use the ports of
+//   `aula-cloud dev` and Keycloak) in one worker, which packs the packages and starts Keycloak one
+//   time (cloud-setup.ts). cloud.spec.ts installs the packed @beff/aula-cloud as `aula-cloud init`
+//   writes it, runs `aula-cloud dev` (Wrangler) with a Keycloak in Docker, uploads sites through
+//   its MCP tool and plays a link, then pushes a root in git, which the app builds in Containers,
+//   and publishes it; cloud-upgrade.spec.ts upgrades such an install to a next version. It is the
+//   first group: the slowest, it starts first, and the other groups run on the other worker.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
@@ -88,7 +88,15 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
 };
 const runsIn = (file: string, browser: Browser): boolean => (BROWSERS_OF[file] ?? ["chromium"]).includes(browser);
 
-const GROUPS = [
+const GROUPS: {
+  name: string;
+  port: number | string;
+  path?: string | null | undefined;
+  after?: string | null | undefined;
+  workers?: number | null | undefined;
+  testMatch: string[];
+}[] = [
+  { name: "cloud", port: site, workers: 1, testMatch: ["cloud.spec.ts", "cloud-upgrade.spec.ts"] },
   {
     name: "node",
     port: node,
@@ -137,8 +145,6 @@ const GROUPS = [
       "library.spec.ts",
     ],
   },
-  { name: "cloud", port: site, testMatch: ["cloud.spec.ts"] },
-  { name: "cloud-upgrade", port: site, after: "cloud", testMatch: ["cloud-upgrade.spec.ts"] },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },
   { name: "offline", port: offline, testMatch: ["offline.spec.ts"] },
 ];
@@ -160,15 +166,16 @@ export default defineConfig({
   // isolated with the service workers blocked.
   use: { trace: "retain-on-failure", serviceWorkers: "block" },
   projects: BROWSERS.flatMap(([browser, device]) =>
-    GROUPS.flatMap(({ name, port, path = "/", testMatch, after }) => {
+    GROUPS.flatMap(({ name, port, path, testMatch, after, workers }) => {
       const files = testMatch.filter((file) => runsIn(file, browser));
       if (files.length === 0) return [];
       return [
         {
           name: `${name}-${browser}`,
-          ...(after ? { dependencies: [`${after}-${browser}`] } : {}),
+          ...(after != null ? { dependencies: [`${after}-${browser}`] } : {}),
+          ...(workers != null ? { workers } : {}),
           testMatch: files,
-          use: { ...device, baseURL: `http://127.0.0.1:${String(port)}${path}` },
+          use: { ...device, baseURL: `http://127.0.0.1:${String(port)}${path ?? "/"}` },
         },
       ];
     }),

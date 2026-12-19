@@ -2,7 +2,7 @@
 # `--test-list chromium-shard-1.txt`; the second runs `--test-list-invert chromium-shard-1.txt`,
 # every other file, a new one too. No file is in both shards or in none.
 # The shard has the whole `node` group and edit.spec.ts, which depends on it: in another shard,
-# the `node` project would run again as that dependency. CI adds `--grep-invert "^aula-cloud:"`
+# the `node` project would run again as that dependency. CI adds `--grep-invert=aula-cloud:`
 # when a change does not affect aula-cloud (the `cloud` output of
 # packages/dev-scripts/ci-jobs.ts), so the two aula-cloud tests then do not run.
 cloud-upgrade.spec.ts

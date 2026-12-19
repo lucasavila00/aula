@@ -6,7 +6,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   APP,
@@ -14,10 +14,8 @@ import {
   install,
   fixtureSite,
   ISSUER,
-  keycloak,
   MEDIA,
   mcp,
-  packApp,
   playerVersion,
   putHosted,
   ROOT,
@@ -25,6 +23,7 @@ import {
   SECRET,
   setEnv,
   tar,
+  test,
   token,
   upload,
   uploadUrl,
@@ -66,12 +65,13 @@ const COLUMNS = "two-columns/index.ts";
 const SHORT = "two-columns-short/index.ts";
 const CHAPTER = "two-columns/a-bank-in-two-columns.ts";
 
-/** A root of two videos of the fixtures, with the example kit and the packed aula and CLI (in
- * `packed`) in vendor/, and its package-lock.json: what Claude pushes. Gives its folder. */
-async function testRoot(packed: string): Promise<string> {
-  const root = join(packed, "root");
+/** A root of two videos of the fixtures in `folder`, with the example kit and the packed aula and
+ * CLI in vendor/, and its package-lock.json: what Claude pushes. Gives its folder. */
+async function testRoot(folder: string, aula: string, cli: string): Promise<string> {
+  const root = join(folder, "root");
   await mkdir(join(root, "vendor"), { recursive: true });
-  for (const name of ["aula", "aula-cli"]) await cp(join(packed, `${name}.tgz`), join(root, `vendor/${name}.tgz`));
+  await cp(aula, join(root, "vendor/aula.tgz"));
+  await cp(cli, join(root, "vendor/aula-cli.tgz"));
   for (const video of ["two-columns", "two-columns-short"]) {
     await cp(join(ROOT, "fixtures", video), join(root, video), { recursive: true });
   }
@@ -212,29 +212,19 @@ function gitOk(cwd: string, ...args: string[]): string {
 
 test("aula-cloud: an upload gives a link that plays, and git keeps a root, with Keycloak's tokens", async ({
   page,
-  browserName,
+  cloud,
 }) => {
-  test.skip(browserName !== "chromium", "one browser runs Wrangler");
   test.setTimeout(480_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
-  // Keycloak starts while the packages are packed and installed. It stops at the end, also when
-  // the setup fails.
-  const issuer = keycloak();
-  await using stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
-
-  // The packages at this checkout's version, packed: aula and its CLI for the root in git (its
-  // build makes the player too), the player and aula-cloud for the app.
-  run("pnpm", ["--filter", "@beff/aula", "--filter", "@beff/aula-cli", "build"], ROOT);
-  for (const name of ["aula", "aula-cli"]) {
-    run("pnpm", ["--dir", `packages/${name}`, "pack", "--out", join(temp.path, `${name}.tgz`)], ROOT);
-  }
-  const source = await testRoot(temp.path);
-  packApp(temp.path);
-  run("tar", ["-xzf", "aula-cloud.tgz"], temp.path);
+  // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
+  // root in git, the player and aula-cloud for the app.
+  const { packed } = cloud;
+  const source = await testRoot(temp.path, packed.aula, packed.cli);
+  run("tar", ["-xzf", packed.cloud], temp.path);
   const app = join(temp.path, "videos-app");
   run("node", ["package/dist/cli.js", "init", app, "--language", "en"], temp.path);
   const { version, manifest } = await playerVersion();
-  await install(app, join(temp.path, "aula-cloud.tgz"), { [version]: join(temp.path, "aula-player.tgz") });
+  await install(app, packed.cloud, { [version]: packed.player });
   await setEnv(app, "UPLOAD_SECRET", SECRET);
   const hostedFiles = await putHosted(app, manifest);
   const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
@@ -250,7 +240,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   const first = await site("first", "two-columns");
   const second = await site("second", "two-columns-short");
 
-  const keycloakServer = await issuer;
+  const keycloakServer = await cloud.issuer;
   // Keycloak's own start time, for the log of CI.
   console.log(/Keycloak .* started in [\d.]+s/.exec(keycloakServer.output)?.[0]);
   await using dev = await aulaCloudDev(app, "aula-cloud-dev.log");
@@ -304,6 +294,86 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   });
 
   const bearer = await token("aula", "claude");
+
+  // The source in git: the root "finance", cloned and pushed with real git through the Worker.
+  // Each push to a branch is built in a Container (Docker, of `wrangler dev`). The pushes come
+  // first: the builds run while the test checks the uploads.
+  const work = join(temp.path, "finance");
+  const main = () => git(work, "ls-remote", "origin", "refs/heads/main").output.split("\t")[0] ?? "";
+  const commits: Record<string, string> = {};
+  /** A branch of `from` with `change` applied, committed and pushed: its commit. */
+  const branch = async (name: string, from: string, change: () => Promise<void>) => {
+    gitOk(work, "switch", "-c", name, from);
+    await change();
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", name);
+    gitOk(work, "push", "origin", name);
+    commits[name] = gitOk(work, "rev-parse", "HEAD");
+  };
+  /** Replaces `from` with `to` in the file `path` of the work tree. */
+  const edit = async (path: string, from: string, to: string) => {
+    const text = await readFile(join(work, path), "utf8");
+    expect(text).toContain(from);
+    await writeFile(join(work, path), text.replace(from, to));
+  };
+  /** The line of `list` of a branch: its commit, then its links, its errors or `building`. */
+  const listed = async (name: string): Promise<string> => {
+    const { text } = await tool(bearer, "list", {});
+    const lines = text.split("\n");
+    const at = lines.findIndex((line) => line.startsWith(`  ${name} @`));
+    if (at === -1) return "";
+    const rest = lines.slice(at + 1);
+    const end = rest.findIndex((line) => !line.startsWith("    "));
+    return [lines[at], ...rest.slice(0, end === -1 ? rest.length : end)].join("\n");
+  };
+  const preview = (name: string, video: string) => `${APP}/r/finance/@${commits[name] ?? ""}/${video}/`;
+
+  await test.step("remote makes a root; a branch push goes through, also one over 1 MiB", async () => {
+    expect((await tool(bearer, "list", {})).text).toContain("no root yet");
+    expect((await tool(bearer, "remote", { root: "../finance" })).refused).toBe(true);
+    const url = await remoteUrl(bearer, "finance");
+    gitOk(temp.path, "clone", url, work);
+    // The root with the packed packages of aula in vendor/ (about 32 MB): over 1 MiB, git sends a
+    // probe request first (its body is only a flush, 0000).
+    await cp(source, work, { recursive: true });
+    gitOk(work, "switch", "-c", "maria/two-columns");
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", "two columns");
+    gitOk(work, "push", "origin", "maria/two-columns");
+    commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
+    expect(await listed("maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
+  });
+
+  await test.step("a second remote clones the branch back", async () => {
+    const back = join(temp.path, "finance-back");
+    gitOk(temp.path, "clone", "--branch", "maria/two-columns", await remoteUrl(bearer, "finance"), back);
+    expect(gitOk(back, "rev-parse", "HEAD")).toBe(commits["maria/two-columns"]);
+    expect(await readFile(join(back, "vendor/aula-cli.tgz"))).toEqual(
+      await readFile(join(work, "vendor/aula-cli.tgz")),
+    );
+  });
+
+  // The other branches start from the first commit: their builds run at the same time.
+  const base = commits["maria/two-columns"] ?? "";
+  await test.step("each push starts a build", async () => {
+    await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
+    await branch("carol/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`"));
+    await branch("alice/short", base, () => edit(SHORT, "say`Two Columns Short`", "say`Two Columns Short by Alice`"));
+    await branch("broken", base, () =>
+      edit(CHAPTER, "export default AulaChapter(", 'throw new Error("a broken chapter");\nexport default AulaChapter('),
+    );
+    await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
+    // Code of the root: npm ci runs the preinstall script of the root's package.json.
+    await branch("egress", base, async () => {
+      await writeFile(join(work, "probe.cjs"), probe(hostedUrl));
+      await edit(
+        "package.json",
+        '"private": true,',
+        '"private": true,\n  "scripts": { "preinstall": "node probe.cjs" },',
+      );
+    });
+  });
+
   const links: string[] = [];
 
   await test.step("upload, with a token of Keycloak, gives an upload URL that works one time", async () => {
@@ -411,82 +481,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(asked.filter((url) => url.startsWith(APP))).toEqual([links[0]]);
   });
 
-  // The source in git: the root "finance", cloned and pushed with real git through the Worker.
-  // Each push to a branch is built in a Container (Docker, of `wrangler dev`).
-  const work = join(temp.path, "finance");
-  const main = () => git(work, "ls-remote", "origin", "refs/heads/main").output.split("\t")[0] ?? "";
-  const commits: Record<string, string> = {};
-  /** A branch of `from` with `change` applied, committed and pushed: its commit. */
-  const branch = async (name: string, from: string, change: () => Promise<void>) => {
-    gitOk(work, "switch", "-c", name, from);
-    await change();
-    gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", name);
-    gitOk(work, "push", "origin", name);
-    commits[name] = gitOk(work, "rev-parse", "HEAD");
-  };
-  /** Replaces `from` with `to` in the file `path` of the work tree. */
-  const edit = async (path: string, from: string, to: string) => {
-    const text = await readFile(join(work, path), "utf8");
-    expect(text).toContain(from);
-    await writeFile(join(work, path), text.replace(from, to));
-  };
-  /** The line of `list` of a branch: its commit, then its links, its errors or `building`. */
-  const listed = async (name: string): Promise<string> => {
-    const { text } = await tool(bearer, "list", {});
-    const lines = text.split("\n");
-    const at = lines.findIndex((line) => line.startsWith(`  ${name} @`));
-    if (at === -1) return "";
-    const rest = lines.slice(at + 1);
-    const end = rest.findIndex((line) => !line.startsWith("    "));
-    return [lines[at], ...rest.slice(0, end === -1 ? rest.length : end)].join("\n");
-  };
-  const preview = (name: string, video: string) => `${APP}/r/finance/@${commits[name] ?? ""}/${video}/`;
-
-  await test.step("remote makes a root; a branch push goes through, also one over 1 MiB", async () => {
-    expect((await tool(bearer, "list", {})).text).toContain("no root yet");
-    expect((await tool(bearer, "remote", { root: "../finance" })).refused).toBe(true);
-    const url = await remoteUrl(bearer, "finance");
-    gitOk(temp.path, "clone", url, work);
-    // The root with the packed packages of aula in vendor/ (about 32 MB): over 1 MiB, git sends a
-    // probe request first (its body is only a flush, 0000).
-    await cp(source, work, { recursive: true });
-    gitOk(work, "switch", "-c", "maria/two-columns");
-    gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", "two columns");
-    gitOk(work, "push", "origin", "maria/two-columns");
-    commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
-    expect(await listed("maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
-  });
-
-  await test.step("a second remote clones the branch back", async () => {
-    const back = join(temp.path, "finance-back");
-    gitOk(temp.path, "clone", "--branch", "maria/two-columns", await remoteUrl(bearer, "finance"), back);
-    expect(gitOk(back, "rev-parse", "HEAD")).toBe(commits["maria/two-columns"]);
-    expect(await readFile(join(back, "vendor/aula-cli.tgz"))).toEqual(
-      await readFile(join(work, "vendor/aula-cli.tgz")),
-    );
-  });
-
-  // The other branches start from the first commit: their builds run at the same time.
-  const base = commits["maria/two-columns"] ?? "";
   await test.step("each push is built: list gives its links, or its errors", async () => {
-    await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
-    await branch("carol/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`"));
-    await branch("alice/short", base, () => edit(SHORT, "say`Two Columns Short`", "say`Two Columns Short by Alice`"));
-    await branch("broken", base, () =>
-      edit(CHAPTER, "export default AulaChapter(", 'throw new Error("a broken chapter");\nexport default AulaChapter('),
-    );
-    await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
-    // Code of the root: npm ci runs the preinstall script of the root's package.json.
-    await branch("egress", base, async () => {
-      await writeFile(join(work, "probe.cjs"), probe(hostedUrl));
-      await edit(
-        "package.json",
-        '"private": true,',
-        '"private": true,\n  "scripts": { "preinstall": "node probe.cjs" },',
-      );
-    });
     const names = Object.keys(commits);
     await expect
       .poll(async () => (await Promise.all(names.map(listed))).filter((line) => line.endsWith(": building")), {

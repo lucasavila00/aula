@@ -5,15 +5,18 @@
 // and the calls of the MCP server and of the upload URL.
 //
 // The ports are fixed: the realms put the app's URL in the audience of their tokens, and
-// `aula-cloud dev` serves the app at http://localhost:8787.
+// `aula-cloud dev` serves the app at http://localhost:8787. So the `cloud` project of
+// playwright.config.ts runs one test at a time, in one worker: the fixture `cloud` packs the
+// packages and starts Keycloak one time for both spec files.
 import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
 import { once } from "node:events";
-import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtempDisposable, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { expect, test } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 
 import { FIXTURES_SITE } from "./sites.ts";
 
@@ -61,7 +64,7 @@ async function started(command: string, args: string[], options: SpawnOptions, r
 }
 
 /** Keycloak in Docker, in dev mode, with the realms of keycloak/. */
-export function keycloak() {
+function keycloak() {
   const name = `aula-cloud-keycloak-${String(process.pid)}`;
   const args = [
     "run",
@@ -111,13 +114,48 @@ export async function playerVersion(): Promise<{ version: string; manifest: unkn
   return { version: String(Reflect.get(Object(manifest), "aula")), manifest };
 }
 
-/** Packs the player and aula-cloud of this checkout into `folder`: aula-player.tgz and
- * aula-cloud.tgz. */
-export function packApp(folder: string): void {
-  run("pnpm", ["--dir", "packages/aula-player", "pack", "--out", join(folder, "aula-player.tgz")], ROOT);
-  run("pnpm", ["--filter", "@beff/aula-cloud", "build"], ROOT);
-  run("pnpm", ["--dir", "packages/aula-cloud", "pack", "--out", join(folder, "aula-cloud.tgz")], ROOT);
+/** The packages of this checkout, packed: aula and its CLI for a root in git, the player and
+ * aula-cloud for an install. */
+interface Packed {
+  aula: string;
+  cli: string;
+  player: string;
+  cloud: string;
 }
+
+/** Builds and packs the packages of this checkout into `folder`. The build of the CLI builds the
+ * player, so the player is packed from its dist/ as it is, with no second build. */
+async function pack(folder: string): Promise<Packed> {
+  const packed = {
+    aula: join(folder, "aula.tgz"),
+    cli: join(folder, "aula-cli.tgz"),
+    player: join(folder, "aula-player.tgz"),
+    cloud: join(folder, "aula-cloud.tgz"),
+  };
+  run("pnpm", ["--filter", "@beff/aula", "--filter", "@beff/aula-cli", "--filter", "@beff/aula-cloud", "build"], ROOT);
+  run("pnpm", ["--dir", "packages/aula", "pack", "--out", packed.aula], ROOT);
+  run("pnpm", ["--dir", "packages/aula-cli", "pack", "--out", packed.cli], ROOT);
+  run("pnpm", ["--dir", "packages/aula-cloud", "pack", "--out", packed.cloud], ROOT);
+  const player = execFileSync("npm", ["pack", PLAYER, "--pack-destination", folder], { encoding: "utf8" }).trim();
+  await rename(join(folder, player.split("\n").at(-1) ?? ""), packed.player);
+  return packed;
+}
+
+/** The test of aula-cloud, with the fixture `cloud` of its worker: the packed packages, and
+ * Keycloak, which starts while they are packed. Both stop when the worker stops. */
+export const test = base.extend<object, { cloud: { packed: Packed; issuer: Promise<{ output: string }> } }>({
+  cloud: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures that a fixture uses from this pattern
+    async ({}, use) => {
+      await using folder = await mkdtempDisposable(join(tmpdir(), "aula-cloud-packed-"));
+      const issuer = keycloak();
+      await using stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
+      const packed = await pack(folder.path);
+      await use({ packed, issuer });
+    },
+    { scope: "worker", timeout: 300_000 },
+  ],
+});
 
 /** Changes the line `name` of the .env of `app` to `value`, or removes it (null). */
 export async function setEnv(app: string, name: string, value: string | null | undefined): Promise<void> {

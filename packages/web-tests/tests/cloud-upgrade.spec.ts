@@ -6,22 +6,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   APP,
   aulaCloudDev,
   fixtureSite,
   install,
-  keycloak,
   MEDIA,
-  packApp,
   playerVersion,
   putHosted,
   run,
   SECRET,
   setEnv,
   tar,
+  test,
   token,
   upload,
   uploadUrl,
@@ -35,7 +34,7 @@ import { plays } from "../host-page.ts";
 // player of N+1, goes in with `npm install`. `deploy --dry-run` prints the plan and writes nothing
 // to the state; `dev` again plays the link of version N and keeps its data. A setting that .env
 // does not have stops `dev` and `deploy --dry-run` before they write anything. Only in Chromium,
-// after cloud.spec.ts (playwright.config.ts).
+// in the worker of cloud.spec.ts, with its packed packages and its Keycloak (../cloud-setup.ts).
 
 /** The output of `npx aula-cloud <args>` in `app`: its exit code, and its output. */
 function aulaCloud(app: string, ...args: string[]): { status: number | null | undefined; output: string } {
@@ -68,15 +67,11 @@ async function editJson(file: string, change: (json: Record<string, unknown>) =>
 
 test("aula-cloud: an upgrade keeps the links and the data, and a missing setting stops before it writes", async ({
   page,
-  browserName,
+  cloud,
 }) => {
-  test.skip(browserName !== "chromium", "one browser runs Wrangler");
   test.setTimeout(420_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-upgrade-"));
-  const issuer = keycloak();
-  await using stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
-
-  packApp(temp.path);
+  const { packed } = cloud;
   const { version, manifest } = await playerVersion();
   const [major, minor, patch] = version.split(".").map(Number);
   const next = `${String(major)}.${String(minor)}.${String((patch ?? 0) + 1)}`;
@@ -85,7 +80,7 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
   // Version N: the packed aula-cloud with one D1 migration, so that it has data in D1.
   const n = join(temp.path, "n");
   await mkdir(n);
-  run("tar", ["-xzf", join(temp.path, "aula-cloud.tgz"), "-C", n], temp.path);
+  run("tar", ["-xzf", packed.cloud, "-C", n], temp.path);
   await mkdir(join(n, "package/migrations"));
   await writeFile(join(n, "package/migrations/0001_upgrade_test.sql"), migration);
   run("tar", ["-czf", join(temp.path, "cloud-n.tgz"), "package"], n);
@@ -114,7 +109,7 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
   run("tar", ["-czf", join(temp.path, "cloud-n1.tgz"), "package"], n1);
   const player = join(temp.path, "player-n1");
   await mkdir(player);
-  run("tar", ["-xzf", join(temp.path, "aula-player.tgz"), "-C", player], temp.path);
+  run("tar", ["-xzf", packed.player, "-C", player], temp.path);
   await editJson(join(player, "package/aula-player.json"), (json) => {
     json["aula"] = next;
   });
@@ -122,7 +117,7 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
     json["version"] = next;
   });
   run("tar", ["-czf", join(temp.path, "player-n1.tgz"), "package"], player);
-  const players = { [version]: join(temp.path, "aula-player.tgz"), [next]: join(temp.path, "player-n1.tgz") };
+  const players = { [version]: packed.player, [next]: join(temp.path, "player-n1.tgz") };
 
   const app = join(temp.path, "videos-app");
   run("node", [join(n, "package/dist/cli.js"), "init", app, "--language", "en"], temp.path);
@@ -141,7 +136,7 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
   });
 
   await putHosted(app, manifest);
-  await issuer;
+  await cloud.issuer;
   let link = "";
   await test.step(`version ${version}: an upload gives a link, and D1 has its data`, async () => {
     await using dev = await aulaCloudDev(app, "aula-cloud-dev-n.log");
