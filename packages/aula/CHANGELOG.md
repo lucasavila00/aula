@@ -1,5 +1,11 @@
 # @beff/aula
 
+## 0.36.0
+
+### Minor Changes
+
+- 28b6e6d: Breaking: the folder with an `aula.json` is a repository. `VideoInputs.rootTheme` is now `repositoryTheme`, and each `aula` command takes `--repository <folder>` in place of `--root <folder>`. The documentation of the method, the help text of the CLI and the text of aula-cloud use the word "repository".
+
 ## 0.35.0
 
 ### Minor Changes
@@ -380,10 +386,10 @@
 
 - c6fe957: The page of the player shows in a light or a dark mode (#1214). A new Appearance setting picks Auto (the browser's `prefers-color-scheme`), Light or Dark, and the browser keeps it (`aula.mode`). The theme has a new field `mode` (`"viewer"`, the default, or a forced `"light"` or `"dark"`: it wins over the viewer's choice and hides the row), and each colour of `theme.page` is now `{ light, dark }`; `m.mergeTheme` merges each mode on its own. A plain page colour is valid only in a part that forces a mode. The loading splash shows in the same mode. The picture does not change with the mode.
 - 36d8265: Breaking: `@beff/aula` no longer exports `phonemize`. Test a reading with the CLI: `aula tokens <folder>` reads JSON lines `{"text"}` on stdin and prints the phonemes that the narrator reads, with the lexicon of the video of the folder (#1131). The skill and the docs name only this way.
-- 1e66fea: Breaking: the `title` of `AulaVideo` and the `heading` of `AulaChapter` take only ``say`…` `` (#1128). Each text that the narrator speaks is a `say`; a plain string is only for text that is never spoken (ids, the `title` of `AulaSeries`, the `metaphor`). A plain string there is a type error, and at run time an error at the line of the call with the fix: ``AulaChapter: write heading: say`…`, not a string``.
+- 1e66fea: Breaking: the `title` of `AulaVideo` and the `heading` of `AulaChapter` take only `` say`…`  `` (#1128). Each text that the narrator speaks is a `say`; a plain string is only for text that is never spoken (ids, the `title` of `AulaSeries`, the `metaphor`). A plain string there is a type error, and at run time an error at the line of the call with the fix: `` AulaChapter: write heading: say`…`, not a string ``.
 
-  - `heading: "Double the side"` is now ``heading: say`Double the side` ``.
-  - `title: "Inside the Rust Engine"` is now ``title: say`Inside the Rust Engine` ``; import `say` in the video module.
+  - `heading: "Double the side"` is now `` heading: say`Double the side`  ``.
+  - `title: "Inside the Rust Engine"` is now `` title: say`Inside the Rust Engine`  ``; import `say` in the video module.
 
   `narrationScript` takes the `titleParts` of the title, not its `title` string. ADR 07 has the decision and the rule for a new field of the API: a field that the narrator speaks is a `SayRow`, any other text is a string. The skill's rule "Said right" shows only the `say` form.
 
@@ -505,7 +511,7 @@
   | ------------------------------------------------ | ------------------------------- | -------------------------------- | ----------------------------------------- |
   | `m.Image("x")` in a chapter file                 | From the chapter file           | The same                         | Never                                     |
   | `m.Image("x")` in a helper file, a card or a kit | From the chapter file that runs | From the file of the call        | The file of the call is in another folder |
-  | ``embed`…`("x")`` and `{ image }`                | From the project folder         | From the chapter file            | The chapter file is in a subfolder        |
+  | `` embed`…`("x") `` and `{ image }`              | From the project folder         | From the chapter file            | The chapter file is in a subfolder        |
   | `fonts: [{ path: "x" }]`                         | From the project folder         | From `index.ts`: the same folder | Never                                     |
 
   How to find it: run `aula check`. When a path has no file under the new rule but has one under the old rule, the error (`asset-missing`) gives the old file in its hint: `Note: X is a file. Before 0.18 this path started at the chapter file` (or `at the project folder` for an `embed`). To fix it, correct the path from the file of the call, or make the asset in the file next to the picture with `asset("./x")` and pass it.
@@ -884,7 +890,7 @@
 ### Minor Changes
 
 - f811187: New command `aula site <playlist-folder> <out-folder> [--title <text>] [--base <path>]`: a website of a folder of projects, as plain files for any static host. It copies the folder with the packages that its projects import, and writes the web app set to open that tree, with the narrator's weight file beside the page. The order, the titles and the sections are those of `aula web`. The public website is made with it.
-- 40229d8: New row ``embed`note`("clips/demo.mp4")``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
+- 40229d8: New row `` embed`note`("clips/demo.mp4") ``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
 
 ### Patch Changes
 
@@ -933,7 +939,7 @@
 
 - 386f408: The project lexicon (`defineProject({ lexicon })`) now applies to the title of the project and to the heading of each chapter, as it applies to each `say`. Before, the narrator read a word of the lexicon in one way in a `say` and in another way in a heading. The title card and the chapter cards show the written words, and the word times stay on the written words. The title and the headings take no `pronounce`: a word that needs a reading there goes in the project lexicon. `narrationScript` of `@beff/aula/text` now takes the project (or `{ title, lexicon }`) in place of the title: `narrationScript(project, texts)`.
 - 5eecd91: `defineProject` has a new field, `lexicon`. It is a plain object: each key is a written word, and each value is a reading, the same object that `pronounce` takes (`{ say: "…" }` or `{ phonemes: "…" }`). The narrator speaks the reading at each use of the word in a `say`, in every chapter. The screen, the word times and `aula script` show the written word. The match is the whole word, with marks around it and a possessive (`(aula)`, `aula's`). The case must be the same, but a key that starts with a lowercase letter also matches the word with a capital first letter. For each word, the first that has it gives the reading: `pronounce`, then the project lexicon, then aula's own lexicon, then misaki and eSpeak NG. A kit can export a `lexicon` object, and a project spreads it into its own. `phonemize` of `@beff/aula/text` takes an optional lexicon. `aula check` gives an error at the `defineProject` call when a key is not one word, when a `say` reading is empty, or when a phoneme is not in Kokoro's token table.
-- c9d2958: A `say` can tell the narrator how to read one word. Write `pronounce(written, reading)` inside the template: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``. The screen, the word times and `aula script` show the written word. The narrator speaks the reading: `{ say: "…" }` is plain text, and `{ phonemes: "…" }` is phonemes from Kokoro's token table. `aula check` gives an error when a phoneme is not in the token table, or when the written part is not one word. Every other `${…}` in a row text is still an error. Use `pronounce` only for a word whose reading changes with the context.
+- c9d2958: A `say` can tell the narrator how to read one word. Write `pronounce(written, reading)` inside the template: `` say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`  ``. The screen, the word times and `aula script` show the written word. The narrator speaks the reading: `{ say: "…" }` is plain text, and `{ phonemes: "…" }` is phonemes from Kokoro's token table. `aula check` gives an error when a phoneme is not in the token table, or when the written part is not one word. Every other `${…}` in a row text is still an error. Use `pronounce` only for a word whose reading changes with the context.
 
 ### Patch Changes
 
@@ -1002,9 +1008,9 @@
   A chapter module default-exports `defineChapter({ heading, metaphor, rows })`. `rows` returns a flat list of rows:
 
   - `paragraph(notes?, check?)` starts a paragraph. A kit adds its own checks with `check`.
-  - ``say`text` `` is the next words of the narration.
-  - ``show`note``25%`((s) => { … })`` is a move: Manim code that runs on the words of the `say`above it. The second template is its timing: a share of the`say` (`` `25%` ``) or seconds (`` `3s` ``). Every move gives its timing. To upgrade an old project, add `` `25%` `` after each note that has no timing, then check each move with `aula preview`.
-  - ``show`note``25%` `` with no function is an open move. `aula check` counts it.
+  - `` say`text`  `` is the next words of the narration.
+  - `` show`note ``25%` ((s) => { … })`` is a move: Manim code that runs on the words of the  `say`above it. The second template is its timing: a share of the`say` (`` `25%` ``) or seconds (`` `3s` ``). Every move gives its timing. To upgrade an old project, add `` `25%` `` after each note that has no timing, then check each move with `aula preview`.
+  - `` show`note ``25%` `` with no function is an open move. `aula check` counts it.
 
   The text of each row is a tagged template on the line of its call, so `grep` gives the script, and each finding has a `file:line:col` address. aula reads the text and the notes without the animation code. It runs a move only when it draws, and it runs each move one time, as Manim's `construct()`.
 
