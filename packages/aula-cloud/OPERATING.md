@@ -81,7 +81,8 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
     "redirect_uris": [
       "<APP_URL>/callback",
       "https://claude.ai/api/mcp/auth_callback",
-      "https://claude.com/api/mcp/auth_callback"
+      "https://claude.com/api/mcp/auth_callback",
+      "http://localhost:53117/callback"
     ],
     "grant_types": ["authorization_code_with_pkce", "refresh_tokens"],
     "allow_pkce_without_client_secret": true,
@@ -100,6 +101,7 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 - The session of the web app lasts as long as its token: `access_token_lifetime`. The default is `5m`.
 - Access has no `end_session_endpoint`. **Sign out** ends the session of the app and shows `/signed-out`. The session at Access stays.
 - In Claude, give `OIDC_CLIENT_ID` as the OAuth Client ID, under **Advanced settings** of the connector. Access has no dynamic client registration.
+- In Claude Code, give the client ID and the fixed callback port: `claude mcp add --transport http --client-id <OIDC_CLIENT_ID> --callback-port 53117 aula-cloud <APP_URL>/mcp`.
 
 ## The Cloudflare account
 
