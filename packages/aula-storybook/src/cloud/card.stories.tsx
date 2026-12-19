@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { CardFrame } from "./card-frame.tsx";
-import { cardCommit, cardPublished } from "./fixtures.ts";
+import { cardCommit, cardOlderAula, cardPublished } from "./fixtures.ts";
 
 const meta = {
   title: "Cloud/MCP card",
@@ -17,3 +17,4 @@ type Story = StoryObj<typeof meta>;
 export const Commit: Story = { args: { card: cardCommit } };
 export const Published: Story = { args: { card: cardPublished } };
 export const Publishing: Story = { args: { card: cardCommit, publishing: true } };
+export const OlderAula: Story = { args: { card: cardOlderAula } };

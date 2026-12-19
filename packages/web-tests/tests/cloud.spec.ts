@@ -1,7 +1,18 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtempDisposable,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -180,6 +191,33 @@ async function hostPacked(app: string, origin: string, packed: { aula: string; c
     hosted[name] = { path, url: `${origin}/npm/${sha256}/${name}.tgz` };
   }
   return hosted;
+}
+
+/** A packed tarball of `from` whose package.json version is `version`. A player also gets that
+ * version in its `aula-player.json`. */
+async function packedAt(from: string, folder: string, name: string, version: string, player: boolean): Promise<string> {
+  const out = join(folder, `${name}-${version}.tgz`);
+  await using stage = await mkdtempDisposable(join(folder, `stage-${name}-`));
+  const unpacked = spawnSync("tar", ["-xzf", from, "-C", stage.path], { encoding: "utf8" });
+  expect(unpacked.status, unpacked.stderr).toBe(0);
+  const root = join(stage.path, "package");
+  const manifest: unknown = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+  Reflect.set(Object(manifest), "version", version);
+  await writeFile(join(root, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  if (player) {
+    const playerManifest: unknown = JSON.parse(await readFile(join(root, "aula-player.json"), "utf8"));
+    Reflect.set(Object(playerManifest), "aula", version);
+    await writeFile(join(root, "aula-player.json"), `${JSON.stringify(playerManifest, null, 2)}\n`);
+  }
+  const packed = spawnSync("npm", ["pack", "--pack-destination", folder], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  expect(packed.status, packed.stdout + packed.stderr).toBe(0);
+  const made = packed.stdout.trim().split("\n").at(-1) ?? "";
+  await rename(join(folder, made), out);
+  return out;
 }
 
 /** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
@@ -367,7 +405,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   page,
   cloud,
 }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(600_000);
   cloud.registry.clear();
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
   // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
@@ -501,6 +539,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "Call list again until",
       "Call show",
       "call publish",
+      "update @beff/aula-cli to the version of the app",
       "approve the latest version on the branch page",
       "agent cannot approve",
       // What a repository must have.
@@ -550,6 +589,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "no review yet",
       "approved",
       "changes asked",
+      "older aula than this app",
     ]) {
       expect(description("list")).toContain(phrase);
     }
@@ -1605,6 +1645,73 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(section("onboarding")).toBeHidden();
     await expect(section("finance")).toBeVisible();
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
+  });
+
+  await test.step("a repository that pins an older aula builds, shows the warning, and Publish still succeeds", async () => {
+    const older = "0.38.0";
+    const warning = `Made with aula ${older}. This app is on ${version}, so this video misses newer player features. Update @beff/aula-cli to ${version}.`;
+    const olderFolder = join(temp.path, "older-aula");
+    await mkdir(olderFolder, { recursive: true });
+    const current = await aulaCli;
+    const olderAula = await packedAt(current.aula, olderFolder, "aula", older, false);
+    const olderCli = await packedAt(current.cli, olderFolder, "aula-cli", older, false);
+    const olderPlayer = await packedAt(packed.player, olderFolder, "aula-player", older, true);
+    await cloud.registry.serve(older, olderPlayer);
+    const olderHosted = await hostPacked(app, new URL(hostedUrl).origin, { aula: olderAula, cli: olderCli });
+    const olderSource = await testRepository(temp.path, olderHosted, "legacy", ONBOARDING);
+    const remote = await remoteGit(bearer, "legacy");
+    const work = join(temp.path, "legacy");
+    gitShellOk(temp.path, remote.command);
+    await cp(olderSource, work, { recursive: true });
+    gitOk(work, "switch", "-c", "old");
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", "older aula");
+    gitOk(work, "push", "origin", "old");
+    const olderCommit = gitOk(work, "rev-parse", "HEAD");
+    await expect.poll(() => listed("legacy", "old")).toMatch(/^ {2}old @[0-9a-f]{40} \(no review yet\): /);
+    const olderList = await listed("legacy", "old");
+    expect(olderList).toContain(`aula ${older} (the app is on ${version})`);
+    expect(olderList).toContain(`${APP}/r/legacy/@${olderCommit}/two-columns-short/`);
+
+    const branchHtml = await writerHtml(session, "/repositories/legacy/branches/old");
+    expect(branchHtml).toContain(warning);
+    expect(branchHtml).toContain("Publish");
+    const commitHtml = await writerHtml(session, `/repositories/legacy/commit/${olderCommit}`);
+    expect(commitHtml).toContain(warning);
+
+    await page.goto(`${APP}/repositories/legacy/branches/old`);
+    await expect(page.getByText(warning)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Publish" })).toBeEnabled();
+
+    const link = `${APP}/r/legacy/@${olderCommit}/two-columns-short/`;
+    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
+    const { view } = await showInHost(chat.page, bearer, [link]);
+    const card = view.getByRole("article");
+    await expect(card).toContainText(warning);
+    await expect(card.getByRole("button", { name: "Publish" })).toBeEnabled();
+
+    await verdictAs(session, "legacy", "old", olderCommit, "approved");
+    const publishedOlder = await tool(bearer, "publish", { repository: "legacy", commit: olderCommit });
+    expect(publishedOlder.refused, publishedOlder.text).toBe(false);
+    expect(publishedOlder.text).toContain(`${APP}/r/legacy/two-columns-short/`);
+    const played = await page.goto(`${APP}/r/legacy/two-columns-short/`);
+    expect(played?.ok()).toBe(true);
+    await plays(page);
+    await expect(page.getByText("Made with aula")).toHaveCount(0);
+
+    const currentSource = await testRepository(temp.path, hosted, "legacy-now", ONBOARDING);
+    await cp(join(currentSource, "package.json"), join(work, "package.json"));
+    await cp(join(currentSource, "package-lock.json"), join(work, "package-lock.json"));
+    gitOk(work, "add", ".");
+    gitOk(work, "commit", "-m", "aula of the app");
+    gitOk(work, "push", "origin", "old");
+    const nowCommit = gitOk(work, "rev-parse", "HEAD");
+    await expect.poll(() => listed("legacy", "old")).toContain(`@${nowCommit} `);
+    const nowList = await listed("legacy", "old");
+    expect(nowList).not.toContain(`aula ${older} (the app is on ${version})`);
+    expect(nowList).toContain(`${APP}/r/legacy/@`);
+    const nowHtml = await writerHtml(session, "/repositories/legacy/branches/old");
+    expect(nowHtml).not.toContain("Made with aula");
   });
 
   await test.step("Sign out ends the session at Keycloak too", async () => {

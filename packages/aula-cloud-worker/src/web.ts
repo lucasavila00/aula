@@ -44,6 +44,7 @@ import {
   type VideosProps,
 } from "aula-cloud-core";
 
+import { behindOfBuild } from "./behind.ts";
 import { type Built, readBuild, readRunning, type Running } from "./build.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { away, page as inertiaPage, redirect } from "./inertia.ts";
@@ -460,7 +461,7 @@ async function commitPage(
     check: check(built, running),
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
   };
-  const props = { repository, commit: detail };
+  const props = { repository, commit: detail, behind: await behindOfBuild(env.BUNDLES, built) };
   return page(
     request,
     env,
@@ -517,6 +518,7 @@ async function branchPage(
       main: mains[published.indexOf(video.video)],
     })),
     refused,
+    behind: await behindOfBuild(env.BUNDLES, built),
   };
   return page(
     request,

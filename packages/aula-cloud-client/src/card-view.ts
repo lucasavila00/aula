@@ -47,6 +47,9 @@ export function cardView(card: Card, actions: CardActions): CardView {
   root.append(element("h2", "title", card.video));
   const line = element("p", "line", lineOf(card));
   root.append(line);
+  if (card.kind === "commit" && card.behind != null && card.behind !== "") {
+    root.append(element("p", "behind", card.behind));
+  }
   const result = element("p", "result", "");
   result.setAttribute("role", "status");
   const buttons = element("div", "actions", "");

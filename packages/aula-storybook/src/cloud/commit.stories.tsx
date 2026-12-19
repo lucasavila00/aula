@@ -9,6 +9,7 @@ import {
   commitDeveloperModeOff,
   commitFailedWriter,
   commitLongNames,
+  commitOlderAula,
   commitTypicalReader,
   commitTypicalWriter,
   storyArtifacts,
@@ -33,3 +34,4 @@ export const FailedBuild: Story = { args: commitFailedWriter };
 export const Building: Story = { args: commitBuildingWriter };
 export const LongNames: Story = { args: commitLongNames };
 export const DeveloperModeOff: Story = { args: commitDeveloperModeOff };
+export const OlderAula: Story = { args: commitOlderAula };
