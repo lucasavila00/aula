@@ -780,8 +780,8 @@ const commitBody = (message: string): string => {
 };
 
 /** The history of a draft, newest first: each change with its author and time. Developer mode
- * also shows the short hash and the state of the build. The history of main also shows who
- * published each version. A page has 30 commits. */
+ * also shows the short hash and the state of the build. The author of a commit of main is who
+ * published it. A page has 30 commits. */
 export function Commits({ bar, current, repository, branch, commits, offset, hasMore }: CommitsProps) {
   const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
   const older = hasMore ? offset + COMMITS_PER_PAGE : null;

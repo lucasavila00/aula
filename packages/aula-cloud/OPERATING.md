@@ -31,7 +31,7 @@ Do not edit `.aula-cloud/wrangler.jsonc`: the next `npx aula-cloud wrangler` wri
 | On Cloudflare | Who makes it |
 | --- | --- |
 | The Worker `aula-cloud`, its Durable Object, its Workflow and the image of its Container | `wrangler deploy`. |
-| The R2 bucket, the D1 database and the KV namespace of `OAUTH_KV` | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: KV keeps the MCP clients, their grants and their tokens. It makes the tables of D1 on first use (`builds`, `deployments`, `preferences`, `heads`, `verdicts` and `archived_repositories`). |
+| The R2 bucket, the D1 database and the KV namespaces `OAUTH_KV` and `CACHE` | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: `OAUTH_KV` keeps the MCP clients, their grants and their tokens, and `CACHE` keeps a copy of the refs and the versions of each repository, which the Worker can make again from git. It makes the tables of D1 on first use (`builds`, `preferences` and `archived_repositories`). |
 | The two custom domains | `wrangler deploy`, from the hosts of `app` and `media`. |
 | The git repositories of the videos | The Worker, in Cloudflare Artifacts, the namespace `default`. |
 | The players and the hosted files of the language, in R2 | The Worker, from npm and from aula's host, the first time it needs them. |
@@ -127,11 +127,13 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 
 ## The web app
 
-The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. The history of `main` also shows who published that version. With developer mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the links of its videos when the build passed, and, with developer mode on, its code diff against its parent.
+The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. With developer mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the links of its videos when the build passed, and, with developer mode on, its code diff against its parent.
 
-A draft page has **Approve** and **Ask for changes**. A verdict belongs to the head commit of the draft and to the signed-in writer who gave it; the last verdict of a commit is its state. **Publish** needs an approval of the head commit and a passed check, and the MCP tool `publish` has the same rule. A new push has no verdict. Only the pages write verdicts: no MCP tool writes one. Publish deletes the verdicts of the draft.
+The history of a project is `main` in git ([ADR 31](../../docs/adr/31-cloud-history-is-main-in-git.md)). Each **Publish** adds one commit to `main`: a version, with its title, its draft, its source commit, who published it and the commits that it squashed. The **History** tab (`/projects/<repository>/history`) lists the versions; each has a page (`/projects/<repository>/history/<n>`) with what it changed.
 
-A signed-in person sees the history of every draft and of `main`. The **History** link of a project page opens `main`; a draft page has its own **History** link.
+Git only grows. No ref is deleted or moved back: a force push, a deletion and a push of other history to a taken draft name are refused. **Publish** and **Close** write an archive ref (`refs/archive/<draft>/published-<n>` or `closed-<unix seconds>`) and keep the draft's own ref. A new push to a published or closed draft opens it again.
+
+A draft name stays taken forever. Tell each person to name a draft with their name, what it changes and the date: `lucas-video-01-edit-1219`. Two people who pick the same name collide: the second push is refused, and that person pushes to a new name.
 
 ## Archive a repository
 
@@ -338,7 +340,7 @@ A build has 30 minutes, and the app does not start it again. The Worker logs a J
 | Commit `.env` or `.dev.vars`, or remove them from `.gitignore` | They have `OIDC_CLIENT_SECRET`. |
 | Write a value of a secret in the chat, in a log, in an issue, in a pull request or in `aula-cloud.jsonc` | Give the name of the setting, not its value. |
 | Edit `.aula-cloud/wrangler.jsonc`, or add a `wrangler.jsonc` to the install | The Worker needs the bindings and classes of its release. `npx aula-cloud wrangler` writes the config again. |
-| Delete or change an object of R2, a row of D1 or a repository of Artifacts by hand, except as [Archive a repository](#archive-a-repository) says | Links stop and builds fail. A person archives a repository or deletes a branch in the web app. |
+| Delete or change an object of R2, a row of D1 or a repository of Artifacts by hand, except as [Archive a repository](#archive-a-repository) says | Links stop and builds fail, and the history of git is no longer the record. A person archives a repository or closes a draft in the web app. |
 | Delete the R2 bucket or the D1 database | They have the videos of the company. |
 | Change the Worker in the Cloudflare dashboard | The next deploy undoes it. |
 | Change `app`, `media` or `language` of a live install without the person | Each link that people have starts with `app`, the tokens name it, and the repositories of the old language stop to build. |
