@@ -18,9 +18,9 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/mcp.ts` | The MCP server and its tools `upload`, `list`, `remote`, `publish` and `show`. |
 | `src/show.ts`, `web/card.ts`, `web/card.html` | The tool `show` and its view in the chat (MCP Apps): one HTML file with its script inside. |
 | `src/upload.ts`, `src/tar.ts` | The upload URL and the upload of a site. |
-| `src/repos.ts` | The repositories in Artifacts: `list`, `remote`, and the git of `publish`. |
+| `src/repos.ts` | The repositories in Artifacts: `list`, `remote` (a plain git URL and a write token), and the git of `publish`. |
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, the Durable Object `Builder`), the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
-| `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts, with a refusal of each push that names `main`. |
+| `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, and a refusal of each push that names `main`. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
 
 - `pnpm build` bundles `src/index.ts` with esbuild into `dist/worker.js`, and `web/main.tsx` into `dist/app/` (with the standalone style of Kumo). It puts the bundle of `web/card.ts` into `web/card.html`, the view of `show`, and the Worker gets that page as a constant. It puts the license file of each bundled package into `dist/licenses/`. `pnpm --filter @beff/aula-cloud build` runs it first.

@@ -26,6 +26,18 @@ interface Command {
   readonly ref: string;
 }
 
+/** The headers of a request that go to Artifacts. The Authorization header carries the repo token
+ * of git: `Bearer <the full token>` from the `http.extraHeader` config of `remote`, or Basic from
+ * a git URL with a token in it. */
+export function artifactHeaders(request: Request): Headers {
+  const headers = new Headers();
+  for (const name of FORWARD) {
+    const value = request.headers.get(name);
+    if (value != null) headers.set(name, value);
+  }
+  return headers;
+}
+
 /** The start of a push: its commands, the features (capabilities) of the client, and the bytes read. */
 interface PushStart {
   readonly commands: readonly Command[];
@@ -41,11 +53,7 @@ export async function guard(request: Request, env: Env, repository: string, path
     if (repo == null) return text(404, `there is no repository ${repository}: call the tool remote`);
     upstream = (await repo.info()).remote;
   }
-  const headers = new Headers();
-  for (const name of FORWARD) {
-    const value = request.headers.get(name);
-    if (value != null) headers.set(name, value);
-  }
+  const headers = artifactHeaders(request);
   let body = request.body;
   if (request.method === "POST" && path === "/git-receive-pack" && body != null) {
     if (headers.get("content-encoding") === "gzip") {

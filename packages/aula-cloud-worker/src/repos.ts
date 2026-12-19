@@ -107,11 +107,31 @@ export async function makeRepository(artifacts: Artifacts, name: string): Promis
   }
 }
 
-/** The git URL of a repository on the app, with a write token of one hour. */
-export async function remote(artifacts: Artifacts, app: URL, name: string): Promise<string> {
+/** The plain git URL of a repository on the app, and a write token of one hour for its
+ * Authorization header. The URL holds no token. */
+export interface Remote {
+  readonly url: string;
+  readonly token: string;
+}
+
+export async function remote(artifacts: Artifacts, app: URL, name: string): Promise<Remote> {
   using repo = await makeRepository(artifacts, name);
   const token = await repo.createToken("write", REMOTE_SECONDS);
-  return `${app.protocol}//x:${password(token)}@${app.host}/git/${name}.git`;
+  return { url: `${app.origin}/git/${name}.git`, token: token.plaintext };
+}
+
+/** The git config key of the Authorization header, for the app's /git/ paths only. */
+export const headerKey = (app: URL): string => `http.${app.origin}/git/.extraHeader`;
+
+/** A value for the shell, inside double quotes. */
+function doubleQuote(value: string): string {
+  return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("$", "\\$").replaceAll("`", "\\`")}"`;
+}
+
+/** The command that clones `remote` with its write token in an Authorization header for the app's
+ * /git/ paths only. The URL that git stores has no token. */
+export function cloneCommand(app: URL, { url, token }: Remote): string {
+  return `git clone -c ${headerKey(app)}=${doubleQuote(`Authorization: Bearer ${token}`)} ${url}`;
 }
 
 export interface Auth {
