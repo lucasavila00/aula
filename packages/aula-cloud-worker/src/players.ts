@@ -51,7 +51,7 @@ interface Hosted {
 declare const AULA_CLOUD_VERSION: string;
 
 /** The `fetch` of the Worker: a player gets its package and its hosted files from their hosts. */
-export const player = (env: Env, version: string): Promise<string> => ensurePlayer(env, version, fetch);
+export const player = (env: PlayerEnv, version: string): Promise<string> => ensurePlayer(env, version, fetch);
 
 /** The player of the Worker's own aula version: its hosted files are those that a new install
  * serves first. */

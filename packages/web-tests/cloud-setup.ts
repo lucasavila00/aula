@@ -206,13 +206,30 @@ export async function playerVersion(): Promise<{ version: string; manifest: unkn
   return { version: String(Reflect.get(Object(manifest), "aula")), manifest };
 }
 
-/** The packages of this checkout, packed: aula and its CLI for a root in git, the player and
- * aula-cloud for an install. */
-interface Packed {
-  aula: string;
-  cli: string;
+/** Runs `command` in `cwd` to its end, with its output in the test's. */
+function runAsync(command: string, args: string[], cwd: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, stdio: "inherit" });
+    child.on("error", reject);
+    child.on("exit", (code, signal) => {
+      if (code === 0) resolve();
+      else
+        reject(
+          new Error(
+            `${command} ${args.join(" ")} stopped (${code == null ? `signal ${String(signal)}` : `exit ${String(code)}`})`,
+          ),
+        );
+    });
+  });
+}
+
+/** The packages of this checkout, packed: the player and aula-cloud for an install, and a
+ * function that builds and packs aula and its CLI for a root in git when the test needs them. */
+export interface Packed {
   player: string;
   cloud: string;
+  /** Builds and packs @beff/aula and @beff/aula-cli when the test needs a root in git. */
+  aulaCli(): Promise<{ aula: string; cli: string }>;
 }
 
 /** Packs `files` of the folder `from` into `out` with npm, from a copy: `from` does not change.
@@ -250,23 +267,35 @@ async function packPublished(name: string, folder: string, out: string): Promise
   await packCopy(from, files.map(String), manifest, folder, out);
 }
 
-/** Builds and packs the packages of this checkout into `folder`. The player is the one that
- * `pnpm install` built (its dist/, which the CLI bundles too): no step builds it again. No step
- * changes a package.json of the workspace: the node group runs next to the cloud tests. */
+/** Builds and packs aula-cloud into `out`. */
+async function packCloud(folder: string, out: string): Promise<void> {
+  await runAsync("pnpm", ["--filter", "aula-cloud-worker", "build"], ROOT);
+  await packPublished("aula-cloud", folder, out);
+}
+
+/** Builds and packs the packages that an install needs into `folder`: the player that
+ * `pnpm install` built (its dist/, which the CLI bundles too) and aula-cloud. The aula package
+ * and its CLI are built and packed only when a test needs a root in git (aulaCli), while the app
+ * installs. No step changes a package.json of the workspace: the node group runs next to the
+ * cloud tests. */
 async function pack(folder: string): Promise<Packed> {
-  const packed = {
-    aula: join(folder, "aula.tgz"),
-    cli: join(folder, "aula-cli.tgz"),
-    player: join(folder, "aula-player.tgz"),
-    cloud: join(folder, "aula-cloud.tgz"),
+  const player = join(folder, "aula-player.tgz");
+  const cloud = join(folder, "aula-cloud.tgz");
+  await Promise.all([packCloud(folder, cloud), packCopy(PLAYER, await readdir(PLAYER), null, folder, player)]);
+  return {
+    player,
+    cloud,
+    async aulaCli() {
+      const aula = join(folder, "aula.tgz");
+      const cli = join(folder, "aula-cli.tgz");
+      await Promise.all([
+        runAsync("pnpm", ["--filter", "@beff/aula", "build"], ROOT),
+        runAsync("node", ["packages/aula-cli/scripts/bundle.ts"], ROOT),
+      ]);
+      await Promise.all([packPublished("aula", folder, aula), packPublished("aula-cli", folder, cli)]);
+      return { aula, cli };
+    },
   };
-  run("pnpm", ["--filter", "@beff/aula", "--filter", "aula-cloud-worker", "build"], ROOT);
-  run("node", ["packages/aula-cli/scripts/bundle.ts"], ROOT);
-  await packPublished("aula", folder, packed.aula);
-  await packPublished("aula-cli", folder, packed.cli);
-  await packPublished("aula-cloud", folder, packed.cloud);
-  await packCopy(PLAYER, await readdir(PLAYER), null, folder, packed.player);
-  return packed;
 }
 
 /** The test of aula-cloud, with the fixture `cloud` of its worker: the packed packages, the fake
