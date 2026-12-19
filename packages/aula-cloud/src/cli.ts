@@ -15,7 +15,7 @@
 // public/app/), and each player that this
 // package depends on (`aula-player-<version>`). `..` is the package from src/cli.ts and from
 // dist/cli.js.
-import { spawn, spawnSync, type SpawnSyncOptions } from "node:child_process";
+import { spawnSync, type SpawnSyncOptions } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -28,6 +28,7 @@ import { parseEnv } from "node:util";
 
 import { init, nextSteps } from "./init.ts";
 import { byVersion, count, header, lineDiff, planText, writtenBy } from "./plan.ts";
+import { has } from "./r2.ts";
 import { DEPLOY, DEV, readSettings, type Setting, settingLines } from "./settings.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -231,22 +232,6 @@ function wranglerOk(wranglerArgs: string[], env: NodeJS.ProcessEnv): void {
   if (wrangler(wranglerArgs, env, "inherit").status !== 0) fail(`wrangler ${wranglerArgs.join(" ")} failed`);
 }
 
-/** Whether R2 has `key`: `wrangler r2 object get` gives its first bytes, or fails. */
-function has(key: string, where: "--local" | "--remote", env: NodeJS.ProcessEnv): Promise<boolean> {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, [wranglerBin(), "r2", "object", "get", `${BUCKET}/${key}`, "--pipe", where], {
-      cwd: OUT,
-      env,
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    child.stdout.once("data", () => {
-      resolve(true);
-      child.kill();
-    });
-    child.on("exit", () => resolve(false));
-  });
-}
-
 /** Copies the hosted files of `language` of each player into R2, at hosted/<sha256>/<name>. It
  * skips a file that R2 has; a new one comes from aula's host, and its SHA-256 is checked. The new
  * files go to R2 in one bulk put. The builds and the app's route `/<sha256>/<name>` read them
@@ -262,7 +247,13 @@ async function copyHosted(
   // Eight Wrangler processes at a time: each is a Node process of its own.
   const kept: boolean[] = [];
   for (let start = 0; start < files.length; start += 8) {
-    kept.push(...(await Promise.all(files.slice(start, start + 8).map(([key]) => has(key, where, env)))));
+    kept.push(
+      ...(await Promise.all(
+        files
+          .slice(start, start + 8)
+          .map(([key]) => has([process.execPath, wranglerBin()], OUT, BUCKET, key, where, env)),
+      )),
+    );
   }
   const puts: { key: string; file: string }[] = [];
   for (const [index, [key, { url, sha256 }]] of files.entries()) {
