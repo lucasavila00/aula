@@ -1,5 +1,6 @@
-//! The kept cue times (#1755): the SHA-256 of a build, the file name and JSON record of a cue,
-//! and the checks of a kept file. The voice runs on a worker, so the TypeScript side keeps only
+//! The kept cue times (#1755): the SHA-256 of a build, the hash, the file name and JSON record of
+//! a cue, and the checks of a kept file. The finished cues of `cloud/voice` on aula-cloud: their
+//! bytes, and the samples of the speech that Cloudflare AI gives. The voice runs on a worker, so the TypeScript side keeps only
 //! the `once` wrapper and the `make` of a cue; these rules live in the engine.
 
 use std::path::{Path, PathBuf};
@@ -9,8 +10,9 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::bindings::aula::engine::types::Diagnostic;
+use crate::bindings::exports::aula::engine::engine::SpokenCue;
 use crate::bindings::exports::aula::engine::tts::{
-    CueKey, CuePhonemes, KeptClock, KeptReference, KeptTiming, NoSpeech,
+    CueKey, CuePhonemes, CueSpeech, KeptClock, KeptReference, KeptTiming, NoSpeech,
 };
 
 /// The error of a kept file with no stable code, as the TypeScript side's `inStep` gave it.
@@ -57,16 +59,92 @@ fn key_json(key: &CueKey) -> String {
     serde_json::to_string(&value).unwrap_or_default()
 }
 
-/// The file of the cue `key` for the build `build` in the folder `cues`: the SHA-256 of
-/// `<build>\n<key>` and `.json`.
-fn cue_file(cues: &str, build: &str, key: &CueKey) -> PathBuf {
+/// The hash of the cue `key` for the build `build`: the SHA-256 of `<build>\n<key>`, in hex. The
+/// one hash of a cue: the kept cue times of Node and the finished cues of aula-cloud.
+pub(crate) fn hash(build: &str, key: &CueKey) -> String {
     let key = key_json(key);
     let mut hash = Sha256::new();
     hash.update(build.as_bytes());
     hash.update(b"\n");
     hash.update(key.as_bytes());
     let digest = hash.finalize();
-    Path::new(cues).join(format!("{}.json", hex(&digest)))
+    hex(&digest)
+}
+
+/// The file of the cue `key` for the build `build` in the folder `cues`: its hash and `.json`.
+fn cue_file(cues: &str, build: &str, key: &CueKey) -> PathBuf {
+    Path::new(cues).join(format!("{}.json", hash(build, key)))
+}
+
+/// The first bytes of a finished cue.
+const FINISHED: &[u8; 8] = b"aulacue1";
+
+/// The bytes of a finished cue of `cloud/voice`: `aulacue1`, the length of the JSON of its clock
+/// (4 bytes, little-endian), that JSON, and its samples as 16-bit PCM, little-endian.
+pub(crate) fn finished(speech: &CueSpeech) -> Vec<u8> {
+    let clock = &speech.clock;
+    let value = json!({
+        "samples": clock.samples,
+        "words": &clock.words,
+        "sentences": &clock.sentences,
+        "sounds": &clock.sounds,
+        "spoken": clock.spoken,
+    });
+    let head = serde_json::to_vec(&value).unwrap_or_default();
+    let mut out = Vec::with_capacity(12 + head.len() + 2 * speech.samples.len());
+    out.extend_from_slice(FINISHED);
+    out.extend_from_slice(&(head.len() as u32).to_le_bytes());
+    out.extend_from_slice(&head);
+    for &sample in &speech.samples {
+        let pcm = (sample.clamp(-1.0, 1.0) * 32_767.0).round() as i16;
+        out.extend_from_slice(&pcm.to_le_bytes());
+    }
+    out
+}
+
+/// The finished cue of `bytes` (`finished`). Other bytes are an error.
+pub(crate) fn read_finished(bytes: &[u8]) -> Result<CueSpeech, Diagnostic> {
+    let bad = |why: &str| failure(format!("the bytes are not a finished cue: {why}"));
+    if bytes.len() < 12 || &bytes[..8] != FINISHED {
+        return Err(bad("no header"));
+    }
+    let length = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
+    let Some(head) = bytes.get(12..12 + length) else {
+        return Err(bad("the clock is cut"));
+    };
+    let value: Value = serde_json::from_slice(head).map_err(|error| bad(&error.to_string()))?;
+    let map = object(&value, "clock").map_err(|why| bad(&why))?;
+    let data = &bytes[12 + length..];
+    let samples: Vec<f32> = data
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pcm| f32::from(i16::from_le_bytes(*pcm)) / 32_767.0)
+        .collect();
+    let clock = SpokenCue {
+        samples: required_u32(map, "samples").map_err(|why| bad(&why))?,
+        words: optional_u32_list(map, "words").map_err(|why| bad(&why))?,
+        sentences: optional_u32_list(map, "sentences").map_err(|why| bad(&why))?,
+        sounds: optional_u32_list(map, "sounds").map_err(|why| bad(&why))?,
+        spoken: optional_u32(map, "spoken").map_err(|why| bad(&why))?,
+    };
+    if clock.samples as usize != samples.len() {
+        return Err(bad("the clock and the samples differ"));
+    }
+    Ok(CueSpeech { samples, clock })
+}
+
+/// The samples of the speech `wav` of a voice service, mono, at the rate of the voices: resampled
+/// by the resampler of the mix when the file has another rate.
+pub(crate) fn speech_wav(wav: &[u8]) -> Result<Vec<f32>, Diagnostic> {
+    let (rate, samples) = aula_media::speech_samples(wav).map_err(failure)?;
+    let target = aula_site::catalog::SAMPLE_RATE;
+    if rate == target {
+        return Ok(samples);
+    }
+    let resampler = aula_stage::resample::Resampler::new(rate, target).map_err(failure)?;
+    let count = resampler.length(samples.len());
+    Ok(resampler.resample(&samples, 0, 0, count))
 }
 
 /// The JSON name of a no-speech error.

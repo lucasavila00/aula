@@ -29,6 +29,7 @@ import {
   wrangler,
   wranglerDev,
 } from "../cloud-setup.ts";
+import { press } from "../controls.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
 
@@ -485,6 +486,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       await dev[Symbol.asyncDispose]();
     },
   };
+  /** The texts that the builds gave to Cloudflare AI so far: `DevAI` of `aula-cloud wrangler --dev`
+   * logs each call. */
+  const aiCalls = (): string[] =>
+    dev
+      .log()
+      .split("\n")
+      .filter((line) => line.includes('"message":"aula-cloud dev AI call"'))
+      .map((line) => String(Reflect.get(Object(JSON.parse(line.slice(line.indexOf("{")))), "text")));
 
   await test.step("the discovery names the app as the authorization server of /mcp", async () => {
     const resource = await fetch(`${APP}/.well-known/oauth-protected-resource/mcp`);
@@ -778,6 +787,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       edit(CHAPTER, "export default AulaChapter(", 'throw new Error("a broken chapter");\nexport default AulaChapter('),
     );
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
+    // The dev AI fails a text with the word xyzzy: the build fails at the step narration.
+    await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
     // The branch has no package, so its Container installs nothing.
     await branch("egress", base, async () => {
@@ -847,10 +858,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       .toEqual([]);
     // A build that runs gives its step and the seconds since the push; before its Builder
     // starts, only "building".
-    for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+, \d+ s)?$/);
+    for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · player \d+ s · aula check \d+ s · aula site \d+ s · merge base \d+ s · base build \d+ s · aula diff \d+ s · store \d+ s \(total \d+ s\)$/;
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · player \d+ s · aula check \d+ s · narration \d+ s · aula site \d+ s · merge base \d+ s · base build \d+ s · aula diff \d+ s · store \d+ s \(total \d+ s\)$/;
     const changes = /^ {4}changes \d+ videos?, \d+ chapters?$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns", "alice/short"]) {
       const [line, changesLine, steps] = (await listed("finance", name)).split("\n");
@@ -877,6 +888,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         })
       ).status,
     ).toBe(404);
+    const mute = await listed("finance", "mute");
+    expect(mute).toContain("narration failed");
+    expect(mute).toMatch(/the dev AI fails the text "[^"]*it owes xyzzy deposits\."/);
+    expect(mute).not.toContain(APP);
+    // Each cue that a build made is in R2, and a build of the same cues again calls no model.
+    expect(aiCalls().some((text) => text.includes("it owes deposits."))).toBe(true);
     expect(await listed("finance", "portuguese")).toContain(
       "the repository is in pt-BR: this app builds repositories in en (language en of aula-cloud.jsonc), and R2 has only their hosted files",
     );
@@ -987,6 +1004,29 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(ranged.headers.get("content-range")).toBe(`bytes 0-99/${String(full.length)}`);
     expect(Buffer.from(await ranged.arrayBuffer()).equals(full.subarray(0, 100))).toBe(true);
     expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
+    // The build made every cue that its player asks for: a cue of no build is a 404.
+    expect((await fetch(`${MEDIA}/s/${id}/aula-cue/${"0".repeat(64)}`, { headers })).status).toBe(404);
+    expect((await fetch(`${MEDIA}/s/${id}/aula-cloud-voice.json`, { headers })).status).toBe(200);
+  });
+
+  await test.step("Cloud speaks the video from the cues of its build, to its end with captions, and calls no model", async () => {
+    const calls = aiCalls().length;
+    await page.goto(preview("maria/two-columns", "two-columns"));
+    const frame = page.frameLocator("iframe");
+    const player = frame.locator("main");
+    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await press(frame.getByRole("button", { name: "Settings" }));
+    await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
+    const dialog = frame.getByRole("dialog", { name: "Narrator" });
+    await dialog.getByRole("button", { name: /^Cloud/ }).click();
+    await expect(dialog).toBeHidden();
+    await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud/voice", { timeout: 120_000 });
+    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await frame.locator("main .play").click();
+    await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
+    await expect(player).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
+    await expect(frame.getByRole("alert")).toBeHidden();
+    expect(aiCalls().length).toBe(calls);
   });
 
   await test.step("publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
@@ -1188,10 +1228,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
     expect(refOf(work, "refs/archive/maria/two-columns/published-1")).toBe(base);
     expect(await listed("finance", "maria/two-columns")).toBe("");
-    // A plain push of a new commit goes through the guard, and opens the draft again.
+    // A plain push of a new commit goes through the guard, and opens the draft again. It changes
+    // one cue: its build calls the model for that cue only.
     gitOk(work, "switch", "maria/two-columns");
+    const calls = aiCalls().length;
+    await edit(CHAPTER, "say`the gap between them is equity.`", "say`the gap between them is the equity.`");
     await writeFile(join(work, "review.txt"), "a newer version\n");
-    gitOk(work, "add", "review.txt");
+    gitOk(work, "add", "review.txt", CHAPTER);
     gitOk(work, "commit", "-m", "a newer version");
     gitOk(work, "push", "origin", "maria/two-columns");
     const newer = gitOk(work, "rev-parse", "HEAD");
@@ -1204,6 +1247,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         { timeout: 180_000, intervals: [2000] },
       )
       .toContain(`@${newer}: `);
+    const made = aiCalls().slice(calls);
+    expect(made.length).toBeGreaterThan(0);
+    expect(made.filter((text) => !text.includes("the gap between them is the equity."))).toEqual([]);
     const previous = main();
     const second = await tool(bearer, "publish", { repository: "finance", draft: "maria/two-columns", commit: newer });
     expect(second.refused, second.text).toBe(false);

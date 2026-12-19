@@ -19,7 +19,7 @@ import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
 import { fault, importTex, memoryStorage, parseJson } from "aula-engine";
 import { PROVIDED_IMPORTS, type LoadFile, type VoiceLike, type WorkspaceFiles } from "aula-project";
-import { voiceNarrator, type PhononCapability } from "aula-voice";
+import { type CloudCues, type CloudCuesCapability, playerNarrator, type PhononCapability } from "aula-voice";
 
 import type { BuildStart, BuildTaskIo } from "../build/build-task.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "../build/protocol.ts";
@@ -147,83 +147,120 @@ const modules: LoadFile = async (path) => {
   return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
 };
 
+/** The site root: two folders above this worker's script (`assets/<id>/pool-worker.js`). */
+const siteRoot = new URL("../../", self.location.href);
+
+/** The file of the site root where aula-cloud describes the finished cues of `cloud/voice`
+ * (`{ "voice", "build" }`), and the folder of each cue (`aula-cue/<hash>`). Another host has
+ * neither. */
+const CLOUD_VOICE_FILE = "aula-cloud-voice.json";
+
+/** The finished cues of `cloud/voice` of the page (cloud.ts of aula-voice): an error on a page that
+ * aula-cloud does not serve. */
+async function readCloudCues(): Promise<CloudCues> {
+  const response = await fetch(new URL(CLOUD_VOICE_FILE, siteRoot));
+  if (!response.ok) {
+    throw new Error(
+      `only aula-cloud speaks cloud/voice: the page has no ${CLOUD_VOICE_FILE} (HTTP ${String(response.status)})`,
+    );
+  }
+  const json = parseJson(await response.text());
+  if (json._tag === "Left") throw json.left;
+  const voice: unknown = Reflect.get(Object(json.right), "voice");
+  const build: unknown = Reflect.get(Object(json.right), "build");
+  if (typeof voice !== "string" || typeof build !== "string") {
+    throw new Error(`${CLOUD_VOICE_FILE} of aula-cloud has no voice and build`);
+  }
+  return {
+    voice,
+    build,
+    read: async (hash) => {
+      const cue = await fetch(new URL(`aula-cue/${hash}`, siteRoot));
+      if (!cue.ok) throw new Error(`aula-cloud has no cue ${hash} of cloud/voice (HTTP ${String(cue.status)})`);
+      return new Uint8Array(await cue.arrayBuffer());
+    },
+  };
+}
+let cloudCues: Promise<CloudCues> | null | undefined = null;
+
 /** The narrator of the build, over the port that the page gives in `BuildStart`. */
 let buildVoice: VoiceLike | null | undefined = null;
 const voiceOf = (build: BuildStart): VoiceLike => (buildVoice ??= portNarrator(build.narrator, build.workers));
 
 /** The root bag of this worker: the page's files, the clock, the values of the run, MathJax, the
- * Phonon runtime, the narrator of each voice, which loads on its first cue, and the build's
+ * Phonon runtime, the finished cues of `cloud/voice` on aula-cloud, the narrator of each voice,
+ * which loads on its first cue, and the build's
  * capabilities over the ports of its `BuildStart` slot. */
-const capabilities: Capabilities<BuildTaskIo | NarratorCapability | PhononCapability> = Capabilities.create<
-  BuildTaskIo | NarratorCapability | PhononCapability
->({
-  runStorage,
-  assets: {
-    packaged: (url) => sharedBytes(packagedName(url)),
-    wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
-    hosted: async (file) => {
-      const value = await shared(hostedFileName(file));
-      if (typeof value === "object" && value != null && "failed" in value)
-        return { _tag: "Left" as const, left: String(value.failed) };
-      return { _tag: "Right" as const, right: bytesOf(value) };
+const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCapability | PhononCapability> =
+  Capabilities.create<BuildTaskIo | CloudCuesCapability | NarratorCapability | PhononCapability>({
+    runStorage,
+    assets: {
+      packaged: (url) => sharedBytes(packagedName(url)),
+      wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
+      hosted: async (file) => {
+        const value = await shared(hostedFileName(file));
+        if (typeof value === "object" && value != null && "failed" in value)
+          return { _tag: "Left" as const, left: String(value.failed) };
+        return { _tag: "Right" as const, right: bytesOf(value) };
+      },
     },
-  },
-  clock: {
-    now: () => performance.now(),
-    wall: () => Date.now(),
-    timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
-    pause: () =>
-      new Promise<void>((done) => {
-        setTimeout(done, 0);
-      }),
-    after: (seconds, then) => {
-      const id = setTimeout(then, seconds * 1000);
-      return {
-        [Symbol.dispose]: () => {
-          clearTimeout(id);
-        },
+    clock: {
+      now: () => performance.now(),
+      wall: () => Date.now(),
+      timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
+      pause: () =>
+        new Promise<void>((done) => {
+          setTimeout(done, 0);
+        }),
+      after: (seconds, then) => {
+        const id = setTimeout(then, seconds * 1000);
+        return {
+          [Symbol.dispose]: () => {
+            clearTimeout(id);
+          },
+        };
+      },
+    },
+    tex: { async: importTex },
+    voice: {
+      speak: async (cue, voice) => voiceOf(await whenOpened()).speak(cue, voice),
+      workers: (provider) => {
+        if (openBuild == null) throw new Error("the build has not opened");
+        return voiceOf(openBuild).workers(provider);
+      },
+    },
+    workspace: { open: files },
+    modules,
+    stage: (stage) => {
+      const send = (build: BuildStart): void => {
+        postBuild(build, { kind: "stage", stage }, []);
       };
+      if (openBuild == null) void buildPorts.promise.then(send);
+      else send(openBuild);
     },
-  },
-  tex: { async: importTex },
-  voice: {
-    speak: async (cue, voice) => voiceOf(await whenOpened()).speak(cue, voice),
-    workers: (provider) => {
-      if (openBuild == null) throw new Error("the build has not opened");
-      return voiceOf(openBuild).workers(provider);
+    ports: (build) => {
+      openBuild = build;
+      build.port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
+        const message = event.data;
+        if (message.kind !== "files") return;
+        const answer = answers.get(message.id);
+        answers.delete(message.id);
+        answer?.(message.answer);
+      });
+      buildPorts.resolve(build);
     },
-  },
-  workspace: { open: files },
-  modules,
-  stage: (stage) => {
-    const send = (build: BuildStart): void => {
-      postBuild(build, { kind: "stage", stage }, []);
-    };
-    if (openBuild == null) void buildPorts.promise.then(send);
-    else send(openBuild);
-  },
-  ports: (build) => {
-    openBuild = build;
-    build.port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
-      const message = event.data;
-      if (message.kind !== "files") return;
-      const answer = answers.get(message.id);
-      answers.delete(message.id);
-      answer?.(message.answer);
-    });
-    buildPorts.resolve(build);
-  },
-  phonon: () =>
-    threads
-      ? threadRuntime(
-          compiled(PHONON_WASM.threads),
-          navigator.hardwareConcurrency,
-          THREADS,
-          () => import("phonon-tts/raw-threads"),
-        )
-      : oneThreadRuntime(compiled(PHONON_WASM.one)),
-  narrator: { of: (voice, language) => voiceNarrator(capabilities, voice, language) },
-});
+    phonon: () =>
+      threads
+        ? threadRuntime(
+            compiled(PHONON_WASM.threads),
+            navigator.hardwareConcurrency,
+            THREADS,
+            () => import("phonon-tts/raw-threads"),
+          )
+        : oneThreadRuntime(compiled(PHONON_WASM.one)),
+    cloudCues: () => (cloudCues ??= readCloudCues()),
+    narrator: { of: (voice, language) => playerNarrator(capabilities, voice, language) },
+  });
 
 // The milliseconds of each paint of the render task, for a benchmark (`pnpm bench:fps`).
 Object.defineProperty(self, "aulaPaintTimes", { get: () => runStorage.get(PAINT_TIMES) });

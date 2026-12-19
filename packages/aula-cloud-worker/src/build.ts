@@ -2,8 +2,9 @@
 // Container, and publish merges in one. Artifacts sends a push event to the Workflow `Build`, which
 // asks the Durable Object `Builder` of the commit to build it. The Builder starts a Container
 // (container/Dockerfile of @beff/aula-cloud) that runs the normal CLI: `npm ci`, then the step
-// `player` gets the player of the CLI's aula version into R2 (`player()`), then `aula check` and
-// `aula site`. The Worker stores the site with `storeSite` (upload.ts), writes the build of the
+// `player` gets the player of the CLI's aula version into R2 (`player()`), then `aula check`, the
+// step `narration` (`aula narrate`: the finished cues of `cloud/voice` that R2 does not have,
+// narration.ts) and `aula site`. The Worker stores the site with `storeSite` (upload.ts), writes the build of the
 // commit in R2: the site and its videos, or the errors, and records the build in D1 (records.ts).
 //
 // The Container runs code that a chat wrote, so:
@@ -12,6 +13,8 @@
 //   narrates with the voice weights of aula's host, or of the app when the root's aula.json names
 //   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2
 //   only (`readHosted`; the first `player()` of an aula version fills it);
+// - it asks the Worker for the speech of Cloudflare AI at http://narration/ (narration.ts), and
+//   gives it each finished cue there;
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
 //   the repository: the Container holds no token, and a push there is refused;
 // - its output is user input: the site goes through the checks of `storeSite`, and the squash
@@ -36,6 +39,7 @@ import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT 
 import { type Env, settings } from "./env.ts";
 import { Parsers } from "../cli/parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept, versionsOfRepository } from "./cache.ts";
+import { cueVoice } from "./narration.ts";
 import { ownPlayer, PLAYER_MANIFEST, player, playerOrRefusal } from "./players.ts";
 import { archivedRepository, buildEnded, buildStarted } from "./records.ts";
 import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as openRepository } from "./repos.ts";
@@ -159,6 +163,8 @@ export async function readHosted(
 }
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
+/** The host name of the narration of `cloud/voice` in the Container (narration.ts). */
+const NARRATION_HOST = "narration";
 /** The longest errors that a build keeps: the end of the output. */
 export const ERRORS_LENGTH = 20_000;
 const ZERO = "0".repeat(40);
@@ -166,6 +172,8 @@ const COMMIT = /^[0-9a-f]{40}$/;
 
 /** The longest a command in a build Container may take, in milliseconds. */
 const COMMAND_TIMEOUT_MS = 90_000;
+/** The longest the step `narration` may take: each new cue waits for Cloudflare AI. */
+const NARRATION_TIMEOUT_MS = 900_000;
 /** The longest a git fetch from http://source/ may take. A healthy fetch takes under 5 s; one
  * that stalls is killed and retried, never left to hold the step open forever. */
 const GIT_TIMEOUT_MS = 45_000;
@@ -193,6 +201,7 @@ const STEPS: readonly (readonly [string, readonly string[] | null | undefined])[
   ["npm ci", ["npm", "ci"]],
   ["player", null],
   ["aula check", ["./node_modules/.bin/aula", "check", "--snapshot", SNAPSHOT]],
+  ["narration", ["./node_modules/.bin/aula", "narrate", `http://${NARRATION_HOST}`]],
   ["aula site", ["./node_modules/.bin/aula", "site", OUT]],
 ];
 
@@ -227,6 +236,8 @@ interface JobLog {
  * dev`), and each start writes the step where list reads it (`write`). */
 interface Steps {
   next(step: string): Promise<void>;
+  /** Shows `step` in list in place of the step now, with no new step: the progress of a step. */
+  show(step: string): Promise<void>;
   end(): readonly StepTime[];
 }
 
@@ -251,6 +262,9 @@ function recordSteps(
       close();
       step = name;
       await write?.({ step, started });
+    },
+    async show(name) {
+      await write?.({ step: name, started });
     },
     end() {
       if (!finished) {
@@ -371,9 +385,54 @@ export class Builder extends DurableObject<Env> {
   /** The SHA-256 of each hosted file that the Container of the job asked for and R2 does not have. */
   private missing: string[] = [];
 
+  /** The narration of the job: its steps, the build of aula of its cues (`aula narrate`), the
+   * hashes of the cues that it makes, and the number of cues that R2 has. Null before the step
+   * `narration`. */
+  private narration:
+    | {
+        steps: Steps;
+        build: string | null | undefined;
+        total: number;
+        made: Set<string>;
+        asked: Set<string>;
+      }
+    | null
+    | undefined = null;
+
   /** Hosted notes a hosted file that R2 does not have. */
   missed(sha256: string): void {
     this.missing.push(sha256);
+  }
+
+  /** The Container asked for `total` cues of the build of aula `build`, and R2 does not have
+   * `missing`: they are the cues that it can give. */
+  async narrationCues(build: string, total: number, missing: readonly string[]): Promise<void> {
+    const narration = this.narration;
+    if (narration == null) throw new Error("the Container asked for cues outside the step narration");
+    narration.build = build;
+    narration.total = total;
+    narration.asked = new Set(missing);
+    narration.made = new Set();
+    await this.showNarration();
+  }
+
+  /** Whether the Container may give the cue `hash`: the build asked for it. */
+  expectsCue(hash: string): boolean {
+    return this.narration?.asked.has(hash) ?? false;
+  }
+
+  /** The Container gave the cue `hash`. */
+  async narratedCue(hash: string): Promise<void> {
+    this.narration?.made.add(hash);
+    await this.showNarration();
+  }
+
+  /** The step of list: `narration, 12/40 cues`. */
+  private async showNarration(): Promise<void> {
+    const narration = this.narration;
+    if (narration == null) return;
+    const done = narration.total - narration.asked.size + narration.made.size;
+    await narration.steps.show(`narration, ${String(done)}/${String(narration.total)} cues`);
   }
 
   /** Builds a commit of a repository and writes its build, if it has none. `branch` is the branch
@@ -469,7 +528,7 @@ export class Builder extends DurableObject<Env> {
     }
     const main = refs.find(({ ref }) => ref === MAIN)?.oid;
     const versions = await versionsAt(this.env, repository, main);
-    const history = await historyOf(url, auth, commit);
+    const history = await historyOf(repo, commit);
     const base = publishBase(versions, history);
     const squashed = squashedOf(history, base?.commit, versions);
     if (squashed.length === 0) {
@@ -688,8 +747,10 @@ export class Builder extends DurableObject<Env> {
       merge = merged;
       if (onMerge != null) await onMerge(merge);
     }
+    this.narration = null;
     for (const [name, command] of STEPS) {
       await steps.next(name);
+      if (name === "narration") this.narration = { steps, build: null, total: 0, made: new Set(), asked: new Set() };
       if (command == null) {
         // The player of the CLI's aula version, in R2 before `aula check` asks for its hosted files.
         const version = await cliVersion(container);
@@ -703,7 +764,8 @@ export class Builder extends DurableObject<Env> {
         }
         continue;
       }
-      const ran = await retryCommand(() => run(container, command, SOURCE, COMMAND_TIMEOUT_MS), {
+      const timeout = name === "narration" ? NARRATION_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
+      const ran = await retryCommand(() => run(container, command, SOURCE, timeout), {
         attempts: TRANSIENT_ATTEMPTS,
         // npm ci is network-bound (a transient registry or hosted file error retries); the other
         // steps retry only when a command ran past its deadline.
@@ -884,7 +946,10 @@ export class Builder extends DurableObject<Env> {
     console.log(JSON.stringify({ message: "aula-cloud store exec", repository, commit, ms: Date.now() - execStart }));
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of storeSite.
-    const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId());
+    // The finished cues of the site: the build of aula that `aula narrate` gave.
+    const build = this.narration?.build;
+    const cloud = build == null ? null : { voice: cueVoice(this.env), build };
+    const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId(), cloud);
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if ("refused" in stored) {
       return {
@@ -942,6 +1007,8 @@ export class Builder extends DurableObject<Env> {
     const { remote } = await repo.info();
     const source = this.ctx.exports.Source({ props: { remote, password: password(token), repository } });
     await container.interceptOutboundHttp(SOURCE_HOST, source);
+    const narration = this.ctx.exports.Narration({ props: { builder: this.ctx.id.toString() } });
+    await container.interceptOutboundHttp(NARRATION_HOST, narration);
     await container.interceptOutboundHttps(REGISTRY, this.ctx.exports.Registry);
     this.missing = [];
     const hosted = this.ctx.exports.Hosted({ props: { builder: this.ctx.id.toString() } });

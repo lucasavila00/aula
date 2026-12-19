@@ -1,5 +1,6 @@
 // `aula-cloud wrangler`, the command of @beff/aula-cloud (dist/cli.js): in the folder of an install,
-// it writes .aula-cloud/wrangler.jsonc from the base config of this release and aula-cloud.jsonc,
+// it writes .aula-cloud/wrangler.jsonc from the base config of this release and aula-cloud.jsonc
+// (with `--dev`, the binding `AI` is the entrypoint `DevAI` of the Worker, narration.ts),
 // and points Wrangler at it with .wrangler/deploy/config.json (Wrangler's redirected config). Then
 // `wrangler deploy`, `wrangler dev` and `wrangler secret put` read the generated file.
 
@@ -13,8 +14,11 @@ import { SETTINGS_FILE, wranglerConfig } from "./config.ts";
 const GENERATED = ".aula-cloud/wrangler.jsonc";
 
 function run(args: readonly string[]): void {
-  if (args.length !== 1 || args[0] !== "wrangler") {
-    throw new Error("usage: npx aula-cloud wrangler (in the folder of the install, which has aula-cloud.jsonc)");
+  const dev = args[1] === "--dev";
+  if (args[0] !== "wrangler" || args.length > 2 || (args.length === 2 && !dev)) {
+    throw new Error(
+      "usage: npx aula-cloud wrangler [--dev] (in the folder of the install, which has aula-cloud.jsonc; --dev: for wrangler dev, with a fake Cloudflare AI)",
+    );
   }
   const install = process.cwd();
   const settings = join(install, SETTINGS_FILE);
@@ -24,7 +28,7 @@ function run(args: readonly string[]): void {
     );
   }
   const base = readFileSync(new URL("../wrangler.base.jsonc", import.meta.url), "utf8");
-  const config = wranglerConfig(base, readFileSync(settings, "utf8"));
+  const config = wranglerConfig(base, readFileSync(settings, "utf8"), dev);
   mkdirSync(join(install, ".aula-cloud"), { recursive: true });
   // Git ignores the folder: it is output.
   writeFileSync(join(install, ".aula-cloud/.gitignore"), "*\n");

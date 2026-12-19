@@ -104,16 +104,17 @@ fn caption_colors(colors: CaptionColors) -> crate::caption::Colors {
 
 /// The plan of the export (`export-plan`). The chapter videos are joined, the narration is muxed
 /// (AAC-LC at 48 kHz, 256 kb/s, mono, resampled once), and the captions are a `mov_text` track
-/// in the language of the video with the `default` disposition when `track`. The clips go over
-/// the picture and into the audio: with some, the video is encoded again (H.264). The file has
-/// its index at the start (`+faststart`) and the notice in its `comment` and `copyright` tags.
+/// in the language of the video with the `default` disposition (`track`, the default). The clips
+/// go over the picture and into the audio: with some, the video is encoded again (H.264). The
+/// file has its index at the start (`+faststart`) and the notice in its `comment` and `copyright`
+/// tags.
 pub(crate) fn export_plan(
     video: TimedVideo,
     options: ExportOptions,
 ) -> Result<ExportSteps, Diagnostic> {
     check_out(&options.out)?;
     let language = subtitle_language(options.language);
-    let captions_mode = options.captions.unwrap_or(CaptionsMode::Picture);
+    let captions_mode = options.captions.unwrap_or(CaptionsMode::Track);
     let burn = captions_mode == CaptionsMode::Picture && options.captions_on;
     let track = captions_mode == CaptionsMode::Track
         || (captions_mode == CaptionsMode::Picture && !options.captions_on);
@@ -573,6 +574,17 @@ mod tests {
         assert_eq!(captions.len(), 1);
         assert_eq!((captions[0].from, captions[0].to), (0, 89));
         assert!(!captions[0].over.commands.is_empty());
+    }
+
+    #[test]
+    fn default_captions_are_a_track() {
+        let mut default = options(CaptionsMode::Track, Vec::new());
+        default.captions = None;
+        let steps = export_plan(video(Vec::new()), default).unwrap();
+        assert!(steps.chapters.iter().all(|c| c.captions.is_empty()));
+        assert!(steps.ffmpeg.join(" ").contains(
+            "-map 2:s:0 -c:s mov_text -metadata:s:s:0 language=eng -disposition:s:0 default"
+        ));
     }
 
     #[test]

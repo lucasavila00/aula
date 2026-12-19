@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 
 import type { Settings } from "../src/env.ts";
-import { authorizeMedia, type GrantStore, mediaUrl } from "../src/media-auth.ts";
+import { authorizeMedia, type GrantStore, mediaRedirect, mediaUrl } from "../src/media-auth.ts";
 import { signToken } from "../src/token.ts";
 
 const discovery = {
@@ -151,4 +151,17 @@ test("authorizeMedia: a grant of another site, an expired grant, and a token of 
     const access = await authorizeMedia(grants, new Request(withGrant), withGrant, config, SITE);
     expect("denied" in access && access.denied.status).toBe(403);
   }
+});
+
+test("mediaRedirect: the grant redirect is cross-origin so a page with COEP loads the frame", () => {
+  const response = mediaRedirect(
+    `/s/${SITE}/two-columns/`,
+    "aula-media=token; Path=/s/abcdefghijkl/; SameSite=None; Secure; Partitioned",
+  );
+  expect(response.status).toBe(302);
+  expect(response.headers.get("location")).toBe(`/s/${SITE}/two-columns/`);
+  expect(response.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
+  expect(response.headers.get("set-cookie")).toContain("aula-media=token");
+  const noCookie = mediaRedirect(`/s/${SITE}/two-columns/`, null);
+  expect(noCookie.headers.get("set-cookie")).toBeNull();
 });

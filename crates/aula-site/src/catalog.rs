@@ -33,6 +33,9 @@ pub enum Provider {
     Aula,
     /// A voice of Phonon (Gradium), on the runtime `phonon-tts`: it reads text.
     Phonon,
+    /// Cloudflare AI on aula-cloud: the build of a commit makes each cue, and the player reads it.
+    /// It reads text. No other place speaks it.
+    Cloud,
 }
 
 /// The gender of a voice, for the dialog of the voices.
@@ -169,10 +172,11 @@ pub fn voice(id: &str) -> Option<&'static Voice> {
 }
 
 impl Voice {
-    /// True when the voice speaks `language`: `aula/aula` speaks every language (the language
-    /// gives its model); a Phonon voice speaks the language whose locales have its locale.
+    /// True when the voice speaks `language`: `aula/aula` and `cloud/voice` speak every language
+    /// (the language gives the model of aula-voice); a Phonon voice speaks the language whose
+    /// locales have its locale.
     pub fn speaks(&self, language: NarrationLanguage) -> bool {
-        self.provider == Provider::Aula || language.info().locales.contains(&self.locale)
+        self.provider != Provider::Phonon || language.info().locales.contains(&self.locale)
     }
 
     /// The files of the voice speaking `language`: the aula-voice weight file of the language for
@@ -181,6 +185,7 @@ impl Voice {
         match self.provider {
             Provider::Aula => vec![language.info().aula_voice.file()],
             Provider::Phonon => self.files.iter().map(Pin::file).collect(),
+            Provider::Cloud => Vec::new(),
         }
     }
 
@@ -189,6 +194,7 @@ impl Voice {
         match self.provider {
             Provider::Aula => LANGUAGES.iter().map(|language| language.aula_voice.file()).collect(),
             Provider::Phonon => self.files.iter().map(Pin::file).collect(),
+            Provider::Cloud => Vec::new(),
         }
     }
 
@@ -235,10 +241,12 @@ fn wrong_language(voice: &Voice, language: NarrationLanguage) -> Diagnostic {
     let tag = language.tag();
     Diagnostic::error(format!("--voice {} cannot speak a {tag} video", voice.id))
         .code("voice-language")
-        .hint(format!(
-            "give a voice of {tag}: {}",
-            ids(VOICES.iter().filter(|each| each.speaks(language)))
-        ))
+        .hint(format!("give a voice of {tag}: {}", ids(run_voices(language))))
+}
+
+/// The voices that a run in `language` can give: each voice that speaks it, but `cloud/voice`.
+fn run_voices(language: NarrationLanguage) -> impl Iterator<Item = &'static Voice> {
+    VOICES.iter().filter(move |each| each.provider != Provider::Cloud && each.speaks(language))
 }
 
 /// The files of the voice `id` speaking `language` and of the default voice in that language,
@@ -265,8 +273,8 @@ pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<VoiceFiles, 
 }
 
 /// The voice of a run in `language`: `given` (`--voice`), else `recommended` (the narrator of the
-/// theme). `voice-unknown` when it is not a voice, `voice-language` when it does not speak
-/// `language`.
+/// theme). `voice-unknown` when it is not a voice, `voice-cloud` for `cloud/voice` (only the
+/// player of aula-cloud speaks it), `voice-language` when it does not speak `language`.
 pub fn run_voice(
     given: Option<&str>,
     recommended: &str,
@@ -274,6 +282,11 @@ pub fn run_voice(
 ) -> Result<&'static Voice, Diagnostic> {
     let id = given.unwrap_or(recommended);
     let voice = voice(id).ok_or_else(|| unknown(id, given.is_some()))?;
+    if voice.provider == Provider::Cloud {
+        return Err(Diagnostic::error(format!("only aula-cloud speaks {}", voice.id))
+            .code("voice-cloud")
+            .hint(format!("give a voice of {}: {}", language.tag(), ids(run_voices(language)))));
+    }
     if !voice.speaks(language) {
         return Err(wrong_language(voice, language));
     }
@@ -313,6 +326,7 @@ mod tests {
             let provider = match voice.provider {
                 Provider::Aula => "aula/",
                 Provider::Phonon => "phonon/",
+                Provider::Cloud => "cloud/",
             };
             assert!(voice.id.starts_with(provider));
         }
@@ -353,6 +367,10 @@ mod tests {
         assert!(wrong.hint.unwrap().starts_with("give a voice of pt-BR: aula/aula, phonon/"));
         let theme = run_voice(None, "phonon/hugh", NarrationLanguage::En).unwrap();
         assert_eq!(theme.id, "phonon/hugh");
+        let cloud =
+            run_voice(Some("cloud/voice"), "aula/aula", NarrationLanguage::PtBr).unwrap_err();
+        assert_eq!(cloud.code.as_deref(), Some("voice-cloud"));
+        assert_eq!(cloud.message, "only aula-cloud speaks cloud/voice");
     }
 
     #[test]

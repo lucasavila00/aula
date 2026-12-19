@@ -4,7 +4,7 @@
 
 import { expect, test } from "vitest";
 
-import { cloneCommand, headerKey, remote, tokenEmail } from "../src/repos.ts";
+import { cloneCommand, descends, headerKey, historyOf, remote, tokenEmail } from "../src/repos.ts";
 
 const TOKEN = "art_v2_x_secret?expires=4000000000";
 const PERSON = { name: "Ana Example", email: "ana@acme.com" };
@@ -55,4 +55,83 @@ test("cloneCommand puts the token in an Authorization header for the app's /git/
   expect(cloneCommand(app, { url, token: 'a"b$c`d\\e', person: PERSON })).toContain(
     '"Authorization: Bearer a\\"b\\$c\\`d\\\\e"',
   );
+});
+
+type Commit = {
+  readonly hash: string;
+  readonly treeHash: string;
+  readonly message: string;
+  readonly author: { readonly name: string; readonly email: string };
+  readonly committer: { readonly name: string; readonly email: string };
+  readonly parents: readonly string[];
+  readonly authoredAt: number;
+  readonly committedAt: number;
+};
+
+/** A fake Artifacts repository with these commits: `log` walks first parents, as Artifacts does,
+ * and `readCommit` reads one commit. */
+function graph(entries: readonly Commit[]): ArtifactsRepo {
+  const commits = new Map(entries.map((commit) => [commit.hash, commit]));
+  const chain = (tip: string): Commit[] => {
+    const out: Commit[] = [];
+    const seen = new Set<string>();
+    for (let oid: string | null | undefined = tip; oid != null && !seen.has(oid); oid = commits.get(oid)?.parents[0]) {
+      seen.add(oid);
+      const commit = commits.get(oid);
+      if (commit != null) out.push(commit);
+    }
+    return out;
+  };
+  const fake = {
+    async log(options: {
+      readonly ref?: string | null | undefined;
+      readonly limit?: number | null | undefined;
+      readonly offset?: number | null | undefined;
+    }) {
+      const ref = options.ref ?? "HEAD";
+      const limit = options.limit ?? 50;
+      const offset = options.offset ?? 0;
+      return chain(ref).slice(offset, offset + limit);
+    },
+    async readCommit(oid: string) {
+      return commits.get(oid);
+    },
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fake Artifacts repo with only log and readCommit
+  return fake as unknown as ArtifactsRepo;
+}
+
+const commit = (hash: string, parents: readonly string[], time: number, message: string): Commit => ({
+  hash,
+  treeHash: hash.repeat(2).slice(0, 40),
+  message,
+  author: { name: "Ana", email: "ana@acme.com" },
+  committer: { name: "Ana", email: "ana@acme.com" },
+  parents,
+  authoredAt: time,
+  committedAt: time,
+});
+
+const HISTORY = [
+  commit("root", [], 1, "root"),
+  commit("main", ["root"], 2, "main"),
+  commit("draft", ["root"], 3, "draft"),
+  commit("merge", ["draft", "main"], 4, "merge two\n\nbody"),
+];
+
+test("historyOf follows every parent, not only the first-parent chain of the log", async () => {
+  const history = await historyOf(graph(HISTORY), "merge");
+  expect([...history.keys()].toSorted()).toEqual(["draft", "main", "merge", "root"]);
+  expect(history.get("merge")).toEqual({ parents: ["draft", "main"], subject: "merge two", time: 4 });
+  expect(history.get("main")).toEqual({ parents: ["root"], subject: "main", time: 2 });
+});
+
+test("descends follows every parent and excludes the commit itself", async () => {
+  const repo = graph(HISTORY);
+  expect(await descends(repo, "root", "merge")).toBe(true);
+  expect(await descends(repo, "main", "merge")).toBe(true);
+  expect(await descends(repo, "draft", "merge")).toBe(true);
+  expect(await descends(repo, "merge", "merge")).toBe(false);
+  expect(await descends(repo, "merge", "main")).toBe(false);
+  expect(await descends(repo, "draft", "root")).toBe(false);
 });

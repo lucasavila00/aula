@@ -39,9 +39,10 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
     shown = text;
     report(load);
   };
-  /** Starts the load of `voice`, if it is not aula-voice and did not answer a cue yet. */
+  /** Starts the load of `voice`, if it is a Phonon voice that did not answer a cue yet: aula-voice
+   * and `cloud/voice` have no load to show. */
   const load = (voice: Voice): void => {
-    if (voice.provider === "aula" || ready.has(voice.id) || loading?.id === voice.id) return;
+    if (voice.provider !== "phonon" || ready.has(voice.id) || loading?.id === voice.id) return;
     loading = voice;
     show();
   };

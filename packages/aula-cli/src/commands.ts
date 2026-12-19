@@ -724,10 +724,12 @@ async function previewThumbnail(
 /** `aula export`: runs `aula check` on the video first, with each open move an error (`check`:
  * it stops on an error, ADR 10), then narrates the script with the narrator, draws every chapter on the narration, in parallel, at the size and rate of
  * `format` (the engine's `exportFormat`), puts the waits of the narration into its
- * audio, and writes `file`: one H.264 and AAC MP4 file. Its captions (`captions`): `"picture"`
- * draws them in the picture, in the style of `theme.captions` (with `theme.captions.on` false,
- * as `"track"`); `"track"` gives a clean picture and a `mov_text` subtitle track in the language
- * of the video (`project.language`); `"srt"` a clean picture and an SRT file next to `file`
+ * audio, and writes `file`: one H.264 and AAC MP4 file. Its captions (`captions`): with none,
+ * a clean picture and a `mov_text` subtitle track in the language of the video
+ * (`project.language`), on by default; `"picture"` draws them in the picture, in the style of
+ * `theme.captions` (with `theme.captions.on` false, as `"track"`); `"track"` gives a clean picture
+ * and a `mov_text` subtitle track in the language of the video (`project.language`); `"srt"` a
+ * clean picture and an SRT file next to `file`
  * (its name with `.srt` in place of `.mp4`); `"off"` none. It keeps no narration. The voice is
  * `--voice` (`givenVoice`) when given, else the voice that the resolved theme recommends, checked by
  * `run-voice`. Its notice, and the notice of the video, are `run-notice`: the log prints the

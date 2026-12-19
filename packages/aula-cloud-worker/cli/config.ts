@@ -13,8 +13,10 @@ export const SETTINGS_FILE = "aula-cloud.jsonc";
 const FIX = `correct ${SETTINGS_FILE} (node_modules/@beff/aula-cloud/install-schema.json has each field), then run npx aula-cloud wrangler`;
 
 /** The Wrangler config of the base config `base` and the text of aula-cloud.jsonc `settings`.
- * A settings file that does not parse, or a missing or wrong field, throws naming it. */
-export function wranglerConfig(base: string, settings: string): string {
+ * With `dev` (`--dev`, for `wrangler dev` on a machine with no Cloudflare account), the binding
+ * `AI` is the entrypoint `DevAI` of the Worker in place of Cloudflare AI. A settings file that
+ * does not parse, or a missing or wrong field, throws naming it. */
+export function wranglerConfig(base: string, settings: string, dev: boolean): string {
   const errors: ParseError[] = [];
   const json: unknown = parse(settings, errors, { allowTrailingComma: true });
   const first = errors[0];
@@ -50,6 +52,9 @@ export function wranglerConfig(base: string, settings: string): string {
       },
     ],
   ];
+  if (dev) {
+    fields.push(["ai", undefined], ["services", [{ binding: "AI", service: "aula-cloud", entrypoint: "DevAI" }]]);
+  }
   let text = base;
   for (const [field, value] of fields) {
     text = applyEdits(text, modify(text, [field], value, { formattingOptions: { insertSpaces: true, tabSize: 2 } }));

@@ -11,17 +11,31 @@ export interface SiteTarFile {
   readonly type: string;
 }
 
-/** What sites/<id>.json keeps: the aula version, the path that the link opens, and its files. */
+/** The finished cues of `cloud/voice` of a site (narration.ts): the voice of their keys and the
+ * build of aula that made them. The player reads it at `/s/<id>/aula-cloud-voice.json`. */
+export interface SiteVoice {
+  readonly voice: string;
+  readonly build: string;
+}
+
+/** What sites/<id>.json keeps: the aula version, the path that the link opens, its files, and its
+ * finished cues of `cloud/voice` (null: the build made none). */
 export interface SiteRecord {
   readonly aula: string;
   readonly open: string;
   readonly files: Readonly<Record<string, SiteTarFile>>;
+  readonly cloud?: SiteVoice | null | undefined;
 }
 
 /** A site record with its id: where its tar is. */
 export interface Site extends SiteRecord {
   readonly id: string;
 }
+
+/** The file of a site where the media origin answers its `SiteVoice`, and the folder of its
+ * finished cues (`aula-cue/<hash>`). No file of a site has these paths. */
+export const CLOUD_VOICE_FILE = "aula-cloud-voice.json";
+export const CUE_FOLDER = "aula-cue";
 
 /** The indexes read so far: the files of a site never change. */
 const sites = new Map<string, Site>();

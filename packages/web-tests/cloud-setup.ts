@@ -122,6 +122,8 @@ export async function wranglerDev(app: string, log: string, registry: string) {
     () => undefined,
   );
   return {
+    /** All the output of `wrangler dev` so far: the logs of the Worker and of the builds. */
+    log: dev.log,
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
       await writeFile(test.info().outputPath(log), dev.log());
@@ -357,7 +359,7 @@ export async function install(app: string, cloud: string): Promise<void> {
       .join(""),
   );
   run("npm", ["install", "--no-audit", "--no-fund"], app);
-  run("npx", ["aula-cloud", "wrangler"], app);
+  run("npx", ["aula-cloud", "wrangler", "--dev"], app);
   const config = await readFile(join(app, GENERATED_CONFIG), "utf8");
   const named = config.replace(
     '{ "binding": "BUNDLES" }',

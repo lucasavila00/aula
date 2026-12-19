@@ -1056,14 +1056,14 @@ const choose = (state: UiState, picked: Choice<string>): Step => {
 };
 
 /** The viewer chose `picked` for the video. From the pick to the first sound of the new voice, the
- * player waits once, at its place. The setting changes at once for aula-voice; a Phonon voice first
+ * player waits once, at its place. The setting changes at once for aula-voice and `cloud/voice`; a Phonon voice first
  * downloads its files (`prepare`), and the setting changes when they are here. A newer pick stops
  * the download of the one before. */
 function pick(state: UiState, picked: Choice<string>): Step {
   const before: UiEffect[] = state.picking ? [{ kind: "cancel load" }] : [];
   const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked));
   before.push({ kind: "expect", voice });
-  if (voiceOf(state, voice).provider === "aula") {
+  if (voiceOf(state, voice).provider !== "phonon") {
     const chosen = choose(state, picked);
     return { state: chosen.state, effects: [...before, ...chosen.effects] };
   }

@@ -29,10 +29,18 @@ export interface Log {
 }
 export type LogCapability = Capability<"log", Log>;
 
-/** The network: the part of `fetch` that aula uses. */
+/** The network: the part of `fetch` that aula uses. A request with a `method` and a `body` is the
+ * narration of `aula narrate` on aula-cloud: only the CLI sends one. */
 export type Http = (
   url: string,
-  init?: { readonly headers?: Record<string, string> | null | undefined } | null | undefined,
+  init?:
+    | {
+        readonly headers?: Record<string, string> | null | undefined;
+        readonly method?: "GET" | "POST" | "PUT" | null | undefined;
+        readonly body?: Uint8Array<ArrayBuffer> | string | null | undefined;
+      }
+    | null
+    | undefined,
 ) => Promise<Response>;
 export type HttpCapability = Capability<"http", Http>;
 

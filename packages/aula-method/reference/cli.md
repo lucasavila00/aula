@@ -108,7 +108,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It runs `check` first. An error or an open move stops it.
 - It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, music major-125`. The music part is there only when the video has a music bed.
 - It narrates the video in the run, with `--voice` or the voice that the theme recommends.
-- It draws the captions in the picture, as the player shows them, with the size and colours of `theme.captions`. `--captions track` gives a clean picture and a soft subtitle track, `--captions srt` a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
+- It writes the captions as a soft subtitle track in the MP4, on by default in the language of the video, and a clean picture: the player turns them on or off. `--captions picture` draws them in the picture, as the player shows them, with the size and colours of `theme.captions`; `--captions srt` gives a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video, and the notice of a non-commercial voice before it.
 - It needs `ffmpeg` on the `PATH`.
 

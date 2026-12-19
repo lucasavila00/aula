@@ -26,11 +26,11 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/squash.ts` | The squash commit of a publish: its bytes, its one-object pack, its base version and the commits that it squashes. |
 | `src/changes.ts` | What a build changes, for the pages: its stored diff joined with the two snapshots. |
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, which writes the new head to the ref cache, and the Durable Object `Builder`), the snapshot and branch diff of each build, the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
+| `src/narration.ts` | The voice `cloud/voice` (ADR 32): the requests of the step `narration` of the Container (`Narration`: the missing cues, the speech of Cloudflare AI, the store of each finished cue at `cues/<sha256>`), and `DevAI`, the `AI` binding of `aula-cloud wrangler --dev`. |
 | `src/records.ts` | The `builds` and `archived_repositories` tables of D1, made on first use: the lists, the pages and the top bar of a video page. |
 | `src/preferences.ts` | The `preferences` table of D1, made on first use with no migration: the developer mode of each person and `POST /api/preferences`. |
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
 | `src/guard.ts`, `src/pack.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of an archived repository, a refusal of each push that names `main`, deletes a ref, names a ref that is not a draft, does not keep the head of a draft or has a commit whose committer email is not the email of the token's person (it reads the commits of the pack), and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
-| `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
 | `cli/main.ts`, `cli/config.ts` | The command `aula-cloud wrangler`, for Node: it validates `aula-cloud.jsonc` of an install, adds its routes and vars to `wrangler.base.jsonc` of `@beff/aula-cloud`, writes `.aula-cloud/wrangler.jsonc` and points Wrangler at it (`.wrangler/deploy/config.json`). |
 | `cli/parsers.ts`, `beff.json` | The Beff validators of `aula-cloud.jsonc` and of the snapshot and diff JSON of a build (`beff -p beff.json` writes them into `generated/`). |
 
