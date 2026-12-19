@@ -63,8 +63,12 @@ const copy = (from: string, to: string): void => {
 for (const name of readdirSync(join(PACKAGE, "src/generated"))) {
   if (name.endsWith(".wasm")) copy(join("src/generated", name), join("src", name));
 }
-// The page of `aula site` and `aula web` (packages/aula-player's build, made by `pnpm build`).
-copy("web/site", "web/site");
+// The page of `aula site` and `aula web` (packages/aula-player's build, made by `pnpm build`),
+// without the manifest of the build (`.vite/`), which only its tests read.
+cpSync(join(PACKAGE, "web/site"), join(DIST, "web/site"), {
+  recursive: true,
+  filter: (from) => !from.split(sep).includes(".vite"),
+});
 // The licenses of the third-party code and data in the engine and renderer components, as in
 // @beff/aula (packages/aula/scripts/build.ts). The runtime of the Phonon voices (#934), whose JS
 // the web app has, is a dependency: its licenses are in the installed phonon-tts.

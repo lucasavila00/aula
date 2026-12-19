@@ -118,6 +118,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     strings,
     site.language,
     site.voices,
+    capabilities.page.player,
   );
   page.showView("video");
   // The kept settings (#1024), read once before the first build.
@@ -171,8 +172,9 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         show(effect.list);
         return;
       case "choose":
-        // A failed download goes up to the page's handler.
-        void capabilities.assets.hosted(site.weights);
+        // The player full reads aula-voice's weight file now; a failed download goes up to the
+        // page's handler. The player lite downloads no voice.
+        if (capabilities.page.player === "full") void capabilities.assets.hosted(site.weights);
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
         return;

@@ -199,6 +199,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
       onError: unused,
       userAgent: "test",
       isolated: true,
+      player: "full",
     },
   });
 }

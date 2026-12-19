@@ -2,9 +2,9 @@
 // JSON-RPC with the host over postMessage. The link Open in the app asks the host to open the link
 // (`ui/open-link`). The card does not publish.
 //
-// A click on Play calls the tool watch through the host, gets `card.html` of the player from the
-// media origin with `fetch`, makes each URL of it absolute (no `<base>`: Claude's CSP has
-// `base-uri 'self'`), adds `<meta name="aula-site">` (the URL of the video), and plays it in a
+// A click on Play calls the tool watch through the host, gets `lite.html` of the player (the
+// player lite) from the media origin with `fetch`, makes each URL of it absolute (no `<base>`:
+// Claude's CSP has `base-uri 'self'`), adds `<meta name="aula-site">` (the URL of the video), and plays it in a
 // nested frame of a `blob:` document with `sandbox="allow-scripts"`. The code of the video runs
 // there, in an opaque origin:
 // the card handles only the messages of the host (`window.parent`), so that frame cannot call a
@@ -22,7 +22,7 @@ interface ToolResult<T = { readonly cards?: readonly Card[] | null | undefined }
   readonly isError?: boolean | null | undefined;
 }
 
-/** What watch gives: the URL of the video on its site, and the URL of `card.html` of its player. */
+/** What watch gives: the URL of the video on its site, and the URL of `lite.html` of its player. */
 interface Watched {
   readonly site?: string | null | undefined;
   readonly player?: string | null | undefined;
