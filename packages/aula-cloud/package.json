@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-cloud",
-  "version": "0.36.1",
+  "version": "0.36.2",
   "type": "module",
   "description": "A Cloudflare Worker that plays the video bundles of aula and keeps the source of each repository in git. A company keeps one version line of it and a .env; `aula-cloud deploy` installs and upgrades the app.",
   "license": "MIT",
@@ -43,6 +43,7 @@
   "dependencies": {
     "wrangler": "4.176.0",
     "aula-player-0.35.0": "npm:@beff/aula-player@0.35.0",
-    "aula-player-0.36.0": "npm:@beff/aula-player@0.36.0"
+    "aula-player-0.36.0": "npm:@beff/aula-player@0.36.0",
+    "aula-player-0.36.1": "npm:@beff/aula-player@0.36.1"
   }
 }
