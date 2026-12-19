@@ -12,9 +12,10 @@
 //
 // The project comes from this package: template/ (wrangler.jsonc, the Container), migrations/
 // (the D1 migrations), dist/worker.js and dist/licenses/ (the Worker), dist/app/ (its web app, in
-// public/app/), and each player that this
-// package depends on (`aula-player-<version>`). `..` is the package from src/cli.ts and from
-// dist/cli.js.
+// public/app/), and the hosted files of the player of this package's version (`aula-player-<version>`,
+// which its published manifest depends on). It copies no player into the project: the Worker gets
+// the player of each aula version from npm the first time a site needs it. `..` is the package
+// from src/cli.ts and from dist/cli.js.
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -99,10 +100,9 @@ interface Hosted {
   readonly sha256: string;
 }
 
-/** A player that this package depends on. */
+/** The player of this package's version. */
 interface Player {
   readonly version: string;
-  readonly folder: string;
   /** The hosted files of each language, or null: aula 0.35.0 lists none. */
   readonly hosted: ReadonlyMap<string, readonly Hosted[]> | null | undefined;
 }
@@ -128,47 +128,40 @@ function hostedList(name: string, hosted: unknown): Map<string, Hosted[]> {
   return out;
 }
 
-/** Each player that this package depends on (`aula-player-<version>`), by version. */
-async function players(): Promise<Player[]> {
-  const dependencies = Object.keys(Object(Reflect.get(Object(own), "dependencies")));
-  const found: Player[] = [];
-  for (const name of dependencies.filter((one) => one.startsWith("aula-player-"))) {
-    const file = require.resolve(`${name}/aula-player.json`);
-    const manifest: unknown = JSON.parse(await readFile(file, "utf8"));
-    const format: unknown = Reflect.get(Object(manifest), "format");
-    const version: unknown = Reflect.get(Object(manifest), "aula");
-    if (format !== 1 || typeof version !== "string") {
-      fail(`${name} has the format ${String(format)}: this aula-cloud reads players of the format 1`);
-    }
-    const hosted: unknown = Reflect.get(Object(manifest), "hosted");
-    found.push({ version, folder: dirname(file), hosted: hosted == null ? null : hostedList(name, hosted) });
+/** The player of this package's own version (`aula-player-<version>`, which the published
+ * manifest depends on). */
+async function ownPlayer(): Promise<Player> {
+  const name = `aula-player-${VERSION}`;
+  const file = require.resolve(`${name}/aula-player.json`);
+  const manifest: unknown = JSON.parse(await readFile(file, "utf8"));
+  const format: unknown = Reflect.get(Object(manifest), "format");
+  const version: unknown = Reflect.get(Object(manifest), "aula");
+  if (format !== 1 || typeof version !== "string") {
+    fail(`${name} has the format ${String(format)}: this aula-cloud reads players of the format 1`);
   }
-  return found.toSorted((a, b) => byVersion(a.version, b.version));
+  const hosted: unknown = Reflect.get(Object(manifest), "hosted");
+  return { version, hosted: hosted == null ? null : hostedList(name, hosted) };
 }
 
-/** The hosted files of `language` of `list`, by their key in R2. */
-function hostedFiles(list: readonly Player[], language: string): Map<string, Hosted> {
+/** The hosted files of `language` of `player`, by their key in R2. */
+function hostedFiles(player: Player, language: string): Map<string, Hosted> {
   const files = new Map<string, Hosted>();
-  for (const player of list) {
-    if (player.hosted == null) continue;
-    const ofLanguage = player.hosted.get(language);
-    if (ofLanguage == null) {
-      fail(`AULA_LANGUAGE is ${language}: aula ${player.version} narrates in ${[...player.hosted.keys()].join(", ")}`);
-    }
-    for (const file of ofLanguage) files.set(`hosted/${file.sha256}/${file.name}`, file);
+  if (player.hosted == null) return files;
+  const ofLanguage = player.hosted.get(language);
+  if (ofLanguage == null) {
+    fail(`AULA_LANGUAGE is ${language}: aula ${player.version} narrates in ${[...player.hosted.keys()].join(", ")}`);
   }
+  for (const file of ofLanguage) files.set(`hosted/${file.sha256}/${file.name}`, file);
   return files;
 }
 
-/** The .aula-cloud/ of the last run: its version, its wrangler.jsonc, its players and its
- * migrations. */
+/** The .aula-cloud/ of the last run: its version, its wrangler.jsonc and its migrations. */
 async function lastRun() {
   const config = existsSync(join(OUT, "wrangler.jsonc")) ? await readFile(join(OUT, "wrangler.jsonc"), "utf8") : "";
   const list = async (folder: string) => (existsSync(join(OUT, folder)) ? await readdir(join(OUT, folder)) : []);
   return {
     version: writtenBy(config),
     wrangler: config,
-    players: await list("public/players"),
     migrations: await list("migrations"),
   };
 }
@@ -179,8 +172,8 @@ const migrations = async (): Promise<string[]> =>
   existsSync(join(PACKAGE, "migrations")) ? (await readdir(join(PACKAGE, "migrations"))).toSorted() : [];
 
 /** Writes .aula-cloud/ again, but its state (.wrangler/): wrangler.jsonc, the Worker, the
- * Container, the migrations and the players. */
-async function writeProject(list: readonly Player[]): Promise<void> {
+ * Container, the migrations and the web app. It copies no player. */
+async function writeProject(): Promise<void> {
   for (const folder of ["src", "licenses", "container", "migrations", "public"]) {
     await rm(join(OUT, folder), { recursive: true, force: true });
   }
@@ -193,21 +186,18 @@ async function writeProject(list: readonly Player[]): Promise<void> {
   await cp(join(PACKAGE, "dist/app"), join(OUT, "public/app"), { recursive: true });
   await mkdir(join(OUT, "migrations"));
   for (const file of await migrations()) await cp(join(PACKAGE, "migrations", file), join(OUT, "migrations", file));
-  for (const player of list) {
-    await cp(player.folder, join(OUT, "public/players", player.version), { recursive: true, dereference: true });
-  }
 }
 
 /** Checks that the last run was not of a later version, then writes .aula-cloud/. Gives the last
  * run. */
-async function write(list: readonly Player[]) {
+async function write() {
   const last = await lastRun();
   if (last.version != null && byVersion(last.version, VERSION) > 0) {
     fail(
       `${OUT}/ was written by aula-cloud ${last.version}, and this is ${VERSION}: an install does not go back to an earlier version`,
     );
   }
-  await writeProject(list);
+  await writeProject();
   return last;
 }
 
@@ -246,20 +236,20 @@ async function localKeys(files: readonly string[]): Promise<Set<string>> {
   return kept;
 }
 
-/** Copies the hosted files of `language` of each player into R2, at hosted/<sha256>/<name>. It
+/** Copies the hosted files of `language` of `player` into R2, at hosted/<sha256>/<name>. It
  * skips a file that R2 has (`kept` gives them, from the keys of the hosted files); a new one comes
  * from aula's host, and its SHA-256 is checked. The new files go to R2 in one bulk put. The builds
  * and the app's route `/<sha256>/<name>` read them there: their Container cannot reach aula's
  * host. Gives the count copied. */
 async function copyHosted(
-  list: readonly Player[],
+  player: Player,
   language: string,
   where: "--local" | "--remote",
   env: NodeJS.ProcessEnv,
   kept: (keys: readonly string[]) => Promise<ReadonlySet<string>>,
 ): Promise<number> {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-hosted-"));
-  const files = [...hostedFiles(list, language)];
+  const files = [...hostedFiles(player, language)];
   const present = await kept(files.map(([key]) => key));
   const puts: { key: string; file: string }[] = [];
   for (const [key, { url, sha256 }] of files) {
@@ -282,21 +272,20 @@ async function copyHosted(
 
 async function deploy(dryRun: boolean): Promise<void> {
   const value = await settings(DEPLOY);
-  const list = await players();
-  const last = await write(list);
+  const player = await ownPlayer();
+  const last = await write();
   if (dryRun) {
-    const old = list.filter((player) => last.players.includes(player.version));
-    const added = list.filter((player) => !last.players.includes(player.version));
-    const known = hostedFiles(old, value("AULA_LANGUAGE"));
-    const hosted = [...hostedFiles(added, value("AULA_LANGUAGE")).keys()].filter((key) => !known.has(key));
+    const language = value("AULA_LANGUAGE");
+    // A run of this version already copied its hosted files; a first run or an upgrade copies the
+    // hosted files of the player of its own version.
+    const hosted = last.version === VERSION ? 0 : hostedFiles(player, language).size;
     const written = await readFile(join(OUT, "wrangler.jsonc"), "utf8");
     console.log(
       planText({
         from: last.version,
         to: VERSION,
-        players: added.map((player) => player.version),
-        hosted: hosted.length,
-        language: value("AULA_LANGUAGE"),
+        hosted,
+        language,
         migrations: (await migrations()).filter((file) => !last.migrations.includes(file)),
         diff: lineDiff(last.wrangler, written),
       }),
@@ -308,7 +297,7 @@ async function deploy(dryRun: boolean): Promise<void> {
     CLOUDFLARE_ACCOUNT_ID: value("CLOUDFLARE_ACCOUNT_ID"),
     CLOUDFLARE_API_TOKEN: value("CLOUDFLARE_API_TOKEN"),
   };
-  const copied = await copyHosted(list, value("AULA_LANGUAGE"), "--remote", env, () =>
+  const copied = await copyHosted(player, value("AULA_LANGUAGE"), "--remote", env, () =>
     remoteKeys(fetch, value("CLOUDFLARE_ACCOUNT_ID"), value("CLOUDFLARE_API_TOKEN"), BUCKET, "hosted/"),
   );
   // The migrations that D1 does not have: `migrations list` names each.
@@ -328,11 +317,23 @@ async function deploy(dryRun: boolean): Promise<void> {
 
 async function dev(): Promise<void> {
   const value = await settings(DEV);
-  const list = await players();
-  await write(list);
-  const vars = { ...DEV_URLS, AULA_LANGUAGE: value("AULA_LANGUAGE"), UPLOAD_SECRET: value("UPLOAD_SECRET") };
-  await writeFile(join(OUT, ".dev.vars"), WORKER_SETTINGS.map((name) => `${name}=${vars[name]}\n`).join(""));
-  await copyHosted(list, value("AULA_LANGUAGE"), "--local", process.env, localKeys);
+  const player = await ownPlayer();
+  await write();
+  const vars: Record<string, string> = {
+    ...DEV_URLS,
+    AULA_LANGUAGE: value("AULA_LANGUAGE"),
+    UPLOAD_SECRET: value("UPLOAD_SECRET"),
+  };
+  // The tests point the Worker at a local fake registry of players.
+  const registry = process.env["PLAYER_REGISTRY"];
+  if (registry != null && registry !== "") vars["PLAYER_REGISTRY"] = registry;
+  await writeFile(
+    join(OUT, ".dev.vars"),
+    Object.entries(vars)
+      .map(([name, text]) => `${name}=${text}\n`)
+      .join(""),
+  );
+  await copyHosted(player, value("AULA_LANGUAGE"), "--local", process.env, localKeys);
   wranglerOk(["d1", "migrations", "apply", DATABASE, "--local", "--force"], process.env);
   wranglerOk(["dev", "--port", String(DEV_PORT), "--ip", "127.0.0.1"], process.env);
 }

@@ -19,6 +19,7 @@ import {
   mcp,
   playerVersion,
   putHosted,
+  r2Has,
   ROOT,
   run,
   SECRET,
@@ -34,11 +35,12 @@ import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): `aula-cloud init --language en`
-// from the packed @beff/aula-cloud, the player of its version from the packed @beff/aula-player of
-// this checkout (no player of this version is on npm), `npm install`, its .env, the hosted files
-// of English put into the local R2 from the site of the fixtures (so the copy step of
-// `aula-cloud dev` downloads nothing), and `aula-cloud dev` (Wrangler, on this machine, with its
-// Containers in Docker). The tokens come from a real Keycloak (Docker, the realms of ../keycloak/).
+// from the packed @beff/aula-cloud, its .env, the hosted files of English put into the local R2
+// from the site of the fixtures (so the copy step of `aula-cloud dev` downloads nothing), the
+// packed player served by a local fake npm registry, and `aula-cloud dev` (Wrangler, on this
+// machine, with its Containers in Docker). The Worker starts with no player in R2: the first
+// upload gets the player of this checkout from the fake registry and stores it in R2, and the
+// site plays from R2. The tokens come from a real Keycloak (Docker, the realms of ../keycloak/).
 // Through the MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with
 // one video each), checks each refusal, and Playwright plays a link. With no route to
 // aula.lucasavila.com, the CLI of this checkout checks a repository whose aula.json has the app as
@@ -300,6 +302,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   cloud,
 }) => {
   test.setTimeout(480_000);
+  cloud.registry.clear();
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
   // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
   // repositories in git, the player and aula-cloud for the app.
@@ -333,15 +336,11 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const keycloakServer = await cloud.issuer;
   // Keycloak's own start time, for the log of CI.
   console.log(/Keycloak .* started in [\d.]+s/.exec(keycloakServer.output)?.[0]);
-  await using dev = await aulaCloudDev(app, "aula-cloud-dev.log");
-
-  await test.step("the app serves the players, isolated", async () => {
-    const player = await fetch(`${APP}/players/${version}/`);
-    expect(player.status).toBe(200);
-    expect(await player.text()).toContain("{{aula:data}}");
-    expect(player.headers.get("cross-origin-opener-policy")).toBe("same-origin");
-    expect(player.headers.get("cross-origin-embedder-policy")).toBe("require-corp");
+  await test.step("the install starts with no player in R2", async () => {
+    expect(r2Has(app, `players/${version}/aula-player.json`)).toBe(false);
+    expect(cloud.registry.requests).toEqual([]);
   });
+  await using dev = await aulaCloudDev(app, "aula-cloud-dev.log", { PLAYER_REGISTRY: cloud.registry.url });
 
   await test.step("the discovery names Keycloak", async () => {
     for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
@@ -459,6 +458,38 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     }
   });
 
+  const links: string[] = [];
+
+  await test.step("the first upload gets the player from npm and stores it in R2, and its URL works one time", async () => {
+    const tools = await mcp(bearer, "tools/list", {});
+    expect(tools.status).toBe(200);
+    expect(await tools.text()).toContain('"name":"upload"');
+    const url = await uploadUrl(bearer);
+    // The command of the tool's answer.
+    const link = execFileSync(
+      "sh",
+      [
+        "-c",
+        'tar -C "$1" -c --exclude=./assets . | curl --silent --show-error --fail-with-body --data-binary @- "$2"',
+        "sh",
+        first,
+        url,
+      ],
+      { encoding: "utf8" },
+    ).trim();
+    expect(link).toMatch(new RegExp(`^${APP}/v/[a-z2-7]+/$`));
+    links.push(link);
+    expect(cloud.registry.requests).toEqual([`/@beff/aula-player/-/aula-player-${version}.tgz`]);
+    const id = link.slice(`${APP}/v/`.length, -1);
+    const player = await fetch(`${MEDIA}/s/${id}/isolation.js`);
+    expect(player.status).toBe(200);
+    expect(player.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(player.headers.get("content-type")).toBe("text/javascript");
+    const again = await upload(url, tar(first));
+    expect(again.status).toBe(401);
+    expect(again.text).toContain("was used");
+  });
+
   // The upload over the limit: a site with a large file (sparse on disk), its tar streamed in
   // chunks with no length, so the app counts its bytes. Its 500 MB take a while, so curl (a child
   // process: the git commands of the test block this one) streams it while the test pushes the
@@ -565,32 +596,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     });
   });
 
-  const links: string[] = [];
-
-  await test.step("upload, with a token of Keycloak, gives an upload URL that works one time", async () => {
-    const tools = await mcp(bearer, "tools/list", {});
-    expect(tools.status).toBe(200);
-    expect(await tools.text()).toContain('"name":"upload"');
-    const url = await uploadUrl(bearer);
-    // The command of the tool's answer.
-    const link = execFileSync(
-      "sh",
-      [
-        "-c",
-        'tar -C "$1" -c --exclude=./assets . | curl --silent --show-error --fail-with-body --data-binary @- "$2"',
-        "sh",
-        first,
-        url,
-      ],
-      { encoding: "utf8" },
-    ).trim();
-    expect(link).toMatch(new RegExp(`^${APP}/v/[a-z2-7]+/$`));
-    links.push(link);
-    const again = await upload(url, tar(first));
-    expect(again.status).toBe(401);
-    expect(again.text).toContain("was used");
-  });
-
   await test.step("an upload URL that expired or was changed is refused", async () => {
     const url = await uploadUrl(bearer);
     const [payload = "", signature = ""] = url.slice(`${APP}/upload/`.length).split(".");
@@ -620,16 +625,20 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       expect(answer.text).toContain(message);
       expect(answer.status).toBe(status);
     }
+    expect(cloud.registry.requests.some((path) => path.endsWith("aula-player-0.0.1.tgz"))).toBe(true);
+    expect(cloud.registry.requests.filter((path) => path.endsWith(`aula-player-${version}.tgz`))).toHaveLength(1);
     const answer = await tooLargeAnswer;
     expect(answer.text).toContain("larger than 500 MB");
     expect(answer.status).toBe(413);
   });
 
-  await test.step("a second upload gives another link, and each link keeps its video", async () => {
+  await test.step("a second upload gives another link, the player is not fetched again, and each link keeps its video", async () => {
+    const fetched = cloud.registry.requests.filter((path) => path.endsWith(`aula-player-${version}.tgz`)).length;
     const answer = await upload(await uploadUrl(bearer), tar(second));
     expect(answer.status).toBe(201);
     links.push(answer.text.trim());
     expect(new Set(links).size).toBe(2);
+    expect(cloud.registry.requests.filter((path) => path.endsWith(`aula-player-${version}.tgz`))).toHaveLength(fetched);
     for (const [link, video] of [
       [links[0] ?? "", "two-columns"],
       [links[1] ?? "", "two-columns-short"],

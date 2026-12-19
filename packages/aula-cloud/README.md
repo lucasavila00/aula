@@ -9,7 +9,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | A reviewer | A page for each change: the new video beside the published video, the code diff and the result of the checks. |
 | The IT admin | One dependency and one `.env`. The first deploy and each upgrade are the same command. |
 
-An old video continues to play after an upgrade: the app keeps the player of each aula version.
+An old video continues to play after an upgrade: the Worker keeps the player of each aula version in R2, from npm the first time a site needs it.
 
 ## Install it
 

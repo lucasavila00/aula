@@ -10,7 +10,7 @@
 //   of registry.npmjs.org (for `npm ci`) and GET requests of aula's hosted files (`aula check`
 //   narrates with the voice weights of aula's host, or of the app when the root's aula.json names
 //   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2
-//   only (`readHosted`; the copy step of deploy fills it);
+//   only (`readHosted`; `deploy` or the first `player()` fills it);
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
 //   the repository: the Container holds no token, and a push there is refused;
 // - its output is user input: the site goes through the checks of an upload, and the merge commit of
@@ -26,6 +26,7 @@ import {
 
 import { type Env, settings } from "./env.ts";
 import { concat } from "./pkt.ts";
+import { PLAYER_MANIFEST, player } from "./players.ts";
 import { branches, descends, MAIN, password, PUBLISH_SECONDS, repository as openRepository, setMain } from "./repos.ts";
 import { randomId, storeSite } from "./upload.ts";
 
@@ -68,10 +69,10 @@ const HOSTED_HOST = "aula.lucasavila.com";
 const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
 
 /** The hosted file that `path` ends with (`…/<sha256>/<name>`), from R2 (hosted/<sha256>/<name>,
- * which the copy step of deploy fills): its SHA-256 and its object, null when R2 does not have it.
- * Null when the path names no hosted file. The Container (`Hosted`) and the app's own route
- * (`/<sha256>/<name>`, for the CLI and the players of a repository whose `cloud` is the app) read
- * it. */
+ * which `deploy` or the first `player()` fills): its SHA-256 and its object, null when R2 does not
+ * have it. Null when the path names no hosted file. The Container (`Hosted`) and the app's own
+ * route (`/<sha256>/<name>`, for the CLI and the players of a repository whose `cloud` is the app)
+ * read it. */
 export async function readHosted(
   bucket: R2Bucket,
   path: string,
@@ -308,18 +309,21 @@ export class Builder extends DurableObject<Env> {
 
   /** Why the build failed when its Container asked for hosted files that R2 does not have: the
    * repository is in another language than the app's. The player of the repository's aula version
-   * (aula-player.json) lists the hosted files of each language. "" when nothing was missing. */
+   * (its aula-player.json, through `player()`) lists the hosted files of each language. "" when
+   * nothing was missing. */
   private async otherLanguage(container: Container): Promise<string> {
     if (this.missing.length === 0) return "";
-    const { language, app } = settings(this.env);
+    const { language } = settings(this.env);
     const own = `this app builds repositories in ${language} (AULA_LANGUAGE=${language} of .env), and R2 has only their hosted files`;
     const cli = await sh(container, "cat node_modules/@beff/aula-cli/package.json", SOURCE);
     // The package.json of the CLI that npm installed: its version only.
     const version: unknown = cli.code === 0 ? Reflect.get(Object(JSON.parse(cli.output)), "version") : null;
-    const player = await this.env.ASSETS.fetch(
-      new Request(`${app.origin}/players/${String(version)}/aula-player.json`),
-    );
-    const hosted: unknown = player.ok ? Reflect.get(Object(await player.json()), "hosted") : null;
+    let hosted: unknown = null;
+    if (typeof version === "string") {
+      const prefix = await player(this.env, version);
+      const manifest = await this.env.BUNDLES.get(`${prefix}${PLAYER_MANIFEST}`);
+      if (manifest != null) hosted = Reflect.get(Object(await manifest.json()), "hosted");
+    }
     const repositoryLanguage = Object.entries(Object(hosted)).find(
       ([, files]) =>
         Array.isArray(files) && files.some((file) => this.missing.includes(Reflect.get(Object(file), "sha256"))),

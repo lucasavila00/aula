@@ -4,7 +4,7 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  // The players: public/players/<version>/, one for each player that @beff/aula-cloud depends on.
+  // The web app: public/app/ of the project. The Worker keeps no player here: players are in R2.
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   "r2_buckets": [{ "binding": "BUNDLES", "bucket_name": "aula-cloud-bundles" }],
   // The migrations of each release: a release only adds to them.

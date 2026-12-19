@@ -4,11 +4,11 @@
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
 // (`/mcp`), the upload URL, the git URLs of the repositories (`/git/<repository>.git`), the links of
 // the uploads (`/v/<id>/`) and of the builds of the repositories (`/r/<repository>/@<commit>/<video>/`,
-// `/r/<repository>/<video>/` for main), the players, and the hosted files of R2 (`/<sha256>/<name>`:
+// `/r/<repository>/<video>/` for main), and the hosted files of R2 (`/<sha256>/<name>`:
 // a repository whose aula.json has the app as its `cloud` downloads them from here). The media origin (MEDIA_URL) serves each site
-// at `/s/<id>/`: the files of `aula site` from R2, and the files of the player of its aula version
-// from the static assets. The page that runs the code of a bundle is on the media origin, so that
-// code cannot act as the app.
+// at `/s/<id>/`: the files of `aula site` and the files of the player of its aula version
+// (`assets/`, `isolation.js`) from R2. The page that runs the code of a bundle is on the media
+// origin, so that code cannot act as the app.
 
 import { createMcpHandler } from "agents/mcp/server";
 
@@ -17,6 +17,7 @@ import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { readBuild, readHosted } from "./build.ts";
 import { mcpServer } from "./mcp.ts";
+import { contentType } from "./mime.ts";
 import { mainOf } from "./repos.ts";
 import { web } from "./web.ts";
 import { PLAYER_FILES, receive, type Site } from "./upload.ts";
@@ -36,7 +37,7 @@ export default {
   async fetch(request, env, ctx) {
     const config = settings(env);
     const url = new URL(request.url);
-    if (url.host === config.media.host) return media(request, url, env, config);
+    if (url.host === config.media.host) return media(request, url, env);
     if (
       url.pathname === "/.well-known/oauth-protected-resource" ||
       url.pathname === "/.well-known/oauth-protected-resource/mcp"
@@ -98,7 +99,7 @@ async function builtLink(
 }
 
 /** The media origin: /s/<id>/<path>, the files of an upload, and the player of its aula version. */
-async function media(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
+async function media(request: Request, url: URL, env: Env): Promise<Response> {
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
   if (id == null) return text(404, "not found");
@@ -109,7 +110,17 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   if (path == null) return text(404, "not found");
   if (path === "" || path.endsWith("/")) path += "index.html";
   if (PLAYER_FILES.test(path)) {
-    return isolated(await env.ASSETS.fetch(new Request(`${config.app.origin}/players/${aula}/${path}`, request)));
+    // The player of a site is in R2 only (players/<aula>/<path>): this route never gets one from
+    // npm. `player()` (upload.ts, build.ts) stored it before the link existed.
+    const object = await env.BUNDLES.get(`players/${aula}/${path}`);
+    if (object == null) return text(404, "not found");
+    const headers = new Headers();
+    headers.set("Content-Type", contentType(path));
+    headers.set("ETag", object.httpEtag);
+    // A player version never changes.
+    headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    for (const [name, value] of ISOLATION) headers.set(name, value);
+    return new Response(request.method === "HEAD" ? null : object.body, { headers });
   }
   const object = await env.BUNDLES.get(`sites/${id}/${path}`);
   if (object == null) return text(404, "not found");
