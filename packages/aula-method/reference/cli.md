@@ -30,7 +30,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - The three aula packages have different versions: each command stops with `version-mismatch`. `--help` and `--version` still print.
 - A warning does not change the exit code.
 - Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `site` report each warning as an error.
-- A note (a word with an unclear reading) is not a finding. It does not change the exit code.
+- A note (a word with an unclear reading) is a finding with the severity `note`. It does not change the exit code.
 - A repository where each video is a draft exits with 0.
 
 ## install
@@ -44,7 +44,8 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 
 - It checks each video of the repository, or the one that `--video` names.
 - With chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
-- It ends with the count line: `<name>: N errors, M warnings, T open moves`.
+- A clean video in a repository of more than one video prints no line. The last line gives the totals: `<name>: N videos, N errors, M warnings, T open moves, N notes`. The count line of one video is `<id>: N errors, M warnings, T open moves, N notes`.
+- A run that is not clean ends with one `next:` line. With an error, it gives `aula check --video <id>` to fix the first error of each file. With a warning, a note or an open move, it gives `aula timeline --video <id>`.
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. Assert on `code`, never on `message`.
@@ -55,12 +56,12 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
-- It prints the pace of each chapter and of the video.
+- It prints the pace of each chapter and of the video. A video of one chapter does not print the pace of the video.
 - With an error, nothing is timed: each second is `-`.
 
 ## preview
 
-- It runs the order pass of `check` first, and stops on an error. It prints no warnings: run `timeline`.
+- It runs the order pass of `check` first, and stops on an error. It prints one line for each chapter folder, then the thumbnail, and the count line when a count is not 0.
 - It writes `<out>/<id>/` (or `<out>/<id>-L<line>/`), with the `id` of the chapter, and deletes its old contents.
 - `stills/L<line>.png` is the end state of each move. `stills/sheet-*.png` are their contact sheets.
 - `motion/t<seconds>s.png` is one frame each 0.5 seconds. `motion/sheet-*.png` are their contact sheets.
@@ -74,6 +75,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 
 - Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
 - It runs `check` first. An error or an open move stops it.
+- It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, music major-125`. The music part is there only when the video has a music bed.
 - It narrates the video in the run, with `--voice` or the voice that the theme recommends.
 - It draws the captions in the picture, as the player shows them, with the size and colours of `theme.captions`. `--captions track` gives a clean picture and a soft subtitle track, `--captions srt` a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video, and the notice of a non-commercial voice before it.
@@ -111,19 +113,18 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens --language en
 
 ## Diagnostics
 
-Each command prints each problem in one format:
+Each command prints each problem in one format. The findings of a file are below one line with its path:
 
 ```text
-error[before-first-paragraph]: video errors, chapter 1: say: called before the first paragraph()
- --> double-the-side.ts:8:23
-  |
-8 |   timeline: () => [say`Words before the paragraph.`],
-  |                       ^
-  = hint: start the paragraph first: paragraph()
+double-the-side.ts
+  8:23 error[before-first-paragraph]: video errors, chapter 1: say: called before the first paragraph()
+       fix: start the paragraph first: paragraph()
 ```
 
-- The first line is `<severity>[<code>]: <message>`. It is the same in `check`, `timeline` and `preview`.
-- The message and the hint give the fix.
+- A finding is one line: `<line>:<col> <severity>[<code>]: <message>`. The place can be a line only, as on a note (`21 note[unknown]: …`).
+- A note is a finding with the severity `note`.
+- A fix prints as `fix:` below the first finding that has it. A later finding with the same fix does not print it again.
+- A video prints at most 5 lines of each code, then one line with a count such as `… 12 more layout-frame: aula check --video <id> --json gives all`. `--json` has no cap.
 - Fix the first error first. A later error can come from it.
 
 ### Finding codes

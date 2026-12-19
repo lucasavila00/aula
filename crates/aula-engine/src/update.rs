@@ -86,8 +86,9 @@ pub(crate) fn notice(
         return Ok(None);
     }
     Ok(Some(format!(
-        "aula {installed} is out of date: {} is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.",
-        check.latest
+        "aula {installed} is out of date: {} is the latest. Run {} and read the changelogs.",
+        check.latest,
+        aula_install::INSTALL_COMMAND
     )))
 }
 

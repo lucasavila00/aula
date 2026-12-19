@@ -5,11 +5,10 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { error, parseJson, Problems } from "aula-engine";
+import { type AssetsCapability, getEngineMemoized, parseJson, Problems, type RunStorageCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { Parsers } from "./parsers.ts";
-import { INSTALL_COMMAND } from "./install.ts";
 
 /** The packages that must have the version of the CLI. */
 const PACKAGES = ["@beff/aula", "@beff/aula-method"] as const;
@@ -44,22 +43,14 @@ async function installedVersion(
  * `node_modules/@beff` folder from `repository` upwards, has another version than `cli` (the version of
  * the running `@beff/aula-cli`), compared as text. A package that is not found is not compared. */
 export async function oneVersion(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   repository: string,
   cli: string,
 ): Promise<void> {
   const folder = beffFolder(capabilities, repository);
   if (folder == null) return;
   const [aula, method] = await Promise.all(PACKAGES.map((name) => installedVersion(capabilities, folder, name)));
-  if ((aula == null || aula === cli) && (method == null || method === cli)) return;
-  const all = [aula ?? "not installed", cli, method ?? "not installed"];
-  throw new Problems([
-    error(
-      `the aula packages have different versions: @beff/aula ${all[0]}, @beff/aula-cli ${cli}, @beff/aula-method ${all[2]}`,
-      {
-        code: "version-mismatch",
-        hint: `run ${INSTALL_COMMAND}`,
-      },
-    ),
-  ]);
+  const engine = await getEngineMemoized(capabilities);
+  const mismatch = engine.engine.oneVersion(cli, aula, method);
+  if (mismatch != null) throw new Problems([mismatch]);
 }

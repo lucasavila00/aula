@@ -130,9 +130,9 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   expect(await preview(capabilities, ROOT, ROOT, await resolvedVideo(unloaded), outDir, ["1"], false)).toBe(true);
   expect(timed).toEqual(["Good.", "A square appears."]);
   // It writes only pictures, and ends with the count line of `check`.
-  expect(out.slice(-2)).toEqual([
-    path.join(outDir, "good", "motion", "sheet-00.png"),
-    "unloaded: 0 errors, 1 warnings, 0 open moves",
+  expect(out).toEqual([
+    `${path.join(outDir, "good")}: stills/sheet-00.png, motion/sheet-00.png`,
+    "unloaded: 0 errors, 1 warnings, 0 open moves, 0 notes",
   ]);
 
   const timelineOut: string[] = [];
@@ -155,7 +155,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   expect(await timeline(timelineCaps, ROOT, ROOT, await resolvedVideo(unloaded), ["1"], false)).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
   expect(timelineOut.join("")).toContain("## good");
-  expect(timelineOut.join("")).toMatch(/\nunloaded: 0 errors, 1 warnings, 0 open moves\n$/);
+  expect(timelineOut.join("")).toMatch(/\nunloaded: 0 errors, 1 warnings, 0 open moves, 0 notes\n$/);
 });
 
 test("timeline of the whole video prints the chapter that does not load with its error, and no items", async () => {
@@ -179,15 +179,14 @@ test("timeline of the whole video prints the chapter that does not load with its
   expect(await timeline(capabilities, ROOT, ROOT, await resolvedVideo(unloaded), [], false)).toBe(false);
   const text = out.join("");
   const broken = text.slice(text.indexOf("## broken"));
-  expect(broken.split("\n").slice(0, 3)).toEqual([
+  expect(broken.split("\n").slice(0, 2)).toEqual([
     "## broken",
-    "              error[type-error]: video unloaded, chapter 2: m.Nothing is not a function",
-    "                --> packages/aula-cli/test/fixtures/unloaded/broken.ts:10:11",
+    "              10:11 error[type-error]: video unloaded, chapter 2: m.Nothing is not a function",
   ]);
   // With an error, nothing is timed: the items of the good chapter have no second, and there is no pace.
   expect(text).toMatch(/^ +\d+ +- paragraph$/m);
   expect(text).not.toContain("Pace:");
-  expect(text.endsWith("unloaded: 1 errors, 1 warnings, 0 open moves\n")).toBe(true);
+  expect(text.endsWith("unloaded: 1 errors, 1 warnings, 0 open moves, 0 notes\n")).toBe(true);
 });
 
 test("parallel previews of separate chapters on one project succeed while a third chapter is broken", async () => {
@@ -268,8 +267,8 @@ test("parallel previews of separate chapters on one project succeed while a thir
   expect(second.ok).toBe(true);
   expect(first.timed).toEqual(["Alpha.", "Alpha draws a square."]);
   expect(second.timed).toEqual(["Beta.", "Beta draws a circle."]);
-  expect(first.out).toContain(path.join(outDir, "alpha", "stills", "sheet-00.png"));
-  expect(second.out).toContain(path.join(outDir, "beta", "stills", "sheet-00.png"));
+  expect(first.out.join("\n")).toContain(`${path.join(outDir, "alpha")}: stills/sheet-00.png`);
+  expect(second.out.join("\n")).toContain(`${path.join(outDir, "beta")}: stills/sheet-00.png`);
   expect(existsSync(path.join(outDir, "alpha", "moves.md"))).toBe(false);
 });
 
@@ -321,7 +320,7 @@ test("check of a chapter by number does not call the timeline of another chapter
   });
   expect(await check(capabilities, ROOT, ROOT, project, ["1"], false, [])).toBe(true);
   expect(called).toBe(0);
-  expect(out.at(-1)).toBe("lazy: 0 errors, 0 warnings, 0 open moves");
+  expect(out.at(-1)).toBe("lazy: 0 errors, 0 warnings, 0 open moves, 0 notes");
 });
 
 test("timeline on a chapter with an unpronounceable paragraph prints the error under its item, with no seconds", async () => {
@@ -366,5 +365,5 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
   expect(printed.map((line) => line.replace(/^ +\d+ +- +/, ""))).toEqual(["paragraph", "say  ...", "open box (25%)"]);
   const open = lines.indexOf(printed[2] ?? "");
   expect(lines[open + 1]).toBe('              error[paragraph-no-spoken]: paragraph "..." has no spoken words');
-  expect(lines.at(-2)).toMatch(/^silent: 1 errors, \d+ warnings, 1 open moves$/);
+  expect(lines.at(-2)).toMatch(/^silent: 1 errors, \d+ warnings, 1 open moves, \d+ notes$/);
 });

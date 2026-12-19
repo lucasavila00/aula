@@ -14,8 +14,7 @@
 //   that waits, up to the size (`workersNeeded` of schedule.ts with one due that is needed now,
 //   #1171). A caller that does not need all its work now puts in the pool only the tasks that it
 //   needs now (the player's build, videos.ts). The pool never shrinks: a command with no task
-//   starts no worker. When its first worker starts and the caller gave `cores`, the pool writes
-//   one line with its size and those cores (`poolStarted`, #1366) to `log`.
+//   starts no worker.
 // - The free memory can hold back a worker (#1221): with `PoolOptions.memory`, the pool reads it
 //   before it starts workers, and starts only the workers that it holds now (`memoryHolds`: each
 //   worker takes `memory.worker`, and `MEMORY_RESERVE` stays free for the system and the other
@@ -178,10 +177,6 @@ export interface Transport {
 export interface PoolOptions {
   /** The most workers for the tasks with no affinity (`poolSize`). */
   size: number;
-  /** The cores that `size` was sized from, where the caller knows them: when the first worker
-   * starts, the pool writes one line to `log` with `size` and `cores` (`poolStarted`). With no
-   * `cores`, it writes no line. */
-  cores?: number | undefined | null;
   /** A worker whose memory is at or above this after a task is stopped. */
   recycleAt: number;
   /** True in a worker: `run` throws `task-in-task`. */
@@ -274,13 +269,6 @@ const MEMORY_TICK = 5;
 /** The memory of now, for the lines of the wait for memory. */
 const memoryNow = (freeMemory: number, workerMemory: number): string =>
   `${gb(freeMemory)} free, a worker needs ${gb(workerMemory)} and the system keeps 1 GB`;
-
-/** The line of the log when the first worker of a pool starts: its size and the cores behind it. */
-function poolStarted(size: number, cores: number): string {
-  const workers = size === 1 ? "1 worker" : `${String(size)} workers`;
-  const coreCount = cores === 1 ? "1 core" : `${String(cores)} cores`;
-  return `aula: worker pool: ${workers} on ${coreCount}`;
-}
 
 /** The line of the log at `elapsed` seconds of the wait for memory. */
 function waitingForMemory(freeMemory: number, workerMemory: number, elapsed: number): string {
@@ -486,19 +474,12 @@ interface Slot {
 
 /** The pool of `options.size` workers of `transport`. */
 export function createPool(transport: Transport, options: PoolOptions): Pool {
-  const { size, cores, recycleAt, inWorker, log, memory } = options;
+  const { size, recycleAt, inWorker, log, memory } = options;
   /** The free memory now and the workers that it holds now. */
   const room = (): { free: number; workers: number } => {
     if (memory == null) return { free: Number.POSITIVE_INFINITY, workers: Number.POSITIVE_INFINITY };
     const free = memory.free();
     return { free, workers: memoryHolds(free, memory.worker) };
-  };
-  /** Whether the line of the size was written: it goes out with the first worker that starts. */
-  let announced = false;
-  const announce = (): void => {
-    if (announced || cores == null) return;
-    announced = true;
-    log(poolStarted(size, cores));
   };
   /** The wait for memory (tasks, no worker, no room): its seconds, and its next tick. */
   let wait: { elapsed: number; tick: Disposable | undefined | null } | undefined | null;
@@ -634,7 +615,6 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   };
 
   const start = (affinity: string | undefined | null): void => {
-    announce();
     const { promise: done, resolve: end } = Promise.withResolvers<void>();
     let slot: Slot | undefined | null;
     const pending: Array<(s: Slot) => void> = [];

@@ -37,9 +37,6 @@ import { site } from "../src/site.ts";
 import { withRepository } from "../src/workspace-load.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The line of `aula check` for the draft `wip` that it skips. */
-const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts to check it)";
-
 /** The engine of the tests. */
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -350,7 +347,7 @@ test(
     // The site list at the build's name: `site-<id>.json`, `<id>` the folder of the entry chunk
     // the page names.
     expect(await listFile(out)).toBe(`site-${entryId(html)}.json`);
-    expect(lines).toContain(WIP_SKIPPED);
+    expect(lines.some((line) => line.includes("skipping"))).toBe(false);
     expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 videos, \d+ files, \d+ kB$/));
   },
 );
@@ -767,7 +764,7 @@ test("draft: true videos stay out of the site list", async () => {
     "02-wip/index.ts": emptyProject("wip", "WIP", true),
   });
   await site(capabilities(lines), { folder: repository, out, base: null });
-  expect(lines).toContain(WIP_SKIPPED);
+  expect(lines.some((line) => line.includes("skipping"))).toBe(false);
   expect(videosOf(await listJson(out))).toEqual([
     { id: "done", title: "Done", description: null, chapters: 0, views: ["video", "article", "slides"] },
   ]);
@@ -862,7 +859,7 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   const lines: string[] = [];
   await write(repository, { ...ROOT_FILES, "index.ts": emptyProject("wip", "WIP", true) });
   expect(await site(capabilities(lines), { folder: repository, out, base: null })).toBe(true);
-  expect(lines).toEqual([WIP_SKIPPED]);
+  expect(lines).toEqual([]);
   expect((await fs.readdir(out)).filter((name) => /^site-[0-9a-f]+\.json$/.test(name))).toEqual([]);
   const kept: string[] = [];
   expect(await site(capabilities(kept), { folder: repository, out, base: null, includeDrafts: true })).toBe(true);

@@ -149,3 +149,45 @@ test("cloud of aula.json is the URL of an aula-cloud install, with no / at its e
     }),
   ]);
 });
+
+test("a repository names the first declared module that does not exist, entry before theme", async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-repository-missing-"));
+  const base = temp.path;
+  await writeFile(path.join(base, "aula.json"), `{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}`);
+  await expect(pick(base, base)).rejects.toMatchObject({
+    diagnostics: [
+      expect.objectContaining({
+        code: "bad-entry",
+        message: 'aula.json declares entry "./index.ts", but index.ts does not exist',
+        hint: "create the entry module, or fix the entry field of aula.json",
+        location: expect.objectContaining({ file: "aula.json", line: 1 }),
+      }),
+    ],
+  });
+  await writeFile(path.join(base, "index.ts"), "export default {};\n");
+  await expect(pick(base, base)).rejects.toMatchObject({
+    diagnostics: [
+      expect.objectContaining({
+        code: "bad-entry",
+        message: 'aula.json declares theme "./theme.ts", but theme.ts does not exist',
+        hint: "create the theme module, or fix the theme field of aula.json",
+        location: expect.objectContaining({ file: "aula.json", line: 1 }),
+      }),
+    ],
+  });
+  await writeFile(
+    path.join(base, "aula.json"),
+    `{"entry": "./index.ts", "theme": "missing-kit/theme", "language": "en"}`,
+  );
+  await expect(pick(base, base)).rejects.toMatchObject({
+    diagnostics: [
+      expect.objectContaining({
+        code: "bad-entry",
+        message: 'aula.json declares theme "missing-kit/theme", but it does not exist',
+        hint: "create the theme module, or fix the theme field of aula.json",
+        location: expect.objectContaining({ file: "aula.json", line: 1 }),
+      }),
+    ],
+  });
+});

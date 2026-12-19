@@ -21,8 +21,27 @@ test("preview of 301 lines that become a polyline of 600 points writes its sheet
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- preview.ts printed this JSON in this run
   const result = JSON.parse(run.stdout) as { ok: boolean; out: string[]; maxRss: number };
   expect(result.ok).toBe(true);
-  const sheets = result.out.filter((line) => line.endsWith(".png"));
-  expect(sheets.length).toBeGreaterThan(0);
-  for (const sheet of sheets) expect(existsSync(sheet)).toBe(true);
+  const chapters = result.out.filter((line) => line.includes(": "));
+  expect(chapters.length).toBeGreaterThan(0);
+  const missing: string[] = [];
+  for (const line of chapters) {
+    const [folder = "", rest = ""] = line.split(": ");
+    for (const item of rest.split(", ")) {
+      const [category = "", name = ""] = item.split("/");
+      const range = /^sheet-(\d+)\.\.(\d+)\.png$/.exec(name);
+      if (range == null) {
+        const file = path.join(folder, category, name);
+        if (!existsSync(file)) missing.push(file);
+        continue;
+      }
+      const from = Number(range[1]);
+      const to = Number(range[2]);
+      for (let i = from; i <= to; i++) {
+        const file = path.join(folder, category, `sheet-${String(i).padStart(2, "0")}.png`);
+        if (!existsSync(file)) missing.push(file);
+      }
+    }
+  }
+  expect(missing).toEqual([]);
   console.log(`large-morph: preview peak memory ${(result.maxRss / 2 ** 20).toFixed(0)} MB`);
 });

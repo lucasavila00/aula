@@ -128,6 +128,17 @@ async function locked<T>(lock: Lock, task: () => Promise<T>): Promise<T> {
   return await task();
 }
 
+/** Logs the time of each step of a build (in `wrangler tail`, and the output of `aula-cloud dev`):
+ * `aula-cloud build <repository>@<commit>: <step> <seconds> s`. */
+function lap(build: string): (step: string) => void {
+  let last = Date.now();
+  return (step) => {
+    const now = Date.now();
+    console.log(`aula-cloud build ${build}: ${step} ${((now - last) / 1000).toFixed(1)} s`);
+    last = now;
+  };
+}
+
 /** What a command in the Container gave: its exit code and its output (stdout and stderr). */
 interface Ran {
   readonly code: number;
@@ -249,8 +260,10 @@ export class Builder extends DurableObject<Env> {
 
   /** Builds commit, or the merge of commit into main, in a new Container. */
   private async job(repository: string, commit: string, main: string | null | undefined): Promise<Job> {
+    const done = lap(`${repository}@${commit.slice(0, 7)}${main == null ? "" : " with main"}`);
     await using box = await this.box(repository);
     const { container } = box;
+    done("start");
     const fetched = await sh(
       container,
       [
@@ -264,14 +277,17 @@ export class Builder extends DurableObject<Env> {
     );
     if (fetched.code !== 0)
       throw new Error(`the Container could not get ${commit} of ${repository}:\n${fetched.output}`);
+    done("fetch");
     let merge: Merge | null | undefined = null;
     if (main != null) {
       const merged = await mergeCommit(container, main, commit);
       if ("conflicts" in merged) return merged;
       merge = merged;
+      done("merge");
     }
     for (const [name, script] of STEPS) {
       const ran = await sh(container, script, SOURCE);
+      done(name);
       if (ran.code !== 0) {
         const language = await this.otherLanguage(container);
         return { built: { errors: `${language}${name} failed:\n${tail(ran.output)}` }, merge };
@@ -286,6 +302,7 @@ export class Builder extends DurableObject<Env> {
       return { built: { errors: `the site of aula site is refused: ${stored.refused.message}` }, merge };
     }
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
+    done("store");
     return { built: { site: stored.id, videos: stored.videos }, merge };
   }
 

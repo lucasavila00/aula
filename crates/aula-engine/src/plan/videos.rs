@@ -26,7 +26,7 @@ pub(crate) fn run_videos(
     let draft = |id: &str| {
         wrong(format!("aula {command}: {id} is a draft"), "pass --include-drafts to run a draft")
     };
-    let picked = |video: &ListedVideo| RunVideo { id: video.id.clone(), skip: None };
+    let picked = |video: &ListedVideo| RunVideo { id: video.id.clone(), skip: false };
     if let Some(only) = &run.only {
         let Some(found) = videos.iter().find(|each| &each.id == only) else {
             return Err(wrong(format!("aula {command}: {} has no video {only}", run.entry), &ids));
@@ -66,15 +66,7 @@ pub(crate) fn run_videos(
     }
     Ok(videos
         .iter()
-        .map(|video| RunVideo {
-            id: video.id.clone(),
-            skip: (video.draft && !run.include_drafts).then(|| {
-                format!(
-                    "skipping {} because it is a draft (pass --include-drafts to check it)",
-                    video.id
-                )
-            }),
-        })
+        .map(|video| RunVideo { id: video.id.clone(), skip: video.draft && !run.include_drafts })
         .collect())
 }
 
@@ -123,7 +115,8 @@ mod run_videos_tests {
         // One video that is not a draft: its chapters, and the draft's line.
         let out = run_videos(run("check", true, None, true), listed()).unwrap();
         assert_eq!(out.len(), 2);
-        assert_eq!(out[0].skip, None);
+        assert!(!out[0].skip);
+        assert!(out[1].skip);
     }
 }
 

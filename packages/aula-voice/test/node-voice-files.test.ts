@@ -42,7 +42,7 @@ const bagOf = (urls: string[], lines: string[]) =>
 const fetched = (urls: readonly string[], file: string): number =>
   urls.filter((url) => url.endsWith(`/${file}`)).length;
 
-test("two voices at the same time fetch aula-voice.avw once, with one downloading line", async () => {
+test("two voices at the same time fetch aula-voice.avw once, with no downloading line", async () => {
   await using run = await videoRun(await nodeEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-files-"));
   const urls: string[] = [];
@@ -55,7 +55,7 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
   ]);
   expect([phonon._tag, aula._tag]).toEqual(["Left", "Left"]);
   expect(fetched(urls, "aula-voice.avw")).toBe(1);
-  expect(downloading.filter((line) => line === "Downloading aula-voice.avw")).toHaveLength(1);
+  expect(downloading).toEqual([]);
 });
 
 test("two Phonon voices fetch the three shared model files once each", async () => {

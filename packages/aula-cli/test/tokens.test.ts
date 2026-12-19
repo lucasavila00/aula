@@ -1,19 +1,21 @@
-// `--language <tag>` reads no video lexicon, for every tag the flag takes, and with no folder it
-// is needed: no language is the default.
+// The rules of `--language` and `--video` of `aula tokens` are the engine's (`tokens-language`):
+// every tag of the catalog, no tag with `--video`, and a language when there is no `--video`.
 import { expect, test } from "vitest";
 
-import { getCatalogMemoized } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-
-import { languageOption, refuseLanguageVideo, requiredLanguage } from "../src/tokens.ts";
+import { getEngine, planned } from "aula-engine";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-test("a --language with --video is an argument error naming the tag", () => {
+const tokensLanguage = (language: string | null | undefined, video: string | null | undefined) =>
+  planned(tested, () => getEngine(tested).engine.tokensLanguage(language, video));
+
+test("a --language with --video is an argument error naming the tag", async () => {
+  await using run = await videoRun(await nodeEngine());
   for (const language of ["en", "pt-BR", "es"]) {
-    expect(() => refuseLanguageVideo("talk", language)).toThrow(
+    expect(() => tokensLanguage(language, "talk")).toThrow(
       expect.objectContaining({
         diagnostics: [
           expect.objectContaining({
@@ -23,42 +25,20 @@ test("a --language with --video is an argument error naming the tag", () => {
         ],
       }),
     );
-    refuseLanguageVideo(undefined, language);
-    refuseLanguageVideo("talk", undefined);
+    expect(tokensLanguage(language, undefined)).toBe(language === "en" ? "en" : language === "pt-BR" ? "pt-br" : "es");
+    expect(tokensLanguage(undefined, "talk")).toBeUndefined();
   }
 });
 
-// The refusal is the one generic guard: a tag with no branch of its own is refused the same way.
-test("an undeclared tag is refused the same way, with no branch of its own", () => {
-  expect(() => refuseLanguageVideo("talk", "fr")).toThrow(
+// The refusal is the one rule: an undeclared tag is refused with the catalog's tags.
+test("an undeclared tag is refused with the catalog's tags", async () => {
+  await using run = await videoRun(await nodeEngine());
+  expect(() => tokensLanguage("fr", "talk")).toThrow(
     expect.objectContaining({
       diagnostics: [
         expect.objectContaining({
           code: "wrong-argument",
-          message: "aula tokens --language fr takes no --video",
-        }),
-      ],
-    }),
-  );
-});
-
-test("with no --video, --language is needed: no language is the default", async () => {
-  await using run = await videoRun(tested);
-  const catalog = await getCatalogMemoized(tested);
-  const tags = [
-    ["en", "en"],
-    ["pt-BR", "pt-br"],
-    ["es", "es"],
-  ] as const;
-  for (const [tag, language] of tags) {
-    expect(requiredLanguage(catalog, languageOption(catalog, tag))).toBe(language);
-  }
-  expect(() => requiredLanguage(catalog, languageOption(catalog, undefined))).toThrow(
-    expect.objectContaining({
-      diagnostics: [
-        expect.objectContaining({
-          code: "wrong-argument",
-          message: "aula tokens needs --language <language> (en, pt-BR, es) or --video <id>",
+          message: "--language fr must be one of en, pt-BR, es",
           hint: "run `aula tokens --help`",
         }),
       ],
@@ -66,15 +46,14 @@ test("with no --video, --language is needed: no language is the default", async 
   );
 });
 
-test("a --language that is not a tag of the catalog is an argument error", async () => {
-  await using run = await videoRun(tested);
-  const catalog = await getCatalogMemoized(tested);
-  expect(() => languageOption(catalog, "fr")).toThrow(
+test("with no --video, --language is needed: no language is the default", async () => {
+  await using run = await videoRun(await nodeEngine());
+  expect(() => tokensLanguage(undefined, undefined)).toThrow(
     expect.objectContaining({
       diagnostics: [
         expect.objectContaining({
           code: "wrong-argument",
-          message: "--language fr must be one of en, pt-BR, es",
+          message: "aula tokens needs --language <language> (en, pt-BR, es) or --video <id>",
           hint: "run `aula tokens --help`",
         }),
       ],

@@ -75,5 +75,41 @@ fn relative_to(from: &str, file: &str) -> String {
     format!("{start}{}", parts[same..].join("/"))
 }
 
+/// The findings of the lazy parts of one video (`part-findings`): `parts` from its bundle at
+/// `tree_root`, `module` and `scene` of its thumbnail at `host_repository`, all named from
+/// `folder`.
+/// The thumbnail findings come first: the module's when it has any, else the scene's; then
+/// `parts`.
+pub(crate) fn part_findings(
+    parts: Vec<Diagnostic>,
+    module: Vec<Diagnostic>,
+    scene: Vec<Diagnostic>,
+    tree_root: &str,
+    host_repository: &str,
+    folder: &str,
+) -> Vec<Diagnostic> {
+    let named = |d: Diagnostic, base: &str| -> Diagnostic {
+        let mut x = crate::convert::from_wit(d);
+        if let Some(at) = &x.location {
+            let full = crate::paths::resolve(base, &at.file);
+            let file = crate::paths::relative(folder, &full);
+            x.location = Some(d::Location::new(file, at.line, at.col));
+        }
+        crate::convert::diagnostic(&x)
+    };
+    let parts: Vec<Diagnostic> = parts.into_iter().map(|d| named(d, tree_root)).collect();
+    let module: Vec<Diagnostic> = module.into_iter().map(|d| named(d, host_repository)).collect();
+    let scene: Vec<Diagnostic> = scene.into_iter().map(|d| named(d, host_repository)).collect();
+    let mut out = if !module.is_empty() {
+        module
+    } else if !scene.is_empty() {
+        scene
+    } else {
+        Vec::new()
+    };
+    out.extend(parts);
+    out
+}
+
 #[cfg(test)]
 mod tests;

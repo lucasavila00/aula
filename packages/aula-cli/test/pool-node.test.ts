@@ -8,7 +8,7 @@ import path from "node:path";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { PoolFailure, poolSize, taskRef, WORKER_MEMORY } from "aula-project";
+import { PoolFailure, taskRef } from "aula-project";
 import { describe, expect, test } from "vitest";
 import type { AssetsCapability, RunStorageCapability } from "aula-engine";
 
@@ -308,7 +308,7 @@ describe("the pool with fake worker threads", () => {
     },
   );
 
-  test("the first worker writes one line to err: the size for the cores given (#1366)", async () => {
+  test("the first worker writes no line to err (#1366)", async () => {
     await using run = await videoRun(await nodeEngine());
     const { capabilities, lines } = threadsOf(
       (_entry, options) => new Worker(BIG, { ...options, eval: true }),
@@ -316,15 +316,13 @@ describe("the pool with fake worker threads", () => {
       () => ({ [Symbol.dispose]: () => undefined }),
       8,
     );
-    const cores = 8;
-    const size = poolSize(cores, 2 * 1024 ** 3, WORKER_MEMORY);
     const pool = getPoolMemoized(capabilities);
     expect(lines()).toEqual([]);
     // BIG answers with a memory of 2 GiB, so each task ends its worker: the second task starts a
-    // second worker, and the line still goes out once.
+    // second worker, and no line goes out.
     await expect(pool.run(ANY, 1, {})).resolves.toBe("ok");
     await expect(pool.run(ANY, 1, {})).resolves.toBe("ok");
-    expect(lines()).toEqual([`aula: worker pool: ${String(size)} workers on ${String(cores)} cores`]);
+    expect(lines()).toEqual([]);
     await pool.close();
   });
 });

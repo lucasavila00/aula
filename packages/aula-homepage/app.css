@@ -1,0 +1,21 @@
+/* The Tailwind build of the homepage and the docs pages (#1969). Its classes are in the fragments
+ * (home.html, docs/*.html), in shell.html and in build.ts, which writes them into the generated
+ * pages. The shared theme and base are in aula-engine's web.css; the tokens of the page are
+ * `PAGE_STYLE_MEDIA` of aula-engine, which build.ts puts inline in the page before this CSS. */
+@import "aula-engine/web.css";
+@source "./*.html";
+@source "./docs/*.html";
+@source "./build.ts";
+
+@theme {
+  --font-site: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--aula-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+}

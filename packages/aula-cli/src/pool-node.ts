@@ -78,7 +78,7 @@ type PoolCapabilities = Capabilities<
 export function getPoolMemoized(capabilities: PoolCapabilities): Pool {
   return once(capabilities, "pool", () => {
     const { cores } = capabilities.env;
-    return nodePool(capabilities, poolSize(cores, capabilities.env.freeMemory(), WORKER_MEMORY), cores);
+    return nodePool(capabilities, poolSize(cores, capabilities.env.freeMemory(), WORKER_MEMORY));
   });
 }
 
@@ -141,9 +141,8 @@ async function startThread(
 
 /** The pool of this process: at most `size` worker threads (`poolSize` in the CLI), each one only
  * when the free memory holds it now (`memoryHolds` of the pool). In a worker thread, its `run` throws
- * `task-in-task`. The first worker that starts writes one line to `log.err` with `size` and `cores`
- * (the count `size` was sized from). */
-function nodePool(capabilities: PoolCapabilities, size: number, cores: number): Pool {
+ * `task-in-task`. */
+function nodePool(capabilities: PoolCapabilities, size: number): Pool {
   const data: PoolWorkerData | undefined | null = workerData;
   return createPool(
     {
@@ -163,7 +162,6 @@ function nodePool(capabilities: PoolCapabilities, size: number, cores: number): 
     },
     {
       size: Math.max(1, size),
-      cores,
       recycleAt: MEMORY_CAP,
       inWorker: data?.[POOL_WORKER_MARK] === true,
       log: (line) => capabilities.log.err(line),

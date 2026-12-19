@@ -7,11 +7,21 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { Capabilities } from "@beff/diy";
+import { type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { packageFile, sharedFiles } from "../../src/package.ts";
 import { shareCopies } from "../../scripts/share.ts";
+
+/** The engine bag of a test: `sharedFiles` and `packageFile` read the dependency package path. */
+const tested = await nodeEngine();
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, readFileSync, statSync },
+});
 
 const FILES: Record<string, string> = {
   "licenses/espeak-ng-COPYING.txt": "the notice",
@@ -49,15 +59,18 @@ test("each file of the web build reads the same bytes after the package keeps on
   }
   shareCopies(folder.path, dependencies);
 
+  await using run = await videoRun(tested);
   const root = pathToFileURL(`${folder.path}/`);
-  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const shared = await sharedFiles(capabilities, root);
   expect(shared["web/site/assets/voice_bg-Dk.wasm"]).toBe("node_modules/voice/wasm/voice_bg.wasm");
   // A license text belongs to its component: the same bytes in a dependency is a coincidence.
   expect(shared["web/site/third-party-licenses/misaki-LICENSE.txt"]).toBe("licenses/misaki-LICENSE.txt");
   const resolve = (specifier: string): URL => pathToFileURL(path.join(dependency.path, specifier));
   const read = Object.fromEntries(
-    Object.keys(FILES).map((file) => [file, readFileSync(packageFile(shared, file, root, resolve), "utf8")]),
+    Object.keys(FILES).map((file) => [
+      file,
+      readFileSync(packageFile(capabilities, shared, file, root, resolve), "utf8"),
+    ]),
   );
   expect(read).toEqual(FILES);
   const left = (await fs.readdir(folder.path, { recursive: true, withFileTypes: true }))
@@ -70,10 +83,10 @@ test("each file of the web build reads the same bytes after the package keeps on
 
 test("a checkout has no list, and each file is in its place", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-share-"));
+  await using run = await videoRun(tested);
   const root = pathToFileURL(`${folder.path}/`);
-  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const shared = await sharedFiles(capabilities, root);
-  expect(packageFile(shared, "web/site/assets/run-Cx.js", root, (specifier) => new URL(specifier)).href).toBe(
-    `${root.href}web/site/assets/run-Cx.js`,
-  );
+  expect(
+    packageFile(capabilities, shared, "web/site/assets/run-Cx.js", root, (specifier) => new URL(specifier)).href,
+  ).toBe(`${root.href}web/site/assets/run-Cx.js`);
 });

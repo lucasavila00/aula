@@ -10,9 +10,10 @@ use crate::bindings::exports::aula::engine::site::{
     BundledVoices as WitBundledVoices, ChangeVideo, CodeFile, CopyFile, DownloadFailure,
     FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo, ManifestFile,
     ModuleKind as WitModuleKind, MusicInstrument, MusicTrack, NarrationCatalog, PagePath, Paths,
-    PinnedFile, PlayerPageData, PlayerPageOptions, Provider, SeriesPaths, SiteContent, SiteFile,
-    SiteFilesOptions, SiteFilesResult, SiteOptions, SiteRemoval as WitSiteRemoval,
-    SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo, VideoPaths, Voice, VoicePins,
+    PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput, RepositoryPlan,
+    SeriesPaths, SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteOptions,
+    SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo,
+    VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -411,6 +412,82 @@ impl Guest for Component {
         crate::convert::diagnostic(&error)
     }
 
+    fn plan_repository(input: RepositoryInput) -> RepositoryPlan {
+        let repository = crate::paths::resolve("/", &input.repository);
+        let folder = crate::paths::resolve("/", &input.folder);
+        let entry = crate::paths::resolve("/", &input.entry);
+        let inside = crate::paths::relative(&repository, &folder);
+        let tree_root = if inside.is_empty() || !inside.starts_with("..") {
+            repository.clone()
+        } else {
+            folder
+        };
+        let entry_path = crate::paths::relative(&tree_root, &entry);
+        let mut entry_name = crate::paths::relative(&repository, &entry);
+        if entry_name.is_empty() {
+            entry_name = entry.clone();
+        }
+        let theme_path = match &input.theme_specifier {
+            Some(specifier) => specifier.clone(),
+            None => match &input.theme {
+                Some(theme) => {
+                    crate::paths::relative(&tree_root, &crate::paths::resolve("/", theme))
+                }
+                None => input.theme_written.clone(),
+            },
+        };
+        let missing = if !input.entry_exists {
+            let error = aula_site::aula_json::missing_module(
+                &input.shown,
+                aula_site::aula_json::ModuleKind::Entry,
+                &input.entry_written,
+                Some(&entry_name),
+            );
+            Some(crate::convert::diagnostic(&error))
+        } else if input.theme.is_some() && !input.theme_exists {
+            let theme = crate::paths::resolve("/", input.theme.as_deref().unwrap_or_default());
+            let mut theme_name = crate::paths::relative(&repository, &theme);
+            if theme_name.is_empty() {
+                theme_name = theme;
+            }
+            let error = aula_site::aula_json::missing_module(
+                &input.shown,
+                aula_site::aula_json::ModuleKind::Theme,
+                &input.theme_written,
+                Some(&theme_name),
+            );
+            Some(crate::convert::diagnostic(&error))
+        } else {
+            None
+        };
+        RepositoryPlan { tree_root, entry_path, theme_path, entry_name, missing }
+    }
+
+    fn repository_theme_error(
+        errors: Vec<Diagnostic>,
+        shown: String,
+        theme_written: String,
+        theme_specifier: Option<String>,
+    ) -> Option<Diagnostic> {
+        let specifier = theme_specifier?;
+        let missing = format!(
+            "cannot find the package \"{specifier}\" in node_modules or the workspace packages"
+        );
+        let at_repository_entry = |d: &Diagnostic| {
+            d.location.as_ref().is_some_and(|at| at.file == "aula-entry.ts" && at.line == 1)
+        };
+        if !errors.iter().any(|d| d.message == missing || at_repository_entry(d)) {
+            return None;
+        }
+        let error = aula_site::aula_json::missing_module(
+            &shown,
+            aula_site::aula_json::ModuleKind::Theme,
+            &theme_written,
+            None,
+        );
+        Some(crate::convert::diagnostic(&error))
+    }
+
     fn catalog() -> NarrationCatalog {
         NarrationCatalog {
             languages: catalog::languages()
@@ -474,5 +551,100 @@ impl Guest for Component {
 
     fn run_notice(voice: String, video: Option<String>) -> Option<String> {
         catalog::run_notice(&voice, video.as_deref())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn input(entry_exists: bool, theme_exists: bool) -> RepositoryInput {
+        RepositoryInput {
+            shown: "aula.json".into(),
+            repository: "/work".into(),
+            folder: "/work/videos/en".into(),
+            entry: "/work/videos/en/index.ts".into(),
+            entry_written: "./index.ts".into(),
+            theme: Some("/work/videos/en/theme.ts".into()),
+            theme_written: "./theme.ts".into(),
+            theme_specifier: None,
+            entry_exists,
+            theme_exists,
+        }
+    }
+
+    #[test]
+    fn plan_repository_names_the_tree_and_checks_the_entry_before_the_theme() {
+        let plan = Component::plan_repository(input(false, false));
+        assert_eq!(plan.tree_root, "/work");
+        assert_eq!(plan.entry_path, "videos/en/index.ts");
+        assert_eq!(plan.theme_path, "videos/en/theme.ts");
+        assert_eq!(plan.entry_name, "videos/en/index.ts");
+        let missing = plan.missing.unwrap();
+        assert_eq!(missing.code.as_deref(), Some("bad-entry"));
+        assert_eq!(
+            missing.message,
+            r#"aula.json declares entry "./index.ts", but videos/en/index.ts does not exist"#
+        );
+
+        let plan = Component::plan_repository(input(true, false));
+        let missing = plan.missing.unwrap();
+        assert_eq!(missing.code.as_deref(), Some("bad-entry"));
+        assert_eq!(
+            missing.message,
+            r#"aula.json declares theme "./theme.ts", but videos/en/theme.ts does not exist"#
+        );
+
+        let plan = Component::plan_repository(input(true, true));
+        assert!(plan.missing.is_none());
+    }
+
+    #[test]
+    fn plan_repository_keeps_a_theme_specifier_and_falls_back_to_the_written_theme() {
+        let mut specifier = input(true, true);
+        specifier.theme = None;
+        specifier.theme_written = "my-kit/theme".into();
+        specifier.theme_specifier = Some("my-kit/theme".into());
+        let plan = Component::plan_repository(specifier);
+        assert_eq!(plan.theme_path, "my-kit/theme");
+        assert!(plan.missing.is_none());
+
+        let mut written = input(true, true);
+        written.theme = None;
+        written.theme_written = "my-kit/theme".into();
+        let plan = Component::plan_repository(written);
+        assert_eq!(plan.theme_path, "my-kit/theme");
+    }
+
+    #[test]
+    fn repository_theme_error_maps_a_missing_theme_package_to_the_repository_diagnostic() {
+        let message = r#"cannot find the package "missing-kit/theme" in node_modules or the workspace packages"#;
+        let error = crate::convert::diagnostic(&aula_diagnostic::Diagnostic::error(message));
+        let found = Component::repository_theme_error(
+            vec![error],
+            "aula.json".into(),
+            "missing-kit/theme".into(),
+            Some("missing-kit/theme".into()),
+        )
+        .unwrap();
+        assert_eq!(found.code.as_deref(), Some("bad-entry"));
+        assert_eq!(
+            found.message,
+            r#"aula.json declares theme "missing-kit/theme", but it does not exist"#
+        );
+        let none = Component::repository_theme_error(
+            vec![],
+            "aula.json".into(),
+            "missing-kit/theme".into(),
+            Some("missing-kit/theme".into()),
+        );
+        assert!(none.is_none());
+        let no_specifier = Component::repository_theme_error(
+            vec![crate::convert::diagnostic(&aula_diagnostic::Diagnostic::error(message))],
+            "aula.json".into(),
+            "./theme.ts".into(),
+            None,
+        );
+        assert!(no_specifier.is_none());
     }
 }

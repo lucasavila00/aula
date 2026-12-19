@@ -2,7 +2,7 @@
 
 The projects of aula: repositories, workspaces, series, the bundler (esbuild, as WebAssembly, on a tree of files), the load of a video, the worker pool, and the build loop with its schedule.
 
-The `aula` command and the web app must agree on what a video is, so both load it from the same bundle with this package. Node is the compiler frontend: `./node` has the parts that need Node to write and import the bundle of a repository, the host and the source lines of diagnostics.
+The `aula` command and the web app must agree on what a video is, so both load it from the same bundle with this package. Node is the compiler frontend: `./node` has the parts that need Node to write and import the bundle of a repository and the host.
 
 ## The worker pool
 

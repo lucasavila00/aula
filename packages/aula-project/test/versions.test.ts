@@ -8,11 +8,17 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { Problems, settled } from "aula-engine";
+import { type AssetsCapability, Problems, type RunStorageCapability, settled } from "aula-engine";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 import type { FsCapability } from "aula-voice/node";
 import { oneVersion } from "../src/versions.ts";
 
-const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const tested = await nodeEngine();
+const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 /** A temporary folder with the packages `versions` (name to version) in `node_modules/`. */
 async function installed(versions: Readonly<Record<string, string>>) {
@@ -34,6 +40,7 @@ async function mismatch(repository: string, cli: string) {
 }
 
 test("the packages in a parent folder of the repository are found", async () => {
+  await using run = await videoRun(await nodeEngine());
   await using temp = await installed({ "@beff/aula": "0.32.0" });
   const repository = path.join(temp.path, "videos", "en");
   await fs.mkdir(repository, { recursive: true });
@@ -41,6 +48,7 @@ test("the packages in a parent folder of the repository are found", async () => 
 });
 
 test("a package that is not there is not compared", async () => {
+  await using run = await videoRun(await nodeEngine());
   await using temp = await installed({ "@beff/aula": "0.33.0" });
   expect(await mismatch(temp.path, "0.33.0")).toBeUndefined();
   await using none = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-versions-"));

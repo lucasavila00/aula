@@ -18,7 +18,7 @@ import {
   type PinnedFile,
   type RunStorageCapability,
 } from "aula-engine";
-import type { Http, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { Http, HttpCapability } from "aula-engine/capability";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -40,19 +40,12 @@ const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/p
 const fetchFailed = (code: string): TypeError =>
   new TypeError("fetch failed", { cause: Object.assign(new Error("socket hang up"), { code }) });
 
-/** The bag of a download from the fake `fetch`, recording each logged line in `starts`. */
-const bagOf = (fetch: Http, starts: string[]) =>
-  Capabilities.create<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>({
+/** The bag of a download from the fake `fetch`. */
+const bagOf = (fetch: Http) =>
+  Capabilities.create<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>({
     ...tested,
     fs: { ...fs, existsSync, statSync, readFileSync },
     http: fetch,
-    log: {
-      out: () => undefined,
-      write: () => undefined,
-      err: (line) => {
-        starts.push(line);
-      },
-    },
   });
 
 /** A fake `fetch` that counts its calls and gives `answer` each time. */
@@ -70,23 +63,15 @@ function counted(answer: () => Promise<Response>): { fetch: Http; calls: () => n
 /** The entries of the folder of `FILE` in `cache`: a whole file and no temporary file. */
 const folderOf = (cache: string): Promise<string[]> => fs.readdir(path.join(cache, FILE.sha256));
 
-test("a download that succeeds keeps the file and reports one start", async () => {
+test("a download that succeeds keeps the file and writes no line", async () => {
   await using run = await videoRun(tested);
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
-  const starts: string[] = [];
   const got = counted(() => Promise.resolve(new Response(BYTES)));
-  expect(await hostedBytes(bagOf(got.fetch, starts), cacheFolder.path, null, FILE)).toEqual({
-    _tag: "Right",
-    right: BYTES,
-  });
+  expect(await hostedBytes(bagOf(got.fetch), cacheFolder.path, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
   expect(got.calls()).toBe(1);
-  expect(starts).toEqual(["Downloading pulse-0.wav"]);
   expect(await folderOf(cacheFolder.path)).toEqual(["pulse-0.wav"]);
   // A second ask reads the kept file: no download.
-  expect(await hostedBytes(bagOf(got.fetch, starts), cacheFolder.path, null, FILE)).toEqual({
-    _tag: "Right",
-    right: BYTES,
-  });
+  expect(await hostedBytes(bagOf(got.fetch), cacheFolder.path, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
   expect(got.calls()).toBe(1);
 });
 
@@ -98,7 +83,7 @@ test("a file at its place in the cache is read as it is: no hash and no download
   // Other bytes than the pinned file: only a check of its SHA-256 would see them.
   await fs.writeFile(kept, "other bytes");
   const got = counted(() => Promise.resolve(new Response(BYTES)));
-  expect(await hostedBytes(bagOf(got.fetch, []), cacheFolder.path, null, FILE)).toEqual({
+  expect(await hostedBytes(bagOf(got.fetch), cacheFolder.path, null, FILE)).toEqual({
     _tag: "Right",
     right: new TextEncoder().encode("other bytes"),
   });
@@ -115,7 +100,7 @@ test("checkVoiceFiles: the files at their places are not read and not downloaded
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
-  const bag = { ...bagOf(got.fetch, []), runStorage };
+  const bag = { ...bagOf(got.fetch), runStorage };
   const { site } = getEngine(tested);
   for (const file of await placed(tested, site.voiceFiles("aula/aula", "en").files, null)) {
     const at = cachedAsset(cacheFolder.path, file);
@@ -170,7 +155,7 @@ for (const { name, answer, reason } of [
     await using run = await videoRun(tested);
     await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
     const got = counted(answer);
-    expect(await hostedBytes(bagOf(got.fetch, []), cacheFolder.path, null, FILE)).toEqual({
+    expect(await hostedBytes(bagOf(got.fetch), cacheFolder.path, null, FILE)).toEqual({
       _tag: "Left",
       left: `cannot download pulse-0.wav from ${URL_OF_FILE}: ${reason}`,
     });
@@ -183,7 +168,7 @@ test("a body with an invalid Content-Length is accepted by its SHA-256 (the leng
   await using run = await videoRun(tested);
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   const fetch: Http = () => Promise.resolve(new Response(BYTES, { headers: { "Content-Length": "not a number" } }));
-  expect(await hostedBytes(bagOf(fetch, []), cacheFolder.path, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
+  expect(await hostedBytes(bagOf(fetch), cacheFolder.path, null, FILE)).toEqual({ _tag: "Right", right: BYTES });
 });
 
 test("two workers that ask for the same file at once both download it, and one whole file is kept", async () => {
@@ -198,8 +183,8 @@ test("two workers that ask for the same file at once both download it, and one w
       if (asked.length === 2) for (const answer of asked) answer();
     });
   const [first, second] = await Promise.all([
-    hostedBytes(bagOf(fetch, []), cacheFolder.path, null, FILE),
-    hostedBytes(bagOf(fetch, []), cacheFolder.path, null, FILE),
+    hostedBytes(bagOf(fetch), cacheFolder.path, null, FILE),
+    hostedBytes(bagOf(fetch), cacheFolder.path, null, FILE),
   ]);
   expect(asked).toHaveLength(2);
   expect(first).toEqual({ _tag: "Right", right: BYTES });
@@ -213,7 +198,7 @@ test("checkVoiceFiles keeps a failed check: a later voice does not download the 
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
-  const bag = { ...bagOf(got.fetch, []), runStorage };
+  const bag = { ...bagOf(got.fetch), runStorage };
   const first = await checkVoiceFiles(bag, cacheFolder.path, null, "aula/aula", "en");
   const second = await checkVoiceFiles(bag, cacheFolder.path, null, "aula/aula", "en");
   expect(first).toEqual({
