@@ -595,7 +595,6 @@ export default defineConfig({
         "packages/aula-cli/test/fixtures/pool-tasks/*.ts",
         "packages/aula-cli/test/export.test.ts",
         "packages/aula-cli/test/fixtures/large-morph/preview.ts",
-        "packages/aula-cli/test/reproducibility.test.ts",
         "packages/aula-cli/test/check-pool.test.ts",
         "packages/aula-cli/test/web/web.test.ts",
         "packages/tts-tests/test/release.test.ts",
