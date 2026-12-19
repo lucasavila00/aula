@@ -105,8 +105,8 @@ test.each<[string, string[], CiJobs]>([
       lint: true,
       pack: true,
       vitest: "packages/aula-cloud/ packages/aula-cloud-worker/",
-      web: "cloud",
-      webJobs: [...CLOUD_ONLY],
+      web: CLOUD_GROUPS,
+      webJobs: [...CLOUD_JOBS],
     },
   ],
   [
@@ -117,8 +117,8 @@ test.each<[string, string[], CiJobs]>([
       lint: true,
       pack: true,
       vitest: "packages/aula-cloud/ packages/aula-cloud-worker/",
-      web: "cloud",
-      webJobs: [...CLOUD_ONLY],
+      web: CLOUD_GROUPS,
+      webJobs: [...CLOUD_JOBS],
     },
   ],
   [
