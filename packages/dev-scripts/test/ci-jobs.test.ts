@@ -106,18 +106,7 @@ test.each<[string, string[], CiJobs]>([
       webJobs: [...CLOUD_JOBS],
     },
   ],
-  [
-    "the core of aula-cloud",
-    ["packages/aula-cloud-core/src/x.ts"],
-    {
-      ...NONE,
-      lint: true,
-      pack: true,
-      vitest: "packages/aula-cloud-core/ packages/aula-cloud-worker/ packages/aula-storybook/",
-      web: "cloud",
-      webJobs: [...CLOUD_JOBS],
-    },
-  ],
+  ["the core of aula-cloud", ["packages/aula-cloud-core/src/x.ts"], { ...ALL_JOBS, rust: false }],
   [
     "a Storybook story",
     ["packages/aula-storybook/src/cloud/videos.stories.tsx"],
