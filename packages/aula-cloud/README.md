@@ -66,7 +66,7 @@ Keep the install in a GitHub repository, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUD
 
 Open the URL of the app. The app sends you to the sign-in page of your company, and then back. **Sign out** ends the session in the app and at the company's sign-in.
 
-There are no separate roles: each person who signs in is a writer and can see each page and publish. Every page, video link and file of the media origin needs a sign-in. A page with no session goes to the sign-in page, and a media file with no session gets 403.
+There are no separate roles: each person who signs in is a writer and can see each page and publish. Every page, video link and file of a site on the media origin needs a sign-in. A page with no session goes to the sign-in page, and a media file with no session gets 403. The files of the player are public: they are the files of the npm package.
 
 ### Add the connector in Claude
 

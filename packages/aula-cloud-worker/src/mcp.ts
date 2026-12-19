@@ -1,5 +1,5 @@
 // The MCP server of a request: its instructions (how an agent uses the app), the tools list,
-// remote, publish and show, and the view of show (show.ts). /mcp lets in only a request with
+// remote, publish and show, the view of show and its tool watch (show.ts). /mcp lets in only a request with
 // a token of the app (oauth.ts). An agent learns the use of the app from these texts only.
 
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
@@ -11,7 +11,7 @@ import { draftState, refsOf, versionsAt } from "./cache.ts";
 import type { Env, Settings } from "./env.ts";
 import { archivedRepositories, archivedRepository } from "./records.ts";
 import { cloneCommand, headerKey, remote, repositoryNames, REPOSITORY_RULE, validRepository } from "./repos.ts";
-import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show } from "./show.ts";
+import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show, watch } from "./show.ts";
 
 /** The answer of a tool: its text, an error when refused. */
 const answer = (message: string, refused: boolean): CallToolResult => ({
@@ -261,8 +261,31 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
       };
     },
   );
+  // Only the card of show calls watch (`visibility: ["app"]`): the model never sees its token.
+  server.registerTool(
+    "watch",
+    {
+      description:
+        "Gives the URL of the files of the video of a link, with a token of one hour, and the URL of its player. Only the card of show calls it.",
+      inputSchema: strings({ link: "The link of the video, as the card shows it." }),
+      _meta: { ui: { resourceUri: CARD_URI, visibility: ["app"] } },
+    },
+    async ({ link }) => {
+      const urls = await watch(env, config, link);
+      if ("refused" in urls) return answer(`watch refused:\n${urls.refused}`, true);
+      return { content: [{ type: "text", text: `${urls.site}\n${urls.player}` }], structuredContent: urls };
+    },
+  );
   server.registerResource("videos", CARD_URI, { title: "The videos", mimeType: CARD_TYPE }, (uri) => ({
-    contents: [{ uri: uri.href, mimeType: CARD_TYPE, text: cardHtml() }],
+    contents: [
+      {
+        uri: uri.href,
+        mimeType: CARD_TYPE,
+        text: cardHtml(),
+        // The card may load and fetch the files of the media origin.
+        _meta: { ui: { csp: { resourceDomains: [config.media.origin], connectDomains: [config.media.origin] } } },
+      },
+    ],
   }));
   return server;
 }

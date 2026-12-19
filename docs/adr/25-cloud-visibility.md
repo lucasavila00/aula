@@ -4,7 +4,7 @@
 
 Every install of aula-cloud is private. A person who signs in is a writer: they can see every page and every link and change things, for example publish. A request with no session goes to sign-in for a page, and gets 403 for a media file. The visibility setting is gone.
 
-Sign-in covers every page and every link: the web app, the video links and the files of the media origin. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
+Sign-in covers every page and every link: the web app, the video links and the files of the media origin. One path is public: `/public/player/<aula>/` of the media origin, the player files of each aula version. They are the bytes of the public npm package and hold no video. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
 
 There is no share link, no unlisted link, and no token in a URL that lets a person without an account watch.
 
@@ -20,7 +20,7 @@ A `visibility` field in `aula-cloud.jsonc` is refused as an unknown field. An in
 
 ## Consequences
 
-- The media origin needs its own sign-in check on every request. The app origin sends a member to the media origin with a short-lived grant, and the media origin keeps it in its own cookie for that site.
+- The media origin needs its own sign-in check on every request, except `/public/player/<aula>/`. The app origin sends a member to the media origin with a short-lived grant, and the media origin keeps it in its own cookie for that site. The card in Claude has no cookie: it gets a signed path of one site for one hour (`/card/<token>/s/<id>/`) from the tool `watch`, which only the card can call.
+- Anyone can see which aula version an install runs, from `/public/player/<aula>/`.
 - The media origin sends its files with `Cache-Control: private`.
-- The card in Claude (MCP Apps) opens each link in the browser, so the member signs in there as on any other link.
-- Sending a video outside the company needs the MP4 render.
+- Sending a video outside the company needs an export (#2104).
