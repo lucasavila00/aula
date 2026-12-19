@@ -1015,7 +1015,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    await press(frame.getByRole("button", { name: "Settings" }));
+    await press(frame.getByRole("button", { name: "Settings" }), frame);
     await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
     const dialog = frame.getByRole("dialog", { name: "Narrator" });
     await dialog.getByRole("button", { name: /^Cloud/ }).click();
