@@ -49,7 +49,7 @@ A video in a repository:
 4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
    When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app.
-6. Call show with the links, so that the person sees the videos and their links. The card has no buttons and does not publish.
+6. Call show with the links, so that the person watches the videos in the chat. The card does not publish.
 7. When the person wants the video published, call publish with the draft and its commit. Publish adds one commit to main: a new version, with a title, the draft, the commit, who published it and the commits that it squashed. Only publish moves main: a push to main is refused. The person can also publish or close the draft on its page in the web app.
 
 What a repository must have for its build. The build runs npm ci, aula check and aula site at the top of the repository:
@@ -235,7 +235,7 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
   server.registerTool(
     "show",
     {
-      description: `Shows a card of each video in the chat: its title, its project and draft (or published), and its link as Watch: <link> (a click opens the link in a new tab). The card shows the video and its link only: it has no buttons and does not publish. Call publish to publish a commit. Call show when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list or publish gave.`,
+      description: `Shows a card of each video in the chat: its title, its project and draft (or published), the video, which plays in the card on a click on Play, and its link as Open in the app: <link> (a click opens the link in a new tab). The card does not publish. Call publish to publish a commit. Call show when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list or publish gave.`,
       inputSchema: fromJsonSchema<{ links: string[] }>({
         type: "object",
         properties: {
@@ -265,7 +265,7 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
     "watch",
     {
       description:
-        "Gives the URL of the files of the video of a link, with a token of one hour, and the URL of its player. Only the card of show calls it.",
+        "Gives the URL of the files of the video of a link, with a token of one hour, and the URL of its player. Only the card of show calls it, on a click on Play.",
       inputSchema: strings({ link: "The link of the video, as the card shows it." }),
       _meta: { ui: { resourceUri: CARD_URI, visibility: ["app"] } },
     },
@@ -281,7 +281,9 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
         uri: uri.href,
         mimeType: CARD_TYPE,
         text: cardHtml(),
-        // The card may load and fetch the files of the media origin.
+        // The card fetches the player page of the media origin, and its nested frame of the player
+        // (a `blob:` document) loads and fetches the files of the media origin. No frameDomains:
+        // the frame is a `blob:` URL.
         _meta: { ui: { csp: { resourceDomains: [config.media.origin], connectDomains: [config.media.origin] } } },
       },
     ],
