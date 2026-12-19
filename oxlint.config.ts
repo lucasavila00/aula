@@ -307,6 +307,7 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/upload.ts#storeSite",
           "packages/aula-cloud-worker/src/upload.ts#store",
           "packages/aula-cloud-worker/src/upload.ts#parseManifest",
+          "packages/aula-cloud-worker/src/upload.ts#isSiteList",
         ],
       },
     ],
