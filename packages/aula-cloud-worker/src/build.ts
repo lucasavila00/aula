@@ -260,7 +260,7 @@ export class Builder extends DurableObject<Env> {
   private async otherLanguage(container: Container): Promise<string> {
     if (this.missing.length === 0) return "";
     const { language, app } = settings(this.env);
-    const own = `this app builds roots in ${language} (AULA_LANGUAGE of .env), and R2 has only their hosted files`;
+    const own = `this app builds roots in ${language} (AULA_LANGUAGE=${language} of .env), and R2 has only their hosted files`;
     const cli = await sh(container, "cat node_modules/@beff/aula-cli/package.json", SOURCE);
     // The package.json of the CLI that npm installed: its version only.
     const version: unknown = cli.code === 0 ? Reflect.get(Object(JSON.parse(cli.output)), "version") : null;

@@ -504,7 +504,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(broken).not.toContain(APP);
     expect((await fetch(preview("broken", "two-columns"), { redirect: "manual" })).status).toBe(404);
     expect(await listed("portuguese")).toContain(
-      "the root is in pt-BR: this app builds roots in en (LANGUAGE of wrangler.jsonc), and R2 has only their hosted files",
+      "the root is in pt-BR: this app builds roots in en (AULA_LANGUAGE=en of .env), and R2 has only their hosted files",
     );
   });
 
