@@ -63,6 +63,15 @@ export function checkOptions(
   };
 }
 
+/** The options of `diff`: the base snapshot (none when only the head is given) and the head
+ * snapshot, both absolute from `cwd`. `parseArgs` checks that the head is there. */
+export function diffOptions(cwd: string, args: Args): { base: string | undefined | null; head: string } {
+  const [first = "", second] = args.positional;
+  return second == null
+    ? { base: undefined, head: path.resolve(cwd, first) }
+    : { base: path.resolve(cwd, first), head: path.resolve(cwd, second) };
+}
+
 /** The format of `aula export` (the engine's `exportFormat`) of `--resolution` and `--fps`, as
  * numbers by `parseArgs`, which checks them against their choices in args.ts. */
 export function exportFormat(

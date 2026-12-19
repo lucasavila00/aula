@@ -14,6 +14,7 @@
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
+import { printErrors } from "@beff/client";
 import { Capabilities } from "@beff/diy";
 
 import { type LazyVideo, resolveChapters, noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
@@ -874,6 +875,40 @@ async function videoAudio(
   const { mix } = await getCatalogMemoized(capabilities);
   const bed = loadMusicBed(capabilities, track, await musicStems(capabilities, picked.files), mix);
   return exportAudio(capabilities, bed, chapters);
+}
+
+/** Reads the snapshot `file` and checks its shape with Beff. A file that is not JSON or not a
+ * snapshot is a `wrong-argument`. */
+async function readSnapshot(capabilities: Capabilities<FsCapability>, file: string): Promise<string> {
+  const text = await capabilities.fs.readFile(file, "utf8");
+  const json = parseJson(text);
+  if (json._tag === "Left") {
+    throw wrongArgument(`${file}: ${json.left.message}`, "give a snapshot file written by `aula check --snapshot`");
+  }
+  const parsed = Parsers.Snapshot.safeParse(json.right);
+  if (!parsed.success) {
+    throw wrongArgument(
+      `${file}: ${printErrors(parsed.errors)}`,
+      "give a snapshot file written by `aula check --snapshot`",
+    );
+  }
+  return text;
+}
+
+/** `aula diff`: compares the snapshot `base` (when given) with the snapshot `head` and prints the
+ * JSON of what changed in each video and chapter. It reads only the snapshots: no repository, no
+ * source file and no git. */
+export async function diffSnapshots(
+  capabilities: Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>,
+  base: string | null | undefined,
+  head: string,
+): Promise<boolean> {
+  const baseText = base == null ? undefined : await readSnapshot(capabilities, base);
+  const headText = await readSnapshot(capabilities, head);
+  const engine = await getEngineMemoized(capabilities);
+  const text = planned(capabilities, () => engine.engine.diffSnapshots(baseText, headText));
+  capabilities.log.write(text);
+  return true;
 }
 
 /** `aula tokens`: for each JSON line of `lines` (`{"id"?, "text"}`), one JSON line with the id and
