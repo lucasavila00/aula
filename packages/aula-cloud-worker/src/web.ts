@@ -46,7 +46,7 @@ import {
 
 import { type Built, readBuild, readRunning, type Running } from "./build.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
-import { away, page as inertiaPage, redirect } from "./inertia.ts";
+import { actionFields, away, page as inertiaPage, redirect } from "./inertia.ts";
 import {
   buildOf,
   builds,
@@ -709,12 +709,6 @@ async function codePage(
   return page(request, env, level, "Code", props, [{ label: repository, href: repositoryUrl(repository) }], "Code");
 }
 
-/** The body of an action: a JSON object of the web app. */
-async function field(request: Request, name: string): Promise<string> {
-  const value: unknown = Reflect.get(Object(await request.json()), name);
-  return typeof value === "string" ? value : "";
-}
-
 /** The routes of the web app, or null when the path is none of them. */
 export async function web(
   request: Request,
@@ -800,7 +794,8 @@ export async function web(
   }
   if (pathname === "/repositories") {
     if (method === "POST") {
-      const name = await field(request, "name");
+      const fields = await actionFields(request, ["name"]);
+      const name = fields.get("name") ?? "";
       if (!validRepository(name)) return videosPage(request, env, config, level, { name: REPOSITORY_RULE });
       using existing = await openRepository(env.ARTIFACTS, name);
       if (existing == null) {
@@ -860,9 +855,10 @@ export async function web(
   if (section === "verdict") {
     if (tail != null) return text(404, "not found");
     if (method !== "POST") return text(405, "save a verdict with POST");
-    const branch = await field(request, "branch");
-    const commit = await field(request, "commit");
-    const verdict = await field(request, "verdict");
+    const fields = await actionFields(request, ["branch", "commit", "verdict"]);
+    const branch = fields.get("branch") ?? "";
+    const commit = fields.get("commit") ?? "";
+    const verdict = fields.get("verdict") ?? "";
     if (branch === "" || branch === "main") return text(400, "a verdict is for a branch that is not main");
     if (verdict !== "approved" && verdict !== "changes") {
       return text(400, 'the verdict must be "approved" or "changes"');
@@ -907,7 +903,8 @@ export async function web(
   }
   if (method === "POST") {
     // Publish: the commit that the page showed. Only Publish moves main (the MCP tool publish).
-    const commit = await field(request, "commit");
+    const fields = await actionFields(request, ["commit"]);
+    const commit = fields.get("commit") ?? "";
     if (!/^[0-9a-f]{40}$/.test(commit)) return text(400, "Publish needs the whole commit id");
     const result = await env.BUILDER.getByName(`publish:${repository}`).publish(
       repository,
