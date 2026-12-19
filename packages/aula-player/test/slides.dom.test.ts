@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { PAGE_DATA_ID } from "aula-site";
+import { PAGE_DATA_ID } from "aula-engine";
 
 import { getSideMemoized } from "../src/page-views.ts";
 import type { ToSlide } from "../src/render/protocol.ts";

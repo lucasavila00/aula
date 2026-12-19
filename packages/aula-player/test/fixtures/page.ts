@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
 import type { NarrationLanguage } from "@beff/aula";
-import { PAGE_DATA_ID } from "aula-site";
+import { PAGE_DATA_ID } from "aula-engine";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { markup } from "../../src/markup.ts";

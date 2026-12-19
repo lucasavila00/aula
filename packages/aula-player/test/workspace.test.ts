@@ -1,4 +1,4 @@
-import { type Listing, type Series, type Video, type ViewName } from "aula-site";
+import type { Listing, Series, Video, ViewName } from "aula-engine";
 import { uiStrings } from "../src/ui-catalog/index.ts";
 import { describe, expect, test } from "vitest";
 

@@ -22,7 +22,7 @@ import {
   stackFrames,
   getSamplerMemoized,
 } from "aula-engine";
-import { slideTextScene } from "aula-site";
+import { slideTextScene } from "../../src/slide-text.ts";
 import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";

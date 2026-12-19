@@ -4,7 +4,7 @@
 // video is its place in its series. "Next" is the next video of its series, then the first video
 // of the next series. Pure functions of the `Listing`: `aula site` and the app read the same.
 
-import type { Listing, Series, Video } from "./video-types.ts";
+import type { Listing, Series, Video } from "aula-engine";
 
 /** Every video of `listing`, in order: the order of its series, then of their videos. */
 export const listedVideos = (listing: Pick<Listing, "series">): Video[] =>

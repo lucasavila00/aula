@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { BuiltChapter, Cue } from "aula-site";
+import type { BuiltChapter, Cue } from "aula-project";
 import type { AudioLike } from "../src/capabilities.ts";
 import { feed } from "../src/feed.ts";
 import type { ToProcessor } from "../src/worklet.ts";

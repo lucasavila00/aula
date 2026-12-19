@@ -10,7 +10,8 @@
 
 import type { Readable } from "@tanstack/store";
 
-import type { Listing, TimelineChapter } from "aula-site";
+import type { Listing } from "aula-engine";
+import type { TimelineChapter } from "aula-project";
 import type { UiStrings } from "./ui-catalog/index.ts";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";

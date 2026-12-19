@@ -14,14 +14,14 @@ import { createStore, type Store } from "@tanstack/store";
 
 import { flushSync } from "react-dom";
 
-import { type CaptionBlock, type Either, Lazy } from "aula-engine";
+import { type CaptionBlock, type Either, Lazy, type Listing } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
 import { NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from "@beff/aula";
-import { type BuildState, type BuiltChapter, type Listing, nextOf, shownAt, type TimelineChapter } from "aula-site";
+import { type BuildState, type BuiltChapter, readyEnd, type Span, type TimelineChapter } from "aula-project";
 import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
-import { readyEnd, type Span } from "aula-project";
+import { nextOf, shownAt } from "./library.ts";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";

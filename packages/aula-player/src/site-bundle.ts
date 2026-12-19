@@ -2,7 +2,7 @@
 // (`<video>/`), as `aula site` writes them and `aula web` serves them (ADR 04). The page's data
 // names the site list (`PageData.list`, src/page-data.ts): its name carries the app build's id, so
 // a new entry script never reads a list of another build by a fixed name (#1314). The list is a
-// `SiteListJson` of aula-site: what the site lists (its title, its series and their videos, so
+// `SiteListJson` of aula-engine: what the site lists (its title, its series and their videos, so
 // the list shows before the engine loads), every path of the site (the folder of the bundle of
 // each video among them) and the catalog; or the diagnostics of the code, which only `aula web`
 // serves.
@@ -22,8 +22,7 @@
 
 import { printErrors } from "@beff/client";
 import { Lazy, parseJson, settled } from "aula-engine";
-import type { PinnedFile } from "aula-engine";
-import type { SiteListJson } from "aula-site";
+import type { PinnedFile, SiteListJson } from "aula-engine";
 
 import type { FilesLike } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";

@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { NarrationCatalog, SitePaths } from "aula-engine";
-import type { Listing, SiteList, SiteListJson, Video } from "aula-site";
+import type { Listing, NarrationCatalog, SiteList, SiteListJson, SitePaths, Video } from "aula-engine";
 
 import { siteFiles, StaleListError } from "../src/site-bundle.ts";
 

@@ -17,11 +17,10 @@ import type { Plugin, UserConfig } from "vite";
 import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./early.ts";
 import { byLanguage, SPLASH_STYLE, splashMarkup, splashScript } from "./src/splash/markup.ts";
-import { faviconHref, getEngine, PAGE_STYLE } from "aula-engine";
+import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE } from "aula-engine";
 import { reactCompiler } from "aula-engine/web";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import { PAGE_DATA_ID } from "aula-site";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 

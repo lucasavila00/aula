@@ -2,7 +2,7 @@
 // (state.ts) only through a `UiEdge`. Tests give a plain fake.
 
 import type { Either } from "aula-engine";
-import type { Tuning } from "aula-site";
+import type { Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
 import { fillScreen, type LockWindow } from "../fill-screen.ts";

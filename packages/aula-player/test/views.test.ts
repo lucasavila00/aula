@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
+import type { Listing } from "aula-engine";
+import { VIEWS } from "aula-project";
 import { nextOf, titleOf } from "../src/library.ts";
-import type { Listing } from "../src/video-types.ts";
-
-import { viewLabel, viewTitle, VIEWS } from "../src/views.ts";
+import { viewLabel, viewTitle } from "../src/views.ts";
 
 /** A series `id` with the videos `ids`. */
 const series = (id: string, ids: readonly string[]) => ({

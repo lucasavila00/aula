@@ -27,7 +27,7 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { useRef } from "react";
 
-import { slideRefs, type SlideRef } from "aula-site";
+import { type SlideRef, slideRefs } from "../slide-text.ts";
 
 import { waitText } from "../view.ts";
 

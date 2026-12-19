@@ -1,46 +1,12 @@
-// The data of a video build that a player shows: the videos, the state of a video's build, and
-// the build's interface and capabilities.
+// The data of a video build that a player shows: the state of a video's build, and the build's
+// interface and capabilities.
 
 import type { Capability } from "@beff/diy";
 
-import type { Diagnostic, ScriptCue, TimedVideo, VideoChapter, ViewName } from "aula-engine";
+import type { Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
 import type { NarrationLanguage, Provider, Theme } from "@beff/aula";
 import type { Speech } from "aula-voice";
 import type { MusicMix } from "aula-music";
-
-/** One video the page lists: a project. */
-export interface Video {
-  /** Its id (`AulaVideo({ id })`): its URL. */
-  id: string;
-  title: string;
-  /** The text of its first paragraph: the list of its series page and its Open Graph text show
-   * it. Null when it has none. */
-  description?: string | null | undefined;
-  /** The count of its chapters, the title card not included. */
-  chapters: number;
-  /** Its views: the player, and each other view (`VIEWS`) that its theme leaves on. */
-  views: ViewName[];
-}
-
-/** One series the page lists: a playlist of videos, in order. */
-export interface Series {
-  /** Its id (`AulaSeries({ id })`): the URL of its page in a library. */
-  id: string;
-  title: string;
-  description?: string | null | undefined;
-  videos: Video[];
-}
-
-/** What a site lists: the kind of its root, its title and description, and its series. A series
- * with no listed video (each a draft) is not in it. */
-export interface Listing {
-  /** What the entry module exports: a library (the root is the landing page), a series (the root
-   * is its page) or a video (the root is its player). */
-  root: "library" | "series" | "video";
-  title: string;
-  description?: string | null | undefined;
-  series: Series[];
-}
 
 /** One chapter of the player's timeline: the title card or a chapter. */
 export interface TimelineChapter {

@@ -142,7 +142,7 @@ import {
   type PlayerTheme,
   type Tuning,
   type VoiceCapability,
-} from "aula-site";
+} from "./video-types.ts";
 import { type LocalVideo, playerTheme } from "./workspace.ts";
 
 /** The build error when the chosen name is not in the list (a draft that was skipped, a
