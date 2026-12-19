@@ -51,7 +51,7 @@ Do steps 1, 2 and 4 to 7 of [The first install](../OPERATING.md#the-first-instal
 | Check | Expected |
 | --- | --- |
 | The last line of `deploy` | `deployed aula-cloud <V> at <APP_URL>` |
-| `curl -s -o /dev/null -w "%{http_code}\n" <APP_URL>/players/<V>/` | `200`. The certificate of a new custom domain can take some minutes. |
+| `curl -s -o /dev/null -w "%{http_code}\n" <APP_URL>/players/<V>/` | `404`. The certificate of a new custom domain can take some minutes. |
 | [Check a deploy](../OPERATING.md#check-a-deploy) of OPERATING.md | Each result as it shows. |
 
 ## 3. Test the web app
@@ -111,9 +111,9 @@ npx aula check && npx aula site out
 | Step | Command or MCP call | Expected |
 | --- | --- | --- |
 | Upload | `tools/call` `upload` with `TOKEN`, then the `tar … \| curl …` line of its answer | A link `<APP_URL>/v/<id>/`. In the browser, the link plays the video. |
-| Remote | `tools/call` `remote` with `{ "repository": "smoke" }` | A git URL `<APP_URL>/git/smoke.git` with a token |
-| Push a branch | `git init -b first && git add -A && git commit -m smoke && git push <the git URL> first` | The push passes. |
-| `main` is protected | `git push <the git URL> first:main` | `! [remote rejected] … (main is protected: push a branch, then publish)` |
+| Remote | `tools/call` `remote` with `{ "repository": "smoke" }` | The plain git URL `<APP_URL>/git/smoke.git`, and a `git clone` command with `-c http.<APP_URL>/git/.extraHeader="Authorization: Bearer <token>"` |
+| Push a branch | `git init -b first && git add -A && git commit -m smoke && git -c http.<APP_URL>/git/.extraHeader="Authorization: Bearer <token>" push <APP_URL>/git/smoke.git first` | The push passes. |
+| `main` is protected | `git -c http.<APP_URL>/git/.extraHeader="Authorization: Bearer <token>" push <APP_URL>/git/smoke.git first:main` | `! [remote rejected] … (main is protected: push a branch, then publish)` |
 | Build | `tools/call` `list` again, until the branch `first` has no `building` (a build takes some minutes) | A preview link `<APP_URL>/r/smoke/@<commit>/two-columns/`. In the browser, it plays. |
 | Publish | `tools/call` `publish` with `{ "repository": "smoke", "commit": "<commit>" }` | The published link `<APP_URL>/r/smoke/two-columns/`. In the browser, it plays. |
 | The web app | Open `<APP_URL>/`. | The repository `smoke` shows the video `Two Columns` of `main`. |

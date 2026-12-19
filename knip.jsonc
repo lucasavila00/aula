@@ -46,10 +46,6 @@
       // The Beff parser in generated/ imports @beff/client/runtime; knip ignores generated/.
       "ignoreDependencies": ["@beff/client"]
     },
-    "packages/aula-cloud": {
-      // `pnpm version-packages` adds each released player as `aula-player-<version>`; no module imports it.
-      "ignoreDependencies": ["aula-player-.*"]
-    },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.
       "entry": ["scripts/*.ts"]

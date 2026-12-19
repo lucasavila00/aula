@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-player",
-  "version": "0.36.3",
+  "version": "0.37.0",
   "description": "The web player of aula: the page that plays the video bundles of `aula site`, as a template with no video in it. A host fills its index.html with a list of videos and serves the files.",
   "license": "MIT AND GPL-3.0-or-later",
   "keywords": [

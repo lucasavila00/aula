@@ -155,9 +155,6 @@ const codeUrl = (repository: string, location: ArtifactsLocation): string => {
   return path === "" ? tree : `${tree}/${encodedPath(path)}`;
 };
 
-/** The name of a video: its folder, or the repository's name for a repository of one video. */
-const videoName = (repository: string, video: string): string => (video === "" ? repository : video);
-
 const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
 
 /** What a banner says under the name: "2 series · 4 videos", "1 video". */
@@ -689,23 +686,19 @@ function Branch({
         <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{check.errors}</pre>
       )}
       {videos.map((video) => (
-        <section
-          key={video.video}
-          aria-label={`Video ${videoName(repository, video.video)}`}
-          className="flex flex-col gap-2"
-        >
+        <section key={video.video} aria-label={`Video ${video.video}`} className="flex flex-col gap-2">
           <Text variant="heading">{video.title}</Text>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1">
               <Text variant="secondary">This branch</Text>
-              <Player title={`${videoName(repository, video.video)} on ${branch}`} link={video.link} />
+              <Player title={`${video.video} on ${branch}`} link={video.link} />
             </div>
             <div className="flex flex-col gap-1">
               <Text variant="secondary">main</Text>
               {video.main == null ? (
                 <Empty title="Not on main" description="Publish adds this video to main." />
               ) : (
-                <Player title={`${videoName(repository, video.video)} on main`} link={video.main} />
+                <Player title={`${video.video} on main`} link={video.main} />
               )}
             </div>
           </div>

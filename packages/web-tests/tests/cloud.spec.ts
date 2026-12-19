@@ -1,4 +1,4 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, truncate, writeFile } from "node:fs/promises";
@@ -19,6 +19,7 @@ import {
   mcp,
   playerVersion,
   putHosted,
+  r2Has,
   ROOT,
   run,
   SECRET,
@@ -34,17 +35,19 @@ import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): `aula-cloud init --language en`
-// from the packed @beff/aula-cloud, the player of its version from the packed @beff/aula-player of
-// this checkout (no player of this version is on npm), `npm install`, its .env, the hosted files
-// of English put into the local R2 from the site of the fixtures (so the copy step of
-// `aula-cloud dev` downloads nothing), and `aula-cloud dev` (Wrangler, on this machine, with its
-// Containers in Docker). The tokens come from a real Keycloak (Docker, the realms of ../keycloak/).
+// from the packed @beff/aula-cloud, its .env, the hosted files of English put into the local R2
+// from the site of the fixtures (so the copy step of `aula-cloud dev` downloads nothing), the
+// packed player served by a local fake npm registry, and `aula-cloud dev` (Wrangler, on this
+// machine, with its Containers in Docker). The Worker starts with no player in R2: the first
+// upload gets the player of this checkout from the fake registry and stores it in R2, and the
+// site plays from R2. The tokens come from a real Keycloak (Docker, the realms of ../keycloak/).
 // Through the MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with
 // one video each), checks each refusal, and Playwright plays a link. With no route to
 // aula.lucasavila.com, the CLI of this checkout checks a repository whose aula.json has the app as
 // its `cloud`, and its site plays with the voice weights of the app. Then real `git` pushes a repository
-// of two videos of the fixtures (npm ci gets the packed aula and CLI from R2) to branches through the
-// git URL of `remote`. Each push is built in a Container: the test plays a preview link of `list`,
+// of two videos of the fixtures (npm ci gets the packed aula and CLI from R2) to branches with the
+// clone command of `remote`, whose token is in an Authorization header and not in the URL. Each push
+// is built in a Container: the test plays a preview link of `list`,
 // sees the errors of a broken commit and of a repository of another language, the requests that code in
 // the Container can make, the card of `show` in a host of MCP Apps (../mcp-host.ts: Open plays the
 // commit, Publish makes the first main), and `publish` (a fast-forward, a merge and a conflict).
@@ -261,13 +264,21 @@ async function tool(bearer: string, name: string, args: object): Promise<{ text:
   return { text, refused: Reflect.get(Object(result), "isError") === true };
 }
 
-/** The git URL that the tool `remote` gives for `repository`. */
-async function remoteUrl(bearer: string, repository: string): Promise<string> {
+/** The git URL, write token and clone command that the tool `remote` gives for `repository`. The
+ * URL is plain, and the token is in the Authorization header of the command. */
+async function remoteGit(bearer: string, repository: string): Promise<{ url: string; token: string; command: string }> {
   const { text, refused } = await tool(bearer, "remote", { repository });
   expect(refused, text).toBe(false);
-  const url = /http:\/\/x:[^@\s]+@localhost:\d+\/git\/[^\s]+\.git/.exec(text)?.[0];
+  const url = new RegExp(`${APP}/git/${repository}\\.git`).exec(text)?.[0];
   if (url == null) throw new Error(`the tool remote gave no git URL: ${text}`);
-  return url;
+  const command = /^git clone -c .+$/m.exec(text)?.[0];
+  if (command == null) throw new Error(`the tool remote gave no clone command: ${text}`);
+  const writeToken = /Authorization: Bearer ([^"]+)"/.exec(command)?.[1];
+  if (writeToken == null) throw new Error(`the clone command of remote has no write token: ${text}`);
+  expect(url).not.toContain("@");
+  expect(url).not.toContain(writeToken);
+  expect(command).toContain(`http.${APP}/git/.extraHeader="Authorization: Bearer ${writeToken}"`);
+  return { url, token: writeToken, command };
 }
 
 /** The answer to the upload of the tar of `folder` at `url`, streamed by curl in chunks with no
@@ -288,9 +299,27 @@ function streamed(folder: string, url: string): Promise<{ status: number; text: 
   });
 }
 
-/** `git` in `cwd`, with no config of this machine: its exit code and its output. */
-function git(cwd: string, ...args: string[]): { status: number | null | undefined; output: string } {
-  const env = {
+/** Runs `script` with `sh` and the positional arguments `args`, and gives its standard output
+ * when it succeeds. The child is asynchronous: the fake npm registry runs in this process, and
+ * the Worker asks it for a player while the upload runs. */
+function shell(script: string, ...args: string[]): Promise<string> {
+  const child = spawn("sh", ["-c", script, "sh", ...args], { stdio: ["ignore", "pipe", "inherit"] });
+  let output = "";
+  child.stdout.on("data", (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  return new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) resolve(output);
+      else reject(new Error(`sh stopped with exit code ${String(code)}`));
+    });
+  });
+}
+
+/** The environment of `git` in `cwd`, with no config of this machine or of a person. */
+function gitEnv() {
+  return {
     ...process.env,
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
@@ -300,7 +329,11 @@ function git(cwd: string, ...args: string[]): { status: number | null | undefine
     GIT_COMMITTER_NAME: "Alice",
     GIT_COMMITTER_EMAIL: "alice@example.com",
   };
-  const done = spawnSync("git", args, { cwd, env, encoding: "utf8", timeout: 60_000 });
+}
+
+/** `git` in `cwd`, with no config of this machine: its exit code and its output. */
+function git(cwd: string, ...args: string[]): { status: number | null | undefined; output: string } {
+  const done = spawnSync("git", args, { cwd, env: gitEnv(), encoding: "utf8", timeout: 60_000 });
   return { status: done.status, output: done.stdout + done.stderr };
 }
 
@@ -311,11 +344,28 @@ function gitOk(cwd: string, ...args: string[]): string {
   return output.trim();
 }
 
+/** A shell script that runs a command the tool `remote` gave, in `cwd`. */
+function gitShell(cwd: string, script: string): { status: number | null | undefined; output: string } {
+  const done = spawnSync("sh", ["-c", script], { cwd, env: gitEnv(), encoding: "utf8", timeout: 60_000 });
+  return { status: done.status, output: done.stdout + done.stderr };
+}
+
+/** A shell script that runs a git command: its standard output, trimmed. */
+function gitShellOk(cwd: string, script: string): string {
+  const { status, output } = gitShell(cwd, script);
+  expect(status, `${script}\n${output}`).toBe(0);
+  return output.trim();
+}
+
+/** A string for the shell, in single quotes. */
+const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
+
 test("aula-cloud: an upload gives a link that plays, and git keeps a repository, with Keycloak's tokens", async ({
   page,
   cloud,
 }) => {
   test.setTimeout(480_000);
+  cloud.registry.clear();
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
   // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
   // repositories in git, the player and aula-cloud for the app.
@@ -350,20 +400,16 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const keycloakServer = await cloud.issuer;
   // Keycloak's own start time, for the log of CI.
   console.log(/Keycloak .* started in [\d.]+s/.exec(keycloakServer.output)?.[0]);
-  let dev = await aulaCloudDev(app, "aula-cloud-dev.log");
+  await test.step("the install starts with no player in R2", async () => {
+    expect(r2Has(app, `players/${version}/aula-player.json`)).toBe(false);
+    expect(cloud.registry.requests).toEqual([]);
+  });
+  let dev = await aulaCloudDev(app, "aula-cloud-dev.log", { PLAYER_REGISTRY: cloud.registry.url });
   await using stopped = {
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
     },
   };
-
-  await test.step("the app serves the players, isolated", async () => {
-    const player = await fetch(`${APP}/players/${version}/`);
-    expect(player.status).toBe(200);
-    expect(await player.text()).toContain("{{aula:data}}");
-    expect(player.headers.get("cross-origin-opener-policy")).toBe("same-origin");
-    expect(player.headers.get("cross-origin-embedder-policy")).toBe("require-corp");
-  });
 
   await test.step("the discovery names Keycloak", async () => {
     for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
@@ -447,22 +493,25 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       "@beff/aula-cli in the dependencies",
       'The language of this app, en, as the "language" of aula.json',
       "no player for aula <version>",
+      // How long a build takes.
+      "call list again after about 15 seconds",
       // The build has no Internet.
       "The build has no Internet",
       "registry.npmjs.org",
       "aula's hosted files",
       // The tokens.
-      "each hold a token",
-      "Do not give these URLs to the person",
-      "do not write them into a commit",
+      "the git URL holds no token",
+      "If git says that the token expired, call remote again and run the git config command that it gives.",
+      "Do not give a token or the upload URL to the person",
+      "do not write it into a commit",
       // The three forms of a link.
       `${APP}/r/<repository>/@<commit>/<video>/`,
       `${APP}/r/<repository>/<video>/`,
       `${APP}/v/<id>/`,
-      "A repository of one video has no <video> part",
     ]) {
       expect(instructions).toContain(phrase);
     }
+    expect(instructions).not.toContain("<video> part");
     const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
     const description = (name: string): string => {
       const found: unknown = Array.isArray(tools)
@@ -470,15 +519,44 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
         : null;
       return String(Reflect.get(Object(found), "description"));
     };
-    for (const phrase of ["git remote set-url origin", "refused as a whole", "holds the token"]) {
+    for (const phrase of ["git config", "refused as a whole", "Authorization header", "not in the URL"]) {
       expect(description("remote")).toContain(phrase);
     }
-    for (const phrase of ["the step that failed", "the last 20,000 characters", "no <video> part"]) {
+    for (const phrase of ["the step that failed", "the last 20,000 characters", "building: <step>"]) {
       expect(description("list")).toContain(phrase);
     }
+    expect(description("list")).not.toContain("<video> part");
     for (const phrase of ["A refused upload uses the URL too", "holds a token"]) {
       expect(description("upload")).toContain(phrase);
     }
+  });
+
+  const links: string[] = [];
+
+  await test.step("the first upload gets the player from npm and stores it in R2, and its URL works one time", async () => {
+    const tools = await mcp(bearer, "tools/list", {});
+    expect(tools.status).toBe(200);
+    expect(await tools.text()).toContain('"name":"upload"');
+    const url = await uploadUrl(bearer);
+    // The command of the tool's answer.
+    const link = (
+      await shell(
+        'tar -C "$1" -c --exclude=./assets . | curl --silent --show-error --fail-with-body --data-binary @- "$2"',
+        first,
+        url,
+      )
+    ).trim();
+    expect(link).toMatch(new RegExp(`^${APP}/v/[a-z2-7]+/$`));
+    links.push(link);
+    expect(cloud.registry.requests).toEqual([`/@beff/aula-player/-/aula-player-${version}.tgz`]);
+    const id = link.slice(`${APP}/v/`.length, -1);
+    const player = await fetch(`${MEDIA}/s/${id}/isolation.js`);
+    expect(player.status).toBe(200);
+    expect(player.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(player.headers.get("content-type")).toBe("text/javascript");
+    const again = await upload(url, tar(first));
+    expect(again.status).toBe(401);
+    expect(again.text).toContain("was used");
   });
 
   // The upload over the limit: a site with a large file (sparse on disk), its tar streamed in
@@ -535,8 +613,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   await test.step("remote makes a repository; a branch push goes through, also one over 1 MiB", async () => {
     expect((await tool(bearer, "list", {})).text).toContain("no repository yet");
     expect((await tool(bearer, "remote", { repository: "../finance" })).refused).toBe(true);
-    const url = await remoteUrl(bearer, "finance");
-    gitOk(temp.path, "clone", url, work);
+    const remote = await remoteGit(bearer, "finance");
+    gitShellOk(temp.path, remote.command);
+    expect(gitOk(work, "remote", "get-url", "origin")).toBe(remote.url);
+    expect(gitOk(work, "remote", "get-url", "origin")).not.toContain(remote.token);
     // The repository with recording.bin (2 MiB): over 1 MiB, git sends a
     // probe request first (its body is only a flush, 0000).
     await cp(source, work, { recursive: true });
@@ -548,9 +628,31 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(await listed("finance", "maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
   });
 
+  await test.step("an expired token says how to refresh it, and a push and fetch after the refresh work", async () => {
+    const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
+    const fresh = await remoteGit(bearer, "finance");
+    const expired = fresh.token.replace(/\?expires=\d+$/, "?expires=1");
+    expect(expired).not.toBe(fresh.token);
+    gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${expired}`);
+    const pushed = git(work, "push", "origin", "HEAD:refs/heads/expired-token");
+    expect(pushed.status).not.toBe(0);
+    expect(pushed.output).toContain(message);
+    const fetched = git(work, "fetch", "origin");
+    expect(fetched.status).not.toBe(0);
+    expect(fetched.output).toContain(message);
+    const remote = await remoteGit(bearer, "finance");
+    gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${remote.token}`);
+    gitOk(work, "push", "origin", "maria/two-columns");
+    gitOk(work, "fetch", "origin");
+    expect(gitOk(work, "ls-remote", "origin", "refs/heads/expired-token")).toBe("");
+  });
+
   await test.step("a second remote clones the branch back", async () => {
     const back = join(temp.path, "finance-back");
-    gitOk(temp.path, "clone", "--branch", "maria/two-columns", await remoteUrl(bearer, "finance"), back);
+    const remote = await remoteGit(bearer, "finance");
+    const clone = remote.command.replace("git clone ", "git clone --branch maria/two-columns ");
+    gitShellOk(temp.path, `${clone} ${shellQuote(back)}`);
+    expect(gitOk(back, "remote", "get-url", "origin")).toBe(remote.url);
     expect(gitOk(back, "rev-parse", "HEAD")).toBe(commits["maria/two-columns"]);
     // The same bytes. `equals`: a deep equality of the two buffers of 17 MB takes about 20 s, and
     // blocks the event loop that long.
@@ -562,7 +664,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const base = commits["maria/two-columns"] ?? "";
   await test.step("each push starts a build", async () => {
     // A second repository, of one video: its build runs with those of finance.
-    gitOk(temp.path, "clone", await remoteUrl(bearer, "onboarding"), onboarding);
+    const remote = await remoteGit(bearer, "onboarding");
+    gitShellOk(temp.path, `${remote.command} ${shellQuote(onboarding)}`);
+    expect(gitOk(onboarding, "remote", "get-url", "origin")).toBe(remote.url);
     await cp(onboardingSource, onboarding, { recursive: true });
     gitOk(onboarding, "switch", "-c", "first-week");
     gitOk(onboarding, "add", ".");
@@ -592,33 +696,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       .poll(() => writerHtml(bearer, "/builds"), { timeout: 180_000, intervals: [1000] })
       .toContain('"state":"building"');
   });
-
-  const links: string[] = [];
-
-  await test.step("upload, with a token of Keycloak, gives an upload URL that works one time", async () => {
-    const tools = await mcp(bearer, "tools/list", {});
-    expect(tools.status).toBe(200);
-    expect(await tools.text()).toContain('"name":"upload"');
-    const url = await uploadUrl(bearer);
-    // The command of the tool's answer.
-    const link = execFileSync(
-      "sh",
-      [
-        "-c",
-        'tar -C "$1" -c --exclude=./assets . | curl --silent --show-error --fail-with-body --data-binary @- "$2"',
-        "sh",
-        first,
-        url,
-      ],
-      { encoding: "utf8" },
-    ).trim();
-    expect(link).toMatch(new RegExp(`^${APP}/v/[a-z2-7]+/$`));
-    links.push(link);
-    const again = await upload(url, tar(first));
-    expect(again.status).toBe(401);
-    expect(again.text).toContain("was used");
-  });
-
   await test.step("an upload URL that expired or was changed is refused", async () => {
     const url = await uploadUrl(bearer);
     const [payload = "", signature = ""] = url.slice(`${APP}/upload/`.length).split(".");
@@ -648,16 +725,20 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       expect(answer.text).toContain(message);
       expect(answer.status).toBe(status);
     }
+    expect(cloud.registry.requests.some((path) => path.endsWith("aula-player-0.0.1.tgz"))).toBe(true);
+    expect(cloud.registry.requests.filter((path) => path.endsWith(`aula-player-${version}.tgz`))).toHaveLength(1);
     const answer = await tooLargeAnswer;
     expect(answer.text).toContain("larger than 500 MB");
     expect(answer.status).toBe(413);
   });
 
-  await test.step("a second upload gives another link, and each link keeps its video", async () => {
+  await test.step("a second upload gives another link, the player is not fetched again, and each link keeps its video", async () => {
+    const fetched = cloud.registry.requests.filter((path) => path.endsWith(`aula-player-${version}.tgz`)).length;
     const answer = await upload(await uploadUrl(bearer), tar(second));
     expect(answer.status).toBe(201);
     links.push(answer.text.trim());
     expect(new Set(links).size).toBe(2);
+    expect(cloud.registry.requests.filter((path) => path.endsWith(`aula-player-${version}.tgz`))).toHaveLength(fetched);
     for (const [link, video] of [
       [links[0] ?? "", "two-columns"],
       [links[1] ?? "", "two-columns-short"],
@@ -672,31 +753,42 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect((await fetch(`${APP}/v/nosuchlinkxx/`)).status).toBe(404);
   });
 
-  await test.step("each push is built: list gives its links, or its errors", async () => {
+  await test.step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
     const names = [
       ...Object.keys(commits).map((name) => ["finance", name] as const),
       ["onboarding", "first-week"] as const,
     ];
+    const building: string[] = [];
     await expect
       .poll(
-        async () =>
-          (await Promise.all(names.map(([repository, name]) => listed(repository, name)))).filter((line) =>
-            line.endsWith(": building"),
-          ),
+        async () => {
+          const lines = await Promise.all(names.map(([repository, name]) => listed(repository, name)));
+          const now = lines.filter((line) => line.includes(": building"));
+          building.push(...now);
+          return now;
+        },
         {
           timeout: 300_000,
           intervals: [2000],
         },
       )
       .toEqual([]);
+    // A build that runs gives its step and the seconds since the push; before its Builder
+    // starts, only "building".
+    for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+, \d+ s)?$/);
+    // After the build, the time of each step, from the push to the store of the site.
+    const times =
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula site \d+ s · store \d+ s \(total \d+ s\)$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns", "alice/short"]) {
-      expect(await listed("finance", name)).toBe(
+      const [line, steps] = (await listed("finance", name)).split("\n");
+      expect(line).toBe(
         `  ${name} @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")}`,
       );
+      expect(steps).toMatch(times);
     }
-    expect(await listed("onboarding", "first-week")).toBe(
-      `  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/`,
-    );
+    const [firstWeekLine, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
+    expect(firstWeekLine).toBe(`  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/`);
+    expect(firstWeekSteps).toMatch(times);
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
     expect(broken).toContain("aula check failed");
@@ -1301,9 +1393,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(gitOk(work, "rev-list", "--parents", "-n", "1", merge)).toBe(`${merge} ${bob} ${alice}`);
     expect(await title("two-columns")).toBe("Two Columns by Bob");
     expect(await title("two-columns-short")).toBe("Two Columns Short by Alice");
-    expect(await listed("finance", "main")).toBe(
-      `  main @${merge}: ${published("two-columns")} ${published("two-columns-short")}`,
-    );
+    const [mainLine, mainSteps] = (await listed("finance", "main")).split("\n");
+    expect(mainLine).toBe(`  main @${merge}: ${published("two-columns")} ${published("two-columns-short")}`);
+    // The build of the merge has a step more: the merge.
+    expect(mainSteps).toMatch(/^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · merge \d+ s · npm ci /);
   });
 
   await test.step("two branches that changed the same line conflict", async () => {
@@ -1343,7 +1436,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   await test.step("a private install sends every link to sign-in, and the media origin refuses a direct request", async () => {
     await dev[Symbol.asyncDispose]();
     await setEnv(app, "VISIBILITY", "private");
-    dev = await aulaCloudDev(app, "aula-cloud-dev-private.log");
+    dev = await aulaCloudDev(app, "aula-cloud-dev-private.log", { PLAYER_REGISTRY: cloud.registry.url });
     const uploadId = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
     for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns"), links[0] ?? ""]) {
       const path = new URL(link).pathname;

@@ -6,14 +6,17 @@
 // id is the id of the link. The URL works one time: R2 keeps used/<id>.
 
 import { type Env, type Settings, text } from "./env.ts";
+import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
+import { player } from "./players.ts";
 import { readTar, Refusal } from "./tar.ts";
 import { HOST_BAR_FILE } from "./host-bar.ts";
 import { readToken, signToken } from "./token.ts";
 
 /** How long an upload URL works. */
 const UPLOAD_SECONDS = 3600;
-/** The files of the player in a folder of aula site: the app serves its own copy of them. */
+/** The files of the player in a folder of aula site: the app serves its own copy of them from
+ * R2 (`players/<aula>/`), not from the upload. */
 export const PLAYER_FILES = /^(assets\/|isolation\.js$)/;
 export const MANIFEST = "aula-bundle.json";
 /** The site list of aula site: what the root is, and its series. */
@@ -75,7 +78,7 @@ export async function receive(request: Request, env: Env, config: Settings, toke
 const tooLargeRefusal = (bytes: number): Refusal =>
   new Refusal(413, `the upload is larger than ${megabytes(bytes)} MB`);
 
-/** A site in R2: its id, and the folder of each video in it ("" for a site of one video at its root). */
+/** A site in R2: its id, and the folder of each video in it. */
 export interface StoredSite {
   readonly id: string;
   readonly videos: readonly string[];
@@ -100,7 +103,7 @@ export async function storeSite(
       tooLargeRefusal(config.maxBytes),
       stored,
     );
-    const site = await check(upload, env, config);
+    const site = await check(upload, env);
     await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site));
     const videos = [...upload.manifests.keys()].map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""));
     return { id, videos: videos.toSorted() };
@@ -232,7 +235,7 @@ function isSiteList(source: string): boolean {
   });
 }
 
-async function check({ files, manifests, lists }: Upload, env: Env, config: Settings): Promise<Site> {
+async function check({ files, manifests, lists }: Upload, env: Env): Promise<Site> {
   if (manifests.size === 0) {
     throw new Refusal(400, `the upload has no ${MANIFEST}: send the folder that aula site wrote (tar -C out -c .)`);
   }
@@ -270,39 +273,7 @@ async function check({ files, manifests, lists }: Upload, env: Env, config: Sett
     aula = manifest.aula;
   }
   if (aula == null) throw new Refusal(400, `the upload has no ${MANIFEST}`);
-  const player = await env.ASSETS.fetch(new Request(`${config.app.origin}/players/${aula}/aula-player.json`));
-  if (!player.ok) throw new Refusal(400, `no player for aula ${aula}`);
+  await player(env, aula);
   const only = manifests.size === 1 ? [...manifests.keys()][0] : undefined;
   return { aula, open: only == null ? "" : only.slice(0, -MANIFEST.length) };
-}
-
-const TYPES: Readonly<Record<string, string>> = {
-  html: "text/html; charset=utf-8",
-  js: "text/javascript",
-  css: "text/css",
-  json: "application/json",
-  map: "application/json",
-  md: "text/markdown; charset=utf-8",
-  txt: "text/plain; charset=utf-8",
-  wasm: "application/wasm",
-  svg: "image/svg+xml",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-  gif: "image/gif",
-  mp4: "video/mp4",
-  webm: "video/webm",
-  wav: "audio/wav",
-  mp3: "audio/mpeg",
-  ttf: "font/ttf",
-  otf: "font/otf",
-  woff: "font/woff",
-  woff2: "font/woff2",
-};
-
-function contentType(path: string): string {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const dot = name.lastIndexOf(".");
-  return (dot > 0 ? TYPES[name.slice(dot + 1).toLowerCase()] : undefined) ?? "application/octet-stream";
 }

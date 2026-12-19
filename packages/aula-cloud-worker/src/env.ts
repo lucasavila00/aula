@@ -23,9 +23,11 @@ export interface Env {
   readonly MAX_UPLOAD_BYTES?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
   readonly VISIBILITY?: string | null | undefined;
+  /** The registry of a player package: npm, or the fake registry of the cloud tests. */
+  readonly PLAYER_REGISTRY?: string | null | undefined;
   /** The D1 database: the builds and deployments records (records.ts). */
   readonly DB: D1Database;
-  /** The players: public/ of the project. */
+  /** The web app's files: public/ of the project. */
   readonly ASSETS: Fetcher;
   /** The uploads. */
   readonly BUNDLES: R2Bucket;

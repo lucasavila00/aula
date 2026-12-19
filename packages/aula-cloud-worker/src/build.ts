@@ -10,7 +10,7 @@
 //   of registry.npmjs.org (for `npm ci`) and GET requests of aula's hosted files (`aula check`
 //   narrates with the voice weights of aula's host, or of the app when the root's aula.json names
 //   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2
-//   only (`readHosted`; the copy step of deploy fills it);
+//   only (`readHosted`; `deploy` or the first `player()` fills it);
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
 //   the repository: the Container holds no token, and a push there is refused;
 // - its output is user input: the site goes through the checks of an upload, and the merge commit of
@@ -24,17 +24,36 @@ import {
   type WorkflowStep,
 } from "cloudflare:workers";
 
+import { stopContainer } from "./container.ts";
 import { type Env, settings } from "./env.ts";
 import { concat } from "./pkt.ts";
+import { PLAYER_MANIFEST, player } from "./players.ts";
 import { buildEnded, buildStarted, buildId, deployed, type PublishVia } from "./records.ts";
 import { branches, descends, MAIN, password, PUBLISH_SECONDS, repository as openRepository, setMain } from "./repos.ts";
 import { randomId, storeSite } from "./upload.ts";
 
+/** The time of one step of a build, in milliseconds. */
+export interface StepTime {
+  readonly step: string;
+  readonly ms: number;
+}
+
 /** The build of a commit, in R2 at builds/<repository>/<commit>.json: the id of its site and the
- * folder of each video, or why it failed. */
-export type Built = { readonly site: string; readonly videos: readonly string[] } | { readonly errors: string };
+ * folder of each video, or why it failed; and the time of each step (none in a build of an older
+ * release). */
+export type Built = ({ readonly site: string; readonly videos: readonly string[] } | { readonly errors: string }) & {
+  readonly steps?: readonly StepTime[] | null | undefined;
+};
+
+/** A build that runs, in R2 at running/<repository>/<commit>.json: its step now, and the time of
+ * the push (milliseconds since the epoch). */
+export interface Running {
+  readonly step: string;
+  readonly started: number;
+}
 
 const buildKey = (repository: string, commit: string): string => `builds/${repository}/${commit}.json`;
+const runningKey = (repository: string, commit: string): string => `running/${repository}/${commit}.json`;
 
 /** The link of each video of a build: of the commit (`@<commit>`), or of main (published). */
 export const videoLinks = (
@@ -42,10 +61,7 @@ export const videoLinks = (
   repository: string,
   videos: readonly string[],
   commit: string | null | undefined,
-): string[] =>
-  videos.map(
-    (video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video === "" ? "" : `${video}/`}`,
-  );
+): string[] => videos.map((video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video}/`);
 
 /** The build of a commit, or null while it runs (or before it starts). */
 export async function readBuild(
@@ -56,6 +72,17 @@ export async function readBuild(
   const object = await bucket.get(buildKey(repository, commit));
   // The app wrote it.
   return object == null ? null : object.json<Built>();
+}
+
+/** The step of a build that runs, or null when it has not started or has ended. */
+export async function readRunning(
+  bucket: R2Bucket,
+  repository: string,
+  commit: string,
+): Promise<Running | null | undefined> {
+  const object = await bucket.get(runningKey(repository, commit));
+  // The app wrote it.
+  return object == null ? null : object.json<Running>();
 }
 
 /** The folder in the Container where the repository is, and where aula site writes. */
@@ -69,10 +96,10 @@ const HOSTED_HOST = "aula.lucasavila.com";
 const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
 
 /** The hosted file that `path` ends with (`…/<sha256>/<name>`), from R2 (hosted/<sha256>/<name>,
- * which the copy step of deploy fills): its SHA-256 and its object, null when R2 does not have it.
- * Null when the path names no hosted file. The Container (`Hosted`) and the app's own route
- * (`/<sha256>/<name>`, for the CLI and the players of a repository whose `cloud` is the app) read
- * it. */
+ * which `deploy` or the first `player()` fills): its SHA-256 and its object, null when R2 does not
+ * have it. Null when the path names no hosted file. The Container (`Hosted`) and the app's own
+ * route (`/<sha256>/<name>`, for the CLI and the players of a repository whose `cloud` is the app)
+ * read it. */
 export async function readHosted(
   bucket: R2Bucket,
   path: string,
@@ -129,15 +156,55 @@ async function locked<T>(lock: Lock, task: () => Promise<T>): Promise<T> {
   return await task();
 }
 
-/** Logs the time of each step of a build (in `wrangler tail`, and the output of `aula-cloud dev`):
- * `aula-cloud build <repository>@<commit>: <step> <seconds> s`. */
-function lap(build: string): (step: string) => void {
-  let last = Date.now();
-  return (step) => {
+/** What a job logs on each line: the build it is. */
+interface JobLog {
+  readonly repository: string;
+  readonly commit: string;
+  readonly main: string | null | undefined;
+}
+
+/** The steps of a job. `next` ends the step now and starts the next one; `end` ends the last one.
+ * Each end logs a JSON line (in `wrangler tail`, the Workers logs and the output of `aula-cloud
+ * dev`), and each start writes the step where list reads it (`write`). */
+interface Steps {
+  next(step: string): Promise<void>;
+  end(): readonly StepTime[];
+}
+
+function recordSteps(
+  log: JobLog,
+  started: number,
+  write: ((running: Running) => Promise<void>) | null | undefined,
+): Steps {
+  const times: StepTime[] = [];
+  // From the push (or the call of publish) to the start of the job.
+  let step = "wait";
+  let at = started;
+  const close = (): void => {
     const now = Date.now();
-    console.log(`aula-cloud build ${build}: ${step} ${((now - last) / 1000).toFixed(1)} s`);
-    last = now;
+    times.push({ step, ms: now - at });
+    console.log(JSON.stringify({ message: "aula-cloud build step", ...log, step, ms: now - at, since: now - started }));
+    at = now;
   };
+  return {
+    async next(name) {
+      close();
+      step = name;
+      await write?.({ step, started });
+    },
+    end() {
+      close();
+      return times;
+    },
+  };
+}
+
+const seconds = (ms: number): string => `${String(Math.round(ms / 1000))} s`;
+
+/** The steps of a build as one line of list: `npm ci 31 s · aula check 6 s (total 37 s)`. */
+export function stepLine(times: readonly StepTime[]): string {
+  const total = times.reduce((sum, { ms }) => sum + ms, 0);
+  return `${times.map(({ step, ms }) => `${step} ${seconds(ms)}`).join(" · ")} (total ${seconds(total)})`;
 }
 
 /** What a command in the Container gave: its exit code and its output (stdout and stderr). */
@@ -209,16 +276,29 @@ export class Builder extends DurableObject<Env> {
     this.missing.push(sha256);
   }
 
-  /** Builds a commit of a repository and writes its build, if it has none. */
-  async build(repository: string, commit: string, branch: string): Promise<void> {
+  /** Builds a commit of a repository and writes its build, if it has none. `branch` is the branch
+   * of the push; `pushedAt` is its time, in milliseconds since the epoch. */
+  async build(repository: string, commit: string, branch: string, pushedAt: number): Promise<void> {
     await locked(this.lock, async () => {
       if ((await readBuild(this.env.BUNDLES, repository, commit)) != null) return;
       await buildStarted(this.env.DB, { repository, branch, commit });
-      const job = await this.job(repository, commit, null, null);
+      const running = runningKey(repository, commit);
+      const log = { repository, commit, main: null };
+      const job = await this.job(
+        repository,
+        commit,
+        null,
+        recordSteps(log, pushedAt, async (now) => {
+          await this.env.BUNDLES.put(running, JSON.stringify(now));
+        }),
+        null,
+      );
       if ("built" in job) {
         await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
         await buildEnded(this.env.DB, repository, commit, job.built, job.step);
+        ended(log, job.built);
       }
+      await this.env.BUNDLES.delete(running);
     });
   }
 
@@ -255,7 +335,8 @@ export class Builder extends DurableObject<Env> {
       await deployed(this.env.DB, { repository, commit, build: buildId(repository, commit), user, via });
       return { main: commit, merged: false, built };
     }
-    const job = await this.job(repository, commit, main, async (merge) => {
+    const log = { repository, commit, main };
+    const job = await this.job(repository, commit, main, recordSteps(log, Date.now(), null), async (merge) => {
       await buildStarted(this.env.DB, { repository, branch: "main", commit: merge.oid });
     });
     if ("conflicts" in job) {
@@ -267,6 +348,7 @@ export class Builder extends DurableObject<Env> {
       if (job.merge != null) {
         await this.env.BUNDLES.put(buildKey(repository, job.merge.oid), JSON.stringify(job.built));
         await buildEnded(this.env.DB, repository, job.merge.oid, job.built, job.step);
+        ended({ ...log, commit: job.merge.oid }, job.built);
       }
       return {
         refused: `the merge of ${commit} with main (${main}) failed its build: pull main, merge it into the branch, fix the errors, push and publish again\n${job.built.errors}`,
@@ -275,6 +357,7 @@ export class Builder extends DurableObject<Env> {
     if (job.merge == null) throw new Error("a job with main gave no merge commit");
     await this.env.BUNDLES.put(buildKey(repository, job.merge.oid), JSON.stringify(job.built));
     await buildEnded(this.env.DB, repository, job.merge.oid, job.built, job.step);
+    ended({ ...log, commit: job.merge.oid }, job.built);
     const moved = await setMain(url, auth, main, job.merge.oid, job.merge.pack);
     if ("refused" in moved) return moved;
     await deployed(this.env.DB, {
@@ -293,12 +376,15 @@ export class Builder extends DurableObject<Env> {
     repository: string,
     commit: string,
     main: string | null | undefined,
+    steps: Steps,
     onMerge: ((merge: Merge) => Promise<void>) | null | undefined,
   ): Promise<Job> {
-    const done = lap(`${repository}@${commit.slice(0, 7)}${main == null ? "" : " with main"}`);
+    await steps.next("Container start");
     await using box = await this.box(repository);
     const { container } = box;
-    done("start");
+    // The first command waits for the Container to run.
+    await sh(container, "true", "/");
+    await steps.next("git checkout");
     const fetched = await sh(
       container,
       [
@@ -312,23 +398,30 @@ export class Builder extends DurableObject<Env> {
     );
     if (fetched.code !== 0)
       throw new Error(`the Container could not get ${commit} of ${repository}:\n${fetched.output}`);
-    done("fetch");
     let merge: Merge | null | undefined = null;
     if (main != null) {
+      await steps.next("merge");
       const merged = await mergeCommit(container, main, commit);
-      if ("conflicts" in merged) return merged;
+      if ("conflicts" in merged) {
+        steps.end();
+        return merged;
+      }
       merge = merged;
       if (onMerge != null) await onMerge(merge);
-      done("merge");
     }
     for (const [name, script] of STEPS) {
+      await steps.next(name);
       const ran = await sh(container, script, SOURCE);
-      done(name);
       if (ran.code !== 0) {
         const language = await this.otherLanguage(container);
-        return { built: { errors: `${language}${name} failed:\n${tail(ran.output)}` }, merge, step: name };
+        return {
+          built: { errors: `${language}${name} failed:\n${tail(ran.output)}`, steps: steps.end() },
+          merge,
+          step: name,
+        };
       }
     }
+    await steps.next("store");
     const tar = await container.exec(["tar", "-C", OUT, "-c", "--exclude=./assets", "."], { stderr: "ignore" });
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of an upload.
@@ -336,30 +429,32 @@ export class Builder extends DurableObject<Env> {
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if ("refused" in stored) {
       return {
-        built: { errors: `the site of aula site is refused: ${stored.refused.message}` },
+        built: { errors: `the site of aula site is refused: ${stored.refused.message}`, steps: steps.end() },
         merge,
         step: "aula site",
       };
     }
     if ((await tar.exitCode) !== 0) throw new Error("the tar of the site failed in the Container");
-    done("store");
-    return { built: { site: stored.id, videos: stored.videos }, merge, step: null };
+    return { built: { site: stored.id, videos: stored.videos, steps: steps.end() }, merge, step: null };
   }
 
   /** Why the build failed when its Container asked for hosted files that R2 does not have: the
    * repository is in another language than the app's. The player of the repository's aula version
-   * (aula-player.json) lists the hosted files of each language. "" when nothing was missing. */
+   * (its aula-player.json, through `player()`) lists the hosted files of each language. "" when
+   * nothing was missing. */
   private async otherLanguage(container: Container): Promise<string> {
     if (this.missing.length === 0) return "";
-    const { language, app } = settings(this.env);
+    const { language } = settings(this.env);
     const own = `this app builds repositories in ${language} (AULA_LANGUAGE=${language} of .env), and R2 has only their hosted files`;
     const cli = await sh(container, "cat node_modules/@beff/aula-cli/package.json", SOURCE);
     // The package.json of the CLI that npm installed: its version only.
     const version: unknown = cli.code === 0 ? Reflect.get(Object(JSON.parse(cli.output)), "version") : null;
-    const player = await this.env.ASSETS.fetch(
-      new Request(`${app.origin}/players/${String(version)}/aula-player.json`),
-    );
-    const hosted: unknown = player.ok ? Reflect.get(Object(await player.json()), "hosted") : null;
+    let hosted: unknown = null;
+    if (typeof version === "string") {
+      const prefix = await player(this.env, version);
+      const manifest = await this.env.BUNDLES.get(`${prefix}${PLAYER_MANIFEST}`);
+      if (manifest != null) hosted = Reflect.get(Object(await manifest.json()), "hosted");
+    }
     const repositoryLanguage = Object.entries(Object(hosted)).find(
       ([, files]) =>
         Array.isArray(files) && files.some((file) => this.missing.includes(Reflect.get(Object(file), "sha256"))),
@@ -374,7 +469,7 @@ export class Builder extends DurableObject<Env> {
   private async box(repository: string): Promise<Box> {
     const container = this.ctx.container;
     if (container == null) throw new Error("the Builder has no Container: wrangler.jsonc must give it one");
-    if (container.running) await container.destroy();
+    await stopContainer(container);
     const repo = await openRepository(this.env.ARTIFACTS, repository);
     if (repo == null) throw new Error(`there is no repository ${repository}`);
     const token = await repo.createToken("read", 3600);
@@ -395,12 +490,27 @@ export class Builder extends DurableObject<Env> {
     return {
       container,
       [Symbol.asyncDispose]: async () => {
-        await container.destroy();
-        await repo.revokeToken(token.id);
-        repo[Symbol.dispose]();
+        using close = {
+          [Symbol.dispose]: () => {
+            repo[Symbol.dispose]();
+          },
+        };
+        await using revoke = {
+          [Symbol.asyncDispose]: async () => {
+            await repo.revokeToken(token.id);
+          },
+        };
+        await stopContainer(container);
       },
     };
   }
+}
+
+/** Logs the end of a build: its result, and the time of each step. */
+function ended(log: JobLog, built: Built): void {
+  const total = (built.steps ?? []).reduce((sum, { ms }) => sum + ms, 0);
+  const result = "errors" in built ? "failed" : "passed";
+  console.log(JSON.stringify({ message: "aula-cloud build ended", ...log, result, total, steps: built.steps }));
 }
 
 /** Merges commit into main (checked out) with git, before any code of the repository runs: the merge
@@ -513,6 +623,7 @@ export class Build extends WorkflowEntrypoint<Env> {
         push.repository,
         push.commit,
         push.branch,
+        event.timestamp.getTime(),
       );
       return null;
     });

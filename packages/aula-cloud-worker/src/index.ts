@@ -4,13 +4,14 @@
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
 // (`/mcp`), the upload URL, the git URLs of the repositories (`/git/<repository>.git`), the links of
 // the uploads (`/v/<id>/`) and of the builds of the repositories (`/r/<repository>/@<commit>/<video>/`,
-// `/r/<repository>/<video>/` for main), the players, and the hosted files of R2 (`/<sha256>/<name>`:
+// `/r/<repository>/<video>/` for main), and the hosted files of R2 (`/<sha256>/<name>`:
 // a repository whose aula.json has the app as its `cloud` downloads them from here). The media origin (MEDIA_URL) serves each site
 // at `/s/<id>/`: the files of `aula site` from R2, and the files of the player of its aula version
-// from the static assets. It adds `<meta name="aula-host" content="/s/<id>/aula-host.json">` to
-// each HTML page, and answers that URL with the description of the top bar of the site (host-bar.ts):
-// the name of the app, the breadcrumbs and the signed-in user. The page that runs the code of a
-// bundle is on the media origin, so that code cannot act as the app.
+// (`assets/`, `isolation.js`) from `players/<aula>/` in R2. It adds `<meta name="aula-host"
+// content="/s/<id>/aula-host.json">` to each HTML page, and answers that URL with the description
+// of the top bar of the site (host-bar.ts): the name of the app, the breadcrumbs and the signed-in
+// user. The page that runs the code of a bundle is on the media origin, so that code cannot act
+// as the app.
 
 import { createMcpHandler } from "agents/mcp/server";
 
@@ -22,6 +23,7 @@ import { readBuild, readHosted } from "./build.ts";
 import { HOST_BAR_FILE, hostBar, hostBarPath } from "./host-bar.ts";
 import { authorizeMedia, mediaUrl } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
+import { contentType } from "./mime.ts";
 import { mainOf } from "./repos.ts";
 import { levelOf, sessionUser } from "./session.ts";
 import { web } from "./web.ts";
@@ -128,7 +130,7 @@ async function builtLink(
     if (commit == null && path === "") return repositoryPage(repository);
     return text(404, "no video at this link");
   }
-  return Response.redirect(await mediaUrl(config, build.site, video === "" ? "" : `${video}/`, user), 302);
+  return Response.redirect(await mediaUrl(config, build.site, `${video}/`, user), 302);
 }
 
 /** The media origin: /s/<id>/<path>, the files of an upload, and the player of its aula version. */
@@ -158,12 +160,18 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   }
   if (path === "" || path.endsWith("/")) path += "index.html";
   if (PLAYER_FILES.test(path)) {
-    const response = isolated(
-      await env.ASSETS.fetch(new Request(`${config.app.origin}/players/${aula}/${path}`, request)),
-    );
-    if (!open) response.headers.set("Cache-Control", "private, max-age=31536000, immutable");
-    if (setCookie != null) response.headers.append("Set-Cookie", setCookie);
-    return response;
+    // The player of a site is in R2 only (players/<aula>/<path>): this route never gets one from
+    // npm. `player()` (upload.ts, build.ts) stored it before the link existed.
+    const object = await env.BUNDLES.get(`players/${aula}/${path}`);
+    if (object == null) return text(404, "not found");
+    const headers = new Headers();
+    headers.set("Content-Type", contentType(path));
+    headers.set("ETag", object.httpEtag);
+    // A player version never changes. A private install keeps it out of shared caches.
+    headers.set("Cache-Control", `${open ? "public" : "private"}, max-age=31536000, immutable`);
+    for (const [name, value] of ISOLATION) headers.set(name, value);
+    if (setCookie != null) headers.append("Set-Cookie", setCookie);
+    return new Response(request.method === "HEAD" ? null : object.body, { headers });
   }
   const object = await env.BUNDLES.get(`sites/${id}/${path}`);
   if (object == null) return text(404, "not found");
