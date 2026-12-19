@@ -14,8 +14,9 @@ use crate::bindings::exports::aula::engine::engine::{
 /// the cutoff at 0.99 keep it.
 const RESAMPLE: &str = "aresample=48000:filter_size=256:phase_shift=10:cutoff=0.99";
 
-/// The audio codec of `aula export`: AAC-LC at 48 kHz, 256 kb/s, one channel.
-const AUDIO: [&str; 8] = ["-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "1"];
+/// The audio codec of `aula export`: AAC-LC at 48 kHz, 256 kb/s, one channel, with the fast coder.
+const AUDIO: [&str; 10] =
+    ["-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "1", "-aac_coder", "fast"];
 
 /// The share of the height of the frame that the notice band takes, always reserved.
 const NOTICE_BAND_SHARE: f64 = aula_mobject::NOTICE_BAND / aula_mobject::FRAME_HEIGHT;
@@ -54,7 +55,8 @@ pub(crate) fn export_scenes(work: String, chapters: Vec<String>) -> Vec<String> 
 }
 
 /// The ffmpeg arguments of one chapter video of `aula export`: the raw RGBA frames on its stdin,
-/// encoded to `out` as H.264 with `yuv420p` at CRF 20.
+/// encoded to `out` as H.264 with `yuv420p` at CRF 20, the `superfast` preset tuned for animation,
+/// with one thread because the chapters encode in parallel.
 fn clip_args(format: &VideoFormat, out: &str) -> Vec<String> {
     let size = format!("{}x{}", format.width, format.height);
     vec![
@@ -70,10 +72,16 @@ fn clip_args(format: &VideoFormat, out: &str) -> Vec<String> {
         "-".into(),
         "-c:v".into(),
         "libx264".into(),
-        "-pix_fmt".into(),
-        "yuv420p".into(),
+        "-preset".into(),
+        "superfast".into(),
+        "-tune".into(),
+        "animation".into(),
         "-crf".into(),
         "20".into(),
+        "-threads".into(),
+        "1".into(),
+        "-pix_fmt".into(),
+        "yuv420p".into(),
         out.into(),
     ]
 }
@@ -200,7 +208,20 @@ pub(crate) fn export_plan(
     let codec: &[&str] = if clips.is_empty() {
         &["-c:v", "copy"]
     } else {
-        &["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"]
+        &[
+            "-c:v",
+            "libx264",
+            "-preset",
+            "superfast",
+            "-tune",
+            "animation",
+            "-crf",
+            "18",
+            "-threads",
+            "1",
+            "-pix_fmt",
+            "yuv420p",
+        ]
     };
     args.extend(
         codec.iter().chain(&AUDIO).chain(&["-movflags", "+faststart"]).map(|s| s.to_string()),
@@ -482,13 +503,38 @@ mod tests {
                 "-",
                 "-c:v",
                 "libx264",
-                "-pix_fmt",
-                "yuv420p",
+                "-preset",
+                "superfast",
+                "-tune",
+                "animation",
                 "-crf",
                 "20",
+                "-threads",
+                "1",
+                "-pix_fmt",
+                "yuv420p",
                 "/w/00-title.mp4",
             ]
         );
+    }
+
+    #[test]
+    fn clips_encode_with_superfast_tune_animation_and_audio_uses_fast_coder() {
+        let clip = VideoClip {
+            path: "clip.mp4".into(),
+            image: None,
+            kind: EmbedKind::Video,
+            start: time(0.0),
+            end: time(1.0),
+        };
+        let on_disk = ExportClip { file: "/c/clip.mp4".into(), picture: None, heard: true };
+        let steps =
+            export_plan(video(vec![clip]), options(CaptionsMode::Track, vec![on_disk])).unwrap();
+        let ffmpeg = steps.ffmpeg.join(" ");
+        assert!(ffmpeg.contains(
+            "-c:v libx264 -preset superfast -tune animation -crf 18 -threads 1 -pix_fmt yuv420p"
+        ));
+        assert!(ffmpeg.contains("-c:a aac -b:a 256k -ar 48000 -ac 1 -aac_coder fast"));
     }
 
     #[test]
