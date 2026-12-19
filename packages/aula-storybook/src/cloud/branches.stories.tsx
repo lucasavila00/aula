@@ -1,4 +1,4 @@
-// The Branches page of the aula-cloud web app: the branches of a repository, their check
+// The Drafts page of the aula-cloud web app: the drafts of a project, their check
 // results, and a reader or a writer.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
