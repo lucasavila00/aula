@@ -440,10 +440,16 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(text).toContain(from);
     await writeFile(join(work, path), text.replace(from, to));
   };
-  /** The line of `list` of a branch: its commit, then its links, its errors or `building`. */
-  const listed = async (name: string): Promise<string> => {
+  /** The line of `list` of a branch of a root: its commit, then its links, its errors or
+   * `building`. */
+  const listed = async (root: string, name: string): Promise<string> => {
     const { text } = await tool(bearer, "list", {});
-    const lines = text.split("\n");
+    const all = text.split("\n");
+    const start = all.indexOf(root);
+    if (start === -1) return "";
+    // The lines of the root: up to the next line that is not indented (the next root).
+    const next = all.slice(start + 1).findIndex((line) => !line.startsWith(" "));
+    const lines = all.slice(start + 1, next === -1 ? all.length : start + 1 + next);
     const at = lines.findIndex((line) => line.startsWith(`  ${name} @`));
     if (at === -1) return "";
     const rest = lines.slice(at + 1);
@@ -468,7 +474,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     gitOk(work, "commit", "-m", "two columns");
     gitOk(work, "push", "origin", "maria/two-columns");
     commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
-    expect(await listed("maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
+    expect(await listed("finance", "maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
   });
 
   await test.step("a second remote clones the branch back", async () => {
@@ -507,34 +513,43 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
         '"private": true,\n  "scripts": { "preinstall": "node probe.cjs" },',
       );
     });
-    const names = [...Object.keys(commits), "first-week"];
+    const names = [
+      ...Object.keys(commits).map((name) => ["finance", name] as const),
+      ["onboarding", "first-week"] as const,
+    ];
     await expect
-      .poll(async () => (await Promise.all(names.map(listed))).filter((line) => line.endsWith(": building")), {
-        timeout: 300_000,
-        intervals: [2000],
-      })
+      .poll(
+        async () =>
+          (await Promise.all(names.map(([root, name]) => listed(root, name)))).filter((line) =>
+            line.endsWith(": building"),
+          ),
+        {
+          timeout: 300_000,
+          intervals: [2000],
+        },
+      )
       .toEqual([]);
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns", "alice/short"]) {
-      expect(await listed(name)).toBe(
+      expect(await listed("finance", name)).toBe(
         `  ${name} @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")}`,
       );
     }
-    expect(await listed("first-week")).toBe(
+    expect(await listed("onboarding", "first-week")).toBe(
       `  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/`,
     );
-    const broken = await listed("broken");
+    const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
     expect(broken).toContain("aula check failed");
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain(APP);
     expect((await fetch(preview("broken", "two-columns"), { redirect: "manual" })).status).toBe(404);
-    expect(await listed("portuguese")).toContain(
+    expect(await listed("finance", "portuguese")).toContain(
       "the root is in pt-BR: this app builds roots in en (AULA_LANGUAGE=en of .env), and R2 has only their hosted files",
     );
   });
 
   await test.step("code in the Container reaches only npm's registry and the hosted files of R2", async () => {
-    const egress = await listed("egress");
+    const egress = await listed("finance", "egress");
     expect(egress).toContain("npm ci failed");
     for (const line of [
       "GET https://example.com/ blocked",
@@ -734,7 +749,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(gitOk(work, "rev-list", "--parents", "-n", "1", merge)).toBe(`${merge} ${bob} ${alice}`);
     expect(await title("two-columns")).toBe("Two Columns by Bob");
     expect(await title("two-columns-short")).toBe("Two Columns Short by Alice");
-    expect(await listed("main")).toBe(
+    expect(await listed("finance", "main")).toBe(
       `  main @${merge}: ${published("two-columns")} ${published("two-columns-short")}`,
     );
   });
