@@ -31,6 +31,7 @@ import {
   wrangler,
 } from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
+import { showInHost } from "../mcp-host.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): `aula-cloud init --language en`
 // from the packed @beff/aula-cloud, the player of its version from the packed @beff/aula-player of
@@ -45,7 +46,8 @@ import { plays } from "../host-page.ts";
 // of two videos of the fixtures (npm ci gets the packed aula and CLI from R2) to branches through the
 // git URL of `remote`. Each push is built in a Container: the test plays a preview link of `list`,
 // sees the errors of a broken commit and of a repository of another language, the requests that code in
-// the Container can make, and `publish` (the first main, a fast-forward, a merge and a conflict).
+// the Container can make, the card of `show` in a host of MCP Apps (../mcp-host.ts: Open plays the
+// commit, Publish makes the first main), and `publish` (a fast-forward, a merge and a conflict).
 // A second repository of one video, "onboarding", is built and published too. The web app signs in at
 // Keycloak, creates a repository, lists the published videos of each repository and plays one,
 // plays a video of main in a frame, shows a branch (its check, its code diff, its video beside the
@@ -696,7 +698,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     await plays(page);
   });
 
-  await test.step("publish refuses a commit that failed its build, and makes main", async () => {
+  await test.step("publish refuses a commit that failed its build, and publishes onboarding", async () => {
     expect((await tool(bearer, "publish", { repository: "finance", commit: "c3d4" })).refused).toBe(true);
     expect((await tool(bearer, "publish", { repository: "nosuchrepository", commit: base })).refused).toBe(true);
     const broken = await tool(bearer, "publish", { repository: "finance", commit: commits["broken"] ?? "" });
@@ -704,16 +706,54 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(broken.text).toContain("failed its build");
     expect(main()).toBe("");
     expect((await fetch(published("two-columns"), { redirect: "manual" })).status).toBe(404);
-    const madeMain = await tool(bearer, "publish", { repository: "finance", commit: base });
-    expect(madeMain).toEqual({
-      text: [`main of finance is ${base}`, published("two-columns"), published("two-columns-short")].join("\n"),
-      refused: false,
-    });
-    expect(main()).toBe(base);
     expect(await tool(bearer, "publish", { repository: "onboarding", commit: firstWeek })).toEqual({
       text: [`main of onboarding is ${firstWeek}`, `${APP}/r/onboarding/two-columns-short/`].join("\n"),
       refused: false,
     });
+  });
+
+  await test.step("show gives a card in the chat: Open plays the commit, and Publish makes main", async () => {
+    const link = preview("maria/two-columns", "two-columns");
+    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
+    const { view, log } = await showInHost(chat.page, bearer, [link]);
+    const card = view.getByRole("article");
+    await expect(card.getByRole("heading")).toHaveText("two-columns");
+    await expect(card).toContainText(`finance · maria/two-columns @${base.slice(0, 7)} · not published`);
+    await card.getByRole("button", { name: "Open the video" }).click();
+    await expect.poll(() => log.opened).toEqual([link]);
+    await using tab = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => tab.page.close() };
+    await tab.page.goto(link);
+    await plays(tab.page);
+
+    await card.getByRole("button", { name: "Publish" }).click();
+    await expect(card).toContainText("finance · published");
+    await expect(card.getByRole("status")).toHaveText(published("two-columns"));
+    const said = [`main of finance is ${base}`, published("two-columns"), published("two-columns-short")].join("\n");
+    expect(log.calls).toEqual([
+      {
+        params: { name: "publish", arguments: { repository: "finance", commit: base } },
+        result: { content: [{ type: "text", text: said }], isError: false },
+      },
+    ]);
+    expect(log.context).toEqual([`Publish of two-columns (finance @${base}): ${said}`]);
+    expect(main()).toBe(base);
+    // Open now opens the published link.
+    await card.getByRole("button", { name: "Open the video" }).click();
+    await expect.poll(() => log.opened).toEqual([link, published("two-columns")]);
+    await tab.page.goto(published("two-columns"));
+    await plays(tab.page);
+    expect(log.requests).toEqual([]);
+    expect(log.blocked).toEqual([]);
+  });
+
+  await test.step("show refuses a link that is not a video of the app", async () => {
+    const other = "https://example.com/r/finance/two-columns/";
+    const refused = await tool(bearer, "show", { links: [other] });
+    expect(refused.refused).toBe(true);
+    expect(refused.text).toContain(`${other} is not a link of this app`);
+    const missing = await tool(bearer, "show", { links: [published("no-such-video")] });
+    expect(missing.refused).toBe(true);
+    expect(missing.text).toContain(`${published("no-such-video")} is no video`);
   });
 
   /** The banner and the videos of a repository on the front page. */
