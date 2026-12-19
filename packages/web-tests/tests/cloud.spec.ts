@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,6 +26,7 @@ import {
   webSession,
   test,
   appToken,
+  CLIENT_SECRET,
   wrangler,
   wranglerDev,
 } from "../cloud-setup.ts";
@@ -132,6 +133,23 @@ async function writerHtml(session: string, path: string): Promise<string> {
 /** The JSON object at `key` of the local R2 of `app`. */
 function r2Json(app: string, key: string): unknown {
   return JSON.parse(wrangler(app, ["r2", "object", "get", `aula-cloud-bundles/${key}`, "--pipe", "--local"]));
+}
+
+/** A file of the media origin, as the nested frame of the card reads it: from an opaque origin,
+ * with no cookie. It must be 200 with CORS `*` and set no cookie. */
+async function openFile(url: string): Promise<Response> {
+  const answer = await fetch(url, { headers: { Origin: "null" } });
+  expect(answer.status, url).toBe(200);
+  expect(answer.headers.get("access-control-allow-origin"), url).toBe("*");
+  expect(answer.headers.get("cross-origin-resource-policy"), url).toBe("cross-origin");
+  expect(answer.headers.get("set-cookie"), url).toBeNull();
+  return answer;
+}
+
+/** A token of `claims`, signed as the app signs one (token.ts of aula-cloud-worker). */
+function signedToken(claims: object): string {
+  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  return `${payload}.${createHmac("sha256", CLIENT_SECRET).update(payload).digest("base64url")}`;
 }
 
 /** The published link of a video of the repository of the test. */
@@ -563,6 +581,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   let bearer = "";
   let session = "";
   let site = "";
+  let cue = "";
 
   await test.step("an MCP client registers, signs in, calls a tool, refreshes its token and calls a tool again", async () => {
     const signed = await signIn(clientBrowser);
@@ -1050,15 +1069,83 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await press(frame.getByRole("button", { name: "Settings" }), frame);
     await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
     const dialog = frame.getByRole("dialog", { name: "Narrator" });
+    const cueRequest = page.waitForRequest(/\/aula-cue\/[0-9a-f]{64}$/, { timeout: 120_000 });
     await dialog.getByRole("button", { name: /^Cloud/ }).click();
     await expect(dialog).toBeHidden();
     await expect(frame.locator(".build-tag .playing-voice")).toHaveText("voice cloud/voice", { timeout: 120_000 });
+    cue = (await cueRequest).url().split("/").pop() ?? "";
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await frame.locator("main .play").click();
     await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await expect(player).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
     await expect(frame.getByRole("alert")).toBeHidden();
     expect(aiCalls().length).toBe(calls);
+  });
+
+  await test.step("watch gives the card URL of a video and its player: a page with no cookie reads them, another token gets 403", async () => {
+    const result = await rpc(bearer, "tools/call", {
+      name: "watch",
+      arguments: { link: preview("maria/two-columns", "two-columns") },
+    });
+    expect(result["isError"], JSON.stringify(result)).not.toBe(true);
+    const urls: unknown = result["structuredContent"];
+    const card = String(Reflect.get(Object(urls), "site"));
+    const player = String(Reflect.get(Object(urls), "player"));
+    const token = new RegExp(`^${MEDIA}/c/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(card)?.[1] ?? "";
+    expect(token, "the card URL has a token").not.toBe("");
+    const aula = new RegExp(`^${MEDIA}/p/([^/]+)/card\\.html$`).exec(player)?.[1] ?? "";
+    expect(aula, player).not.toBe("");
+    const html = await (await openFile(card)).text();
+    const asset = /(?:src|href)="([^"]*assets\/[^"]+\.js)"/.exec(html)?.[1] ?? "";
+    expect(asset, "the page of the video loads a player file").not.toBe("");
+    const assetUrl = new URL(asset, card).href;
+    expect(assetUrl.startsWith(`${MEDIA}/c/${token}/s/${site}/assets/`), assetUrl).toBe(true);
+    const assetBytes = Buffer.from(await (await openFile(assetUrl)).arrayBuffer());
+    const bundle: unknown = await (await openFile(`${card}aula-bundle.json`)).json();
+    expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
+    expect(await (await openFile(`${MEDIA}/c/${token}/s/${site}/aula-cloud-voice.json`)).json()).toEqual({
+      voice: "cloud/voice:@cf/deepgram/aura-2-en:pandora",
+      build: expect.any(String),
+    });
+    expect(cue).toMatch(/^[0-9a-f]{64}$/);
+    expect(
+      (await (await openFile(`${MEDIA}/c/${token}/s/${site}/aula-cue/${cue}`)).arrayBuffer()).byteLength,
+    ).toBeGreaterThan(0);
+    // The player files of the aula version, with no token: the same bytes, for every card.
+    const playerFile = `${MEDIA}/p/${aula}/${assetUrl.slice(`${MEDIA}/c/${token}/s/${site}/`.length)}`;
+    const shared = await openFile(playerFile);
+    expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(Buffer.from(await shared.arrayBuffer()).equals(assetBytes)).toBe(true);
+    expect((await fetch(`${MEDIA}/p/${aula}/two-columns/index.html`)).status).toBe(404);
+    // A changed token, an expired token and a token of another site get 403.
+    const [payload = "", signature = ""] = token.split(".");
+    const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
+    const now = Math.floor(Date.now() / 1000);
+    const expired = signedToken({ kind: "media-card", site, exp: now - 60 });
+    const otherSite = signedToken({ kind: "media-card", site: "nosuchlinkxx", exp: now + 3600 });
+    const grantKind = signedToken({ kind: "media-session", site, exp: now + 3600 });
+    for (const bad of [changed, expired, otherSite, grantKind]) {
+      const answer = await fetch(`${MEDIA}/c/${bad}/s/${site}/two-columns/aula-bundle.json`, {
+        headers: { Origin: "null" },
+      });
+      expect(answer.status).toBe(403);
+    }
+    // A token that the tests sign for this site works: the 403s above come from their claims.
+    expect(
+      (
+        await fetch(
+          `${MEDIA}/c/${signedToken({ kind: "media-card", site, exp: now + 3600 })}/s/${site}/two-columns/aula-bundle.json`,
+        )
+      ).status,
+    ).toBe(200);
+    // /s/<id>/ still needs the grant or the cookie.
+    expect((await fetch(`${MEDIA}/s/${site}/two-columns/aula-bundle.json`)).status).toBe(403);
+    expect((await fetch(`${MEDIA}/s/${site}/assets/${assetUrl.split("/assets/")[1] ?? ""}`)).status).toBe(403);
+    // watch refuses a link that is not a video of the app.
+    const other = "https://example.com/r/finance/two-columns/";
+    const refused = await tool(bearer, "watch", { link: other });
+    expect(refused.refused).toBe(true);
+    expect(refused.text).toContain(`${other} is not a link of this app`);
   });
 
   await test.step("publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {

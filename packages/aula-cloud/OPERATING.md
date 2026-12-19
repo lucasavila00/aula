@@ -73,7 +73,7 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 - The hosts of `app` and `media` become the two custom domains of the Worker.
 - Do not guess a value that the person must give.
 - `app` and `media` must be two origins.
-- The install is always private. `visibility` is not a field: `npx aula-cloud wrangler` refuses it as an unknown field. Every page, video link and file of the media origin needs a sign-in.
+- The install is always private. `visibility` is not a field: `npx aula-cloud wrangler` refuses it as an unknown field. Every page, video link and file of a site on the media origin needs a sign-in. The files of the player are public: they are the files of the npm package.
 - The config of the release requires the secret `OIDC_CLIENT_SECRET`: a deploy stops when the Worker does not have it. To change it, run `npx wrangler secret put OIDC_CLIENT_SECRET`.
 
 ## The OIDC issuer

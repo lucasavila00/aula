@@ -7,7 +7,7 @@
 // `tools/call` and `ui/update-model-context`, which the card does not make.
 import { expect, type FrameLocator, type Page, type Request } from "@playwright/test";
 
-import { mcp } from "./cloud-setup.ts";
+import { MEDIA, mcp } from "./cloud-setup.ts";
 
 const HOST = "https://claude.test";
 const SANDBOX = "https://sandbox.test";
@@ -134,8 +134,12 @@ export async function showInHost(
   const contents: unknown = Reflect.get(read, "contents");
   const resource: unknown = Array.isArray(contents) ? contents[0] : null;
   expect(Reflect.get(Object(resource), "mimeType")).toBe("text/html;profile=mcp-app");
-  // No CSP, so the host blocks every request of the view.
-  expect(Reflect.get(Object(Reflect.get(Object(Reflect.get(Object(resource), "_meta")), "ui")), "csp")).toBeUndefined();
+  // The view may load and fetch the files of the media origin. This host keeps the default CSP: the
+  // card makes no request.
+  expect(Reflect.get(Object(Reflect.get(Object(Reflect.get(Object(resource), "_meta")), "ui")), "csp")).toEqual({
+    resourceDomains: [MEDIA],
+    connectDomains: [MEDIA],
+  });
   const input = { links };
   const result = await rpc(bearer, "tools/call", { name: "show", arguments: input });
   expect(result["isError"], JSON.stringify(result)).not.toBe(true);
