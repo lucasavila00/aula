@@ -140,6 +140,12 @@ export type PageAssetsCapability = Capability<
   }
 >;
 
+/** The two pages of the player, from one code (packages/aula-player/README.md): the player full
+ * is the page of a site (`index.html`, every feature); the player lite is the page of the card of
+ * aula-cloud (`lite.html`): only `cloud/voice`, no narrator setting, no voice model, no isolation
+ * and no service worker. */
+export type PlayerPage = "full" | "lite";
+
 /** The I/O of the page that no other capability has. */
 interface PageLike {
   /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
@@ -167,6 +173,8 @@ interface PageLike {
   /** Whether the page is cross-origin isolated (src/isolation/): only then can it share bytes
    * with its workers (`SharedArrayBuffer`) and a narrator use WebAssembly threads. */
   isolated: boolean;
+  /** The player of the page (`PageEntry.page` of src/services.ts). */
+  player: PlayerPage;
 }
 export type PageCapability = Capability<"page", PageLike>;
 

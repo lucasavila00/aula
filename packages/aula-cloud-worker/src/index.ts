@@ -8,7 +8,7 @@
 // files (`/…/<sha256>/<name>`, the path of the file on aula's host, hosted.ts: a repository whose
 // aula.json has the app as its `cloud` downloads them from here). The media origin (MEDIA_URL)
 // serves each site at `/s/<id>/`: the files of `aula site` from R2, and its player files
-// (`assets/`, `isolation.js`, `card.html`) from blobs/<sha256> of its player (player-files.ts). The card of
+// (`assets/`, `isolation.js`, `lite.html`) from blobs/<sha256> of its player (player-files.ts). The card of
 // show (show.ts) reads the same files at `/card/<token>/s/<id>/` (the token of the tool watch,
 // media-auth.ts) and the player files at `/public/player/<player id>/`, with CORS `*` and no
 // cookie.

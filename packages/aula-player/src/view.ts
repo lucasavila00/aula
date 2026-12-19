@@ -22,6 +22,7 @@ import { NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from
 import { type BuildState, type BuiltChapter, readyEnd, type Span, type TimelineChapter } from "aula-project";
 import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
 import { nextOf, shownAt } from "./library.ts";
+import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
@@ -407,6 +408,7 @@ export class Page implements View {
     strings: UiStrings,
     language: NarrationLanguage,
     voices: readonly string[],
+    page: PlayerPage,
   ) {
     this.strings = strings;
     this.document = document;
@@ -459,7 +461,7 @@ export class Page implements View {
         focusPlayer(this.box, target);
       },
     });
-    this.ui = createUi(dom, edge, startState(language, voices), this.strings);
+    this.ui = createUi(dom, edge, startState(language, voices, page), this.strings);
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button. The playlist box starts open
     // in the two columns of the wide layout, where the side column has room: there, and only

@@ -2,7 +2,8 @@
 // voices (#934): the first cue of a Phonon voice runs on a worker of its own with Phonon's thread
 // build (`cue-threads`), so its first sentence plays sooner; the other cues run on the pool with the
 // one-thread build. A page that is not cross-origin isolated after its one isolation reload shows
-// the error screen and plays nothing (#1315); there is no fallback voice.
+// the error screen and plays nothing (#1315); there is no fallback voice. The player lite (the card
+// of aula-cloud) speaks only `cloud/voice`: a cue of another voice is an error that names it.
 
 import type { Capabilities } from "@beff/diy";
 import { catalogVoice, type Either, once, type RunStorageCapability, type Voice } from "aula-engine";
@@ -25,6 +26,10 @@ type PoolCapabilities = Capabilities<
   | RunStorageCapability
   | ThreadCapability
 >;
+
+/** The voice of the cues that aula-cloud made in the build of a video: the one voice of the player
+ * lite. */
+export const CLOUD_VOICE = "cloud/voice";
 
 const SPEAK = browserTask("cue", "speak");
 const SPEAK_THREADS = browserTask("cue-threads", "speak");
@@ -55,6 +60,8 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
   };
   return {
     speak: async (words, id, language, text, signal) => {
+      if (capabilities.page.player === "lite" && id !== CLOUD_VOICE)
+        throw new Error(`the player lite speaks only ${CLOUD_VOICE}, not ${id}: open the video on its site`);
       const spoken = catalogVoice(await pageCatalog(capabilities), id);
       const loads = getVoiceLoadsMemoized(capabilities);
       loads.asked(spoken);

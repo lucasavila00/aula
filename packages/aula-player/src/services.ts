@@ -1,7 +1,8 @@
 // The entry of the page: it makes the bag of the page one time, with only I/O, from the globals
 // that the entry file passes in (`window`) and what its entry gives (`PageEntry`: the files of the
-// site, the workers, the store of the settings; src/capabilities.ts). The page of a site
-// (src/main.ts) and the card (src/main-card.ts) are two entries of the one app. Every
+// site, the workers, the store of the settings; src/capabilities.ts). The player full (the page
+// of a site, src/main.ts) and the player lite (the page of the card of aula-cloud,
+// src/main-lite.ts) are two entries of the one app (`PlayerPage`). Every
 // other value of the page is a function of the bag: the worker pool (src/pool/page-pool.ts), the
 // narrator on it (src/narrator/page-narrator.ts), the build, the stills and the slides (app.ts).
 // What the page's data and the browser say of the site (`Site`) is data: the app takes it as a
@@ -11,17 +12,15 @@ import { Capabilities } from "@beff/diy";
 import { type FileUrl, getEngineModulesMemoized, memoryStorage, once } from "aula-engine";
 
 import { type App, pageApp } from "./app.ts";
-import { keepAsset } from "./asset-cache.ts";
 import type { FilesModule, PageCapabilities, PageIo } from "./capabilities.ts";
 import { crashOf, ForeignError, placeStack, placeText } from "./crash.ts";
 import { RELOAD_MARK } from "./isolation/register.ts";
-import { namedByUrl, readWithProgress } from "./narrator/download.ts";
 import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
+import type { PageData } from "aula-project";
 import { compileWasm } from "./pool/phonon-wasm.ts";
 import type { SettingStore } from "./settings.ts";
 import { StaleListError } from "./site-bundle.ts";
-import { getSplashMemoized } from "./splash/splash.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
@@ -73,9 +72,18 @@ declare global {
   }
 }
 
+/** The read of aula-voice's weight file `file` (`readWeights` of src/narrator/weights.ts), with
+ * the bag of the page. */
+type ReadWeights = (capabilities: PageCapabilities, file: PageData["weights"]) => Promise<Uint8Array<ArrayBuffer>>;
+
 /** What an entry file gives the app besides the platform: the parts of the page that differ
- * between the page of a site (src/main.ts) and the card (src/main-card.ts). */
-export interface PageEntry {
+ * between the player full (src/main.ts) and the player lite (src/main-lite.ts). Only the player
+ * full reads aula-voice's weight file: its `weights` imports src/narrator/weights.ts on its first
+ * call, so the player lite has no copy of that code. */
+export type PageEntry = EntryParts & ({ page: "full"; weights: ReadWeights } | { page: "lite" });
+
+/** The parts of `PageEntry` that both pages give. */
+interface EntryParts {
   /** The files of the site. */
   files: FilesModule;
   /** The URL of a worker of the pool: the entry chunk `assets/<id>/pool-worker.js` (vite.ts),
@@ -88,13 +96,8 @@ export interface PageEntry {
    * up. */
   settings: SettingStore;
   /** The page's Cache Storage (src/asset-cache.ts): null when the page keeps no file there (it is
-   * not a secure context, or it is a card: the HTTP cache only). */
+   * not a secure context, or it is the player lite: the HTTP cache only). */
   caches: CacheStorage | null | undefined;
-  /** The request for aula-voice's weight file: the inline script in the page's head
-   * (`voiceScript` of `early.ts`, written by `vite.ts`) starts it on the first call, or at the
-   * first byte of the HTML on a page that plays a video. Each call gives the same request. Null on
-   * a page that downloads no voice (the card plays the cues of its build). */
-  weights: (() => Promise<Response>) | null | undefined;
   /** Whether the page is cross-origin isolated (src/isolation/): only then can a narrator use
    * WebAssembly threads (`SharedArrayBuffer`), and the page shares bytes with its workers. */
   isolated: boolean;
@@ -118,40 +121,9 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     if (!response.ok) throw new Error(`${url.href}: HTTP ${String(response.status)}`);
     return response;
   };
-  /** The weight file (34 MB): on a page that plays a video, it downloads from the first byte of
-   * the HTML, in parallel with the engine. The page reads that request here (and starts it on
-   * another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
-   * (src/asset-cache.ts), and gives them to the workers of the cues. The splash shows the
-   * download. The weights of the language of the repository: the page's data has their URL, their
-   * length and their SHA-256. */
+  /** The weights of the language of the repository: the page's data has their URL, their length
+   * and their SHA-256. */
   const pageWeights = data.weights;
-  const readWeights = async (request: () => Promise<Response>): Promise<Uint8Array<ArrayBuffer>> => {
-    const { url } = pageWeights;
-    const splash = getSplashMemoized(capabilities);
-    splash.voice("download", 0, null);
-    // One try, with no retry: a failure is the error screen, with the URL of the file.
-    const response = await namedByUrl(url, request());
-    if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-    const bytes = await namedByUrl(
-      url,
-      readWithProgress(
-        response,
-        pageWeights.bytes,
-        (received, total) => {
-          splash.voice("download", received, total);
-        },
-        () => platform.performance.now(),
-        100,
-      ),
-    );
-    const checked = await keepAsset(cache, url, bytes, pageWeights.sha256);
-    if (checked._tag === "Left") throw new Error(checked.left);
-    splash.voice("downloaded", bytes.length, bytes.length);
-    return bytes;
-  };
-  /** The page's weight file, read one time in the run with `request`. */
-  const getPageWeightsMemoized = (request: () => Promise<Response>): Promise<Uint8Array<ArrayBuffer>> =>
-    once(capabilities, "voice-weights", () => readWeights(request));
   const capabilities: PageCapabilities = Capabilities.create<PageIo>({
     runStorage,
     http: (url, init) => platform.fetch(url, init),
@@ -169,18 +141,21 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     assets: {
       packaged: async (url) => new Uint8Array(await (await fetched(url)).arrayBuffer()),
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
-      // The page reads only aula-voice's weight file: a worker asks for the other hosted files. A
-      // page with no request for it (the card) downloads no voice.
+      // The page reads only aula-voice's weight file, one time: a worker asks for the other hosted
+      // files. The player lite downloads no voice.
       hosted: async (file) => {
         if (file.sha256 !== pageWeights.sha256)
           return { _tag: "Left" as const, left: `the page reads no hosted file (${file.name}): a worker asks for it` };
-        const request = entry.weights;
-        if (request == null)
+        if (entry.page === "lite")
           return {
             _tag: "Left" as const,
-            left: `the page downloads no voice (${file.name}): it plays the cues of its build`,
+            left: `the player lite downloads no voice (${file.name}): it plays the cues of its build`,
           };
-        return { _tag: "Right" as const, right: await getPageWeightsMemoized(request) };
+        const { weights } = entry;
+        return {
+          _tag: "Right" as const,
+          right: await once(capabilities, "voice-weights", () => weights(capabilities, pageWeights)),
+        };
       },
       cache,
     },
@@ -269,6 +244,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       channel: () => new MessageChannel(),
       userAgent: platform.navigator.userAgent,
       isolated: entry.isolated,
+      player: entry.page,
     },
   });
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
