@@ -44,13 +44,7 @@ Watch it, and tell the agent what to change. [The docs](https://lucasavila00.git
 | Brazilian Portuguese | Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial    |
 | Spanish | Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial  |
 
-## Documentation
-
-### For people
-
-The docs for the person who asks for a video are on the website: https://lucasavila00.github.io/aula/docs/. [ADR 20](./docs/adr/20-docs-by-reader.md) has how the docs are split.
-
-### For agents
+## For agents
 
 The agent that makes a video reads `@beff/aula-method`. npm ships it at the version of the code.
 
