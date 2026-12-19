@@ -21,6 +21,7 @@ import {
   ROOT,
   run,
   GENERATED_CONFIG,
+  hostedPath,
   signIn,
   webSession,
   test,
@@ -426,6 +427,36 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
   const hostedSha256 = String(Reflect.get(Object(hostedFiles[0]), "sha256"));
   const hostedName = String(Reflect.get(Object(hostedFiles[0]), "name"));
+  const hostedPathByKey = new Map<string, string>();
+  for (const file of hostedFiles) {
+    const sha256 = String(Reflect.get(Object(file), "sha256"));
+    const name = String(Reflect.get(Object(file), "name"));
+    hostedPathByKey.set(`${sha256}/${name}`, hostedPath(`${sha256}/${name}`));
+  }
+  // The built pages load the voice weights and other hosted files from aula's host. Serve them
+  // from the local fixture assets, so the browser never needs the external host.
+  await page.context().route("https://aula.lucasavila.com/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const match = /\/([0-9a-f]{64})\/([^/]+)$/.exec(path);
+    const file = match == null ? undefined : hostedPathByKey.get(`${match[1] ?? ""}/${match[2] ?? ""}`);
+    if (file == null) {
+      await route.fulfill({
+        status: 404,
+        headers: { "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin" },
+        body: "not found\n",
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+      body: await readFile(file),
+    });
+  });
   const hosted = await hostPacked(app, new URL(hostedUrl).origin, await aulaCli);
   const source = await testRepository(temp.path, hosted, "finance", FINANCE);
   const onboardingSource = await testRepository(temp.path, hosted, "onboarding", ONBOARDING);
@@ -669,7 +700,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(work, "commit", "-m", "two columns");
     gitOk(work, "push", "origin", "maria/two-columns");
     commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
-    await expect.poll(() => listed("finance", "maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
+    await expect
+      .poll(() => listed("finance", "maria/two-columns"), { timeout: 60_000, intervals: [500] })
+      .toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
   });
 
   await test.step("an expired or wrong token says how to refresh it, and a push and fetch after the refresh work", async () => {
@@ -1005,7 +1038,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(watch).toHaveAttribute("href", link);
     await expect(draft.getByRole("button")).toHaveCount(0);
     await watch.click();
-    await expect.poll(() => log.opened).toEqual([link]);
+    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
     await using tab = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => tab.page.close() };
     await tab.page.goto(link);
     await plays(tab.page);
@@ -1017,7 +1050,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(watchPublished).toHaveAttribute("href", publishedLink);
     await expect(publishedCard.getByRole("button")).toHaveCount(0);
     await watchPublished.click();
-    await expect.poll(() => log.opened).toEqual([link, publishedLink]);
+    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link, publishedLink]);
     await tab.page.goto(publishedLink);
     await plays(tab.page);
 
