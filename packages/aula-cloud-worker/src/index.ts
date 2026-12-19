@@ -15,9 +15,12 @@ import { createMcpHandler } from "agents/mcp/server";
 import { signedIn, unauthorized } from "./auth.ts";
 import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
+import { away } from "./inertia.ts";
 import { readBuild, readHosted } from "./build.ts";
+import { authorizeMedia, mediaUrl } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
 import { mainOf } from "./repos.ts";
+import { levelOf } from "./session.ts";
 import { web } from "./web.ts";
 import { PLAYER_FILES, receive, type Site } from "./upload.ts";
 
@@ -62,13 +65,19 @@ export default {
       return receive(request, env, config, upload);
     }
     const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
-    if (built?.[1] != null) return builtLink(env, config, built[1], built[2], built[3] ?? "");
+    if (built?.[1] != null) {
+      const denied = await linkAway(request, url, config);
+      if (denied != null) return denied;
+      return builtLink(env, config, built[1], built[2], built[3] ?? "");
+    }
     const link = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
     if (link != null) {
+      const denied = await linkAway(request, url, config);
+      if (denied != null) return denied;
       const site = await env.BUNDLES.get(`sites/${link}.json`);
       if (site == null) return text(404, "no video at this link");
       const { open } = await site.json<Site>();
-      return Response.redirect(`${config.media.origin}/s/${link}/${open}`, 302);
+      return Response.redirect(await mediaUrl(config, link, open), 302);
     }
     // The web app: its pages are isolated too, so that the players in their frames are.
     const page = await web(request, url, env, config);
@@ -76,6 +85,13 @@ export default {
     return isolated(await env.ASSETS.fetch(request));
   },
 } satisfies ExportedHandler<Env>;
+
+/** Sends the browser to sign in when a link needs a session and the request has none: on a
+ * private install, with no session, levelOf gives null. */
+async function linkAway(request: Request, url: URL, config: Settings): Promise<Response | null | undefined> {
+  if ((await levelOf(request, config)) != null) return null;
+  return away(request, `/login?next=${encodeURIComponent(url.pathname)}`);
+}
 
 /** The page of the published videos of a repository. */
 const repositoryPage = (repository: string): Response =>
@@ -102,7 +118,7 @@ async function builtLink(
     if (commit == null && path === "") return repositoryPage(repository);
     return text(404, "no video at this link");
   }
-  return Response.redirect(`${config.media.origin}/s/${build.site}/${video === "" ? "" : `${video}/`}`, 302);
+  return Response.redirect(await mediaUrl(config, build.site, video === "" ? "" : `${video}/`), 302);
 }
 
 /** The media origin: /s/<id>/<path>, the files of an upload, and the player of its aula version. */
@@ -110,6 +126,13 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
   if (id == null) return text(404, "not found");
+  const open = (await levelOf(null, config)) != null;
+  let setCookie: string | null | undefined;
+  if (!open) {
+    const access = await authorizeMedia(request, url, config, id);
+    if ("denied" in access) return access.denied;
+    setCookie = access.setCookie;
+  }
   const site = await env.BUNDLES.get(`sites/${id}.json`);
   if (site == null) return text(404, "no video at this link");
   const { aula } = await site.json<Site>();
@@ -117,7 +140,12 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   if (path == null) return text(404, "not found");
   if (path === "" || path.endsWith("/")) path += "index.html";
   if (PLAYER_FILES.test(path)) {
-    return isolated(await env.ASSETS.fetch(new Request(`${config.app.origin}/players/${aula}/${path}`, request)));
+    const response = isolated(
+      await env.ASSETS.fetch(new Request(`${config.app.origin}/players/${aula}/${path}`, request)),
+    );
+    if (!open) response.headers.set("Cache-Control", "private, max-age=31536000, immutable");
+    if (setCookie != null) response.headers.append("Set-Cookie", setCookie);
+    return response;
   }
   const object = await env.BUNDLES.get(`sites/${id}/${path}`);
   if (object == null) return text(404, "not found");
@@ -125,10 +153,11 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   object.writeHttpMetadata(headers);
   headers.set("ETag", object.httpEtag);
   // A link never changes what it plays.
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  headers.set("Cache-Control", `${open ? "public" : "private"}, max-age=31536000, immutable`);
   for (const [name, value] of ISOLATION) headers.set(name, value);
   // The page of a video plays in a frame of the web app, on the app's origin.
   if (path.endsWith(".html")) headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+  if (setCookie != null) headers.append("Set-Cookie", setCookie);
   return new Response(request.method === "HEAD" ? null : object.body, { headers });
 }
 

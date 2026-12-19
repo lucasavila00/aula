@@ -1,6 +1,6 @@
 # Work on aula-cloud
 
-This file is for the contributor to aula-cloud. The [README](README.md) is for the people who install and use it. [OPERATING.md](OPERATING.md) is for the agent that installs and runs it. The agent that makes videos has no doc: it reads the descriptions of the MCP tools (`src/mcp.ts` of the Worker). The [repository instructions](../../AGENTS.md) apply here too. The decisions are [ADR 23](../../docs/adr/23-cloud-builds-ahead.md) and [ADR 24](../../docs/adr/24-one-unit-a-repository.md).
+This file is for the contributor to aula-cloud. The [README](README.md) is for the people who install and use it. [OPERATING.md](OPERATING.md) is for the agent that installs and runs it. The agent that makes videos has no doc: it reads the descriptions of the MCP tools (`src/mcp.ts` of the Worker). The [repository instructions](../../AGENTS.md) apply here too. The decisions are [ADR 23](../../docs/adr/23-cloud-builds-ahead.md), [ADR 24](../../docs/adr/24-one-unit-a-repository.md) and [ADR 25](../../docs/adr/25-cloud-visibility.md).
 
 ## The packages
 
@@ -44,16 +44,16 @@ Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
 
 | Path | Origin | Does |
 | --- | --- | --- |
-| `/`, `/repositories/…` | app | The web app. A visitor with no session sees the published videos on a public install (`VISIBILITY=public`); every other page needs a session. |
+| `/`, `/repositories/…` | app | The web app. A visitor with no session is a reader on a public install (`VISIBILITY=public`) and gets only the front page and the published repository pages. A writer (a session) sees every page and action. On a private install a visitor with no session goes to `/login`. |
 | `/login`, `/callback`, `/logout`, `/signed-out` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. `/logout` ends the session, and the session at the issuer. An issuer with no `end_session_endpoint` keeps its session: the browser goes to `/signed-out`. |
-| `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for an editor. A reader gets 404. |
+| `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for a writer. A reader gets 404. |
 | `/app/…` | app | The scripts and the style of the web app, from `public/app/`. |
 | `/mcp` | app | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Each call needs a token of the issuer for the app (401 without). |
 | `/.well-known/oauth-protected-resource` | app | Names the issuer and the scope `openid`, for the connector of Claude. |
 | `/git/<repository>.git` | app | git's smart HTTP to the repository in Artifacts, with the token of `remote`. |
 | `/upload/<token>` | app | Takes a tar of the folder of `aula site` and stores it in R2. It runs no code of the upload. |
-| `/v/<id>/`, `/r/<repository>/@<commit>/<video>/`, `/r/<repository>/<video>/` | app | The links. Each sends the viewer to the media origin. They need no token. |
-| `/s/<id>/` | media | The files of a site, and the player files of its aula version (`assets/`, `isolation.js`). The page that runs the code of a video is here. |
+| `/v/<id>/`, `/r/<repository>/@<commit>/<video>/`, `/r/<repository>/<video>/` | app | The links. Each sends the viewer to the media origin. On a public install they need no session. On a private install they need a session (else `/login?next=…`), then send a short-lived signed grant for the site to the media origin. |
+| `/s/<id>/` | media | The files of a site, and the player files of its aula version (`assets/`, `isolation.js`). On a public install they are open; on a private install they need the grant or the site's cookie, else 403. The page that runs the code of a video is here. |
 | `/players/<version>/` | app | Each player, from `public/players/`. |
 | `/<sha256>/<name>` | app | A hosted file of R2, for anyone, with CORS. 404 when R2 does not have it. The CLI and the players of a repository whose `cloud` is the app read it. |
 
@@ -89,8 +89,9 @@ The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com
 
 | Part | How |
 | --- | --- |
-| The git view | `useCompareBranches` of `@cloudflare/artifacts/react` gives the diff of a branch against `main`, and the diff browser of the Kumo `Artifacts` block shows it. It reads `/api/artifacts/`, which lets only a session read and nothing write. |
-| The session | The session cookie holds the access token. Each request checks it with the code of the MCP server. |
+| The git view | `useCompareBranches` of `@cloudflare/artifacts/react` gives the diff of a branch against `main`, and the diff browser of the Kumo `Artifacts` block shows it. It reads `/api/artifacts/`, which lets only a writer read and nothing write. |
+| The session | The session cookie holds the access token. Each request checks it with the code of the MCP server. `levelOf` (session.ts) is the one rule that gives a request its level: writer, reader or none. |
+| The media sign-in | On a private install, the app sends the browser to the media origin with a signed grant for one site. The media origin checks it and sets its own cookie for `/s/<site>/` (media-auth.ts). |
 | A video on a page | It plays in a frame, at its link. The page is cross-origin isolated, and the media origin lets the pages of the app frame the page of a video, so the player in the frame is isolated too. |
 | The data of a video | Its title, its description and its chapter count are those of its `aula-bundle.json`. Its series are those of the site list. The check of the site requires them. |
 | The pictures | The pictures of the repositories and of the videos are placeholders. |

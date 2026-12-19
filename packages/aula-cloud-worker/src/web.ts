@@ -1,13 +1,13 @@
 // The web app of the app's origin: a reader sees the published videos of every repository and
-// of each of its series; an editor also sees the branches of each, what a branch changes, in the
+// of each of its series; a writer also sees the branches of each, what a branch changes, in the
 // code and in the player, and publishes it. The agent writes every change; the web app writes no
-// video. Only levelOf (session.ts) tells a reader from an editor.
+// video. Only levelOf (session.ts) tells a reader from a writer.
 //
 // Each page is a route here that reads its data and answers an Inertia page (inertia.ts): the
 // React component of web/pages.tsx and its props. Each action (create, delete, Publish) is a
 // route that does the work and redirects. The git views are Cloudflare's: the handler of
 // @cloudflare/artifacts at /api/artifacts/ serves the reads of the Kumo block and of its hooks,
-// and only to an editor (session.ts). Nothing writes through it.
+// and only to a writer (session.ts). Nothing writes through it.
 
 import { createArtifactsClient } from "@cloudflare/artifacts";
 import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } from "@cloudflare/artifacts/server";
@@ -38,7 +38,7 @@ function artifactsHandler(env: Env, config: Settings): (request: Request) => Pro
   const found = handlers.get(env.ARTIFACTS);
   if (found != null) return found;
   const reads: AuthorizeRule = async (request) =>
-    (await levelOf(request, config)) === "editor" ? true : { allowed: false, status: 401, message: "sign in again" };
+    (await levelOf(request, config)) === "writer" ? true : { allowed: false, status: 401, message: "sign in again" };
   const handler = createArtifactsHandler({
     namespaces: { [NAMESPACE]: env.ARTIFACTS },
     basePath: API,
@@ -152,12 +152,12 @@ async function publishedOf(env: Env, config: Settings, repository: string): Prom
   };
 }
 
-/** A page, with the level of the visitor and the signed-in user that an editor page shows. A
+/** A page, with the level of the visitor and the signed-in user that a writer page shows. A
  * reader has no user. */
 const page = (request: Request, level: Level, component: string, props: Props): Response =>
   inertiaPage(request, component, {
     level,
-    ...(level === "editor" ? { user: sessionUser(request) } : {}),
+    ...(level === "writer" ? { user: sessionUser(request) } : {}),
     ...props,
   });
 
@@ -234,7 +234,7 @@ async function branchesPage(request: Request, env: Env, repository: string): Pro
       check: check(await readBuild(env.BUNDLES, repository, commit)),
     });
   }
-  return page(request, "editor", "Branches", {
+  return page(request, "writer", "Branches", {
     repository,
     branches: rows.toSorted((a, b) => a.name.localeCompare(b.name)),
   });
@@ -258,7 +258,7 @@ async function branchPage(
   const built = await readBuild(env.BUNDLES, repository, commit);
   const published = main == null ? [] : foldersOf(await readBuild(env.BUNDLES, repository, main));
   const mains = videoLinks(config.app, repository, published, null);
-  return page(request, "editor", "Branch", {
+  return page(request, "writer", "Branch", {
     repository,
     branch,
     commit,

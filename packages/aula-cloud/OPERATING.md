@@ -45,7 +45,7 @@ Node 26 or later is necessary.
 | `OIDC_ISSUER` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. | Ask the person. |
 | `OIDC_CLIENT_ID` | The client of the web app at the issuer. | `init` writes `aula-cloud`. |
 | `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. | `init --language` writes it. Ask the person. |
-| `VISIBILITY` | `public` shows the published videos to anyone, without a sign-in; `private` needs a sign-in. The default is `private`. | `init` writes `private`. Ask the person. |
+| `VISIBILITY` | `public` shows the published videos and every video link to anyone, without a sign-in; `private` needs a sign-in for every page, video link and file of the media origin. The default is `private`. | `init` writes `private`. Ask the person. |
 | `UPLOAD_SECRET` | A long random value that signs the upload URLs. | `init` writes one. |
 | `CLOUDFLARE_ACCOUNT_ID` | The account to deploy to. | Ask the person. |
 | `CLOUDFLARE_API_TOKEN` | An API token of that account, with the permissions of [The Cloudflare account](#the-cloudflare-account). | Ask the person. |
@@ -57,7 +57,7 @@ Node 26 or later is necessary.
 
 ## The OIDC issuer
 
-The app accepts a token when the issuer signed it and its audience (`aud`) is `APP_URL` or `OIDC_CLIENT_ID`. The scope is `openid`. There is no role: each valid token can use each tool and each page. Who can sign in is a decision of the issuer.
+The app accepts a token when the issuer signed it and its audience (`aud`) is `APP_URL` or `OIDC_CLIENT_ID`. The scope is `openid`. There are no separate roles: each valid token is a writer and can use each tool and each page. Who can sign in is a decision of the issuer.
 
 ### Keycloak
 
@@ -98,7 +98,7 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 | `OIDC_ISSUER` | `https://<team>.cloudflareaccess.com/cdn-cgi/access/sso/oidc/<client_id>` |
 | `OIDC_CLIENT_ID` | `saas_app.client_id` of the answer. Nothing uses the client secret. |
 
-- The session of the web app lasts as long as its token: `access_token_lifetime`. The default is `5m`.
+- The session of the web app lasts as long as its token: `access_token_lifetime`. The default is `5m`. On a private install, a video link checks the session at the app and gives the media origin a signed grant for one site; the media origin keeps its own cookie for that site for one hour.
 - Access has no `end_session_endpoint`. **Sign out** ends the session of the app and shows `/signed-out`. The session at Access stays.
 - In Claude, give `OIDC_CLIENT_ID` as the OAuth Client ID, under **Advanced settings** of the connector. Access has no dynamic client registration.
 
@@ -137,7 +137,7 @@ Run each command in the folder of the install.
 | `npx @beff/aula-cloud@latest init <folder> --language <tag>` | Nothing | Writes `package.json`, `.env` and `.gitignore` into the folder. |
 | `npx aula-cloud deploy --dry-run` | Each setting, the two Cloudflare settings too | Only `.aula-cloud/`. It prints what `deploy` would do. |
 | `npx aula-cloud deploy` | Each setting | `.aula-cloud/`, R2, D1, the Worker and its secrets. |
-| `npx aula-cloud dev` | `AULA_LANGUAGE`, `UPLOAD_SECRET` | `.aula-cloud/`, with the local state in `.aula-cloud/.wrangler/`. |
+| `npx aula-cloud dev` | `AULA_LANGUAGE`, `UPLOAD_SECRET` (`VISIBILITY` defaults to `private`) | `.aula-cloud/`, with the local state in `.aula-cloud/.wrangler/`. |
 
 `npx aula-cloud help` (or `--help`) prints the commands and the settings. Each other argument prints the same text as an error and exits with 1.
 
@@ -215,6 +215,7 @@ Show the plan to the person before an upgrade of a live install.
 | `<NAME> is not set: add <NAME>=<…> to .env` | Add the line, or set the variable. |
 | `.aula-cloud/ was written by aula-cloud <later>, and this is <earlier>: an install does not go back to an earlier version` | Install the later version again. Do not delete `.aula-cloud/` to go back. |
 | `AULA_LANGUAGE is <tag>: aula <version> narrates in <tags>` | Use one of the tags. |
+| `VISIBILITY is <value>: use public or private` | Use `public` or `private`, or remove the line to use `private`. |
 | `<url> gave <status>` or `<url> does not have its SHA-256` | A hosted file did not come from aula's host. Run the command again. |
 | `wrangler d1 migrations list failed`, then the output of Wrangler | Read the output. Most times the D1 database is not there, or the token cannot use D1. |
 | `wrangler <arguments> failed` | Read the output of Wrangler above the line. Fix the cause and run the command again. |

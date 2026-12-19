@@ -41,9 +41,11 @@ test("Sign out at an issuer with no sign-out ends the session and goes to /signe
 test("levelOf: a private install with no session gives no level, so the app sends the browser to /login", async () => {
   const request = new Request("https://videos.example.com/");
   expect(await levelOf(request, config)).toBeNull();
+  expect(await levelOf(null, config)).toBeNull();
 });
 
 test("levelOf: a public install with no session gives a reader", async () => {
   const request = new Request("https://videos.example.com/");
   expect(await levelOf(request, { ...config, visibility: "public" })).toBe("reader");
+  expect(await levelOf(null, { ...config, visibility: "public" })).toBe("reader");
 });

@@ -343,7 +343,12 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const keycloakServer = await cloud.issuer;
   // Keycloak's own start time, for the log of CI.
   console.log(/Keycloak .* started in [\d.]+s/.exec(keycloakServer.output)?.[0]);
-  await using dev = await aulaCloudDev(app, "aula-cloud-dev.log");
+  let dev = await aulaCloudDev(app, "aula-cloud-dev.log");
+  await using stopped = {
+    [Symbol.asyncDispose]: async () => {
+      await dev[Symbol.asyncDispose]();
+    },
+  };
 
   await test.step("the app serves the players, isolated", async () => {
     const player = await fetch(`${APP}/players/${version}/`);
@@ -843,7 +848,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   /** The banner and the videos of a repository on the front page. */
   const section = (repository: string) => page.getByRole("listitem", { name: `Repository ${repository}`, exact: true });
 
-  await test.step("with no session, a public install shows the published videos and no editor controls", async () => {
+  await test.step("with no session, a public install shows the published videos and no writer controls", async () => {
     await page.goto(`${APP}/`);
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
@@ -926,7 +931,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       published("two-columns"),
     );
     await expect(series).toContainText("2 videos");
-    // The reads of the git views need the editor's session: no session on a public install is a
+    // The reads of the git views need the writer's session: no session on a public install is a
     // reader, which gets 404.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(404);
   });
@@ -1092,5 +1097,46 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
     await expect(page.getByText("alice@example.com")).toHaveCount(0);
+  });
+
+  await test.step("a private install sends every link to sign-in, and the media origin refuses a direct request", async () => {
+    await dev[Symbol.asyncDispose]();
+    await setEnv(app, "VISIBILITY", "private");
+    dev = await aulaCloudDev(app, "aula-cloud-dev-private.log");
+    const uploadId = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
+    for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns"), links[0] ?? ""]) {
+      const path = new URL(link).pathname;
+      const answer = await fetch(link, { redirect: "manual" });
+      expect(answer.status, link).toBe(302);
+      expect(answer.headers.get("location"), link).toBe(`/login?next=${encodeURIComponent(path)}`);
+    }
+    // The link of a series with no video asks for sign-in first, and keeps the link for next.
+    const series = await fetch(`${APP}/r/finance/`, { redirect: "manual" });
+    expect(series.status).toBe(302);
+    expect(series.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/r/finance/")}`);
+    // The media origin checks the sign-in before it reads the site: no grant or cookie gets 403,
+    // also for a site that does not exist.
+    for (const path of [
+      `/s/${uploadId}/two-columns/`,
+      `/s/${uploadId}/two-columns/aula-bundle.json`,
+      "/s/nosuchlinkxx/",
+    ]) {
+      expect((await fetch(`${MEDIA}${path}`)).status, path).toBe(403);
+    }
+  });
+
+  await test.step("a private install: a member signs in at a video link, and each link plays", async () => {
+    await page.goto(published("two-columns"));
+    await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
+    await page.locator("#username").fill("alice");
+    await page.locator("#password").fill("alice");
+    await page.locator("#kc-login").click();
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/`));
+    await plays(page);
+    for (const link of [preview("maria/two-columns", "two-columns"), links[0] ?? ""]) {
+      await page.goto(link);
+      await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/`));
+      await plays(page);
+    }
   });
 });

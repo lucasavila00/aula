@@ -28,9 +28,9 @@ import { ArtifactsDiffBrowser } from "./kumo/artifacts/artifacts.tsx";
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
 
-/** What the visitor of a page may do: an editor sees the branches and the actions, and a reader
+/** What the visitor of a page may do: a writer sees the branches and the actions, and a reader
  * sees only the published videos. */
-type Level = "editor" | "reader";
+type Level = "writer" | "reader";
 
 type Check =
   | { readonly state: "building" }
@@ -112,7 +112,7 @@ function Top({
         {last != null && <Breadcrumbs.Current>{last[0]}</Breadcrumbs.Current>}
       </Breadcrumbs>
       <div className="ml-auto flex min-w-0 items-center gap-2">
-        {level === "editor" ? (
+        {level === "writer" ? (
           <>
             <Text variant="secondary" as="span" DANGEROUS_className="truncate text-[14px] leading-5 text-app-subtle">
               {user}
@@ -291,7 +291,7 @@ function Videos({
         >
           Videos
         </Text>
-        {level === "editor" && (
+        {level === "writer" && (
           <div className="ml-auto flex items-center gap-2">
             <Popover defaultOpen={errors.name != null}>
               <Popover.Trigger
@@ -321,7 +321,7 @@ function Videos({
         <Empty
           title="No repository yet"
           description={
-            level === "editor"
+            level === "writer"
               ? "An agent makes one with the MCP tool remote, or create one here."
               : "An agent makes one with the MCP tool remote."
           }
@@ -339,7 +339,7 @@ function Videos({
                 </span>
                 <span className={BANNER_TEXT}>{countLine(series, videos.length)}</span>
               </Link>
-              {level === "editor" && <RepositoryMenu repository={repository} />}
+              {level === "writer" && <RepositoryMenu repository={repository} />}
               {videos.length === 0 ? (
                 <p className="text-lg leading-6 text-app-subtle">No videos yet</p>
               ) : (
@@ -398,7 +398,7 @@ function Repository({
           </h1>
           <span className={BANNER_TEXT}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
         </div>
-        {level === "editor" && <RepositoryMenu repository={repository} />}
+        {level === "writer" && <RepositoryMenu repository={repository} />}
       </section>
       <div className={SHELL_BODY}>
         {videos.length === 0 && <p className="text-lg leading-6 text-app-subtle">No videos yet</p>}
