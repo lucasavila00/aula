@@ -1,5 +1,7 @@
 // The token check of the app: an OIDC access token of the issuer, for the app: its audience is
-// the URL of the app or the client of the web app (an issuer that sets no custom audience).
+// the URL of the app or the client of the web app, or its `client_id` claim (RFC 9068) is the
+// client of the web app. Cloudflare Access for SaaS sets `aud` to the redirect URI of the sign-in
+// and gives the client in `client_id`.
 // The MCP server reads it from the Authorization header; the web app from its session cookie
 // (session.ts).
 
@@ -45,12 +47,16 @@ export async function discovery(issuer: string): Promise<Issuer> {
 }
 
 /** Whether `token` is a valid access token of the issuer for the app: its audience is APP_URL or
- * OIDC_CLIENT_ID. */
+ * OIDC_CLIENT_ID, or its `client_id` claim is OIDC_CLIENT_ID. */
 export async function validToken(token: string, config: Settings): Promise<boolean> {
   const { keys } = await discovery(config.issuer);
   try {
-    await jwtVerify(token, keys, { issuer: config.issuer, audience: [config.app.origin, config.clientId] });
-    return true;
+    const { payload } = await jwtVerify(token, keys, { issuer: config.issuer });
+    const audience = typeof payload.aud === "string" ? [payload.aud] : (payload.aud ?? []);
+    return (
+      payload["client_id"] === config.clientId ||
+      audience.some((value) => value === config.app.origin || value === config.clientId)
+    );
   } catch (error) {
     if (error instanceof errors.JOSEError) return false;
     throw error;
