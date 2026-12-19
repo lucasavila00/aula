@@ -35,6 +35,14 @@ export const OPTIONS = {
       "keep the videos with draft: true (default: skip them; site only hides them, so remove its import from the entry module of aula.json to leave a video out)",
   },
   "--json": { about: "print the result as one JSON object" },
+  "--json-metadata": {
+    value: "<file>",
+    about: "build: write the metadata file of the build (contract 1) to <file>",
+  },
+  "--narration": {
+    value: "<url>",
+    about: "build: narrate the cloud voice through this narration service",
+  },
   "--snapshot": {
     value: "<file>",
     about: "write the snapshot JSON of each checked video and its chapters to <file> (check only)",
@@ -120,6 +128,13 @@ export const COMMANDS = {
     summary: "Installs or updates aula in this folder, and links its skills.",
     description:
       "Installs or updates aula in this folder: it adds @beff/aula, @beff/aula-cli and @beff/aula-method at the version of this command, and typescript and @types/node, with the package manager of the lockfile (npm when there is none). It writes a tsconfig.json when there is none. It links each skill of node_modules/@beff/aula-method/skills/ into .claude/skills/ and .agents/skills/. Run it as npx -y @beff/aula-cli@latest install. When a step fails, the other steps still run, and the command gives an error for each failed step and exits with 1. With --dry-run, it prints each step that it would do and changes nothing.",
+  },
+  build: {
+    arguments: [],
+    options: ["--json-metadata", "--narration"],
+    summary: "The whole build for aula-cloud: checks, narrates and writes the site and its metadata.",
+    description:
+      "The whole build of a repository for aula-cloud in one process: the check of each video, the cloud narration and the site, written into dist/ of the current folder. With --json-metadata <file>, it writes the metadata file of contract 1 (the contract number, the errors of the check, the videos, the snapshot and the time of each phase). With --narration <url>, it narrates the cloud voice through that service and adds the cloud voice files to the site; without it, no narration step runs. A check error is not a failed command: the metadata has the errors, no site is written, and the exit code is 0. Only a defect of aula exits non-zero.",
   },
   check: {
     arguments: [

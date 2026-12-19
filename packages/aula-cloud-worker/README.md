@@ -31,7 +31,8 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/gate.ts`, `src/slots.ts` | The Durable Object `BuildGate` and the FIFO slots of `buildsAtOnce`: a build waits for a free slot before it starts a Container. |
 | `src/rate.ts` | The MCP limits of `tokensPerPersonPerHour` and `toolCallsPerPersonPerHour`, through the Workers Rate Limiting bindings keyed by the email of the person: HTTP 429 with the message and the time to try again. |
 | `src/narration.ts` | The voice `cloud/voice` (ADR 32): the table of the model and the speaker of each language, one adapter for the input shape of each model, the call of Cloudflare AI, and the speech as a 24 kHz WAV file. |
-| `src/narration-worker.ts` | The entrypoints of the narration: `Narration` (the requests of the step `narration` of the Container: the missing cues, the speech of Cloudflare AI, the store of each finished cue at `cues/<sha256>`) and `DevAI`, the `AI` binding of `aula-cloud wrangler --dev`. |
+| `src/narration-worker.ts` | The entrypoints of the narration: `Narration` (the service of contract 1 for the Container) and `DevAI`, the `AI` binding of `aula-cloud wrangler --dev`. |
+| `src/narration-service.ts` | The request handler of the narration service: parses each request with the Beff types of contract 1, answers the missing cues, the speech of Cloudflare AI and the store of each finished cue at `cues/<sha256>`. |
 | `src/records.ts` | The `builds` and `archived_repositories` tables of D1, made on first use: the lists, the pages and the top bar of a video page; the claim of a build of a push under `buildsPerPersonPerHour` (`pushed_by`, `started_at`) and its refusal. |
 | `src/preferences.ts` | The `preferences` table of D1, made on first use with no migration: the developer mode of each person and `POST /api/preferences`. |
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |

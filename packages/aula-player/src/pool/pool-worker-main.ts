@@ -153,7 +153,7 @@ const modules: LoadFile = async (path) => {
 };
 
 /** The file of the site root where aula-cloud describes the finished cues of `cloud/voice`
- * (`{ "voice", "build" }`), and the folder of each cue (`aula-cue/<hash>`). Another host has
+ * (`{ "voice", "build", "cues" }`), and the folder of each cue (`aula-cue/<hash>`). Another host has
  * neither. */
 const CLOUD_VOICE_FILE = "aula-cloud-voice.json";
 

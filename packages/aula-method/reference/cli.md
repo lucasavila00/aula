@@ -62,6 +62,12 @@ finance/
 - A repository of one video with no folders (`aula.json` beside the chapters) gets no warning for this layout. The rules start when the entry is a series or a library.
 - `aula check` checks only the modules of the bundle: a file that no module imports is not checked (ADR 16). A module of a package is not a module of the repository.
 
+## build
+
+- `aula build --json-metadata <file> --narration <url>` is the whole build of a repository for aula-cloud in one process: the check, the cloud narration with `--narration` and the site, written into `dist/` of the current folder. Refer to [Contract 1 of aula-cloud](./build.md).
+- It writes the metadata file only with `--json-metadata`, and narrates only with `--narration`.
+- A check error writes the metadata with the errors, writes no site and exits with 0.
+
 ## check
 
 - It checks each video of the repository, or the one that `--video` names.

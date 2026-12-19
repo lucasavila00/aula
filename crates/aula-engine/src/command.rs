@@ -11,7 +11,7 @@ use crate::bindings::exports::aula::engine::engine::{
 
 /// The commands that narrate (or time the narration): their first tasks are cues, so the CLI
 /// starts the voice of the language of their repository before it loads the repository.
-const NARRATES: [&str; 6] = ["check", "site", "preview", "export", "timeline", "narrate"];
+const NARRATES: [&str; 7] = ["build", "check", "site", "preview", "export", "timeline", "narrate"];
 
 /// The plan of `command` (`plan-command`).
 pub(crate) fn plan_command(command: &str) -> CommandPlan {
@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn command_plan_has_the_narrating_version_and_site_rules() {
-        for command in ["check", "site", "preview", "export", "timeline"] {
+        for command in ["build", "check", "site", "preview", "export", "timeline"] {
             assert!(plan_command(command).narrates, "{command}");
         }
         for command in ["install", "web", "tokens"] {
