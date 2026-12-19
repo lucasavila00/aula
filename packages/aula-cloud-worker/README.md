@@ -22,7 +22,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/repos.ts` | The repositories in Artifacts: `list`, `remote` (a plain git URL and a write token), and the git of `publish`. |
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, the Durable Object `Builder`), the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
-| `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, and a refusal of each push that names `main`. |
+| `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of each push that names `main`, and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
 
 - `pnpm build` bundles `src/index.ts` with esbuild into `dist/worker.js`, and `web/main.tsx` into `dist/app/` (with the standalone style of Kumo). It puts the bundle of `web/card.ts` into `web/card.html`, the view of `show`, and the Worker gets that page as a constant. It puts the license file of each bundled package into `dist/licenses/`. `pnpm --filter @beff/aula-cloud build` runs it first.

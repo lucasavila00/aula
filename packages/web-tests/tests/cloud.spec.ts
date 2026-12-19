@@ -476,6 +476,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       "aula's hosted files",
       // The tokens.
       "the git URL holds no token",
+      "If git says that the token expired, call remote again and run the git config command that it gives.",
       "Do not give a token or the upload URL to the person",
       "do not write it into a commit",
       // The three forms of a link.
@@ -608,6 +609,25 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     gitOk(work, "push", "origin", "maria/two-columns");
     commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
     expect(await listed("finance", "maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
+  });
+
+  await test.step("an expired token says how to refresh it, and a push and fetch after the refresh work", async () => {
+    const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
+    const fresh = await remoteGit(bearer, "finance");
+    const expired = fresh.token.replace(/\?expires=\d+$/, "?expires=1");
+    expect(expired).not.toBe(fresh.token);
+    gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${expired}`);
+    const pushed = git(work, "push", "origin", "HEAD:refs/heads/expired-token");
+    expect(pushed.status).not.toBe(0);
+    expect(pushed.output).toContain(message);
+    const fetched = git(work, "fetch", "origin");
+    expect(fetched.status).not.toBe(0);
+    expect(fetched.output).toContain(message);
+    const remote = await remoteGit(bearer, "finance");
+    gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${remote.token}`);
+    gitOk(work, "push", "origin", "maria/two-columns");
+    gitOk(work, "fetch", "origin");
+    expect(gitOk(work, "ls-remote", "origin", "refs/heads/expired-token")).toBe("");
   });
 
   await test.step("a second remote clones the branch back", async () => {

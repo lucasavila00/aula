@@ -40,6 +40,7 @@ A video in a repository:
 1. Call remote with the name of the repository. The answer has its plain git URL and a clone command that puts a write token of one hour in the Authorization header for the app's /git/ paths only.
 2. Clone it with that command (git clone -c http.${app.origin}/git/.extraHeader="Authorization: Bearer <token>" ${app.origin}/git/<repository>.git), or add it to a folder that has the source (git remote add origin ${app.origin}/git/<repository>.git, then git config http.${app.origin}/git/.extraHeader "Authorization: Bearer <token>").
 3. Work on a branch (git switch -c <name>), commit, and push the branch (git push origin <name>). The app builds each pushed commit of a branch.
+   If git says that the token expired, call remote again and run the git config command that it gives.
 4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
 6. Call show with the links, so that the person sees the videos.

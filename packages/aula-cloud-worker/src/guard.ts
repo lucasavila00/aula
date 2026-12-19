@@ -38,6 +38,36 @@ export function artifactHeaders(request: Request): Headers {
   return headers;
 }
 
+/** The message of a git reply when Artifacts refuses the token of git. */
+function expiredMessage(repository: string, app: URL): string {
+  return `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "${repository}", then run: git config http.${app.origin}/git/.extraHeader "Authorization: Bearer <the new token>"`;
+}
+
+/** The status, body and headers that git sees. When Artifacts answers 401 (an expired or wrong
+ * token), the guard answers as a git service with an ERR pkt-line: git prints it as
+ * "fatal: remote error: <message>" for a clone, fetch or push. Other answers pass through. */
+export async function gitResponse(
+  answer: Response,
+  request: Request,
+  path: string,
+  repository: string,
+): Promise<Response> {
+  if (answer.status !== 401) return new Response(answer.body, { status: answer.status, headers: answer.headers });
+  await answer.body?.cancel();
+  const url = new URL(request.url);
+  const service =
+    path === "/git-receive-pack" || url.searchParams.get("service") === "git-receive-pack"
+      ? "receive-pack"
+      : "upload-pack";
+  const kind = path === "/info/refs" ? "advertisement" : "result";
+  return new Response(pkt(`ERR ${expiredMessage(repository, url)}\n`), {
+    headers: {
+      "Content-Type": `application/x-git-${service}-${kind}`,
+      "Cache-Control": "no-cache",
+    },
+  });
+}
+
 /** The start of a push: its commands, the features (capabilities) of the client, and the bytes read. */
 interface PushStart {
   readonly commands: readonly Command[];
@@ -82,7 +112,7 @@ export async function guard(request: Request, env: Env, repository: string, path
     body,
     redirect: "manual",
   });
-  return new Response(answer.body, { status: answer.status, headers: answer.headers });
+  return gitResponse(answer, request, path, repository);
 }
 
 /** The bytes that the guard read, then the rest as it comes. */
