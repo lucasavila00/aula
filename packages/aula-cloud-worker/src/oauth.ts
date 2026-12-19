@@ -36,10 +36,11 @@ const ACCESS_SECONDS = 3600;
 /** A grant, and its refresh token, lasts 30 days from the sign-in. */
 const REFRESH_SECONDS = 30 * 24 * 3600;
 
-/** What a grant keeps: the user (the email of the token of the issuer, else its subject) and the
- * refresh token of the issuer. */
+/** What a grant keeps: the user (the email of the token of the issuer, else its subject), the
+ * name of the person and the refresh token of the issuer. */
 interface Grant {
   readonly user: string;
+  readonly name: string;
   readonly upstream: string;
 }
 
@@ -47,6 +48,12 @@ interface Grant {
 export function grantUser(props: unknown): string {
   const user: unknown = Reflect.get(Object(props), "user");
   return typeof user === "string" ? user : "";
+}
+
+/** The name of person of the grant of a call of /mcp, from its props (ctx.props). */
+export function grantName(props: unknown): string {
+  const name: unknown = Reflect.get(Object(props), "name");
+  return typeof name === "string" ? name : "";
 }
 
 /** What the browser keeps from POST /authorize to /callback. */
@@ -65,7 +72,7 @@ async function refreshAtIssuer({
   // The exchange of a code keeps the grant of the sign-in as it is.
   if (grantType !== GrantType.REFRESH_TOKEN) return {};
   const config = settings(env);
-  const { user, upstream }: Grant = props;
+  const { user, name, upstream }: Grant = props;
   const { status, tokens } = await issuerToken(config, { grant_type: "refresh_token", refresh_token: upstream });
   if (status >= 500) {
     throw new OAuthError("temporarily_unavailable", {
@@ -78,7 +85,7 @@ async function refreshAtIssuer({
     throw new OAuthError("invalid_grant", { description: `${config.issuer} refused the sign-in: sign in again` });
   }
   const next: unknown = Reflect.get(Object(tokens), "refresh_token");
-  const grant: Grant = { user, upstream: typeof next === "string" ? next : upstream };
+  const grant: Grant = { user, name, upstream: typeof next === "string" ? next : upstream };
   return { newProps: grant };
 }
 
@@ -196,7 +203,10 @@ export function clientCallback(request: Request, url: URL, env: Env, config: Set
     const claims = decodeJwt(tokens.access);
     const email = claims["email"];
     const user = typeof email === "string" && email !== "" ? email : (claims.sub ?? "");
-    const grant: Grant = { user, upstream: tokens.refresh };
+    const person = [claims["name"], claims["preferred_username"]].find(
+      (one): one is string => typeof one === "string" && one !== "",
+    );
+    const grant: Grant = { user, name: person ?? user, upstream: tokens.refresh };
     const { redirectTo } = await oauth.completeAuthorization({
       request: asked,
       userId: claims.sub ?? "",

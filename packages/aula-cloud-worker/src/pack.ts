@@ -1,6 +1,7 @@
 // The commits of a git pack (gitformat-pack): the guard reads them from a push, to see that the
-// push only adds to each draft (ADR 31). Each entry is a type and a size, then zlib data; a delta
-// names its base by its offset in the pack or by its id. Only the parents of the commits are
+// push only adds to each draft (ADR 31) and that each new commit has the committer email of the
+// person who pushed it. Each entry is a type and a size, then zlib data; a delta names its base by
+// its offset in the pack or by its id. Only the parents and the committer email of the commits are
 // kept: the other objects are inflated only to find where the next entry starts. A commit that is
 // a delta of an object that is not in the pack (a thin pack) is not read.
 
@@ -113,9 +114,24 @@ function entriesOf(pack: Uint8Array): Map<number, Entry> | null | undefined {
   return entries;
 }
 
-/** The parents of each commit of a pack, by commit id. Empty when the bytes are not a pack. */
-export async function packCommits(pack: Uint8Array): Promise<Map<string, readonly string[]>> {
-  const commits = new Map<string, readonly string[]>();
+/** A commit of a pack: its parents and its committer email. */
+export interface PackCommit {
+  readonly parents: readonly string[];
+  readonly committer: string;
+}
+
+/** The email of the committer in its header line `committer Name <email> time zone`. */
+function committerEmail(line: string | null | undefined): string {
+  if (line == null) return "";
+  const close = line.lastIndexOf(">");
+  const open = line.lastIndexOf("<", close);
+  return open >= 0 && close > open ? line.slice(open + 1, close) : "";
+}
+
+/** The commits of a pack, by commit id: their parents and their committer email. Empty when the
+ * bytes are not a pack. */
+export async function packCommits(pack: Uint8Array): Promise<Map<string, PackCommit>> {
+  const commits = new Map<string, PackCommit>();
   const entries = entriesOf(pack);
   if (entries == null) return commits;
   const wholes = new Map<number, Whole>();
@@ -143,12 +159,11 @@ export async function packCommits(pack: Uint8Array): Promise<Map<string, readonl
       ids.set(id, offset);
       if (name !== "commit") continue;
       const text = decoder.decode(whole.data);
-      const parents = text
-        .slice(0, text.indexOf("\n\n"))
-        .split("\n")
-        .filter((line) => line.startsWith("parent "))
-        .map((line) => line.slice("parent ".length));
-      commits.set(id, parents);
+      const end = text.indexOf("\n\n");
+      const headers = (end < 0 ? text : text.slice(0, end)).split("\n");
+      const parents = headers.filter((line) => line.startsWith("parent ")).map((line) => line.slice("parent ".length));
+      const committer = headers.find((line) => line.startsWith("committer "));
+      commits.set(id, { parents, committer: committerEmail(committer) });
     }
   }
   return commits;

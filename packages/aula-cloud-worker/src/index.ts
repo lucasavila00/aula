@@ -18,7 +18,7 @@ import { guard } from "./guard.ts";
 import { readHosted } from "./build.ts";
 import { authorizeMedia } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
-import { authorize, grantUser, oauthServer } from "./oauth.ts";
+import { authorize, grantName, grantUser, oauthServer } from "./oauth.ts";
 import { contentType } from "./mime.ts";
 import { fileBody, readSite, siteFile } from "./site.ts";
 import { web } from "./web.ts";
@@ -38,7 +38,11 @@ const ISOLATION = [
 /** The MCP server: the OAuth server (oauth.ts) lets in only a call with a token of the app, and
  * gives the props of its grant, with the user, in ctx.props. */
 const mcp: ExportedHandlerFetchHandler<Env> = (request, env, ctx) =>
-  createMcpHandler(() => mcpServer(env, settings(env), grantUser(ctx.props)), { route: "/mcp" })(request, env, ctx);
+  createMcpHandler(() => mcpServer(env, settings(env), grantUser(ctx.props), grantName(ctx.props)), { route: "/mcp" })(
+    request,
+    env,
+    ctx,
+  );
 
 /** Each request but the OAuth server's own and /mcp. */
 const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {

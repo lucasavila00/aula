@@ -32,7 +32,7 @@ import {
 
 import { type Diff, parseVersion, type Snapshot, type StoredDiff, type Version, versionMessage } from "aula-cloud-core";
 
-import { stopContainer } from "./container.ts";
+import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
 import { type Env, settings } from "./env.ts";
 import { Parsers } from "../cli/parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept, versionsOfRepository } from "./cache.ts";
@@ -164,6 +164,17 @@ export const ERRORS_LENGTH = 20_000;
 const ZERO = "0".repeat(40);
 const COMMIT = /^[0-9a-f]{40}$/;
 
+/** The longest a command in a build Container may take, in milliseconds. */
+const COMMAND_TIMEOUT_MS = 90_000;
+/** The longest a git fetch from http://source/ may take. A healthy fetch takes under 5 s; one
+ * that stalls is killed and retried, never left to hold the step open forever. */
+const GIT_TIMEOUT_MS = 45_000;
+/** The longest a fetch of the Source entrypoint to Artifacts may take, or an npm registry read. */
+const SOURCE_TIMEOUT_MS = 30_000;
+const REGISTRY_TIMEOUT_MS = 60_000;
+/** How many times a command whose failure can be transient (git checkout, npm ci) runs. */
+const TRANSIENT_ATTEMPTS = 2;
+
 const ENV: Record<string, string> = {
   HOME: "/root",
   NODE_EXTRA_CA_CERTS: CA,
@@ -178,11 +189,11 @@ const ENV: Record<string, string> = {
 };
 
 /** The steps of a build, in the repository: each must pass. `player` runs in the Worker. */
-const STEPS: readonly (readonly [string, string | null | undefined])[] = [
-  ["npm ci", "npm ci"],
+const STEPS: readonly (readonly [string, readonly string[] | null | undefined])[] = [
+  ["npm ci", ["npm", "ci"]],
   ["player", null],
-  ["aula check", `./node_modules/.bin/aula check --snapshot ${SNAPSHOT}`],
-  ["aula site", `./node_modules/.bin/aula site ${OUT}`],
+  ["aula check", ["./node_modules/.bin/aula", "check", "--snapshot", SNAPSHOT]],
+  ["aula site", ["./node_modules/.bin/aula", "site", OUT]],
 ];
 
 /** The Container of one job, with a read token of the repository in the Worker. Dispose of it. */
@@ -234,6 +245,7 @@ function recordSteps(
     console.log(JSON.stringify({ message: "aula-cloud build step", ...log, step, ms: now - at, since: now - started }));
     at = now;
   };
+  let finished = false;
   return {
     async next(name) {
       close();
@@ -241,7 +253,10 @@ function recordSteps(
       await write?.({ step, started });
     },
     end() {
-      close();
+      if (!finished) {
+        finished = true;
+        close();
+      }
       return times;
     },
   };
@@ -255,27 +270,27 @@ export function stepLine(times: readonly StepTime[]): string {
   return `${times.map(({ step, ms }) => `${step} ${seconds(ms)}`).join(" · ")} (total ${seconds(total)})`;
 }
 
-/** What a command in the Container gave: its exit code and its output (stdout and stderr). */
-interface Ran {
-  readonly code: number;
-  readonly output: string;
+/** Runs `cmd` in the Container with the build's environment and a deadline. */
+function run(container: Container, cmd: readonly string[], cwd: string, timeoutMs: number): Promise<CommandResult> {
+  return runCommand(container, cmd, { cwd, env: ENV, stderr: "combined", timeoutMs });
 }
 
-async function sh(container: Container, script: string, cwd: string): Promise<Ran> {
-  const process = await container.exec(["sh", "-c", script], { cwd, env: ENV, stderr: "combined" });
-  const { stdout, exitCode } = await process.output();
-  return { code: exitCode, output: new TextDecoder().decode(stdout) };
-}
+/** The last part of a command's output, for a log line. */
+const brief = (output: string): string => (output.length <= 1000 ? output.trim() : output.slice(-1000).trim());
 
 const tail = (output: string): string =>
   output.length <= ERRORS_LENGTH ? output.trim() : `…${output.slice(-ERRORS_LENGTH).trim()}`;
 
 /** The text of `path` in the Container, or the text of its error. */
-async function containerCat(container: Container, path: string): Promise<Ran> {
-  const process = await container.exec(["cat", path], { stderr: "ignore" });
-  const { stdout, exitCode } = await process.output();
-  if (exitCode !== 0) return { code: exitCode, output: `the Container has no ${path}` };
-  return { code: 0, output: new TextDecoder().decode(stdout) };
+async function containerCat(container: Container, path: string): Promise<CommandResult> {
+  const result = await runCommand(container, ["cat", path], {
+    env: ENV,
+    stderr: "ignore",
+    timeoutMs: COMMAND_TIMEOUT_MS,
+  });
+  if (result.code === TIMED_OUT) return result;
+  if (result.code !== 0) return { code: result.code, output: `the Container has no ${path}` };
+  return { code: 0, output: result.output };
 }
 
 /** The snapshot text after Beff checks its shape, or why it is refused. */
@@ -343,7 +358,7 @@ export type Published =
 /** The aula version of the CLI that `npm ci` installed in the Container, or null when the
  * repository has none (then `aula check` fails and says why). */
 async function cliVersion(container: Container): Promise<string | null | undefined> {
-  const cli = await sh(container, "cat node_modules/@beff/aula-cli/package.json", SOURCE);
+  const cli = await run(container, ["cat", "node_modules/@beff/aula-cli/package.json"], SOURCE, 30_000);
   // The package.json of the CLI that npm installed: its version only.
   const version: unknown = cli.code === 0 ? Reflect.get(Object(JSON.parse(cli.output)), "version") : null;
   return typeof version === "string" ? version : null;
@@ -368,17 +383,24 @@ export class Builder extends DurableObject<Env> {
       if ((await readBuild(this.env.BUNDLES, repository, commit)) != null) return;
       await buildStarted(this.env.DB, { repository, branch, commit });
       const running = runningKey(repository, commit);
+      await using clearRunning = {
+        [Symbol.asyncDispose]: async () => {
+          await this.env.BUNDLES.delete(running);
+        },
+      };
       const log = { repository, commit, main: null };
-      const job = await this.job(
-        repository,
-        commit,
-        null,
-        branch,
-        recordSteps(log, pushedAt, async (now) => {
-          await this.env.BUNDLES.put(running, JSON.stringify(now));
-        }),
-        null,
-      );
+      const steps = recordSteps(log, pushedAt, async (now) => {
+        await this.env.BUNDLES.put(running, JSON.stringify(now));
+      });
+      let job: Job;
+      try {
+        job = await this.job(repository, commit, null, branch, steps, null);
+      } catch (error) {
+        // A thrown Container or infrastructure error still ends the build, so list never leaves
+        // it "building" forever.
+        const message = error instanceof Error ? error.message : String(error);
+        job = { built: { errors: `the build failed:\n${message}`, steps: steps.end() }, merge: null, step: null };
+      }
       if ("built" in job) {
         await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
         if (!("errors" in job.built)) {
@@ -392,7 +414,6 @@ export class Builder extends DurableObject<Env> {
         await buildEnded(this.env.DB, repository, commit, job.built, job.step);
         ended(log, job.built);
       }
-      await this.env.BUNDLES.delete(running);
     });
   }
 
@@ -592,21 +613,70 @@ export class Builder extends DurableObject<Env> {
     await using box = await this.box(repository);
     const { container } = box;
     // The first command waits for the Container to run.
-    await sh(container, "true", "/");
+    const ready = await run(container, ["true"], "/", COMMAND_TIMEOUT_MS);
+    if (ready.code !== 0) {
+      return {
+        built: { errors: `the Container did not start:\n${tail(ready.output)}`, steps: steps.end() },
+        merge: null,
+        step: "Container start",
+      };
+    }
     await steps.next("git checkout");
-    const fetched = await sh(
-      container,
-      [
-        "set -e",
-        `git init -q ${SOURCE}`,
-        `cd ${SOURCE}`,
-        `git fetch -q --no-tags http://${SOURCE_HOST}/${repository}.git ${commit} ${into?.main ?? ""}`,
-        `git checkout -q --detach ${commit}`,
-      ].join("\n"),
-      "/",
-    );
-    if (fetched.code !== 0)
-      throw new Error(`the Container could not get ${commit} of ${repository}:\n${fetched.output}`);
+    const sourceUrl = `http://${SOURCE_HOST}/${repository}.git`;
+    const checkoutOnce = async (): Promise<CommandResult> => {
+      const reset = await run(container, ["rm", "-rf", SOURCE], "/", COMMAND_TIMEOUT_MS);
+      if (reset.code !== 0) return reset;
+      const init = await run(container, ["git", "init", "-q", SOURCE], "/", COMMAND_TIMEOUT_MS);
+      if (init.code !== 0) return init;
+      // http.lowSpeedTime ends a stalled transfer before the command deadline.
+      const fetch = await run(
+        container,
+        [
+          "git",
+          "-c",
+          "http.lowSpeedLimit=1",
+          "-c",
+          "http.lowSpeedTime=15",
+          "fetch",
+          "-q",
+          "--no-tags",
+          sourceUrl,
+          commit,
+          ...(into?.main == null ? [] : [into.main]),
+        ],
+        SOURCE,
+        GIT_TIMEOUT_MS,
+      );
+      if (fetch.code !== 0) return fetch;
+      return await run(container, ["git", "checkout", "-q", "--detach", commit], SOURCE, COMMAND_TIMEOUT_MS);
+    };
+    const fetched = await retryCommand(checkoutOnce, {
+      attempts: TRANSIENT_ATTEMPTS,
+      retry: (result) => result.code !== 0,
+      onRetry: (result, next) => {
+        console.log(
+          JSON.stringify({
+            message: "aula-cloud build retry",
+            repository,
+            commit,
+            step: "git checkout",
+            next,
+            code: result.code,
+            output: brief(result.output),
+          }),
+        );
+      },
+    });
+    if (fetched.code !== 0) {
+      return {
+        built: {
+          errors: `git checkout failed: the Container could not get ${commit} of ${repository}:\n${tail(fetched.output)}`,
+          steps: steps.end(),
+        },
+        merge: null,
+        step: "git checkout",
+      };
+    }
     let merge: Merge | null | undefined = null;
     if (into != null) {
       await steps.next("merge");
@@ -618,9 +688,9 @@ export class Builder extends DurableObject<Env> {
       merge = merged;
       if (onMerge != null) await onMerge(merge);
     }
-    for (const [name, script] of STEPS) {
+    for (const [name, command] of STEPS) {
       await steps.next(name);
-      if (script == null) {
+      if (command == null) {
         // The player of the CLI's aula version, in R2 before `aula check` asks for its hosted files.
         const version = await cliVersion(container);
         const got = version == null ? null : await playerOrRefusal(this.env, version);
@@ -633,7 +703,25 @@ export class Builder extends DurableObject<Env> {
         }
         continue;
       }
-      const ran = await sh(container, script, SOURCE);
+      const ran = await retryCommand(() => run(container, command, SOURCE, COMMAND_TIMEOUT_MS), {
+        attempts: TRANSIENT_ATTEMPTS,
+        // npm ci is network-bound (a transient registry or hosted file error retries); the other
+        // steps retry only when a command ran past its deadline.
+        retry: (result) => result.code !== 0 && (name === "npm ci" || result.code === TIMED_OUT),
+        onRetry: (result, next) => {
+          console.log(
+            JSON.stringify({
+              message: "aula-cloud build retry",
+              repository,
+              commit,
+              step: name,
+              next,
+              code: result.code,
+              output: brief(result.output),
+            }),
+          );
+        },
+      });
       if (ran.code !== 0) {
         const language = await this.otherLanguage(container);
         return {
@@ -665,22 +753,60 @@ export class Builder extends DurableObject<Env> {
       const newest = versions[0];
       if (newest != null) {
         const candidates = versions.flatMap(({ commit: main, source }) => [main, source]);
-        const got = await sh(
-          container,
-          [
-            "set -e",
-            `cd ${SOURCE}`,
-            `git fetch -q --no-tags http://${SOURCE_HOST}/${repository}.git ${newest.commit}`,
-            `for candidate in ${candidates.join(" ")}; do`,
-            '  if git merge-base --is-ancestor "$candidate" HEAD 2> /dev/null; then echo "$candidate"; exit 0; fi',
-            "done",
-          ].join("\n"),
-          SOURCE,
+        const mainFetched = await retryCommand(
+          () =>
+            run(
+              container,
+              [
+                "git",
+                "-c",
+                "http.lowSpeedLimit=1",
+                "-c",
+                "http.lowSpeedTime=15",
+                "fetch",
+                "-q",
+                "--no-tags",
+                sourceUrl,
+                newest.commit,
+              ],
+              SOURCE,
+              GIT_TIMEOUT_MS,
+            ),
+          {
+            attempts: TRANSIENT_ATTEMPTS,
+            retry: (result) => result.code !== 0,
+            onRetry: (result, next) => {
+              console.log(
+                JSON.stringify({
+                  message: "aula-cloud build retry",
+                  repository,
+                  commit,
+                  step: "merge base",
+                  next,
+                  code: result.code,
+                  output: brief(result.output),
+                }),
+              );
+            },
+          },
         );
-        if (got.code !== 0) return failed("merge base", got.output);
-        const found = got.output.trim().split("\n").at(-1)?.trim() ?? "";
+        if (mainFetched.code !== 0) return failed("merge base", mainFetched.output);
+        let found = "";
+        for (const candidate of candidates) {
+          const ancestor = await run(
+            container,
+            ["git", "merge-base", "--is-ancestor", candidate, "HEAD"],
+            SOURCE,
+            COMMAND_TIMEOUT_MS,
+          );
+          if (ancestor.code === 0) {
+            found = candidate;
+            break;
+          }
+          if (ancestor.code === TIMED_OUT) return failed("merge base", ancestor.output);
+        }
         if (found !== "" && !COMMIT.test(found)) {
-          return failed("merge base", `the merge base is not a commit id: ${got.output}`);
+          return failed("merge base", `the merge base is not a commit id: ${found}`);
         }
         base = found === "" ? null : found;
       }
@@ -704,20 +830,46 @@ export class Builder extends DurableObject<Env> {
       await steps.next("aula diff");
       if (base != null && base !== commit) {
         const url = `http://${SOURCE_HOST}/snapshot/${repository}/${base}.json`;
-        const got = await sh(
-          container,
-          `node --input-type=commonjs -e 'const fs = require("node:fs"); fetch(${JSON.stringify(url)}).then(async (response) => { if (!response.ok) throw new Error("base snapshot: HTTP " + response.status); fs.writeFileSync(${JSON.stringify(BASE)}, Buffer.from(await response.arrayBuffer())); }).catch((error) => { console.error(error.message); process.exit(1); });'`,
-          SOURCE,
+        const got = await retryCommand(
+          () =>
+            run(
+              container,
+              [
+                "node",
+                "--input-type=commonjs",
+                "-e",
+                `const fs = require("node:fs"); fetch(${JSON.stringify(url)}).then(async (response) => { if (!response.ok) throw new Error("base snapshot: HTTP " + response.status); fs.writeFileSync(${JSON.stringify(BASE)}, Buffer.from(await response.arrayBuffer())); }).catch((error) => { console.error(error.message); process.exit(1); });`,
+              ],
+              SOURCE,
+              COMMAND_TIMEOUT_MS,
+            ),
+          {
+            attempts: TRANSIENT_ATTEMPTS,
+            retry: (result) => result.code !== 0,
+            onRetry: (result, next) => {
+              console.log(
+                JSON.stringify({
+                  message: "aula-cloud build retry",
+                  repository,
+                  commit,
+                  step: "aula diff",
+                  next,
+                  code: result.code,
+                  output: brief(result.output),
+                }),
+              );
+            },
+          },
         );
         if (got.code !== 0) return failed("aula diff", got.output);
       }
       const command =
         base == null
-          ? `./node_modules/.bin/aula diff ${SNAPSHOT} > ${DIFF}`
+          ? `exec ./node_modules/.bin/aula diff ${SNAPSHOT} > ${DIFF}`
           : base === commit
-            ? `./node_modules/.bin/aula diff ${SNAPSHOT} ${SNAPSHOT} > ${DIFF}`
-            : `./node_modules/.bin/aula diff ${BASE} ${SNAPSHOT} > ${DIFF}`;
-      const ran = await sh(container, command, SOURCE);
+            ? `exec ./node_modules/.bin/aula diff ${SNAPSHOT} ${SNAPSHOT} > ${DIFF}`
+            : `exec ./node_modules/.bin/aula diff ${BASE} ${SNAPSHOT} > ${DIFF}`;
+      const ran = await run(container, ["sh", "-c", command], SOURCE, COMMAND_TIMEOUT_MS);
       if (ran.code !== 0) return failed("aula diff", ran.output);
       const diffFile = await containerCat(container, DIFF);
       if (diffFile.code !== 0) return failed("aula diff", diffFile.output);
@@ -835,11 +987,20 @@ function ended(log: JobLog, built: Built): void {
  * the Worker wrote, with one parent, main. Checks it out. The squash commit and the pack of its new
  * objects, or the files in conflict. */
 async function squashMerge(container: Container, into: MergeInto, commit: string): Promise<Merge | Conflicts> {
-  const base = into.base == null ? "" : ` --merge-base=${into.base}`;
-  const merged = await sh(
+  const merged = await run(
     container,
-    `git merge-tree --write-tree --name-only --no-messages${base} ${into.main} ${commit}`,
+    [
+      "git",
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      "--no-messages",
+      ...(into.base == null ? [] : [`--merge-base=${into.base}`]),
+      into.main,
+      commit,
+    ],
     SOURCE,
+    COMMAND_TIMEOUT_MS,
   );
   const lines = merged.output
     .trim()
@@ -851,24 +1012,37 @@ async function squashMerge(container: Container, into: MergeInto, commit: string
     throw new Error(`git merge-tree failed in the Container:\n${merged.output}`);
   const object = into.bytes(tree);
   const oid = await objectId("commit", object);
-  const stored = await container.exec(["sh", "-c", 'printf %s "$AULA_COMMIT" | git hash-object -t commit -w --stdin'], {
+  const stored = await runCommand(container, ["git", "hash-object", "-t", "commit", "-w", "--stdin"], {
     cwd: SOURCE,
-    env: { ...ENV, AULA_COMMIT: new TextDecoder().decode(object) },
+    env: ENV,
     stderr: "combined",
+    timeoutMs: COMMAND_TIMEOUT_MS,
+    stdin: new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(object);
+        controller.close();
+      },
+    }),
   });
-  const written = await stored.output();
   // The Container must store the bytes that the Worker wrote.
-  if (written.exitCode !== 0 || new TextDecoder().decode(written.stdout).trim() !== oid) {
-    throw new Error(
-      `the Container did not store the squash commit ${oid}: ${new TextDecoder().decode(written.stdout)}`,
-    );
+  if (stored.code !== 0 || stored.output.trim() !== oid) {
+    throw new Error(`the Container did not store the squash commit ${oid}: ${stored.output}`);
   }
-  const checkout = await sh(container, `git checkout -q --detach ${oid}`, SOURCE);
+  const checkout = await run(container, ["git", "checkout", "-q", "--detach", oid], SOURCE, COMMAND_TIMEOUT_MS);
   if (checkout.code !== 0) throw new Error(`git checkout of the squash commit failed:\n${checkout.output}`);
-  const packed = await container.exec(
-    ["sh", "-c", `printf '%s\\n' ${oid} ^${into.main} ^${commit} | git pack-objects --revs --stdout -q`],
-    { cwd: SOURCE, env: ENV, stderr: "ignore" },
-  );
+  const input = `${oid} ^${into.main} ^${commit}\n`;
+  const packed = await container.exec(["git", "pack-objects", "--revs", "--stdout", "-q"], {
+    cwd: SOURCE,
+    env: ENV,
+    stderr: "ignore",
+    signal: AbortSignal.timeout(COMMAND_TIMEOUT_MS),
+    stdin: new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(input));
+        controller.close();
+      },
+    }),
+  });
   const { stdout, exitCode } = await packed.output();
   if (exitCode !== 0) throw new Error("git pack-objects failed in the Container");
   return { oid, pack: new Uint8Array(stdout) };
@@ -895,12 +1069,18 @@ export class Source extends WorkerEntrypoint<Env, { remote: string; password: st
       (service === "/git-upload-pack" && request.method === "POST");
     if (service == null || !read) return new Response("the Container may only fetch\n", { status: 403 });
     const headers = new Headers();
-    for (const name of ["content-type", "content-encoding", "accept", "git-protocol"]) {
+    for (const name of ["content-type", "content-encoding", "content-length", "accept", "git-protocol"]) {
       const value = request.headers.get(name);
       if (value != null) headers.set(name, value);
     }
     headers.set("Authorization", `Basic ${btoa(`x:${this.ctx.props.password}`)}`);
-    return fetch(this.ctx.props.remote + service + url.search, { method: request.method, headers, body: request.body });
+    return fetch(this.ctx.props.remote + service + url.search, {
+      method: request.method,
+      headers,
+      body: request.body,
+      redirect: "manual",
+      signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS),
+    });
   }
 }
 
@@ -911,7 +1091,11 @@ export class Registry extends WorkerEntrypoint<Env> {
     if (url.hostname !== REGISTRY || (request.method !== "GET" && request.method !== "HEAD")) {
       return new Response(`the Container may only read ${REGISTRY}\n`, { status: 403 });
     }
-    return fetch(url, { method: request.method, headers: { accept: request.headers.get("accept") ?? "*/*" } });
+    return fetch(url, {
+      method: request.method,
+      headers: { accept: request.headers.get("accept") ?? "*/*" },
+      signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS),
+    });
   }
 }
 
