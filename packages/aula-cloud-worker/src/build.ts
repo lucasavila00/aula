@@ -42,10 +42,7 @@ export const videoLinks = (
   repository: string,
   videos: readonly string[],
   commit: string | null | undefined,
-): string[] =>
-  videos.map(
-    (video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video === "" ? "" : `${video}/`}`,
-  );
+): string[] => videos.map((video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video}/`);
 
 /** The build of a commit, or null while it runs (or before it starts). */
 export async function readBuild(

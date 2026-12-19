@@ -119,7 +119,7 @@ async function builtLink(
     if (commit == null && path === "") return repositoryPage(repository);
     return text(404, "no video at this link");
   }
-  return Response.redirect(await mediaUrl(config, build.site, video === "" ? "" : `${video}/`), 302);
+  return Response.redirect(await mediaUrl(config, build.site, `${video}/`), 302);
 }
 
 /** The media origin: /s/<id>/<path>, the files of an upload, and the player of its aula version. */

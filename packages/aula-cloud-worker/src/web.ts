@@ -112,7 +112,7 @@ async function videosOf(
   const links = videoLinks(config.app, repository, built.videos, commit);
   return Promise.all(
     built.videos.map(async (video, at): Promise<Video> => {
-      const object = await env.BUNDLES.get(`sites/${built.site}/${video === "" ? "" : `${video}/`}${MANIFEST}`);
+      const object = await env.BUNDLES.get(`sites/${built.site}/${video}/${MANIFEST}`);
       // The check of the site (upload.ts) let in only a manifest with a title, a description and
       // a chapter count.
       const manifest = await object?.json<{
