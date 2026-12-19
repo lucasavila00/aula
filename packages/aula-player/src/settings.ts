@@ -9,7 +9,7 @@
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
 // ("Auto: the video's value") removes it. A kept value that is not valid here (bad JSON, a shape
 // that its Beff parser rejects, for example from a newer version, or a voice id that is not a voice
-// of the page: a voice of the site that speaks the language of the root) is ignored: the setting is the video's value, and the key stays, so a newer player
+// of the page: a voice of the site that speaks the language of the repository) is ignored: the setting is the video's value, and the key stays, so a newer player
 // still finds its value. An error of the storage goes up: nothing here catches it.
 
 import type { Mode, NarrationCatalog, NarrationLanguage, Theme } from "@beff/aula";
@@ -140,7 +140,7 @@ const times =
  * `/aula/en/`. The keys with no path before them (before #1528) are not read.
  *
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
- *   that is not a voice of the page (`PageData.voices`: a voice of another root that `aula web`
+ *   that is not a voice of the page (`PageData.voices`: a voice of another repository that `aula web`
  *   served at the same origin and path, of another language), is not valid here. `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).

@@ -14,9 +14,9 @@ import { INSTALL_COMMAND } from "./install.ts";
 /** The packages that must have the version of the CLI. */
 const PACKAGES = ["@beff/aula", "@beff/aula-method"] as const;
 
-/** The first `node_modules/@beff` folder from `root` upwards, or nothing. */
-function beffFolder(capabilities: Capabilities<FsCapability>, root: string): string | undefined | null {
-  for (let dir = path.resolve(root); ;) {
+/** The first `node_modules/@beff` folder from `repository` upwards, or nothing. */
+function beffFolder(capabilities: Capabilities<FsCapability>, repository: string): string | undefined | null {
+  for (let dir = path.resolve(repository); ;) {
     const folder = path.join(dir, "node_modules", "@beff");
     if (capabilities.fs.existsSync(folder)) return folder;
     const parent = path.dirname(dir);
@@ -41,10 +41,14 @@ async function installedVersion(
 }
 
 /** Throws `version-mismatch` when `@beff/aula` or `@beff/aula-method`, in the first
- * `node_modules/@beff` folder from `root` upwards, has another version than `cli` (the version of
+ * `node_modules/@beff` folder from `repository` upwards, has another version than `cli` (the version of
  * the running `@beff/aula-cli`), compared as text. A package that is not found is not compared. */
-export async function oneVersion(capabilities: Capabilities<FsCapability>, root: string, cli: string): Promise<void> {
-  const folder = beffFolder(capabilities, root);
+export async function oneVersion(
+  capabilities: Capabilities<FsCapability>,
+  repository: string,
+  cli: string,
+): Promise<void> {
+  const folder = beffFolder(capabilities, repository);
   if (folder == null) return;
   const [aula, method] = await Promise.all(PACKAGES.map((name) => installedVersion(capabilities, folder, name)));
   if ((aula == null || aula === cli) && (method == null || method === cli)) return;

@@ -1,10 +1,10 @@
 # Web app and site
 
-The web app builds and plays the videos of a root in the browser. For the viewer, refer to [Watch and change](https://lucasavila00.github.io/aula/docs/watch/).
+The web app builds and plays the videos of a repository in the browser. For the viewer, refer to [Watch and change](https://lucasavila00.github.io/aula/docs/watch/).
 
 | Build | What it does |
 | --- | --- |
-| `aula web` | Serves the app for the root. It bundles the videos in Node, serves the media and the model files, and rebuilds when a file changes. |
+| `aula web` | Serves the app for the repository. It bundles the videos in Node, serves the media and the model files, and rebuilds when a file changes. |
 | `aula site <out>` ([A site](#a-site)) | Writes the same app as static files. |
 
 The page narrates in the browser. The page is the same in both builds.
@@ -12,7 +12,7 @@ The page narrates in the browser. The page is the same in both builds.
 ## The page
 
 - Supported browsers: Chrome and Edge 132, Firefox 134, Safari and iOS Safari 18.2, and later.
-- The page reads only the files of the root folder. A package that a video imports must be in the `node_modules` of the root or of the video.
+- The page reads only the files of the repository folder. A package that a video imports must be in the `node_modules` of the repository or of the video.
 - The page accepts some TypeScript that Node does not run. `aula check` is the authority on what a chapter can contain.
 - No sound plays before a click. The browser does not allow it.
 - A build error shows the diagnostic with its `file:line:col`. A chapter that fails stops its video. Any other error stops the app and shows the error screen.
@@ -38,7 +38,7 @@ export default AulaLibrary({ id: "course", title: "A Course", series: [basics, e
 
 - A library holds only series. A series holds only videos.
 - The order of `series` and `videos` is the order of the site. Folder and file names do not change it.
-- The `id` of a video or a series is its URL. The ids of a root are one namespace: two with one id are an error. Titles can repeat.
+- The `id` of a video or a series is its URL. The ids of a repository are one namespace: two with one id are an error. Titles can repeat.
 - The number of a video is its place in its series. Do not write a number in a title.
 - The player shows the series of its video. "Next" is the next video of the series, then the first video of the next series.
 
@@ -68,11 +68,11 @@ The page takes two colours from the theme of the video that plays:
 - `theme.page.accent`: the accent. `aula check` gives `accent-contrast` when its contrast is below 4.5:1.
 - `theme.picture.background`: the player box.
 
-A series that wants one look for its site gives `page` in the root theme.
+A series that wants one look for its site gives `page` in the repository theme.
 
 ## A site
 
-`aula site <out>` writes a website of the root as static files ([`site`](./cli.md#site)).
+`aula site <out>` writes a website of the repository as static files ([`site`](./cli.md#site)).
 
 - Deploy the whole output folder. Do not depend on a file name inside it.
 - The root of a library is its landing page. Each series of a library has a page at `<site>/<series>/`.
@@ -93,7 +93,7 @@ A series that wants one look for its site gives `page` in the root theme.
 
 | Path | What it has |
 | --- | --- |
-| `assets/<build>/` | The player: the same files for each root. |
+| `assets/<build>/` | The player: the same files for each repository. |
 | `site-<build>.json` | The site list: the series, their videos and the bundle folder of each video. |
 | `<video>/` | The bundle of the video, and its pages. |
 

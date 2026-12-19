@@ -1,11 +1,11 @@
-// A root in memory for the tests of the bundle and of the lazy parts (ADR 16): its entry module
+// A repository in memory for the tests of the bundle and of the lazy parts (ADR 16): its entry module
 // is `index.ts`, and its theme module `theme.ts` exports an empty part.
 import * as esbuild from "esbuild-wasm";
 
 import { type Bundle, bundleWorkspace, type Tree } from "../src/bundle.ts";
-import { declaredEntryTree, ROOT_ENTRY } from "../src/workspace.ts";
+import { declaredEntryTree, REPOSITORY_ENTRY } from "../src/workspace.ts";
 
-/** A root in memory whose entry module is `index.ts`, with the files `files`. */
+/** A repository in memory whose entry module is `index.ts`, with the files `files`. */
 const tree = (files: Record<string, string>): Tree =>
   declaredEntryTree(
     {
@@ -23,12 +23,13 @@ const tree = (files: Record<string, string>): Tree =>
     },
   );
 
-/** The bundle of a root with `files`, or the errors of the bundler. */
-const bundledRoot = (files: Record<string, string>) => bundleWorkspace(esbuild, tree(files), "root", ROOT_ENTRY);
+/** The bundle of a repository with `files`, or the errors of the bundler. */
+const bundledRepository = (files: Record<string, string>) =>
+  bundleWorkspace(esbuild, tree(files), "repository", REPOSITORY_ENTRY);
 
-/** The bundle of a root with `files`; an error of the bundler throws. */
+/** The bundle of a repository with `files`; an error of the bundler throws. */
 export async function bundled(files: Record<string, string>): Promise<Omit<Bundle, "inputs">> {
-  const built = await bundledRoot(files);
+  const built = await bundledRepository(files);
   if (built._tag === "Left") throw new Error(built.left.map((d) => d.message).join("\n"));
   return built.right.bundle;
 }

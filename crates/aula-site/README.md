@@ -14,13 +14,13 @@ a site lists them, and each hosted file is pinned there. It reads and checks `au
 (`aula_json`) with that catalog, and writes its diagnostics.
 
 It is a separate crate because every file and every path of a site is made here and only here.
-The CLI reads the built page, gives it here with what its root says (`site_files`), and writes
+The CLI reads the built page, gives it here with what its repository says (`site_files`), and writes
 or serves each file of the list; the page reads the paths from the site list and builds
 none. A video bundle has the same bytes at every URL: its code imports each package that the
 player provides from a module of its own bundle, which reads it from the page. A player of the
 same version of aula reads its manifest, checks its format and its version, and imports its
 entry file. It also reads the folder of an earlier site through the engine's `files` import
-(`out::earlier_files_in`), checks that the root and the output folder do not hold each other,
+(`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
 and writes the summary line of `aula site`. The id of a video or of a series is percent-encoded
 in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 file (a weight file of a voice, a stem of the music, a file of a tagger) is at

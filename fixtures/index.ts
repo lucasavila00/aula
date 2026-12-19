@@ -67,7 +67,7 @@ export default AulaLibrary({
     AulaSeries({
       id: "rules",
       title: "Rules",
-      description: "A video that turns off a rule of the root theme.",
+      description: "A video that turns off a rule of the repository theme.",
       videos: [ruleOff],
     }),
   ],

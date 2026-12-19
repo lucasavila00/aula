@@ -29,7 +29,7 @@ import {
   declaredEntryTree,
   loadBuiltVideos,
   loadProject,
-  ROOT_ENTRY,
+  REPOSITORY_ENTRY,
   workspaceHost,
 } from "aula-project";
 import { plainFrames } from "../../aula-video/src/frames.ts";
@@ -113,7 +113,7 @@ test(
       language: "en",
       warningsAreErrors: false,
     } as const;
-    const bundled = await bundleWorkspace(bundler, declaredEntryTree(tree, declared), FIXTURES, ROOT_ENTRY);
+    const bundled = await bundleWorkspace(bundler, declaredEntryTree(tree, declared), FIXTURES, REPOSITORY_ENTRY);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
 
     // The web app loads the bundle, and reads the files that the server reads (`/media/…`).

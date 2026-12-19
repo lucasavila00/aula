@@ -12,7 +12,7 @@
 // file that is not there (`missingFile`) and a file that is neither a module nor an asset
 // (`unknownFile`), at the line of the import.
 //
-// The host names the file from the root of the run (`Host.name`) and reads it (`Host.media`).
+// The host names the file from the repository of the run (`Host.name`) and reads it (`Host.media`).
 // `resolveAsset` has the engine check the kind of the file for its use (`check-file`) and reads
 // it; each of its errors is at the line of the use.
 
@@ -148,10 +148,10 @@ interface AssetHost {
   media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
 }
 
-/** A resolved file: its path from the root of the run, its size and its bytes. */
+/** A resolved file: its path from the repository of the run, its size and its bytes. */
 export interface ResolvedAsset {
-  /** The path from the root of the run (`node_modules/<name>/…` for a file of a package outside
-   * the root). */
+  /** The path from the repository of the run (`node_modules/<name>/…` for a file of a package outside
+   * the repository). */
   readonly path: string;
   readonly size: number;
   read(): Uint8Array;
@@ -190,7 +190,7 @@ function frameOf(host: AssetHost, call: Error): { frame: Frame; name: string } |
   return undefined;
 }
 
-/** The name of the file of `value` from the root of the run, for a message: the value itself as a
+/** The name of the file of `value` from the repository of the run, for a message: the value itself as a
  * string when it is not an asset. */
 export function assetName(host: Pick<AssetHost, "name">, value: unknown): string {
   return isAsset(value) ? (host.name(value.file) ?? value.file) : String(value);

@@ -22,9 +22,9 @@ import type { FsCapability } from "aula-voice/node";
 import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";
 
-/** The root of a command (absolute): the current folder `cwd`, or the folder of `--root`. */
-export function rootOf(cwd: string, args: Args): string {
-  const given = args.values.get("--root");
+/** The repository of a command (absolute): the current folder `cwd`, or the folder of `--repository`. */
+export function repositoryOf(cwd: string, args: Args): string {
+  const given = args.values.get("--repository");
   return path.resolve(cwd, given == null ? "." : String(given));
 }
 
@@ -36,17 +36,17 @@ export function voiceOption(values: ReadonlyMap<string, number | string>): strin
   return value == null ? undefined : String(value);
 }
 
-/** The options of `check`: the root (absolute), the chapter numbers (only when the root gives one
+/** The options of `check`: the repository (absolute), the chapter numbers (only when the repository gives one
  * video, or with `--video`), `--json`,
  * `--include-drafts` and `--video <id>` (the one video of a series that it checks).
  * `check` has no voice (#1384): it times the cues with aula-voice's durations only. */
 export function checkOptions(
   cwd: string,
   args: Args,
-): { root: string; only: string[]; json: boolean; includeDrafts: boolean; video: string | undefined | null } {
+): { repository: string; only: string[]; json: boolean; includeDrafts: boolean; video: string | undefined | null } {
   const video = args.values.get("--video");
   return {
-    root: rootOf(cwd, args),
+    repository: repositoryOf(cwd, args),
     only: args.positional,
     json: args.flags.has("--json"),
     includeDrafts: args.flags.has("--include-drafts"),
@@ -70,7 +70,7 @@ export function exportFormat(
 
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
  * `rest`; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
- * working directory of the command line: paths are relative to it. `folder` is the root. */
+ * working directory of the command line: paths are relative to it. `folder` is the repository. */
 export async function run(
   capabilities: Capabilities<
     | AssetsCapability
@@ -121,23 +121,23 @@ export async function run(
   }
 }
 
-/** The options of `web`: the root (absolute), the port, the listen host (none: the engine's
+/** The options of `web`: the repository (absolute), the port, the listen host (none: the engine's
  * default), and `--include-drafts`. */
 export function webOptions(
   cwd: string,
   args: Args,
-): { root: string; port: number; host: string | null | undefined; includeDrafts: boolean } {
+): { repository: string; port: number; host: string | null | undefined; includeDrafts: boolean } {
   const port = args.values.get("--port");
   const host = args.values.get("--host");
   return {
-    root: rootOf(cwd, args),
+    repository: repositoryOf(cwd, args),
     port: typeof port === "number" ? port : 0,
     host: typeof host === "string" ? host : undefined,
     includeDrafts: args.flags.has("--include-drafts"),
   };
 }
 
-/** The options of `site`: the root and the output folder (absolute), the base path (null: the
+/** The options of `site`: the repository and the output folder (absolute), the base path (null: the
  * site works at any path), `--include-drafts` and `--copy-assets`. */
 export function siteOptions(
   cwd: string,
@@ -151,7 +151,7 @@ export function siteOptions(
 } {
   const base = args.values.get("--base");
   return {
-    folder: rootOf(cwd, args),
+    folder: repositoryOf(cwd, args),
     out: path.resolve(cwd, argumentAt(args, 0)),
     base: typeof base === "string" ? base : null,
     includeDrafts: args.flags.has("--include-drafts"),

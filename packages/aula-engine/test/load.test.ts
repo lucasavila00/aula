@@ -78,7 +78,7 @@ const ENGLISH = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin"];
 const textReads = (assets: { readonly reads: readonly string[] }): string[] =>
   assets.reads.filter((name) => !CORE_FILES.includes(name));
 
-// The tagger of a language loads on its first use only. A pt-BR root (or an en root, whose tagger
+// The tagger of a language loads on its first use only. A pt-BR repository (or an en repository, whose tagger
 // is in the G2P data) never reads the files of the Spanish tagger.
 test("the tagger of a language reads its files on its first call only", { timeout: 30_000 }, async () => {
   const assets = countingAssets();

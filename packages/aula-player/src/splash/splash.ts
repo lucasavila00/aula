@@ -24,7 +24,7 @@ import {
 import type { DocumentCapability } from "../capabilities.ts";
 import { pageLanguage } from "../page-data.ts";
 
-/** The splash of the page's document, in the language of the root, made on its first use. It is
+/** The splash of the page's document, in the language of the repository, made on its first use. It is
  * in the page's HTML and stays: it shows the load of the page. */
 export const getSplashMemoized = (capabilities: Capabilities<DocumentCapability | RunStorageCapability>): Splash =>
   once(capabilities, "splash", () => new Splash(capabilities.document, uiStrings(pageLanguage(capabilities))));

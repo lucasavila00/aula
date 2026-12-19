@@ -47,7 +47,7 @@ function narrate(cues: readonly ScriptCue[]) {
 }
 
 /** The messages of a draw of a one-chapter video with this timeline on the fake narration, in
- * the root `language`. */
+ * the repository `language`. */
 async function drawn(
   timeline: () => TimelineItem[],
   language?: NarrationLanguage | null | undefined,
@@ -190,7 +190,7 @@ async function longParagraphCodes(language: NarrationLanguage): Promise<string[]
     .filter((code) => code === "long-paragraph");
 }
 
-test("the language of the root gives the long-paragraph limit: 42 words is long for pt-BR and es, not for en", async () => {
+test("the language of the repository gives the long-paragraph limit: 42 words is long for pt-BR and es, not for en", async () => {
   await using run = await videoRun(await nodeEngine());
   expect(await longParagraphCodes("en")).toEqual([]);
   expect(await longParagraphCodes("pt-br")).toEqual(["long-paragraph"]);

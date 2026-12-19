@@ -171,7 +171,7 @@ export type Pauses = Pick<Theme["narration"], "paragraphPauseSeconds" | "sentenc
  * above its band. */
 export interface PlayerTheme {
   narrator: string;
-  /** The language of the narration of the video (#1429): the root's `aula.json` language. */
+  /** The language of the narration of the video (#1429): the repository's `aula.json` language. */
   language: NarrationLanguage;
   captions: Theme["captions"];
   pauses: Pauses;

@@ -41,7 +41,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import { texts } from "aula-video";
-import { fixtureVideo as fixtureVideoOf } from "./root-video.ts";
+import { fixtureVideo as fixtureVideoOf } from "./repository-video.ts";
 import { describe, expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -64,7 +64,7 @@ const tested = await nodeEngine();
 /** The sampler module: it reads the pictures of a scene. */
 const samplerModule = await getSamplerMemoized(tested);
 
-/** The fixture videos, each resolved as its root gives it (#1461). */
+/** The fixture videos, each resolved as its repository gives it (#1461). */
 const across = await resolvedVideo(acrossWritten);
 const subfolder = await resolvedVideo(subfolderWritten);
 const titleLogo = await resolvedVideo(titleLogoWritten);
@@ -290,7 +290,7 @@ const isDiagnostics = (value: unknown): value is Diagnostic[] =>
   Array.isArray(value) &&
   value.every((d: unknown) => typeof d === "object" && d != null && "message" in d && "severity" in d);
 
-/** `aula check --json`, run in the root `cwd`: the exit code and the findings. */
+/** `aula check --json`, run in the repository `cwd`: the exit code and the findings. */
 function check(cwd: string): { status: number | null | undefined; findings: Diagnostic[] } {
   const ran = spawnSync("node", [CLI, "check", "--json"], { cwd, encoding: "utf8" });
   const out: unknown = JSON.parse(ran.stdout);
@@ -299,7 +299,7 @@ function check(cwd: string): { status: number | null | undefined; findings: Diag
   return { status: ran.status, findings };
 }
 
-/** `aula check`, run in the root `cwd`: the exit code and what it prints. A module that cannot be
+/** `aula check`, run in the repository `cwd`: the exit code and what it prints. A module that cannot be
  * imported stops the command before its checks, with the error of the import. */
 function checkText(cwd: string): { status: number | null | undefined; out: string } {
   const ran = spawnSync("node", [CLI, "check"], { cwd, encoding: "utf8" });
@@ -358,15 +358,15 @@ describe("aula check of a card on the title card", () => {
   });
 });
 
-/** `aula check` of the root `video` (its `aula.json` names `video/index.ts`) of a new temporary
+/** `aula check` of the repository `video` (its `aula.json` names `video/index.ts`) of a new temporary
  * folder that has the files `files`. */
 async function checkFolder(files: Record<string, string>): Promise<{ status: number | null | undefined; out: string }> {
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-imports-"));
-  const root = {
+  const repository = {
     "video/aula.json": '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}',
     "video/theme.ts": "export default {};\n",
   };
-  for (const [name, text] of Object.entries(withThumbnails({ ...root, ...files }))) {
+  for (const [name, text] of Object.entries(withThumbnails({ ...repository, ...files }))) {
     await fs.mkdir(path.dirname(path.join(temp.path, name)), { recursive: true });
     await fs.writeFile(path.join(temp.path, name), text);
   }

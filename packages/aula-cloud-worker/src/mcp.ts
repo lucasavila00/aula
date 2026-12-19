@@ -5,7 +5,7 @@ import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextpro
 
 import { type Built, readBuild, videoLinks } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
-import { list, remote, ROOT_RULE, validRoot } from "./repos.ts";
+import { list, remote, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { uploadUrl } from "./upload.ts";
 
 /** The answer of a tool: its text, an error when refused. */
@@ -25,14 +25,20 @@ function strings<K extends string>(properties: Record<K, string>) {
   });
 }
 
-const ROOT = "The root: the name of its repository, as list gives it, or a new name.";
+const REPOSITORY = "The repository: its name, as list gives it, or a new name.";
 
 /** The line of a branch in list: its commit, and its links or the errors of its build. */
-function branchLine(app: URL, root: string, name: string, commit: string, built: Built | null | undefined): string {
+function branchLine(
+  app: URL,
+  repository: string,
+  name: string,
+  commit: string,
+  built: Built | null | undefined,
+): string {
   const head = `  ${name} @${commit}`;
   if (built == null) return `${head}: building`;
   if ("errors" in built) return `${head}: the build failed\n${built.errors.replace(/^/gm, "    ")}`;
-  return `${head}: ${videoLinks(app, root, built.videos, name === "main" ? null : commit).join(" ")}`;
+  return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}`;
 }
 
 export function mcpServer(env: Env, config: Settings): McpServer {
@@ -60,17 +66,19 @@ export function mcpServer(env: Env, config: Settings): McpServer {
     "list",
     {
       description:
-        "Lists the roots (the folders with aula.json) that the app keeps in git, and the last commit of each branch: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, or building. The links of main are the published links.",
+        "Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, or building. The links of main are the published links.",
     },
     async () => {
-      const roots = await list(env.ARTIFACTS);
-      if (roots.length === 0)
-        return answer("The app keeps no root yet. Call remote with a new root name to make one.", false);
+      const repositories = await list(env.ARTIFACTS);
+      if (repositories.length === 0)
+        return answer("The app keeps no repository yet. Call remote with a new repository name to make one.", false);
       const lines: string[] = [];
-      for (const { root, branches } of roots) {
-        lines.push(branches.length === 0 ? `${root}: no branch` : root);
+      for (const { repository, branches } of repositories) {
+        lines.push(branches.length === 0 ? `${repository}: no branch` : repository);
         for (const { name, commit } of branches) {
-          lines.push(branchLine(config.app, root, name, commit, await readBuild(env.BUNDLES, root, commit)));
+          lines.push(
+            branchLine(config.app, repository, name, commit, await readBuild(env.BUNDLES, repository, commit)),
+          );
         }
       }
       return answer(lines.join("\n"), false);
@@ -80,12 +88,12 @@ export function mcpServer(env: Env, config: Settings): McpServer {
     "remote",
     {
       description:
-        "Gives the git URL of a root, with a write token of one hour; call it again for a new token. The first call makes the repository. Push branches: main is the saved version, and only publish moves it.",
-      inputSchema: strings({ root: ROOT }),
+        "Gives the git URL of a repository, with a write token of one hour; call it again for a new token. The first call makes it. Push branches: main is the saved version, and only publish moves it.",
+      inputSchema: strings({ repository: REPOSITORY }),
     },
-    async ({ root }) => {
-      if (!validRoot(root)) return answer(ROOT_RULE, true);
-      const url = await remote(env.ARTIFACTS, config.app, root);
+    async ({ repository }) => {
+      if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
+      const url = await remote(env.ARTIFACTS, config.app, repository);
       return answer(
         [
           `Git URL (its token works for one hour): ${url}`,
@@ -100,24 +108,27 @@ export function mcpServer(env: Env, config: Settings): McpServer {
     "publish",
     {
       description:
-        "Publishes a pushed commit whose build passed (list gives its links): main of the root moves to it. If main moved since the branch started, the app merges the commit into main, builds the merge and publishes it; a conflict or a failing build refuses, with the files or the errors. The answer has the published links.",
-      inputSchema: strings({ root: ROOT, commit: "The whole commit id (git rev-parse HEAD) of a pushed branch." }),
+        "Publishes a pushed commit whose build passed (list gives its links): main of the repository moves to it. If main moved since the branch started, the app merges the commit into main, builds the merge and publishes it; a conflict or a failing build refuses, with the files or the errors. The answer has the published links.",
+      inputSchema: strings({
+        repository: REPOSITORY,
+        commit: "The whole commit id (git rev-parse HEAD) of a pushed branch.",
+      }),
     },
-    async ({ root, commit }) => {
-      if (!validRoot(root)) return answer(ROOT_RULE, true);
+    async ({ repository, commit }) => {
+      if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
       if (!/^[0-9a-f]{40}$/.test(commit)) {
         return answer(
           `publish refused: give the whole commit id (git rev-parse HEAD), not ${JSON.stringify(commit)}`,
           true,
         );
       }
-      const result = await env.BUILDER.getByName(`publish:${root}`).publish(root, commit);
+      const result = await env.BUILDER.getByName(`publish:${repository}`).publish(repository, commit);
       if ("refused" in result) return answer(`publish refused: ${result.refused}`, true);
       const videos = "videos" in result.built ? result.built.videos : [];
       return answer(
         [
-          `main of ${root} is ${result.main}${result.merged ? ` (${commit} merged with main)` : ""}`,
-          ...videoLinks(config.app, root, videos, null),
+          `main of ${repository} is ${result.main}${result.merged ? ` (${commit} merged with main)` : ""}`,
+          ...videoLinks(config.app, repository, videos, null),
         ].join("\n"),
         false,
       );

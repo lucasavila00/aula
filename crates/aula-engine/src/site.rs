@@ -7,8 +7,8 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BundleBytes, BundleFile, BundleRead,
-    BundledVoices as WitBundledVoices, ChangeVideo, CodeFile, CopyFile, DownloadFailure, FileRoot,
-    Gender, Guest, HostedFile, LanguageFiles, LanguageInfo, ManifestFile,
+    BundledVoices as WitBundledVoices, ChangeVideo, CodeFile, CopyFile, DownloadFailure,
+    FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo, ManifestFile,
     ModuleKind as WitModuleKind, MusicInstrument, MusicTrack, NarrationCatalog, PagePath, Paths,
     PinnedFile, PlayerPageData, PlayerPageOptions, Provider, SeriesPaths, SiteContent, SiteFile,
     SiteFilesOptions, SiteFilesResult, SiteOptions, SiteRemoval as WitSiteRemoval,
@@ -186,8 +186,8 @@ fn content(content: aula_site::SiteContent) -> SiteContent {
         aula_site::SiteContent::Text(text) => SiteContent::Text(text),
         aula_site::SiteContent::Copy(copy) => SiteContent::Copy(CopyFile {
             source: match copy.source {
-                aula_site::FileRoot::Page => FileRoot::Page,
-                aula_site::FileRoot::Root => FileRoot::Root,
+                aula_site::FileRepository::Page => FileRepository::Page,
+                aula_site::FileRepository::Repository => FileRepository::Repository,
             },
             file: copy.file,
         }),
@@ -321,8 +321,9 @@ impl Guest for Component {
         Ok(WitSiteRemoval { files: removal.files, folders: removal.folders })
     }
 
-    fn site_out(root: String, out: String) -> Result<(), Diagnostic> {
-        aula_site::out::site_out(&root, &out).map_err(|error| crate::convert::diagnostic(&error))
+    fn site_out(repository: String, out: String) -> Result<(), Diagnostic> {
+        aula_site::out::site_out(&repository, &out)
+            .map_err(|error| crate::convert::diagnostic(&error))
     }
 
     fn site_line(out: String, videos: u32, copied: u32, bytes: u64) -> String {
@@ -347,7 +348,7 @@ impl Guest for Component {
     }
 
     fn change_lines(
-        root: String,
+        repository: String,
         before: Vec<ChangeVideo>,
         after: Vec<ChangeVideo>,
         paths: Vec<String>,
@@ -362,7 +363,7 @@ impl Guest for Component {
                 })
                 .collect()
         };
-        aula_site::change_lines(&root, &listed(before), &listed(after), &paths)
+        aula_site::change_lines(&repository, &listed(before), &listed(after), &paths)
     }
 
     fn isolation_headers() -> Vec<(String, String)> {

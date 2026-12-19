@@ -16,7 +16,7 @@ test("¿ and ¡ stay with the first word of their sentence", async () => {
   await using run = await videoRun(await nodeEngine());
   const project = await resolveChapters(
     resolveVideo(video, {
-      rootTheme: theme,
+      repositoryTheme: theme,
       language: "es",
       warningsAreErrors: false,
     }),

@@ -1,6 +1,6 @@
 // The pages of a site and their order: the root of a site is a library (the landing page,
 // one row for each series), a series (its page) or a video (its player). A library has a page for
-// each series at `<site>/<series>/`. A video is at `<site>/<video>/` in each root. The number of a
+// each series at `<site>/<series>/`. A video is at `<site>/<video>/` in each repository. The number of a
 // video is its place in its series. "Next" is the next video of its series, then the first video
 // of the next series. Pure functions of the `Listing`: `aula site` and the app read the same.
 
@@ -38,11 +38,11 @@ export function shownAt(listing: Listing, id: string | null | undefined): Shown 
 }
 
 /** Formats the place of a video in its series ("Video 3 of 5"), as the caller resolved it in the
- * language of its root (#1459). */
+ * language of its repository (#1459). */
 export type PlaceLabel = (place: string, total: string) => string;
 
 /** Formats the label of the next video's link ("Next: 4. Its title"), as the caller resolved it
- * in the language of its root (#1459). */
+ * in the language of its repository (#1459). */
 export type NextLabel = (position: string, title: string) => string;
 
 /** The title block of the video `id`: its title ("3. Its title"; a series of one video has no

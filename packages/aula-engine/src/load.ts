@@ -229,7 +229,7 @@ export function getTaggerMemoized(
 
 /** The engine with what it reads the text of `language` with: English's G2P data (misaki), or
  * nothing more for pt-BR and es, whose text eSpeak NG in the engine reads. Call it where text of
- * the language is first read (the load of a root, a narrator). */
+ * the language is first read (the load of a repository, a narrator). */
 export function textEngine(capabilities: EngineCapabilities, language: NarrationLanguage): Promise<EngineClient> {
   return language === "en" ? getG2pMemoized(capabilities) : getEngineMemoized(capabilities);
 }

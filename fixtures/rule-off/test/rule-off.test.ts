@@ -16,7 +16,7 @@ import { theme } from "example-kit";
 
 import ruleOff from "../index.ts";
 import chapter from "../one.ts";
-import rootTheme from "../../theme.ts";
+import repositoryTheme from "../../theme.ts";
 import { EN, lazy } from "../../test/test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -31,9 +31,9 @@ async function clockCodes(project: ResolvedVideo): Promise<(string | null | unde
   return renderChapter(project, 1, { voice: "aula/aula", narration, lint: true }).diagnostics.map((d) => d.code);
 }
 
-test("a video turns off slow-move of the root theme with its rules; the same chapter without it warns", async () => {
+test("a video turns off slow-move of the repository theme with its rules; the same chapter without it warns", async () => {
   await using run = await videoRun(await nodeEngine());
-  const resolved = (video: AulaVideo) => resolveChapters(resolveVideo(video, { ...EN, rootTheme }));
+  const resolved = (video: AulaVideo) => resolveChapters(resolveVideo(video, { ...EN, repositoryTheme }));
   const off = await resolved(ruleOff);
   expect(off.theme.rules["slow-move"]?.severity).toBe("off");
   expect(await clockCodes(off)).not.toContain("slow-move");

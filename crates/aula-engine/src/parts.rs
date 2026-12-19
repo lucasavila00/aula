@@ -61,7 +61,7 @@ fn static_chapter(graph: &BundleGraph, video: &BundleVideo, place: &Location) ->
     )
 }
 
-/// The path of `file` from the folder of `from` (two paths from the root), as an import writes it.
+/// The path of `file` from the folder of `from` (two paths from the repository), as an import writes it.
 fn relative_to(from: &str, file: &str) -> String {
     let mut folder: Vec<&str> = from.split('/').collect();
     folder.pop();
