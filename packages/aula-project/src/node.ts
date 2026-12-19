@@ -13,6 +13,7 @@ import {
   type AssetsCapability,
   type Host,
   type Diagnostic,
+  getEngine,
   getEngineMemoized,
   once,
   type RunStorageCapability,
@@ -30,7 +31,7 @@ export type { FsCapability };
 
 export type { DeclaredRepository };
 export { refreshLatest } from "./update.ts";
-export { INSTALL_COMMAND, install } from "./install.ts";
+export { install } from "./install.ts";
 export { runShown } from "./effects.ts";
 export type { Outcome, SpawnCapability } from "./effects.ts";
 
@@ -98,29 +99,21 @@ const GLUE = gluePaths();
  * `node_modules/<name>`: `diskPath` reads their files. */
 const PACKAGES = new Map<string, string>();
 
-/** The package in `node_modules` that holds the absolute path `file`: its name and its folder. */
-function installedPackage(file: string): { name: string; folder: string } | undefined | null {
-  const at = file.lastIndexOf(`${path.sep}node_modules${path.sep}`);
-  if (at < 0) return undefined;
-  const after = file.slice(at + "/node_modules/".length).split(path.sep);
-  const size = after[0]?.startsWith("@") === true ? 2 : 1;
-  if (after.length <= size) return undefined;
-  const name = after.slice(0, size).join("/");
-  return { name, folder: path.join(file.slice(0, at), "node_modules", ...after.slice(0, size)) };
-}
-
-/** The absolute path of `file`, a path from `repository` as a host of Node names it: a file of a
- * package in `node_modules` is `node_modules/<name>/…`, in the folder where the package was
+/** The absolute path of `file`, a path from `repository` as a host of Node names it: a file of
+ * a package in `node_modules` is `node_modules/<name>/…`, in the folder where the package was
  * found (else in the first `node_modules` from `repository` up that has it). */
-export function diskPath(capabilities: Capabilities<FsCapability>, repository: string, file: string): string {
-  const match = /^node_modules\/((?:@[^/]+\/)?[^/]+)(?:\/(.*))?$/.exec(file);
-  if (match?.[1] == null) return path.resolve(repository, file);
-  const rest = match[2] ?? "";
-  const known = PACKAGES.get(match[1]);
-  if (known != null) return path.join(known, rest);
+export function diskPath(
+  capabilities: Capabilities<FsCapability | RunStorageCapability>,
+  repository: string,
+  file: string,
+): string {
+  const parsed = getEngine(capabilities).engine.packagePath(file);
+  if (parsed == null) return path.resolve(repository, file);
+  const known = PACKAGES.get(parsed.name);
+  if (known != null) return path.join(known, parsed.inside);
   for (let dir = path.resolve(repository); ;) {
-    const folder = path.join(dir, "node_modules", match[1]);
-    if (capabilities.fs.existsSync(folder)) return path.join(folder, rest);
+    const folder = path.join(dir, "node_modules", parsed.name);
+    if (capabilities.fs.existsSync(folder)) return path.join(folder, parsed.inside);
     const parent = path.dirname(dir);
     if (parent === dir) return path.resolve(repository, file);
     dir = parent;
@@ -139,12 +132,9 @@ export function host(
 ): Host {
   const all = [...GLUE, ...glue];
   const name = (file: string): string | undefined | null => {
-    if (!file.startsWith("/") || all.some((g) => file.startsWith(g))) return undefined;
-    const installed = installedPackage(file);
-    if (installed == null) return path.relative(repository, file);
-    if (installed.name.startsWith("@beff/aula")) return undefined;
-    PACKAGES.set(installed.name, installed.folder);
-    return `node_modules/${installed.name}/${path.relative(installed.folder, file).split(path.sep).join("/")}`;
+    const named = getEngine(capabilities).engine.hostFileName(repository, file, all);
+    if (named.package != null) PACKAGES.set(named.package.name, named.package.folder);
+    return named.name;
   };
   return {
     frames: (made) => stackFrames(capabilities, made),
@@ -162,18 +152,16 @@ export function host(
 /** `d` with its source line from the file under `repository` (the workspace folder), when it has a
  * location, no source yet, and the file has that line. */
 export async function withSource(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   repository: string,
   d: Diagnostic,
 ): Promise<Diagnostic> {
   if (d.source != null || d.location == null) return d;
+  const engine = await getEngineMemoized(capabilities);
   const file = diskPath(capabilities, repository, d.location.file);
   if (!capabilities.fs.existsSync(file)) return d;
   const text = await capabilities.fs.readFile(file, "utf8");
-  const lines = text.split("\n");
-  if (lines.at(-1) === "") lines.pop();
-  const line = lines[d.location.line - 1];
-  return line == null || d.location.line < 1 ? d : { ...d, source: line.replace(/\r$/, "") };
+  return engine.engine.withSource(d, text);
 }
 
 export { oneVersion } from "./versions.ts";

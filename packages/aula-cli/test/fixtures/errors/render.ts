@@ -97,7 +97,7 @@ out.push(
   loaded._tag === "Right"
     ? "loaded"
     : diagnosticsOf(capabilities, loaded.left, h)
-        .map((d) => getEngine(capabilities).engine.renderDiagnostic(d))
+        .map((d) => getEngine(capabilities).engine.renderDiagnostic(d, undefined))
         .join("\n"),
 );
 // The title's pronounce problems, as `aula check` gives them for the project.

@@ -76,7 +76,7 @@ await using aulaRun = await videoRun(effects);
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
-  new Error(diagnostics.map((d) => getEngine(effects).engine.renderDiagnostic(d)).join("\n"));
+  new Error(diagnostics.map((d) => getEngine(effects).engine.renderDiagnostic(d, undefined)).join("\n"));
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
 const narrator = voiceNarrator(effects, "aula/aula", "en");

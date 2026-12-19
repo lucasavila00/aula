@@ -9,7 +9,7 @@
 use aula_diagnostic::Diagnostic;
 
 /// The command that installs and updates aula.
-const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
+pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
 
 /// The package managers, by the name of their lockfile.
 const LOCKFILES: [(&str, &str); 5] = [

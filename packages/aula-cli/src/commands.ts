@@ -139,7 +139,7 @@ async function drawChapter(
 /** The files of the clips of `video` on the disk (their paths are from `repository`, the working directory of the
  * run, as the host names them), and whether ffmpeg finds sound in each. */
 function clipFiles(
-  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  capabilities: Capabilities<FsCapability | RunStorageCapability | SpawnCapability>,
   repository: string,
   video: TimedVideo,
 ): Promise<ExportClip[]> {
@@ -158,7 +158,11 @@ function clipFiles(
 
 /** `sheets` with the pictures of their `embed` stills as files on the disk (their paths are from
  * `repository`, the working directory of the run). */
-const onDisk = (capabilities: Capabilities<FsCapability>, repository: string, sheets: readonly Sheet[]): Sheet[] =>
+const onDisk = (
+  capabilities: Capabilities<FsCapability | RunStorageCapability>,
+  repository: string,
+  sheets: readonly Sheet[],
+): Sheet[] =>
   sheets.map((sheet) => ({
     ...sheet,
     tiles: sheet.tiles.map((tile) => {
@@ -196,7 +200,7 @@ async function modelOf(
 /** The diagnostics with their source line from `repository` when the output is text: a file read; the
  * engine makes the text. */
 async function findingsWithSources(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   repository: string,
   findings: readonly Diagnostic[],
   json: boolean,
@@ -312,26 +316,17 @@ export async function checkRepository(
     {
       rules: true,
       folderLabel: path.relative(cwd, folder) || ".",
+      command: "check",
+      only: videoId,
+      one: only.length > 0,
     },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
       const engine = await getEngineMemoized(capabilities);
       const listed = built.workspace.videos;
-      // The videos of the check (the engine's `runVideos`): with `--video <id>` only that one, as
-      // the commands of one video pick theirs; a draft is skipped with its line unless
-      // `includeDrafts`.
-      const loaded = planned(capabilities, () =>
-        engine.engine.runVideos(
-          {
-            command: "check",
-            entry: path.relative(cwd, built.declared.entry),
-            series: built.workspace.root !== "video",
-            ...(videoId == null ? {} : { only: videoId }),
-            includeDrafts,
-            one: only.length > 0,
-          },
-          listed.map((video) => ({ id: video.id, draft: video.draft ?? false })),
-        ),
-      ).map(({ id, skip }) => ({
+      // The videos of the check (`run-videos` of the run that loaded the repository): with
+      // `--video <id>` only that one, as the commands of one video pick theirs; a draft is
+      // skipped with its line unless `includeDrafts`.
+      const loaded = built.run.map(({ id, skip }) => ({
         label: id,
         skip,
         video: listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`),

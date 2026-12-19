@@ -86,7 +86,7 @@ const WINDOW = 6;
 const DISPLAY_MS = 1000 / 60;
 
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
-  new Error(diagnostics.map((d) => getEngine(effects).engine.renderDiagnostic(d)).join("\n"));
+  new Error(diagnostics.map((d) => getEngine(effects).engine.renderDiagnostic(d, undefined)).join("\n"));
 const since = (start: number): number => (performance.now() - start) / 1000;
 const median = (xs: readonly number[]): number => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 

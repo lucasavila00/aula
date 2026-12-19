@@ -76,7 +76,7 @@ export const OPTIONS = {
       "put the voice files and the music stems that the videos use in the site, so it needs no host of aula (default: the page loads them from aula's hosts)",
   },
   "--language": {
-    // The tag of a language of the engine's catalog: `languageOption` of tokens.ts checks it.
+    // The tag of a language of the engine's catalog: the engine's `tokens-language` checks it.
     value: "<language>",
     about: "the language of the phonemes, needed with no --video: en (British English), pt-BR or es",
   },

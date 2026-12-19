@@ -4,7 +4,7 @@
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
-import { parseJson } from "aula-engine";
+import { getEngine, parseJson, type RunStorageCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { Parsers } from "./parsers.ts";
 
@@ -40,16 +40,16 @@ export async function sharedFiles(
  * the same bytes when the package ships it one time. `resolve` gives the URL of a specifier: a file
  * of a dependency is found next to the dependency's `package.json`. */
 export function packageFile(
+  capabilities: Capabilities<RunStorageCapability>,
   shared: Readonly<Record<string, string>>,
   file: string,
   root: URL,
   resolve: (specifier: string) => URL,
 ): URL {
   const kept = shared[file] ?? file;
-  if (!kept.startsWith(DEPENDENCY)) return new URL(kept, root);
-  const parts = kept.slice(DEPENDENCY.length).split("/");
-  const name = parts.slice(0, parts[0]?.startsWith("@") === true ? 2 : 1);
-  return new URL(parts.slice(name.length).join("/"), resolve(`${name.join("/")}/package.json`));
+  const parsed = getEngine(capabilities).engine.packagePath(kept);
+  if (parsed == null) return new URL(kept, root);
+  return new URL(parsed.inside, resolve(`${parsed.name}/package.json`));
 }
 
 /** The version of `@beff/aula-cli`: in the npm package, its package.json is next to `dist/`; in a
