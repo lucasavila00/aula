@@ -139,6 +139,20 @@ export async function run(
   }
 }
 
+/** The options of `build`: the metadata file to write (absolute; none when absent) and the
+ * narration service URL (none when absent). */
+export function buildOptions(
+  cwd: string,
+  args: Args,
+): { jsonMetadata: string | null | undefined; narration: string | null | undefined } {
+  const jsonMetadata = args.values.get("--json-metadata");
+  const narration = args.values.get("--narration");
+  return {
+    jsonMetadata: typeof jsonMetadata === "string" ? path.resolve(cwd, jsonMetadata) : undefined,
+    narration: typeof narration === "string" ? narration : undefined,
+  };
+}
+
 /** The options of `web`: the repository (absolute), the port, the listen host (none: the engine's
  * default), and `--include-drafts`. */
 export function webOptions(

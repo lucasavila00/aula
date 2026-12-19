@@ -69,6 +69,8 @@ export interface SiteArguments {
   base: string | null | undefined;
   includeDrafts?: boolean | null | undefined;
   copyAssets?: boolean | null | undefined;
+  /** True when `aula build` writes its site into the current folder, which may be the repository. */
+  insideRepository?: boolean | null | undefined;
 }
 
 /** A file of a site: its media type, and a function that reads its bytes. */
@@ -347,7 +349,7 @@ export async function site(
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
   }
   const engine = await getEngineMemoized(capabilities);
-  planned(capabilities, () => engine.site.siteOut(folder, out));
+  if (options.insideRepository !== true) planned(capabilities, () => engine.site.siteOut(folder, out));
   const resolved = await resolveRepositoryProjects(capabilities, folder, includeDrafts);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { projects } = resolved.right;

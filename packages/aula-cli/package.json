@@ -46,6 +46,7 @@
   },
   "devDependencies": {
     "@beff/aula": "workspace:*",
+    "aula-cloud-core": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-voice": "workspace:*",
     "aula-music": "workspace:*",
