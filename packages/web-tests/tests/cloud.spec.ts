@@ -371,9 +371,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     const back = join(temp.path, "finance-back");
     gitOk(temp.path, "clone", "--branch", "maria/two-columns", await remoteUrl(bearer, "finance"), back);
     expect(gitOk(back, "rev-parse", "HEAD")).toBe(commits["maria/two-columns"]);
-    expect(await readFile(join(back, "vendor/aula-cli.tgz"))).toEqual(
-      await readFile(join(work, "vendor/aula-cli.tgz")),
-    );
+    // The same bytes. `equals`: a deep equality of the two buffers of 17 MB takes about 20 s, and
+    // blocks the event loop that long.
+    const cloned = await readFile(join(back, "vendor/aula-cli.tgz"));
+    expect(cloned.equals(await readFile(join(work, "vendor/aula-cli.tgz")))).toBe(true);
   });
 
   // The other branches start from the first commit: their builds run at the same time.
