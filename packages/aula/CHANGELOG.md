@@ -1,5 +1,7 @@
 # @beff/aula
 
+## 0.38.0
+
 ## 0.37.1
 
 ### Patch Changes
