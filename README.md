@@ -32,6 +32,10 @@ Then you get the video. On your computer, the agent gives you a link (`aula web`
 
 Watch it, and tell the agent what to change. [The docs](https://lucasavila00.github.io/aula/docs/) have the ways to ask, to change and to share.
 
+## For a team
+
+[aula-cloud](./packages/aula-cloud/README.md) puts the videos of a team or a company on its own Cloudflare account, with sign-in, preview links and publishing.
+
 ## Languages and licenses
 
 **English is free for any use, commercial too.** aula is MIT, and every English voice (`aula/aula` and the 25 Phonon 31M voices) is Apache-2.0. A video in English has no limit.
