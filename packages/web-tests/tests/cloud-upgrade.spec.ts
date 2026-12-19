@@ -19,9 +19,9 @@ import {
   run,
   SECRET,
   setEnv,
+  signIn,
   tar,
   test,
-  token,
   upload,
   uploadUrl,
   wrangler,
@@ -66,6 +66,7 @@ async function editJson(file: string, change: (json: Record<string, unknown>) =>
 }
 
 test("aula-cloud: an upgrade keeps the links and the data, and a missing setting stops before it writes", async ({
+  browser,
   page,
   cloud,
 }) => {
@@ -145,12 +146,15 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
 
   await putHosted(app, manifest);
   await cloud.issuer;
+  // The MCP client that gets each upload URL signs in its own browser context.
+  const client = await browser.newContext();
+  await using closeClient = { [Symbol.asyncDispose]: () => client.close() };
   let link = "";
   await test.step(`version ${version}: an upload gets the player of ${version} from npm, and D1 has its data`, async () => {
     expect(r2Has(app, `players/${version}/aula-player.json`)).toBe(false);
     await using dev = await aulaCloudDev(app, "aula-cloud-dev-n.log", { PLAYER_REGISTRY: cloud.registry.url });
     const answer = await upload(
-      await uploadUrl(await token("aula", "claude")),
+      await uploadUrl((await signIn(client)).access),
       tar(await fixtureSite(join(temp.path, "first"), "two-columns")),
     );
     expect(answer.status, answer.text).toBe(201);
@@ -174,6 +178,7 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
     await install(app, join(temp.path, "cloud-n1.tgz"), players);
     await setEnv(app, "CLOUDFLARE_ACCOUNT_ID", "the account of the test");
     await setEnv(app, "CLOUDFLARE_API_TOKEN", "the token of the test");
+    await setEnv(app, "OIDC_CLIENT_SECRET", "the client secret of the test");
     const state = join(app, ".aula-cloud/.wrangler/state");
     const before = await folderHash(state);
     const { status, output } = aulaCloud(app, "deploy", "--dry-run");
@@ -206,7 +211,7 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
     const source = await readFile(bundle, "utf8");
     expect(source).toContain(`"aula":"${version}"`);
     await writeFile(bundle, source.replace(`"aula":"${version}"`, `"aula":"${next}"`));
-    const uploaded = await upload(await uploadUrl(await token("aula", "claude")), tar(nextSite));
+    const uploaded = await upload(await uploadUrl((await signIn(client)).access), tar(nextSite));
     expect(uploaded.status, uploaded.text).toBe(201);
     expect(cloud.registry.requests).toContain(nextPackage);
     // The fake player of version N+1 has the JavaScript of version N, which refuses a bundle of

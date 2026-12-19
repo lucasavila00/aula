@@ -2,14 +2,16 @@
 // Keycloak in Docker (the realms of keycloak/), an install of the packed @beff/aula-cloud as a
 // company has it (`aula-cloud init`, its .env, `npm install`) with the packed player of this
 // checkout in place of the one on npm, `aula-cloud dev` (Wrangler, with its Containers in Docker),
-// and the calls of the MCP server and of the upload URL.
+// the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and
+// of the upload URL.
 //
-// The ports are fixed: the realms put the app's URL in the audience of their tokens, and
+// The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
 // `aula-cloud dev` serves the app at http://localhost:8787. So each cloud project of
 // playwright.config.ts runs one test at a time, in one worker, and the two cloud groups run in
 // different CI jobs (separate runners): the fixture `cloud` packs the packages and starts Keycloak
 // one time for each job.
 import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
@@ -19,7 +21,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { expect, test as base } from "@playwright/test";
+import { type BrowserContext, expect, test as base } from "@playwright/test";
 
 import { FIXTURES_SITE } from "./sites.ts";
 
@@ -326,14 +328,94 @@ export async function putHosted(app: string, manifest: unknown): Promise<unknown
   return hostedFiles;
 }
 
-/** An access token of Keycloak for the user of the realm, by the client `client`. */
-export async function token(realm: string, client: string): Promise<string> {
-  const answer = await fetch(`${KEYCLOAK}/realms/${realm}/protocol/openid-connect/token`, {
+/** The redirect URI of the MCP client of the tests: a port of this machine where nothing listens.
+ * The browser of a sign-in never loads it: the page of the sign-in answers it itself. */
+const CLIENT_CALLBACK = "http://127.0.0.1:9/callback";
+
+/** The tokens of the app that /token gives an MCP client. */
+export interface Tokens {
+  readonly access: string;
+  readonly refresh: string;
+  readonly expiresIn: number;
+}
+
+/** The answer of /token of the app to `grant`: its status, and the tokens or the error. */
+export async function appToken(
+  grant: Record<string, string>,
+): Promise<{ status: number; tokens: Tokens | null | undefined; error: string | null | undefined }> {
+  const answer = await fetch(`${APP}/token`, { method: "POST", body: new URLSearchParams(grant) });
+  const json: unknown = await answer.json();
+  const field = (name: string): unknown => Reflect.get(Object(json), name);
+  const access = field("access_token");
+  const refresh = field("refresh_token");
+  return {
+    status: answer.status,
+    tokens:
+      typeof access === "string" && typeof refresh === "string"
+        ? { access, refresh, expiresIn: Number(field("expires_in")) }
+        : null,
+    error: typeof field("error") === "string" ? String(field("error")) : null,
+  };
+}
+
+/** An MCP client that signs in at the app as Claude Code does, with no client ID or port of its
+ * own: it registers (/register), the person allows it and signs in at Keycloak as alice in
+ * `context` (a browser context of its own: the web app signs in in another), and the client takes
+ * the tokens of the code (/token). */
+export async function signIn(context: BrowserContext): Promise<{ client: string } & Tokens> {
+  const registered = await fetch(`${APP}/register`, {
     method: "POST",
-    body: new URLSearchParams({ grant_type: "password", client_id: client, username: "alice", password: "alice" }),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      client_name: "the MCP client of the tests",
+      redirect_uris: [CLIENT_CALLBACK],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+    }),
   });
-  expect(answer.status).toBe(200);
-  return String(Reflect.get(Object(await answer.json()), "access_token"));
+  expect(registered.status).toBe(201);
+  const client = String(Reflect.get(Object(await registered.json()), "client_id"));
+  const verifier = randomBytes(32).toString("base64url");
+  const authorize = new URL(`${APP}/authorize`);
+  for (const [name, value] of [
+    ["response_type", "code"],
+    ["client_id", client],
+    ["redirect_uri", CLIENT_CALLBACK],
+    ["code_challenge", createHash("sha256").update(verifier).digest("base64url")],
+    ["code_challenge_method", "S256"],
+    ["state", "the state of the client"],
+    ["resource", `${APP}/mcp`],
+  ] as const) {
+    authorize.searchParams.set(name, value);
+  }
+  const page = await context.newPage();
+  await page.route(`${CLIENT_CALLBACK}?**`, (route) => route.fulfill({ status: 200, body: "signed in" }));
+  await page.goto(authorize.href);
+  await expect(page.getByText("Allow the MCP client of the tests to use aula-cloud?")).toBeVisible();
+  await expect(page.getByText("An app on your computer")).toBeVisible();
+  await page.getByRole("button", { name: "Allow" }).click();
+  const back = (url: URL) => url.href.startsWith(`${CLIENT_CALLBACK}?`);
+  await page.waitForURL((url) => back(url) || url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
+  if (!back(new URL(page.url()))) {
+    await page.locator("#username").fill("alice");
+    await page.locator("#password").fill("alice");
+    await page.locator("#kc-login").click();
+    await page.waitForURL(back);
+  }
+  const returned = new URL(page.url()).searchParams;
+  await page.close();
+  expect(returned.get("state")).toBe("the state of the client");
+  const { status, tokens } = await appToken({
+    grant_type: "authorization_code",
+    code: returned.get("code") ?? "",
+    redirect_uri: CLIENT_CALLBACK,
+    client_id: client,
+    code_verifier: verifier,
+  });
+  expect(status).toBe(200);
+  if (tokens == null) throw new Error("/token gave no tokens for the code");
+  return { client, ...tokens };
 }
 
 /** A call of the MCP server, with the token `bearer`. */

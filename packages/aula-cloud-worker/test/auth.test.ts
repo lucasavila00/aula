@@ -25,6 +25,7 @@ const config: Settings = {
   media: new URL("https://media.example.com"),
   issuer: `data:application/json,${encodeURIComponent(JSON.stringify(discovery))}#`,
   clientId: "aula-cloud",
+  clientSecret: "client secret",
   secret: "secret",
   maxBytes: 1000,
   language: "en",

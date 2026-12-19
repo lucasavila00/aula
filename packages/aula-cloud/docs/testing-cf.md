@@ -35,14 +35,14 @@ Set these once. Each later step uses them.
 The test uses only the included amounts.
 
 1. On this machine: Node 26, Git 2.32 or later, and a running Docker (`wrangler deploy` builds the image of the Container).
-2. Make an account API token for `aula-cloud deploy` (`POST /accounts/<ACCOUNT_ID>/tokens`). Give it these permission groups (`GET /accounts/<ACCOUNT_ID>/tokens/permission_groups` gives their IDs): Workers Scripts Write, Workers R2 Storage Write, D1 Write, Workers Containers Write, Cloudchamber Write, Artifacts Write, Account Settings Read. This is `CLOUDFLARE_API_TOKEN`.
+2. Make an account API token for `aula-cloud deploy` (`POST /accounts/<ACCOUNT_ID>/tokens`). Give it these permission groups (`GET /accounts/<ACCOUNT_ID>/tokens/permission_groups` gives their IDs): Workers Scripts Write, Workers R2 Storage Write, Workers KV Storage Write, D1 Write, Workers Containers Write, Cloudchamber Write, Artifacts Write, Account Settings Read. This is `CLOUDFLARE_API_TOKEN`.
 
 ## 1. The Access for SaaS application
 
 1. Find the login method: `GET /accounts/<ACCOUNT_ID>/access/identity_providers`. Take one that the tester's browser is signed in to; else the one with `type: "onetimepin"`. If there is none, make it: `POST` the same path with `{ "name": "One-time PIN", "type": "onetimepin", "config": {} }`.
 2. Make a policy that lets the tester in: `POST /accounts/<ACCOUNT_ID>/access/policies` with `{ "name": "aula-cloud test", "decision": "allow", "include": [{ "email": { "email": "<TESTER>" } }] }`.
-3. Make the application as [Cloudflare Access](../OPERATING.md#cloudflare-access) of OPERATING.md tells, with the name `aula-cloud test`, this policy, `"app_launcher_visible": false` and `"allowed_idps": ["<the ID of the login method>"]`. Keep `OIDC_ISSUER` and `OIDC_CLIENT_ID`.
-4. Check the discovery: `curl -s <OIDC_ISSUER>/.well-known/openid-configuration`. It must have `issuer` equal to `OIDC_ISSUER`, `jwks_uri`, `authorization_endpoint`, `token_endpoint`, and `none` in `token_endpoint_auth_methods`.
+3. Make the application as [Cloudflare Access](../OPERATING.md#cloudflare-access) of OPERATING.md tells, with the name `aula-cloud test`, this policy, `"app_launcher_visible": false` and `"allowed_idps": ["<the ID of the login method>"]`. Keep `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`.
+4. Check the discovery: `curl -s <OIDC_ISSUER>/.well-known/openid-configuration`. It must have `issuer` equal to `OIDC_ISSUER`, `jwks_uri`, `authorization_endpoint`, and `token_endpoint`.
 
 ## 2. The install
 
@@ -64,23 +64,44 @@ Do steps 1, 2 and 4 to 7 of [The first install](../OPERATING.md#the-first-instal
 | The token | Read the cookie `aula-session` of `<APP_URL>` from the browser. Decode the middle part of the JWT (base64url). | `iss` is `OIDC_ISSUER`, `client_id` is `OIDC_CLIENT_ID`, `email` is `<TESTER>`, `exp - iat` is `3600` |
 | Create a repository | On the front page, create the repository `smoke`. | The page of `smoke` |
 
-Keep the value of `aula-session`: it is `TOKEN` in the next steps. If the cookie is not a JWT, or one check of the token fails, stop and report the decoded token.
+If the cookie is not a JWT, or one check of the token fails, stop and report the decoded token.
 
 ## 4. Test the MCP server
 
+The app is the OAuth server of the MCP clients. Get a token of the app as a client does: register, sign in in the browser, and take the token of the code.
+
 ```bash
-curl -s <APP_URL>/.well-known/oauth-protected-resource
+curl -s <APP_URL>/.well-known/oauth-protected-resource/mcp
+curl -s <APP_URL>/.well-known/oauth-authorization-server
 curl -si -X POST <APP_URL>/mcp -H 'Content-Type: application/json' -d '{}'
+curl -s -X POST <APP_URL>/register -H 'Content-Type: application/json' \
+  -d '{"client_name":"smoke","redirect_uris":["http://127.0.0.1:9/callback"],"token_endpoint_auth_method":"none"}'
+```
+
+| Check | Expected |
+| --- | --- |
+| The resource metadata | `resource` is `<APP_URL>/mcp`, `authorization_servers` is `["<APP_URL>"]` |
+| The server metadata | `authorization_endpoint` is `<APP_URL>/authorize`, `token_endpoint` is `<APP_URL>/token`, `registration_endpoint` is `<APP_URL>/register` |
+| No token | `401`, with `resource_metadata="<APP_URL>/.well-known/oauth-protected-resource/mcp"` in `WWW-Authenticate` |
+| Register | `201`, with a `client_id` |
+
+Then, with a PKCE verifier and its S256 challenge:
+
+| Step | Command or action | Expected |
+| --- | --- | --- |
+| Sign in | In the browser, open `<APP_URL>/authorize?response_type=code&client_id=<client_id>&redirect_uri=http://127.0.0.1:9/callback&code_challenge=<challenge>&code_challenge_method=S256&state=smoke`. Select **Allow**. | Access signs the tester in. The browser goes to `http://127.0.0.1:9/callback?code=…&state=smoke` (the page does not load: take the code from the address). |
+| Token | `POST <APP_URL>/token` with `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id` and `code_verifier` | `access_token`, `refresh_token`, `expires_in` `3600`. The access token is `TOKEN` in the next steps. |
+| `list` | `tools/call` `list` with `TOKEN` (below) | `200`, and the text names the repository `smoke` |
+| Refresh | `POST <APP_URL>/token` with `grant_type=refresh_token`, `refresh_token` and `client_id` | A new `access_token` and `refresh_token`. `list` with the new access token gives `200`. |
+| Revoke at Access | `POST /accounts/<ACCOUNT_ID>/access/organizations/revoke_user` with `{ "email": "<TESTER>" }`, then refresh again with the new refresh token | `400`, `invalid_grant` |
+
+```bash
 curl -s -X POST <APP_URL>/mcp -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list","arguments":{}}}'
 ```
 
-| Check | Expected |
-| --- | --- |
-| The metadata | `resource` is `APP_URL`, `authorization_servers` is `[OIDC_ISSUER]`, `scopes_supported` is `["openid"]` |
-| No token | `401`, with `WWW-Authenticate: Bearer resource_metadata="<APP_URL>/.well-known/oauth-protected-resource"` |
-| `list` with `TOKEN` | `200`, and the text names the repository `smoke` |
+Sign in again as above for the next steps.
 
 ## 5. Test an upload, a push, a build and a publish
 
@@ -122,16 +143,14 @@ npx aula check && npx aula site out
 ## 6. Add the connector in Claude
 
 1. In claude.ai, open **Settings**, then **Connectors**, then **Add custom connector**.
-2. Name: `aula-cloud test`. URL: `<APP_URL>/mcp`. Under **Advanced settings**, OAuth Client ID: `OIDC_CLIENT_ID`. Leave the client secret empty.
-3. Select **Connect**. Access signs the tester in, and the browser goes back to claude.ai. The connector shows as connected.
+2. Name: `aula-cloud test`. URL: `<APP_URL>/mcp`. Leave **Advanced settings** empty.
+3. Select **Connect**. The app asks to allow Claude: select **Allow**. Access signs the tester in, and the browser goes back to claude.ai. The connector shows as connected.
 4. In a new chat, with the connector on, ask: "List the repositories of aula-cloud test, then show the published video of smoke."
 
 | Check | Expected |
 | --- | --- |
 | The tool `list` | Claude calls it, and its answer names `smoke` and its published link. |
 | The tool `show` | The chat shows a card of `two-columns`, with `published`. **Open the video** plays it in a new tab. |
-
-If Claude refuses the issuer before the Access page opens, report the error of claude.ai: the discovery of Access has no `code_challenge_methods_supported`, and the [MCP specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#authorization-code-protection) tells a client to refuse such an issuer.
 
 ## 7. Clean up
 
