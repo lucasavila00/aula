@@ -79,6 +79,8 @@ Then ask Claude for a video. Claude shows a card for each video:
 
 ### See and publish the videos
 
+The web app shows each repository's videos, code and branches.
+
 With `VISIBILITY=public` in `.env`, the front page, the repository pages and every video link show the published videos to anyone; only people who sign in see the branches and the buttons to publish. With the default `VISIBILITY=private`, every page, video link and file of the media origin needs a sign-in.
 
 | Page | Shows |

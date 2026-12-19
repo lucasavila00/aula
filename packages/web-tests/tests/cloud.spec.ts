@@ -881,6 +881,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     );
     await expect(page.getByRole("button", { name: "More about finance" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
+    const tabs = page.getByRole("navigation", { name: "Repository tabs" });
+    await expect(tabs.getByRole("link", { name: "Videos", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("link", { name: "Code", exact: true })).toHaveCount(0);
+    await expect(tabs.getByRole("link", { name: "Branches", exact: true })).toHaveCount(0);
     const series = page.getByRole("region", { name: "Finance", exact: true });
     await expect(series.getByRole("heading", { name: "Finance" })).toBeVisible();
     await expect(series).toContainText("2 videos");
@@ -893,8 +897,14 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
     await plays(page);
 
-    // A reader gets 404, not 403, for the branch pages, the actions and the git views.
-    for (const path of ["/repositories/finance/branches", "/repositories/finance/branches/bob/columns"]) {
+    // A reader gets 404, not 403, for the branch pages, the code pages, the actions and the git views.
+    for (const path of [
+      "/repositories/finance/branches",
+      "/repositories/finance/branches/bob/columns",
+      "/repositories/finance/tree",
+      "/repositories/finance/tree/main",
+      "/repositories/finance/blob/main/aula.json",
+    ]) {
       const answer = await fetch(`${APP}${path}`, { redirect: "manual" });
       expect(answer.status, path).toBe(404);
     }
@@ -934,6 +944,41 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     // The reads of the git views need the writer's session: no session on a public install is a
     // reader, which gets 404.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(404);
+  });
+
+  await test.step("a repository has Videos, Code and Branches tabs: its video plays, its files open and a branch is listed", async () => {
+    const tabs = page.getByRole("navigation", { name: "Repository tabs" });
+    await expect(tabs.getByRole("link", { name: "Videos", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("link", { name: "Code", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "Branches", exact: true })).toBeVisible();
+
+    // A video of the Videos tab plays at its published link.
+    const series = page.getByRole("region", { name: "Finance", exact: true });
+    const video = series.getByRole("link", { name: /^Two Columns(?! Short)/ });
+    const opened = page.waitForRequest(`${APP}/r/finance/two-columns/`);
+    await video.click();
+    await opened;
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await plays(page);
+
+    // The Code tab shows the files of main, and a file opens at its blob URL.
+    await page.goto(`${APP}/repositories/finance`);
+    await tabs.getByRole("link", { name: "Code", exact: true }).click();
+    await page.waitForURL(`${APP}/repositories/finance/tree`);
+    await expect(page.getByRole("tab", { name: /Compare/ })).toHaveCount(0);
+    const file = page.getByRole("treeitem", { name: "aula.json", exact: true });
+    await expect(file).toBeVisible();
+    await file.click();
+    await page.waitForURL(`${APP}/repositories/finance/blob/main/aula.json`);
+    await expect(page.getByRole("region", { name: "Contents of aula.json" })).toContainText('"entry": "./index.ts"');
+    await page.reload();
+    await expect(page).toHaveURL(`${APP}/repositories/finance/blob/main/aula.json`);
+    await expect(page.getByRole("region", { name: "Contents of aula.json" })).toContainText('"entry": "./index.ts"');
+
+    // The Branches tab lists the branches of the test, with their check.
+    await tabs.getByRole("link", { name: "Branches", exact: true }).click();
+    await page.waitForURL(`${APP}/repositories/finance/branches`);
+    await expect(page.getByRole("row").filter({ hasText: "bob/columns" })).toBeVisible();
   });
 
   await test.step("the front page lists the published videos of each repository, and one plays", async () => {

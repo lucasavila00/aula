@@ -1,10 +1,11 @@
 // The pages of the web app: each shows the props that its route of the Worker gives
 // (src/web.ts). The front page shows the published videos of each repository under its banner;
-// the page of a repository shows them by series. A video opens at its published link, in the
-// player of its aula version. The git views of a branch are Cloudflare's Kumo block
-// (kumo/artifacts/, copied in by `npx @cloudflare/kumo add Artifacts`) and the hooks of
-// @cloudflare/artifacts, which read the handler of the Worker at /api/artifacts/. The pictures are
-// placeholders: what fills them comes later.
+// the page of a repository has tabs for its published videos, its code and its branches. A video
+// opens at its published link, in the player of its aula version. The git views of a branch and
+// of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
+// `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
+// handler of the Worker at /api/artifacts/. The pictures are placeholders: what fills them comes
+// later.
 import {
   Badge,
   Banner,
@@ -19,11 +20,19 @@ import {
   Table,
   Text,
 } from "@cloudflare/kumo";
-import { ArtifactsProvider, useCompareBranches } from "@cloudflare/artifacts/react";
+import { ArtifactsProvider, useArtifactsLoaders, useCompareBranches } from "@cloudflare/artifacts/react";
 import { Link, type ResolvedComponent, router, usePage } from "@inertiajs/react";
 import type { FormEvent, ReactNode } from "react";
 
-import { ArtifactsDiffBrowser } from "./kumo/artifacts/artifacts.tsx";
+import {
+  ArtifactsLayout,
+  ArtifactsDiffBrowser,
+  type ArtifactsLocation,
+  type ArtifactsProps,
+  type ArtifactsRepoLocation,
+} from "./kumo/artifacts/artifacts.tsx";
+import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
+import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
@@ -61,8 +70,29 @@ interface Series {
 }
 
 const repositoryUrl = (repository: string): string => `/repositories/${repository}`;
+const encodedPath = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 const branchUrl = (repository: string, branch: string): string =>
-  `/repositories/${repository}/branches/${branch.split("/").map(encodeURIComponent).join("/")}`;
+  `/repositories/${repository}/branches/${encodedPath(branch)}`;
+
+/** The URL of the code browser at a place: the tree and blob paths of GitHub, with the ref before
+ * the path. The commits tab of the block is the tree of the ref with `?tab=commits`. */
+const codeUrl = (repository: string, location: ArtifactsLocation): string => {
+  if (location.view === "create") return repositoryUrl(repository);
+  const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
+  const tree = `${repositoryUrl(repository)}/tree/${encodedPath(ref)}`;
+  const tab = location.tab ?? "files";
+  if (tab === "commits") {
+    const query = new URLSearchParams({ tab: "commits" });
+    if (location.commit != null && location.commit !== "") query.set("commit", location.commit);
+    return `${tree}?${query.toString()}`;
+  }
+  if (tab !== "files") return tree;
+  if (location.file != null && location.file !== "") {
+    return `${repositoryUrl(repository)}/blob/${encodedPath(ref)}/${encodedPath(location.file)}`;
+  }
+  const path = location.path ?? "";
+  return path === "" ? tree : `${tree}/${encodedPath(path)}`;
+};
 
 /** The name of a video: its folder, or the repository's name for a repository of one video. */
 const videoName = (repository: string, video: string): string => (video === "" ? repository : video);
@@ -139,20 +169,69 @@ function Top({
   );
 }
 
+type RepositoryTab = "videos" | "code" | "branches";
+
+/** The tabs of a repository, as GitHub shows them: Videos, Code and Branches. A reader sees only
+ * the published Videos. */
+function RepositoryTabs({ repository, current }: { repository: string; current: RepositoryTab }) {
+  const { level } = usePage<{ level: Level }>().props;
+  const tabs: { id: RepositoryTab; href: string; label: ReactNode }[] = [
+    { id: "videos", href: repositoryUrl(repository), label: "Videos" },
+  ];
+  if (level === "writer") {
+    tabs.push(
+      {
+        id: "code",
+        href: `${repositoryUrl(repository)}/tree`,
+        label: (
+          <>
+            <span aria-hidden="true" className="font-mono text-[13px] text-app-subtle">
+              &lt;&gt;
+            </span>{" "}
+            Code
+          </>
+        ),
+      },
+      { id: "branches", href: `${repositoryUrl(repository)}/branches`, label: "Branches" },
+    );
+  }
+  return (
+    <nav aria-label="Repository tabs" className="flex items-center gap-1 overflow-x-auto border-b border-app-line">
+      {tabs.map(({ id, href, label }) => (
+        <Link
+          key={id}
+          href={href}
+          aria-current={current === id ? "page" : undefined}
+          className={`-mb-px inline-flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-3 pt-2 pb-2.5 text-[14px] leading-5 font-medium ${
+            current === id
+              ? "border-kumo-brand text-app-strong"
+              : "border-transparent text-app-subtle hover:border-app-line hover:text-app-default"
+          }`}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 function Shell({
   trail,
   level,
   user,
+  tabs,
   children,
 }: {
   trail: readonly (readonly [string, string])[];
   level: Level;
   user?: string | null | undefined;
+  tabs?: ReactNode | null | undefined;
   children: ReactNode;
 }) {
   return (
     <main className={`${PAGE} ${SHELL}`}>
       <Top trail={trail} level={level} user={user} />
+      {tabs != null && <div className="-mb-4">{tabs}</div>}
       {children}
     </main>
   );
@@ -179,7 +258,7 @@ function Player({ title, link }: { title: string; link: string }) {
   );
 }
 
-/** The menu of a repository: its branches, and Delete. */
+/** The menu of a repository: Delete. */
 function RepositoryMenu({ repository }: { repository: string }) {
   return (
     <div className="absolute top-4 right-4 flex-none">
@@ -206,12 +285,6 @@ function RepositoryMenu({ repository }: { repository: string }) {
           sideOffset={4}
           className="absolute top-[calc(100%_+_4px)] right-0 z-5 flex min-w-[140px] flex-col rounded-lg bg-app-base p-1 text-kumo-default ring-0 [box-shadow:0_0_0_1px_var(--color-app-line),0_8px_24px_oklch(0%_0_0/0.12)]!"
         >
-          <DropdownMenu.Item
-            className="min-h-0 leading-5"
-            onClick={() => router.visit(`${repositoryUrl(repository)}/branches`)}
-          >
-            Branches
-          </DropdownMenu.Item>
           <DropdownMenu.Item
             variant="danger"
             className="min-h-0 leading-5"
@@ -384,6 +457,7 @@ function Repository({
             [repository, repositoryUrl(repository)],
           ]}
         />
+        <RepositoryTabs repository={repository} current="videos" />
       </div>
       <section
         className={`relative flex min-h-[380px] flex-col justify-end gap-2 rounded-none p-10 ${PICTURE_FILL} upto640:min-h-60 upto640:p-5`}
@@ -455,6 +529,7 @@ function Branches({
     <Shell
       level={level}
       user={user}
+      tabs={<RepositoryTabs repository={repository} current="branches" />}
       trail={[
         ["Videos", "/"],
         [repository, repositoryUrl(repository)],
@@ -559,6 +634,7 @@ function Branch({
     <Shell
       level={level}
       user={user}
+      tabs={<RepositoryTabs repository={repository} current="branches" />}
       trail={[
         ["Videos", "/"],
         [repository, repositoryUrl(repository)],
@@ -622,10 +698,72 @@ function Branch({
   );
 }
 
+/** The code browser of a repository: the Kumo Artifacts block, at a ref and a path, controlled by
+ * the URL of the page. */
+function CodeBrowser({ repository, location }: { repository: string; location: ArtifactsRepoLocation }) {
+  return (
+    <ArtifactsProvider baseUrl="/api/artifacts" namespace={NAMESPACE}>
+      <CodeBlock repository={repository} location={location} />
+    </ArtifactsProvider>
+  );
+}
+
+function CodeBlock({ repository, location }: { repository: string; location: ArtifactsRepoLocation }) {
+  const loaders = useArtifactsLoaders();
+  // Compare stays out of this page: a branch page shows the diff of a branch against main. Without
+  // the loader the block hides its Compare tab.
+  const { compare: _compare, ...read } = loaders;
+  const props: ArtifactsProps = {
+    ...read,
+    location,
+    onLocationChange: (next, details) => {
+      if (next == null || next.view === "create") return;
+      router.visit(codeUrl(repository, next), { preserveState: true, replace: details.replace });
+    },
+    getHref: (next) => (next == null ? repositoryUrl(repository) : codeUrl(repository, next)),
+  };
+  // The block has no prop for the layout of one repository: the provider takes the props and
+  // `ArtifactsLayout` takes the repository view, without the repository picker.
+  return (
+    <ArtifactsBlockProvider props={props}>
+      <ArtifactsLayout repository={<ArtifactsRepoBrowser back={false} />} />
+    </ArtifactsBlockProvider>
+  );
+}
+
+/** The page of the code of a repository: its files, a file, its README, and its commits. */
+function Code({
+  level,
+  user,
+  repository,
+  location,
+}: {
+  level: Level;
+  user?: string | null | undefined;
+  repository: string;
+  location: ArtifactsRepoLocation;
+}) {
+  return (
+    <Shell
+      level={level}
+      user={user}
+      tabs={<RepositoryTabs repository={repository} current="code" />}
+      trail={[
+        ["Videos", "/"],
+        [repository, repositoryUrl(repository)],
+        ["Code", `${repositoryUrl(repository)}/tree`],
+      ]}
+    >
+      <CodeBrowser repository={repository} location={location} />
+    </Shell>
+  );
+}
+
 /** The component of each page, by the name that the Worker gives. */
 export const pages: Readonly<Record<string, ResolvedComponent>> = {
   Videos,
   Repository,
+  Code,
   Branches,
   Branch,
 };
