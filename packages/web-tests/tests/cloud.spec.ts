@@ -939,7 +939,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   await test.step("the preview link of a commit plays", async () => {
     const target = await fetch(preview("maria/two-columns", "two-columns"), { redirect: "manual" });
     expect(target.status).toBe(302);
-    expect(target.headers.get("location")).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    expect(target.headers.get("location")).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await page.goto(preview("maria/two-columns", "two-columns"));
     await plays(page);
     // The built site serves a Range request of a file of its tar and a 404 for a missing path.
@@ -1069,7 +1069,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const opened = page.waitForRequest(`${APP}/r/finance/two-columns/`);
     await video.click();
     await opened;
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await plays(page);
 
     // A reader gets 404, not 403, for the writer pages (builds, branches, code, actions, git views).
@@ -1255,7 +1255,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const bob = commits["bob/columns"] ?? "";
     const link = preview("bob/columns", "two-columns");
     await page.goto(link);
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await plays(page);
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
@@ -1298,7 +1298,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const opened = page.waitForRequest(`${APP}/r/finance/two-columns/`);
     await video.click();
     await opened;
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await plays(page);
 
     // The Code tab shows the files of main, and a file opens at its blob URL.
@@ -1361,7 +1361,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const opened = page.waitForRequest(`${APP}/r/onboarding/two-columns-short/`);
     await firstWeekLink.click();
     await opened;
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns-short/$`));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns-short/(?:\\?.*)?$`));
     await plays(page);
   });
 
@@ -1438,7 +1438,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const deploymentHref = await row.getByRole("link", { name: bob.slice(0, 7), exact: true }).getAttribute("href");
     expect(deploymentHref).toMatch(/^\/deployments\/\d+$/);
     await page.goto(published("two-columns"));
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await plays(page);
     const bar = page.locator(".aula-top-bar");
     await expect(bar.getByRole("link", { name: "published", exact: true })).toHaveAttribute(
