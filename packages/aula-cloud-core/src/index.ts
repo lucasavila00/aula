@@ -9,9 +9,9 @@ export type {
   DiffVideo,
   DiffVideoState,
   Snapshot,
-  SnapshotChapter,
+  SnapshotChapterEntry,
   SnapshotItem,
-  SnapshotVideo,
+  SnapshotVideoEntry,
   StoredDiff,
 } from "./diff.ts";
 export {

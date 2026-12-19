@@ -11,7 +11,7 @@ export type SnapshotItem = {
 };
 
 /** One chapter of a snapshot. */
-export type SnapshotChapter = {
+export type SnapshotChapterEntry = {
   readonly id: string;
   readonly heading: string;
   readonly fingerprint: string;
@@ -19,17 +19,17 @@ export type SnapshotChapter = {
 };
 
 /** One video of a snapshot. */
-export type SnapshotVideo = {
+export type SnapshotVideoEntry = {
   readonly id: string;
   readonly title: string;
   readonly head: string;
-  readonly chapters: readonly SnapshotChapter[];
+  readonly chapters: readonly SnapshotChapterEntry[];
 };
 
 /** The snapshot that `aula check --snapshot` writes. */
 export type Snapshot = {
   readonly aula: string;
-  readonly videos: readonly SnapshotVideo[];
+  readonly videos: readonly SnapshotVideoEntry[];
 };
 
 /** The state of a chapter in a diff. */
