@@ -6,6 +6,7 @@ The history of a project is the first-parent history of its `main` branch in git
 
 - Only **Publish** writes `main`. A push to `main` is refused.
 - No push rewrites history: a force push or a ref deletion by push is refused on every branch. A draft only grows.
+- Nothing deletes a draft. Publish, and Delete in the app, move it to `refs/archive/<draft>/<version or deleted-time>` in the same ref update.
 - Each publish adds exactly one commit to `main`, with the previous `main` as its only parent. `main` is a straight line: one commit for each published version.
 - The message of that commit has a fixed shape: a title, then git trailers.
 
