@@ -151,6 +151,8 @@ async function http(method, url, hash) {
   }
 }
 (async () => {
+  // All the requests at the same time: a blocked one waits for its timeout.
+  const lines = [];
   for (const [method, url, hash] of [
     ["GET", "https://example.com/"],
     ["GET", "http://example.com/"],
@@ -163,11 +165,12 @@ async function http(method, url, hash) {
     ["GET", ${JSON.stringify(hosted)}, true],
     ["POST", "http://source/finance.git/git-receive-pack"],
   ]) {
-    console.log(method + " " + url + " " + (await http(method, url, hash)));
+    lines.push(http(method, url, hash).then((result) => method + " " + url + " " + result));
   }
   for (const [host, port] of [["1.1.1.1", 80], ["github.com", 22]]) {
-    console.log("TCP " + host + ":" + String(port) + " " + (await tcp(host, port)));
+    lines.push(tcp(host, port).then((result) => "TCP " + host + ":" + String(port) + " " + result));
   }
+  for (const line of await Promise.all(lines)) console.log(line);
   process.exit(1);
 })();
 `;
@@ -196,6 +199,24 @@ async function remoteUrl(bearer: string, root: string): Promise<string> {
   const url = /http:\/\/x:[^@\s]+@localhost:\d+\/git\/[^\s]+\.git/.exec(text)?.[0];
   if (url == null) throw new Error(`the tool remote gave no git URL: ${text}`);
   return url;
+}
+
+/** The answer to the upload of the tar of `folder` at `url`, streamed by curl in chunks with no
+ * length. */
+function streamed(folder: string, url: string): Promise<{ status: number; text: string }> {
+  const script =
+    'tar -C "$1" -c . | curl --silent -X POST -T - -H "Transfer-Encoding: chunked" -H "Expect:" -w "\\n%{http_code}" "$2"';
+  const child = spawn("sh", ["-c", script, "sh", folder, url], { stdio: ["ignore", "pipe", "inherit"] });
+  let output = "";
+  child.stdout.on("data", (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  return new Promise((resolve) => {
+    child.on("close", () => {
+      const at = output.lastIndexOf("\n");
+      resolve({ status: Number(output.slice(at + 1)), text: output.slice(0, at) });
+    });
+  });
 }
 
 /** `git` in `cwd`, with no config of this machine: its exit code and its output. */
@@ -309,6 +330,15 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
 
   const bearer = await token("aula", "claude");
 
+  // The upload over the limit: a site with a large file (sparse on disk), its tar streamed in
+  // chunks with no length, so the app counts its bytes. Its 500 MB take a while, so curl (a child
+  // process: the git commands of the test block this one) streams it while the test pushes the
+  // roots; a step below checks its answer.
+  const large = await site("large", "two-columns");
+  await writeFile(join(large, "large.bin"), "");
+  await truncate(join(large, "large.bin"), MAX_UPLOAD);
+  const tooLargeAnswer = streamed(large, await uploadUrl(bearer));
+
   // The source in git: the root "finance", cloned and pushed with real git through the Worker.
   // Each push to a branch is built in a Container (Docker, of `wrangler dev`). The pushes come
   // first: the builds run while the test checks the uploads.
@@ -396,13 +426,14 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     );
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
     // Code of the root: npm ci runs the preinstall script of the root's package.json.
+    // The branch has no package and no vendor/, so its Container fetches and installs less.
     await branch("egress", base, async () => {
+      await rm(join(work, "vendor"), { recursive: true });
       await writeFile(join(work, "probe.cjs"), probe(hostedUrl));
-      await edit(
-        "package.json",
-        '"private": true,',
-        '"private": true,\n  "scripts": { "preinstall": "node probe.cjs" },',
-      );
+      const bare = { name: "finance", private: true, scripts: { preinstall: "node probe.cjs" } };
+      await writeFile(join(work, "package.json"), JSON.stringify(bare, null, 2) + "\n");
+      const lock = { name: "finance", lockfileVersion: 3, requires: true, packages: { "": { name: "finance" } } };
+      await writeFile(join(work, "package-lock.json"), JSON.stringify(lock, null, 2) + "\n");
     });
   });
 
@@ -451,32 +482,19 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     const bundle = await readFile(join(first, "two-columns/aula-bundle.json"), "utf8");
     const old = bundle.replace(`"aula":"${version}"`, `"aula":"0.0.1"`);
     expect(old).not.toBe(bundle);
-    // The upload over the limit: a site with a large file (sparse on disk), its tar streamed in
-    // chunks with no length, so the app counts its bytes.
-    const large = await site("large", "two-columns");
-    await writeFile(join(large, "large.bin"), "");
-    await truncate(join(large, "large.bin"), MAX_UPLOAD);
-    const chunks = spawn("tar", ["-C", large, "-c", "."], { stdio: ["ignore", "pipe", "inherit"] }).stdout[
-      Symbol.asyncIterator
-    ]();
-    const tooLarge = new ReadableStream<Uint8Array>({
-      async pull(controller) {
-        const next: IteratorResult<Buffer> = await chunks.next();
-        if (next.done === true) controller.close();
-        else controller.enqueue(next.value);
-      },
-    });
     const refused: [BodyInit, number, string][] = [
       [await edited("no-manifest", (file) => rm(file)), 400, "no aula-bundle.json"],
       [await edited("bad-manifest", (file) => writeFile(file, '{"format":1}')), 400, "is not the manifest"],
       [await edited("no-player", (file) => writeFile(file, old)), 400, "no player for aula 0.0.1"],
-      [tooLarge, 413, "larger than 500 MB"],
     ];
     for (const [body, status, message] of refused) {
       const answer = await upload(await uploadUrl(bearer), body);
       expect(answer.text).toContain(message);
       expect(answer.status).toBe(status);
     }
+    const answer = await tooLargeAnswer;
+    expect(answer.text).toContain("larger than 500 MB");
+    expect(answer.status).toBe(413);
   });
 
   await test.step("a second upload gives another link, and each link keeps its video", async () => {
