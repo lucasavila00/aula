@@ -397,6 +397,7 @@ export const branchEmptyWriter: BranchProps = {
   main: null,
   check: passed,
   videos: [],
+  review: { state: "none" },
   refused: null,
 };
 export const branchEmptyReader: BranchProps = {
@@ -407,6 +408,7 @@ export const branchEmptyReader: BranchProps = {
   main: null,
   check: passed,
   videos: [],
+  review: { state: "none" },
   refused: null,
 };
 export const branchTypicalWriter: BranchProps = {
@@ -417,6 +419,7 @@ export const branchTypicalWriter: BranchProps = {
   main: DEMO_MAIN,
   check: passed,
   videos: branchVideos,
+  review: { state: "none" },
   refused: null,
 };
 export const branchTypicalReader: BranchProps = {
@@ -427,6 +430,7 @@ export const branchTypicalReader: BranchProps = {
   main: DEMO_MAIN,
   check: passed,
   videos: branchVideos,
+  review: { state: "none" },
   refused: null,
 };
 export const branchFailedBuild: BranchProps = {
@@ -437,6 +441,7 @@ export const branchFailedBuild: BranchProps = {
   main: DEMO_MAIN,
   check: failed,
   videos: branchVideos,
+  review: { state: "none" },
   refused: null,
 };
 export const branchBuilding: BranchProps = {
@@ -447,6 +452,7 @@ export const branchBuilding: BranchProps = {
   main: DEMO_MAIN,
   check: building,
   videos: branchVideos,
+  review: { state: "none" },
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -462,6 +468,7 @@ export const branchLongNames: BranchProps = {
       main: "about:blank",
     },
   ],
+  review: { state: "none" },
   refused: null,
 };
 export const branchPublishRefused: BranchProps = {
@@ -472,7 +479,50 @@ export const branchPublishRefused: BranchProps = {
   main: DEMO_MAIN,
   check: passed,
   videos: branchVideos,
-  refused: "main has a newer commit: merge main and push again",
+  review: { state: "none" },
+  refused: { message: "publish refused: main has a newer commit: merge main and push again" },
+};
+
+const approvedVerdict = {
+  commit: DEMO_FEATURE,
+  author: OTHER_AUTHOR,
+  verdict: "approved" as const,
+  created: "2026-12-18T14:10:00Z",
+};
+const changesVerdict = {
+  commit: DEMO_FEATURE,
+  author: OTHER_AUTHOR,
+  verdict: "changes" as const,
+  created: "2026-12-18T14:10:00Z",
+};
+
+export const branchApproved: BranchProps = {
+  ...branchTypicalWriter,
+  review: { state: "head", verdict: approvedVerdict },
+};
+export const branchChangesAsked: BranchProps = {
+  ...branchTypicalWriter,
+  review: { state: "head", verdict: changesVerdict },
+};
+export const branchNewerVersion: BranchProps = {
+  ...branchTypicalWriter,
+  review: { state: "newer", verdict: approvedVerdict, newer: 1 },
+};
+export const branchNewerVersionDeveloperMode: BranchProps = {
+  ...page("writer", "feature/add-docs", { trail: branchTrail("demo-videos"), developerMode: true }),
+  repository: "demo-videos",
+  branch: "feature/add-docs",
+  commit: DEMO_FEATURE,
+  main: DEMO_MAIN,
+  check: passed,
+  review: { state: "newer", verdict: { ...approvedVerdict, commit: DEMO_MAIN }, newer: 2 },
+  videos: branchVideos,
+  refused: null,
+};
+export const branchPublishNeedsApproval: BranchProps = {
+  ...branchTypicalWriter,
+  review: { state: "none" },
+  refused: { approval: DEMO_FEATURE },
 };
 
 // The Commits page.
@@ -1057,6 +1107,7 @@ export const branchDeveloperModeOff: BranchProps = {
   commit: DEMO_FEATURE,
   main: DEMO_MAIN,
   check: passed,
+  review: { state: "head", verdict: approvedVerdict },
   videos: branchVideos,
   refused: null,
 };

@@ -6,7 +6,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | --- | --- |
 | A person who asks Claude for a video | A card for the video in the chat, which opens it and publishes it. |
 | A viewer | A link that plays the video in the browser. On a private install, the person signs in first. |
-| A reviewer | A page for each change: the new video beside the published video, the code diff and the result of the checks. |
+| A reviewer | A page for each change: the new video beside the published video, the code diff and the result of the checks. A person approves the change or asks for changes there. |
 | The IT admin | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`. |
 
 An old video continues to play after an upgrade: the Worker keeps the player of each aula version in R2, from npm the first time a site needs it.
@@ -74,7 +74,7 @@ Then ask Claude for a video. Claude shows a card for each video:
 | Button | Does |
 | --- | --- |
 | **Open the video** | Plays the video in a new browser tab. |
-| **Publish** | Publishes the video. The card shows the published link, or why the app refused. |
+| **Publish** | Publishes the video after a person approved the latest version on the branch page. The card shows the published link, or why the app refused. |
 
 ### See and publish the videos
 
@@ -89,7 +89,7 @@ With `"visibility": "public"` in `aula-cloud.jsonc`, the front page, the reposit
 | The builds | Every build of every repository, newest first: its repository, branch, commit, state, time and whether it was published. A build shows its errors, its videos and its deployment. |
 | The deployments | Every publish, newest first: the repository, the commit that became `main`, who published it, how and when, with its published links and its build. |
 | The branches of a repository | Each change that is not published, with the result of its check. |
-| A branch | The new video beside the published video, **Publish**, its **History** and, with developer mode on, the code diff. |
+| A branch | The new video beside the published video, **Approve**, **Ask for changes**, the review state, **Publish**, its **History** and, with developer mode on, the code diff. |
 | The history of a branch | Each commit, newest first: its message, author, time, short hash and the state of its build. A row opens the commit's page. |
 | A commit | Its message, the links of its videos when the build passed and, with developer mode on, its code diff against its parent. |
 
@@ -97,6 +97,6 @@ Every page has the same top bar: the name of the app, the breadcrumbs of the pag
 
 **Developer mode** is off by default. With it off, a repository page has no **Code** tab, a branch page has no **Code diff against main** section and a commit page has no code diff: a person sees only the videos and their descriptions. With it on, the code and the diffs are there. The setting belongs to the person and stays on each device and after a sign-out. Developer mode hides the code; it does not protect it: a reader who opens the URL of the Code tab directly still sees it (ADR 25).
 
-**Publish** works when the check of the branch passed. If it cannot publish, the page shows why. The published link of a video does not change: after a publish it plays the new video.
+**Publish** works when a person approved the latest version on the branch page and its check passed. A new push has no approval, and the page shows that a newer version is not approved until a person approves it. Only people approve: the MCP tools write no verdict. If Publish cannot publish, the page shows why. The published link of a video does not change: after a publish it plays the new video.
 
 A contributor to aula-cloud reads [AGENTS.md](AGENTS.md).

@@ -8,6 +8,7 @@ import http from "isomorphic-git/http/web";
 
 import { memoryFs } from "./memory-fs.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
+import { headsOf } from "./records.ts";
 
 /** The branch that only publish moves. */
 export const MAIN = "refs/heads/main";
@@ -54,12 +55,10 @@ export async function branches(repo: ArtifactsRepo, url: string): Promise<{ ref:
   return refs;
 }
 
-/** The commit of main of a repository, or null when the repository or its main does not exist. */
-export async function mainOf(artifacts: Artifacts, name: string): Promise<string | null | undefined> {
+/** The commit of main of a repository, or null when it does not exist. */
+export async function mainOf(db: D1Database, name: string): Promise<string | null | undefined> {
   if (!validRepository(name)) return null;
-  using repo = await repository(artifacts, name);
-  if (repo == null) return null;
-  return (await branches(repo, (await repo.info()).remote)).find(({ ref }) => ref === MAIN)?.oid;
+  return (await headsOf(db, name)).find(({ branch }) => branch === "main")?.commit;
 }
 
 /** A branch and its commit. */
@@ -74,21 +73,27 @@ export interface Repository {
   readonly branches: readonly Branch[];
 }
 
-/** The repositories and their branches. */
-export async function list(artifacts: Artifacts): Promise<Repository[]> {
-  const repositories: Repository[] = [];
+/** The repositories and their branches: the names from Artifacts and the heads from D1. */
+export async function list(artifacts: Artifacts, db: D1Database): Promise<Repository[]> {
+  const names: string[] = [];
   let cursor: string | null | undefined;
   do {
     const page = await artifacts.list(cursor == null ? { limit: 200 } : { limit: 200, cursor });
-    for (const { name } of page.repos) {
-      using repo = await artifacts.get(name);
-      const refs = await branches(repo, (await repo.info()).remote);
-      const named = refs.map(({ ref, oid }) => ({ name: ref.slice(BRANCH.length), commit: oid }));
-      repositories.push({ repository: name, branches: named.toSorted((a, b) => a.name.localeCompare(b.name)) });
-    }
+    names.push(...page.repos.map(({ name }) => name));
     cursor = page.cursor;
   } while (cursor != null);
-  return repositories;
+  const heads = new Map<string, { name: string; commit: string }[]>();
+  for (const { repository: repoName, branch, commit } of await headsOf(db)) {
+    const listed = heads.get(repoName) ?? [];
+    listed.push({ name: branch, commit });
+    heads.set(repoName, listed);
+  }
+  return names
+    .toSorted((a, b) => a.localeCompare(b))
+    .map((repoName) => ({
+      repository: repoName,
+      branches: (heads.get(repoName) ?? []).toSorted((a, b) => a.name.localeCompare(b.name)),
+    }));
 }
 
 /** The Artifacts repository of an aula repository; the first call makes it. */

@@ -2,6 +2,18 @@
 // and the web app share. No I/O, no React and no Worker API.
 export { cardLine } from "./card.ts";
 export type { Card } from "./card.ts";
+export type {
+  Diff,
+  DiffChapter,
+  DiffChapterState,
+  DiffVideo,
+  DiffVideoState,
+  Snapshot,
+  SnapshotChapterEntry,
+  SnapshotItem,
+  SnapshotVideoEntry,
+  StoredDiff,
+} from "./diff.ts";
 export {
   branchUrl,
   buildUrl,
@@ -15,11 +27,13 @@ export {
   repositoryUrl,
   shortTime,
   splitCodePath,
+  verdictUrl,
   videoLinks,
 } from "./pages.ts";
 export type {
   AuthorizeProps,
   BranchProps,
+  BranchReview,
   BranchesProps,
   BranchRow,
   BranchVideo,
@@ -43,12 +57,15 @@ export type {
   PageProps,
   Pages,
   Published,
+  PublishRefusal,
   RepositoryBuildsProps,
   RepositoryDeploymentsProps,
   RepositoryProps,
   RepositoryRow,
   Series,
   Video,
+  Verdict,
+  VerdictState,
   VideoLink,
   VideosProps,
 } from "./pages.ts";
