@@ -1,4 +1,4 @@
-// The content type that the Worker stores with each file of a player and of an upload.
+// The content type that the Worker stores with each file of a player and of a site.
 
 const TYPES: Readonly<Record<string, string>> = {
   html: "text/html; charset=utf-8",

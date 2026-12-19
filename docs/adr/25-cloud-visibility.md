@@ -11,7 +11,7 @@ Each install of aula-cloud has one setting, `VISIBILITY`: `private` (the default
 
 A reader can open every page and every link that only reads. A writer can also change things, for example publish. The visibility gives only these levels. It does not decide what the pages list or show.
 
-On a private install, sign-in covers every page and every link: the web app, the video links, the upload links and the files of the media origin. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
+On a private install, sign-in covers every page and every link: the web app, the video links and the files of the media origin. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
 
 There is no share link, no unlisted link, and no token in a URL that lets a person without an account watch.
 

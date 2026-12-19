@@ -25,8 +25,8 @@
     // public shows the published videos to anyone; private needs a sign-in.
     "VISIBILITY": "private",
   },
-  // A deploy stops when the Worker does not have one of these secrets.
-  "secrets": { "required": ["UPLOAD_SECRET", "OIDC_CLIENT_SECRET"] },
+  // A deploy stops when the Worker does not have this secret.
+  "secrets": { "required": ["OIDC_CLIENT_SECRET"] },
   // The web app.
   "assets": {
     "directory": "./node_modules/@beff/aula-cloud/dist/public",

@@ -12,7 +12,7 @@ An install is a small Wrangler project in a git repository of the company. It im
 | `src/index.js` | Two lines that export the Worker of the package. Do not change it. |
 | `wrangler.jsonc` | The Worker, its bindings and its settings. The company changes only `routes` and `vars`. |
 | `.github/workflows/deploy.yml` | `npm ci`, then `npx wrangler deploy`, for each push to `main`. |
-| `.env.example` | The two secrets of the first deploy. |
+| `.env.example` | The secret of the first deploy. |
 | `.gitignore` | Keeps `.env`, `.dev.vars`, `node_modules/` and `.wrangler/` out of git. |
 
 | On Cloudflare | Who makes it |
@@ -24,7 +24,7 @@ An install is a small Wrangler project in a git repository of the company. It im
 | The players and the hosted files of the language, in R2 | The Worker, from npm and from aula's host, the first time it needs them. |
 | The client of the app | You, or the admin of the issuer, at the OIDC issuer. |
 
-The largest upload (500 MB) is a constant, not a setting.
+The largest site that a build stores (500 MB) is a constant, not a setting.
 
 ## The first install
 
@@ -35,7 +35,7 @@ Do the steps in this order. Node 26 or later and Docker (for the image of the Co
 | 1 | Copy the files of `example/` into a new git repository. Run `npm install --save-exact @beff/aula-cloud@latest` in it. | `package.json` has the latest version. |
 | 2 | Set `routes` and `vars` in `wrangler.jsonc`. Refer to [The settings](#the-settings). | The two hosts of `routes` are the hosts of `APP_URL` and `MEDIA_URL`. |
 | 3 | Make the client of the app. Refer to [The OIDC issuer](#the-oidc-issuer). | Its access token has `APP_URL` or `OIDC_CLIENT_ID` in `aud`, or `OIDC_CLIENT_ID` in `client_id`. |
-| 4 | Copy `.env.example` to `.env`, and write a long random value for `UPLOAD_SECRET` (`openssl rand -hex 32`) and the secret of the client for `OIDC_CLIENT_SECRET`. | Git does not show `.env`. |
+| 4 | Copy `.env.example` to `.env`, and write the secret of the client for `OIDC_CLIENT_SECRET`. | Git does not show `.env`. |
 | 5 | `npx wrangler deploy --dry-run` | It lists the bindings and no error. |
 | 6 | `npx wrangler deploy --secrets-file .env`, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment. Refer to [The Cloudflare account](#the-cloudflare-account). | [Check a deploy](#check-a-deploy). |
 | 7 | Push the repository to GitHub, and add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets. | The workflow `deploy` passes. |
@@ -45,7 +45,7 @@ The Worker keeps its secrets. Each later deploy is `npx wrangler deploy`, with n
 
 ## The settings
 
-The settings are the `vars` of `wrangler.jsonc`, and two secrets that the Worker keeps.
+The settings are the `vars` of `wrangler.jsonc`, and one secret that the Worker keeps.
 
 | Setting | What | From |
 | --- | --- | --- |
@@ -56,12 +56,11 @@ The settings are the `vars` of `wrangler.jsonc`, and two secrets that the Worker
 | `OIDC_CLIENT_SECRET` | A secret: the secret of that client. | The issuer (step 4). |
 | `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. | Ask the person. |
 | `VISIBILITY` | `public` shows the published videos and every video link to anyone, without a sign-in; `private` needs a sign-in for every page, video link and file of the media origin. | The example has `private`. Ask the person. |
-| `UPLOAD_SECRET` | A secret: a long random value that signs the upload URLs. | You make it (step 4). |
 
 - `routes` has the host of `APP_URL` and the host of `MEDIA_URL`, each with `"custom_domain": true`. The two go to the same Worker.
 - Do not guess a value that the person must give.
 - `APP_URL` and `MEDIA_URL` must be two origins.
-- `secrets.required` of `wrangler.jsonc` names `UPLOAD_SECRET` and `OIDC_CLIENT_SECRET`: a deploy stops when the Worker does not have one of them. To change one, run `npx wrangler secret put <NAME>`.
+- `secrets.required` of `wrangler.jsonc` names `OIDC_CLIENT_SECRET`: a deploy stops when the Worker does not have it. To change it, run `npx wrangler secret put OIDC_CLIENT_SECRET`.
 
 ## The OIDC issuer
 
@@ -139,7 +138,7 @@ The API token is an account token with these permissions:
 | The account | Workers Scripts Write, Workers Containers Write, D1 Write, Workers R2 Storage Write, Workers KV Storage Write, Artifacts Write, Account Settings Read |
 | The zone of the two hosts | Workers Routes Write, Zone Read |
 
-On the Free and Pro plans of Cloudflare, a Worker takes a request body of at most 100 MB. That limits an upload and a git push.
+On the Free and Pro plans of Cloudflare, a Worker takes a request body of at most 100 MB. That limits a git push.
 
 ## The hosted files of the language
 
@@ -148,7 +147,6 @@ An install has one language. The first time the Worker needs the player of an au
 | When | The Worker gets |
 | --- | --- |
 | A build, after `npm ci` (the step `player`) | The player of the aula version of the repository. |
-| An upload | The player of the aula version of the site. |
 | A request of a hosted file that R2 does not have | The player of the aula version of the Worker. |
 
 | Reader of the hosted files | How |
@@ -178,7 +176,6 @@ APP_URL=http://localhost:8787
 MEDIA_URL=http://127.0.0.1:8787
 OIDC_ISSUER=http://127.0.0.1:8080/realms/aula
 OIDC_CLIENT_SECRET=<the secret of the client>
-UPLOAD_SECRET=<a long random value>
 ```
 
 | `wrangler dev` uses | Value |
@@ -212,7 +209,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<sha256>/<name>
 | --- | --- |
 | No answer at `APP_URL` | The host is not in `routes`, or the zone of the host is not in the account. |
 | `<NAME> is not set: add it to the vars of wrangler.jsonc, then run npx wrangler deploy` | Add the setting to `vars`, and deploy. |
-| `UPLOAD_SECRET is not set: run npx wrangler secret put UPLOAD_SECRET`, or the same for `OIDC_CLIENT_SECRET` | Run the command. |
+| `OIDC_CLIENT_SECRET is not set: run npx wrangler secret put OIDC_CLIENT_SECRET` | Run the command. |
 | `APP_URL and MEDIA_URL must be two origins` | The two settings have the same origin. Change one and deploy. |
 | `the issuer <url> gave <status> for its OIDC discovery` | `OIDC_ISSUER` is wrong, or the Worker cannot reach the issuer. |
 | `the token of <issuer> is not for <APP_URL>: give the client <OIDC_CLIENT_ID> this audience` | The access token of the issuer has the wrong `aud` and `client_id`: the client has no audience mapper. |
@@ -276,23 +273,20 @@ A build has 30 minutes, and the app does not start it again. The Worker logs a J
 
 | Key | Is | If you delete it |
 | --- | --- | --- |
-| `sites/<id>.tar`, `sites/<id>.json` | The files of one upload or of one build as one tar, and the index of its files (their offsets, sizes and content types, the aula version and the open path). | Each link of that site stops, a published link too. |
+| `sites/<id>.tar`, `sites/<id>.json` | The files of one build's site as one tar, and the index of its files (their offsets, sizes and content types, the aula version and the open path). | Each link of that site stops, a published link too. |
 | `builds/<repository>/<commit>.json` | The result of the build of a commit. | The commit shows as building, gets no new build, and cannot be published. |
 | `running/<repository>/<commit>.json` | The step of a build that runs. The build deletes it when it ends. | `list` shows only `building` for that commit. |
 | `hosted/<sha256>/<name>` | The hosted files of the language. | Each build fails, and the repositories with `cloud` cannot download them. Delete the install and deploy it again. |
-| `players/<version>/…` | The files of the player of an aula version. | Each video of that version stops, until the next upload or build fetches the player from npm again. |
-| `used/<id>` | An upload URL that was used. | That URL works a second time, during its hour. |
+| `players/<version>/…` | The files of the player of an aula version. | Each video of that version stops, until the next build fetches the player from npm again. |
 
 ## Never do this
 
 | Never | Why |
 | --- | --- |
-| Commit `.env` or `.dev.vars`, or remove them from `.gitignore` | They have `UPLOAD_SECRET` and `OIDC_CLIENT_SECRET`. |
+| Commit `.env` or `.dev.vars`, or remove them from `.gitignore` | They have `OIDC_CLIENT_SECRET`. |
 | Write a value of a secret in the chat, in a log, in an issue, in a pull request or in `wrangler.jsonc` | Give the name of the setting, not its value. |
 | Change `src/index.js`, or a line of `wrangler.jsonc` other than `routes` and `vars` that the changelog does not name | The Worker needs the bindings and classes of its release. |
 | Delete or change an object of R2, a row of D1 or a repository of Artifacts by hand | Links stop and builds fail. A person deletes a repository or a branch in the web app. |
 | Delete the R2 bucket or the D1 database | They have the videos of the company. |
 | Change the Worker in the Cloudflare dashboard | The next deploy undoes it. |
 | Change `APP_URL`, `MEDIA_URL` or `AULA_LANGUAGE` of a live install without the person | Each link that people have starts with `APP_URL`, the tokens name it, and the repositories of the old language stop to build. |
-
-A new `UPLOAD_SECRET` is safe: only the upload URLs of the last hour stop.

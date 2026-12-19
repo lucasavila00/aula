@@ -2,8 +2,8 @@
 // deploys it with `npx wrangler deploy`. See the README of @beff/aula-cloud.
 //
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
-// (`/mcp`) and its OAuth server (oauth.ts), the upload URL, the git URLs of the repositories (`/git/<repository>.git`), the links of
-// the uploads (`/v/<id>/`) and of the builds of the repositories (`/r/<repository>/@<commit>/<video>/`,
+// (`/mcp`) and its OAuth server (oauth.ts), the git URLs of the repositories (`/git/<repository>.git`),
+// the links of the builds of the repositories (`/r/<repository>/@<commit>/<video>/`,
 // `/r/<repository>/<video>/` for main), and the hosted files of R2 (`/<sha256>/<name>`:
 // a repository whose aula.json has the app as its `cloud` downloads them from here). The media origin (MEDIA_URL) serves each site
 // at `/s/<id>/`: the files of `aula site` from R2, and the files of the player of its aula version
@@ -28,7 +28,7 @@ import { mainOf } from "./repos.ts";
 import { levelOf, sessionUser } from "./session.ts";
 import { fileBody, readSite, siteFile } from "./site.ts";
 import { web } from "./web.ts";
-import { PLAYER_FILES, receive } from "./upload.ts";
+import { PLAYER_FILES } from "./upload.ts";
 
 // The Durable Object of the builds, its Workflow, and the entrypoints of the Container's requests
 // (build.ts).
@@ -55,24 +55,11 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
   if (/^\/[0-9a-f]{64}\/[^/]+$/.test(url.pathname)) return hostedFile(request, env, url.pathname);
   const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
   if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
-  const upload = /^\/upload\/([^/]+)$/.exec(url.pathname)?.[1];
-  if (upload != null) {
-    if (request.method !== "POST") return text(405, "send the folder of aula site with POST");
-    return receive(request, env, config, upload);
-  }
   const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
   if (built?.[1] != null) {
     const access = await linkAccess(request, url, config);
     if ("denied" in access) return access.denied;
     return builtLink(env, config, built[1], built[2], built[3] ?? "", access.user);
-  }
-  const link = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
-  if (link != null) {
-    const access = await linkAccess(request, url, config);
-    if ("denied" in access) return access.denied;
-    const site = await readSite(env.BUNDLES, link);
-    if (site == null) return text(404, "no video at this link");
-    return Response.redirect(await mediaUrl(config, link, site.open, access.user), 302);
   }
   // The web app: its pages are isolated too, so that the players in their frames are.
   const page = await web(request, url, env, config);
@@ -126,7 +113,7 @@ async function builtLink(
   return Response.redirect(await mediaUrl(config, build.site, `${video}/`, user), 302);
 }
 
-/** The media origin: /s/<id>/<path>, the files of an upload, and the player of its aula version. */
+/** The media origin: /s/<id>/<path>, the files of a site, and the player of its aula version. */
 async function media(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
@@ -154,7 +141,7 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   if (path === "" || path.endsWith("/")) path += "index.html";
   if (PLAYER_FILES.test(path)) {
     // The player of a site is in R2 only (players/<aula>/<path>): this route never gets one from
-    // npm. `player()` (upload.ts, build.ts) stored it before the link existed.
+    // npm. `player()` (players.ts, build.ts) stored it before the link existed.
     const object = await env.BUNDLES.get(`players/${aula}/${path}`);
     if (object == null) return text(404, "not found");
     const headers = new Headers();
