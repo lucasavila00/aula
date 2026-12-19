@@ -190,7 +190,7 @@ export function clientCallback(request: Request, url: URL, env: Env, config: Set
     if (tokens.refresh == null) {
       return text(
         403,
-        `${config.issuer} gave no refresh token: turn on the refresh tokens of the client ${config.clientId}`,
+        `${config.issuer} gave no refresh token (its answer had ${tokens.fields.join(", ")}): turn on the refresh tokens of the client ${config.clientId}`,
       );
     }
     const claims = decodeJwt(tokens.access);
