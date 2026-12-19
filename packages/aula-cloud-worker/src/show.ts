@@ -30,7 +30,7 @@ async function titleOf(env: Env, site: string, video: string, fallback: string):
   const stored = await readSite(env.BUNDLES, site);
   if (stored == null) return fallback;
   const path = `${video === "" ? "" : `${video}/`}${MANIFEST}`;
-  const manifest = await fileJson<{ readonly title?: unknown }>(env.BUNDLES, stored, path);
+  const manifest = await fileJson<{ readonly title?: string | null | undefined }>(env.BUNDLES, stored, path);
   return typeof manifest?.title === "string" && manifest.title !== "" ? manifest.title : fallback;
 }
 
