@@ -23,6 +23,7 @@ test("init writes only package.json with one exact version, .env and .gitignore"
     OIDC_ISSUER: "https://keycloak.example.com/realms/videos",
     OIDC_CLIENT_ID: "aula-cloud",
     AULA_LANGUAGE: "pt-BR",
+    VISIBILITY: "private",
     UPLOAD_SECRET: "s3cret",
     CLOUDFLARE_ACCOUNT_ID: "",
     CLOUDFLARE_API_TOKEN: "",

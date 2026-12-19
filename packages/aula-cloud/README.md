@@ -5,7 +5,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | Who | Gets |
 | --- | --- |
 | A person who asks Claude for a video | A card for the video in the chat, which opens it and publishes it. |
-| A viewer | A link that plays the video in the browser. Each person who has the link can watch. |
+| A viewer | A link that plays the video in the browser. On a private install, the person signs in first. |
 | A reviewer | A page for each change: the new video beside the published video, the code diff and the result of the checks. |
 | The IT admin | One dependency and one `.env`. The first deploy and each upgrade are the same command. |
 
@@ -62,9 +62,9 @@ jobs:
 
 ### Sign in
 
-Open the URL of the app. The app sends you to the sign-in page of your company, and then back. **Sign out** ends the session in the app and at the company's sign-in.
+Open the URL of the app. On a private install (the default), the app sends you to the sign-in page of your company, and then back. **Sign out** ends the session in the app and at the company's sign-in.
 
-There are no roles: each person who can sign in sees each page and can publish.
+There are no separate roles: each person who signs in is a writer and can see each page and publish. On a public install (`VISIBILITY=public`), a visitor with no account is a reader: they see only the published pages and videos, and no button changes anything.
 
 ### Add the connector in Claude
 
@@ -78,6 +78,8 @@ Then ask Claude for a video. Claude shows a card for each video:
 | **Publish** | Publishes the video. The card shows the published link, or why the app refused. |
 
 ### See and publish the videos
+
+With `VISIBILITY=public` in `.env`, the front page, the repository pages and every video link show the published videos to anyone; only people who sign in see the branches and the buttons to publish. With the default `VISIBILITY=private`, every page, video link and file of the media origin needs a sign-in.
 
 | Page | Shows |
 | --- | --- |

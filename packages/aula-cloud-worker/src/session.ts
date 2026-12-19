@@ -8,6 +8,7 @@ import { decodeJwt } from "jose";
 import { discovery, validToken } from "./auth.ts";
 import { type Settings, text } from "./env.ts";
 import { away } from "./inertia.ts";
+import { base64url } from "./token.ts";
 
 const SESSION = "aula-session";
 /** The state of a sign-in, from /login to /callback. */
@@ -16,16 +17,10 @@ const LOGIN_SECONDS = 600;
 
 const encoder = new TextEncoder();
 
-const base64url = (bytes: Uint8Array): string =>
-  btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-
 const random = (): string => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
 /** The value of the cookie `name` of the request, or null. */
-function cookie(request: Request, name: string): string | null | undefined {
+export function cookie(request: Request, name: string): string | null | undefined {
   for (const part of (request.headers.get("Cookie") ?? "").split(";")) {
     const [key, ...value] = part.trim().split("=");
     if (key === name) return value.join("=");
@@ -37,12 +32,28 @@ const setCookie = (config: Settings, name: string, value: string, path: string, 
   `${name}=${value}; Path=${path}; Max-Age=${String(seconds)}; HttpOnly; SameSite=Lax${config.app.protocol === "https:" ? "; Secure" : ""}`;
 
 /** Whether the browser has a session: a valid token of the issuer for the app. */
-export async function hasSession(request: Request, config: Settings): Promise<boolean> {
+async function hasSession(request: Request, config: Settings): Promise<boolean> {
   const token = cookie(request, SESSION);
   return token != null && token !== "" && validToken(token, config);
 }
 
-/** The name of the signed-in user, from the token of the session that hasSession checked: its
+/** What a person of the app may do: a writer sees the unpublished branches and the actions, and
+ * a reader sees only the published videos (ADR 25). */
+export type Level = "writer" | "reader";
+
+/** The level of a request: a session is a writer; with no session, a public install gives a
+ * reader, and a private install gives null (which sends the browser to /login). Pass null for a
+ * request that has no app session (the media origin, which has its own cookie). This is the one
+ * rule that tells the two installs and their levels apart. */
+export async function levelOf(
+  request: Request | null | undefined,
+  config: Settings,
+): Promise<Level | null | undefined> {
+  if (request != null && (await hasSession(request, config))) return "writer";
+  return config.visibility === "public" ? "reader" : null;
+}
+
+/** The name of the signed-in user, from the token of the session that levelOf checked: its
  * email, its user name or its subject. */
 export function sessionUser(request: Request): string {
   const claims = decodeJwt(cookie(request, SESSION) ?? "");

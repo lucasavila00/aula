@@ -71,6 +71,15 @@ const OFFLINE = {
 /** The largest upload: the constant MAX_UPLOAD_BYTES of the Worker (500 MB). */
 const MAX_UPLOAD = 500_000_000;
 
+/** A request of an action of the web app, with the origin and the JSON body that it needs. */
+const action = (path: string, method: string, body?: object | null | undefined) =>
+  fetch(`${APP}${path}`, {
+    method,
+    redirect: "manual",
+    headers: { Origin: APP, ...(body == null ? {} : { "Content-Type": "application/json" }) },
+    ...(body == null ? {} : { body: JSON.stringify(body) }),
+  });
+
 /** The published link of a video of the repository of the test. */
 const published = (video: string) => `${APP}/r/finance/${video}/`;
 
@@ -310,6 +319,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const { version, manifest } = await playerVersion();
   await install(app, packed.cloud, { [version]: packed.player });
   await setEnv(app, "UPLOAD_SECRET", SECRET);
+  await setEnv(app, "VISIBILITY", "public");
   const hostedFiles = await putHosted(app, manifest);
   const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
   const hostedSha256 = String(Reflect.get(Object(hostedFiles[0]), "sha256"));
@@ -333,7 +343,12 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const keycloakServer = await cloud.issuer;
   // Keycloak's own start time, for the log of CI.
   console.log(/Keycloak .* started in [\d.]+s/.exec(keycloakServer.output)?.[0]);
-  await using dev = await aulaCloudDev(app, "aula-cloud-dev.log");
+  let dev = await aulaCloudDev(app, "aula-cloud-dev.log");
+  await using stopped = {
+    [Symbol.asyncDispose]: async () => {
+      await dev[Symbol.asyncDispose]();
+    },
+  };
 
   await test.step("the app serves the players, isolated", async () => {
     const player = await fetch(`${APP}/players/${version}/`);
@@ -833,10 +848,72 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   /** The banner and the videos of a repository on the front page. */
   const section = (repository: string) => page.getByRole("listitem", { name: `Repository ${repository}`, exact: true });
 
+  await test.step("with no session, a public install shows the published videos and no writer controls", async () => {
+    await page.goto(`${APP}/`);
+    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      `/login?next=${encodeURIComponent("/")}`,
+    );
+    await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+    await expect(page.getByText("alice@example.com")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Create", exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("New repository")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "More about finance" })).toHaveCount(0);
+    const finance = section("finance");
+    await expect(finance.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
+      "href",
+      published("two-columns"),
+    );
+    await expect(finance.getByRole("link", { name: "Two Columns Short", exact: true })).toHaveAttribute(
+      "href",
+      published("two-columns-short"),
+    );
+    await expect(finance).not.toContainText("Two Columns by Bob");
+    await expect(section("onboarding").getByRole("link", { name: "Your First Week", exact: true })).toHaveAttribute(
+      "href",
+      `${APP}/r/onboarding/two-columns-short/`,
+    );
+    await finance.getByRole("link", { name: /^finance/ }).click();
+    await page.waitForURL(`${APP}/repositories/finance`);
+    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      `/login?next=${encodeURIComponent("/repositories/finance")}`,
+    );
+    await expect(page.getByRole("button", { name: "More about finance" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
+    const series = page.getByRole("region", { name: "Finance", exact: true });
+    await expect(series.getByRole("heading", { name: "Finance" })).toBeVisible();
+    await expect(series).toContainText("2 videos");
+    await expect(series).not.toContainText("Two Columns by Bob");
+    const video = series.getByRole("link", { name: /^Two Columns(?! Short)/ });
+    await expect(video).toHaveAttribute("href", published("two-columns"));
+    const opened = page.waitForRequest(`${APP}/r/finance/two-columns/`);
+    await video.click();
+    await opened;
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await plays(page);
+
+    // A reader gets 404, not 403, for the branch pages, the actions and the git views.
+    for (const path of ["/repositories/finance/branches", "/repositories/finance/branches/bob/columns"]) {
+      const answer = await fetch(`${APP}${path}`, { redirect: "manual" });
+      expect(answer.status, path).toBe(404);
+    }
+    expect((await action("/repositories", "POST", { name: "reader" })).status).toBe(404);
+    expect((await action("/repositories/finance", "DELETE")).status).toBe(404);
+    expect((await action("/repositories/finance/branches/bob/columns", "POST", { commit: base })).status).toBe(404);
+    expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(404);
+
+    // The link of a series with no video opens the page of its published videos.
+    const link = await fetch(`${APP}/r/finance/`, { redirect: "manual" });
+    expect(link.status).toBe(302);
+    expect(link.headers.get("location")).toBe("/repositories/finance");
+  });
+
   await test.step("the web app signs in at Keycloak, and a repository shows its series", async () => {
     await page.goto(`${APP}/`);
+    await page.getByRole("link", { name: "Sign in" }).click();
     // The app sends the browser to the issuer: Keycloak's sign-in page.
-    expect(page.url()).toContain(`${ISSUER}/protocol/openid-connect/auth`);
+    await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await page.locator("#username").fill("alice");
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
@@ -854,8 +931,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       published("two-columns"),
     );
     await expect(series).toContainText("2 videos");
-    // The reads of the git views need the session.
-    expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
+    // The reads of the git views need the writer's session: no session on a public install is a
+    // reader, which gets 404.
+    expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(404);
   });
 
   await test.step("the front page lists the published videos of each repository, and one plays", async () => {
@@ -1013,9 +1091,56 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   await test.step("Sign out ends the session at Keycloak too", async () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     // Keycloak asks to confirm a sign-out that has no ID token, then comes back to the app, which
-    // has no session: the sign-in page again.
+    // has no session: it shows the published videos as a reader.
     await page.locator("#kc-logout").click();
+    await page.waitForURL(`${APP}/`);
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+    await expect(page.getByText("alice@example.com")).toHaveCount(0);
+  });
+
+  await test.step("a private install sends every link to sign-in, and the media origin refuses a direct request", async () => {
+    await dev[Symbol.asyncDispose]();
+    await setEnv(app, "VISIBILITY", "private");
+    dev = await aulaCloudDev(app, "aula-cloud-dev-private.log");
+    const uploadId = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
+    for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns"), links[0] ?? ""]) {
+      const path = new URL(link).pathname;
+      const answer = await fetch(link, { redirect: "manual" });
+      expect(answer.status, link).toBe(302);
+      expect(answer.headers.get("location"), link).toBe(`/login?next=${encodeURIComponent(path)}`);
+    }
+    // The link of a series with no video asks for sign-in first, and keeps the link for next.
+    const series = await fetch(`${APP}/r/finance/`, { redirect: "manual" });
+    expect(series.status).toBe(302);
+    expect(series.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/r/finance/")}`);
+    // The media origin checks the sign-in before it reads the site: no grant or cookie gets 403,
+    // also for a site that does not exist.
+    for (const path of [
+      `/s/${uploadId}/two-columns/`,
+      `/s/${uploadId}/two-columns/aula-bundle.json`,
+      "/s/nosuchlinkxx/",
+    ]) {
+      expect((await fetch(`${MEDIA}${path}`)).status, path).toBe(403);
+    }
+  });
+
+  await test.step("a private install: a member signs in at a video link, and each link plays", async () => {
+    await page.goto(published("two-columns"));
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
-    await expect(page.locator("#username")).toBeVisible();
+    await page.locator("#username").fill("alice");
+    await page.locator("#password").fill("alice");
+    await page.locator("#kc-login").click();
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/`));
+    await plays(page);
+    for (const link of [preview("maria/two-columns", "two-columns"), links[0] ?? ""]) {
+      await page.goto(link);
+      await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/`));
+      await plays(page);
+    }
+    // The branch page frames the media origin from the app origin: the grant's cookie works in
+    // that cross-site iframe too.
+    await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
+    await plays(page.frameLocator('iframe[title="two-columns on bob/columns"]'));
   });
 });

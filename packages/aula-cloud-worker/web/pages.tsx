@@ -20,13 +20,17 @@ import {
   Text,
 } from "@cloudflare/kumo";
 import { ArtifactsProvider, useCompareBranches } from "@cloudflare/artifacts/react";
-import { Link, type ResolvedComponent, router } from "@inertiajs/react";
+import { Link, type ResolvedComponent, router, usePage } from "@inertiajs/react";
 import type { FormEvent, ReactNode } from "react";
 
 import { ArtifactsDiffBrowser } from "./kumo/artifacts/artifacts.tsx";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
+
+/** What the visitor of a page may do: a writer sees the branches and the actions, and a reader
+ * sees only the published videos. */
+type Level = "writer" | "reader";
 
 type Check =
   | { readonly state: "building" }
@@ -82,8 +86,17 @@ const PICTURE_FILL = "bg-app-fill";
 const BANNER_TEXT = "text-[18px] leading-7 text-app-subtle upto640:text-lg upto640:leading-6";
 const SMALL = "text-app-subtle text-[14px] leading-5";
 
-/** The breadcrumbs, and the signed-in user with Sign out. */
-function Top({ trail, user }: { trail: readonly (readonly [string, string])[]; user: string }) {
+/** The breadcrumbs, and the signed-in user with Sign out, or Sign in for a reader. */
+function Top({
+  trail,
+  level,
+  user,
+}: {
+  trail: readonly (readonly [string, string])[];
+  level: Level;
+  user?: string | null | undefined;
+}) {
+  const { url } = usePage();
   const last = trail.at(-1);
   return (
     <div className="-my-3 flex min-h-12 items-center gap-3 upto640:-my-2">
@@ -99,17 +112,28 @@ function Top({ trail, user }: { trail: readonly (readonly [string, string])[]; u
         {last != null && <Breadcrumbs.Current>{last[0]}</Breadcrumbs.Current>}
       </Breadcrumbs>
       <div className="ml-auto flex min-w-0 items-center gap-2">
-        <Text variant="secondary" as="span" DANGEROUS_className="truncate text-[14px] leading-5 text-app-subtle">
-          {user}
-        </Text>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="inline-flex justify-center whitespace-nowrap text-app-default!"
-          onClick={() => router.post("/logout")}
-        >
-          Sign out
-        </Button>
+        {level === "writer" ? (
+          <>
+            <Text variant="secondary" as="span" DANGEROUS_className="truncate text-[14px] leading-5 text-app-subtle">
+              {user}
+            </Text>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="inline-flex justify-center whitespace-nowrap text-app-default!"
+              onClick={() => router.post("/logout")}
+            >
+              Sign out
+            </Button>
+          </>
+        ) : (
+          <a
+            href={`/login?next=${encodeURIComponent(url)}`}
+            className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-md px-3 text-[14px] leading-5 font-medium text-app-default hover:bg-app-base"
+          >
+            Sign in
+          </a>
+        )}
       </div>
     </div>
   );
@@ -117,16 +141,18 @@ function Top({ trail, user }: { trail: readonly (readonly [string, string])[]; u
 
 function Shell({
   trail,
+  level,
   user,
   children,
 }: {
   trail: readonly (readonly [string, string])[];
-  user: string;
+  level: Level;
+  user?: string | null | undefined;
   children: ReactNode;
 }) {
   return (
     <main className={`${PAGE} ${SHELL}`}>
-      <Top trail={trail} user={user} />
+      <Top trail={trail} level={level} user={user} />
       {children}
     </main>
   );
@@ -244,16 +270,18 @@ function create(event: FormEvent<HTMLFormElement>) {
 }
 
 function Videos({
+  level,
   user,
   repositories,
   errors,
 }: {
-  user: string;
+  level: Level;
+  user?: string | null | undefined;
   repositories: readonly RepositoryRow[];
   errors: { name?: string | null | undefined };
 }) {
   return (
-    <Shell trail={[["Videos", "/"]]} user={user}>
+    <Shell trail={[["Videos", "/"]]} level={level} user={user}>
       <div className="flex items-center gap-3">
         <Text
           variant="heading"
@@ -263,34 +291,40 @@ function Videos({
         >
           Videos
         </Text>
-        <div className="ml-auto flex items-center gap-2">
-          <Popover defaultOpen={errors.name != null}>
-            <Popover.Trigger
-              render={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className={`inline-flex justify-center whitespace-nowrap text-app-default! ring-0 ${CARD_SHADOW}`}
-                />
-              }
-            >
-              Create
-            </Popover.Trigger>
-            <Popover.Content align="end">
-              <form onSubmit={create}>
-                <Input name="name" label="New repository" {...(errors.name == null ? {} : { error: errors.name })} />
-                <Button type="submit" variant="primary">
-                  Create repository
-                </Button>
-              </form>
-            </Popover.Content>
-          </Popover>
-        </div>
+        {level === "writer" && (
+          <div className="ml-auto flex items-center gap-2">
+            <Popover defaultOpen={errors.name != null}>
+              <Popover.Trigger
+                render={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className={`inline-flex justify-center whitespace-nowrap text-app-default! ring-0 ${CARD_SHADOW}`}
+                  />
+                }
+              >
+                Create
+              </Popover.Trigger>
+              <Popover.Content align="end">
+                <form onSubmit={create}>
+                  <Input name="name" label="New repository" {...(errors.name == null ? {} : { error: errors.name })} />
+                  <Button type="submit" variant="primary">
+                    Create repository
+                  </Button>
+                </form>
+              </Popover.Content>
+            </Popover>
+          </div>
+        )}
       </div>
       {repositories.length === 0 ? (
         <Empty
           title="No repository yet"
-          description="An agent makes one with the MCP tool remote, or create one here."
+          description={
+            level === "writer"
+              ? "An agent makes one with the MCP tool remote, or create one here."
+              : "An agent makes one with the MCP tool remote."
+          }
         />
       ) : (
         <ul className="flex flex-col gap-12 pb-12 upto640:gap-8">
@@ -305,7 +339,7 @@ function Videos({
                 </span>
                 <span className={BANNER_TEXT}>{countLine(series, videos.length)}</span>
               </Link>
-              <RepositoryMenu repository={repository} />
+              {level === "writer" && <RepositoryMenu repository={repository} />}
               {videos.length === 0 ? (
                 <p className="text-lg leading-6 text-app-subtle">No videos yet</p>
               ) : (
@@ -326,12 +360,14 @@ function Videos({
 /** The page of a repository: its banner, then its series, each with the cards of its videos. A
  * repository of one video has no series heading. */
 function Repository({
+  level,
   user,
   repository,
   kind,
   series,
 }: {
-  user: string;
+  level: Level;
+  user?: string | null | undefined;
   repository: string;
   kind: "video" | "series" | "library";
   series: readonly Series[];
@@ -341,6 +377,7 @@ function Repository({
     <main className={`app-page ${PAGE}`}>
       <div className={SHELL}>
         <Top
+          level={level}
           user={user}
           trail={[
             ["Videos", "/"],
@@ -361,7 +398,7 @@ function Repository({
           </h1>
           <span className={BANNER_TEXT}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
         </div>
-        <RepositoryMenu repository={repository} />
+        {level === "writer" && <RepositoryMenu repository={repository} />}
       </section>
       <div className={SHELL_BODY}>
         {videos.length === 0 && <p className="text-lg leading-6 text-app-subtle">No videos yet</p>}
@@ -404,16 +441,19 @@ interface BranchRow {
 const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
 
 function Branches({
+  level,
   user,
   repository,
   branches,
 }: {
-  user: string;
+  level: Level;
+  user?: string | null | undefined;
   repository: string;
   branches: readonly BranchRow[];
 }) {
   return (
     <Shell
+      level={level}
       user={user}
       trail={[
         ["Videos", "/"],
@@ -495,6 +535,7 @@ interface BranchVideo extends Video {
 }
 
 function Branch({
+  level,
   user,
   repository,
   branch,
@@ -504,7 +545,8 @@ function Branch({
   videos,
   refused,
 }: {
-  user: string;
+  level: Level;
+  user?: string | null | undefined;
   repository: string;
   branch: string;
   commit: string;
@@ -515,6 +557,7 @@ function Branch({
 }) {
   return (
     <Shell
+      level={level}
       user={user}
       trail={[
         ["Videos", "/"],
