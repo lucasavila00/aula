@@ -1,5 +1,19 @@
 # @beff/aula-cloud
 
+## 0.37.0
+
+### Minor Changes
+
+- f0c2726: aula-cloud gets the player of each aula version from npm the first time a site needs it, stores it in R2 and serves it from there. A release no longer adds the player to the dependencies of `@beff/aula-cloud`, and a deploy copies no player into the Worker's static assets, so the package, the install and each deploy stay the same size with each release.
+
+### Patch Changes
+
+- 663ea54: `list` shows the step of a build that runs and the seconds since the push (`building: npm ci, 20 s`), and the time of each step when the build ends (`npm ci 31 s · aula check 6 s · … (total 52 s)`). The instructions of the MCP server say that a build takes about a minute. The Worker logs a JSON line for each step of a build.
+- 4450e14: Each repository page of the web app has GitHub-style tabs: **Videos**, **Code** and **Branches**. The **Code** tab shows the file tree of `main`, the content of each file and the README, and a link to a folder or a file (`/repositories/<repository>/tree/<ref>/<path>` or `/blob/<ref>/<path>`) can be shared. A reader of a public install sees only the **Videos** tab.
+- ad9eca1: A build Container now stops with SIGTERM before it is destroyed, so a successful build ends with exit code 0 in the Cloudflare dashboard. A Container that does not exit within 5 s is destroyed, and a failed build keeps its error code.
+- 052a56e: An install can show its published videos to everyone with `VISIBILITY=public` in its `.env`: visitors with no session are readers and see the front page, the published repository pages and every video link, while signed-in members are writers and also see the branches and the buttons to publish. `VISIBILITY` defaults to `private`, where every page, video link and file of the media origin needs a sign-in: a link sends a signed-out visitor to `/login`, and the media origin serves a site only with a short-lived grant or its own cookie.
+- 23b98f2: The MCP server and the `list` tool no longer say that a repository of one video has no video part in its links. Every link of a repository has the folder of its video, also for a repository of one video.
+
 ## 0.36.3
 
 ### Patch Changes

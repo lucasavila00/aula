@@ -1,5 +1,11 @@
 # @beff/aula-method
 
+## 0.37.0
+
+### Patch Changes
+
+- afb5bc1: The `aula tokens` examples in `reference/` use `npx aula tokens --video <id>`: they name no fixture of the aula repository and show the required video argument.
+
 ## 0.36.3
 
 ## 0.36.2
