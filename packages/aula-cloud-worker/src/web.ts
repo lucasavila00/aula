@@ -1,5 +1,5 @@
-// The web app of the app's origin: a person sees the repositories (one for each root), main and
-// the branches of each, what a branch changes, in the code and in the player, and publishes it.
+// The web app of the app's origin: a person sees the published videos of every repository (one
+// for each root), main and the branches of each, what a branch changes, in the code and in the player, and publishes it.
 // The agent writes every change; the web app writes no video.
 //
 // Each page is a route here that reads its data and answers an Inertia page (inertia.ts): the
@@ -16,6 +16,7 @@ import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { away, page, type Props, redirect } from "./inertia.ts";
 import { branches, deleteBranch, makeRepository, repository, ROOT_RULE, validRoot } from "./repos.ts";
 import { callback, hasSession, login } from "./session.ts";
+import { MANIFEST } from "./upload.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
 const NAMESPACE = "default";
@@ -69,13 +70,39 @@ const check = (built: Built | null | undefined): Check =>
       ? { state: "failed", errors: built.errors }
       : { state: "passed" };
 
-const videosOf = (built: Built | null | undefined): readonly string[] =>
+const foldersOf = (built: Built | null | undefined): readonly string[] =>
   built == null || "errors" in built ? [] : built.videos;
 
-/** A video of a page: its folder in the root ("" for a root of one video) and its link. */
+/** A video of a page: its folder in the root ("" for a root of one video), its title and its
+ * description, and its link. */
 interface Video {
   readonly video: string;
+  readonly title: string;
+  readonly description: string | null | undefined;
   readonly link: string;
+}
+
+/** The videos of the build of a commit of a root, with the title and the description of the
+ * aula-bundle.json of each, and their links: of the commit, or of main (published) when `commit`
+ * is null. */
+async function videosOf(
+  env: Env,
+  config: Settings,
+  root: string,
+  built: Built | null | undefined,
+  commit: string | null | undefined,
+): Promise<Video[]> {
+  if (built == null || "errors" in built) return [];
+  const links = videoLinks(config.app, root, built.videos, commit);
+  return Promise.all(
+    built.videos.map(async (video, at): Promise<Video> => {
+      const object = await env.BUNDLES.get(`sites/${built.site}/${video === "" ? "" : `${video}/`}${MANIFEST}`);
+      // The check of the site (upload.ts) let in only a manifest with a title and a description.
+      const manifest = await object?.json<{ title: string; description: string | null | undefined }>();
+      if (manifest == null) throw new Error(`the site ${built.site} has no ${MANIFEST} for ${video}`);
+      return { video, title: manifest.title, description: manifest.description, link: links[at] ?? "" };
+    }),
+  );
 }
 
 /** The commit of each branch of a root (main too), or null when there is no root. */
@@ -98,8 +125,17 @@ async function repositories(env: Env): Promise<string[]> {
   return names.toSorted((a, b) => a.localeCompare(b));
 }
 
-const repositoriesPage = async (request: Request, env: Env, errors: Props): Promise<Response> =>
-  page(request, "Repositories", { repositories: await repositories(env), errors });
+/** The page of the published videos of each repository: the videos of the build of its main. */
+async function videosPage(request: Request, env: Env, config: Settings, errors: Props): Promise<Response> {
+  const rows = await Promise.all(
+    (await repositories(env)).map(async (root) => {
+      const main = (await refsOf(env, root))?.find(({ name }) => name === "main")?.commit;
+      const built = main == null ? null : await readBuild(env.BUNDLES, root, main);
+      return { root, videos: await videosOf(env, config, root, built, null) };
+    }),
+  );
+  return page(request, "Videos", { repositories: rows, errors });
+}
 
 /** The page of main of a root: its files and history (the Kumo block), and its videos. */
 async function mainPage(request: Request, env: Env, config: Settings, root: string): Promise<Response> {
@@ -107,12 +143,11 @@ async function mainPage(request: Request, env: Env, config: Settings, root: stri
   if (refs == null) return text(404, `there is no repository ${root}`);
   const main = refs.find(({ name }) => name === "main")?.commit;
   const built = main == null ? null : await readBuild(env.BUNDLES, root, main);
-  const links = videoLinks(config.app, root, videosOf(built), null);
   return page(request, "Repository", {
     root,
     main,
     check: main == null ? null : check(built),
-    videos: videosOf(built).map((video, at): Video => ({ video, link: links[at] ?? "" })),
+    videos: await videosOf(env, config, root, built, null),
   });
 }
 
@@ -154,8 +189,7 @@ async function branchPage(
   if (commit == null) return text(404, `${root} has no branch ${branch}`);
   const main = refs.find(({ name }) => name === "main")?.commit;
   const built = await readBuild(env.BUNDLES, root, commit);
-  const published = main == null ? [] : videosOf(await readBuild(env.BUNDLES, root, main));
-  const own = videoLinks(config.app, root, videosOf(built), commit);
+  const published = main == null ? [] : foldersOf(await readBuild(env.BUNDLES, root, main));
   const mains = videoLinks(config.app, root, published, null);
   return page(request, "Branch", {
     root,
@@ -163,10 +197,9 @@ async function branchPage(
     commit,
     main,
     check: check(built),
-    videos: videosOf(built).map((video, at) => ({
-      video,
-      link: own[at] ?? "",
-      main: mains[published.indexOf(video)],
+    videos: (await videosOf(env, config, root, built, commit)).map((video) => ({
+      ...video,
+      main: mains[published.indexOf(video.video)],
     })),
     refused,
   });
@@ -199,10 +232,10 @@ export async function web(
   }
   const [, root, rest, branch] = route;
   if (root == null) {
-    if (method === "GET" && pathname === "/") return repositoriesPage(request, env, {});
+    if (method === "GET" && pathname === "/") return videosPage(request, env, config, {});
     if (method === "POST" && pathname === "/repositories") {
       const name = await field(request, "name");
-      if (!validRoot(name)) return repositoriesPage(request, env, { name: ROOT_RULE });
+      if (!validRoot(name)) return videosPage(request, env, config, { name: ROOT_RULE });
       using repo = await makeRepository(env.ARTIFACTS, name);
       return redirect(`/repositories/${name}`);
     }

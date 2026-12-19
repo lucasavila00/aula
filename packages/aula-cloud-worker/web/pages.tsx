@@ -18,9 +18,18 @@ type Check =
   | { readonly state: "passed" }
   | { readonly state: "failed"; readonly errors: string };
 
+/** A video of a build: its folder, the title and the description of its bundle, and its link. */
 interface Video {
   readonly video: string;
+  readonly title: string;
+  readonly description: string | null | undefined;
   readonly link: string;
+}
+
+/** A repository on the home page: the videos of the build of its main. */
+interface RepositoryRow {
+  readonly root: string;
+  readonly videos: readonly Video[];
 }
 
 const repositoryUrl = (root: string): string => `/repositories/${root}`;
@@ -76,17 +85,17 @@ function create(event: FormEvent<HTMLFormElement>) {
   router.post("/repositories", { name: typeof name === "string" ? name : "" });
 }
 
-function Repositories({
+function Videos({
   repositories,
   errors,
 }: {
-  repositories: readonly string[];
+  repositories: readonly RepositoryRow[];
   errors: { name?: string | null | undefined };
 }) {
   return (
-    <Shell trail={[["Repositories", "/"]]}>
+    <Shell trail={[["Videos", "/"]]}>
       <Text variant="heading" size="lg">
-        Repositories
+        Videos
       </Text>
       <form onSubmit={create} className="flex items-end gap-2">
         <Input name="name" label="New repository" {...(errors.name == null ? {} : { error: errors.name })} />
@@ -100,27 +109,44 @@ function Repositories({
           description="An agent makes one with the MCP tool remote, or create one here."
         />
       ) : (
-        <Table>
-          <Table.Body>
-            {repositories.map((root) => (
-              <Table.Row key={root}>
-                <Table.Cell>
-                  <Link href={repositoryUrl(root)}>{root}</Link>
-                </Table.Cell>
-                <Table.Cell className="text-right">
-                  <Button
-                    variant="secondary-destructive"
-                    size="sm"
-                    aria-label={`Delete ${root}`}
-                    onClick={() => router.delete(repositoryUrl(root))}
-                  >
-                    Delete
-                  </Button>
-                </Table.Cell>
-              </Table.Row>
-            ))}
-          </Table.Body>
-        </Table>
+        repositories.map(({ root, videos }) => (
+          <section key={root} aria-label={root} className="flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+              <Text variant="heading">
+                <Link href={repositoryUrl(root)}>{root}</Link>
+              </Text>
+              <Link href={`${repositoryUrl(root)}/branches`} className="ml-auto">
+                Branches
+              </Link>
+              <Button
+                variant="secondary-destructive"
+                size="sm"
+                aria-label={`Delete ${root}`}
+                onClick={() => router.delete(repositoryUrl(root))}
+              >
+                Delete
+              </Button>
+            </div>
+            {videos.length === 0 ? (
+              <Text variant="secondary">No published video</Text>
+            ) : (
+              <Table>
+                <Table.Body>
+                  {videos.map(({ video, title, description, link }) => (
+                    <Table.Row key={video}>
+                      <Table.Cell>
+                        <a href={link}>{title}</a>
+                      </Table.Cell>
+                      <Table.Cell>
+                        <Text variant="secondary">{description}</Text>
+                      </Table.Cell>
+                    </Table.Row>
+                  ))}
+                </Table.Body>
+              </Table>
+            )}
+          </section>
+        ))
       )}
     </Shell>
   );
@@ -146,7 +172,7 @@ function Repository({
   return (
     <Shell
       trail={[
-        ["Repositories", "/"],
+        ["Videos", "/"],
         [root, repositoryUrl(root)],
       ]}
     >
@@ -170,9 +196,9 @@ function Repository({
         <Empty title="main has no commit yet" description="An agent pushes a branch; Publish on its page makes main." />
       ) : (
         <>
-          {videos.map(({ video, link }) => (
+          {videos.map(({ video, title, link }) => (
             <section key={video} aria-label={`Video ${videoName(root, video)}`} className="flex flex-col gap-2">
-              <Text variant="heading">{videoName(root, video)}</Text>
+              <Text variant="heading">{title}</Text>
               <Player title={`${videoName(root, video)} on main`} link={link} />
             </section>
           ))}
@@ -203,7 +229,7 @@ function Branches({ root, branches }: { root: string; branches: readonly BranchR
   return (
     <Shell
       trail={[
-        ["Repositories", "/"],
+        ["Videos", "/"],
         [root, repositoryUrl(root)],
         ["Branches", `${repositoryUrl(root)}/branches`],
       ]}
@@ -301,7 +327,7 @@ function Branch({
   return (
     <Shell
       trail={[
-        ["Repositories", "/"],
+        ["Videos", "/"],
         [root, repositoryUrl(root)],
         ["Branches", `${repositoryUrl(root)}/branches`],
         [branch, branchUrl(root, branch)],
@@ -328,7 +354,7 @@ function Branch({
       )}
       {videos.map((video) => (
         <section key={video.video} aria-label={`Video ${videoName(root, video.video)}`} className="flex flex-col gap-2">
-          <Text variant="heading">{videoName(root, video.video)}</Text>
+          <Text variant="heading">{video.title}</Text>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1">
               <Text variant="secondary">This branch</Text>
@@ -361,7 +387,7 @@ function Branch({
 
 /** The component of each page, by the name that the Worker gives. */
 export const pages: Readonly<Record<string, ResolvedComponent>> = {
-  Repositories,
+  Videos,
   Repository,
   Branches,
   Branch,

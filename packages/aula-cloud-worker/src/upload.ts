@@ -13,7 +13,7 @@ import { readTar, Refusal } from "./tar.ts";
 const UPLOAD_SECONDS = 3600;
 /** The files of the player in a folder of aula site: the app serves its own copy of them. */
 export const PLAYER_FILES = /^(assets\/|isolation\.js$)/;
-const MANIFEST = "aula-bundle.json";
+export const MANIFEST = "aula-bundle.json";
 const encoder = new TextEncoder();
 
 /** What sites/<id>.json keeps: the aula version, and the path that the link opens. */
@@ -196,6 +196,9 @@ function parseManifest(source: string): Manifest | null | undefined {
   if (typeof json !== "object" || json == null || get("format") !== 1) return null;
   if (typeof aula !== "string" || !/^[0-9A-Za-z.+-]+$/.test(aula)) return null;
   if (typeof entry !== "string" || !Array.isArray(files)) return null;
+  // The web app shows them (web.ts).
+  const description = get("description");
+  if (typeof get("title") !== "string" || (description != null && typeof description !== "string")) return null;
   const listed: { path: string; bytes: number }[] = [];
   for (const file of files) {
     const path: unknown = Reflect.get(Object(file), "path");

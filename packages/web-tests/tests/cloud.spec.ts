@@ -43,9 +43,11 @@ import { plays } from "../host-page.ts";
 // git URL of `remote`. Each push is built in a Container: the test plays a preview link of `list`,
 // sees the errors of a broken commit and of a root of another language, the requests that code in
 // the Container can make, and `publish` (the first main, a fast-forward, a merge and a conflict).
-// The web app signs in at Keycloak, plays a video of main in a frame, shows a branch (its check,
-// its code diff, its video beside the video of main), publishes it, creates a repository, deletes
-// a branch and deletes a repository. Only in Chromium: the other browsers play the same player in
+// A second root of one video, "onboarding", is built and published too. The web app signs in at
+// Keycloak, creates a repository, lists the published videos of each repository and plays one,
+// plays a video of main in a frame, shows a branch (its check, its code diff, its video beside the
+// video of main), publishes it (the home page shows its new title), deletes a branch and deletes a
+// repository. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
 
 /** The largest upload: the constant MAX_UPLOAD_BYTES of the Worker (500 MB). */
@@ -66,12 +68,26 @@ const COLUMNS = "two-columns/index.ts";
 const SHORT = "two-columns-short/index.ts";
 const CHAPTER = "two-columns/a-bank-in-two-columns.ts";
 
-/** A root of two videos of the fixtures, with the example kit and the packed aula and CLI (in
- * `packed`) in vendor/, and its package-lock.json: what Claude pushes. Gives its folder. */
-async function testRoot(packed: string): Promise<string> {
-  const root = join(packed, "root");
+/** The entry of the root "finance": a series of two videos. */
+const FINANCE = [
+  'import { AulaSeries } from "@beff/aula";',
+  'import twoColumns from "./two-columns/index.ts";',
+  'import twoColumnsShort from "./two-columns-short/index.ts";',
+  "",
+  'export default AulaSeries({ id: "finance", title: "Finance", description: "Two videos.", videos: [twoColumns, twoColumnsShort] });',
+  "",
+].join("\n");
+
+/** The entry of the root "onboarding": one video, two-columns-short with another title. */
+const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
+
+/** A root `name` of the videos of the fixtures two-columns and two-columns-short, with the entry
+ * `entry`, the example kit and the packed aula and CLI (in `packed`) in vendor/, and its
+ * package-lock.json: what Claude pushes. Gives its folder. */
+async function testRoot(packed: string, name: string, entry: string): Promise<string> {
+  const root = join(packed, `${name}-root`);
   await mkdir(join(root, "vendor"), { recursive: true });
-  for (const name of ["aula", "aula-cli"]) await cp(join(packed, `${name}.tgz`), join(root, `vendor/${name}.tgz`));
+  for (const pack of ["aula", "aula-cli"]) await cp(join(packed, `${pack}.tgz`), join(root, `vendor/${pack}.tgz`));
   for (const video of ["two-columns", "two-columns-short"]) {
     await cp(join(ROOT, "fixtures", video), join(root, video), { recursive: true });
   }
@@ -88,19 +104,9 @@ async function testRoot(packed: string): Promise<string> {
     '{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en"\n}\n',
   );
   await writeFile(join(root, "theme.ts"), "const theme = {};\nexport default theme;\n");
-  await writeFile(
-    join(root, "index.ts"),
-    [
-      'import { AulaSeries } from "@beff/aula";',
-      'import twoColumns from "./two-columns/index.ts";',
-      'import twoColumnsShort from "./two-columns-short/index.ts";',
-      "",
-      'export default AulaSeries({ id: "finance", title: "Finance", description: "Two videos.", videos: [twoColumns, twoColumnsShort] });',
-      "",
-    ].join("\n"),
-  );
+  await writeFile(join(root, "index.ts"), entry);
   const manifest = {
-    name: "finance",
+    name,
     private: true,
     type: "module",
     dependencies: {
@@ -228,7 +234,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   for (const name of ["aula", "aula-cli"]) {
     run("pnpm", ["--dir", `packages/${name}`, "pack", "--out", join(temp.path, `${name}.tgz`)], ROOT);
   }
-  const source = await testRoot(temp.path);
+  const source = await testRoot(temp.path, "finance", FINANCE);
+  const onboardingSource = await testRoot(temp.path, "onboarding", ONBOARDING);
+  const short = join(onboardingSource, SHORT);
+  await writeFile(short, (await readFile(short, "utf8")).replace("say`Two Columns Short`", "say`Your First Week`"));
   packApp(temp.path);
   run("tar", ["-xzf", "aula-cloud.tgz"], temp.path);
   const app = join(temp.path, "videos-app");
@@ -442,6 +451,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     return [lines[at], ...rest.slice(0, end === -1 ? rest.length : end)].join("\n");
   };
   const preview = (name: string, video: string) => `${APP}/r/finance/@${commits[name] ?? ""}/${video}/`;
+  /** The second root, of one video, and the commit of its branch. */
+  const onboarding = join(temp.path, "onboarding");
+  let firstWeek = "";
 
   await test.step("remote makes a root; a branch push goes through, also one over 1 MiB", async () => {
     expect((await tool(bearer, "list", {})).text).toContain("no root yet");
@@ -471,6 +483,14 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   // The other branches start from the first commit: their builds run at the same time.
   const base = commits["maria/two-columns"] ?? "";
   await test.step("each push is built: list gives its links, or its errors", async () => {
+    // A second root, of one video: its build runs with those of finance.
+    gitOk(temp.path, "clone", await remoteUrl(bearer, "onboarding"), onboarding);
+    await cp(onboardingSource, onboarding, { recursive: true });
+    gitOk(onboarding, "switch", "-c", "first-week");
+    gitOk(onboarding, "add", ".");
+    gitOk(onboarding, "commit", "-m", "your first week");
+    gitOk(onboarding, "push", "origin", "first-week");
+    firstWeek = gitOk(onboarding, "rev-parse", "HEAD");
     await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
     await branch("carol/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`"));
     await branch("alice/short", base, () => edit(SHORT, "say`Two Columns Short`", "say`Two Columns Short by Alice`"));
@@ -487,7 +507,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
         '"private": true,\n  "scripts": { "preinstall": "node probe.cjs" },',
       );
     });
-    const names = Object.keys(commits);
+    const names = [...Object.keys(commits), "first-week"];
     await expect
       .poll(async () => (await Promise.all(names.map(listed))).filter((line) => line.endsWith(": building")), {
         timeout: 300_000,
@@ -499,6 +519,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
         `  ${name} @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")}`,
       );
     }
+    expect(await listed("first-week")).toBe(
+      `  first-week @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/`,
+    );
     const broken = await listed("broken");
     expect(broken).toContain("the build failed");
     expect(broken).toContain("aula check failed");
@@ -553,6 +576,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
       refused: false,
     });
     expect(main()).toBe(base);
+    expect(await tool(bearer, "publish", { root: "onboarding", commit: firstWeek })).toEqual({
+      text: [`main of onboarding is ${firstWeek}`, `${APP}/r/onboarding/two-columns-short/`].join("\n"),
+      refused: false,
+    });
   });
 
   await test.step("the web app signs in at Keycloak, and plays a video of main at its published link", async () => {
@@ -563,7 +590,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
     await page.waitForURL(`${APP}/`);
-    await page.getByRole("link", { name: "finance" }).click();
+    await page.getByRole("link", { name: "finance", exact: true }).click();
     await page.waitForURL(`${APP}/repositories/finance`);
     await expect(page.getByText(base.slice(0, 7))).toBeVisible();
     // The Kumo block shows the files of main.
@@ -573,6 +600,38 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     await plays(page.frameLocator('iframe[title="two-columns on main"]'));
     // The reads of the git views need the session.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
+  });
+
+  /** The section of a repository on the home page. */
+  const section = (root: string) => page.getByRole("region", { name: root, exact: true });
+
+  await test.step("the home page lists the published videos of each repository, and one plays", async () => {
+    await page.goto(`${APP}/`);
+    await page.getByLabel("New repository").fill("safety");
+    await page.getByRole("button", { name: "Create" }).click();
+    await page.waitForURL(`${APP}/repositories/safety`);
+    await expect(page.getByText("main has no commit yet")).toBeVisible();
+    expect((await tool(bearer, "list", {})).text).toContain("safety: no branch");
+
+    await page.goto(`${APP}/`);
+    const finance = section("finance");
+    await expect(finance.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
+      "href",
+      published("two-columns"),
+    );
+    await expect(finance.getByRole("link", { name: "Two Columns Short", exact: true })).toHaveAttribute(
+      "href",
+      published("two-columns-short"),
+    );
+    const firstWeekLink = section("onboarding").getByRole("link", { name: "Your First Week", exact: true });
+    await expect(firstWeekLink).toHaveAttribute("href", `${APP}/r/onboarding/two-columns-short/`);
+    await expect(section("safety")).toContainText("No published video");
+    // The click opens the published link, which sends the browser to the site of main.
+    const opened = page.waitForRequest(`${APP}/r/onboarding/two-columns-short/`);
+    await firstWeekLink.click();
+    await opened;
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns-short/$`));
+    await plays(page);
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
@@ -625,6 +684,11 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(main()).toBe(bob);
     await expect(page.getByText(bob.slice(0, 7))).toBeVisible();
     expect(await title("two-columns")).toBe("Two Columns by Bob");
+    await page.goto(`${APP}/`);
+    await expect(section("finance").getByRole("link", { name: "Two Columns by Bob", exact: true })).toHaveAttribute(
+      "href",
+      published("two-columns"),
+    );
   });
 
   await test.step("two branches that changed different videos both publish: the second merges", async () => {
@@ -660,14 +724,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(main()).toBe(merge);
   });
 
-  await test.step("the web app creates a repository, deletes a branch and deletes a repository", async () => {
-    await page.goto(`${APP}/`);
-    await page.getByLabel("New repository").fill("onboarding");
-    await page.getByRole("button", { name: "Create" }).click();
-    await page.waitForURL(`${APP}/repositories/onboarding`);
-    await expect(page.getByText("main has no commit yet")).toBeVisible();
-    expect((await tool(bearer, "list", {})).text).toContain("onboarding: no branch");
-
+  await test.step("the web app deletes a branch and deletes a repository", async () => {
     await page.goto(`${APP}/repositories/finance/branches`);
     await page.getByRole("button", { name: "Delete broken" }).click();
     await expect(page.getByRole("link", { name: "broken" })).toBeHidden();
@@ -676,7 +733,8 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
 
     await page.goto(`${APP}/`);
     await page.getByRole("button", { name: "Delete onboarding" }).click();
-    await expect(page.getByRole("link", { name: "onboarding" })).toBeHidden();
+    await expect(section("onboarding")).toBeHidden();
+    await expect(section("finance")).toBeVisible();
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
   });
 });
