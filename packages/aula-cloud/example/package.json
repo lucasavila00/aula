@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@beff/aula-cloud": "0.37.1",
+    "@beff/aula-cloud": "0.38.0",
     "wrangler": "4.176.0"
   }
 }
