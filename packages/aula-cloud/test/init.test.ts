@@ -13,10 +13,13 @@ test("init copies the template and the Worker, writes the language, and a packag
   await mkdir(join(temp.path, "licenses"));
   await writeFile(join(temp.path, "worker.js"), "export default {};\n");
   await writeFile(join(temp.path, "licenses/jose-LICENSE.txt"), "MIT\n");
+  await mkdir(join(temp.path, "app"));
+  await writeFile(join(temp.path, "app/app.js"), "export {};\n");
   const sources = {
     template: fileURLToPath(new URL("../template/", import.meta.url)),
     worker: join(temp.path, "worker.js"),
     licenses: join(temp.path, "licenses"),
+    app: join(temp.path, "app"),
   };
   const out = join(temp.path, "videos-app");
   expect(
@@ -37,6 +40,7 @@ test("init copies the template and the Worker, writes the language, and a packag
   expect(await readFile(join(out, ".dev.vars"), "utf8")).toContain("UPLOAD_SECRET=s3cret\n");
   expect(await readFile(join(out, "src/worker.js"), "utf8")).toBe("export default {};\n");
   expect(await readFile(join(out, "licenses/jose-LICENSE.txt"), "utf8")).toBe("MIT\n");
+  expect(await readFile(join(out, "public/app/app.js"), "utf8")).toBe("export {};\n");
   const wrangler = await readFile(join(out, "wrangler.jsonc"), "utf8");
   expect(wrangler).toContain(`"main": "src/worker.js"`);
   expect(wrangler).toContain(`"LANGUAGE": "pt-BR",`);

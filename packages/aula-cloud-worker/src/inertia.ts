@@ -1,0 +1,56 @@
+// The Inertia protocol (https://inertiajs.com) of the web app, as the Worker speaks it: a page is
+// the name of a React component of web/pages.tsx and its props. The first request of a browser
+// gets the HTML of the app with the page in it; a visit of the client (the header X-Inertia) gets
+// the page as JSON. An action answers with a redirect (303) to a page, and a page outside the app
+// (the sign-in) with 409 and X-Inertia-Location.
+
+/** The scripts and the style of the web app: dist/app/ of this package, which `aula-cloud init`
+ * copies into public/app/ of the project. */
+const APP = "/app";
+
+export type Props = Readonly<Record<string, unknown>>;
+
+const isVisit = (request: Request): boolean => request.headers.get("X-Inertia") === "true";
+
+/** The answer of a page: its component and props, at the URL of the request. */
+export function page(request: Request, component: string, props: Props): Response {
+  const url = new URL(request.url);
+  const data = {
+    component,
+    props: { errors: {}, ...props },
+    url: url.pathname + url.search,
+    version: null,
+    flash: {},
+    rescuedProps: [],
+  };
+  if (isVisit(request)) {
+    return Response.json(data, { headers: { "X-Inertia": "true", Vary: "X-Inertia" } });
+  }
+  // `<` in JSON as \u003c: the script element ends at no text of the props.
+  const json = JSON.stringify(data).replace(/</g, "\\u003c");
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aula-cloud</title>
+<link rel="stylesheet" href="${APP}/app.css">
+<script type="module" src="${APP}/app.js"></script>
+</head>
+<body>
+<script data-page="app" type="application/json">${json}</script>
+<div id="app"></div>
+</body>
+</html>
+`;
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", Vary: "X-Inertia" } });
+}
+
+/** The answer of an action: the browser goes to the page at `path`. */
+export const redirect = (path: string): Response => new Response(null, { status: 303, headers: { Location: path } });
+
+/** Sends the browser to a URL outside the pages: a full load, also from a visit of the client. */
+export function away(request: Request, path: string): Response {
+  if (isVisit(request)) return new Response(null, { status: 409, headers: { "X-Inertia-Location": path } });
+  return new Response(null, { status: 302, headers: { Location: path } });
+}

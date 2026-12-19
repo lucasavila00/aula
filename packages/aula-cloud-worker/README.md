@@ -7,7 +7,12 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | File | Does |
 | --- | --- |
 | `src/index.ts` | The entry: the routes of the app and of the media origin. |
-| `src/auth.ts` | The check of the OIDC tokens of `/mcp`. |
+| `src/auth.ts` | The check of the OIDC tokens, of `/mcp` and of the web app. |
+| `src/session.ts` | The sign-in of the web app (`/login`, `/callback`) and its session cookie. |
+| `src/web.ts` | The web app: its pages and actions, and the handler of the git views at `/api/artifacts/`. |
+| `src/inertia.ts` | The Inertia protocol: a page as HTML or JSON, and the redirects. |
+| `web/main.tsx`, `web/pages.tsx` | The web app in the browser: Inertia renders the component of each page. |
+| `web/kumo/artifacts/` | Cloudflare's Kumo `Artifacts` block, as `npx @cloudflare/kumo add Artifacts` copies it. Do not edit it: copy it again to update it. Lint and format skip it. |
 | `src/mcp.ts` | The MCP server and its tools `upload`, `list`, `remote` and `publish`. |
 | `src/upload.ts`, `src/tar.ts` | The upload URL and the upload of a site. |
 | `src/repos.ts` | The roots in Artifacts: `list`, `remote`, and the git of `publish`. |
@@ -15,6 +20,6 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/guard.ts`, `src/pkt.ts` | `/git/<root>.git`: git's smart HTTP to Artifacts, with a refusal of each push that names `main`. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
 
-- `pnpm build` bundles `src/index.ts` with esbuild into `dist/worker.js`, and puts the license file of each bundled package into `dist/licenses/`. `pnpm --filter @beff/aula-cloud build` runs it first.
+- `pnpm build` bundles `src/index.ts` with esbuild into `dist/worker.js`, and `web/main.tsx` into `dist/app/` (with the standalone style of Kumo), and puts the license file of each bundled package into `dist/licenses/`. `pnpm --filter @beff/aula-cloud build` runs it first.
 - The dependencies are pinned. `@modelcontextprotocol/server` is the version that `agents` needs.
 - The test is `packages/web-tests/tests/cloud.spec.ts`: it runs the Worker in `wrangler dev`, in a project that `init` wrote from the packed `@beff/aula-cloud`.

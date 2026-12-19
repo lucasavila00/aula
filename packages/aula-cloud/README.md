@@ -10,12 +10,16 @@ npm run dev      # test it locally
 npm run deploy   # then deploy it to Cloudflare
 ```
 
-`init` writes a Wrangler project. It copies the files of `template/` (`wrangler.jsonc` with the language of `--language`, `copy-players.js`, `copy-hosted.js`, `container/Dockerfile`, `.gitignore` and a README) and the built Worker (`src/worker.js`, with `licenses/`), and writes `package.json` and `.dev.vars`. `--language` (`en`, `pt-BR` or `es`) is the language of the roots that the app builds. The README of the project says how to set the issuer (`OIDC_ISSUER`), the app's URL (the audience of the tokens) and the media origin, and how to test with `npm run dev`.
+`init` writes a Wrangler project. It copies the files of `template/` (`wrangler.jsonc` with the language of `--language`, `copy-players.js`, `copy-hosted.js`, `container/Dockerfile`, `.gitignore` and a README) and the built Worker (`src/worker.js`, with `licenses/`, and its web app in `public/app/`), and writes `package.json` and `.dev.vars`. `--language` (`en`, `pt-BR` or `es`) is the language of the roots that the app builds. The README of the project says how to set the issuer (`OIDC_ISSUER`) and the client of the web app (`OIDC_CLIENT_ID`), the app's URL (the audience of the tokens) and the media origin, and how to test with `npm run dev`.
 
 ## What the Worker does
 
 | Path | Origin | Does |
 | --- | --- | --- |
+| `/`, `/repositories/…` | app | The web app: the repositories, `main` and the branches of each, and **Publish**. Each page needs a session. |
+| `/login`, `/callback` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. |
+| `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for a session. |
+| `/app/…` | app | The scripts and the style of the web app, from `public/app/`. |
 | `/mcp` | app | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Its tools: `upload`, `list`, `remote` and `publish`. Each call needs a token of the issuer for the app (401 without). |
 | `/.well-known/oauth-protected-resource` | app | Names the issuer, for the connector of Claude. |
 | `/git/<root>.git` | app | The git URL of a root: git's smart HTTP to its repository in Artifacts, with the token of `remote`. It refuses each push that names `main`. |
@@ -56,11 +60,21 @@ In the written project, change one line of `package.json` to a built player (`pa
 
 The version is the one in the player's `aula-player.json`. A site of `aula site` from the same checkout has that version.
 
+## The web app
+
+The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com). Each page is a route of the Worker that reads its data and answers with an Inertia page: the name of a React component and its props. Each action (create, delete, **Publish**) is a route that does the work and redirects. The Worker speaks the Inertia protocol itself. In the browser, `@inertiajs/react` only renders the component: the client has no routes and no data of its own.
+
+The git views are Cloudflare's. The Kumo `Artifacts` block shows the files and the history of `main`, and `useCompareBranches` of `@cloudflare/artifacts/react` gives the diff of a branch against `main`. They read the handler of the Worker at `/api/artifacts/`, which lets only a session read and nothing write.
+
+The sign-in is generic OIDC, at the issuer of `OIDC_ISSUER` with the client `OIDC_CLIENT_ID`. The session cookie holds the access token, which each request checks with the code of the MCP server.
+
+A video plays in a frame of the page, at its link. The page is cross-origin isolated, and the media origin lets the app's pages frame the page of a video, so the player in the frame is isolated too.
+
 ## Work on it
 
 - `players.json` lists the released player versions. `pnpm version-packages` of a release adds the new version (`scripts/players.ts`). `init` adds the version of this package too.
 - `src/init.ts` writes the project; `template/` has its files; `src/cli.ts` is the command. The Worker is the package [`aula-cloud-worker`](../aula-cloud-worker/README.md): `pnpm build` builds it and copies `dist/worker.js` and `dist/licenses/` into `dist/`.
-- `packages/web-tests/tests/cloud.spec.ts` is the test of all of it. It packs the packages, runs `init`, points the player line at the packed player, puts the hosted files of English into the local R2, runs `npm run dev` with a real Keycloak in Docker (the realms of `packages/web-tests/keycloak/`), and goes through each path: the discovery, the tokens (none, wrong audience, wrong issuer, expired), the upload URL (used, changed, expired), each refusal, two links, and a link that plays in Chromium. Then real `git` pushes a root of two videos to branches through `remote`, and each push is built in a Container: a preview link that plays, the errors of a broken commit and of a root in Portuguese, the requests that code in the Container can make, each push that names `main`, and `publish` (the first `main`, a fast-forward, a merge, a conflict) with a published link that plays. CI runs it in a shard of its own.
+- `packages/web-tests/tests/cloud.spec.ts` is the test of all of it. It packs the packages, runs `init`, points the player line at the packed player, puts the hosted files of English into the local R2, runs `npm run dev` with a real Keycloak in Docker (the realms of `packages/web-tests/keycloak/`), and goes through each path: the discovery, the tokens (none, wrong audience, wrong issuer, expired), the upload URL (used, changed, expired), each refusal, two links, and a link that plays in Chromium. Then real `git` pushes a root of two videos to branches through `remote`, and each push is built in a Container: a preview link that plays, the errors of a broken commit and of a root in Portuguese, the requests that code in the Container can make, each push that names `main`, and `publish` (the first `main`, a fast-forward, a merge, a conflict). The web app signs in at Keycloak, plays a video of `main`, shows a branch with its check, its code diff and its video beside the video of `main`, publishes it, creates a repository, deletes a branch and deletes a repository. CI runs it in a shard of its own.
 
 The test starts Keycloak itself. It needs Docker (also for the Containers), Git 2.32 or later, the built player (`pnpm --filter @beff/aula-player build`) and the site of the fixtures (`pnpm --filter web-tests sites`):
 
@@ -68,7 +82,7 @@ The test starts Keycloak itself. It needs Docker (also for the Containers), Git 
 pnpm --filter web-tests exec playwright test tests/cloud.spec.ts --project site-chromium
 ```
 
-To run the same Keycloak alone, for a project of `npm run dev`: its realm `aula` has the issuer and the audience of the `.dev.vars` that `init` writes (`http://127.0.0.1:8080/realms/aula`, `http://localhost:8787`), a client `claude` and a user `alice` (password `alice`).
+To run the same Keycloak alone, for a project of `npm run dev`: its realm `aula` has the issuer and the audience of the `.dev.vars` that `init` writes (`http://127.0.0.1:8080/realms/aula`, `http://localhost:8787`), a client `claude`, the client `aula-cloud` of the web app and a user `alice` (password `alice`).
 
 ```bash
 docker run --rm -p 127.0.0.1:8080:8080 \

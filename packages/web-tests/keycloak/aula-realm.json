@@ -1,7 +1,7 @@
 {
   "realm": "aula",
   "enabled": true,
-  "accessTokenLifespan": 300,
+  "accessTokenLifespan": 1800,
   "clients": [
     {
       "clientId": "claude",
@@ -45,6 +45,30 @@
       "attributes": {
         "access.token.lifespan": "1"
       }
+    },
+    {
+      "clientId": "aula-cloud",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8787/callback"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "app audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://localhost:8787",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     },
     {
       "clientId": "other-app",

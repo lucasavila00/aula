@@ -1,7 +1,8 @@
 // `aula-cloud init <folder>`: writes the project of aula-cloud, a Cloudflare Worker that takes
 // the sites of `aula site` through its MCP tool `upload`, keeps them in R2 and plays each at a link
 // on the player of its aula version, and keeps the source of each root in git. The Worker is the
-// build of packages/aula-cloud-worker (dist/worker.js, with dist/licenses/); the other files of the
+// build of packages/aula-cloud-worker (dist/worker.js, with dist/licenses/, and its web app,
+// dist/app/, which goes into public/app/); the other files of the
 // project are in template/. `init` copies both, and writes package.json and .dev.vars.
 // The project's `package.json` is its list of players: one dependency `aula-player-<version>`
 // (`npm:@beff/aula-player@<version>`) for each released player and for the version of this
@@ -29,6 +30,8 @@ export interface Sources {
   readonly worker: string;
   /** The licenses of the packages in the Worker (dist/licenses/). */
   readonly licenses: string;
+  /** The web app of the Worker (dist/app/): its scripts and style. */
+  readonly app: string;
 }
 
 const WRANGLER_VERSION = "4.176.0";
@@ -52,6 +55,7 @@ const TEMPLATE: readonly (readonly [string, string])[] = [
 const devVars = (secret: string): string => `APP_URL=http://localhost:${String(DEV_PORT)}
 MEDIA_URL=http://127.0.0.1:${String(DEV_PORT)}
 OIDC_ISSUER=http://127.0.0.1:8080/realms/aula
+OIDC_CLIENT_ID=aula-cloud
 UPLOAD_SECRET=${secret}
 `;
 
@@ -109,6 +113,7 @@ export async function init(
   );
   await fs.cp(sources.worker, join(folder, "src/worker.js"), { recursive: true });
   await fs.cp(sources.licenses, join(folder, "licenses"), { recursive: true });
+  await fs.cp(sources.app, join(folder, "public/app"), { recursive: true });
   await fs.writeFile(join(folder, "package.json"), manifest(basename(folder), sorted));
   await fs.writeFile(join(folder, ".dev.vars"), devVars(secret));
   return sorted;

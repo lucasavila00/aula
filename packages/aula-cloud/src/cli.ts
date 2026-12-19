@@ -26,7 +26,12 @@ if (!Array.isArray(released) || typeof version !== "string") throw new Error("au
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const versions = await init(
   { readFile, mkdir, writeFile, cp },
-  { template: here("../template/"), worker: here("../dist/worker.js"), licenses: here("../dist/licenses/") },
+  {
+    template: here("../template/"),
+    worker: here("../dist/worker.js"),
+    licenses: here("../dist/licenses/"),
+    app: here("../dist/app/"),
+  },
   folder,
   [...released.map(String), version],
   language,

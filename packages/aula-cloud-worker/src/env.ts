@@ -16,6 +16,7 @@ export interface Env {
   readonly APP_URL?: string | null | undefined;
   readonly MEDIA_URL?: string | null | undefined;
   readonly OIDC_ISSUER?: string | null | undefined;
+  readonly OIDC_CLIENT_ID?: string | null | undefined;
   readonly UPLOAD_SECRET?: string | null | undefined;
   readonly MAX_UPLOAD_BYTES?: string | null | undefined;
   readonly LANGUAGE?: string | null | undefined;
@@ -34,6 +35,8 @@ export interface Settings {
   readonly app: URL;
   readonly media: URL;
   readonly issuer: string;
+  /** The client of the web app at the issuer: the browser signs in with it (session.ts). */
+  readonly clientId: string;
   readonly secret: string;
   readonly maxBytes: number;
   /** The language of the roots that the app builds: R2 has its hosted files. */
@@ -42,7 +45,7 @@ export interface Settings {
 
 function setting(
   env: Env,
-  name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "UPLOAD_SECRET" | "MAX_UPLOAD_BYTES" | "LANGUAGE",
+  name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "OIDC_CLIENT_ID" | "UPLOAD_SECRET" | "MAX_UPLOAD_BYTES" | "LANGUAGE",
 ): string {
   const value = env[name];
   if (value == null || value === "") {
@@ -59,6 +62,7 @@ export function settings(env: Env): Settings {
     app,
     media,
     issuer: setting(env, "OIDC_ISSUER"),
+    clientId: setting(env, "OIDC_CLIENT_ID"),
     secret: setting(env, "UPLOAD_SECRET"),
     maxBytes: Number(setting(env, "MAX_UPLOAD_BYTES")),
     language: setting(env, "LANGUAGE"),
@@ -68,3 +72,12 @@ export function settings(env: Env): Settings {
 /** A plain text answer. */
 export const text = (status: number, message: string): Response =>
   new Response(`${message}\n`, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+
+/** The path of a URL, or null when it is not valid percent-encoding. */
+export function decodePath(path: string): string | null | undefined {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return null;
+  }
+}

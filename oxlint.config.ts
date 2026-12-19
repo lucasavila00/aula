@@ -129,6 +129,7 @@ const REACT = {
     "packages/aula-player/src/pages/**/*.tsx",
     "packages/aula-player/test/pages/**/*.ts",
     "packages/aula-player/test/pages/**/*.tsx",
+    "packages/aula-cloud-worker/web/*.tsx",
   ],
   rules: {
     ...errors(react.configs.flat.recommended.rules, "react", "react-js"),
@@ -299,8 +300,8 @@ export default defineConfig({
           "packages/web-tests/pool-harness/page.ts",
           // The Worker of aula-cloud: Cloudflare's and jose's errors that a caller handles, and the
           // refusal of an upload, which becomes its answer.
-          "packages/aula-cloud-worker/src/auth.ts#signedIn",
-          "packages/aula-cloud-worker/src/index.ts#decodePath",
+          "packages/aula-cloud-worker/src/auth.ts#validToken",
+          "packages/aula-cloud-worker/src/env.ts#decodePath",
           "packages/aula-cloud-worker/src/repos.ts#repository",
           "packages/aula-cloud-worker/src/repos.ts#makeRepository",
           "packages/aula-cloud-worker/src/upload.ts#storeSite",
@@ -331,7 +332,8 @@ export default defineConfig({
   },
   // `examples/`, `fixtures/` and `projects/` are video code: the video profile (VIDEO_CODE, the
   // last override) lints them.
-  ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**"],
+  // The Kumo block of aula-cloud's web app is Cloudflare's code, as `kumo add` copies it.
+  ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**", "packages/aula-cloud-worker/web/kumo/**"],
   overrides: [
     REACT,
     {

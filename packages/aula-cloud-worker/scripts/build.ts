@@ -1,6 +1,8 @@
 // `pnpm build`: bundles the Worker (src/index.ts and its dependencies) into one file,
-// dist/worker.js, that `wrangler dev` and `wrangler deploy` run as it is. The license file of each
-// package that the bundle inlines goes into dist/licenses/. A package with no license file gets a
+// dist/worker.js, that `wrangler dev` and `wrangler deploy` run as it is, and the web app
+// (web/main.tsx) into dist/app/: app.js, its chunks and app.css, which the project serves as static
+// assets at /app/. The license file of each package that the bundles inline goes into
+// dist/licenses/. A package with no license file gets a
 // note of its license field; a package with neither stops the build.
 // `@beff/aula-cloud` ships both (its scripts/build.ts copies them).
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,7 +15,7 @@ const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(PACKAGE, "dist");
 
 rmSync(DIST, { recursive: true, force: true });
-const { metafile } = await esbuild.build({
+const worker = await esbuild.build({
   absWorkingDir: PACKAGE,
   entryPoints: ["src/index.ts"],
   outfile: join(DIST, "worker.js"),
@@ -28,11 +30,27 @@ const { metafile } = await esbuild.build({
   logLevel: "warning",
   metafile: true,
 });
+const app = await esbuild.build({
+  absWorkingDir: PACKAGE,
+  entryPoints: { app: "web/main.tsx" },
+  outdir: join(DIST, "app"),
+  bundle: true,
+  splitting: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2024",
+  jsx: "automatic",
+  minify: true,
+  define: { "process.env.NODE_ENV": '"production"' },
+  loader: { ".woff": "file", ".woff2": "file", ".ttf": "file", ".svg": "file", ".png": "file" },
+  logLevel: "warning",
+  metafile: true,
+});
 await esbuild.stop();
 
-// The packages that the bundle inlines, from its inputs.
+// The packages that the bundles inline, from their inputs.
 const inlined = new Map<string, string>();
-for (const input of Object.keys(metafile.inputs)) {
+for (const input of [...Object.keys(worker.metafile.inputs), ...Object.keys(app.metafile.inputs)]) {
   const match = /^(.*\/node_modules\/)((?:@[^/]+\/)?[^/]+)\//.exec(input);
   if (match?.[1] != null && match[2] != null) inlined.set(match[2], join(PACKAGE, match[1], match[2]));
 }

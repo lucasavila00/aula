@@ -40,6 +40,12 @@
       // The project files that `aula-cloud init` copies; the project runs copy-players.js.
       "ignore": ["template/**"]
     },
+    "packages/aula-cloud-worker": {
+      // scripts/build.ts bundles the web app by its path. Its Kumo block is Cloudflare's code, as
+      // `kumo add` copies it.
+      "entry": ["web/main.tsx"],
+      "ignore": ["web/kumo/**"]
+    },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.
       "entry": ["scripts/*.ts"]

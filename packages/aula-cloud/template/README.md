@@ -48,26 +48,45 @@ The app builds each commit that a push brings to a branch, in a Cloudflare Conta
 
 `publish` refuses a commit whose build failed. If `main` moved since the branch started, `publish` merges the commit into `main` and builds the merge. A conflict or a failing build refuses, with the files or the errors: pull `main`, merge it into the branch, fix them, push and publish again. On a new repository, the first `publish` makes `main`. The published link of a video, `<APP_URL>/r/<root>/<video>/`, plays the build of `main`.
 
+## The web app
+
+`<APP_URL>/` is the web app. A person signs in at the issuer and sees what the agents did. The web app writes no video.
+
+| Page | It shows | Actions |
+| --- | --- | --- |
+| The repositories | Each repository: one for each root | Create, delete |
+| `main` of a repository | Its videos in the player, its files and its commit history | — |
+| The branches of a repository | Each open branch: its last commit, its author, its time and its check (the build of the commit) | Delete a branch |
+| A branch | Its check, its code diff against `main`, and each of its videos beside the same video of `main` | **Publish**, when the check passed |
+
+**Publish** does what the tool `publish` does. Each video plays at its link, in the player of its aula version.
+
 ## Settings
 
 | Setting | Where | What |
 | --- | --- | --- |
 | `APP_URL` | `wrangler.jsonc` | The URL of the app. Each token must have it as its audience (`aud`). |
 | `MEDIA_URL` | `wrangler.jsonc` | The second origin. Route it to this Worker too: a custom domain, for example `media.acme.com`. |
-| `OIDC_ISSUER` | `wrangler.jsonc` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. |
+| `OIDC_ISSUER` | `wrangler.jsonc` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys and endpoints from its OIDC discovery. |
+| `OIDC_CLIENT_ID` | `wrangler.jsonc` | The client of the web app at the issuer. |
 | `MAX_UPLOAD_BYTES` | `wrangler.jsonc` | The largest upload. |
 | `LANGUAGE` | `wrangler.jsonc` | The language of the roots that the app builds (`aula-cloud init --language`): `en`, `pt-BR` or `es`. |
 | `UPLOAD_SECRET` | a secret | Signs the upload URLs: `npx wrangler secret put UPLOAD_SECRET`, with a long random value. |
 
-The app serves `/.well-known/oauth-protected-resource`, which names the issuer, so Claude finds where to sign in. There is no login page, no session and no role: a valid token of the issuer for the app can use every tool.
+The app serves `/.well-known/oauth-protected-resource`, which names the issuer, so Claude finds where to sign in. There is no role: a valid token of the issuer for the app can use every tool and every page.
+
+The web app signs a person in with the authorization code flow and PKCE, as the client `OIDC_CLIENT_ID`, at `<APP_URL>/callback`. Its session cookie holds the access token, and the session ends when the token expires: the next page signs in again.
 
 ### Keycloak
 
-In the realm of `OIDC_ISSUER`, make a client for Claude. Give it a mapper of the type *Audience* with `APP_URL` as its *Included Custom Audience*, added to the access token.
+In the realm of `OIDC_ISSUER`, make two clients, each with a mapper of the type *Audience* that adds `APP_URL` (its *Included Custom Audience*) to the access token:
+
+- a client for Claude;
+- the client of the web app (`OIDC_CLIENT_ID`): public, with the standard flow, PKCE `S256`, and the redirect URI `<APP_URL>/callback`.
 
 ## Test it locally
 
-`npm run dev` runs the same files that `npm run deploy` ships, with the settings of `.dev.vars` (Git ignores it): the app at `http://localhost:8787`, the media origin at `http://127.0.0.1:8787` (the same port, another host name), R2 and the git repositories in `.wrangler/`, and the issuer `http://127.0.0.1:8080/realms/aula`. Change `OIDC_ISSUER` there to use another issuer; its client must put `http://localhost:8787` in the audience. The git repositories need Git 2.32 or later, and the builds need Docker.
+`npm run dev` runs the same files that `npm run deploy` ships, with the settings of `.dev.vars` (Git ignores it): the app at `http://localhost:8787`, the media origin at `http://127.0.0.1:8787` (the same port, another host name), R2 and the git repositories in `.wrangler/`, and the issuer `http://127.0.0.1:8080/realms/aula` with the client `aula-cloud`. Change `OIDC_ISSUER` and `OIDC_CLIENT_ID` there to use another issuer; its clients must put `http://localhost:8787` in the audience. The git repositories need Git 2.32 or later, and the builds need Docker.
 
 ```bash
 npm install
@@ -99,7 +118,7 @@ A Worker takes a request body of at most 100 MB on the Free and Pro plans of Clo
 
 ## The Worker
 
-`src/worker.js` is the Worker, built by aula-cloud. `licenses/` has the license of each package in it. Each version of `@beff/aula-cloud` has its own build: to update it, write a new project with `npx @beff/aula-cloud@<version> init` and copy its `src/worker.js`.
+`src/worker.js` is the Worker, built by aula-cloud, and `public/app/` its web app. `licenses/` has the license of each package in them. Each version of `@beff/aula-cloud` has its own build: to update it, write a new project with `npx @beff/aula-cloud@<version> init` and copy its `src/worker.js` and `public/app/`.
 
 ## The players
 
