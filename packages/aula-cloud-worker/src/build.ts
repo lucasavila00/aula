@@ -24,6 +24,7 @@ import {
   type WorkflowStep,
 } from "cloudflare:workers";
 
+import { stopContainer } from "./container.ts";
 import { type Env, settings } from "./env.ts";
 import { concat } from "./pkt.ts";
 import { branches, descends, MAIN, password, PUBLISH_SECONDS, repository as openRepository, setMain } from "./repos.ts";
@@ -334,7 +335,7 @@ export class Builder extends DurableObject<Env> {
   private async box(repository: string): Promise<Box> {
     const container = this.ctx.container;
     if (container == null) throw new Error("the Builder has no Container: wrangler.jsonc must give it one");
-    if (container.running) await container.destroy();
+    await stopContainer(container);
     const repo = await openRepository(this.env.ARTIFACTS, repository);
     if (repo == null) throw new Error(`there is no repository ${repository}`);
     const token = await repo.createToken("read", 3600);
@@ -355,9 +356,17 @@ export class Builder extends DurableObject<Env> {
     return {
       container,
       [Symbol.asyncDispose]: async () => {
-        await container.destroy();
-        await repo.revokeToken(token.id);
-        repo[Symbol.dispose]();
+        using close = {
+          [Symbol.dispose]: () => {
+            repo[Symbol.dispose]();
+          },
+        };
+        await using revoke = {
+          [Symbol.asyncDispose]: async () => {
+            await repo.revokeToken(token.id);
+          },
+        };
+        await stopContainer(container);
       },
     };
   }

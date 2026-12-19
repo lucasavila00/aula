@@ -20,6 +20,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/upload.ts`, `src/tar.ts` | The upload URL and the upload of a site. |
 | `src/repos.ts` | The repositories in Artifacts: `list`, `remote`, and the git of `publish`. |
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, the Durable Object `Builder`), the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
+| `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
 | `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts, with a refusal of each push that names `main`. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
 
