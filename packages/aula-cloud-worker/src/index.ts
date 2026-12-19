@@ -34,8 +34,8 @@ import { PLAYER_FILES } from "./upload.ts";
 export { Build, Builder, Hosted, Registry, Source } from "./build.ts";
 export { BuildGate } from "./gate.ts";
 // The narration of `cloud/voice` in the Container, and the `AI` binding of `aula-cloud wrangler
-// --dev` (narration.ts).
-export { DevAI, Narration } from "./narration.ts";
+// --dev` (narration-worker.ts, narration.ts).
+export { DevAI, Narration } from "./narration-worker.ts";
 
 // The headers of a cross-origin isolated page (isolation-headers of aula's engine).
 const ISOLATION = [

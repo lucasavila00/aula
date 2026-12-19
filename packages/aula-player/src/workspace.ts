@@ -10,7 +10,7 @@
 //
 // - Only the first list counts: a list that comes after it is dropped.
 // - The URL is a video, or a page of the list: the landing page of a library, or the page
-//   of a series (`shownAt` of aula-site). On a page of the list the player hides, and no video is
+//   of a series (`shownAt` of src/library.ts). On a page of the list the player hides, and no video is
 //   chosen until the viewer picks one: no video builds there.
 // - When the list comes, the video of the URL is chosen. A page of the list, an empty list or a
 //   list that failed chooses no video. An id that the list does not have is chosen as it is: its
@@ -29,8 +29,9 @@
 //   `index.html`) is the recovery. No event changes the state after it either, so the errors of
 //   the stopped work (a closed pool, a question of the build that gets no answer) show nothing.
 
-import type { Either } from "aula-engine";
-import { type Listing, shownAt, type ViewName, viewTitle } from "aula-site";
+import type { Either, Listing, ViewName } from "aula-engine";
+import { shownAt } from "./library.ts";
+import { viewTitle } from "./views.ts";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Crash } from "./crash.ts";

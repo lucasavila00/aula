@@ -6,7 +6,7 @@ import { m, videoRun } from "@beff/aula";
 import { getEngine, OP, OP_WORDS, type FrameCommands, getSamplerMemoized } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideMoveShare, slideTextScene } from "../src/slides.ts";
+import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideMoveShare, slideTextScene } from "../src/slide-text.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of the tests. */

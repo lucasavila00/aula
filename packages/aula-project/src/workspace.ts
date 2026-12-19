@@ -35,7 +35,7 @@ import {
 import { withProjectFonts } from "@beff/aula";
 import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
 
-import { slideTextScene, type Pauses, type PlayerTheme } from "aula-site";
+import type { Pauses, PlayerTheme } from "./video-types.ts";
 import { Parsers } from "./parsers.ts";
 import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
@@ -129,11 +129,22 @@ export interface LocalVideo {
   /** The thumbnail of `module` (the module of `thumbnailModule`): the scene of one frame; a Left
    * has the diagnostics. */
   thumbnail(module: unknown): Either<Diagnostic[], Uint8Array<ArrayBuffer>>;
-  /** The scene of a paragraph's slide text (#1262): its words, centred for the band, shaped with
-   * the fonts of this video at the one size of the video (#1349). Undefined in a host that
-   * gives none (the slides then have no text scene: the page falls back to no text over the
-   * picture). */
-  slideText?: ((text: string) => Uint8Array) | null | undefined;
+  /** The theme of the video: the page makes a paragraph's slide text scene in its ink. */
+  theme: Engine.Theme;
+  /** Runs `make` with the fonts of this video set in the engine (`withProjectFonts`): the page
+   * makes a paragraph's slide text scene inside it. */
+  withFonts<T>(make: () => T): T;
+  /** The laid-out text of a paragraph's slide (#1262): its lines and the one size of the video
+   * (#1349). Undefined in a host that gives none (the slides then have no text scene: the page
+   * falls back to no text over the picture). */
+  slideText?: ((text: string) => SlideTextLayout) | null | undefined;
+}
+
+/** A paragraph's slide text as the project lays it out: its lines and the one font size of the
+ * paragraphs of the video (#1349). */
+export interface SlideTextLayout {
+  lines: readonly string[];
+  fontSize: number;
 }
 
 /** A chapter drawn against its narration. */
@@ -474,6 +485,8 @@ export function localProject(
     page: definition.theme.page,
     background: definition.theme.picture.background,
     notice: Engine.noticeText(definition.theme.picture.notice),
+    theme: definition.theme,
+    withFonts: <T>(make: () => T): T => withProjectFonts(definition, host, make),
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
@@ -517,7 +530,7 @@ export function localProject(
           const laid = getEngine(capabilities).engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
           slideLayout = { size: laid.size, lines: new Map(paragraphs.map((p, i) => [p, laid.lines[i] ?? []])) };
         }
-        return slideTextScene(slideLayout.lines.get(text) ?? [], definition.theme, slideLayout.size);
+        return { lines: slideLayout.lines.get(text) ?? [], fontSize: slideLayout.size };
       }),
     chapterPlaces: definition.chapters.flatMap((chapter, i) => {
       if (definition.unloaded.has(i + 1)) return [];

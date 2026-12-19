@@ -73,6 +73,16 @@
       ]
     },
     {
+      "id": "cloud/voice",
+      "provider": "cloud",
+      "locale": "mul",
+      "name": "Cloud",
+      "gender": "female",
+      "description": "Cloudflare AI speaks it. Only aula-cloud has it.",
+      "license": "Cloudflare AI",
+      "files": []
+    },
+    {
       "id": "phonon/zoey",
       "provider": "phonon",
       "locale": "en-US",

@@ -14,12 +14,12 @@ import {
 } from "aula-engine";
 import { describe, expect, test } from "vitest";
 
-import type { BuildState, Place, VoiceCapability } from "aula-site";
+import type { BuildState, Place, VoiceCapability } from "../src/video-types.ts";
 import { readyEnd, readyParts } from "../src/ready.ts";
 import { KEEP_SECONDS, type LoadStems, videoBuild, windowChapters, type WindowSpan } from "../src/videos.ts";
 import type { LocalVideo } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
-import { videoRun } from "@beff/aula";
+import { m, videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 import { fakeClock } from "./clock.ts";
@@ -167,6 +167,8 @@ function setup(options: {
     page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
     background: "#F6F1E7",
     notice: null,
+    theme: m.theme,
+    withFonts: <T>(make: () => T): T => make(),
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     names: cues().map((_, i) => (i === 0 ? "title" : `0${String(i)}-chapter`)),

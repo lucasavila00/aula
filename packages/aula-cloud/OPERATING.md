@@ -70,7 +70,6 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 | `limits`   | `BUILDS_PER_PERSON_PER_HOUR`, `BUILDS_AT_ONCE`, `TOKENS_PER_PERSON_PER_HOUR`, `TOOL_CALLS_PER_PERSON_PER_HOUR` | The limits of each person and of the install, each a whole number of 1 or more. Refer to [Limits](#limits). | Ask the person.               |
 | `traces`   |                      | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`.                                                                                                                   | Leave it out.                 |
 |            | `OIDC_CLIENT_SECRET` | A secret: the secret of the client `clientId`.                                                                                                                                                                  | The issuer (step 4).          |
-|            | `CLOUD_VOICE`        | A secret, not necessary: the voice of the model of the voice Cloud. The default is `Kore`. Refer to [The voice Cloud](#the-voice-cloud).                                                                         | Leave it out.                 |
 
 - The hosts of `app` and `media` become the two custom domains of the Worker.
 - Do not guess a value that the person must give.
@@ -213,14 +212,20 @@ On the Free and Pro plans of Cloudflare, a Worker takes a request body of at mos
 
 ## The voice Cloud
 
-The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI speaks it, with the model `google/gemini-3.8-flash-tts`, through the `AI` binding of the Worker. Only aula-cloud has it: `aula site`, `aula web` and `aula export` do not.
+The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI speaks it, through the `AI` binding of the Worker. The table picks the model and the speaker of each language, the same for every install. There is no setting. Only aula-cloud has it: `aula site`, `aula web` and `aula export` do not.
+
+| Language | Model | Speaker | Billing |
+| --- | --- | --- | --- |
+| `en` | `@cf/deepgram/aura-2-en` | `pandora` | Workers AI (10,000 free Neurons each day) |
+| `es` | `@cf/deepgram/aura-2-es` | `aquila` | Workers AI (10,000 free Neurons each day) |
+| `pt-BR` | `google/gemini-3.8-flash-tts` | `Kore` | AI Gateway credits (no Workers AI model speaks Portuguese) |
 
 | Item | What |
 | --- | --- |
-| The cost | Workers AI bills each call. Load AI credits on the Cloudflare account before the first build. |
+| The cost | An `en` or `es` install uses Workers AI: its calls are part of the 10,000 free Neurons each day, and it needs no credits. A `pt-BR` install uses AI Gateway credits: load AI credits on the Cloudflare account before the first build. |
 | When | The step `narration` of each build, after `aula check`. It makes each cue of the videos that R2 does not have, at `cues/<sha256>`. A changed cue is a new call; an unchanged cue is not. A play makes no call. |
 | A failed call | The build fails at the step `narration`, with the error of Cloudflare AI. Push again, or start the build again. |
-| The voice of the model | `CLOUD_VOICE`, for example `Puck`: `npx wrangler secret put CLOUD_VOICE`. A new voice makes new cues at the next build of each commit. |
+| A new pick | The model and the speaker are in the key of each cue. A new model or speaker in the table makes new cues at the next build of each commit. |
 
 ## The hosted files of the language
 
@@ -360,7 +365,7 @@ The build of a publish that merges has `with main` after the commit, and a step 
 | `the repository needs hosted files that this app does not have: …`                                                                                          | R2 does not have a hosted file that the build asked for.  | Check that npm has the aula version of the repository, then run the build again. |
 | `player failed: no player for aula <version>`                                                                                                               | npm has no player for the aula version of the repository. | Use an aula version that has a release on npm.                                   |
 | `npm ci failed`, `aula check failed` or `aula site failed`                                                                                                  | The repository.                                           | None in the install: the agent that makes the video fixes it.                    |
-| `narration failed: … Cloudflare AI …`                                                                                                                       | A call of Cloudflare AI failed.                           | Load AI credits, check `CLOUD_VOICE`, then run the build again.                  |
+| `narration failed: … Cloudflare AI …`                                                                                                                       | A call of Cloudflare AI failed.                           | Load AI credits for `pt-BR`, or check the language of the install, then run the build again. |
 
 A build has 30 minutes, and the app does not start it again. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files in R2, and asks the Worker for the speech of the voice Cloud.
 

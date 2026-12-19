@@ -41,7 +41,6 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-voice": "core",
   "packages/aula-music": "core",
   "packages/aula-video": "core",
-  "packages/aula-site": "core",
   "packages/aula-project": "core",
   "packages/aula-ui": "core",
   "packages/aula-method": "userspace",

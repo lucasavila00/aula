@@ -6,8 +6,7 @@
 
 import { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
-import { memoryStorage } from "aula-engine";
-import { PAGE_DATA_ID } from "aula-site";
+import { memoryStorage, PAGE_DATA_ID } from "aula-engine";
 
 import type { ChapterSlidesMeta, ChapterStills, FromBuild, Thumbnailed, ToBuild } from "../../src/build/protocol.ts";
 import type { PageCapabilities, PageIo } from "../../src/capabilities.ts";
@@ -135,6 +134,7 @@ export function dataDocument(language: NarrationLanguage): Document {
     baseURI: "https://host.example/site/",
     getElementById: (id: string) =>
       id === PAGE_DATA_ID ? { textContent: pageDataJson(language, ["aula/aula"]) } : null,
+    querySelectorAll: () => [],
   };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the views read only the page's data and the splash, which it has not
   return document as unknown as Document;

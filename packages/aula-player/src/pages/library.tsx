@@ -4,7 +4,7 @@
 // numbered list of its videos and a link to the next series). They are routes of the app, as the
 // article is: the player is hidden there (`main` has `data-view="list"`), and no video builds
 // until the viewer picks one. What a path shows comes from the list of the site (`shownAt` of
-// aula-site), because a series and a video share the one namespace of `<site>/<id>/`.
+// src/library.ts), because a series and a video share the one namespace of `<site>/<id>/`.
 //
 // A card of a row and a row of the list of a series are links to the player of their video, and a
 // plain click plays it there. The thumbnail of a video is drawn in the page when its box comes
@@ -16,16 +16,8 @@ import { Link, useMatches } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
-import {
-  chapterCount,
-  type Listing,
-  listedVideos,
-  nextSeries,
-  type Series,
-  type Shown,
-  shownAt,
-  type Video,
-} from "aula-site";
+import type { Listing, Series, Video } from "aula-engine";
+import { chapterCount, listedVideos, nextSeries, type Shown, shownAt } from "../library.ts";
 import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 
 import type { Shell } from "../shell.ts";

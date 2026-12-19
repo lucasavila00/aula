@@ -92,6 +92,14 @@ const OFFLINE = {
   NO_PROXY: "localhost,127.0.0.1",
 };
 
+/** What a build gave to Cloudflare AI: `DevAI` of `aula-cloud wrangler --dev` logs each call. */
+interface AiCall {
+  readonly model: string;
+  readonly speaker: string | null | undefined;
+  readonly text: string;
+  readonly input: Readonly<Record<string, unknown>>;
+}
+
 /** A request of an action of the web app, with the origin, the optional session cookie and the
  * JSON body that it needs. */
 const actionAs = (session: string | null | undefined, path: string, method: string, body?: object | null | undefined) =>
@@ -522,14 +530,25 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       await dev[Symbol.asyncDispose]();
     },
   };
-  /** The texts that the builds gave to Cloudflare AI so far: `DevAI` of `aula-cloud wrangler --dev`
+  /** The calls that the builds gave to Cloudflare AI so far: `DevAI` of `aula-cloud wrangler --dev`
    * logs each call. */
-  const aiCalls = (): string[] =>
+  const aiCalls = (): AiCall[] =>
     dev
       .log()
       .split("\n")
       .filter((line) => line.includes('"message":"aula-cloud dev AI call"'))
-      .map((line) => String(Reflect.get(Object(JSON.parse(line.slice(line.indexOf("{")))), "text")));
+      .map((line) => {
+        const logged: unknown = JSON.parse(line.slice(line.indexOf("{")));
+        const field = (name: string): unknown => Reflect.get(Object(logged), name);
+        const speaker = field("speaker");
+        const input = field("input");
+        return {
+          model: String(field("model")),
+          speaker: typeof speaker === "string" ? speaker : null,
+          text: String(field("text")),
+          input: input != null && typeof input === "object" ? Object.fromEntries(Object.entries(input)) : {},
+        };
+      });
 
   await test.step("the discovery names the app as the authorization server of /mcp", async () => {
     const resource = await fetch(`${APP}/.well-known/oauth-protected-resource/mcp`);
@@ -926,10 +945,18 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     ).toBe(404);
     const mute = await listed("finance", "mute");
     expect(mute).toContain("narration failed");
+    expect(mute).toContain("Cloudflare AI (@cf/deepgram/aura-2-en)");
     expect(mute).toMatch(/the dev AI fails the text "[^"]*it owes xyzzy deposits\."/);
     expect(mute).not.toContain(APP);
     // Each cue that a build made is in R2, and a build of the same cues again calls no model.
-    expect(aiCalls().some((text) => text.includes("it owes deposits."))).toBe(true);
+    const enCalls = aiCalls();
+    expect(enCalls.some(({ text }) => text.includes("it owes deposits."))).toBe(true);
+    expect(enCalls.length).toBeGreaterThan(0);
+    for (const call of enCalls) {
+      expect(call.model).toBe("@cf/deepgram/aura-2-en");
+      expect(call.speaker).toBe("pandora");
+      expect(call.input).toMatchObject({ encoding: "linear16", container: "wav" });
+    }
     expect(await listed("finance", "portuguese")).toContain(
       "the repository is in pt-BR: this app builds repositories in en (language en of aula-cloud.jsonc), and R2 has only their hosted files",
     );
@@ -1042,7 +1069,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
     // The build made every cue that its player asks for: a cue of no build is a 404.
     expect((await fetch(`${MEDIA}/s/${id}/aula-cue/${"0".repeat(64)}`, { headers })).status).toBe(404);
-    expect((await fetch(`${MEDIA}/s/${id}/aula-cloud-voice.json`, { headers })).status).toBe(200);
+    const voice = await fetch(`${MEDIA}/s/${id}/aula-cloud-voice.json`, { headers });
+    expect(voice.status).toBe(200);
+    expect(await voice.json()).toEqual({
+      voice: "cloud/voice:@cf/deepgram/aura-2-en:pandora",
+      build: expect.any(String),
+    });
   });
 
   await test.step("Cloud speaks the video from the cues of its build, to its end with captions, and calls no model", async () => {
@@ -1051,7 +1083,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    await press(frame.getByRole("button", { name: "Settings" }));
+    await press(frame.getByRole("button", { name: "Settings" }), frame);
     await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
     const dialog = frame.getByRole("dialog", { name: "Narrator" });
     await dialog.getByRole("button", { name: /^Cloud/ }).click();
@@ -1285,7 +1317,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       .toContain(`@${newer}: `);
     const made = aiCalls().slice(calls);
     expect(made.length).toBeGreaterThan(0);
-    expect(made.filter((text) => !text.includes("the gap between them is the equity."))).toEqual([]);
+    expect(made.filter(({ text }) => !text.includes("the gap between them is the equity."))).toEqual([]);
     const previous = main();
     const second = await tool(bearer, "publish", { repository: "finance", draft: "maria/two-columns", commit: newer });
     expect(second.refused, second.text).toBe(false);
@@ -1325,8 +1357,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "href",
       `/builds/finance@${base}`,
     );
-    // A build of main is a version: it links to the version.
-    await expect(page.getByRole("link", { name: "version 1", exact: true })).toHaveAttribute(
+    // A build of main is a version: it links to the version, in its repository's row (onboarding
+    // has a version 1 too).
+    const versionRow = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("link", { name: "finance", exact: true }) })
+      .filter({ has: page.getByRole("link", { name: "version 1", exact: true }) });
+    await expect(versionRow.getByRole("link", { name: "version 1", exact: true })).toHaveAttribute(
       "href",
       "/projects/finance/history/1",
     );

@@ -2,10 +2,13 @@ import {
   getEngine,
   catalogLanguage,
   catalogVoice,
+  PAGE_DATA_ID,
   type TexCapability,
   type PinnedFile,
   type RunStorageCapability,
   type AssetsCapability,
+  type SiteList,
+  type SiteListJson,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
@@ -18,9 +21,8 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import { PROVIDED_IMPORTS } from "aula-project";
+import { PROVIDED_IMPORTS, VIEWS } from "aula-project";
 import { assetCache, hostedFiles } from "aula-voice/node";
-import { PAGE_DATA_ID, type SiteList, type SiteListJson, VIEWS } from "aula-site";
 import type { HostedFilesCapability, WatchCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";

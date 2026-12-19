@@ -8,7 +8,7 @@
 // loads only what changed). An error of the build stops its worker: the pool gives it to the page's
 // error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, Place, Tuning } from "aula-site";
+import type { BuildLike, BuildWatcher, BuiltChapter, Place, Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 import type { Diagnostic } from "aula-engine";
 

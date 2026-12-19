@@ -13,7 +13,7 @@ import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { loadFixture } from "./bundled-repository.ts";
-import type { BuildState, Tuning, VoiceCapability } from "aula-site";
+import type { BuildState, Tuning, VoiceCapability } from "../src/video-types.ts";
 import { getEngine, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";

@@ -19,17 +19,10 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useRef } from "react";
 
-import {
-  chapterLabel,
-  chapterNumber,
-  shownAt,
-  titleOf,
-  type Video,
-  type ViewName,
-  viewLabel,
-  viewOf,
-  VIEWS,
-} from "aula-site";
+import type { Video, ViewName } from "aula-engine";
+import { VIEWS } from "aula-project";
+import { shownAt, titleOf } from "../library.ts";
+import { chapterLabel, chapterNumber, viewLabel, viewOf } from "../views.ts";
 import { plural, fill, type UiStrings } from "../ui-catalog/index.ts";
 
 import type { Shell } from "../shell.ts";

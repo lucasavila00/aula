@@ -21,7 +21,7 @@ import {
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
-import type { Pauses } from "aula-site";
+import type { Pauses } from "./video-types.ts";
 import { plainFrames } from "aula-video";
 
 import type { ListedWorkspace } from "./videos.ts";

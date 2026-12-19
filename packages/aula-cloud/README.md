@@ -9,7 +9,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | A reviewer | A page for each change: the new video beside the published video, what changed in the script, the code diff and the result of the checks. A person publishes the change or closes it there. |
 | The IT admin | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`. |
 
-Each build narrates its videos with the voice **Cloud** of the install: Cloudflare AI speaks it, and a viewer picks it in the player. Load AI credits on the Cloudflare account. Refer to [The voice Cloud](OPERATING.md#the-voice-cloud).
+Each build narrates its videos with the voice **Cloud** of the install: Cloudflare AI speaks it, with the model and the speaker of the language of the install, and a viewer picks it in the player. An `en` or `es` install needs no AI credits; a `pt-BR` install needs AI Gateway credits. Refer to [The voice Cloud](OPERATING.md#the-voice-cloud).
 
 An old video continues to play after an upgrade: the Worker keeps the player of each aula version in R2, from npm the first time a site needs it.
 

@@ -37,12 +37,14 @@ export interface Env {
   readonly TOOL_CALL_LIMIT: RateLimit;
   /** The gate of `buildsAtOnce` (gate.ts). */
   readonly BUILD_GATE: DurableObjectNamespace<BuildGate>;
-  /** The voice of the model of `cloud/voice` (narration.ts): `.env` of the install, else `Kore`. */
-  readonly CLOUD_VOICE?: string | null | undefined;
   /** Cloudflare AI, which speaks `cloud/voice` (narration.ts): the `AI` binding, or the entrypoint
    * `DevAI` with `aula-cloud wrangler --dev`. */
   readonly AI: {
-    run(model: string, input: { readonly text: string; readonly voice: string }): unknown;
+    run(
+      model: string,
+      input: Readonly<Record<string, string>>,
+      options?: { readonly returnRawResponse?: boolean | null | undefined } | null | undefined,
+    ): unknown;
   };
   /** The registry of a player package: npm, or the fake registry of the cloud tests. */
   readonly PLAYER_REGISTRY?: string | null | undefined;

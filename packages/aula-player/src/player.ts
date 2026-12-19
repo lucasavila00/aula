@@ -114,11 +114,20 @@ import type { Capabilities } from "@beff/diy";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
-import type { BuildState, BuiltChapter, Place, PlayedVideo, TimelineChapter } from "aula-site";
+import {
+  type BuildState,
+  type BuiltChapter,
+  NOT_LISTED_CODE,
+  type Place,
+  type PlayedVideo,
+  readyEnd,
+  readyParts,
+  type Span,
+  type TimelineChapter,
+} from "aula-project";
 import type { UiStrings } from "./ui-catalog/index.ts";
 import { type CaptionBlock, captionAt, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "aula-project";
 
 import type {
   AudioCapability,

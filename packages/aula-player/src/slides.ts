@@ -26,8 +26,7 @@ import type { Capabilities } from "@beff/diy";
 import { Lazy, once, settled, type Either, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
-import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "aula-site";
-
+import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "./slide-text.ts";
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import { type ChapterSlidesMeta, slideChapterKey } from "./build/protocol.ts";
 import type {
