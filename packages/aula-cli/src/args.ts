@@ -35,6 +35,10 @@ export const OPTIONS = {
       "keep the videos with draft: true (default: skip them; site only hides them, so remove its import from the entry module of aula.json to leave a video out)",
   },
   "--json": { about: "print the result as one JSON object" },
+  "--snapshot": {
+    value: "<file>",
+    about: "write the snapshot JSON of each checked video and its chapters to <file> (check only)",
+  },
   "--dry-run": { about: "print what the command would do, and change nothing" },
   "--no-guides": {
     about: "leave out the dashed guide of the safe area from the stills (default: draw it)",
@@ -125,10 +129,10 @@ export const COMMANDS = {
         about: "the number of a chapter (1 is the first, 0 the title card): only the findings of these chapters",
       },
     ],
-    options: ["--video", "--include-drafts", "--json"],
+    options: ["--video", "--include-drafts", "--json", "--snapshot"],
     summary: "The gate: every check that draws no frames, on each video.",
     description:
-      "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A series prints its progress on stderr when stderr is a terminal, and its videos print in repository order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its series, so the theme of the series applies, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters.",
+      "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A series prints its progress on stderr when stderr is a terminal, and its videos print in repository order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its series, so the theme of the series applies, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters. With --snapshot <file>, it writes one JSON file that says what each checked video and chapter shows and says; an error writes no snapshot and a draft video is not in it.",
   },
   timeline: {
     arguments: [CHAPTER_LINE],

@@ -2961,6 +2961,12 @@ impl Guest for Component {
     fn check_error_json(name: String, findings: Vec<Diagnostic>) -> String {
         check::check_error_json(name, findings)
     }
+    fn check_snapshot(
+        aula: String,
+        videos: Vec<bindings::exports::aula::engine::engine::SnapshotVideo>,
+    ) -> String {
+        check::snapshot(&aula, &videos)
+    }
     fn timeline_text(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::timeline_text(&v)
     }
