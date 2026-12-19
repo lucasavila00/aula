@@ -95,6 +95,7 @@ The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com
 | The session | The session cookie holds the access token. Each request checks it with the code of the MCP server. `levelOf` (session.ts) is the one rule that gives a request its level: writer, reader or none. |
 | The media sign-in | On a private install, the app sends the browser to the media origin with a signed grant for one site. The media origin checks it and sets its own cookie for `/s/<site>/` (media-auth.ts). |
 | A video on a page | It plays in a frame, at its link. The page is cross-origin isolated, and the media origin lets the pages of the app frame the page of a video, so the player in the frame is isolated too. |
+| The Storybook | `packages/aula-storybook` renders each page and state of the web app and the MCP card with fixture props and a fake Artifacts fetch. A UI change is checked there before it is merged, with no release or deploy. |
 | The data of a video | Its title, its description and its chapter count are those of its `aula-bundle.json`. Its series are those of the site list. The check of the site requires them. |
 | The pictures | The pictures of the repositories and of the videos are placeholders. |
 

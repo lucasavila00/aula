@@ -63,6 +63,15 @@ import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.ts
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
 
+/** A fetch for the Artifacts blocks: the Storybook fixtures give one that answers from a fixture
+ * repository. The Worker sends no such field. */
+export type StoryArtifacts = {
+  readonly artifacts?:
+    | { readonly fetch: (input: RequestInfo | URL, init?: RequestInit | null | undefined) => Promise<Response> }
+    | null
+    | undefined;
+};
+
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-app-default";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
@@ -286,7 +295,7 @@ function create(event: FormEvent<HTMLFormElement>) {
   router.post("/repositories", { name: typeof name === "string" ? name : "" });
 }
 
-function Videos({ level, bar, current, repositories, errors }: VideosProps) {
+export function Videos({ level, bar, current, repositories, errors }: VideosProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="repositories" />}>
       <div className="flex items-center gap-3">
@@ -366,7 +375,7 @@ function Videos({ level, bar, current, repositories, errors }: VideosProps) {
 
 /** The page of a repository: its banner, then its series, each with the cards of its videos. A
  * repository of one video has no series heading. */
-function Repository({ level, bar, current, repository, kind, series }: RepositoryProps) {
+export function Repository({ level, bar, current, repository, kind, series }: RepositoryProps) {
   const videos = series.flatMap((one) => one.videos);
   return (
     <>
@@ -419,7 +428,7 @@ function Repository({ level, bar, current, repository, kind, series }: Repositor
   );
 }
 
-function Branches({ level, bar, current, repository, branches }: BranchesProps) {
+export function Branches({ level, bar, current, repository, branches }: BranchesProps) {
   return (
     <Shell
       bar={bar}
@@ -495,7 +504,19 @@ function BranchDiff({ repository, head }: { repository: string; head: string }) 
   );
 }
 
-function Branch({ level, bar, current, repository, branch, commit, main, check, videos, refused }: BranchProps) {
+export function Branch({
+  level,
+  bar,
+  current,
+  repository,
+  branch,
+  commit,
+  main,
+  check,
+  videos,
+  refused,
+  artifacts,
+}: BranchProps & StoryArtifacts) {
   return (
     <Shell
       bar={bar}
@@ -546,9 +567,9 @@ function Branch({ level, bar, current, repository, branch, commit, main, check, 
         {main == null ? (
           <Empty title="main has no commit yet" description="Publish makes main." />
         ) : (
-          <ArtifactsProvider baseUrl="/api/artifacts" namespace={NAMESPACE}>
+          <ArtifactsScope artifacts={artifacts}>
             <BranchDiff repository={repository} head={commit} />
-          </ArtifactsProvider>
+          </ArtifactsScope>
         )}
       </section>
     </Shell>
@@ -567,13 +588,31 @@ function artifactsLocation(location: CodeLocation): ArtifactsRepoLocation {
   };
 }
 
+/** The Artifacts provider of a page: the Worker's `/api/artifacts` endpoint, or the fake `fetch`
+ * that a Storybook story passes in its fixture props. */
+function ArtifactsScope({ artifacts, children }: StoryArtifacts & { readonly children: ReactNode }) {
+  return artifacts == null ? (
+    <ArtifactsProvider baseUrl="/api/artifacts" namespace={NAMESPACE}>
+      {children}
+    </ArtifactsProvider>
+  ) : (
+    <ArtifactsProvider config={{ baseUrl: "/api/artifacts", fetch: artifacts.fetch }} namespace={NAMESPACE}>
+      {children}
+    </ArtifactsProvider>
+  );
+}
+
 /** The code browser of a repository: the Kumo Artifacts block, at a ref and a path, controlled by
  * the URL of the page. */
-function CodeBrowser({ repository, location }: { repository: string; location: ArtifactsRepoLocation }) {
+function CodeBrowser({
+  repository,
+  location,
+  artifacts,
+}: { repository: string; location: ArtifactsRepoLocation } & StoryArtifacts) {
   return (
-    <ArtifactsProvider baseUrl="/api/artifacts" namespace={NAMESPACE}>
+    <ArtifactsScope artifacts={artifacts}>
       <CodeBlock repository={repository} location={location} />
-    </ArtifactsProvider>
+    </ArtifactsScope>
   );
 }
 
@@ -601,10 +640,10 @@ function CodeBlock({ repository, location }: { repository: string; location: Art
 }
 
 /** The page of the code of a repository: its files, a file, its README, and its commits. */
-function Code({ level, bar, current, repository, location }: CodeProps) {
+export function Code({ level, bar, current, repository, location, artifacts }: CodeProps & StoryArtifacts) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<RepositoryTabs repository={repository} current="code" />}>
-      <CodeBrowser repository={repository} location={artifactsLocation(location)} />
+      <CodeBrowser repository={repository} location={artifactsLocation(location)} artifacts={artifacts} />
     </Shell>
   );
 }
@@ -659,7 +698,7 @@ function BuildsTable({ builds }: { builds: readonly BuildRow[] }) {
 }
 
 /** The global page of the builds: every build, newest first. */
-function Builds({ level, bar, current, builds }: BuildsProps) {
+export function Builds({ level, bar, current, builds }: BuildsProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="builds" />}>
       <Text variant="heading" size="lg">
@@ -671,7 +710,7 @@ function Builds({ level, bar, current, builds }: BuildsProps) {
 }
 
 /** The page of the builds of one repository. */
-function RepositoryBuilds({ level, bar, current, repository, builds }: RepositoryBuildsProps) {
+export function RepositoryBuilds({ level, bar, current, repository, builds }: RepositoryBuildsProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<RepositoryTabs repository={repository} current="builds" />}>
       <Text variant="heading" size="lg">
@@ -684,7 +723,7 @@ function RepositoryBuilds({ level, bar, current, repository, builds }: Repositor
 
 /** The page of one build: its state, the failed step and its errors, its video links and its
  * deployment. */
-function Build({ level, bar, current, build }: BuildProps) {
+export function Build({ level, bar, current, build }: BuildProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="builds" />}>
       <div className="flex items-center gap-3">
@@ -811,7 +850,7 @@ function DeploymentsTable({ deployments, level }: { deployments: readonly Deploy
 }
 
 /** The global page of the deployments: every publish, newest first. */
-function Deployments({ level, bar, current, deployments }: DeploymentsProps) {
+export function Deployments({ level, bar, current, deployments }: DeploymentsProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="deployments" />}>
       <Text variant="heading" size="lg">
@@ -823,7 +862,7 @@ function Deployments({ level, bar, current, deployments }: DeploymentsProps) {
 }
 
 /** The page of the deployments of one repository. */
-function RepositoryDeployments({ level, bar, current, repository, deployments }: RepositoryDeploymentsProps) {
+export function RepositoryDeployments({ level, bar, current, repository, deployments }: RepositoryDeploymentsProps) {
   return (
     <Shell
       bar={bar}
@@ -841,7 +880,7 @@ function RepositoryDeployments({ level, bar, current, repository, deployments }:
 
 /** The page of one deployment: its repository, commit, user, time and published videos, and its
  * build for a writer. */
-function Deployment({ level, bar, current, deployment }: DeploymentProps) {
+export function Deployment({ level, bar, current, deployment }: DeploymentProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="deployments" />}>
       <Text variant="heading" size="lg">

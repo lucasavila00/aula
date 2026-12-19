@@ -7,3 +7,5 @@ Private workspace package: the TypeScript side of aula's engine component (`crat
 ## The mark
 
 `src/mark.svg` is the one source of aula's mark. The build makes every other form from it. To replace the logo, replace only `mark.svg`.
+
+The `web` entry holds the shared web build code: the Tailwind build of the homepage and the React Compiler plugin that every Vite build of aula's React code calls (ADR 28).
