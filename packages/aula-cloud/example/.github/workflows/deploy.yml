@@ -18,6 +18,7 @@ jobs:
           node-version: 26
       - run: npm ci
       - run: npx aula-cloud wrangler
+      - run: cat .aula-cloud/wrangler.jsonc
       - run: npx wrangler deploy
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
