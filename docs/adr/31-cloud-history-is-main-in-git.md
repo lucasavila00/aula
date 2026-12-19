@@ -5,8 +5,8 @@
 The history of a project is the first-parent history of its `main` branch in git. Nothing else records it: no D1 table, no other file.
 
 - Only **Publish** writes `main`. A push to `main` is refused.
-- No push rewrites history: a force push or a ref deletion by push is refused on every branch. A draft only grows.
-- A draft is open (`refs/heads/<draft>`), published or closed (`refs/archive/<draft>/published-<version>`, `closed-<time>`). Publish, which also accepts the draft, and Close move its ref in one ref update. Nothing deletes a draft.
+- Git is append-only. No ref is ever deleted, and a ref moves only forward. A force push or a push that deletes a ref is refused on every branch.
+- A draft is open, published or closed, read from facts that are never removed: published when a version of `main` has its head as `Source`; closed when the tag `refs/closed/<draft>/<head>` exists (made once by Close). Publish (which also accepts the draft) and Close change no ref of the draft. A new push opens it again.
 - Each publish adds exactly one commit to `main`, with the previous `main` as its only parent. `main` is a straight line: one commit for each published version.
 - The message of that commit has a fixed shape: a title, then git trailers.
 
