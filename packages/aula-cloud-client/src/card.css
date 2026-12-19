@@ -30,6 +30,11 @@
   color: var(--color-text-secondary, color-mix(in srgb, CanvasText 65%, transparent));
   overflow-wrap: anywhere;
 }
+.aula-card .behind {
+  margin: 0 0 10px;
+  color: var(--color-text-warning, #8a5a00);
+  overflow-wrap: anywhere;
+}
 .aula-card .actions {
   display: flex;
   flex-wrap: wrap;

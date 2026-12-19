@@ -5,6 +5,7 @@
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import { cardLine, plural, type StoredDiff, videoLinks } from "aula-cloud-core";
 
+import { behindListOfBuild } from "./behind.ts";
 import { type Built, ERRORS_LENGTH, readBuild, readDiff, readRunning, type Running, stepLine } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { archivedRepository, type VerdictRecord, verdictOf } from "./records.ts";
@@ -44,6 +45,7 @@ A video in a repository:
    If git says that the token expired, call remote again and run the git config command that it gives.
 4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
+   When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app.
 6. Call show with the links, so that the person sees the videos.
 7. When the person wants the video published, call publish with the commit. A person must first approve the latest version on the branch page in the web app: publish is refused until the head commit is approved. The agent cannot approve a branch: no MCP tool writes a verdict. Only publish moves main: a push to main is refused.
 
@@ -73,6 +75,7 @@ function branchLine(
   running: Running | null | undefined,
   verdict: VerdictRecord | null | undefined,
   diff: StoredDiff | null | undefined,
+  older: string | null | undefined,
 ): string {
   const review =
     verdict == null
@@ -96,8 +99,9 @@ function branchLine(
           "chapters",
         )}`;
   const times = built.steps == null ? "" : `\n    ${stepLine(built.steps)}`;
+  const aula = older == null || older === "" ? "" : `\n    ${older}`;
   if ("errors" in built) return `${head}: the build failed${changes}${times}\n${built.errors.replace(/^/gm, "    ")}`;
-  return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${changes}${times}`;
+  return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${aula}${changes}${times}`;
 }
 
 export function mcpServer(env: Env, config: Settings, user: string): McpServer {
@@ -105,7 +109,7 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch, with the review state of its head: "approved", "changes asked" or "no review yet", with the commit of the verdict: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each other branch are of its commit (/r/<repository>/@<commit>/<video>/).`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch, with the review state of its head: "approved", "changes asked" or "no review yet", with the commit of the verdict: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each other branch are of its commit (/r/<repository>/@<commit>/<video>/).`,
     },
     async () => {
       const repositories = await list(env.ARTIFACTS, env.DB);
@@ -119,7 +123,8 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
           const running = built == null ? await readRunning(env.BUNDLES, repository, commit) : null;
           const verdict = await verdictOf(env.DB, repository, name, commit);
           const diff = name === "main" ? null : await readDiff(env.BUNDLES, repository, commit);
-          lines.push(branchLine(config.app, repository, name, commit, built, running, verdict, diff));
+          const older = await behindListOfBuild(env.BUNDLES, built);
+          lines.push(branchLine(config.app, repository, name, commit, built, running, verdict, diff, older));
         }
       }
       return answer(lines.join("\n"), false);

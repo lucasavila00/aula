@@ -578,6 +578,7 @@ export function Branch({
   review,
   videos,
   refused,
+  behind,
   artifacts,
 }: BranchProps & StoryArtifacts) {
   return (
@@ -617,6 +618,7 @@ export function Branch({
           Publish
         </Button>
       </div>
+      {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
       {refused != null && (
         <Banner variant="error" title="Publish refused" description={refusalText(refused, bar.developerMode)} />
       )}
@@ -831,7 +833,7 @@ function CommitDiff({ repository, hash }: { repository: string; hash: string }) 
 
 /** One commit: its message, author and time, the state of its build, its videos when the build
  * passed, and, with developer mode on, the code diff against its parent. */
-export function Commit({ bar, current, repository, commit, artifacts }: CommitProps & StoryArtifacts) {
+export function Commit({ bar, current, repository, commit, behind, artifacts }: CommitProps & StoryArtifacts) {
   const body = commitBody(commit.message);
   return (
     <Shell bar={bar} current={current} tabs={<RepositoryTabs repository={repository} current="branches" />}>
@@ -857,6 +859,7 @@ export function Commit({ bar, current, repository, commit, artifacts }: CommitPr
           </>
         )}
       </div>
+      {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
       {bar.developerMode && commit.check.state === "failed" && (
         <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{commit.check.errors}</pre>
       )}

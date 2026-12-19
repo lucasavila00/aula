@@ -14,6 +14,7 @@ import {
   branchChangesAsked,
   branchNewerVersion,
   branchNewerVersionDeveloperMode,
+  branchOlderAula,
   branchPublishNeedsApproval,
   branchPublishRefused,
   branchTypicalWriter,
@@ -45,3 +46,4 @@ export const ChangesAsked: Story = { args: branchChangesAsked };
 export const NewerVersion: Story = { args: branchNewerVersion };
 export const NewerVersionDeveloperMode: Story = { args: branchNewerVersionDeveloperMode };
 export const PublishNeedsApproval: Story = { args: branchPublishNeedsApproval };
+export const OlderAula: Story = { args: branchOlderAula };
