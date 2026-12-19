@@ -213,6 +213,24 @@ export type DeploymentProps = PageProps & {
   readonly deployment: DeploymentRow;
 };
 
+/** The name of each Inertia page, and the type of its props. The Worker sends a page by this
+ * name, and the web app renders it. A name that is not here, or props of another page, is a
+ * type error. */
+export type Pages = {
+  Authorize: AuthorizeProps;
+  Videos: VideosProps;
+  Repository: RepositoryProps;
+  Code: CodeProps;
+  Branches: BranchesProps;
+  Branch: BranchProps;
+  Builds: BuildsProps;
+  RepositoryBuilds: RepositoryBuildsProps;
+  Build: BuildProps;
+  Deployments: DeploymentsProps;
+  RepositoryDeployments: RepositoryDeploymentsProps;
+  Deployment: DeploymentProps;
+};
+
 /** The page of a repository. */
 export const repositoryUrl = (repository: string): string => `/repositories/${repository}`;
 

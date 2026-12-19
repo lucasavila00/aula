@@ -3,13 +3,13 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the stylesheet is imported for its effect
 import "./app.css";
 
-import { createInertiaApp } from "@inertiajs/react";
+import { createInertiaApp, type ResolvedComponent } from "@inertiajs/react";
 
 import { pages } from "./pages.tsx";
 
 void createInertiaApp({
   resolve: (name) => {
-    const component = pages[name];
+    const component = (pages as Readonly<Record<string, ResolvedComponent | undefined>>)[name];
     if (component == null) throw new Error(`the web app has no page ${name}`);
     return component;
   },

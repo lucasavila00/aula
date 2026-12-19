@@ -34,6 +34,7 @@ export type {
   DeploymentVia,
   Level,
   PageProps,
+  Pages,
   Published,
   RepositoryBuildsProps,
   RepositoryDeploymentsProps,

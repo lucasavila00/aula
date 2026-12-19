@@ -4,16 +4,16 @@
 // the page as JSON. An action answers with a redirect (303) to a page, and a page outside the app
 // (the sign-in) with 409 and X-Inertia-Location.
 
+import type { Pages } from "aula-cloud-core";
+
 /** The scripts and the style of the web app: dist/public/app/ of @beff/aula-cloud, the static
  * assets of an install. */
 const APP = "/app";
 
-export type Props = Readonly<Record<string, unknown>>;
-
 const isVisit = (request: Request): boolean => request.headers.get("X-Inertia") === "true";
 
 /** The answer of a page: its component and props, at the URL of the request. */
-export function page(request: Request, component: string, props: Props): Response {
+export function page<Name extends keyof Pages>(request: Request, component: Name, props: Pages[Name]): Response {
   const url = new URL(request.url);
   const data = {
     component,
