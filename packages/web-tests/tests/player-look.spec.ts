@@ -349,25 +349,49 @@ async function settled(target: Page): Promise<Buffer> {
   }
 }
 
+/** Like `settled`, with the controls hidden so the caption is not under their scrim and buttons. */
+async function settledWithoutControls(target: Page): Promise<Buffer> {
+  const controls = target.locator("main .controls");
+  await controls.evaluate((element) => {
+    element.style.visibility = "hidden";
+  });
+  try {
+    return await settled(target);
+  } finally {
+    await controls.evaluate((element) => {
+      element.style.visibility = "";
+    });
+  }
+}
+
 /** The caption that the render worker draws on the picture: the box of the pixels where `on`
  * differs from `off` (the stage with the captions on and off), in CSS pixels of the stage, as the
  * half of the picture that it is in, whether its bottom edge is 8 % of the picture or more above
  * the picture's bottom edge, whether it is above the seek bar, and the most common colour of its
  * pixels with a channel at 250 or more (its text, where a glyph covers the whole pixel; not a
- * focus ring). The row of the buttons under the seek bar is not compared: the
- * captions button shows its state. Null when no pixel differs. */
+ * focus ring). The captions button is not compared: its pressed state shows there. Null when no
+ * pixel differs. */
 async function captionLook(
   target: Page,
   on: Buffer,
   off: Buffer,
 ): Promise<
-  { half: "upper" | "lower"; raised: boolean; aboveBar: boolean; color: string; height: number } | null | undefined
+  | {
+      half: "upper" | "lower";
+      raised: boolean;
+      aboveBar: boolean;
+      color: string;
+      width: number;
+      height: number;
+    }
+  | null
+  | undefined
 > {
   const stage = await target.locator("main .stage").boundingBox();
   const track = await target.locator(".controls .track").boundingBox();
   if (!stage || !track) return null;
   const drawn = await target.evaluate(
-    async ([a, b, buttons]) => {
+    async ([a, b]) => {
       // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
       const pixels = async (base64: string): Promise<ImageData> => {
         const img = new Image();
@@ -384,45 +408,67 @@ async function captionLook(
         context.drawImage(img, 0, 0);
         return context.getImageData(0, 0, copy.width, copy.height);
       };
+      const stageBox = document.querySelector("main .stage")?.getBoundingClientRect();
+      const buttonBox = document.querySelector("main .controls .captions")?.getBoundingClientRect();
       const [x, y] = await Promise.all([pixels(a), pixels(b)]);
+      const scaleX = stageBox ? x.width / stageBox.width : 1;
+      const scaleY = stageBox ? x.height / stageBox.height : 1;
+      const hidden =
+        stageBox && buttonBox
+          ? {
+              left: (buttonBox.left - stageBox.left) * scaleX,
+              right: (buttonBox.right - stageBox.left) * scaleX,
+              top: (buttonBox.top - stageBox.top) * scaleY,
+              bottom: (buttonBox.bottom - stageBox.top) * scaleY,
+            }
+          : null;
       let top = Infinity;
       let bottom = -Infinity;
+      let left = Infinity;
+      let right = -Infinity;
       const counts = new Map<string, number>();
       for (let k = 0; k < x.data.length; k += 4) {
         const rgb = [x.data[k] ?? 0, x.data[k + 1] ?? 0, x.data[k + 2] ?? 0];
         if (rgb.every((c, i) => Math.abs(c - (y.data[k + i] ?? 0)) <= 8)) continue;
-        const row = Math.floor(k / 4 / x.width);
-        if (row >= buttons * x.height) break;
+        const pixel = k / 4;
+        const row = Math.floor(pixel / x.width);
+        const column = pixel % x.width;
+        if (hidden && column >= hidden.left && column < hidden.right && row >= hidden.top && row < hidden.bottom)
+          continue;
         top = Math.min(top, row);
         bottom = Math.max(bottom, row + 1);
+        left = Math.min(left, column);
+        right = Math.max(right, column + 1);
         if (Math.max(...rgb) >= 250) {
           const key = `rgb(${rgb.join(", ")})`;
           counts.set(key, (counts.get(key) ?? 0) + 1);
         }
       }
       const color = [...counts].toSorted((p, q) => q[1] - p[1])[0]?.[0] ?? "";
-      return top < bottom ? { top, bottom, height: x.height, color } : null;
+      return top < bottom ? { top, bottom, left, right, height: x.height, width: x.width, color } : null;
     },
-    [on.toString("base64"), off.toString("base64"), (track.y + track.height - stage.y) / stage.height] as const,
+    [on.toString("base64"), off.toString("base64")] as const,
   );
   if (!drawn) return null;
-  const scale = stage.height / drawn.height;
-  const top = stage.y + drawn.top * scale;
-  const bottom = stage.y + drawn.bottom * scale;
+  const scaleX = stage.width / drawn.width;
+  const scaleY = stage.height / drawn.height;
+  const top = stage.y + drawn.top * scaleY;
+  const bottom = stage.y + drawn.bottom * scaleY;
+  const left = stage.x + drawn.left * scaleX;
+  const right = stage.x + drawn.right * scaleX;
   return {
     half: (top + bottom) / 2 > stage.y + stage.height / 2 ? "lower" : "upper",
     raised: bottom <= stage.y + 0.92 * stage.height + 1,
     aboveBar: bottom <= track.y + 1,
     color: drawn.color,
-    // The share of the height of the picture.
-    height: (bottom - top) / stage.height,
+    width: right - left,
+    height: bottom - top,
   };
 }
 
 test("the captions are drawn on the picture 8 % of it above its bottom edge, above the bar while the controls show, and white by default; the settings menu makes them yellow", async () => {
   test.setTimeout(3 * 60_000);
-  // A desktop player: the caption sizes are pixels of a picture 860 pixels high, so the text has
-  // whole pixels of its colour.
+  // A desktop player: the caption has the fixed CSS size of a 1080-pixel-high player.
   await page.setViewportSize({ width: 1920, height: 1080 });
   const main = page.locator("main");
   // Chapter 1, with its words: a caption shows; the pause keeps it, and shows the controls.
@@ -463,26 +509,55 @@ test("the captions are drawn on the picture 8 % of it above its bottom edge, abo
       .poll(async () => (await captionLook(page, await settled(page), off))?.color, poll)
       .toBe("rgb(255, 225, 77)");
   });
-  await test.step("a narrow player at the large size: the engine's lines, scaled, with no new break", async () => {
-    await page.setViewportSize({ width: 420, height: 800 });
+  await test.step("a narrow player at the large size keeps the caption's CSS size and breaks the words into more lines", async () => {
+    // A long caption of the chapter, while the player is paused: its words wrap on a narrow
+    // picture and not on a wide one.
+    await page
+      .locator(".transcript .cue")
+      .filter({ hasText: "The sprout drinks the steady air" })
+      .locator("button.at")
+      .dispatchEvent("click");
+    await expect(text).toHaveText(/The sprout drinks the steady air/u);
+    // A click on a block of the transcript plays from it: pause it again at the long caption.
+    await expect(main).toHaveAttribute("data-playback", "playing");
+    await press(page.getByRole("button", { name: "Pause" }));
+    await expect(main).toHaveAttribute("data-playback", "paused");
     await press(page.getByRole("button", { name: "Settings" }));
     await page.locator("[data-open=captions]").click();
     await page.locator('[data-item="size:large"]').click();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
+    // The wide picture.
     await captions.click();
     await expect(text).toHaveText("");
-    const narrowOff = await settled(page);
+    const wideOff = await settledWithoutControls(page);
     await captions.click();
-    await expect(text).toHaveText(/\S/u);
-    // Two lines at most of 24 pixels of the 860 of a desktop player: lower than three lines,
-    // 3 × 1.35 × 24 + the padding of 8 (on this small picture, a pixel is 0.004 of its height).
-    await expect
-      .poll(async () => (await captionLook(page, await settled(page), narrowOff))?.height, poll)
-      .toBeLessThan((3 * 1.35 * 24 + 8) / 860);
-    await expect
-      .poll(async () => (await captionLook(page, await settled(page), narrowOff))?.height, poll)
-      .toBeGreaterThan(0);
+    await expect(text).toHaveText(/The sprout drinks the steady air/u);
+    const wide = await captionLook(page, await settledWithoutControls(page), wideOff);
+    // The narrow picture.
+    await page.setViewportSize({ width: 420, height: 800 });
+    await expect(text).toHaveText(/The sprout drinks the steady air/u);
+    await captions.click();
+    await expect(text).toHaveText("");
+    const narrowOff = await settledWithoutControls(page);
+    await captions.click();
+    await expect(text).toHaveText(/The sprout drinks the steady air/u);
+    const narrow = await captionLook(page, await settledWithoutControls(page), narrowOff);
+    const stage = await page.locator("main .stage").boundingBox();
+    if (!wide || !narrow || !stage) throw new Error("the caption is not drawn");
+    // The caption has the same CSS size at each size of the player: a line is 1.35 × 24 × 1080 /
+    // 860 CSS pixels and the box has its padding of 8 × 1080 / 860, whatever the number of lines.
+    const line = (1.35 * 24 * 1080) / 860;
+    const padding = (8 * 1080) / 860;
+    const lines = (look: { height: number }): number => (look.height - padding) / line;
+    const wideLines = Math.round(lines(wide));
+    const narrowLines = Math.round(lines(narrow));
+    expect(Math.abs(lines(wide) - wideLines) * line).toBeLessThan(1.5);
+    expect(Math.abs(lines(narrow) - narrowLines) * line).toBeLessThan(1.5);
+    expect(wideLines).toBeGreaterThan(0);
+    expect(narrowLines).toBeGreaterThan(wideLines);
+    // The box fits 90 % of the width of the frame.
+    expect(narrow.width).toBeLessThanOrEqual(0.9 * stage.width + 2);
   });
 });

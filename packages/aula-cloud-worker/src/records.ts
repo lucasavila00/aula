@@ -1,11 +1,12 @@
-// The records of the builds in D1: the lists, the pages and the top bar of a video page read
+// The records of the builds and the archived repositories in D1: the lists, the pages and the top bar of a video page read
 // them. The videos, the errors, the snapshot and the diff of a build stay in R2 (`readBuild`,
 // `readSnapshot` and `readDiff` of build.ts). The history of a repository is main in git, not here
 // (ADR 31; cache.ts). The Worker makes the table on first use (`tables`): an install has no schema
 // step. Until aula v1 an install is disposable (ADR 27): a release changes the table in place.
 //
 // A build row has the id `<repository>@<commit>`. It is written before the Container starts and
-// updated after the build JSON goes to R2.
+// updated after the build JSON goes to R2. An archived repository row marks a repository as hidden
+// and closed: its git repository and its sites stay, and deleting the row restores it.
 
 import type { Built } from "./build.ts";
 
@@ -23,6 +24,13 @@ export interface BuildRecord {
   readonly step: string | null | undefined;
   readonly started_at: string;
   readonly ended_at: string | null | undefined;
+}
+
+/** An archived repository: who archived it, and when. */
+export interface ArchivedRepository {
+  readonly repository: string;
+  readonly archived_by: string;
+  readonly archived: string;
 }
 
 /** The id of the build of `commit` in `repository`: `<repository>@<commit>`. */
@@ -49,6 +57,11 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS builds_repository_started_at ON builds (repository, started_at)",
   "CREATE INDEX IF NOT EXISTS builds_started_at ON builds (started_at)",
   "CREATE INDEX IF NOT EXISTS builds_site ON builds (site)",
+  `CREATE TABLE IF NOT EXISTS archived_repositories (
+    repository TEXT PRIMARY KEY,
+    archived_by TEXT NOT NULL,
+    archived TEXT NOT NULL
+  )`,
 ];
 
 /** The databases of this isolate that have the tables. */
@@ -159,4 +172,39 @@ export async function buildOfSite(db: D1Database, site: string): Promise<BuildRe
     .bind(site)
     .first<BuildRecord>();
   return row;
+}
+
+/** Archives a repository: its pages and links give 404, and pushes and publishes are refused. The
+ * git repository in Artifacts and the sites in R2 stay. Deleting its row restores it. */
+export async function archiveRepository(db: D1Database, repository: string, archivedBy: string): Promise<void> {
+  await (
+    await tables(db)
+  )
+    .prepare(
+      `INSERT INTO archived_repositories (repository, archived_by, archived) VALUES (?, ?, ?)
+       ON CONFLICT(repository) DO UPDATE SET archived_by = excluded.archived_by, archived = excluded.archived`,
+    )
+    .bind(repository, archivedBy, now())
+    .run();
+}
+
+/** The archive row of `repository`, or null when it is not archived. */
+export async function archivedRepository(
+  db: D1Database,
+  repository: string,
+): Promise<ArchivedRepository | null | undefined> {
+  return (await tables(db))
+    .prepare("SELECT repository, archived_by, archived FROM archived_repositories WHERE repository = ?")
+    .bind(repository)
+    .first<ArchivedRepository>();
+}
+
+/** The names of the archived repositories. */
+export async function archivedRepositories(db: D1Database): Promise<string[]> {
+  const result = await (
+    await tables(db)
+  )
+    .prepare("SELECT repository FROM archived_repositories ORDER BY repository")
+    .all<{ readonly repository: string }>();
+  return result.results.map(({ repository }) => repository);
 }

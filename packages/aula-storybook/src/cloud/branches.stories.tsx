@@ -1,4 +1,4 @@
-// The Drafts tab of the aula-cloud web app: the drafts of a repository by state (Open, Published,
+// The Drafts tab of the aula-cloud web app: the drafts of a project by state (Open, Published,
 // Closed, All), their check results, and a reader or a writer.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 

@@ -9,6 +9,7 @@ import type { Card } from "aula-cloud-core";
 import { readBuild } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
+import { archivedRepository } from "./records.ts";
 import { validRepository } from "./repos.ts";
 
 /** The HTML of the view: scripts/build.ts defines it. */
@@ -33,6 +34,9 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
   const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(?:([^/]+)\/)?$/.exec(url.pathname);
   const named = built?.[1];
   if (named == null || !validRepository(named)) return no("is not a link of a video of this app");
+  if ((await archivedRepository(env.DB, named)) != null) {
+    return no(`is no video: the repository ${named} is archived`);
+  }
   const commit = built?.[2];
   const video = built?.[3] ?? "";
   const at = commit ?? (await mainOf(env, named));

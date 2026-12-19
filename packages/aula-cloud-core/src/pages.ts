@@ -308,38 +308,38 @@ export type Pages = {
   Version: VersionProps;
 };
 
-/** The page of a repository. */
-export const repositoryUrl = (repository: string): string => `/repositories/${repository}`;
+/** The page of a repository. The web app says project. */
+export const repositoryUrl = (repository: string): string => `/projects/${repository}`;
 
 /** A path in a URL: each segment, encoded. */
 const encodedPath = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
-/** The page of a branch of a repository. */
+/** The page of a branch of a repository. The web app says draft. */
 export const branchUrl = (repository: string, branch: string): string =>
-  `/repositories/${repository}/branches/${encodedPath(branch)}`;
+  `/projects/${repository}/drafts/${encodedPath(branch)}`;
 
 /** The Drafts tab of a repository, with a filter (open when absent). */
 export const draftsUrl = (repository: string, filter?: DraftFilter | null | undefined): string =>
-  `/repositories/${repository}/branches${filter == null || filter === "open" ? "" : `?state=${filter}`}`;
+  `/projects/${repository}/drafts${filter == null || filter === "open" ? "" : `?state=${filter}`}`;
 
 /** The History tab of a repository: its versions. */
-export const historyUrl = (repository: string): string => `/repositories/${repository}/history`;
+export const historyUrl = (repository: string): string => `/projects/${repository}/history`;
 
 /** The page of a version of a repository. */
 export const versionUrl = (repository: string, version: number): string =>
-  `/repositories/${repository}/history/${String(version)}`;
+  `/projects/${repository}/history/${String(version)}`;
 
 /** The number of commits on one page of the history of a branch. */
 export const COMMITS_PER_PAGE = 30;
 
 /** The history of a branch of a repository, at a page that starts after `offset` commits. */
 export const commitsUrl = (repository: string, branch: string, offset?: number | null | undefined): string => {
-  const path = `/repositories/${repository}/commits/${encodedPath(branch)}`;
+  const path = `/projects/${repository}/commits/${encodedPath(branch)}`;
   return offset != null && offset > 0 ? `${path}?offset=${String(offset)}` : path;
 };
 
 /** The page of one commit of a repository. */
-export const commitUrl = (repository: string, commit: string): string => `/repositories/${repository}/commit/${commit}`;
+export const commitUrl = (repository: string, commit: string): string => `/projects/${repository}/commit/${commit}`;
 
 /** The page of a build: its id, `<repository>@<commit>`. */
 export const buildUrl = (id: string): string => `/builds/${id}`;

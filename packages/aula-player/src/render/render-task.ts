@@ -209,19 +209,27 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     const want = captionWanted;
     const chapter = want == null ? null : chapters.get(want.index);
     const lines = want?.block == null ? null : chapter?.captions[want.block];
+    // The CSS height of the picture on the screen: the stage less the bands of its fit.
+    const height =
+      chapter && canvas
+        ? (chapter.info.height * fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height).scale) /
+          (canvas.height / (want?.height ?? canvas.height))
+        : 0;
     const key =
-      want && chapter && lines ? JSON.stringify([chapter.id, want.block, want.size, want.colors, want.mark]) : "";
+      want && chapter && lines && height > 0
+        ? JSON.stringify([chapter.id, want.block, want.size, want.colors, want.mark, Math.round(height * 10)])
+        : "";
     if (key !== overKey) {
       overKey = key;
       over = null;
-      if (want && chapter && lines) {
+      if (want && chapter && lines && height > 0) {
         const { engine } = await getEngineMemoized(capabilities);
         // A later message changed the caption while the engine loaded.
         if (overKey !== key) return;
         const mark = want.mark == null ? undefined : want.mark;
         over = {
           index: chapter.index,
-          commands: commandsOf(engine.captionPicture([...lines], want.size, want.colors, mark)),
+          commands: commandsOf(engine.captionPicture([...lines], want.size, want.colors, mark, height)),
         };
       }
     }
@@ -338,6 +346,8 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
           canvas.height = message.height;
           // A larger canvas can need larger textures; a smaller one takes smaller levels.
           if (grows) for (const chapter of chapters.values()) replan(chapter);
+          // The caption keeps its CSS size: its picture is made again for the new fit.
+          if (captionWanted != null) return paintCaption(tools).then(() => null);
         }
         break;
       case "add": {

@@ -271,27 +271,27 @@ const typicalRepositories = [
 ];
 
 export const videosEmptyWriter: VideosProps = {
-  ...page("writer", "Repositories"),
+  ...page("writer", "Projects"),
   repositories: [],
   errors: {},
 };
 export const videosEmptyReader: VideosProps = {
-  ...page("reader", "Repositories"),
+  ...page("reader", "Projects"),
   repositories: [],
   errors: {},
 };
 export const videosTypicalWriter: VideosProps = {
-  ...page("writer", "Repositories"),
+  ...page("writer", "Projects"),
   repositories: typicalRepositories,
   errors: {},
 };
 export const videosTypicalReader: VideosProps = {
-  ...page("reader", "Repositories"),
+  ...page("reader", "Projects"),
   repositories: typicalRepositories,
   errors: {},
 };
 export const videosLongNames: VideosProps = {
-  ...page("writer", "Repositories", { user: LONG_AUTHOR }),
+  ...page("writer", "Projects", { user: LONG_AUTHOR }),
   repositories: [
     {
       repository: longRepository,
@@ -302,12 +302,12 @@ export const videosLongNames: VideosProps = {
   errors: {},
 };
 export const videosFailedBuild: VideosProps = {
-  ...page("writer", "Repositories"),
+  ...page("writer", "Projects"),
   repositories: [{ repository: longRepository, series: 0, videos: [] }],
   errors: {},
 };
 export const videosBuilding: VideosProps = {
-  ...page("writer", "Repositories"),
+  ...page("writer", "Projects"),
   repositories: [{ repository: "demo-videos", series: 0, videos: [] }],
   errors: {},
 };
@@ -369,35 +369,35 @@ export const repositoryBuilding: RepositoryProps = {
 
 // The Branches page.
 export const branchesEmptyWriter: BranchesProps = {
-  ...page("writer", "Branches", { trail: repoTrail("demo-videos") }),
+  ...page("writer", "Drafts", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
   filter: "open",
   counts,
   branches: [],
 };
 export const branchesEmptyReader: BranchesProps = {
-  ...page("reader", "Branches", { trail: repoTrail("demo-videos") }),
+  ...page("reader", "Drafts", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
   filter: "open",
   counts,
   branches: [],
 };
 export const branchesTypicalWriter: BranchesProps = {
-  ...page("writer", "Branches", { trail: repoTrail("demo-videos") }),
+  ...page("writer", "Drafts", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
   filter: "open",
   counts,
   branches: typicalBranches,
 };
 export const branchesTypicalReader: BranchesProps = {
-  ...page("reader", "Branches", { trail: repoTrail("demo-videos") }),
+  ...page("reader", "Drafts", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
   filter: "open",
   counts,
   branches: typicalBranches,
 };
 export const branchesFailedBuild: BranchesProps = {
-  ...page("writer", "Branches", { trail: repoTrail("demo-videos") }),
+  ...page("writer", "Drafts", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
   filter: "open",
   counts,
@@ -406,7 +406,7 @@ export const branchesFailedBuild: BranchesProps = {
   ],
 };
 export const branchesBuilding: BranchesProps = {
-  ...page("writer", "Branches", { trail: repoTrail("demo-videos") }),
+  ...page("writer", "Drafts", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
   filter: "open",
   counts,
@@ -436,7 +436,7 @@ export const branchesPublished: BranchesProps = {
   branches: allBranches.filter(({ state }) => state === "published"),
 };
 export const branchesLongNames: BranchesProps = {
-  ...page("writer", "Branches", { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  ...page("writer", "Drafts", { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
   repository: longRepository,
   filter: "open",
   counts,
@@ -734,7 +734,7 @@ const mainCommits: CommitRow[] = [
 const commitsTrail = (repository: string, branch: string): Crumb[] =>
   branch === "main"
     ? repoTrail(repository)
-    : [...repoTrail(repository), { label: branch, href: `${repositoryUrl(repository)}/branches/${branch}` }];
+    : [...repoTrail(repository), { label: branch, href: `${repositoryUrl(repository)}/drafts/${branch}` }];
 
 export const commitsTypicalWriter: CommitsProps = {
   ...page("writer", "Commits", { trail: commitsTrail("demo-videos", "feature/add-docs") }),

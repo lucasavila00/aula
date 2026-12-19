@@ -1,11 +1,11 @@
 // The top bar that a video page of the media origin draws: the description of the site as the
 // player's `TopBarData`. The media origin serves it at /s/<id>/aula-host.json, after the media
 // sign-in check, and writes the meta element that names it into each HTML page of the site. A
-// person who opens a video link can go back to the app, to the build and to its version.
+// person who opens a video link can go back to the project, to the build and to its version.
 //
-// The trail has only the pages that its visitor can open (ADR 25): a reader sees the repository
-// and, when the build is a version of main, the version; a signed-in member also sees the draft and
-// the build. All links are absolute URLs of the app origin.
+// The trail has only the pages that its visitor can open (ADR 25): a reader sees the project and,
+// when the build is a version of main, the version; a signed-in member also sees the draft, and
+// the build with developer mode on. All links are absolute URLs of the app origin.
 
 import { versionUrl } from "aula-cloud-core";
 import type { TopBarData } from "aula-ui/data";
@@ -46,7 +46,7 @@ export async function hostBar(
   const build = await buildOfSite(env.DB, site);
   if (build == null) throw new Error(`the site ${site} has no build`);
   const trail: { label: string; href: string }[] = [
-    { label: build.repository, href: `${app}/repositories/${encodeURIComponent(build.repository)}` },
+    { label: build.repository, href: `${app}/projects/${encodeURIComponent(build.repository)}` },
   ];
   const version =
     build.branch === "main"
@@ -62,10 +62,10 @@ export async function hostBar(
     if (version == null) {
       trail.push({
         label: build.branch,
-        href: `${app}/repositories/${encodeURIComponent(build.repository)}/branches/${branchPath(build.branch)}`,
+        href: `${app}/projects/${encodeURIComponent(build.repository)}/drafts/${branchPath(build.branch)}`,
       });
     }
-    trail.push({ label: shortCommit(build.commit), href: `${app}/builds/${build.id}` });
+    if (developerMode) trail.push({ label: shortCommit(build.commit), href: `${app}/builds/${build.id}` });
   }
   return {
     name: "aula-cloud",

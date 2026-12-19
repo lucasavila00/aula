@@ -25,6 +25,7 @@ import { mcpServer } from "./mcp.ts";
 import { authorize, grantUser, oauthServer } from "./oauth.ts";
 import { contentType } from "./mime.ts";
 import { mainOf } from "./cache.ts";
+import { archivedRepository } from "./records.ts";
 import { levelOf, sessionUser } from "./session.ts";
 import { fileBody, readSite, siteFile } from "./site.ts";
 import { web } from "./web.ts";
@@ -57,6 +58,9 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
   if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
   const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
   if (built?.[1] != null) {
+    if ((await archivedRepository(env.DB, built[1])) != null) {
+      return text(404, `the repository ${built[1]} is archived`);
+    }
     const access = await linkAccess(request, url, config);
     if ("denied" in access) return access.denied;
     return builtLink(env, config, built[1], built[2], built[3] ?? "", access.user);
@@ -86,7 +90,7 @@ async function linkAccess(
 
 /** The page of the published videos of a repository. */
 const repositoryPage = (repository: string): Response =>
-  new Response(null, { status: 302, headers: { Location: `/repositories/${encodeURIComponent(repository)}` } });
+  new Response(null, { status: 302, headers: { Location: `/projects/${encodeURIComponent(repository)}` } });
 
 /** The link of a video of a repository: /r/<repository>/@<commit>/<video>/ plays the build of a
  * commit, /r/<repository>/<video>/ the build of main (the published video). It sends the viewer

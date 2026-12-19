@@ -8,6 +8,7 @@ import { cardLine, plural, type StoredDiff, videoLinks } from "aula-cloud-core";
 import { type Built, ERRORS_LENGTH, readBuild, readDiff, readRunning, type Running, stepLine } from "./build.ts";
 import { draftState, refsOf, versionsAt } from "./cache.ts";
 import type { Env, Settings } from "./env.ts";
+import { archivedRepositories, archivedRepository } from "./records.ts";
 import { cloneCommand, headerKey, remote, repositoryNames, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show } from "./show.ts";
 
@@ -106,7 +107,8 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
       description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
-      const names = await repositoryNames(env.ARTIFACTS);
+      const archived = new Set(await archivedRepositories(env.DB));
+      const names = (await repositoryNames(env.ARTIFACTS)).filter((name) => !archived.has(name));
       if (names.length === 0)
         return answer("The app keeps no repository yet. Call remote with a new repository name to make one.", false);
       const lines: string[] = [];
@@ -144,6 +146,9 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
     },
     async ({ repository }) => {
       if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
+      if ((await archivedRepository(env.DB, repository)) != null) {
+        return answer(`the repository ${repository} is archived`, true);
+      }
       const git = await remote(env.ARTIFACTS, config.app, repository);
       return answer(
         [
@@ -188,6 +193,9 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
     },
     async ({ repository, draft, commit, title }) => {
       if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
+      if ((await archivedRepository(env.DB, repository)) != null) {
+        return answer(`publish refused: the repository ${repository} is archived`, true);
+      }
       if (!/^[0-9a-f]{40}$/.test(commit)) {
         return answer(
           `publish refused: give the whole commit id (git rev-parse HEAD), not ${JSON.stringify(commit)}`,

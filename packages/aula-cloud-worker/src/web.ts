@@ -1,17 +1,17 @@
-// The web app of the app's origin: a reader sees the published videos of every repository and
-// of each of its series; a writer also sees the code of each repository, the branches, what a
-// branch changes, in the code and in the player, and publishes it. The agent writes every change;
-// the web app writes no video. Only levelOf (session.ts) tells a reader from a writer.
+// The web app of the app's origin: a reader sees the published videos of every project and
+// of each of its series; a writer also sees the drafts, what a draft changes, and publishes it.
+// With developer mode on, a writer also sees the code and the builds. The agent writes every
+// change; the web app writes no video. Only levelOf (session.ts) tells a reader from a writer.
 //
 // Each page is a route here that reads its data and answers an Inertia page (inertia.ts): the
-// React component of aula-cloud-client's pages.tsx and its props. Each action (create, delete, Publish) is a
+// React component of aula-cloud-client's pages.tsx and its props. Each action (create, archive, Publish, Close) is a
 // route that does the work and redirects. The git views are Cloudflare's: the handler of
 // @cloudflare/artifacts at /api/artifacts/ serves the reads of the Kumo block and of its hooks,
 // and only to a writer (session.ts). Nothing writes through it.
 //
-// The pages of the domains: Repositories (the front page and each repository, with its Drafts and
-// its History) and Builds (writer only). The History of a repository is main in git (ADR 31): its
-// versions, and what each changed. A build link goes to its repository, its draft and, if it is a
+// The pages of the domains: Projects (the front page and each project, with its Drafts and its
+// History) and Builds (developer mode). The History of a project is main in git (ADR 31): its
+// versions, and what each changed. A build link goes to its project, its draft and, if it is a
 // version, the version. Every page has the top bar (aula-ui): the name, the breadcrumbs that its
 // visitor can open, and the signed-in user.
 
@@ -62,7 +62,7 @@ import {
 import { changesOf } from "./changes.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { actionFields, away, page as inertiaPage, redirect } from "./inertia.ts";
-import { buildOf, builds } from "./records.ts";
+import { archiveRepository, archivedRepositories, archivedRepository, buildOf, builds } from "./records.ts";
 import {
   descends,
   makeRepository,
@@ -271,6 +271,12 @@ async function changesFor(
   );
 }
 
+/** The repositories, with no archived repository. */
+async function shownRepositories(env: Env): Promise<string[]> {
+  const archived = new Set(await archivedRepositories(env.DB));
+  return (await repositoryNames(env.ARTIFACTS)).filter((name) => !archived.has(name));
+}
+
 /** The page of the published videos of each repository: the videos of the build of its main. */
 async function videosPage(
   request: Request,
@@ -280,7 +286,7 @@ async function videosPage(
   errors: VideosProps["errors"],
 ): Promise<Response> {
   const rows: RepositoryRow[] = await Promise.all(
-    (await repositoryNames(env.ARTIFACTS)).map(async (repository) => {
+    (await shownRepositories(env)).map(async (repository) => {
       const { kind, series } = await publishedOf(env, config, repository, (await refsOf(env, repository)) ?? []);
       return {
         repository,
@@ -290,7 +296,7 @@ async function videosPage(
     }),
   );
   const props = { repositories: rows, errors };
-  return page(request, env, level, "Videos", props, [], "Repositories");
+  return page(request, env, level, "Videos", props, [], "Projects");
 }
 
 /** The page of a repository: the published videos of its main, by series. */
@@ -540,10 +546,13 @@ async function buildsPage(
     return text(404, `there is no repository ${repository}`);
   }
   const before = url.searchParams.get("before");
-  const rows = await builds(env.DB, {
-    repository,
-    before: before == null || before === "" ? null : before,
-  });
+  const archived = repository == null ? new Set(await archivedRepositories(env.DB)) : new Set<string>();
+  const rows = (
+    await builds(env.DB, {
+      repository,
+      before: before == null || before === "" ? null : before,
+    })
+  ).filter((build) => !archived.has(build.repository));
   const listed: BuildRow[] = await Promise.all(
     rows.map(async (build) => ({
       ...build,
@@ -569,6 +578,7 @@ async function buildsPage(
 async function buildPage(request: Request, env: Env, config: Settings, id: string): Promise<Response> {
   const build = await buildOf(env.DB, id);
   if (build == null) return text(404, "not found");
+  if ((await archivedRepository(env.DB, build.repository)) != null) return text(404, "not found");
   const built = await readBuild(env.BUNDLES, build.repository, build.commit);
   const errors = built != null && "errors" in built ? built.errors : null;
   const videos = await videosOf(env, config, build.repository, built, build.commit);
@@ -738,16 +748,19 @@ export async function web(
   if (pathname.startsWith(`${API}/`)) {
     // A reader gets the answer of no route, not 403, so branch names do not leak.
     if ((await levelOf(request, config)) === "reader") return text(404, "not found");
+    const named = /^\/api\/artifacts\/namespaces\/[^/]+\/repos\/([^/]+)/.exec(pathname)?.[1];
+    const name = named == null ? null : decodePath(named);
+    if (name != null && (await archivedRepository(env.DB, name)) != null) return text(404, "not found");
     return artifactsHandler(env, config)(request);
   }
   const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
   const repositoryRoute =
-    /^\/repositories(?:\/([^/]+)(?:\/(branches|tree|blob|builds|commits|commit|history)(?:\/(.+))?)?)?$/.exec(pathname);
+    /^\/projects(?:\/([^/]+)(?:\/(drafts|tree|blob|builds|commits|commit|history)(?:\/(.+))?)?)?$/.exec(pathname);
   const app =
     pathname === "/" ||
     pathname === "/logout" ||
-    pathname === "/repositories" ||
-    pathname.startsWith("/repositories/") ||
+    pathname === "/projects" ||
+    pathname.startsWith("/projects/") ||
     pathname.startsWith("/builds");
   if (!app) return null;
   const level = await levelOf(request, config);
@@ -759,6 +772,9 @@ export async function web(
     const repository = repositoryRoute?.[1];
     if (repository != null) {
       if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
+      if ((await archivedRepository(env.DB, repository)) != null) {
+        return text(404, `there is no repository ${repository}`);
+      }
       if (repositoryRoute?.[2] == null) return mainPage(request, env, config, level, repository);
       // A reader sees the history of main: its versions, and each commit of main.
       if (repositoryRoute[2] === "history") {
@@ -791,11 +807,14 @@ export async function web(
   if (pathname === "/") {
     return method === "GET" ? videosPage(request, env, config, level, {}) : text(405, "not an action of the web app");
   }
-  if (pathname === "/repositories") {
+  if (pathname === "/projects") {
     if (method === "POST") {
       const fields = await actionFields(request, ["name"]);
       const name = fields.get("name") ?? "";
       if (!validRepository(name)) return videosPage(request, env, config, level, { name: REPOSITORY_RULE });
+      if ((await archivedRepository(env.DB, name)) != null) {
+        return videosPage(request, env, config, level, { name: `the repository ${name} is archived` });
+      }
       using existing = await openRepository(env.ARTIFACTS, name);
       if (existing == null) {
         using repo = await makeRepository(env.ARTIFACTS, name);
@@ -818,11 +837,16 @@ export async function web(
   if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
   const section = repositoryRoute?.[2];
   const tail = repositoryRoute?.[3];
+  if ((await archivedRepository(env.DB, repository)) != null) {
+    if (method === "POST" && section === "drafts" && tail != null) {
+      return text(403, `the repository ${repository} is archived`);
+    }
+    return text(404, `there is no repository ${repository}`);
+  }
   if (section == null) {
     if (method === "GET") return mainPage(request, env, config, level, repository);
     if (method === "DELETE") {
-      await env.ARTIFACTS.delete(repository);
-      await forgetRepository(env, repository);
+      await archiveRepository(env.DB, repository, sessionUser(request));
       return redirect("/");
     }
     return text(405, "not an action of the web app");
