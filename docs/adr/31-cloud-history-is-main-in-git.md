@@ -6,7 +6,7 @@ The history of a project is the first-parent history of its `main` branch in git
 
 - Only **Publish** writes `main`. A push to `main` is refused.
 - No push rewrites history: a force push or a ref deletion by push is refused on every branch. A draft only grows.
-- Nothing deletes a draft. Publish, and Delete in the app, move it to `refs/archive/<draft>/<version or deleted-time>` in the same ref update.
+- A draft is open (`refs/heads/<draft>`), published or closed (`refs/archive/<draft>/published-<version>`, `closed-<time>`). Publish, which also accepts the draft, and Close move its ref in one ref update. Nothing deletes a draft.
 - Each publish adds exactly one commit to `main`, with the previous `main` as its only parent. `main` is a straight line: one commit for each published version.
 - The message of that commit has a fixed shape: a title, then git trailers.
 
@@ -16,7 +16,6 @@ Add the doubling example
 Draft: doubling-example
 Source: 3f2a9c1e…
 Published-by: ana@acme.com
-Approved-by: ben@acme.com
 Aula: 0.41.0
 Squashed: 1a2b3c4 Narration: the example
 ```
@@ -28,7 +27,7 @@ Squashed: 1a2b3c4 Narration: the example
 
 The history already lives in git: each published version is a commit, and git keeps it, moves it and copies it with the repository. A second record (a table of deployments) can disagree with git, and then the app must decide which one is true. With one record, there is nothing to reconcile.
 
-A plain git log is not enough to read: a merge commit or a run of small commits says nothing about who published, who approved, or which draft it came from. One squash commit with fixed trailers holds that, in git, in a shape the app parses. The parser makes the shape a contract: a commit of `main` that it refuses is a defect of the app, never data to work around.
+A plain git log is not enough to read: a merge commit or a run of small commits says nothing about who published (and so accepted) it, or which draft it came from. One squash commit with fixed trailers holds that, in git, in a shape the app parses. The parser makes the shape a contract: a commit of `main` that it refuses is a defect of the app, never data to work around.
 
 The `Source` trailer also gives the merge base of a later publish of the same draft. Git's own merge base (the old `main`) makes a draft conflict with its own earlier squash.
 
@@ -38,4 +37,3 @@ The `Source` trailer also gives the merge base of a later publish of the same dr
 - The `Source` of a version always stays in its draft's history, and a reviewed commit never disappears.
 - A clone of the repository has the whole history, with who published and approved each version.
 - A change to the trailers is a change to the parser, its writer and this ADR together.
-- Data that is not yet history (approvals of a draft that is not published) can live outside git, until publish writes it into the commit.
