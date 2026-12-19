@@ -1,0 +1,123 @@
+// The groups of the web tests: their spec files, their browsers and the workspace packages that
+// they test. playwright.config.ts makes a project `<group>-<browser>` of each, and the job `changes`
+// of CI (packages/dev-scripts/ci-jobs.ts) runs only the groups that a change can affect. It uses no
+// npm package: CI runs ci-jobs.ts with no `pnpm install`.
+
+export type Browser = "chromium" | "firefox" | "webkit";
+
+export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit"];
+
+// The spec files that run in more than Chromium: where the browser engine changes the result for
+// aula. The player from click to sound with the audio interruptions (pages), cross-origin
+// isolation and the embed clips (shared), the pool worker and Cache Storage (workers), the real
+// narrator in WebAssembly (offline), the audio processor at each sample rate (audio-render), and
+// in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
+// menus, requests and bundles are the same React and engine code in each browser: a file that is
+// not here runs only in the `*-chromium` projects.
+const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
+  "pages.spec.ts": ["chromium", "firefox", "webkit"],
+  "shared.spec.ts": ["chromium", "firefox", "webkit"],
+  "workers.spec.ts": ["chromium", "firefox", "webkit"],
+  "offline.spec.ts": ["chromium", "firefox", "webkit"],
+  "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
+  "golden.spec.ts": ["chromium", "webkit"],
+  "no-dispose.spec.ts": ["webkit"],
+};
+
+/** Whether the spec file `file` runs in `browser`. */
+export const runsIn = (file: string, browser: Browser): boolean =>
+  (BROWSERS_OF[file] ?? ["chromium"]).includes(browser);
+
+/** The packages of the player groups: they serve the fixtures with `aula web` or `aula site` of the
+ * CLI, which bundles the player. */
+const PLAYER = ["packages/aula-cli", "fixtures"];
+
+export type Group = {
+  name: string;
+  /** The workspace package folders that the group tests. A change of one of them, or of a package
+   * that they use (to any depth), runs the group. */
+  packages: readonly string[];
+  /** The group whose project of the same browser runs first. */
+  after?: string | null | undefined;
+  workers?: number | null | undefined;
+  testMatch: readonly string[];
+};
+
+// The groups in the order of playwright.config.ts (it says what each one tests). "cloud" is the
+// first: the slowest, it starts first, and the other groups run on the other worker.
+export const GROUPS: readonly Group[] = [
+  {
+    name: "cloud",
+    packages: ["packages/aula-cloud", "packages/aula-cloud-worker"],
+    workers: 1,
+    testMatch: ["cloud.spec.ts", "cloud-upgrade.spec.ts"],
+  },
+  {
+    name: "node",
+    packages: PLAYER,
+    testMatch: [
+      "shared.spec.ts",
+      "node.spec.ts",
+      "notice.spec.ts",
+      "pool.spec.ts",
+      "voices.spec.ts",
+      "settings-menu.spec.ts",
+      "responsive.spec.ts",
+      "splash-layout.spec.ts",
+    ],
+  },
+  { name: "edit", packages: PLAYER, after: "node", testMatch: ["edit.spec.ts"] },
+  {
+    name: "pages",
+    packages: PLAYER,
+    testMatch: [
+      "pages.spec.ts",
+      "workers.spec.ts",
+      "render-budget.spec.ts",
+      "clock.spec.ts",
+      "player-look.spec.ts",
+      "on-demand.spec.ts",
+    ],
+  },
+  {
+    name: "site",
+    packages: PLAYER,
+    testMatch: [
+      "site.spec.ts",
+      "playback.spec.ts",
+      "golden.spec.ts",
+      "isolation.spec.ts",
+      "picture-textures.spec.ts",
+      "voices-site.spec.ts",
+      "seek-bar.spec.ts",
+      "no-dispose.spec.ts",
+      "audio-render.spec.ts",
+      "speed.spec.ts",
+      "view-moves.spec.ts",
+      "downloads.spec.ts",
+      "bundles.spec.ts",
+      "player-package.spec.ts",
+      "library.spec.ts",
+    ],
+  },
+  { name: "base", packages: PLAYER, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },
+  { name: "offline", packages: PLAYER, testMatch: ["offline.spec.ts"] },
+];
+
+/** The groups that a change of `file` (a path in packages/web-tests) runs: a spec file (and its
+ * snapshots) runs its own group, and cloud-setup.ts and keycloak/ run `cloud`, the only group that
+ * uses them. Every other file runs all the groups. */
+export function groupsOfFile(file: string): readonly string[] {
+  if (/^(cloud-setup\.ts|keycloak\/)/u.test(file)) return ["cloud"];
+  const spec = /^tests\/([^/]+\.spec\.ts)(?:-snapshots\/|$)/u.exec(file)?.[1];
+  const own = GROUPS.filter((group) => spec != null && group.testMatch.includes(spec)).map((group) => group.name);
+  return own.length > 0 ? own : GROUPS.map((group) => group.name);
+}
+
+/** The CI jobs of the web tests in Chromium: 2 shards of these groups. The first shard has the
+ * `node` group and `edit`, which depends on it: in another shard, `node` would run again as that
+ * dependency. */
+export const CHROMIUM_SHARDS: readonly (readonly string[])[] = [
+  ["cloud", "node", "edit"],
+  ["pages", "site", "base", "offline"],
+];

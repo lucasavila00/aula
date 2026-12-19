@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { type Browser, GROUPS, runsIn } from "./groups.ts";
 import { BASE_PATH, BASE_SITE, FIXTURES_SITE, ISOLATION_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
 
 const node = 8765;
@@ -61,93 +62,26 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 // host, it answers a path that is not a file of the site with 404, not with a page.
 //
 // A project is `<group>-<browser>`, for example `pages-firefox`. `--project '*-firefox'` runs all
-// the tests in one browser. Chromium's headless shell, like Safari, refuses unmuted play() without
-// a user gesture, so the autoplay test means something there too.
-type Browser = "chromium" | "firefox" | "webkit";
+// the tests in one browser. groups.ts lists the spec files of each group, the browsers of each
+// file, and the packages that each group tests: CI runs only the groups that a change affects.
+// Chromium's headless shell, like Safari, refuses unmuted play() without a user gesture, so the
+// autoplay test means something there too.
 const BROWSERS: readonly [Browser, (typeof devices)[string]][] = [
   ["chromium", devices["Desktop Chrome"]],
   ["firefox", devices["Desktop Firefox"]],
   ["webkit", devices["Desktop Safari"]],
 ];
 
-// The spec files that run in more than Chromium: where the browser engine changes the result for
-// aula. The player from click to sound with the audio interruptions (pages), cross-origin
-// isolation and the embed clips (shared), the pool worker and Cache Storage (workers), the real
-// narrator in WebAssembly (offline), the audio processor at each sample rate (audio-render), and
-// in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
-// menus, requests and bundles are the same React and engine code in each browser: a file that is
-// not here runs only in the `*-chromium` projects.
-const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
-  "pages.spec.ts": ["chromium", "firefox", "webkit"],
-  "shared.spec.ts": ["chromium", "firefox", "webkit"],
-  "workers.spec.ts": ["chromium", "firefox", "webkit"],
-  "offline.spec.ts": ["chromium", "firefox", "webkit"],
-  "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
-  "golden.spec.ts": ["chromium", "webkit"],
-  "no-dispose.spec.ts": ["webkit"],
+/** The server of each group (groups.ts has its files, its browsers and the packages it tests). */
+const SERVERS: Readonly<Record<string, { port: number | string; path?: string | null | undefined }>> = {
+  cloud: { port: site },
+  node: { port: node },
+  edit: { port: node },
+  pages: { port: pages },
+  site: { port: site },
+  base: { port: base, path: BASE_PATH },
+  offline: { port: offline },
 };
-const runsIn = (file: string, browser: Browser): boolean => (BROWSERS_OF[file] ?? ["chromium"]).includes(browser);
-
-const GROUPS: {
-  name: string;
-  port: number | string;
-  path?: string | null | undefined;
-  after?: string | null | undefined;
-  workers?: number | null | undefined;
-  testMatch: string[];
-}[] = [
-  { name: "cloud", port: site, workers: 1, testMatch: ["cloud.spec.ts", "cloud-upgrade.spec.ts"] },
-  {
-    name: "node",
-    port: node,
-    testMatch: [
-      "shared.spec.ts",
-      "node.spec.ts",
-      "notice.spec.ts",
-      "pool.spec.ts",
-      "voices.spec.ts",
-      "settings-menu.spec.ts",
-      "responsive.spec.ts",
-      "splash-layout.spec.ts",
-    ],
-  },
-  { name: "edit", port: node, after: "node", testMatch: ["edit.spec.ts"] },
-  {
-    name: "pages",
-    port: pages,
-    testMatch: [
-      "pages.spec.ts",
-      "workers.spec.ts",
-      "render-budget.spec.ts",
-      "clock.spec.ts",
-      "player-look.spec.ts",
-      "on-demand.spec.ts",
-    ],
-  },
-  {
-    name: "site",
-    port: site,
-    testMatch: [
-      "site.spec.ts",
-      "playback.spec.ts",
-      "golden.spec.ts",
-      "isolation.spec.ts",
-      "picture-textures.spec.ts",
-      "voices-site.spec.ts",
-      "seek-bar.spec.ts",
-      "no-dispose.spec.ts",
-      "audio-render.spec.ts",
-      "speed.spec.ts",
-      "view-moves.spec.ts",
-      "downloads.spec.ts",
-      "bundles.spec.ts",
-      "player-package.spec.ts",
-      "library.spec.ts",
-    ],
-  },
-  { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },
-  { name: "offline", port: offline, testMatch: ["offline.spec.ts"] },
-];
 
 export default defineConfig({
   testDir: "tests",
@@ -167,7 +101,10 @@ export default defineConfig({
   // isolated with the service workers blocked.
   use: { trace: "retain-on-failure", serviceWorkers: "block" },
   projects: BROWSERS.flatMap(([browser, device]) =>
-    GROUPS.flatMap(({ name, port, path, testMatch, after, workers }) => {
+    GROUPS.flatMap(({ name, testMatch, after, workers }) => {
+      const server = SERVERS[name];
+      if (server == null) throw new Error(`playwright.config.ts: the group ${name} of groups.ts has no server here`);
+      const { port, path } = server;
       const files = testMatch.filter((file) => runsIn(file, browser));
       if (files.length === 0) return [];
       return [

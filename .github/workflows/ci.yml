@@ -35,9 +35,10 @@ concurrency:
 # gives them (packages/dev-scripts/ci-jobs.ts):
 # - only the docs (docs/, .changeset/, a *.md at the root): no job;
 # - a workspace package: `lint`, Vitest of the package and of each package that uses it, to any
-#   depth, the `aula check` of each root among them, and the web shards when web-tests uses it.
-#   The aula-cloud tests run in the first Chromium shard only when a change affects aula-cloud.
-#   A change that reaches the fixtures or the example kit runs all of Vitest;
+#   depth, the `aula check` of each root among them, and the groups of the web tests that test
+#   one of them (packages/web-tests/groups.ts). A change of aula-cloud alone runs only the `cloud`
+#   group, in one Chromium job. A change that reaches the fixtures or the example kit runs all of
+#   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
 #   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`.
 # On main, all the jobs run. `checks` is the one result of the run.
@@ -54,7 +55,7 @@ jobs:
       roots: ${{ steps.jobs.outputs.roots }}
       vitest: ${{ steps.jobs.outputs.vitest }}
       web: ${{ steps.jobs.outputs.web }}
-      cloud: ${{ steps.jobs.outputs.cloud }}
+      webJobs: ${{ steps.jobs.outputs.webJobs }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -206,12 +207,11 @@ jobs:
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari). Chromium runs every
   # spec file; Firefox and WebKit run only the files where the browser engine changes the result
-  # (packages/web-tests/playwright.config.ts). Each job has its own runner and servers.
-  # Chromium has 2 shards: the first runs the files of packages/web-tests/chromium-shard-1.txt
-  # (`--test-list`): the `node` group, edit.spec.ts, which depends on it, and the aula-cloud tests;
-  # the second runs every other file (`--test-list-invert` of the same list, so a new file runs
-  # too, and no file runs twice). The first shard skips the aula-cloud tests (`--grep-invert`) when
-  # the change does not affect aula-cloud (the `cloud` output of the job `changes`).
+  # (packages/web-tests/groups.ts). Each job has its own runner and servers.
+  # The matrix is the `webJobs` output of the job `changes` (packages/dev-scripts/ci-jobs.ts): the
+  # Playwright projects of the selected groups (`--project`), in Chromium in 2 shards of groups
+  # (`CHROMIUM_SHARDS` of groups.ts) and in Firefox and WebKit in 1 job each. A shard or a browser
+  # with no selected group has no job. On main, all 4 jobs run.
   # Chromium and Firefox run two tests at a time (`--workers=2` in their select): most of a test's
   # time is waiting on builds and playback, so the runner's other cores are idle then (measured on
   # 4 cores: a shard's wall time falls by about a third, its CPU time unchanged). WebKit keeps one
@@ -219,27 +219,15 @@ jobs:
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: needs.changes.outputs.web != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
-        include:
-          - {
-              browser: chromium,
-              shard: 1,
-              shards: 2,
-              select: --test-list=chromium-shard-1.txt --workers=2,
-              cloud: true,
-            }
-          - { browser: chromium, shard: 2, shards: 2, select: --test-list-invert=chromium-shard-1.txt --workers=2 }
-          - { browser: firefox, shard: 1, shards: 1, select: --workers=2 }
-          - { browser: webkit, shard: 1, shards: 1, select: --workers=1 }
+        include: ${{ fromJSON(needs.changes.outputs.webJobs) }}
     env:
-      # The aula-cloud tests (their titles start with "aula-cloud:") leave the first Chromium shard
-      # when the change does not affect aula-cloud.
-      SELECT: ${{ matrix.select }}${{ matrix.cloud && needs.changes.outputs.cloud != 'true' && ' --grep-invert=aula-cloud:' || '' }}
+      SELECT: ${{ matrix.select }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
@@ -262,15 +250,14 @@ jobs:
       # this job does not run `pnpm test:web`, which builds it again.
       - run: pnpm --filter web-tests sites
         timeout-minutes: 4
-      # Playwright passes a `--test-list` that matches no test of the browser's projects: a shard
-      # with no test fails here (a spec file that no project's testMatch names, for example).
+      # A job with no test fails here.
       - run: |
-          total=$(pnpm --filter web-tests exec playwright test --project='*-${{ matrix.browser }}' $SELECT --list | tail -n 1)
+          total=$(pnpm --filter web-tests exec playwright test $SELECT --list | tail -n 1)
           echo "$total"
           case "$total" in "Total: 0 tests"*) exit 1 ;; esac
         timeout-minutes: 1
       # `--update-snapshots=none`: a golden frame with no baseline fails, and writes none.
-      - run: pnpm --filter web-tests exec playwright test --project='*-${{ matrix.browser }}' $SELECT --update-snapshots=none
+      - run: pnpm --filter web-tests exec playwright test $SELECT --update-snapshots=none
         timeout-minutes: 9
         env:
           PLAYWRIGHT_TRANSFORM_CACHE_DIR: ${{ runner.temp }}/playwright-transform-cache
