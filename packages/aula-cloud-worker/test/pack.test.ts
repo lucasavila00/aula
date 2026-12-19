@@ -45,7 +45,8 @@ test("the parents of each commit of a pack, with deltas by offset and by id", as
   for (const flags of [["--delta-base-offset"], []]) {
     const pack = git(repo, ["pack-objects", "--stdout", "--revs", "--window=50", ...flags], "HEAD\n");
     const commits = await packCommits(new Uint8Array(pack));
-    expect(commits).toEqual(expected);
+    expect(new Map([...commits].map(([commit, parsed]) => [commit, parsed.parents]))).toEqual(expected);
+    for (const parsed of commits.values()) expect(parsed.committer).toBe("t@t");
   }
   const head = git(repo, ["rev-parse", "HEAD"]).toString().trim();
   const parents = expected.get(head) ?? [];

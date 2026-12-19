@@ -349,17 +349,14 @@ async function remoteGit(bearer: string, repository: string): Promise<{ url: str
   return { url, token: writeToken, command };
 }
 
-/** The environment of `git` in `cwd`, with no config of this machine or of a person. */
+/** The environment of `git` in `cwd`, with no config of this machine or of a person: the
+ * clone command of `remote` sets the user.name and user.email of each clone. */
 function gitEnv() {
   return {
     ...process.env,
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_TERMINAL_PROMPT: "0",
-    GIT_AUTHOR_NAME: "Alice",
-    GIT_AUTHOR_EMAIL: "alice@example.com",
-    GIT_COMMITTER_NAME: "Alice",
-    GIT_COMMITTER_EMAIL: "alice@example.com",
   };
 }
 
@@ -568,6 +565,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "If git says that the token expired, call remote again and run the git config command that it gives.",
       "Do not give a token to the person",
       "do not write it into a commit",
+      "Each commit must have the email of the signed-in person as its committer",
+      "The author is not checked",
       // The two forms of a link.
       `${APP}/r/<repository>/@<commit>/<video>/`,
       `${APP}/r/<repository>/<video>/`,
@@ -658,9 +657,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await tool(bearer, "list", {})).text).toContain("no repository yet");
     expect((await tool(bearer, "remote", { repository: "../finance" })).refused).toBe(true);
     const remote = await remoteGit(bearer, "finance");
+    expect(remote.command).toContain('-c user.name="Alice Example"');
+    expect(remote.command).toContain('-c user.email="alice@example.com"');
     gitShellOk(temp.path, remote.command);
     expect(gitOk(work, "remote", "get-url", "origin")).toBe(remote.url);
     expect(gitOk(work, "remote", "get-url", "origin")).not.toContain(remote.token);
+    expect(gitOk(work, "config", "user.name")).toBe("Alice Example");
+    expect(gitOk(work, "config", "user.email")).toBe("alice@example.com");
     // The repository with recording.bin (2 MiB): over 1 MiB, git sends a
     // probe request first (its body is only a flush, 0000).
     await cp(source, work, { recursive: true });
@@ -739,6 +742,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       const lock = { name: "finance", lockfileVersion: 3, requires: true, packages: { "": { name: "finance" } } };
       await writeFile(join(work, "package-lock.json"), JSON.stringify(lock, null, 2) + "\n");
     });
+  });
+
+  await test.step("a push with another committer email is refused; the author is not checked", async () => {
+    const name = "bob-wrong-email";
+    gitOk(work, "switch", "-c", name, base);
+    await writeFile(join(work, "committer.txt"), "from bob\n");
+    gitOk(work, "add", "committer.txt");
+    gitOk(work, "-c", "user.email=bob@acme.com", "commit", "-m", "committed by bob");
+    const wrong = gitOk(work, "rev-parse", "HEAD");
+    const push = git(work, "push", "origin", name);
+    expect(push.status).not.toBe(0);
+    expect(push.output).toContain(
+      `commit ${wrong.slice(0, 7)} has the committer bob@acme.com, but this token is for alice@example.com.\nRun: git config user.email alice@example.com, then amend the commit and push again.`,
+    );
+    expect(refOf(work, `refs/heads/${name}`)).toBe("");
+    // Amend with the clone's user.email as the committer, and another person as the author.
+    gitOk(work, "commit", "--amend", "--no-edit", "--author", "Bob <bob@acme.com>");
+    const amended = gitOk(work, "rev-parse", "HEAD");
+    gitOk(work, "push", "origin", name);
+    expect(refOf(work, `refs/heads/${name}`)).toBe(amended);
+    commits[name] = amended;
   });
 
   await test.step("the builds list shows a build while it is building, and then its state", async () => {
