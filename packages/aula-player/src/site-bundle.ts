@@ -87,6 +87,7 @@ export function siteFiles(
     return now.file(`${folder}${encode(path)}`);
   };
   return {
+    root: siteRoot.href,
     videos: async () => {
       const { json, bundles } = await now.site();
       if (json._tag === "Left") return json;

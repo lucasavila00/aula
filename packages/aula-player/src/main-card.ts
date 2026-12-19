@@ -1,0 +1,172 @@
+// The entry file of the card page, `card.html` (#2144): the player of one video of aula-cloud, in a
+// sandboxed frame that a page of any origin makes from a `blob:` document. The host adds two lines
+// to `card.html`: a `<base href>` at the folder of the player (`/public/player/<player id>/`: the
+// player files are relative to the page) and `<meta name="aula-site" content="…">`, the URL of the
+// page of the video on its site (`/card/<token>/s/<id>/<video>/`, which the tool `watch` gives).
+//
+// It is the app of src/main.ts with other capabilities. The page has an opaque origin and is not
+// cross-origin isolated: it registers no service worker, reads no `localStorage`, no
+// `sessionStorage` and no Cache Storage, and has no history. So:
+//
+// - The page's data comes from the page of the video on the site: the entry puts it in this page
+//   (the `PAGE_DATA_ID` element), with no voice of the site, and `cloud/voice` as the one voice of
+//   the host. The card plays only the cues of its build: it downloads no voice.
+// - The settings are in memory (a card keeps no setting), with `cloud/voice` picked.
+// - Each worker of the pool starts from a `blob:` URL that imports the worker of the player: an
+//   opaque origin starts no worker by a URL of another origin. The page shares copies of its bytes
+//   with the workers.
+// - The files of the site are read from the site root of the video's page; the files cache in the
+//   HTTP cache only (they are `immutable`).
+// - It plays the one video: no router, no list, no article. Its React part is only the settings
+//   menu and its dialogs.
+//
+// The page posts no message to its parent and listens to none. An error shows the error screen of
+// the app, in the frame; an error before the app starts (the link of the site expired) too.
+
+// oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
+import "virtual:polyfills";
+
+import { fault, PAGE_DATA_ID } from "aula-engine";
+
+import { crashOf, placeText, showCrash } from "./crash.ts";
+import { pageData } from "./page-data.ts";
+import { mountDialogs } from "./pages/mount.tsx";
+import { bugReport } from "./report.ts";
+import type { Place } from "./route.ts";
+import { createApp, type Platform } from "./services.ts";
+import { SETTINGS, type SettingStore, viewer, writeSetting } from "./settings.ts";
+import { siteFiles } from "./site-bundle.ts";
+import { uiStrings } from "./ui-catalog/index.ts";
+
+/** The one voice of the card: the cues that aula-cloud made in the build of the video. */
+const CLOUD_VOICE = "cloud/voice";
+
+/** Shows the error screen of `error` at `place`. */
+const crashed = (error: unknown, place: string | null | undefined): void => {
+  const crash = crashOf(error, place);
+  showCrash(
+    document,
+    crash,
+    {
+      reload: () => {
+        location.reload();
+      },
+      report: () =>
+        bugReport({
+          tag: "",
+          commit: "",
+          url: document.URL,
+          voice: CLOUD_VOICE,
+          browser: navigator.userAgent,
+          crash,
+          later: [],
+        }),
+      copy: (text) => navigator.clipboard.writeText(text),
+    },
+    uiStrings("en"),
+  );
+};
+/** An error before the app has its handler (the page of the site did not load: its link expired)
+ * shows the same error screen. */
+const early = (event: ErrorEvent): void => {
+  crashed(event.error, placeText(event.filename, event.lineno, event.colno));
+};
+const earlyRejection = (event: PromiseRejectionEvent): void => {
+  crashed(event.reason, null);
+};
+addEventListener("error", early);
+addEventListener("unhandledrejection", earlyRejection);
+
+/** The URL of the page of the video on its site: the host's `<meta name="aula-site">`. */
+const videoPage = new URL(
+  document.querySelector('meta[name="aula-site"]')?.getAttribute("content") ??
+    fault('the card has no <meta name="aula-site">', "add the URL of the video that the tool watch gives"),
+);
+const response = await fetch(videoPage);
+if (!response.ok) {
+  fault(
+    `${videoPage.href}: HTTP ${String(response.status)}: ${(await response.text()).trim()}`,
+    "get a new link of the video with the tool watch",
+  );
+}
+const sitePage = new DOMParser().parseFromString(await response.text(), "text/html");
+// The page of a video has a `<base href>` at the site root; the root page of a site of one video
+// has none: it is at the root.
+const root = new URL(sitePage.querySelector("base")?.getAttribute("href") ?? "./", videoPage);
+const data = pageData({ baseURI: root.href, getElementById: (id) => sitePage.getElementById(id) });
+/** The video of the card: the path of its page from the site root ("": the first video). */
+const video = decodeURIComponent(
+  videoPage.href.startsWith(root.href) ? videoPage.href.slice(root.href.length) : "",
+).replace(/\/$/, "");
+
+// The page's data of the card: the site's, with no voice of the site, and `cloud/voice` as the one
+// voice of the host.
+document.documentElement.lang = data.language;
+const element =
+  document.getElementById(PAGE_DATA_ID) ?? fault(`card.html has no element #${PAGE_DATA_ID}`, "report it");
+element.textContent = JSON.stringify({ ...data, voices: [] });
+const voice = document.createElement("meta");
+voice.name = "aula-voice";
+voice.content = CLOUD_VOICE;
+document.head.append(voice);
+
+const files = siteFiles(
+  async (url) => {
+    const got = await fetch(new URL(url, root));
+    if (!got.ok) throw new Error(`${url}: HTTP ${String(got.status)}`);
+    return new Uint8Array(await got.arrayBuffer());
+  },
+  // The card has no changes.
+  () => undefined,
+  data.list,
+  typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
+  root,
+);
+
+/** The settings of the card, in memory, with `cloud/voice` picked. */
+const kept = new Map<string, string>();
+const settings: SettingStore = {
+  getItem: (key) => {
+    const value = kept.get(key);
+    return value == null ? null : value;
+  },
+  setItem: (key, value) => {
+    kept.set(key, value);
+  },
+  removeItem: (key) => {
+    kept.delete(key);
+  },
+};
+writeSetting(settings, SETTINGS.narrator, viewer(CLOUD_VOICE));
+
+/** The `blob:` module that imports the worker of the pool, made on the first start. */
+let workerBlob: string | null | undefined = null;
+
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform, as in main.ts
+const platform = window as unknown as Platform;
+const app = await createApp(platform, {
+  files: { files: () => files },
+  // A worker of the pool: the entry chunk `assets/<id>/pool-worker.js`, beside this file's chunk.
+  worker: new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),
+  startWorker: (url, name) => {
+    workerBlob ??= URL.createObjectURL(
+      new Blob([`import ${JSON.stringify(url.href)};\n`], { type: "text/javascript" }),
+    );
+    return new Worker(workerBlob, { type: "module", name });
+  },
+  settings,
+  caches: null,
+  weights: null,
+  isolated: false,
+});
+// The app's handler takes each error from now.
+removeEventListener("error", early);
+removeEventListener("unhandledrejection", earlyRejection);
+const place: Place = { video: video === "" ? null : video, view: "video", hash: "" };
+app.start({
+  current: () => place,
+  push: () => undefined,
+  slide: () => undefined,
+  changed: () => undefined,
+});
+mountDialogs(app.shell, document);

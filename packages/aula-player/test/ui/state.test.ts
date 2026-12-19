@@ -14,6 +14,7 @@ import {
   reduce,
   rowShown,
   setting,
+  start as startOn,
   type Step,
   type TabKey,
   type UiEvent,
@@ -445,10 +446,22 @@ test("the kept settings are the state, with no effect: the app read them from th
   expect(voiceChoice(after(start("en"), kept(VIDEO, VIDEO)).state)).toEqual({ picked: null });
 });
 
-test("the Narrator row always shows: at the start, and after the kept settings", () => {
+test("the Narrator row shows on a page with a voice to pick: at the start, and after the kept settings", () => {
   expect(rowShown(start("en"), "narrator")).toBe(true);
   expect(rowShown(twoVoices(), "narrator")).toBe(true);
   expect(items(reduce(twoVoices(), { type: "settings click" }).state)).toContain("narrator");
+});
+
+test("a page whose one voice is not the video's (the card: cloud/voice) has no Narrator row and no banner", () => {
+  const card = after(startOn("en", ["cloud/voice"], CATALOG), kept(viewer("cloud/voice"), VIDEO), {
+    type: "video",
+    name: "two-columns",
+    theme: themeOf("aula/aula"),
+  }).state;
+  expect(voiceChoice(card)).toEqual({ picked: "cloud/voice" });
+  expect(rowShown(card, "narrator")).toBe(false);
+  expect(items(reduce(card, { type: "settings click" }).state)).not.toContain("narrator");
+  expect(banner(card)).toBeNull();
 });
 
 test("'Use recommended' of a Phonon recommended voice downloads it, then keeps the default setting", () => {

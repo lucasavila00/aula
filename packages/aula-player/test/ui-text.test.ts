@@ -71,7 +71,10 @@ test("the splash that the build writes has each string in each language, and no 
     'role="status"><span lang="en">Loading aula…</span><span lang="pt-BR">Carregando o aula…</span><span lang="es">Cargando aula…</span></p>',
   );
   expect(markup).not.toContain("{{aula:");
-  const script = splashScript(byLanguage((strings) => strings.splash.appDidNotLoad));
+  const script = splashScript(
+    byLanguage((strings) => strings.splash.appDidNotLoad),
+    true,
+  );
   for (const language of ["en", "pt-BR", "es"])
     expect(script).toContain(JSON.stringify(uiStrings(language).splash.appDidNotLoad));
 });
