@@ -1,6 +1,6 @@
 # @beff/aula-cloud
 
-aula-cloud is a web app for the videos that Claude makes with aula. A company installs it one time, on its own Cloudflare account. Then each video has a link, and the source of each video is in git.
+With aula-cloud, your whole team makes videos with Claude and keeps them in one place: each video has a link to share, and the team sees each change before it is published. It is free, open source and self-hosted.
 
 | Who | Gets |
 | --- | --- |

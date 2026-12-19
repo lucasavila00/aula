@@ -34,7 +34,7 @@ Watch it, and tell the agent what to change. [The docs](https://lucasavila00.git
 
 ## For a team
 
-[aula-cloud](./packages/aula-cloud/README.md) is a video library for a team. Claude makes the videos, the team watches each new version, and publishes it when it is ready. It is free, open source and self-hosted.
+With [aula-cloud](./packages/aula-cloud/README.md), your whole team makes videos with Claude and keeps them in one place: each video has a link to share, and the team sees each change before it is published. It is free, open source and self-hosted.
 
 ## Languages and licenses
 
