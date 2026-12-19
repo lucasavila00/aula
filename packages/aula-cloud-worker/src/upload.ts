@@ -5,7 +5,7 @@
 // The upload URL is <payload>.<HMAC of the payload>, the payload { id, exp } in base64url. The
 // id is the id of the link. The URL works one time: R2 keeps used/<id>.
 
-import { type Env, type Settings, text } from "./env.ts";
+import { type Settings, text } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { player } from "./players.ts";
@@ -15,6 +15,27 @@ import { readToken, signToken } from "./token.ts";
 
 /** How long an upload URL works. */
 const UPLOAD_SECONDS = 3600;
+
+/** The R2 calls and settings of the upload path. */
+interface UploadBucket {
+  head(key: string): Promise<unknown>;
+  put(
+    key: string,
+    value: ReadableStream<Uint8Array> | ArrayBuffer | ArrayBufferView | string | Blob | null | undefined,
+    options?:
+      | { httpMetadata?: { readonly contentType?: string | null | undefined } | Headers | null | undefined }
+      | null
+      | undefined,
+  ): Promise<unknown>;
+  delete(keys: string | string[]): Promise<unknown>;
+}
+
+/** The bindings and settings that the upload path needs. */
+export interface UploadEnv {
+  readonly BUNDLES: UploadBucket;
+  readonly AULA_LANGUAGE?: string | null | undefined;
+  readonly PLAYER_REGISTRY?: string | null | undefined;
+}
 /** The files of the player in a folder of aula site: the app serves its own copy of them from
  * R2 (`players/<aula>/`), not from the upload. */
 export const PLAYER_FILES = /^(assets\/|isolation\.js$)/;
@@ -57,7 +78,7 @@ export async function uploadClaims(
 }
 
 /** The upload at /upload/<token>. */
-export async function receive(request: Request, env: Env, config: Settings, token: string): Promise<Response> {
+export async function receive(request: Request, env: UploadEnv, config: Settings, token: string): Promise<Response> {
   const claims = await uploadClaims(token, config.secret);
   if (claims == null) return text(401, "this is not an upload URL of this app: call the tool upload for one");
   if (claims.exp * 1000 < Date.now()) return text(401, "this upload URL expired: call the tool upload for a new one");
@@ -89,7 +110,7 @@ export interface StoredSite {
  * the output of a Container is user input. */
 export async function storeSite(
   body: ReadableStream<Uint8Array>,
-  env: Env,
+  env: UploadEnv,
   config: Settings,
   id: string,
 ): Promise<StoredSite | { readonly refused: Refusal }> {
@@ -168,7 +189,7 @@ interface Upload {
 /** Stores each file of the tar in R2 under prefix (keys in stored), but the player's files. */
 async function store(
   body: ReadableStream<Uint8Array>,
-  bucket: R2Bucket,
+  bucket: UploadBucket,
   prefix: string,
   limit: number,
   tooLarge: Refusal,
@@ -297,7 +318,7 @@ function isSiteList(source: string): boolean {
   });
 }
 
-async function check({ files, manifests, lists }: Upload, env: Env, time: StoreTime): Promise<Site> {
+async function check({ files, manifests, lists }: Upload, env: UploadEnv, time: StoreTime): Promise<Site> {
   if (manifests.size === 0) {
     throw new Refusal(400, `the upload has no ${MANIFEST}: send the folder that aula site wrote (tar -C out -c .)`);
   }

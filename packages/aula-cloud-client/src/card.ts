@@ -7,6 +7,8 @@
 
 import type { Card } from "aula-cloud-core";
 
+import { cardView, element, type CardActions, type CardView, type CommitCard } from "./card-view.ts";
+
 /** What a tool call answers: its text, and whether it refused. */
 interface ToolResult {
   readonly content?: readonly { readonly type: string; readonly text?: string | null | undefined }[] | null | undefined;
@@ -54,75 +56,45 @@ function applyContext(context: unknown): void {
 /** The result of each Publish of this view, for the model: each call replaces the last. */
 const published = new Map<string, string>();
 
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  content: string,
-): HTMLElementTagNameMap[K] {
-  const made = document.createElement(tag);
-  made.className = className;
-  made.textContent = content;
-  return made;
-}
-
-function lineOf(card: Card): string {
-  if (card.kind === "upload") return "upload";
-  if (card.kind === "main") return `${card.repository} · published`;
-  return [card.repository, ...card.branches].join(" · ") + ` @${card.commit.slice(0, 7)} · not published`;
-}
-
-function cardView(card: Card): HTMLElement {
-  const view = element("article", "card", "");
-  view.append(element("h2", "title", card.video));
-  const line = element("p", "line", lineOf(card));
-  view.append(line);
-  const result = element("p", "result", "");
-  result.setAttribute("role", "status");
-  const actions = element("div", "actions", "");
-  const open = element("button", "primary", "Open the video");
-  open.type = "button";
-  let link = card.link;
-  open.addEventListener("click", () => {
-    void request("ui/open-link", { url: link });
-  });
-  actions.append(open);
-  if (card.kind === "commit") {
-    const publish = element("button", "secondary", "Publish");
-    publish.type = "button";
-    publish.addEventListener("click", () => {
-      publish.disabled = true;
-      result.textContent = "Publishing…";
-      void request("tools/call", {
-        name: "publish",
-        arguments: { repository: card.repository, commit: card.commit },
-      }).then((answer) => {
-        const done: ToolResult = Object(answer.result);
-        const said = answer.error?.message ?? text(done);
-        const refused = answer.error != null || done.isError === true;
-        // The published link of this video: publish lists it.
-        const main = card.link.replace(`/@${card.commit}/`, "/");
-        if (!refused && said.split("\n").includes(main)) {
-          link = main;
-          line.textContent = `${card.repository} · published`;
-          result.textContent = main;
-          result.className = "result";
-          publish.remove();
-        } else {
-          result.textContent = said;
-          result.className = "result refused";
-          publish.disabled = false;
-        }
-        published.set(card.link, `Publish of ${card.video} (${card.repository} @${card.commit}): ${said}`);
-        void request("ui/update-model-context", {
-          content: [{ type: "text", text: [...published.values()].join("\n\n") }],
-        });
-      });
+/** Publishes a commit card: asks the tool publish, shows the result, and tells the model. */
+function publish(one: CommitCard, view: CardView): void {
+  const button = view.publish;
+  if (button == null) return;
+  button.disabled = true;
+  view.result.textContent = "Publishing…";
+  void request("tools/call", {
+    name: "publish",
+    arguments: { repository: one.repository, commit: one.commit },
+  }).then((answer) => {
+    const done: ToolResult = Object(answer.result);
+    const said = answer.error?.message ?? text(done);
+    const refused = answer.error != null || done.isError === true;
+    // The published link of this video: publish lists it.
+    const main = one.link.replace(`/@${one.commit}/`, "/");
+    if (!refused && said.split("\n").includes(main)) {
+      view.link = main;
+      view.line.textContent = `${one.repository} · published`;
+      view.result.textContent = main;
+      view.result.className = "result";
+      button.remove();
+    } else {
+      view.result.textContent = said;
+      view.result.className = "result refused";
+      button.disabled = false;
+    }
+    published.set(one.link, `Publish of ${one.video} (${one.repository} @${one.commit}): ${said}`);
+    void request("ui/update-model-context", {
+      content: [{ type: "text", text: [...published.values()].join("\n\n") }],
     });
-    actions.append(publish);
-  }
-  view.append(actions, result);
-  return view;
+  });
 }
+
+const actions: CardActions = {
+  open: (link: string): void => {
+    void request("ui/open-link", { url: link });
+  },
+  publish,
+};
 
 function render(result: ToolResult): void {
   const list = document.querySelector("main");
@@ -132,7 +104,7 @@ function render(result: ToolResult): void {
     list.append(element("p", "result refused", text(result)));
     return;
   }
-  for (const card of result.structuredContent?.cards ?? []) list.append(cardView(card));
+  for (const card of result.structuredContent?.cards ?? []) list.append(cardView(card, actions).root);
 }
 
 window.addEventListener("message", (event) => {

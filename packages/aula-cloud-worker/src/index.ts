@@ -1,8 +1,8 @@
-// The Worker of aula-cloud (`npx aula-cloud deploy` deploys it). See the README of
-// @beff/aula-cloud.
+// The Worker of aula-cloud: @beff/aula-cloud exports it, and an install (example/ of that package)
+// deploys it with `npx wrangler deploy`. See the README of @beff/aula-cloud.
 //
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
-// (`/mcp`), the upload URL, the git URLs of the repositories (`/git/<repository>.git`), the links of
+// (`/mcp`) and its OAuth server (oauth.ts), the upload URL, the git URLs of the repositories (`/git/<repository>.git`), the links of
 // the uploads (`/v/<id>/`) and of the builds of the repositories (`/r/<repository>/@<commit>/<video>/`,
 // `/r/<repository>/<video>/` for main), and the hosted files of R2 (`/<sha256>/<name>`:
 // a repository whose aula.json has the app as its `cloud` downloads them from here). The media origin (MEDIA_URL) serves each site
@@ -15,7 +15,6 @@
 
 import { createMcpHandler } from "agents/mcp/server";
 
-import { signedIn, tokenUser, unauthorized } from "./auth.ts";
 import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { away } from "./inertia.ts";
@@ -23,6 +22,7 @@ import { readBuild, readHosted } from "./build.ts";
 import { HOST_BAR_FILE, hostBar, hostBarPath } from "./host-bar.ts";
 import { authorizeMedia, mediaUrl } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
+import { authorize, grantUser, oauthServer } from "./oauth.ts";
 import { contentType } from "./mime.ts";
 import { mainOf } from "./repos.ts";
 import { levelOf, sessionUser } from "./session.ts";
@@ -40,55 +40,48 @@ const ISOLATION = [
   ["Cross-Origin-Resource-Policy", "same-origin"],
 ] as const;
 
+/** The MCP server: the OAuth server (oauth.ts) lets in only a call with a token of the app, and
+ * gives the props of its grant, with the user, in ctx.props. */
+const mcp: ExportedHandlerFetchHandler<Env> = (request, env, ctx) =>
+  createMcpHandler(() => mcpServer(env, settings(env), grantUser(ctx.props)), { route: "/mcp" })(request, env, ctx);
+
+/** Each request but the OAuth server's own and /mcp. */
+const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
+  const config = settings(env);
+  const url = new URL(request.url);
+  if (url.host === config.media.host) return media(request, url, env, config);
+  if (url.pathname === "/authorize") return authorize(request, env, config);
+  if (/^\/[0-9a-f]{64}\/[^/]+$/.test(url.pathname)) return hostedFile(request, env, url.pathname);
+  const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
+  if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
+  const upload = /^\/upload\/([^/]+)$/.exec(url.pathname)?.[1];
+  if (upload != null) {
+    if (request.method !== "POST") return text(405, "send the folder of aula site with POST");
+    return receive(request, env, config, upload);
+  }
+  const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
+  if (built?.[1] != null) {
+    const access = await linkAccess(request, url, config);
+    if ("denied" in access) return access.denied;
+    return builtLink(env, config, built[1], built[2], built[3] ?? "", access.user);
+  }
+  const link = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
+  if (link != null) {
+    const access = await linkAccess(request, url, config);
+    if ("denied" in access) return access.denied;
+    const site = await env.BUNDLES.get(`sites/${link}.json`);
+    if (site == null) return text(404, "no video at this link");
+    const { open } = await site.json<Site>();
+    return Response.redirect(await mediaUrl(config, link, open, access.user), 302);
+  }
+  // The web app: its pages are isolated too, so that the players in their frames are.
+  const page = await web(request, url, env, config);
+  if (page != null) return isolated(page);
+  return isolated(await env.ASSETS.fetch(request));
+};
+
 export default {
-  async fetch(request, env, ctx) {
-    const config = settings(env);
-    const url = new URL(request.url);
-    if (url.host === config.media.host) return media(request, url, env, config);
-    if (
-      url.pathname === "/.well-known/oauth-protected-resource" ||
-      url.pathname === "/.well-known/oauth-protected-resource/mcp"
-    ) {
-      return Response.json({
-        resource: config.app.origin,
-        authorization_servers: [config.issuer],
-        // An OIDC issuer gives a token only for the scope openid.
-        scopes_supported: ["openid"],
-        bearer_methods_supported: ["header"],
-      });
-    }
-    if (url.pathname === "/mcp") {
-      if (!(await signedIn(request, config))) return unauthorized(config);
-      return createMcpHandler(() => mcpServer(env, config, tokenUser(request)), { route: "/mcp" })(request, env, ctx);
-    }
-    if (/^\/[0-9a-f]{64}\/[^/]+$/.test(url.pathname)) return hostedFile(request, env, url.pathname);
-    const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
-    if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
-    const upload = /^\/upload\/([^/]+)$/.exec(url.pathname)?.[1];
-    if (upload != null) {
-      if (request.method !== "POST") return text(405, "send the folder of aula site with POST");
-      return receive(request, env, config, upload);
-    }
-    const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
-    if (built?.[1] != null) {
-      const access = await linkAccess(request, url, config);
-      if ("denied" in access) return access.denied;
-      return builtLink(env, config, built[1], built[2], built[3] ?? "", access.user);
-    }
-    const link = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
-    if (link != null) {
-      const access = await linkAccess(request, url, config);
-      if ("denied" in access) return access.denied;
-      const site = await env.BUNDLES.get(`sites/${link}.json`);
-      if (site == null) return text(404, "no video at this link");
-      const { open } = await site.json<Site>();
-      return Response.redirect(await mediaUrl(config, link, open, access.user), 302);
-    }
-    // The web app: its pages are isolated too, so that the players in their frames are.
-    const page = await web(request, url, env, config);
-    if (page != null) return isolated(page);
-    return isolated(await env.ASSETS.fetch(request));
-  },
+  fetch: (request, env, ctx) => oauthServer(settings(env), { mcp, app }).fetch(request, env, ctx),
 } satisfies ExportedHandler<Env>;
 
 /** The user of the session of a link, or the redirect to sign in when the link needs a session
@@ -212,7 +205,7 @@ function markHostBar(page: Response, site: string): Response {
  * the players of its pages on other origins (CORS). 404 when R2 does not have it. */
 async function hostedFile(request: Request, env: Env, path: string): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return text(405, "get a hosted file with GET");
-  const object = (await readHosted(env.BUNDLES, path))?.object;
+  const object = (await readHosted(env, path))?.object;
   if (object == null) return text(404, "this app does not have this hosted file");
   const headers = new Headers({
     ETag: object.httpEtag,

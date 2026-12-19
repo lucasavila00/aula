@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import { type Browser, GROUPS, runsIn } from "./groups.ts";
+import { type Browser, GROUPS, runsIn, selectedGroups } from "./groups.ts";
 import { BASE_PATH, BASE_SITE, FIXTURES_SITE, ISOLATION_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
 
 const node = 8765;
@@ -43,23 +43,21 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   bundles from the packed @beff/aula-player under another path, as a host of players serves it;
 //   library.spec.ts the page of a series and the link "All videos" (#1642).
 // - "cloud": aula-cloud, with the site of the fixtures, one test at a time (it uses the ports of
-//   `aula-cloud dev` and Keycloak) in one worker, which packs the packages and starts Keycloak one
-//   time (cloud-setup.ts). cloud.spec.ts installs the packed @beff/aula-cloud as `aula-cloud init`
-//   writes it, runs `aula-cloud dev` (Wrangler) with a Keycloak in Docker, uploads sites through
-//   its MCP tool and plays a link, then pushes a repository in git, which the app builds in Containers,
-//   and publishes it. It is one of the first groups: the slowest.
-// - "cloud-upgrade": cloud-upgrade.spec.ts upgrades such an install to a next version. It uses the
-//   same ports and fixture as "cloud", so it runs one test at a time in its Chromium job of its
-//   own (a different shard of CHROMIUM_SHARDS), never next to "cloud".
+//   `wrangler dev` and Keycloak) in one worker, which packs the packages and starts Keycloak one
+//   time (cloud-setup.ts). cloud.spec.ts makes an install of the packed @beff/aula-cloud from its
+//   example/, runs `wrangler dev` with a Keycloak in Docker, uploads sites through its MCP tool and
+//   plays a link, then pushes a repository in git, which the app builds in Containers, and
+//   publishes it. It is one of the first groups: the slowest.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
 //
-// build-sites.ts builds the 4 sites, all at the same time, before Playwright starts (the `test`
-// script, and a step of CI). Here `vite preview` only serves them: a site that is not built stops
-// its server with an error.
+// build-sites.ts builds the sites that the selected groups read, all at the same time, before
+// Playwright starts (the `test` script, and a step of CI). Here `vite preview` only serves them,
+// and only the servers of the selected groups start: a site that is not built stops its server
+// with an error.
 // The sites are served by `vite preview` with `appType: "mpa"` (aula-player's vite.ts): as a static
 // host, it answers a path that is not a file of the site with 404, not with a page.
 //
@@ -77,7 +75,6 @@ const BROWSERS: readonly [Browser, (typeof devices)[string]][] = [
 /** The server of each group (groups.ts has its files, its browsers and the packages it tests). */
 const SERVERS: Readonly<Record<string, { port: number | string; path?: string | null | undefined }>> = {
   cloud: { port: site },
-  "cloud-upgrade": { port: site },
   node: { port: node },
   edit: { port: node },
   pages: { port: pages },
@@ -85,6 +82,14 @@ const SERVERS: Readonly<Record<string, { port: number | string; path?: string | 
   base: { port: base, path: BASE_PATH },
   offline: { port: offline },
 };
+
+/** The groups that the run selects: only the servers that their projects read start. */
+const SELECTED = selectedGroups([
+  ...process.argv.slice(2),
+  ...(process.env.SELECT?.split(/\s+/).filter(Boolean) ?? []),
+]);
+const usesServerOf = (...groups: readonly string[]): boolean =>
+  SELECTED == null || groups.some((group) => SELECTED.has(group));
 
 export default defineConfig({
   testDir: "tests",
@@ -122,62 +127,82 @@ export default defineConfig({
     }),
   ),
   webServer: [
-    {
-      command: `pnpm aula web --port ${String(node)}`,
-      cwd: "../../fixtures",
-      url: `http://127.0.0.1:${String(node)}/`,
-      reuseExistingServer: false,
-      stdout: "pipe",
-      timeout: 120_000,
-    },
-    {
-      command: `pnpm aula web --port ${String(spanish)}`,
-      cwd: "../../fixtures/language-es",
-      url: `http://127.0.0.1:${String(spanish)}/`,
-      reuseExistingServer: false,
-      stdout: "pipe",
-      timeout: 120_000,
-    },
-    {
-      command: `pnpm --dir packages/aula-player exec vite preview --config ${previewConfig} --outDir ${PAGES_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
-      cwd: "../..",
-      url: `http://127.0.0.1:${String(pages)}/`,
-      reuseExistingServer: false,
-      stdout: "pipe",
-      timeout: 60_000,
-    },
-    {
-      command: `pnpm --dir packages/aula-player exec vite preview --config ${previewConfig} --outDir ${FIXTURES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
-      cwd: "../..",
-      url: `http://127.0.0.1:${String(site)}/`,
-      reuseExistingServer: false,
-      stdout: "pipe",
-      timeout: 60_000,
-    },
-    {
-      command: `pnpm --dir packages/aula-player exec vite preview --config ${previewConfig} --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
-      cwd: "../..",
-      url: `http://127.0.0.1:${String(base)}${BASE_PATH}`,
-      reuseExistingServer: false,
-      stdout: "pipe",
-      timeout: 60_000,
-    },
-    {
-      command: `pnpm --dir packages/aula-player exec vite preview --config ${previewConfig} --outDir ${OFFLINE_SITE} --port ${String(offline)} --strictPort --bypass-lock --host 127.0.0.1`,
-      cwd: "../..",
-      url: `http://127.0.0.1:${String(offline)}/`,
-      reuseExistingServer: false,
-      stdout: "pipe",
-      timeout: 60_000,
-    },
-    // The site of the fixtures with no isolation headers, as a static host serves it: only
-    // isolation.spec.ts and voices-site.spec.ts use it (through ISOLATION_SITE).
-    {
-      command: `pnpm --dir packages/aula-player exec vite preview --outDir ${FIXTURES_SITE} --port ${isolation} --strictPort --bypass-lock --host 127.0.0.1`,
-      cwd: "../..",
-      url: ISOLATION_SITE,
-      reuseExistingServer: false,
-      stdout: "pipe",
-    },
+    ...(usesServerOf("node", "edit")
+      ? [
+          {
+            command: `pnpm aula web --port ${String(node)}`,
+            cwd: "../../fixtures",
+            url: `http://127.0.0.1:${String(node)}/`,
+            reuseExistingServer: false,
+            stdout: "pipe" as const,
+            timeout: 120_000,
+          },
+          {
+            command: `pnpm aula web --port ${String(spanish)}`,
+            cwd: "../../fixtures/language-es",
+            url: `http://127.0.0.1:${String(spanish)}/`,
+            reuseExistingServer: false,
+            stdout: "pipe" as const,
+            timeout: 120_000,
+          },
+        ]
+      : []),
+    ...(usesServerOf("pages")
+      ? [
+          {
+            command: `pnpm --dir packages/aula-player exec vite preview --config ${previewConfig} --outDir ${PAGES_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
+            cwd: "../..",
+            url: `http://127.0.0.1:${String(pages)}/`,
+            reuseExistingServer: false,
+            stdout: "pipe" as const,
+            timeout: 60_000,
+          },
+        ]
+      : []),
+    ...(usesServerOf("site")
+      ? [
+          {
+            command: `pnpm --dir packages/aula-player exec vite preview --config ${previewConfig} --outDir ${FIXTURES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
+            cwd: "../..",
+            url: `http://127.0.0.1:${String(site)}/`,
+            reuseExistingServer: false,
+            stdout: "pipe" as const,
+            timeout: 60_000,
+          },
+          // The site of the fixtures with no isolation headers, as a static host serves it: only
+          // isolation.spec.ts and voices-site.spec.ts use it (through ISOLATION_SITE).
+          {
+            command: `pnpm --dir packages/aula-player exec vite preview --outDir ${FIXTURES_SITE} --port ${isolation} --strictPort --bypass-lock --host 127.0.0.1`,
+            cwd: "../..",
+            url: ISOLATION_SITE,
+            reuseExistingServer: false,
+            stdout: "pipe" as const,
+          },
+        ]
+      : []),
+    ...(usesServerOf("base")
+      ? [
+          {
+            command: `pnpm --dir packages/aula-player exec vite preview --config ${previewConfig} --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
+            cwd: "../..",
+            url: `http://127.0.0.1:${String(base)}${BASE_PATH}`,
+            reuseExistingServer: false,
+            stdout: "pipe" as const,
+            timeout: 60_000,
+          },
+        ]
+      : []),
+    ...(usesServerOf("offline")
+      ? [
+          {
+            command: `pnpm --dir packages/aula-player exec vite preview --config ${previewConfig} --outDir ${OFFLINE_SITE} --port ${String(offline)} --strictPort --bypass-lock --host 127.0.0.1`,
+            cwd: "../..",
+            url: `http://127.0.0.1:${String(offline)}/`,
+            reuseExistingServer: false,
+            stdout: "pipe" as const,
+            timeout: 60_000,
+          },
+        ]
+      : []),
   ],
 });

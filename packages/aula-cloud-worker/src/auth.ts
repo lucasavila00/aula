@@ -2,10 +2,10 @@
 // the URL of the app or the client of the web app, or its `client_id` claim (RFC 9068) is the
 // client of the web app. Cloudflare Access for SaaS sets `aud` to the redirect URI of the sign-in
 // and gives the client in `client_id`.
-// The MCP server reads it from the Authorization header; the web app from its session cookie
-// (session.ts).
+// The web app reads it from its session cookie (session.ts). The OAuth server of the MCP clients
+// (oauth.ts) checks the token of each sign-in and of each refresh at the issuer with it.
 
-import { createRemoteJWKSet, decodeJwt, errors, jwtVerify } from "jose";
+import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 
 import type { Settings } from "./env.ts";
 
@@ -61,32 +61,4 @@ export async function validToken(token: string, config: Settings): Promise<boole
     if (error instanceof errors.JOSEError) return false;
     throw error;
   }
-}
-
-/** The bearer token of a request, or null. */
-const bearerOf = (request: Request): string | null | undefined =>
-  /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
-
-/** Whether the request has a valid token of the issuer for the app. */
-export async function signedIn(request: Request, config: Settings): Promise<boolean> {
-  const bearer = bearerOf(request);
-  return bearer != null && validToken(bearer, config);
-}
-
-/** The name of the user of an MCP token: its email, else its subject. Call it after signedIn. */
-export function tokenUser(request: Request): string {
-  const claims = decodeJwt(bearerOf(request) ?? "");
-  const email = claims["email"];
-  if (typeof email === "string" && email !== "") return email;
-  const subject = claims.sub;
-  return typeof subject === "string" ? subject : "";
-}
-
-export function unauthorized(config: Settings): Response {
-  return new Response(`the MCP server needs a token of ${config.issuer} for ${config.app.origin}\n`, {
-    status: 401,
-    headers: {
-      "WWW-Authenticate": `Bearer resource_metadata="${config.app.origin}/.well-known/oauth-protected-resource"`,
-    },
-  });
 }

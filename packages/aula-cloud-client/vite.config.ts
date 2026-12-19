@@ -1,0 +1,78 @@
+// The Vite configuration of the web app of aula-cloud (ADR 28): the app bundle with the same
+// React Compiler plugin as the player (aula-engine/web), the one Tailwind stylesheet of
+// src/app.css, and the license texts of the packages that the app inlines. The build writes
+// app.js and app.css at the root of dist/app/, as the Worker's Inertia page loads them. The git
+// views are Cloudflare's Kumo (`src/kumo/`), which is not compiled.
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import tailwindcss from "@tailwindcss/vite";
+import { reactCompiler } from "aula-engine/web";
+import { defineConfig, type Plugin } from "vite";
+
+const PACKAGE = fileURLToPath(new URL(".", import.meta.url));
+
+/** The license file of each package that the app inlines: its file in the package's folder, and
+ * its name in dist/licenses/ (packages with the same text share one file). A package with no
+ * license file gets a note of its license field; a package with neither stops the build. */
+function licenses(): Plugin {
+  let inlined = new Map<string, string>();
+  return {
+    name: "aula-cloud-client-licenses",
+    apply: "build",
+    generateBundle(_, bundle) {
+      inlined = new Map();
+      for (const file of Object.values(bundle)) {
+        if (file.type !== "chunk") continue;
+        for (const input of file.moduleIds) {
+          const match = /^(.*\/node_modules\/)((?:@[^/]+\/)?[^/]+)\//.exec(input);
+          if (match?.[1] != null && match[2] != null) inlined.set(match[2], join(match[1], match[2]));
+        }
+      }
+    },
+    closeBundle() {
+      if (inlined.size === 0) return;
+      const out = join(PACKAGE, "dist/licenses");
+      mkdirSync(out, { recursive: true });
+      for (const [name, folder] of inlined) {
+        const file = readdirSync(folder).find((one) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(one));
+        const target = join(out, `${name.replace(/^@/, "").replace("/", "-")}-LICENSE.txt`);
+        if (file != null) {
+          cpSync(join(folder, file), target);
+          continue;
+        }
+        const manifest: unknown = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+        const license: unknown = Reflect.get(Object(manifest), "license");
+        if (typeof license !== "string")
+          throw new Error(`the client inlines ${name}, which has no license file or field`);
+        writeFileSync(
+          target,
+          `${name} ${String(Reflect.get(Object(manifest), "version"))}: ${license} (the package has no license file)\n`,
+        );
+      }
+    },
+  };
+}
+
+export default defineConfig({
+  root: PACKAGE,
+  base: "./",
+  plugins: [reactCompiler(/\/packages\/aula-cloud-client\/src\/(?!kumo\/)[^?]*\.tsx?$/), tailwindcss(), licenses()],
+  oxc: { jsx: { runtime: "automatic", importSource: "react" } },
+  build: {
+    outDir: join(PACKAGE, "dist/app"),
+    emptyOutDir: true,
+    target: "es2024",
+    minify: true,
+    rollupOptions: {
+      input: { app: resolve(PACKAGE, "src/main.tsx") },
+      output: {
+        entryFileNames: "app.js",
+        chunkFileNames: "assets/[name]-[hash].js",
+        assetFileNames: (asset) =>
+          asset.names.some((name) => name.endsWith(".css")) ? "app.css" : "assets/[name]-[hash][extname]",
+      },
+    },
+  },
+});

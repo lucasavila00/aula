@@ -15,6 +15,7 @@ export {
   videoLinks,
 } from "./pages.ts";
 export type {
+  AuthorizeProps,
   BranchProps,
   BranchesProps,
   BranchRow,

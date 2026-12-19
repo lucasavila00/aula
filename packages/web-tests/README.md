@@ -12,7 +12,7 @@ On a pull request, CI runs only the groups that the change can affect (`packages
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the ring on the chapter that loads and the play button.
 
-`tests/cloud.spec.ts` and `tests/cloud-upgrade.spec.ts` (Chromium only) run an install of `aula-cloud init` with `aula-cloud dev` and a real Keycloak in Docker: they need Docker. The [AGENTS.md](../aula-cloud/AGENTS.md) of `@beff/aula-cloud` says what they check and how to run its Keycloak alone.
+`tests/cloud.spec.ts` (Chromium only) runs a copy of the `example/` of `@beff/aula-cloud` with `wrangler dev` and a real Keycloak in Docker: it needs Docker. The [AGENTS.md](../aula-cloud/AGENTS.md) of `@beff/aula-cloud` says what they check and how to run its Keycloak alone.
 
 `tests/golden.spec.ts` shows the golden frames in the player and compares the canvas with its baseline of each browser and with the export's frame.
 
