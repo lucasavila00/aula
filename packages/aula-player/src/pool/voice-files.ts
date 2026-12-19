@@ -1,9 +1,15 @@
-// The names of the shared values of the page (`BrowserPoolOptions.shared`) that hold aula's own
-// files: the files of its packages, their compiled modules, and the hosted files of the voices that
-// are not aula-voice, of the taggers and of the music. The page reads a file when a worker asks for it.
+// The names of the shared values of the page (`BrowserPoolOptions.shared`): the URL of the site
+// root, and aula's own files: the files of its packages, their compiled modules, and the hosted
+// files of the voices that are not aula-voice, of the taggers and of the music. The page reads a
+// file when a worker asks for it.
 
 import { fault, type FileUrl, type PinnedFile } from "aula-engine";
 import { CORE, G2P_DATA, SAMPLER } from "aula-engine/capability";
+
+/** The name of the shared value that holds the URL of the site root (`FilesLike.root`): a worker
+ * reads the code of a video bundle and the cues of `cloud/voice` from it, not from its own URL (the
+ * worker of a card is a `blob:` URL, and its player files are not in the site). */
+export const SITE_ROOT = "site-root";
 
 /** The file name of each file of aula's packages, by its URL in this bundle. A bundler gives a file
  * another URL in each build, so a page and a worker of two builds name the file by its file name. */

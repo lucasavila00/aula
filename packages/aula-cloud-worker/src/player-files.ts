@@ -1,4 +1,4 @@
-// The player files of the sites (`PLAYER_FILES` of upload.ts: `assets/`, `isolation.js`) in R2,
+// The player files of the sites (`PLAYER_FILES` of upload.ts: `assets/`, `isolation.js`, `card.html`) in R2,
 // one copy of each file. A build sends the player files that its `aula site` wrote. The Worker
 // keeps each file at blobs/<sha256> (the SHA-256 of its bytes, which the Worker computes), and
 // each player at players/<player id>.json: the path of each of its files, with the SHA-256, the

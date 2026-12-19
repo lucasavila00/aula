@@ -1,5 +1,7 @@
 // The entry of the page: it makes the bag of the page one time, with only I/O, from the globals
-// that the entry file passes in (`window`) and the files of the site (src/capabilities.ts). Every
+// that the entry file passes in (`window`) and what its entry gives (`PageEntry`: the files of the
+// site, the workers, the store of the settings; src/capabilities.ts). The page of a site
+// (src/main.ts) and the card (src/main-card.ts) are two entries of the one app. Every
 // other value of the page is a function of the bag: the worker pool (src/pool/page-pool.ts), the
 // narrator on it (src/narrator/page-narrator.ts), the build, the stills and the slides (app.ts).
 // What the page's data and the browser say of the site (`Site`) is data: the app takes it as a
@@ -17,7 +19,7 @@ import { namedByUrl, readWithProgress } from "./narrator/download.ts";
 import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
 import { compileWasm } from "./pool/phonon-wasm.ts";
-import { siteStore, type SettingStore } from "./settings.ts";
+import type { SettingStore } from "./settings.ts";
 import { StaleListError } from "./site-bundle.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 import { screenWake } from "./wake.ts";
@@ -47,7 +49,6 @@ export interface Platform {
     name: string,
     options?: AudioWorkletNodeOptions | null | undefined,
   ) => AudioWorkletNode;
-  Worker: new (url: URL, options: WorkerOptions) => Worker;
   addEventListener: Window["addEventListener"];
   location: { reload(): void };
   setTimeout(run: () => void, ms: number): number;
@@ -55,25 +56,13 @@ export interface Platform {
   performance: { now(): number };
   /** The time of the wall clock. */
   Date: { now(): number };
-  /** Whether the page is cross-origin isolated (src/isolation/): only then can a narrator use
-   * WebAssembly threads (`SharedArrayBuffer`), and a page that stays not isolated shows the
-   * error screen instead of playing (#1315). */
-  crossOriginIsolated: boolean;
-  /** The request for aula-voice's weight file: the inline script in the page's head
-   * (`voiceScript` of `early.ts`, written by `vite.ts`) starts it on the first call, or at
-   * the first byte of the HTML on a page that plays a video. Each call gives the same request. */
-  aulaVoice?: (() => Promise<Response>) | null | undefined;
-  /** The page's Cache Storage and SubtleCrypto (src/asset-cache.ts): undefined when the page is
-   * not a secure context. */
-  caches?: CacheStorage | null | undefined;
   /** The network. */
   fetch(
     url: string,
     init?: { readonly headers?: Record<string, string> | null | undefined } | null | undefined,
   ): Promise<Response>;
+  /** SubtleCrypto (src/asset-cache.ts): undefined when the page is not a secure context. */
   crypto: { readonly subtle?: SubtleCrypto | null | undefined };
-  /** The player's settings are kept here (src/settings.ts, #1024). An error of the storage goes up. */
-  localStorage: SettingStore;
   /** The URLs of the pictures of the stills of an article (#1265). */
   URL: { createObjectURL(blob: Blob): string; revokeObjectURL(url: string): void };
 }
@@ -84,11 +73,36 @@ declare global {
   }
 }
 
-/** Makes the app on `platform`, with the entry's files module. `worker` is the URL of a worker of
- * the pool: the entry chunk `assets/<id>/pool-worker.js` (vite.ts), beside the entry file's chunk.
- * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. It reads no
- * URL: `start` of the app takes the router. */
-export async function createApp(platform: Platform, files: FilesModule, worker: URL): Promise<App> {
+/** What an entry file gives the app besides the platform: the parts of the page that differ
+ * between the page of a site (src/main.ts) and the card (src/main-card.ts). */
+export interface PageEntry {
+  /** The files of the site. */
+  files: FilesModule;
+  /** The URL of a worker of the pool: the entry chunk `assets/<id>/pool-worker.js` (vite.ts),
+   * beside the entry file's chunk. This file's code is in a shared chunk in `assets/`, so the
+   * entry file gives the URL. */
+  worker: URL;
+  /** Starts the worker at `url` (a module worker), named `name` in the browser's tools. */
+  startWorker(url: URL, name: string): Worker;
+  /** The store of the player's settings (src/settings.ts, #1024). An error of the storage goes
+   * up. */
+  settings: SettingStore;
+  /** The page's Cache Storage (src/asset-cache.ts): null when the page keeps no file there (it is
+   * not a secure context, or it is a card: the HTTP cache only). */
+  caches: CacheStorage | null | undefined;
+  /** The request for aula-voice's weight file: the inline script in the page's head
+   * (`voiceScript` of `early.ts`, written by `vite.ts`) starts it on the first call, or at the
+   * first byte of the HTML on a page that plays a video. Each call gives the same request. Null on
+   * a page that downloads no voice (the card plays the cues of its build). */
+  weights: (() => Promise<Response>) | null | undefined;
+  /** Whether the page is cross-origin isolated (src/isolation/): only then can a narrator use
+   * WebAssembly threads (`SharedArrayBuffer`), and the page shares bytes with its workers. */
+  isolated: boolean;
+}
+
+/** Makes the app on `platform`, with what the entry gives (`entry`). It reads no URL: `start` of
+ * the app takes the router. */
+export async function createApp(platform: Platform, entry: PageEntry): Promise<App> {
   const { AudioContext, AudioWorkletNode } = platform;
   // The page's data resolves now, against the site root: a relative URL of the weights (`aula
   // web`, `aula site --copy-assets`) is from the root of the site. A click on a video puts the URL
@@ -97,7 +111,7 @@ export async function createApp(platform: Platform, files: FilesModule, worker: 
   const data = pageData(platform.document);
   // The values of the page: they live as long as the page.
   const runStorage = memoryStorage();
-  const cache = { caches: platform.caches, subtle: platform.crypto.subtle };
+  const cache = { caches: entry.caches, subtle: platform.crypto.subtle };
   /** The download of the file of aula's packages at `url`, which succeeded. */
   const fetched = async (url: FileUrl): Promise<Response> => {
     const response = await platform.fetch(url.href);
@@ -111,9 +125,7 @@ export async function createApp(platform: Platform, files: FilesModule, worker: 
    * download. The weights of the language of the repository: the page's data has their URL, their
    * length and their SHA-256. */
   const pageWeights = data.weights;
-  const readWeights = async (): Promise<Uint8Array<ArrayBuffer>> => {
-    const request = platform.aulaVoice;
-    if (!request) throw new Error("the page has no request for aula-voice's weight file");
+  const readWeights = async (request: () => Promise<Response>): Promise<Uint8Array<ArrayBuffer>> => {
     const { url } = pageWeights;
     const splash = getSplashMemoized(capabilities);
     splash.voice("download", 0, null);
@@ -137,9 +149,9 @@ export async function createApp(platform: Platform, files: FilesModule, worker: 
     splash.voice("downloaded", bytes.length, bytes.length);
     return bytes;
   };
-  /** The page's weight file, read one time in the run. */
-  const getPageWeightsMemoized = (): Promise<Uint8Array<ArrayBuffer>> =>
-    once(capabilities, "voice-weights", readWeights);
+  /** The page's weight file, read one time in the run with `request`. */
+  const getPageWeightsMemoized = (request: () => Promise<Response>): Promise<Uint8Array<ArrayBuffer>> =>
+    once(capabilities, "voice-weights", () => readWeights(request));
   const capabilities: PageCapabilities = Capabilities.create<PageIo>({
     runStorage,
     http: (url, init) => platform.fetch(url, init),
@@ -157,11 +169,19 @@ export async function createApp(platform: Platform, files: FilesModule, worker: 
     assets: {
       packaged: async (url) => new Uint8Array(await (await fetched(url)).arrayBuffer()),
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
-      // The page reads only aula-voice's weight file: a worker asks for the other hosted files.
-      hosted: async (file) =>
-        file.sha256 === pageWeights.sha256
-          ? { _tag: "Right" as const, right: await getPageWeightsMemoized() }
-          : { _tag: "Left" as const, left: `the page reads no hosted file (${file.name}): a worker asks for it` },
+      // The page reads only aula-voice's weight file: a worker asks for the other hosted files. A
+      // page with no request for it (the card) downloads no voice.
+      hosted: async (file) => {
+        if (file.sha256 !== pageWeights.sha256)
+          return { _tag: "Left" as const, left: `the page reads no hosted file (${file.name}): a worker asks for it` };
+        const request = entry.weights;
+        if (request == null)
+          return {
+            _tag: "Left" as const,
+            left: `the page downloads no voice (${file.name}): it plays the cues of its build`,
+          };
+        return { _tag: "Right" as const, right: await getPageWeightsMemoized(request) };
+      },
       cache,
     },
     clock: {
@@ -182,18 +202,16 @@ export async function createApp(platform: Platform, files: FilesModule, worker: 
       },
     },
     document: platform.document,
-    files,
-    // The settings of this site only (#1528): every site of the origin has its own keys. The base
-    // URL is the site root's now, before the URL changes.
-    settings: siteStore(platform.localStorage, platform.document.baseURI),
+    files: entry.files,
+    settings: entry.settings,
     audio: webAudio(
       (options) => new AudioContext(options),
       () => platform.performance.now(),
       { url: playerWorklet, node: (context, name, options) => new AudioWorkletNode(context, name, options) },
     ),
     thread: {
-      start: (name) => new platform.Worker(worker, { type: "module", name }),
-      folder: new URL("./", worker).href,
+      start: (name) => entry.startWorker(entry.worker, name),
+      folder: new URL("./", entry.worker).href,
       cores: platform.navigator.hardwareConcurrency,
       memory: platform.navigator.deviceMemory,
     },
@@ -250,7 +268,7 @@ export async function createApp(platform: Platform, files: FilesModule, worker: 
       },
       channel: () => new MessageChannel(),
       userAgent: platform.navigator.userAgent,
-      isolated: platform.crossOriginIsolated,
+      isolated: entry.isolated,
     },
   });
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its

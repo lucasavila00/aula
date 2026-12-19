@@ -152,7 +152,9 @@ function splashScriptRun(
 }
 
 /** The inline script, with the message of a page whose script did not load in each language
- * (`byLanguage`): it shows the one of the page's `lang`. */
-export function splashScript(appDidNotLoad: Record<string, string>): string {
-  return `(${splashScriptRun.toString()})({localStorage:localStorage,document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(appDidNotLoad)},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)},(${siteKey.toString()}));`;
+ * (`byLanguage`): it shows the one of the page's `lang`. A page with no `kept` settings (the card:
+ * an opaque origin has no `localStorage`) reads no kept mode: it has the browser's. */
+export function splashScript(appDidNotLoad: Record<string, string>, kept: boolean): string {
+  const store = kept ? "localStorage" : "{getItem:function(){return null}}";
+  return `(${splashScriptRun.toString()})({localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(appDidNotLoad)},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)},(${siteKey.toString()}));`;
 }

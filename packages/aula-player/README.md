@@ -9,6 +9,7 @@ It is private: the CLI holds the build, and `aula site` copies it into each site
 | File | What it is |
 | --- | --- |
 | `index.html` | The page template, with no video in it: the slots `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`. It has the text of each language and shows the text of its `lang`. `player-page` of the engine fills it. |
+| `card.html` | The card: the player of one video of aula-cloud in a sandboxed `blob:` frame of any origin (`src/main-card.ts`). Its host adds a `<base href>` at the player folder and `<meta name="aula-site" content="<URL of the video>">`. |
 | `assets/`, `isolation.js` | The engine wasm, the player JS, the fonts and the data files. |
 | `third-party-licenses/` | The license texts of the code and the data in the files. |
 
@@ -29,6 +30,7 @@ article.
 | The sound | One audio worklet (`src/worklet.ts`) makes all the sound. The sound is the clock. |
 | The settings | `src/settings.ts`. A viewer's pick keeps a key in `localStorage`, after the path of the site root (`/aula/en/aula.mode`). Read and write them with `siteStore`. |
 | The narrator | Each cue is a task on the page's worker pool (`src/services.ts`), with at most 2 narrator workers. `voiceScript` of `early.ts` starts the weight download at the first byte of the HTML. |
+| The card | `src/main-card.ts`: the same app with other capabilities (`PageEntry` of `src/services.ts`). It is not isolated and has an opaque origin: no service worker, settings in memory, the HTTP cache only, each pool worker from a `blob:` URL, and only `cloud/voice` (the cues of the build). It has no router: it plays one video. |
 | Cross-origin isolation | `src/isolation/`. `aula web` sends the headers (`packages/aula-cli/src/web/server.ts`). On a static host, `isolation.js` adds them and the page reloads once (`sessionStorage` flag `aula-isolation-reload`). |
 | The model files | `src/asset-cache.ts` and `src/asset-check.ts` keep each file in Cache Storage by its URL and check its SHA-256. A new file gets a new URL. |
 | The text of the app | One catalog per language (`src/ui-catalog/`), with the splash text. No host gives a string. To add a language, add a catalog beside `en.ts` and an entry in `ui-catalog/index.ts`. |

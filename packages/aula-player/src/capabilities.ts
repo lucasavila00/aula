@@ -31,6 +31,9 @@ import type { FromProcessor, ToProcessor } from "./worklet.ts";
 /** The site for the app (`aula site` and `aula web`): its list, and a prebuilt bundle for each
  * video. */
 export interface FilesLike {
+  /** The URL of the site root: the code of each video bundle and the cues of `cloud/voice` of
+   * aula-cloud are read from it. */
+  root: string;
   /** The videos of the site list, each with the folder of its bundle, and the version of aula of
    * this page: the build worker reads the manifest of a bundle and plays a bundle of this version
    * only. A Left has the diagnostics of the code. */

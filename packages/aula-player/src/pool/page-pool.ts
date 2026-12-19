@@ -42,7 +42,7 @@ import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
 import { browserPool } from "./pool-browser.ts";
-import { hostedSha256, packagedName, type SharedFile, wasmName } from "./voice-files.ts";
+import { hostedSha256, packagedName, type SharedFile, SITE_ROOT, wasmName } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
 export type PagePoolCapabilities = Capabilities<
@@ -133,6 +133,11 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
       worker: () => capabilities.thread.start(POOL_WORKER),
       size: narratorWorkers(capabilities).aulaVoice,
       shared: {
+        [SITE_ROOT]: async () => {
+          const files = capabilities.files.files();
+          if (files == null) throw new Error("the page has no site files: no site root for a worker");
+          return files.root;
+        },
         // Each compiled core module of the engine (compiled one time) and the sampler module.
         ...Object.fromEntries(
           Object.values(CORE).map((url) => [

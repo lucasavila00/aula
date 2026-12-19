@@ -1291,6 +1291,74 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(refused.text).toContain(`${other} is not a link of this app`);
   });
 
+  await test.step("card.html plays the video of watch in a blob: frame of a page of another origin, with no isolation; an expired token shows the error screen", async () => {
+    const result = await rpc(bearer, "tools/call", {
+      name: "watch",
+      arguments: { link: preview("maria/two-columns", "two-columns") },
+    });
+    const card = String(Reflect.get(Object(result["structuredContent"]), "site"));
+    const player = String(Reflect.get(Object(result["structuredContent"]), "player"));
+    expect(player).toMatch(new RegExp(`^${MEDIA}/public/player/[0-9a-f]{64}/card\\.html$`));
+    const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/`).exec(card)?.[1] ?? "";
+    expect(token, "the card URL has a token").not.toBe("");
+    // A page of a third origin, with no isolation headers, makes the frame as the card of show
+    // does: a `blob:` document of card.html with its two lines, in a sandbox of scripts only.
+    const host = "http://localhost:8790";
+    const hostPage = (link: string): string => `<!DOCTYPE html>
+<html><body><script type="module">
+const html = await (await fetch(${JSON.stringify(player)})).text();
+const head = '<base href="${player.replace(/card\.html$/, "")}"><meta name="aula-site" content="${link}">';
+const frame = document.createElement("iframe");
+frame.setAttribute("sandbox", "allow-scripts");
+frame.style.cssText = "width: 960px; height: 600px; border: 0";
+frame.src = URL.createObjectURL(new Blob([html.replace("<head>", "<head>" + head)], { type: "text/html" }));
+document.body.append(frame);
+</script></body></html>`;
+    await using context = await browser.newContext();
+    await context.route(`${host}/**`, async (route) => {
+      const url = new URL(route.request().url());
+      const expired = signedToken({ kind: "media-card", site, exp: Math.floor(Date.now() / 1000) - 60 });
+      const link = url.pathname === "/expired" ? card.replace(token, expired) : card;
+      await route.fulfill({ status: 200, contentType: "text/html", body: hostPage(link) });
+    });
+    const requests: string[] = [];
+    context.on("request", (request) => {
+      requests.push(request.url());
+    });
+    const viewer = await context.newPage();
+    await viewer.goto(`${host}/`);
+    const frame = viewer.frameLocator("iframe");
+    const shown = frame.locator("main");
+    await expect(shown).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    // The card has only cloud/voice: no Narrator row in the settings menu.
+    await press(frame.getByRole("button", { name: "Settings" }), frame);
+    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
+    await viewer.keyboard.press("Escape");
+    await frame.locator("main .play").click();
+    await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
+    await expect(shown).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
+    await expect(frame.getByRole("alert")).toBeHidden();
+    // The page registered no service worker, and made no request outside the media origin.
+    expect(context.serviceWorkers()).toEqual([]);
+    const outside = requests.filter(
+      (url) =>
+        !url.startsWith(`${MEDIA}/`) &&
+        !url.startsWith(`${host}/`) &&
+        !url.startsWith("blob:") &&
+        !url.startsWith("data:"),
+    );
+    expect(outside).toEqual([]);
+    expect(requests.some((url) => /\/aula-cue\/[0-9a-f]{64}$/.test(url))).toBe(true);
+    // A card whose token expired shows the error screen, in the frame.
+    await viewer.goto(`${host}/expired`);
+    await expect(viewer.frameLocator("iframe").getByRole("alert")).toContainText(
+      "this card link is not valid or has expired",
+      {
+        timeout: 60_000,
+      },
+    );
+  });
+
   await test.step("publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
     const refusedShort = await tool(bearer, "publish", {
       repository: "finance",
