@@ -15,6 +15,8 @@ interface Issuer {
   readonly authorization: string;
   /** Where the app takes a token for the code of a sign-in. */
   readonly token: string;
+  /** Where the browser signs out, when the issuer has it (end_session_endpoint). */
+  readonly logout: string | null | undefined;
 }
 
 let discovered: { issuer: string; value: Issuer } | null | undefined = null;
@@ -30,10 +32,12 @@ export async function discovery(issuer: string): Promise<Issuer> {
     if (typeof value !== "string") throw new Error(`the OIDC discovery of ${issuer} has no ${name}`);
     return value;
   };
+  const logout: unknown = Reflect.get(Object(json), "end_session_endpoint");
   const value = {
     keys: createRemoteJWKSet(new URL(field("jwks_uri"))),
     authorization: field("authorization_endpoint"),
     token: field("token_endpoint"),
+    logout: typeof logout === "string" ? logout : null,
   };
   discovered = { issuer, value };
   return value;
