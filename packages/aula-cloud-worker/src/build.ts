@@ -142,14 +142,10 @@ const HOSTED_HOST = "aula.lucasavila.com";
 /** The path of a hosted file: it ends in /<sha256>/<name>. */
 const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
 
-/** The hosted file that `path` ends with (`…/<sha256>/<name>`), from R2 (hosted/<sha256>/<name>,
- * which the first `player()` of an aula version fills): its SHA-256 and its object, null when R2
- * does not have it. When R2 does not have it, the player of the Worker's own version comes into R2
- * first (`ownPlayer`), and R2 is read again: a new install has no hosted file before its first
- * player. Null when the path names no hosted file. The Container (`Hosted`) and the app's own route
- * (`/<sha256>/<name>`, for the CLI and the players of a repository whose `cloud` is the app) read
- * it. */
-export async function readHosted(
+/** The hosted file that `path` ends with (`…/<sha256>/<name>`), from R2
+ * (hosted/<sha256>/<name>): its SHA-256 and its object, null when R2 does not have it. Null when
+ * the path names no hosted file. */
+async function storedHosted(
   env: Env,
   path: string,
 ): Promise<{ sha256: string; object: R2ObjectBody | null | undefined } | null | undefined> {
@@ -157,11 +153,22 @@ export async function readHosted(
   const sha256 = match?.[1];
   const name = match?.[2];
   if (sha256 == null || name == null) return null;
-  const key = `hosted/${sha256}/${name}`;
-  const object = await env.BUNDLES.get(key);
-  if (object != null) return { sha256, object };
+  return { sha256, object: await env.BUNDLES.get(`hosted/${sha256}/${name}`) };
+}
+
+/** The hosted file that `path` ends with, from R2. When R2 does not have it, the player of the
+ * Worker's own version comes into R2 first (`ownPlayer`), and R2 is read again: a new install has
+ * no hosted file before its first player. The app's own route (`/<sha256>/<name>`, for the CLI and
+ * the players of a repository whose `cloud` is the app) reads it. The Container (`Hosted`) reads
+ * R2 only, because the build's `player` step fills it before `aula check`. */
+export async function readHosted(
+  env: Env,
+  path: string,
+): Promise<{ sha256: string; object: R2ObjectBody | null | undefined } | null | undefined> {
+  const stored = await storedHosted(env, path);
+  if (stored == null || stored.object != null) return stored;
   await ownPlayer(env);
-  return { sha256, object: await env.BUNDLES.get(key) };
+  return await storedHosted(env, path);
 }
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
@@ -824,13 +831,13 @@ export class Registry extends WorkerEntrypoint<Env> {
 }
 
 /** aula's hosted files for the Container: a GET of <path>/<sha256>/<name> of aula's host or of the
- * app, from R2 (`readHosted`). Nothing else: a file that is not in R2 is 404, and the Worker never
- * calls aula's host. */
+ * app, from R2 (`storedHosted`). Nothing else: a file that is not in R2 is 404, and the Worker
+ * neither fills R2 nor calls aula's host. */
 export class Hosted extends WorkerEntrypoint<Env, { builder: string }> {
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const host = url.hostname === HOSTED_HOST || url.host === settings(this.env).app.host;
-    const hosted = host && request.method === "GET" ? await readHosted(this.env, url.pathname) : null;
+    const hosted = host && request.method === "GET" ? await storedHosted(this.env, url.pathname) : null;
     if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });
     if (hosted.object == null) {
       await this.env.BUILDER.get(this.env.BUILDER.idFromString(this.ctx.props.builder)).missed(hosted.sha256);
