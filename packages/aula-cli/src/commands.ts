@@ -53,11 +53,13 @@ import {
   checkedChapter,
   clockPredicted,
   checkModel,
+  checkModelSnapshot,
   exportAudio,
   narrationAt,
   targetChapters,
   texts,
   type Checked,
+  type SnapshotVideoData,
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
@@ -74,6 +76,7 @@ import { Parsers } from "./parsers.ts";
 
 import { tempFolder } from "./temp.ts";
 import { repositoryHost } from "./video.ts";
+import { cliVersion, PACKAGE } from "./package.ts";
 import { repositoryPartFindingsOf, withRepository } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
@@ -292,7 +295,9 @@ async function checkProjectLines(
  * In a series a cue that fails fails only its video, and the other videos give their results. A pool that fails stops the check. The
  * results print at the end in the order of the repository, and a progress line on stderr
  * (`checking N/M <id>`, when stderr is a terminal) follows the start of each video. With `site`
- * (the checks of `aula site`), it draws no thumbnail: the page draws them. */
+ * (the checks of `aula site`), it draws no thumbnail: the page draws them. With `snapshot`, it
+ * writes one JSON snapshot of the checked videos to that file after a running check with no
+ * error: a draft is not in it, and no file is written when an error stops the check. */
 export async function checkRepository(
   capabilities: Capabilities<
     AssetsCapability | ClockCapability | NarratorCapability | FsCapability | RunStorageCapability | LogCapability
@@ -304,6 +309,7 @@ export async function checkRepository(
   includeDrafts: boolean,
   videoId?: string | null | undefined,
   site?: boolean | null | undefined,
+  snapshot?: string | null | undefined,
 ): Promise<boolean> {
   const found = await withRepository(
     capabilities,
@@ -329,6 +335,12 @@ export async function checkRepository(
         video: listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
       }));
       const projects = loaded.filter((each) => !each.skip);
+      // The snapshot data of each video that the check makes, by id (when `snapshot` is given).
+      const snapshots = new Map<
+        string,
+        { checked: VideoTimeline; snapshot: SnapshotVideoData; thumbnail: Uint8Array }
+      >();
+      const thumbnailScenes = new Map<string, Uint8Array>();
       using checks = new engine.engine.CheckRun(
         path.basename(folder),
         loaded.map((entry) => ({ id: entry.label, skip: entry.skip })),
@@ -361,6 +373,7 @@ export async function checkRepository(
               built,
               projects.map((each) => each.video.id),
               checks.thumbnails(),
+              snapshot == null ? undefined : thumbnailScenes,
             );
       const failedVideo = async (index: number, error: Error): Promise<void> => {
         const diagnostics = diagnosticsOf(capabilities, error, built.host);
@@ -373,16 +386,50 @@ export async function checkRepository(
           return;
         }
         try {
-          const model = await checkModel(
-            capabilities,
-            chapterLoad.right,
-            built.host,
-            only,
-            () => capabilities.clock.pause(),
-            parts.get(chapterLoad.right.id) ?? [],
-            false,
-          );
-          showProgress(capabilities, checks.checked(index, model));
+          const wantSnapshot = snapshot != null && video.draft !== true;
+          const made = wantSnapshot
+            ? await checkModelSnapshot(
+                capabilities,
+                chapterLoad.right,
+                built.host,
+                only,
+                () => capabilities.clock.pause(),
+                parts.get(chapterLoad.right.id) ?? [],
+                false,
+              )
+            : {
+                model: await checkModel(
+                  capabilities,
+                  chapterLoad.right,
+                  built.host,
+                  only,
+                  () => capabilities.clock.pause(),
+                  parts.get(chapterLoad.right.id) ?? [],
+                  false,
+                ),
+                snapshot: null,
+              };
+          showProgress(capabilities, checks.checked(index, made.model));
+          if (wantSnapshot && made.snapshot != null) {
+            let thumbnail = thumbnailScenes.get(video.id);
+            if (thumbnail == null) {
+              const module = await thumbnailModule(capabilities, chapterLoad.right, built.host);
+              if (module._tag === "Right") {
+                const scene = thumbnailScene(chapterLoad.right, module.right, built.host);
+                if (scene._tag === "Right") {
+                  thumbnail = new Uint8Array(scene.right);
+                  thumbnailScenes.set(video.id, thumbnail);
+                }
+              }
+            }
+            if (thumbnail != null) {
+              snapshots.set(video.id, {
+                checked: made.model,
+                snapshot: made.snapshot,
+                thumbnail,
+              });
+            }
+          }
         } catch (error: unknown) {
           if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
           await failedVideo(index, error);
@@ -412,6 +459,29 @@ export async function checkRepository(
       showProgress(capabilities, checks.series(path.basename(folder), series));
       const end = checks.end();
       printCheckLines(capabilities, end.lines);
+      if (snapshot != null && end.ok) {
+        const videos = loaded
+          .filter((entry) => !entry.skip && entry.video.draft !== true)
+          .map((entry) => {
+            const made =
+              snapshots.get(entry.video.id) ?? fault(`the snapshot of ${entry.video.id} was not made`, "report it");
+            return {
+              checked: made.checked,
+              description: made.snapshot.description,
+              narrator: made.snapshot.narrator,
+              music: made.snapshot.music,
+              titleCard: made.snapshot.titleCard,
+              thumbnail: made.thumbnail,
+              chapters: made.snapshot.chapters.map((chapter) => ({
+                scene: chapter.scene,
+                script: chapter.script,
+                files: chapter.files,
+              })),
+            };
+          });
+        const text = engine.engine.checkSnapshot(await cliVersion(capabilities, PACKAGE), videos);
+        await capabilities.fs.writeFile(snapshot, text);
+      }
       return { _tag: "Right", right: end.ok };
     },
   );
