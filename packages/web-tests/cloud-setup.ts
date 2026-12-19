@@ -8,10 +8,11 @@
 // `aula-cloud dev` serves the app at http://localhost:8787. So the `cloud` project of
 // playwright.config.ts runs one test at a time, in one worker: the fixture `cloud` packs the
 // packages and starts Keycloak one time for both spec files.
-import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
+import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -90,10 +91,11 @@ export const run = (command: string, args: string[], cwd: string) =>
 
 const WRANGLER_ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" };
 
-/** `npx aula-cloud dev` in the install `app`. Its output goes to `log` of the test's results
- * (with the logs of the Worker and of the builds). */
-export async function aulaCloudDev(app: string, log: string) {
-  const dev = await started("npx", ["aula-cloud", "dev"], { cwd: app, env: WRANGLER_ENV }, "Ready on", () => undefined);
+/** Runs `npx aula-cloud dev` in the install `app`, with `env` added. Its output goes to `log` of
+ * the test's results (with the logs of the Worker and of the builds). */
+export async function aulaCloudDev(app: string, log: string, env?: NodeJS.ProcessEnv | null | undefined) {
+  const childEnv = env == null ? WRANGLER_ENV : { ...WRANGLER_ENV, ...env };
+  const dev = await started("npx", ["aula-cloud", "dev"], { cwd: app, env: childEnv }, "Ready on", () => undefined);
   return {
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
@@ -110,6 +112,74 @@ export const wrangler = (app: string, args: string[]) =>
     encoding: "utf8",
     timeout: 180_000,
   });
+
+/** Whether the local R2 of `app` has `key`. */
+export function r2Has(app: string, key: string): boolean {
+  const done = spawnSync(
+    "node",
+    [
+      join(app, "node_modules/wrangler/bin/wrangler.js"),
+      "r2",
+      "object",
+      "get",
+      `aula-cloud-bundles/${key}`,
+      "--pipe",
+      "--local",
+    ],
+    { cwd: join(app, ".aula-cloud"), env: WRANGLER_ENV, stdio: "ignore", timeout: 60_000 },
+  );
+  return done.status === 0;
+}
+
+/** A fake npm registry of the players of the cloud tests: it gives a tarball for each version
+ * that a test adds, and records each path that the Worker asks for. */
+export interface FakeRegistry {
+  readonly url: string;
+  /** The paths requested since `clear()`, in order. */
+  readonly requests: string[];
+  /** Serves `file` (a packed @beff/aula-player tarball) as the player of `version`. */
+  serve(version: string, file: string): Promise<void>;
+  /** Forgets the paths requested so far. */
+  clear(): void;
+}
+
+/** Starts the fake npm registry at a free local port. */
+async function fakeRegistry(): Promise<{ registry: FakeRegistry; [Symbol.asyncDispose]: () => Promise<void> }> {
+  const files = new Map<string, Uint8Array>();
+  const requests: string[] = [];
+  const server = createServer((request, response) => {
+    const path = request.url ?? "";
+    requests.push(path);
+    const version = /^\/@beff\/aula-player\/-\/aula-player-(.+)\.tgz$/.exec(path)?.[1];
+    const bytes = version == null ? undefined : files.get(decodeURIComponent(version));
+    if (bytes == null) {
+      response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end("not found\n");
+      return;
+    }
+    response.writeHead(200, { "Content-Type": "application/gzip", "Content-Length": String(bytes.length) });
+    response.end(bytes);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address == null || typeof address === "string") throw new Error("the fake registry has no port");
+  return {
+    registry: {
+      url: `http://127.0.0.1:${String(address.port)}`,
+      requests,
+      async serve(version, file) {
+        files.set(version, new Uint8Array(await readFile(file)));
+      },
+      clear() {
+        requests.length = 0;
+      },
+    },
+    [Symbol.asyncDispose]: async () => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
 
 /** The version of the player of this checkout, and its manifest. */
 export async function playerVersion(): Promise<{ version: string; manifest: unknown }> {
@@ -179,9 +249,13 @@ async function pack(folder: string): Promise<Packed> {
   return packed;
 }
 
-/** The test of aula-cloud, with the fixture `cloud` of its worker: the packed packages, and
- * Keycloak, which starts while they are packed. Both stop when the worker stops. */
-export const test = base.extend<object, { cloud: { packed: Packed; issuer: Promise<{ output: string }> } }>({
+/** The test of aula-cloud, with the fixture `cloud` of its worker: the packed packages, the fake
+ * npm registry of the player, and Keycloak, which starts while they are packed. Both stop when
+ * the worker stops. */
+export const test = base.extend<
+  object,
+  { cloud: { packed: Packed; issuer: Promise<{ output: string }>; registry: FakeRegistry } }
+>({
   cloud: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures that a fixture uses from this pattern
     async ({}, use) => {
@@ -189,7 +263,10 @@ export const test = base.extend<object, { cloud: { packed: Packed; issuer: Promi
       const issuer = keycloak();
       await using stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
       const packed = await pack(folder.path);
-      await use({ packed, issuer });
+      const { version } = await playerVersion();
+      await using fake = await fakeRegistry();
+      await fake.registry.serve(version, packed.player);
+      await use({ packed, issuer, registry: fake.registry });
     },
     { scope: "worker", timeout: 300_000 },
   ],

@@ -1,8 +1,8 @@
 // `pnpm build`, after the build of the Worker (packages/aula-cloud-worker) and after `tsc` compiles
 // src/ into dist/: copies the Worker, its web app and its licenses into dist/, and writes the manifest of the
 // published package (package.publish.json, which `prepack` puts in place of package.json): the
-// bin of dist/, no script, and the dependencies of package.json (Wrangler and each released
-// player) with the player of this version, `aula-player-<version>`.
+// bin of dist/, no script, and the dependencies of package.json (Wrangler) with the player of this
+// version, `aula-player-<version>` (whose hosted files `deploy` copies).
 import { chmodSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

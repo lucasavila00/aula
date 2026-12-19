@@ -114,15 +114,17 @@ grep -F '{{aula:data}}' <(tar -xOzf "$out/aula-player.tgz" package/index.html) >
 grep -F '<title>{{aula:title}}</title>' <(tar -xOzf "$out/aula-player.tgz" package/index.html) > /dev/null
 if tar -xOzf "$out/aula-player.tgz" package/package.json | grep -F '"dependencies"'; then exit 1; fi
 
-# aula-cloud from its tarball: its manifest depends on Wrangler and on the player of its version;
-# `init` writes package.json (one exact version), .env and .gitignore; an install of it, with the
-# packed player in place of the one on npm, writes .aula-cloud/ with `deploy --dry-run`.
+# aula-cloud from its tarball: its manifest depends on Wrangler and only on the player of its own
+# version (no player of a past release); `init` writes package.json (one exact version), .env and
+# .gitignore; an install of it, with the packed player in place of the one on npm, writes
+# .aula-cloud/ with `deploy --dry-run`, which copies no player into the Worker's assets.
 # cloud.spec.ts and cloud-upgrade.spec.ts of the web tests run such an install.
 cloud=$(mktemp -d)
 (
   cd "$cloud"
   tar -xzf "$out/aula-cloud.tgz"
   version=$(node -p 'require("./package/package.json").version')
+  [ "$(node -p 'Object.keys(require("./package/package.json").dependencies).filter((name) => name.startsWith("aula-player-")).join(",")')" = "aula-player-$version" ]
   [ "$(node -p 'require("./package/package.json").dependencies["aula-player-" + process.argv[1]]' "$version")" = "npm:@beff/aula-player@$version" ]
   node -e 'process.exit(require("./package/package.json").dependencies.wrangler ? 0 : 1)'
   node package/dist/cli.js init videos-app --language en
@@ -137,10 +139,13 @@ cloud=$(mktemp -d)
   ' "$out/aula-cloud.tgz" "$out/aula-player.tgz" "$version"
   npm install --no-audit --no-fund
   CLOUDFLARE_ACCOUNT_ID=pack-check CLOUDFLARE_API_TOKEN=pack-check npx aula-cloud deploy --dry-run
-  for file in wrangler.jsonc src/worker.js container/Dockerfile "public/players/$version/aula-player.json"; do test -f ".aula-cloud/$file"; done
+  for file in wrangler.jsonc src/worker.js container/Dockerfile "public/app/app.js"; do test -f ".aula-cloud/$file"; done
   test -d .aula-cloud/licenses
+  test ! -e .aula-cloud/public/players
 )
 rm -rf "$cloud"
+# The workspace manifest of aula-cloud depends on Wrangler only, not on a released player.
+[ "$(node -p 'Object.keys(require("./packages/aula-cloud/package.json").dependencies).join(",")')" = "wrangler" ]
 
 # The CLI from its tarball, in an empty folder: an example with its kit. The kit is a plain
 # folder here: its workspace dependency comes from the install.
