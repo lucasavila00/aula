@@ -115,23 +115,23 @@ interface SnapshotItem {
   timing?: string | null | undefined;
 }
 
-interface SnapshotChapter {
+interface SnapshotChapterJSON {
   id: string;
   heading: string;
   fingerprint: string;
   items: SnapshotItem[];
 }
 
-interface SnapshotVideo {
+interface SnapshotVideoJSON {
   id: string;
   title: string;
   head: string;
-  chapters: SnapshotChapter[];
+  chapters: SnapshotChapterJSON[];
 }
 
 interface Snapshot {
   aula: string;
-  videos: SnapshotVideo[];
+  videos: SnapshotVideoJSON[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -148,7 +148,7 @@ function isSnapshotItem(value: unknown): value is SnapshotItem {
   );
 }
 
-function isSnapshotChapter(value: unknown): value is SnapshotChapter {
+function isSnapshotChapterJSON(value: unknown): value is SnapshotChapterJSON {
   return (
     isRecord(value) &&
     typeof value["id"] === "string" &&
@@ -159,14 +159,14 @@ function isSnapshotChapter(value: unknown): value is SnapshotChapter {
   );
 }
 
-function isSnapshotVideo(value: unknown): value is SnapshotVideo {
+function isSnapshotVideoJSON(value: unknown): value is SnapshotVideoJSON {
   return (
     isRecord(value) &&
     typeof value["id"] === "string" &&
     typeof value["title"] === "string" &&
     typeof value["head"] === "string" &&
     Array.isArray(value["chapters"]) &&
-    value["chapters"].every(isSnapshotChapter)
+    value["chapters"].every(isSnapshotChapterJSON)
   );
 }
 
@@ -177,9 +177,9 @@ async function readSnapshot(file: string): Promise<Snapshot> {
   const aula = parsed["aula"];
   const videos = parsed["videos"];
   if (typeof aula !== "string" || !Array.isArray(videos)) throw new Error("the snapshot lacks aula or videos");
-  const checked: SnapshotVideo[] = [];
+  const checked: SnapshotVideoJSON[] = [];
   for (const video of videos) {
-    if (!isSnapshotVideo(video)) throw new Error("a video of the snapshot has no chapters or ids");
+    if (!isSnapshotVideoJSON(video)) throw new Error("a video of the snapshot has no chapters or ids");
     checked.push(video);
   }
   return { aula, videos: checked };
