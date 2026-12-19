@@ -4,10 +4,12 @@
 
 Each install of aula-cloud has one setting, `VISIBILITY`: `private` (the default) or `public`.
 
-| Install | Who watches the published videos | Who sees branches and previews, and publishes |
+| Install | Who watches a video from its link | What the web app lists with no sign-in |
 | --- | --- | --- |
-| Private | Members who signed in | Members who signed in |
-| Public | Anyone | Members who signed in |
+| Private | Members who signed in | Nothing: it asks for sign-in |
+| Public | Anyone | The published videos |
+
+On a public install, every link works for anyone: published, preview and upload links. The web app lists only the published videos to a person who did not sign in. It does not list branches, previews or uploads, but their links work when someone sends them. Members sign in to publish.
 
 On a private install, every page and every link needs sign-in: the web app, the published video links (`/r/<repository>/<video>/`), the preview links (`/r/<repository>/@<commit>/<video>/`), the upload links (`/v/<id>/`) and the files of the media origin. A link that a member shares opens only for another member. A link that leaves the company shows nothing.
 
