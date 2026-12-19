@@ -10,7 +10,9 @@
 // (`assets/`, `isolation.js`) from `players/<aula>/` in R2. It adds `<meta name="aula-host"
 // content="/s/<id>/aula-host.json">` to each HTML page, and answers that URL with the description
 // of the top bar of the site (host-bar.ts): the name of the app, the breadcrumbs and the signed-in
-// user. The page that runs the code of a bundle is on the media origin, so that code cannot act
+// user. A site whose build made the cues of `cloud/voice` (narration.ts) gets `<meta
+// name="aula-voice" content="cloud/voice">` too, its `SiteVoice` at `/s/<id>/aula-cloud-voice.json`
+// and each finished cue at `/s/<id>/aula-cue/<hash>`, from R2. The page that runs the code of a bundle is on the media origin, so that code cannot act
 // as the app.
 
 import { createMcpHandler } from "agents/mcp/server";
@@ -27,13 +29,17 @@ import { contentType } from "./mime.ts";
 import { mainOf } from "./cache.ts";
 import { archivedRepository } from "./records.ts";
 import { levelOf, sessionUser } from "./session.ts";
-import { fileBody, readSite, siteFile } from "./site.ts";
+import { CLOUD_VOICE_FILE, CUE_FOLDER, fileBody, readSite, siteFile } from "./site.ts";
+import { CUE_HASH, cueKey } from "./narration.ts";
 import { web } from "./web.ts";
 import { PLAYER_FILES } from "./upload.ts";
 
 // The Durable Object of the builds, its Workflow, and the entrypoints of the Container's requests
 // (build.ts).
 export { Build, Builder, Hosted, Registry, Source } from "./build.ts";
+// The narration of `cloud/voice` in the Container, and the `AI` binding of `aula-cloud wrangler
+// --dev` (narration.ts).
+export { DevAI, Narration } from "./narration.ts";
 
 // The headers of a cross-origin isolated page (isolation-headers of aula's engine).
 const ISOLATION = [
@@ -141,6 +147,29 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
     if (setCookie != null) response.headers.append("Set-Cookie", setCookie);
     return response;
   }
+  if (path === CLOUD_VOICE_FILE) {
+    if (site.cloud == null) return text(404, "this build made no cue of cloud/voice");
+    const response = Response.json(site.cloud, {
+      headers: { "Cache-Control": "private, max-age=31536000, immutable", "Cross-Origin-Resource-Policy": "same-origin" },
+    });
+    if (setCookie != null) response.headers.append("Set-Cookie", setCookie);
+    return response;
+  }
+  if (path.startsWith(`${CUE_FOLDER}/`)) {
+    const hash = path.slice(CUE_FOLDER.length + 1);
+    // The build made each cue that its player asks for: a cue that R2 does not have is a defect.
+    const object = CUE_HASH.test(hash) ? await env.BUNDLES.get(cueKey(hash)) : null;
+    if (object == null) return text(404, "aula-cloud has no such cue of cloud/voice");
+    const headers = new Headers({
+      "Content-Type": "application/octet-stream",
+      ETag: object.httpEtag,
+      // A cue is named by the hash of its key: it never changes.
+      "Cache-Control": "private, max-age=31536000, immutable",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    });
+    if (setCookie != null) headers.append("Set-Cookie", setCookie);
+    return new Response(request.method === "HEAD" ? null : object.body, { headers });
+  }
   if (path === "" || path.endsWith("/")) path += "index.html";
   if (PLAYER_FILES.test(path)) {
     // The player of a site is in R2 only (players/<aula>/<path>): this route never gets one from
@@ -177,7 +206,8 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
     return new Response(null, { status: fetched.status, headers });
   }
   const base = new Response(fetched.body, { status: fetched.status, headers });
-  const response = path.endsWith(".html") && fetched.status === 200 ? markHostBar(base, id) : base;
+  const response =
+    path.endsWith(".html") && fetched.status === 200 ? markHostBar(base, id, site.cloud != null) : base;
   return response;
 }
 
@@ -192,9 +222,11 @@ function etagMatches(header: string | null | undefined, etag: string): boolean {
 
 /** Adds the `aula-host` meta element to the `<head>` of an HTML page of a site. The mark names
  * the URL of the description of the top bar of the site; it is the same for each request of the
- * site, so the page stays immutable in the cache. */
-function markHostBar(page: Response, site: string): Response {
-  const meta = `<meta name="aula-host" content="${hostBarPath(site)}">`;
+ * site, so the page stays immutable in the cache. A site with the cues of `cloud/voice` (`cloud`)
+ * gets the `aula-voice` meta element too: the player adds the voice to its menu. */
+function markHostBar(page: Response, site: string, cloud: boolean): Response {
+  const voice = cloud ? `<meta name="aula-voice" content="cloud/voice">` : "";
+  const meta = `<meta name="aula-host" content="${hostBarPath(site)}">${voice}`;
   const rewritten = new HTMLRewriter()
     .on("head", {
       element(element) {

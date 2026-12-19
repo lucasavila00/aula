@@ -225,11 +225,12 @@ ${model("PHONON_40M_ES", "phonon-40m-es", "Phonon 40M, Spanish (CC BY-NC 4.0: no
 
 /// The voices, by id \`<provider>/<voice>\`: \`aula/aula\` (aula's own voice, which learns from
 /// Kokoro's British voice bf_emma; its files are the aula-voice weight file of each language),
-/// then the English voices of Phonon, its Brazilian Portuguese voices and its Spanish voices. The
+/// \`cloud/voice\` (Cloudflare AI on aula-cloud: it speaks every language, and has no files), then
+/// the English voices of Phonon, its Brazilian Portuguese voices and its Spanish voices. The
 /// license of each is the license of its model: a \`CC-BY-NC-4.0\` voice (Phonon 40M) is
 /// non-commercial. A Phonon voice's files are the weights, the tokenizer and the config of its
 /// model, then its own file.
-pub(crate) const VOICES: [Voice; ${catalogueVoices.length + 1}] = [
+pub(crate) const VOICES: [Voice; ${catalogueVoices.length + 2}] = [
 ${[
   voice({
     id: "aula/aula",
@@ -239,6 +240,16 @@ ${[
     gender: "female",
     description: "Fast, and loaded by default. aula's own voice.",
     license: "Apache-2.0",
+    files: "&[]",
+  }),
+  voice({
+    id: "cloud/voice",
+    provider: "Cloud",
+    locale: "mul",
+    name: "Cloud",
+    gender: "female",
+    description: "Cloudflare AI speaks it. Only aula-cloud has it.",
+    license: "Cloudflare AI",
     files: "&[]",
   }),
   ...catalogueVoices.map((v) => {

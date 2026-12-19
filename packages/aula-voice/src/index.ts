@@ -14,7 +14,10 @@ export {
   aulaVoiceUrl,
 } from "./aula-voice.ts";
 export type { SpeechTiming, ModelFile, Timing } from "./aula-voice.ts";
-export { voiceNarrator } from "./narrator.ts";
+export { playerNarrator } from "./cloud.ts";
+export type { CloudCues, CloudCuesCapability } from "./cloud.ts";
+export { cueKeyOf, voiceNarrator } from "./narrator.ts";
+export { warpedSpeech } from "./warped.ts";
 export type { Narrator, NarratorCapability, Narrators, Speech, TextCue, VoiceDownload } from "./narrator.ts";
 export { getPhononModelMemoized, phononLanguage } from "./phonon.ts";
 export type { PhononCapability, PhononRuntime } from "./phonon.ts";

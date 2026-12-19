@@ -5,7 +5,7 @@
 //! It is a separate crate because the CLI and the web app give the same bytes and get the same
 //! answer: the length is the one in the header, so every command gets the same number. A
 //! problem is a text that fits after the path of the file (`"a.png" is cut short: …`).
-//! The WAV files that aula reads and writes itself are here too (`stem_samples`, `float_wav`).
+//! The WAV files that aula reads and writes itself are here too (`stem_samples`, `speech_samples`, `float_wav`).
 //! Not here: decoding of the files of a video. The renderer decodes the pictures, and the export
 //! and the browser play the clips.
 
@@ -18,7 +18,7 @@ mod wav;
 pub use clip::{Clip, probe_clip};
 pub use picture::{Picture, probe_picture};
 pub use uses::{FileUse, extension, is_asset_file};
-pub use wav::{float_wav, stem_samples};
+pub use wav::{float_wav, speech_samples, stem_samples};
 
 /// `bytes` in MB (1024² bytes), with one decimal, rounded half up.
 pub fn megabytes(bytes: usize) -> String {

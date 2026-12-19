@@ -476,17 +476,19 @@ fn video_head(title: &str, description: Option<&str>) -> String {
 
 /// The voices of a site, in the order of the registry ([`catalog::voices`]): the first
 /// (`aula/aula`, the voice of every site, whose file in the language of the repository is the weight
-/// file of the page), and each voice of `bundled` (every voice with no `bundled`).
+/// file of the page), and each voice of `bundled` (every voice with no `bundled`). A site never
+/// has `cloud/voice`: only the player of aula-cloud adds it.
 fn site_voices(options: &SiteFilesOptions) -> Vec<&'static Voice> {
     catalog::voices()
         .iter()
         .enumerate()
         .filter(|(at, voice)| {
             *at == 0
-                || options
-                    .bundled
-                    .as_ref()
-                    .is_none_or(|bundled| bundled.iter().any(|id| id == voice.id))
+                || voice.provider != catalog::Provider::Cloud
+                    && options
+                        .bundled
+                        .as_ref()
+                        .is_none_or(|bundled| bundled.iter().any(|id| id == voice.id))
         })
         .map(|(_, voice)| voice)
         .collect()
@@ -1362,6 +1364,7 @@ fn push_catalog(out: &mut String) {
             match voice.provider {
                 catalog::Provider::Aula => "aula",
                 catalog::Provider::Phonon => "phonon",
+                catalog::Provider::Cloud => "cloud",
             },
         );
         out.push_str(",\"locale\":");

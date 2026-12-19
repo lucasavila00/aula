@@ -39,7 +39,7 @@ import {
 import { CORE, type HttpCapability } from "aula-engine/capability";
 
 import type { SpeechTiming } from "./aula-voice.ts";
-import type { TextCue, VoiceDownload } from "./narrator.ts";
+import { cueKeyOf, type TextCue, type VoiceDownload } from "./narrator.ts";
 import type { PhononRuntime } from "./phonon.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
@@ -318,24 +318,6 @@ export function getCueBuildMemoized(
 /** What the kept cue times use: aula's files (the build) and the values of the run. The file cache
  * of the cues is read and written by the engine, with the `fs` of the bag when it has one. */
 type CueCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
-
-/** The WIT key of the cue: the voice (none: the predicted clock), its words and text. */
-function cueKeyOf(
-  voice: string | null | undefined,
-  language: NarrationLanguage,
-  words: readonly string[],
-  text: TextCue,
-): CueKey {
-  const { plain, sentences, sentencePause } = text;
-  return {
-    ...(voice == null ? {} : { voice }),
-    language,
-    words: [...words],
-    plain: [...plain],
-    sentences: Uint32Array.from(sentences),
-    sentencePause,
-  };
-}
 
 /** The `runStorage` key of the cue with the key `key`. */
 const cueKey = (key: CueKey): string => `cue:${JSON.stringify({ ...key, sentences: Array.from(key.sentences) })}`;

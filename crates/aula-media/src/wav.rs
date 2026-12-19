@@ -71,6 +71,50 @@ fn stem(b: &[u8], rate: u32, loop_samples: Option<u32>) -> Result<Vec<i16>, Stri
     Err("no data".into())
 }
 
+/// The samples of the speech `b` that a voice service gave, and their rate: a WAV file of 16-bit
+/// PCM or 32-bit float, with any number of channels (their mean). Any other file is an error.
+pub fn speech_samples(b: &[u8]) -> Result<(u32, Vec<f32>), String> {
+    if b.len() < 44 || ascii(b, 0, 4) != "RIFF" || ascii(b, 8, 4) != "WAVE" {
+        return Err("the speech is not a WAV file".into());
+    }
+    // The code, the channels, the rate and the bits of the `fmt ` chunk.
+    let mut format: Option<(u32, u32, u64, u32)> = None;
+    for chunk in chunks(b) {
+        let body = chunk.body as usize;
+        if chunk.id == "fmt " {
+            format =
+                Some((le16(b, body), le16(b, body + 2), le32(b, body + 4), le16(b, body + 14)));
+        } else if chunk.id == "data" {
+            let Some((code, channels, rate, bits)) = format else {
+                return Err("the speech has no format before its data".into());
+            };
+            let size = chunk.size.min(b.len() as u64 - chunk.body) as usize;
+            let data = &b[body..body + size];
+            let mono: Vec<f32> = match (code, bits) {
+                (1, 16) => data
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|s| f32::from(i16::from_le_bytes(*s)) / 32_768.0)
+                    .collect(),
+                (3, 32) => data.as_chunks::<4>().0.iter().map(|s| f32::from_le_bytes(*s)).collect(),
+                _ => return Err("the speech is not 16-bit PCM or 32-bit float".into()),
+            };
+            let rate = u32::try_from(rate).map_err(|_| "the speech has no rate".to_string())?;
+            if channels == 0 || rate == 0 {
+                return Err("the speech has no channel or no rate".into());
+            }
+            let channels = channels as usize;
+            let samples = mono
+                .chunks_exact(channels)
+                .map(|frame| frame.iter().sum::<f32>() / channels as f32)
+                .collect();
+            return Ok((rate, samples));
+        }
+    }
+    Err("the speech has no data".into())
+}
+
 /// A mono 32-bit float WAV file (format 3, IEEE float) of `samples` at `rate`. The samples are
 /// written as they are: no clipping, no rounding.
 pub fn float_wav(samples: &[f32], rate: u32) -> Vec<u8> {
@@ -122,6 +166,17 @@ mod tests {
             b.extend_from_slice(&s.to_le_bytes());
         }
         b
+    }
+
+    #[test]
+    fn a_speech_is_its_mono_samples_and_its_rate() {
+        let (rate, samples) =
+            speech_samples(&pcm(&[16_384, -16_384, 0, 8_192], 22_050, 2)).unwrap();
+        assert_eq!(rate, 22_050);
+        assert_eq!(samples, vec![0.0, 0.125]);
+        let (rate, samples) = speech_samples(&float_wav(&[0.5, -0.25], 24_000)).unwrap();
+        assert_eq!((rate, samples), (24_000, vec![0.5, -0.25]));
+        assert_eq!(speech_samples(&[0; 10]).unwrap_err(), "the speech is not a WAV file");
     }
 
     #[test]

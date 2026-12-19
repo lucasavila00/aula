@@ -2293,6 +2293,17 @@ interface tts {
   kept-cue: func(cues: string, build: string, key: cue-key) -> result<option<kept-timing>, diagnostic>;
   /// Writes the kept cue time of `key` in the folder `cues`, for the build `build`, atomically.
   keep-cue: func(cues: string, build: string, key: cue-key, timing: kept-timing) -> result<_, diagnostic>;
+  /// The hash of the cue `key` for the build `build`: the SHA-256 of `<build>\n<key>`, in hex. It
+  /// names the file of a kept cue time (`kept-cue`) and the finished cue of `cloud/voice` on
+  /// aula-cloud (`cues/<hash>` in R2, `/cue/<hash>` on the media origin).
+  cue-hash: func(build: string, key: cue-key) -> string;
+  /// The bytes of a finished cue of `cloud/voice`: its samples (16-bit) and its clock.
+  finished-cue: func(speech: cue-speech) -> list<u8>;
+  /// The finished cue of `bytes` (`finished-cue`). Other bytes are an error.
+  read-finished-cue: func(bytes: list<u8>) -> result<cue-speech, diagnostic>;
+  /// The samples of the speech `wav` of a voice service (a WAV file of 16-bit PCM or 32-bit float),
+  /// mono, at the rate of the voices (24,000 a second). Another file is an error.
+  speech-wav: func(wav: list<u8>) -> result<list<f32>, diagnostic>;
 
   /// One model, loaded from its weight file.
   resource tts-model {
@@ -2768,7 +2779,7 @@ interface site {
   repository-theme-error: func(errors: list<diagnostic>, shown: string, theme-written: string, theme-specifier: option<string>) -> option<diagnostic>;
 
   /// The provider of a voice: the narrator code that runs it, and the first part of its id.
-  enum provider { aula, phonon }
+  enum provider { aula, phonon, cloud }
   /// The gender of a voice, for the dialog of the voices.
   enum gender { female, male }
   /// A narration language: its tag (BCP 47, as the `language` of `aula.json` gives it), the

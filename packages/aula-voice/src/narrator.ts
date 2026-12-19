@@ -8,7 +8,9 @@ import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
   catalogVoice,
+  type CueKey,
   type Either,
+  fault,
   getCatalogMemoized,
   getEngineMemoized,
   type RunStorageCapability,
@@ -61,6 +63,26 @@ export interface TextCue extends SentencePace {
   plain: readonly string[];
 }
 
+/** The key of the cue `words` (`text`) of `voice` in `language` (none: the predicted clock): the
+ * key of a kept cue time in Node, and of a finished cue of `cloud/voice` on aula-cloud (its
+ * `voice` is then the voice of the install). The engine hashes it (`cueHash`). */
+export function cueKeyOf(
+  voice: string | null | undefined,
+  language: NarrationLanguage,
+  words: readonly string[],
+  text: TextCue,
+): CueKey {
+  const { plain, sentences, sentencePause } = text;
+  return {
+    ...(voice == null ? {} : { voice }),
+    language,
+    words: [...words],
+    plain: [...plain],
+    sentences: Uint32Array.from(sentences),
+    sentencePause,
+  };
+}
+
 /** A narrator: the speech of a cue, and its clock (`speechNarrator`). Each family of voices gives one
  * (`narrator`). The speech has no silence before its first sound or after its last sound, and
  * `text.sentencePause` seconds from the last sound of a sentence to the first sound of the next. */
@@ -103,7 +125,8 @@ export interface Narrators {
 }
 
 /** The narrator of `voice` speaking `language` in this thread, kept in `runStorage`: aula-voice,
- * or a Phonon voice. The Phonon voices share one runtime, and the voices of one model share that
+ * or a Phonon voice. `cloud/voice` is an error: only the player of aula-cloud speaks it
+ * (`cloudNarrator` of cloud.ts). The Phonon voices share one runtime, and the voices of one model share that
  * model: the runtime loads one time in a thread, and the weights of each model are in its memory
  * one time. A Phonon voice speaks the language of its model only: the engine's `voice-files`
  * gives `voice-language` for another. */
@@ -115,7 +138,9 @@ export function voiceNarrator(
   const narrator = async (): Promise<Narrator> => {
     // `voice-unknown` or `voice-language` when the voice cannot speak the language.
     (await getEngineMemoized(capabilities)).site.voiceFiles(voice, language);
-    return catalogVoice(await getCatalogMemoized(capabilities), voice).provider === "aula"
+    const { provider } = catalogVoice(await getCatalogMemoized(capabilities), voice);
+    if (provider === "cloud") return fault(`only aula-cloud speaks ${voice}`, "give a voice of aula");
+    return provider === "aula"
       ? getAulaVoiceNarratorMemoized(capabilities, language)
       : getPhononNarratorMemoized(capabilities, voice, language);
   };

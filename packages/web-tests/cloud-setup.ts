@@ -357,7 +357,7 @@ export async function install(app: string, cloud: string): Promise<void> {
       .join(""),
   );
   run("npm", ["install", "--no-audit", "--no-fund"], app);
-  run("npx", ["aula-cloud", "wrangler"], app);
+  run("npx", ["aula-cloud", "wrangler", "--dev"], app);
   const config = await readFile(join(app, GENERATED_CONFIG), "utf8");
   const named = config.replace(
     '{ "binding": "BUNDLES" }',
