@@ -218,34 +218,6 @@ export async function builds(
   return result.results;
 }
 
-/** The deployments, newest first: of one repository when `repository` is given, before `before`
- * (the id of the last row of the page before) for the next page. */
-export async function deployments(
-  db: D1Database,
-  options: { readonly repository?: string | null | undefined; readonly before?: number | null | undefined },
-): Promise<DeploymentRecord[]> {
-  const where: string[] = [];
-  const values: unknown[] = [];
-  if (options.repository != null) {
-    where.push("repository = ?");
-    values.push(options.repository);
-  }
-  if (options.before != null) {
-    where.push("id < ?");
-    values.push(options.before);
-  }
-  const clause = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
-  const result = await (
-    await tables(db)
-  )
-    .prepare(
-      `SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments${clause} ORDER BY at DESC, id DESC LIMIT ${String(PAGE)}`,
-    )
-    .bind(...values)
-    .all<DeploymentRecord>();
-  return result.results;
-}
-
 /** The build with the id `id`, or null. */
 export async function buildOf(db: D1Database, id: string): Promise<BuildRecord | null | undefined> {
   const row = await (
@@ -272,13 +244,19 @@ export async function buildOfSite(db: D1Database, site: string): Promise<BuildRe
   return row;
 }
 
-/** The deployment with the id `id`, or null. */
-export async function deploymentOf(db: D1Database, id: number): Promise<DeploymentRecord | null | undefined> {
+/** The deployment of the commit `commit` of `repository`, or null. */
+export async function deploymentOfCommit(
+  db: D1Database,
+  repository: string,
+  commit: string,
+): Promise<DeploymentRecord | null | undefined> {
   const row = await (
     await tables(db)
   )
-    .prepare('SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments WHERE id = ?')
-    .bind(id)
+    .prepare(
+      'SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments WHERE repository = ? AND "commit" = ? ORDER BY id DESC LIMIT 1',
+    )
+    .bind(repository, commit)
     .first<DeploymentRecord>();
   return row;
 }

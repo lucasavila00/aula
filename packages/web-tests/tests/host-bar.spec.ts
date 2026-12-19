@@ -18,8 +18,8 @@ const HOST_BAR = {
   name: "aula-cloud",
   home: "https://app.example/",
   trail: [
-    { label: "finance", href: "https://app.example/repositories/finance" },
-    { label: "two-columns", href: "https://app.example/repositories/finance/branches/two-columns" },
+    { label: "finance", href: "https://app.example/projects/finance" },
+    { label: "two-columns", href: "https://app.example/projects/finance/drafts/two-columns" },
   ],
   user: "alice@example.com",
   email: "alice@example.com",

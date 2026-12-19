@@ -7,7 +7,7 @@ import { TopBar, type TopBarProps } from "../../../aula-ui/src/top-bar.tsx";
 const data: TopBarProps["data"] = {
   name: "aula-cloud",
   home: "/",
-  trail: [{ label: "demo-videos", href: "/repositories/demo-videos" }],
+  trail: [{ label: "demo-videos", href: "/projects/demo-videos" }],
   user: "alice@acme.test",
   email: "alice@acme.test",
   developerMode: false,
@@ -20,7 +20,7 @@ const meta = {
   parameters: { layout: "fullscreen" },
   args: {
     data,
-    current: "Repositories",
+    current: "Projects",
     onSignOut: () => undefined,
     onDeveloperModeChange: () => undefined,
   },

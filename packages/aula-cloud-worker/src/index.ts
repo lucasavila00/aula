@@ -86,7 +86,7 @@ async function linkAccess(
 
 /** The page of the published videos of a repository. */
 const repositoryPage = (repository: string): Response =>
-  new Response(null, { status: 302, headers: { Location: `/repositories/${encodeURIComponent(repository)}` } });
+  new Response(null, { status: 302, headers: { Location: `/projects/${encodeURIComponent(repository)}` } });
 
 /** The link of a video of a repository: /r/<repository>/@<commit>/<video>/ plays the build of a
  * commit, /r/<repository>/<video>/ the build of main (the published video). It sends the viewer
