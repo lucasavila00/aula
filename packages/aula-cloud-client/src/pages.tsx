@@ -34,7 +34,9 @@ import {
   plural,
   repositoryUrl,
   shortTime,
+  verdictUrl,
   type BranchProps,
+  type BranchReview,
   type BranchesProps,
   type BuildProps,
   type BuildRow,
@@ -50,6 +52,7 @@ import {
   type Level,
   type Pages,
   type RepositoryBuildsProps,
+  type PublishRefusal,
   type RepositoryDeploymentsProps,
   type RepositoryProps,
   type Video,
@@ -552,6 +555,39 @@ function BranchDiff({ repository, head }: { repository: string; head: string }) 
   );
 }
 
+/** The short hash that developer mode shows. */
+const short4 = (commit: string): string => commit.slice(0, 4);
+
+/** The state line of a branch: its verdict, in versions unless developer mode shows the commit. */
+function reviewLine(review: BranchReview, developerMode: boolean): ReactNode {
+  if (review.state === "none") return "No review yet";
+  const label = review.verdict.verdict === "approved" ? "Approved" : "Changes asked";
+  const at = <code className="font-mono text-[13px] text-app-subtle">{short4(review.verdict.commit)}</code>;
+  if (review.state === "head") {
+    const by = `${label} by ${review.verdict.author}`;
+    return developerMode ? (
+      <>
+        {by} at {at}
+      </>
+    ) : (
+      by
+    );
+  }
+  if (!developerMode) return `${label}. A newer version is not approved.`;
+  const newer = review.newer === 1 ? "1 newer commit is" : `${String(review.newer)} newer commits are`;
+  return (
+    <>
+      {label} at {at}. {newer} not approved.
+    </>
+  );
+}
+
+/** Why Publish refused, in the words of the page: the commit only in developer mode. */
+function refusalText(refused: PublishRefusal, developerMode: boolean): string {
+  if ("message" in refused) return refused.message;
+  return developerMode ? `Approve ${short4(refused.approval)} first.` : "Approve the latest version first.";
+}
+
 export function Branch({
   level,
   bar,
@@ -561,6 +597,7 @@ export function Branch({
   commit,
   main,
   check,
+  review,
   videos,
   refused,
   artifacts,
@@ -584,6 +621,21 @@ export function Branch({
         >
           History
         </Link>
+        <span aria-label="Review state" className={SMALL}>
+          {reviewLine(review, bar.developerMode)}
+        </span>
+        <Button
+          variant="secondary"
+          onClick={() => router.post(verdictUrl(repository), { branch, commit, verdict: "approved" })}
+        >
+          Approve
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => router.post(verdictUrl(repository), { branch, commit, verdict: "changes" })}
+        >
+          Ask for changes
+        </Button>
         <Button
           variant="primary"
           disabled={check.state !== "passed"}
@@ -592,7 +644,9 @@ export function Branch({
           Publish
         </Button>
       </div>
-      {refused != null && <Banner variant="error" title="Publish refused" description={refused} />}
+      {refused != null && (
+        <Banner variant="error" title="Publish refused" description={refusalText(refused, bar.developerMode)} />
+      )}
       {check.state === "failed" && (
         <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{check.errors}</pre>
       )}

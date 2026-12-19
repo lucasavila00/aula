@@ -108,6 +108,27 @@ export type DeploymentRow = {
   readonly videos: readonly VideoLink[];
 };
 
+/** A person's verdict on a commit of a branch. */
+export type VerdictState = "approved" | "changes";
+
+/** A verdict of a person on the head commit of a branch. */
+export type Verdict = {
+  readonly commit: string;
+  readonly author: string;
+  readonly verdict: VerdictState;
+  readonly created: string;
+};
+
+/** The review state of the head commit of a branch: its verdict, or the last verdict of an earlier
+ * commit with the number of newer commits, or none. */
+export type BranchReview =
+  | { readonly state: "head"; readonly verdict: Verdict }
+  | { readonly state: "newer"; readonly verdict: Verdict; readonly newer: number }
+  | { readonly state: "none" };
+
+/** Why Publish of a branch refused: the head commit needs an approval, or another message. */
+export type PublishRefusal = { readonly approval: string } | { readonly message: string };
+
 /** A branch of a repository, with its last commit and its check. */
 export type BranchRow = {
   readonly name: string;
@@ -183,8 +204,9 @@ export type BranchProps = PageProps & {
   readonly commit: string;
   readonly main: string | null | undefined;
   readonly check: Check;
+  readonly review: BranchReview;
   readonly videos: readonly BranchVideo[];
-  readonly refused: string | null | undefined;
+  readonly refused: PublishRefusal | null | undefined;
 };
 
 /** The props of the history of a branch of a repository. */
@@ -273,6 +295,9 @@ const encodedPath = (path: string): string => path.split("/").map(encodeURICompo
 /** The page of a branch of a repository. */
 export const branchUrl = (repository: string, branch: string): string =>
   `/repositories/${repository}/branches/${encodedPath(branch)}`;
+
+/** The route of a verdict on a branch of a repository. */
+export const verdictUrl = (repository: string): string => `/repositories/${repository}/verdict`;
 
 /** The number of commits on one page of the history of a branch. */
 export const COMMITS_PER_PAGE = 30;

@@ -3,10 +3,11 @@
 // a token of the app (oauth.ts). An agent learns the use of the app from these texts only.
 
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
-import { cardLine, videoLinks } from "aula-cloud-core";
+import { cardLine, plural, type StoredDiff, videoLinks } from "aula-cloud-core";
 
-import { type Built, ERRORS_LENGTH, readBuild, readRunning, type Running, stepLine } from "./build.ts";
+import { type Built, ERRORS_LENGTH, readBuild, readDiff, readRunning, type Running, stepLine } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
+import { type VerdictRecord, verdictOf } from "./records.ts";
 import { cloneCommand, headerKey, list, remote, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show } from "./show.ts";
 
@@ -44,7 +45,7 @@ A video in a repository:
 4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
 6. Call show with the links, so that the person sees the videos.
-7. When the person wants the video published, call publish with the commit. Only publish moves main: a push to main is refused.
+7. When the person wants the video published, call publish with the commit. A person must first approve the latest version on the branch page in the web app: publish is refused until the head commit is approved. The agent cannot approve a branch: no MCP tool writes a verdict. Only publish moves main: a push to main is refused.
 
 What a repository must have for its build. The build runs npm ci, aula check and aula site at the top of the repository:
 - aula.json at the top of the repository.
@@ -70,15 +71,33 @@ function branchLine(
   commit: string,
   built: Built | null | undefined,
   running: Running | null | undefined,
+  verdict: VerdictRecord | null | undefined,
+  diff: StoredDiff | null | undefined,
 ): string {
-  const head = `  ${name} @${commit}`;
+  const review =
+    verdict == null
+      ? "no review yet"
+      : `${verdict.verdict === "approved" ? "approved" : "changes asked"} at ${verdict.commit}`;
+  const head = `  ${name} @${commit} (${review})`;
   if (built == null) {
     if (running == null) return `${head}: building`;
     return `${head}: building: ${running.step}, ${String(Math.round((Date.now() - running.started) / 1000))} s`;
   }
+  const changes =
+    diff == null
+      ? ""
+      : `\n    changes ${plural(
+          diff.videos.filter(({ state }) => state !== "same").length,
+          "video",
+          "videos",
+        )}, ${plural(
+          diff.videos.flatMap((video) => (video.chapters ?? []).filter(({ state }) => state !== "same")).length,
+          "chapter",
+          "chapters",
+        )}`;
   const times = built.steps == null ? "" : `\n    ${stepLine(built.steps)}`;
-  if ("errors" in built) return `${head}: the build failed${times}\n${built.errors.replace(/^/gm, "    ")}`;
-  return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${times}`;
+  if ("errors" in built) return `${head}: the build failed${changes}${times}\n${built.errors.replace(/^/gm, "    ")}`;
+  return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${changes}${times}`;
 }
 
 export function mcpServer(env: Env, config: Settings, user: string): McpServer {
@@ -86,10 +105,10 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each other branch are of its commit (/r/<repository>/@<commit>/<video>/).`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch, with the review state of its head: "approved", "changes asked" or "no review yet", with the commit of the verdict: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each other branch are of its commit (/r/<repository>/@<commit>/<video>/).`,
     },
     async () => {
-      const repositories = await list(env.ARTIFACTS);
+      const repositories = await list(env.ARTIFACTS, env.DB);
       if (repositories.length === 0)
         return answer("The app keeps no repository yet. Call remote with a new repository name to make one.", false);
       const lines: string[] = [];
@@ -98,7 +117,9 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
         for (const { name, commit } of branches) {
           const built = await readBuild(env.BUNDLES, repository, commit);
           const running = built == null ? await readRunning(env.BUNDLES, repository, commit) : null;
-          lines.push(branchLine(config.app, repository, name, commit, built, running));
+          const verdict = await verdictOf(env.DB, repository, name, commit);
+          const diff = name === "main" ? null : await readDiff(env.BUNDLES, repository, commit);
+          lines.push(branchLine(config.app, repository, name, commit, built, running, verdict, diff));
         }
       }
       return answer(lines.join("\n"), false);
@@ -131,7 +152,7 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
     "publish",
     {
       description:
-        "Publishes a pushed commit whose build passed (list gives its links): main of the repository moves to it. If main moved since the branch started, the app merges the commit into main, builds the merge and publishes it; a conflict or a failing build refuses, with the files or the errors. The answer has the published links.",
+        "Publishes a pushed commit whose build passed and that a person approved on the branch page in the web app (list gives its links and the review state of its branch): main of the repository moves to it. A person must first approve the latest head commit on the branch page; the agent cannot approve a branch, and no MCP tool writes a verdict. If main moved since the branch started, the app merges the commit into main, builds the merge and publishes it; a conflict or a failing build refuses, with the files or the errors. The answer has the published links.",
       inputSchema: strings({
         repository: REPOSITORY,
         commit: "The whole commit id (git rev-parse HEAD) of a pushed branch.",

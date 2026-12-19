@@ -50,6 +50,10 @@
       // The Beff parser in generated/ imports @beff/client/runtime; knip ignores generated/.
       "ignoreDependencies": ["@beff/client"]
     },
+    "packages/aula-cloud-worker": {
+      // The Beff parser in generated/ imports @beff/client/runtime; knip ignores generated/.
+      "ignoreDependencies": ["@beff/client"]
+    },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.
       "entry": ["scripts/*.ts"]

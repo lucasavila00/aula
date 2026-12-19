@@ -11,6 +11,11 @@ import {
   branchEmptyWriter,
   branchFailedBuild,
   branchLongNames,
+  branchApproved,
+  branchChangesAsked,
+  branchNewerVersion,
+  branchNewerVersionDeveloperMode,
+  branchPublishNeedsApproval,
   branchPublishRefused,
   branchTypicalReader,
   branchTypicalWriter,
@@ -39,3 +44,8 @@ export const FailedBuild: Story = { args: branchFailedBuild };
 export const Building: Story = { args: branchBuilding };
 export const PublishRefused: Story = { args: branchPublishRefused };
 export const DeveloperModeOff: Story = { args: branchDeveloperModeOff };
+export const Approved: Story = { args: branchApproved };
+export const ChangesAsked: Story = { args: branchChangesAsked };
+export const NewerVersion: Story = { args: branchNewerVersion };
+export const NewerVersionDeveloperMode: Story = { args: branchNewerVersionDeveloperMode };
+export const PublishNeedsApproval: Story = { args: branchPublishNeedsApproval };

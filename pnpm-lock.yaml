@@ -206,6 +206,9 @@ importers:
 
   packages/aula-cloud-worker:
     dependencies:
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
       '@cloudflare/artifacts':
         specifier: 0.1.0
         version: 0.1.0(react@19.3.1)

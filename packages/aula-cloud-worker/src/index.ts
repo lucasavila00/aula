@@ -102,7 +102,7 @@ async function builtLink(
 ): Promise<Response> {
   const video = path.replace(/\/$/, "");
   if (path !== "" && !path.endsWith("/")) return text(404, "no video at this link");
-  const at = commit ?? (await mainOf(env.ARTIFACTS, repository));
+  const at = commit ?? (await mainOf(env.DB, repository));
   if (at == null) return text(404, `${repository} has no published video`);
   const build = await readBuild(env.BUNDLES, repository, at);
   if (build == null) return text(404, `${at} has no build yet`);
