@@ -332,6 +332,10 @@ export const test = base.extend<
 /** The Wrangler config that `npx aula-cloud wrangler` writes in an install. */
 export const GENERATED_CONFIG = ".aula-cloud/wrangler.jsonc";
 
+/** The secret of the test client of the Keycloak of the tests: it also signs the media tokens of
+ * the app. */
+export const CLIENT_SECRET = "the client secret of the tests";
+
 /** The settings of `wrangler dev` (.dev.vars of the install): the local URLs and issuer, and the
  * secret of the client. They win over the vars of the generated config. The client of the Keycloak of
  * the tests is a test client: its secret is not secret. */
@@ -339,7 +343,7 @@ const DEV_VARS: Readonly<Record<string, string>> = {
   APP_URL: APP,
   MEDIA_URL: MEDIA,
   OIDC_ISSUER: ISSUER,
-  OIDC_CLIENT_SECRET: "the client secret of the tests",
+  OIDC_CLIENT_SECRET: CLIENT_SECRET,
 };
 
 /** An install in `app`, as a company makes it: a copy of example/ of @beff/aula-cloud, with

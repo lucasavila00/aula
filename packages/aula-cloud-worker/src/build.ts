@@ -1105,7 +1105,9 @@ async function squashMerge(container: Container, into: MergeInto, commit: string
   }
   const checkout = await run(container, ["git", "checkout", "-q", "--detach", oid], SOURCE, COMMAND_TIMEOUT_MS);
   if (checkout.code !== 0) throw new Error(`git checkout of the squash commit failed:\n${checkout.output}`);
-  const input = `${oid} ^${into.main} ^${commit}\n`;
+  // `--revs` reads one revision per line: the squash commit, then the two commits that the
+  // repository already has.
+  const input = `${oid}\n^${into.main}\n^${commit}\n`;
   const packed = await container.exec(["git", "pack-objects", "--revs", "--stdout", "-q"], {
     cwd: SOURCE,
     env: ENV,

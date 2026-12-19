@@ -7,6 +7,10 @@
 //
 // A media request with no valid grant or cookie is refused with 403 before the site is read. A
 // request that names a used or unknown grant is refused with 403 too.
+//
+// The card of show in a chat (an opaque origin, with no cookie) gets a card URL from the tool
+// watch: the signed token is in the path, `/card/<token>/s/<site>/`, so that each relative URL of
+// the site carries it. It works for one site for one hour, and more than once.
 
 import { type Settings, text } from "./env.ts";
 import { cookie } from "./session.ts";
@@ -20,6 +24,8 @@ const GRANT_PARAM = "grant";
 const GRANT_SECONDS = 60;
 /** How long the cookie of the media origin keeps one site open: one hour. */
 const COOKIE_SECONDS = 3600;
+/** How long the token of a card URL works: one hour. */
+const CARD_SECONDS = 3600;
 /** The KV prefix of a grant id that has not been traded yet. */
 const GRANT_KEY = "media-grant:";
 
@@ -67,7 +73,7 @@ export async function mediaUrl(
 async function validMediaToken(
   token: string,
   config: Settings,
-  kind: "media-grant" | "media-session",
+  kind: "media-grant" | "media-session" | "media-card",
   site: string,
 ): Promise<{ readonly user: string | null | undefined; readonly id: string | null | undefined } | null | undefined> {
   const claims = await readToken(config.clientSecret, token);
@@ -88,6 +94,16 @@ async function validMediaToken(
     id: typeof id === "string" && id !== "" ? id : null,
   };
 }
+
+/** The card URL of `path` of a site: the token of one hour for that site is in the path. */
+export async function cardUrl(config: Settings, site: string, path: string): Promise<string> {
+  const token = await signToken(config.clientSecret, { kind: "media-card", site, exp: seconds() + CARD_SECONDS });
+  return `${config.media.origin}/card/${token}/s/${site}/${path}`;
+}
+
+/** Whether `token` is a card token of `site` that has not expired. */
+export const validCardToken = async (token: string, config: Settings, site: string): Promise<boolean> =>
+  (await validMediaToken(token, config, "media-card", site)) != null;
 
 /** The Set-Cookie header of a new media session for `site`, with the `user` claim. */
 async function mediaCookie(config: Settings, site: string, user: string | null | undefined): Promise<string> {

@@ -1,15 +1,18 @@
 // The tool show and its view: a card of each video in the chat of Claude (MCP Apps). The view is
 // one HTML file (src/card.ts and src/card.html of aula-cloud-client, which its scripts/build.ts
-// puts into dist/card.html). It makes no request: it declares no CSP, so the host blocks every
-// one. The Watch link is `ui/open-link`. The card has no buttons and does not publish.
+// puts into dist/card.html). Its CSP lets it load and fetch the files of the media origin. The
+// Watch link is `ui/open-link`. The card has no buttons and does not publish.
+// The tool watch, that only the card calls, gives the card URL of the site of a link (media-auth.ts)
+// and the URL of the player of its aula version (`/public/player/<aula>/`): the result of show holds no token.
 
 import type { Card } from "aula-cloud-core";
 
 import { behindOfBuild } from "./behind.ts";
-import { readBuild } from "./build.ts";
+import { type Built, readBuild } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
 import { archivedRepository } from "./records.ts";
+import { cardUrl } from "./media-auth.ts";
 import { validRepository } from "./repos.ts";
 import { fileJson, readSite } from "./site.ts";
 import { MANIFEST } from "./upload.ts";
@@ -35,8 +38,19 @@ async function titleOf(env: Env, site: string, video: string, fallback: string):
   return typeof manifest?.title === "string" && manifest.title !== "" ? manifest.title : fallback;
 }
 
-/** The card of a link of this app, or why it is not one. */
-async function card(env: Env, config: Settings, link: string): Promise<Card | { readonly refused: string }> {
+/** A link of a built video of this app. */
+interface BuiltLink {
+  readonly repository: string;
+  /** The commit of a preview link; null for a link of main. */
+  readonly commit: string | null | undefined;
+  /** The video in the site; "" for the video at the top. */
+  readonly video: string;
+  /** The passed build of the commit. */
+  readonly build: Extract<Built, { readonly site: string }>;
+}
+
+/** The build of a link of this app, or why it is not a link of a built video. */
+async function builtLink(env: Env, config: Settings, link: string): Promise<BuiltLink | { readonly refused: string }> {
   const url = URL.canParse(link) ? new URL(link) : null;
   const no = (why: string) => ({ refused: `${link} ${why}` });
   if (url?.origin !== config.app.origin || url.search !== "" || url.hash !== "") {
@@ -56,8 +70,15 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
   if (build == null) return no(`is no video yet: the build of ${at} has not ended`);
   if ("errors" in build) return no(`is no video: the build of ${at} failed (list gives its errors)`);
   if (!build.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
-  const name = video || named;
-  const title = await titleOf(env, build.site, video, name);
+  return { repository: named, commit, video, build };
+}
+
+/** The card of a link of this app, or why it is not one. */
+async function card(env: Env, config: Settings, link: string): Promise<Card | { readonly refused: string }> {
+  const built = await builtLink(env, config, link);
+  if ("refused" in built) return built;
+  const { repository: named, commit, video, build } = built;
+  const title = await titleOf(env, build.site, video, video || named);
   if (commit == null) return { kind: "main", link, title, repository: named };
   const heads = ((await refsOf(env, named))?.heads ?? [])
     .filter(({ commit: oid, name: branch }) => oid === commit && branch !== "main")
@@ -85,4 +106,22 @@ export async function show(
   const refused = answers.flatMap((answer) => ("refused" in answer ? [answer.refused] : []));
   if (refused.length > 0) return { refused: refused.join("\n") };
   return { cards: answers.flatMap((answer) => ("refused" in answer ? [] : [answer])) };
+}
+
+/** The answer of watch to a link: the card URL of its video (one hour) and the URL of the card
+ * page of the player of its aula version, or why it is not a link of a built video. */
+export async function watch(
+  env: Env,
+  config: Settings,
+  link: string,
+): Promise<{ readonly site: string; readonly player: string } | { readonly refused: string }> {
+  const built = await builtLink(env, config, link);
+  if ("refused" in built) return built;
+  const { site } = built.build;
+  const stored = await readSite(env.BUNDLES, site);
+  if (stored == null) return { refused: `${link} is no video: its site is missing` };
+  return {
+    site: await cardUrl(config, site, built.video === "" ? "" : `${built.video}/`),
+    player: `${config.media.origin}/public/player/${stored.aula}/card.html`,
+  };
 }
