@@ -1,5 +1,19 @@
 # @beff/aula-cli
 
+## 0.42.0
+
+### Minor Changes
+
+- e9856cc: aula-cloud has the voice **Cloud** (`cloud/voice`): Cloudflare AI speaks it, with the model and the speaker of the language of the install from one table in the Worker (`@cf/deepgram/aura-2-en` / `pandora` for `en`, `@cf/deepgram/aura-2-es` / `aquila` for `es`, `google/gemini-3.8-flash-tts` / `Kore` for `pt-BR`). The build of a commit has a new step, `narration`, after `aula check`: it makes each cue that R2 does not have, at `cues/<sha256 of the cue key>`, and `list` shows its progress (`building: narration, 12/40 cues`). The player of a narrated site lists Cloud and reads its cues; a play calls no model. A failed call of Cloudflare AI fails the build at `narration`. An `en` or `es` install uses Workers AI and needs no credits; a `pt-BR` install loads AI Gateway credits. `npx aula-cloud wrangler --dev` binds `AI` to a fake model of the Worker, for `wrangler dev`.
+
+  The CLI has the command `aula narrate <url>`, which only the build of aula-cloud runs. `aula site`, `aula web` and `aula export` do not have `cloud/voice`: `aula export --voice cloud/voice` is the error "only aula-cloud speaks cloud/voice".
+
+- c90e84c: `aula export` now writes the captions as a subtitle track in the MP4 by default and keeps the picture clean. The viewer's player turns the captions on or off; the track is on by default, in the language of the video. `--captions picture` draws the captions in the picture, `--captions srt` writes an SRT file next to the MP4, and `--captions off` writes no captions.
+
+### Patch Changes
+
+- cf33b30: The site list, the view titles and the slides text now live in the player package. No behavior changes.
+
 ## 0.41.0
 
 ### Minor Changes

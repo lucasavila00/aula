@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-player",
-  "version": "0.41.0",
+  "version": "0.42.0",
   "description": "The web player of aula: the page that plays the video bundles of `aula site`, as a template with no video in it. A host fills its index.html with a list of videos and serves the files.",
   "license": "MIT AND GPL-3.0-or-later",
   "keywords": [
@@ -50,6 +50,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "aula-cloud-core": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-music": "workspace:*",
     "aula-project": "workspace:*",

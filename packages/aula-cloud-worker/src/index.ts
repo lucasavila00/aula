@@ -10,7 +10,7 @@
 // files of `aula site` from R2, and the files of the player of its aula version (`assets/`,
 // `isolation.js`) from `players/<aula>/` in R2.
 // A site whose build made the cues of `cloud/voice` (narration.ts) gets `<meta name="aula-voice"
-// content="cloud/voice">` in each HTML page, its `SiteVoice` at `/s/<id>/aula-cloud-voice.json` and
+// content="cloud/voice">` in each HTML page, its `CloudVoiceJson` at `/s/<id>/aula-cloud-voice.json` and
 // each finished cue at `/s/<id>/aula-cue/<hash>`, from R2. The page that runs the code of a bundle
 // is on the media origin, so that code cannot act as the app.
 

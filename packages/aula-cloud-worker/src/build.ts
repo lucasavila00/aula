@@ -33,7 +33,15 @@ import {
   type WorkflowStep,
 } from "cloudflare:workers";
 
-import { type Diff, parseVersion, type Snapshot, type StoredDiff, type Version, versionMessage } from "aula-cloud-core";
+import {
+  type CloudVoiceJson,
+  type Diff,
+  parseVersion,
+  type Snapshot,
+  type StoredDiff,
+  type Version,
+  versionMessage,
+} from "aula-cloud-core";
 
 import { type CommandResult, retryCommand, runCommand, stopContainer, TIMED_OUT } from "./container.ts";
 import { type Env, settings } from "./env.ts";
@@ -1032,7 +1040,7 @@ export class Builder extends DurableObject<Env> {
     // The output of the Container is user input: the checks of storeSite.
     // The finished cues of the site: the build of aula that `aula narrate` gave.
     const build = this.narration?.build;
-    const cloud = build == null ? null : { voice: cueVoice(this.env), build };
+    const cloud: CloudVoiceJson | null | undefined = build == null ? null : { voice: cueVoice(this.env), build };
     const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId(), cloud);
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if ("refused" in stored) {
