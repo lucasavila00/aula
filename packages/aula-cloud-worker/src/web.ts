@@ -48,6 +48,9 @@ import { type Built, readBuild, readRunning, type Running } from "./build.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { away, page as inertiaPage, redirect } from "./inertia.ts";
 import {
+  archiveRepository,
+  archivedRepositories,
+  archivedRepository,
   buildOf,
   builds,
   deleteHead,
@@ -277,7 +280,7 @@ const verdictProps = ({ commit, author, verdict, created }: VerdictRecord) => ({
   created,
 });
 
-/** The repositories. */
+/** The repositories, with no archived repository. */
 async function repositories(env: Env): Promise<string[]> {
   const names: string[] = [];
   let cursor: string | null | undefined;
@@ -286,7 +289,8 @@ async function repositories(env: Env): Promise<string[]> {
     names.push(...listed.repos.map(({ name }) => name));
     cursor = listed.cursor;
   } while (cursor != null);
-  return names.toSorted((a, b) => a.localeCompare(b));
+  const archived = new Set(await archivedRepositories(env.DB));
+  return names.filter((name) => !archived.has(name)).toSorted((a, b) => a.localeCompare(b));
 }
 
 /** The page of the published videos of each repository: the videos of the build of its main. */
@@ -545,10 +549,13 @@ async function buildsPage(
     return text(404, `there is no repository ${repository}`);
   }
   const before = url.searchParams.get("before");
-  const rows = await builds(env.DB, {
-    repository,
-    before: before == null || before === "" ? null : before,
-  });
+  const archived = repository == null ? new Set(await archivedRepositories(env.DB)) : new Set<string>();
+  const rows = (
+    await builds(env.DB, {
+      repository,
+      before: before == null || before === "" ? null : before,
+    })
+  ).filter((build) => !archived.has(build.repository));
   const listed: BuildRow[] = await Promise.all(
     rows.map(async (build) => {
       const deployment = await deploymentOfBuild(env.DB, build.id);
@@ -577,6 +584,7 @@ async function buildsPage(
 async function buildPage(request: Request, env: Env, config: Settings, id: string): Promise<Response> {
   const build = await buildOf(env.DB, id);
   if (build == null) return text(404, "not found");
+  if ((await archivedRepository(env.DB, build.repository)) != null) return text(404, "not found");
   const built = await readBuild(env.BUNDLES, build.repository, build.commit);
   const errors = built != null && "errors" in built ? built.errors : null;
   const videos = await videosOf(env, config, build.repository, built, build.commit);
@@ -620,7 +628,10 @@ async function deploymentsPage(
   }
   const beforeText = url.searchParams.get("before");
   const before = beforeText != null && /^\d+$/.test(beforeText) ? Number(beforeText) : null;
-  const rows = await deployments(env.DB, { repository, before });
+  const archived = repository == null ? new Set(await archivedRepositories(env.DB)) : new Set<string>();
+  const rows = (await deployments(env.DB, { repository, before })).filter(
+    (deployment) => !archived.has(deployment.repository),
+  );
   const listed: DeploymentRow[] = await Promise.all(
     rows.map(async (deployment) => {
       const built = await readBuild(env.BUNDLES, deployment.repository, deployment.commit);
@@ -659,6 +670,7 @@ async function deploymentPage(
   if (!/^\d+$/.test(idText)) return text(404, "not found");
   const deployment: DeploymentRecord | null | undefined = await deploymentOf(env.DB, Number(idText));
   if (deployment == null) return text(404, "not found");
+  if ((await archivedRepository(env.DB, deployment.repository)) != null) return text(404, "not found");
   const built = await readBuild(env.BUNDLES, deployment.repository, deployment.commit);
   const videos = await videosOf(env, config, deployment.repository, built, null);
   const row: DeploymentRow = {
@@ -735,6 +747,9 @@ export async function web(
   if (pathname.startsWith(`${API}/`)) {
     // A reader gets the answer of no route, not 403, so branch names do not leak.
     if ((await levelOf(request, config)) === "reader") return text(404, "not found");
+    const named = /^\/api\/artifacts\/namespaces\/[^/]+\/repos\/([^/]+)/.exec(pathname)?.[1];
+    const name = named == null ? null : decodePath(named);
+    if (name != null && (await archivedRepository(env.DB, name)) != null) return text(404, "not found");
     return artifactsHandler(env, config)(request);
   }
   const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
@@ -767,6 +782,9 @@ export async function web(
     const repository = repositoryRoute?.[1];
     if (repository != null) {
       if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
+      if ((await archivedRepository(env.DB, repository)) != null) {
+        return text(404, `there is no repository ${repository}`);
+      }
       if (repositoryRoute?.[2] == null) return mainPage(request, env, config, level, repository);
       if (repositoryRoute[2] === "deployments" && repositoryRoute?.[3] == null) {
         return deploymentsPage(request, url, env, config, level, repository);
@@ -802,6 +820,9 @@ export async function web(
     if (method === "POST") {
       const name = await field(request, "name");
       if (!validRepository(name)) return videosPage(request, env, config, level, { name: REPOSITORY_RULE });
+      if ((await archivedRepository(env.DB, name)) != null) {
+        return videosPage(request, env, config, level, { name: `the repository ${name} is archived` });
+      }
       using existing = await openRepository(env.ARTIFACTS, name);
       if (existing == null) {
         using repo = await makeRepository(env.ARTIFACTS, name);
@@ -833,12 +854,16 @@ export async function web(
   if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
   const section = repositoryRoute?.[2];
   const tail = repositoryRoute?.[3];
+  if ((await archivedRepository(env.DB, repository)) != null) {
+    if (method === "POST" && section === "branches" && tail != null) {
+      return text(403, `the repository ${repository} is archived`);
+    }
+    return text(404, `there is no repository ${repository}`);
+  }
   if (section == null) {
     if (method === "GET") return mainPage(request, env, config, level, repository);
     if (method === "DELETE") {
-      await env.ARTIFACTS.delete(repository);
-      await deleteHead(env.DB, repository);
-      await verdictsOfRepositoryDeleted(env.DB, repository);
+      await archiveRepository(env.DB, repository, sessionUser(request));
       return redirect("/");
     }
     return text(405, "not an action of the web app");

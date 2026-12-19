@@ -24,6 +24,7 @@ import { authorizeMedia, mediaUrl } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
 import { authorize, grantUser, oauthServer } from "./oauth.ts";
 import { contentType } from "./mime.ts";
+import { archivedRepository } from "./records.ts";
 import { mainOf } from "./repos.ts";
 import { levelOf, sessionUser } from "./session.ts";
 import { fileBody, readSite, siteFile } from "./site.ts";
@@ -57,6 +58,9 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
   if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
   const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
   if (built?.[1] != null) {
+    if ((await archivedRepository(env.DB, built[1])) != null) {
+      return text(404, `the repository ${built[1]} is archived`);
+    }
     const access = await linkAccess(request, url, config);
     if ("denied" in access) return access.denied;
     return builtLink(env, config, built[1], built[2], built[3] ?? "", access.user);
