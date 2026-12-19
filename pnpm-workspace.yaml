@@ -4,3 +4,7 @@ packages:
   - projects/*
   - fixtures
   - fixtures/kit-logo/logo-kit
+
+# Our own packages (aula and its sibling repositories) need no release-age wait.
+minimumReleaseAgeExclude:
+  - "@beff/*"
