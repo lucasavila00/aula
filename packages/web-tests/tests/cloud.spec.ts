@@ -1830,7 +1830,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.getByRole("button", { name: "Publish" }).click();
     await page.waitForURL(`${APP}/projects/finance/history/3`, { timeout: 240_000 });
     await expect(page.getByRole("heading", { name: /Version 3/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Changes" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
     const third = mainVersion(work);
     expect(third.parents).toEqual([previous]);
     const lines = third.message.split("\n");
