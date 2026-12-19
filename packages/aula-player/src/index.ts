@@ -5,8 +5,6 @@
 // player (`mountPages`, #1281).
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
-// oxlint-disable-next-line import/no-unassigned-import -- the stylesheet is imported for its effect
-import "./app.css";
 
 export { createApp, type Platform } from "./services.ts";
 export type { FilesLike, FilesModule } from "./capabilities.ts";

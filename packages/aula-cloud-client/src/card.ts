@@ -6,7 +6,7 @@
 
 import type { Card } from "aula-cloud-core";
 
-import { cardView, element, type CardActions } from "./card-view.ts";
+import { CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions } from "./card-view.ts";
 
 /** What a tool call answers: its text, and whether it refused. */
 interface ToolResult {
@@ -63,7 +63,7 @@ function render(result: ToolResult): void {
   if (list == null) return;
   list.replaceChildren();
   if (result.isError === true) {
-    list.append(element("p", "result refused", text(result)));
+    list.append(element("p", `${CARD_RESULT} ${CARD_REFUSED}`, text(result)));
     return;
   }
   for (const card of result.structuredContent?.cards ?? []) list.append(cardView(card, actions));

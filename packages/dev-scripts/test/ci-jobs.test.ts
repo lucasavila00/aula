@@ -109,14 +109,9 @@ test.each<[string, string[], CiJobs]>([
   [
     "the core of aula-cloud",
     ["packages/aula-cloud-core/src/x.ts"],
-    {
-      ...NONE,
-      lint: true,
-      pack: true,
-      vitest: "packages/aula-cloud-core/ packages/aula-cloud-worker/ packages/aula-storybook/",
-      web: "cloud",
-      webJobs: [...CLOUD_JOBS],
-    },
+    // The player reads aula-cloud-core, so the change reaches the CLI's bundle, the fixtures'
+    // sites and all the web tests.
+    { ...ALL_JOBS, rust: false },
   ],
   [
     "a Storybook story",

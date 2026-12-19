@@ -10,7 +10,7 @@ All of aula's own React code follows one set of rules and one build. This covers
 | Effects            | No React effects. The one exception is the player's `packages/aula-player/src/pages/dom-effects.ts`, which holds the DOM hooks that React cannot do with props.                                                                                                          |
 | Context            | No React context of aula. A component gets the DIY capabilities that it uses as a `capabilities` prop.                                                                                                                                                                   |
 | Manual memoization | No manual `useMemo`, `useCallback` or `memo`. The React Compiler memoizes the code.                                                                                                                                                                                      |
-| Build              | Vite with the React Compiler, through the shared plugin setup of `aula-engine/web`. Each build scopes the compiler to its own React source.                                                                                                                              |
+| Build              | Vite with the React Compiler, through the shared plugin setup of `aula-engine/web`. Each build scopes the compiler to its own React source. All React builds copy the one Tailwind stylesheet of `aula-ui`.                                                             |
 
 Vendored code is the only exception: Cloudflare's Kumo blocks in `packages/aula-cloud-client/src/kumo/` stay as `kumo add` copies them. Lint and format ignore them, and the React Compiler does not compile them.
 

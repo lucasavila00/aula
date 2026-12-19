@@ -22,6 +22,7 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Suspense, use, useRef, useState } from "react";
 
+import { PAGE_FOCUS } from "../focus.ts";
 import type { Shell } from "../shell.ts";
 
 /** The picture of the still of paragraph `paragraph` of chapter `chapter`, once it is painted. */
@@ -88,7 +89,9 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
   if (!ready || video == null) return null;
   const title = chapters[0]?.title ?? "";
   return (
-    <div className="pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:bg-page-bg wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left">
+    <div
+      className={`pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:bg-page-bg wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left ${PAGE_FOCUS}`}
+    >
       <article ref={shows} className="article mx-auto max-w-reading text-reading leading-reading">
         {asMarkdown ? (
           <pre id="markdown" className="markdown mt-aula-6 mb-0 font-mono break-words whitespace-pre-wrap">

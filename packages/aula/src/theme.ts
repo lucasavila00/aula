@@ -254,7 +254,7 @@ const PAGE_BACKGROUND: ColorPair = {
 };
 
 /** The share of the accent in the soft accent of the page (the chosen row): `--aula-accent-soft` of
- * `app.css` mixes the accent with the page background in sRGB. */
+ * the one stylesheet mixes the accent with the page background in sRGB. */
 const SOFT_SHARE = 0.12;
 
 /** The contrast that the accent needs on the page: it is the colour of text (WCAG 2.2 AA). */

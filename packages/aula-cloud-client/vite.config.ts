@@ -1,13 +1,13 @@
 // The Vite configuration of the web app of aula-cloud (ADR 28): the app bundle with the same
-// React Compiler plugin as the player (aula-engine/web), the one Tailwind stylesheet of
-// src/app.css, and the license texts of the packages that the app inlines. The build writes
-// app.js and app.css at the root of dist/app/, as the Worker's Inertia page loads them. The git
-// views are Cloudflare's Kumo (`src/kumo/`), which is not compiled.
+// React Compiler plugin as the player (aula-engine/web), the one Tailwind build of the repository
+// (generated/app.css of aula-ui, #2156), which the build copies, and the license texts of the
+// packages that the app inlines. The build writes app.js and app.css at the root of dist/app/, as
+// the Worker's Inertia page loads them. The git views are Cloudflare's Kumo (`src/kumo/`), which
+// is not compiled.
 import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import tailwindcss from "@tailwindcss/vite";
 import { reactCompiler } from "aula-engine/web";
 import { defineConfig, type Plugin } from "vite";
 
@@ -55,10 +55,22 @@ function licenses(): Plugin {
   };
 }
 
+/** Copies the one Tailwind build of the repository (aula-ui) as app.css. */
+function stylesheet(): Plugin {
+  return {
+    name: "aula-cloud-client-stylesheet",
+    apply: "build",
+    generateBundle() {
+      const source = readFileSync(fileURLToPath(new URL("../aula-ui/generated/app.css", import.meta.url)));
+      this.emitFile({ type: "asset", fileName: "app.css", source });
+    },
+  };
+}
+
 export default defineConfig({
   root: PACKAGE,
   base: "./",
-  plugins: [reactCompiler(/\/packages\/aula-cloud-client\/src\/(?!kumo\/)[^?]*\.tsx?$/), tailwindcss(), licenses()],
+  plugins: [reactCompiler(/\/packages\/aula-cloud-client\/src\/(?!kumo\/)[^?]*\.tsx?$/), stylesheet(), licenses()],
   oxc: { jsx: { runtime: "automatic", importSource: "react" } },
   build: {
     outDir: join(PACKAGE, "dist/app"),
@@ -70,8 +82,7 @@ export default defineConfig({
       output: {
         entryFileNames: "app.js",
         chunkFileNames: "assets/[name]-[hash].js",
-        assetFileNames: (asset) =>
-          asset.names.some((name) => name.endsWith(".css")) ? "app.css" : "assets/[name]-[hash][extname]",
+        assetFileNames: "assets/[name]-[hash][extname]",
       },
     },
   },

@@ -6,19 +6,24 @@
   "type": "module",
   "exports": {
     ".": "./src/top-bar.tsx",
-    "./data": "./src/parsers.ts",
-    "./top-bar.css": "./src/top-bar.css"
+    "./data": "./src/parsers.ts"
   },
   "scripts": {
-    "prepare": "beff -p beff.json",
+    "prepare": "beff -p beff.json && node scripts/css.ts",
     "build:parsers": "beff -p beff.json",
-    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+    "build:css": "node scripts/css.ts",
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
     "@beff/client": "^1.0.1",
-    "react": "^19.3.1"
+    "react": "^19.3.1",
+    "@cloudflare/kumo": "2.22.0"
   },
   "devDependencies": {
-    "@types/react": "^19.3.3"
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "tailwindcss": "^4.3.5"
   }
 }
