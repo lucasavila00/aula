@@ -3,7 +3,7 @@
 // after the position until they reach far enough. One rule, so the bar never says "ready" where the
 // build or the player waits.
 
-import type { PlayedVideo } from "aula-site";
+import type { PlayedVideo } from "./video-types.ts";
 
 /** A part of the video, from video second `start` to `end`. */
 export interface Span {

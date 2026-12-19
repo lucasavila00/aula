@@ -136,9 +136,6 @@ importers:
       aula-project:
         specifier: workspace:*
         version: link:../aula-project
-      aula-site:
-        specifier: workspace:*
-        version: link:../aula-site
       aula-video:
         specifier: workspace:*
         version: link:../aula-video
@@ -372,9 +369,6 @@ importers:
       aula-project:
         specifier: workspace:*
         version: link:../aula-project
-      aula-site:
-        specifier: workspace:*
-        version: link:../aula-site
       aula-video:
         specifier: workspace:*
         version: link:../aula-video
@@ -403,9 +397,6 @@ importers:
       aula-music:
         specifier: workspace:*
         version: link:../aula-music
-      aula-site:
-        specifier: workspace:*
-        version: link:../aula-site
       aula-video:
         specifier: workspace:*
         version: link:../aula-video
@@ -415,24 +406,6 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
-
-  packages/aula-site:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-      '@beff/diy':
-        specifier: ^0.0.38
-        version: 0.0.38
-      aula-engine:
-        specifier: workspace:*
-        version: link:../aula-engine
-      aula-music:
-        specifier: workspace:*
-        version: link:../aula-music
-      aula-voice:
-        specifier: workspace:*
-        version: link:../aula-voice
 
   packages/aula-storybook:
     dependencies:

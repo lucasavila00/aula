@@ -43,7 +43,7 @@
 // (a hold could not come), the sound still stalls at the end of the ready part, with its fade, and
 // it waits.
 
-import type { TimelineChapter } from "aula-site";
+import type { TimelineChapter } from "aula-project";
 import { chapterAt } from "./timeline.ts";
 
 /** Seconds of ready sound after the position: playback starts, or starts again after a seek or a

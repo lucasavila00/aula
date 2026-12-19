@@ -5,7 +5,7 @@
 // it does not know.
 
 import type { Captions } from "@beff/aula";
-import type { SiteListJson } from "aula-site";
+import type { SiteListJson } from "aula-engine";
 
 import parse from "../generated/parser.js";
 
@@ -57,7 +57,7 @@ export interface KeptMode {
   mode: "light" | "dark";
 }
 
-/** The site list (`SiteListJson` of `aula-site`), as `decode` of src/site-bundle.ts reads
+/** The site list (`SiteListJson` of aula-engine), as `decode` of src/site-bundle.ts reads
  * it: the diagnostics of its `Left`, or its `Right`: the site's `title`, its series and their
  * videos (each `views` among `VIEWS`), and its `paths` (the bundle folder of each video). */
 export type KeptSiteListJson = SiteListJson;

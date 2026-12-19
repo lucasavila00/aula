@@ -24,7 +24,7 @@ export interface PackageJson {
  * null blocks a subpath or a condition. */
 export type PackageExports = string | null | PackageExports[] | { [key: string]: PackageExports } | undefined;
 
-/** The data of a page of a site, in the element `PAGE_DATA_ID` of aula-site of its HTML: `aula
+/** The data of a page of a site, in the element `PAGE_DATA_ID` of the engine of its HTML: `aula
  * site` and `aula web` write it, and the page reads it before its site list. `list` is the
  * name of the site list at the site root, `weights` the weight file of aula-voice in the
  * language of the repository: its URL (from the site root, or absolute), which the early script

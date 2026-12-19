@@ -1,4 +1,4 @@
-import { PAGE_DATA_ID } from "aula-site";
+import { PAGE_DATA_ID } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { hostVoices, pageData } from "../src/page-data.ts";

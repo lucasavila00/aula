@@ -5,7 +5,7 @@
 // a move between the videos and the views puts a new URL in the browser's history with no load.
 // The app reads the place of the URL through `Router`.
 
-import type { ViewName } from "aula-site";
+import type { ViewName } from "aula-engine";
 
 /** The place of a URL: its video (null: the list), its view, and its fragment, with no `#`
  * ("": none). */

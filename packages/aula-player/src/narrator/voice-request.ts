@@ -10,8 +10,8 @@ import { Lazy } from "aula-engine/lazy";
 import { ISOLATION_FAIL_MARK, type IsolationPage, registerIsolation } from "../isolation/register.ts";
 
 /** What the build gives the head script: the names of the page's data element (`PAGE_DATA_ID` of
- * aula-site), of the page's Cache Storage (`ASSET_CACHE`) and of the mark of a page that plays a
- * video (`VIDEO_PAGE_MARK` of aula-site), and the message of a page that is not cross-origin
+ * aula-engine), of the page's Cache Storage (`ASSET_CACHE`) and of the mark of a page that plays a
+ * video (`VIDEO_PAGE_MARK` of aula-engine), and the message of a page that is not cross-origin
  * isolated in each language (`app.isolationError` of the UI strings, by tag): the script throws
  * the one of the page's `lang`. */
 export interface VoiceRequestConfig {

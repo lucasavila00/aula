@@ -7,10 +7,8 @@
 
 import type { Capabilities } from "@beff/diy";
 import { type Either, type Diagnostic, getEngine, type RunStorageCapability } from "aula-engine";
-import type { BuildState, BuiltChapter, Place, Tuning } from "aula-site";
+import type { BuildState, BuiltChapter, Place, SiteBundles, Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
-
-import type { SiteBundles } from "aula-project";
 
 /** A diagnostic with its text, as `renderDiagnostics` of `aula-engine` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the

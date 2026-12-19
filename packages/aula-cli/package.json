@@ -50,7 +50,6 @@
     "aula-voice": "workspace:*",
     "aula-music": "workspace:*",
     "aula-video": "workspace:*",
-    "aula-site": "workspace:*",
     "aula-project": "workspace:*",
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.38"

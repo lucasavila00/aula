@@ -62,4 +62,20 @@ export {
   REPOSITORY_ENTRY,
   workspaceHost,
 } from "./workspace.ts";
-export type { DeclaredModules, LoadedWorkspace, LoadFile, LocalVideo } from "./workspace.ts";
+export type { DeclaredModules, LoadedWorkspace, LoadFile, LocalVideo, SlideTextLayout } from "./workspace.ts";
+export type {
+  BuildLike,
+  BuildState,
+  BuildWatcher,
+  BuiltChapter,
+  Cue,
+  Pauses,
+  Place,
+  PlayedVideo,
+  PlayerTheme,
+  TimelineChapter,
+  Tuning,
+  VoiceCapability,
+  VoiceLike,
+} from "./video-types.ts";
+export { VIEWS } from "./views.ts";

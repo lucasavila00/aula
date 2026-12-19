@@ -14,6 +14,7 @@ import type {
   Either,
   FileUrl,
   Diagnostic,
+  Listing,
   NarrationCatalog,
   PinnedFile,
   RunStorageCapability,
@@ -21,7 +22,6 @@ import type {
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { SiteBundles } from "aula-project";
 import type { Speech as NarrationSpeech } from "aula-voice";
-import type { Listing } from "aula-site";
 import type { AssetStore } from "./asset-cache.ts";
 import type { Crash } from "./crash.ts";
 import type { PageVoice } from "./narrator/serve.ts";
@@ -45,7 +45,7 @@ export interface FilesLike {
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
    * paths. A file that the site does not list rejects with an error that names it. */
   hostedUrl(file: Pick<PinnedFile, "name" | "sha256">): Promise<string>;
-  /** The engine's catalog (`SiteList.catalog` of aula-site): the voices and the narration
+  /** The engine's catalog (`SiteList.catalog` of aula-engine): the voices and the narration
    * languages, for the page, which has no engine on its main thread. It rejects when the bundle
    * has diagnostics. */
   catalog(): Promise<NarrationCatalog>;

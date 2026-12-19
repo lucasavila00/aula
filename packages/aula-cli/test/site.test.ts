@@ -12,7 +12,6 @@ import { afterAll, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
 import { pickBed } from "aula-music";
-import { type SiteList, type SiteListJson, type Video, PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import {
@@ -22,10 +21,15 @@ import {
   type Host,
   estimateNarration,
   narrationScript,
+  PAGE_DATA_ID,
   type AssetsCapability,
   type PinnedFile,
+  type SiteList,
+  type SiteListJson,
   type TexCapability,
   type RunStorageCapability,
+  VIDEO_PAGE_MARK,
+  type Video,
 } from "aula-engine";
 import { catalogLanguage, catalogVoice, resolveChapters, renderChapter, videoRun } from "@beff/aula";
 import type { HostedFilesCapability } from "../src/capabilities.ts";
