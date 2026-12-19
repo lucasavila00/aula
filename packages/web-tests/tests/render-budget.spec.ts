@@ -46,10 +46,7 @@ interface Frames {
   seekWrites: string[];
 }
 
-test("while a chapter plays, the page writes its DOM only when something that shows changes", async ({
-  page,
-  browserName,
-}) => {
+test("while a chapter plays, the page writes its DOM only when something that shows changes", async ({ page }) => {
   test.setTimeout(4 * 60_000);
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
   await page.goto("/a-long-music-video/");
@@ -83,12 +80,10 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     );
   });
 
-  const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
-  await cdp?.send("Performance.enable");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
   const metrics = async (): Promise<Record<string, number>> =>
-    Object.fromEntries(
-      ((await cdp?.send("Performance.getMetrics"))?.metrics ?? []).map(({ name, value }) => [name, value]),
-    );
+    Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map(({ name, value }) => [name, value]));
   // The test watches the DOM changes from before the first count of the style recalculations to
   // after the last one. A frame where the page writes in the time between a count and the frames
   // of the test then has its DOM change in the count, as it has its style recalculation.
@@ -205,7 +200,7 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   const count = (name: string): number => (after[name] ?? 0) - (before[name] ?? 0);
   const layouts = count("LayoutCount");
   const styles = count("RecalcStyleCount");
-  const line = `${String(frames.frames)} frames, ${String(frames.changed)} with a DOM change, ${String(frames.unexplainedWrites.length)} with no change that shows, ${String(frames.texts)} changes of the time or the caption${cdp ? `, ${String(layouts)} layouts, ${String(styles)} style recalculations` : ""}.`;
+  const line = `${String(frames.frames)} frames, ${String(frames.changed)} with a DOM change, ${String(frames.unexplainedWrites.length)} with no change that shows, ${String(frames.texts)} changes of the time or the caption, ${String(layouts)} layouts, ${String(styles)} style recalculations.`;
   console.log(line);
   test.info().annotations.push({ type: "DOM writes", description: line });
 
@@ -225,11 +220,9 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   // CPU), and the ratio failed only where the browser was slow. Whether a frame's change is
   // explained does not depend on how many frames the browser drew.
   expect(frames.unexplainedWrites).toEqual([]);
-  if (cdp) {
-    // About one layout for each change of a text: no layout on the other frames. Before #837 the
-    // page did a layout on each frame.
-    expect(layouts).toBeLessThanOrEqual(frames.texts + 3);
-    // A style recalculation only on a frame with a change.
-    expect(styles).toBeLessThanOrEqual(frames.changed + 3);
-  }
+  // About one layout for each change of a text: no layout on the other frames. Before #837 the
+  // page did a layout on each frame.
+  expect(layouts).toBeLessThanOrEqual(frames.texts + 3);
+  // A style recalculation only on a frame with a change.
+  expect(styles).toBeLessThanOrEqual(frames.changed + 3);
 });

@@ -9,9 +9,8 @@ import { press } from "../controls.ts";
 
 // The site is one app (#1281): each URL form of a site opens cold on a static host, and a move
 // between the videos and the views does not load the page again. It runs on the series under a
-// base path (the "base" group) and on the fixtures at the root of their host (the "site" group):
-// the two sites have start-here (with its article) and next-steps (whose theme turns its article
-// off). A fake narrator speaks silence at once (fast-narrator.ts).
+// base path (the "base" group): the site has start-here (with its article) and next-steps (whose
+// theme turns its article off). A fake narrator speaks silence at once (fast-narrator.ts).
 
 const SPEAK_MS = 50;
 

@@ -27,8 +27,6 @@ declare global {
 
 test.describe.configure({ mode: "serial" });
 
-test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
-
 const [first] = FIXTURES;
 if (!first) throw new Error("no example project");
 const { title } = first;
@@ -79,7 +77,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  // In the browsers this file skips, the page was never opened.
+  // A failed beforeAll opened no page.
   await page?.close();
 });
 
