@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,6 +27,7 @@ import {
   token,
   upload,
   uploadUrl,
+  wrangler,
 } from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
 
@@ -38,7 +39,7 @@ import { plays } from "../host-page.ts";
 // Containers in Docker). The tokens come from a real Keycloak (Docker, the realms of ../keycloak/).
 // Through the MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with
 // one video each), checks each refusal, and Playwright plays a link. Then real `git` pushes a repository
-// of two videos of the fixtures (with the packed aula and CLI in vendor/) to branches through the
+// of two videos of the fixtures (npm ci gets the packed aula and CLI from R2) to branches through the
 // git URL of `remote`. Each push is built in a Container: the test plays a preview link of `list`,
 // sees the errors of a broken commit and of a repository of another language, the requests that code in
 // the Container can make, and `publish` (the first main, a fast-forward, a merge and a conflict).
@@ -80,19 +81,45 @@ const FINANCE = [
 /** The entry of the repository "onboarding": one video, two-columns-short with another title. */
 const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
 
+/** The packed aula and CLI of this checkout (no version of them is on npm), put into the R2 of
+ * `aula-cloud dev` of `app` as hosted files: the Worker serves them to the Container at `origin`,
+ * as it serves npm's registry. Gives the path and the URL of each. */
+async function hostPacked(app: string, origin: string, packed: { aula: string; cli: string }) {
+  const hosted: Record<string, { path: string; url: string }> = {};
+  for (const [name, path] of [
+    ["aula", packed.aula],
+    ["aula-cli", packed.cli],
+  ] as const) {
+    const sha256 = createHash("sha256")
+      .update(await readFile(path))
+      .digest("hex");
+    wrangler(app, [
+      "r2",
+      "object",
+      "put",
+      `aula-cloud-bundles/hosted/${sha256}/${name}.tgz`,
+      "--file",
+      path,
+      "--local",
+    ]);
+    hosted[name] = { path, url: `${origin}/npm/${sha256}/${name}.tgz` };
+  }
+  return hosted;
+}
+
 /** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
- * with the entry `entry`, the example kit and the packed aula and CLI in vendor/, and its
- * package-lock.json: what Claude pushes. Gives its folder. */
+ * with the entry `entry`, the example kit, and its package-lock.json, whose aula and CLI are the
+ * packed ones at their URLs in `hosted`: what Claude pushes. Gives its folder. */
 async function testRepository(
   folder: string,
-  packed: { aula: string; cli: string },
+  hosted: Record<string, { path: string; url: string }>,
   name: string,
   entry: string,
 ): Promise<string> {
   const repository = join(folder, `${name}-repository`);
+  // The lock file is made from a copy of the packed files, then names their URLs.
   await mkdir(join(repository, "vendor"), { recursive: true });
-  await cp(packed.aula, join(repository, "vendor/aula.tgz"));
-  await cp(packed.cli, join(repository, "vendor/aula-cli.tgz"));
+  for (const [file, { path }] of Object.entries(hosted)) await cp(path, join(repository, `vendor/${file}.tgz`));
   for (const video of ["two-columns", "two-columns-short"]) {
     await cp(join(ROOT, "fixtures", video), join(repository, video), { recursive: true });
   }
@@ -123,6 +150,14 @@ async function testRepository(
   await writeFile(join(repository, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
   await writeFile(join(repository, ".gitignore"), "node_modules/\n");
   run("npm", ["install", "--package-lock-only", "--no-audit", "--no-fund"], repository);
+  for (const file of ["package.json", "package-lock.json"]) {
+    let text = await readFile(join(repository, file), "utf8");
+    for (const [packed, { url }] of Object.entries(hosted)) text = text.replaceAll(`file:vendor/${packed}.tgz`, url);
+    await writeFile(join(repository, file), text);
+  }
+  await rm(join(repository, "vendor"), { recursive: true });
+  // A file of 2 MiB that does not compress: a push over 1 MiB.
+  await writeFile(join(repository, "recording.bin"), randomBytes(2 * 1024 * 1024));
   return repository;
 }
 
@@ -251,10 +286,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
   // repositories in git, the player and aula-cloud for the app.
   const { packed } = cloud;
-  const source = await testRepository(temp.path, packed, "finance", FINANCE);
-  const onboardingSource = await testRepository(temp.path, packed, "onboarding", ONBOARDING);
-  const short = join(onboardingSource, SHORT);
-  await writeFile(short, (await readFile(short, "utf8")).replace("say`Two Columns Short`", "say`Your First Week`"));
   run("tar", ["-xzf", packed.cloud], temp.path);
   const app = join(temp.path, "videos-app");
   run("node", ["package/dist/cli.js", "init", app, "--language", "en"], temp.path);
@@ -264,6 +295,11 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const hostedFiles = await putHosted(app, manifest);
   const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
   const hostedSha256 = String(Reflect.get(Object(hostedFiles[0]), "sha256"));
+  const hosted = await hostPacked(app, new URL(hostedUrl).origin, packed);
+  const source = await testRepository(temp.path, hosted, "finance", FINANCE);
+  const onboardingSource = await testRepository(temp.path, hosted, "onboarding", ONBOARDING);
+  const short = join(onboardingSource, SHORT);
+  await writeFile(short, (await readFile(short, "utf8")).replace("say`Two Columns Short`", "say`Your First Week`"));
 
   const site = (name: string, video: string) => fixtureSite(join(temp.path, name), video);
   /** The site of two-columns with its manifest changed by `change`, as a tar. */
@@ -386,7 +422,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect((await tool(bearer, "remote", { repository: "../finance" })).refused).toBe(true);
     const url = await remoteUrl(bearer, "finance");
     gitOk(temp.path, "clone", url, work);
-    // The repository with the packed packages of aula in vendor/ (about 32 MB): over 1 MiB, git sends a
+    // The repository with recording.bin (2 MiB): over 1 MiB, git sends a
     // probe request first (its body is only a flush, 0000).
     await cp(source, work, { recursive: true });
     gitOk(work, "switch", "-c", "maria/two-columns");
@@ -403,8 +439,8 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(gitOk(back, "rev-parse", "HEAD")).toBe(commits["maria/two-columns"]);
     // The same bytes. `equals`: a deep equality of the two buffers of 17 MB takes about 20 s, and
     // blocks the event loop that long.
-    const cloned = await readFile(join(back, "vendor/aula-cli.tgz"));
-    expect(cloned.equals(await readFile(join(work, "vendor/aula-cli.tgz")))).toBe(true);
+    const cloned = await readFile(join(back, "recording.bin"));
+    expect(cloned.equals(await readFile(join(work, "recording.bin")))).toBe(true);
   });
 
   // The other branches start from the first commit: their builds run at the same time.
@@ -426,9 +462,8 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     );
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
-    // The branch has no package and no vendor/, so its Container fetches and installs less.
+    // The branch has no package, so its Container installs nothing.
     await branch("egress", base, async () => {
-      await rm(join(work, "vendor"), { recursive: true });
       await writeFile(join(work, "probe.cjs"), probe(hostedUrl));
       const bare = { name: "finance", private: true, scripts: { preinstall: "node probe.cjs" } };
       await writeFile(join(work, "package.json"), JSON.stringify(bare, null, 2) + "\n");
