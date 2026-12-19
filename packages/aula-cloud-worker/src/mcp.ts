@@ -4,7 +4,7 @@
 
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 
-import { type Built, ERRORS_LENGTH, readBuild, videoLinks } from "./build.ts";
+import { type Built, ERRORS_LENGTH, readBuild, readRunning, type Running, stepLine, videoLinks } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { list, remote, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, cardLine, MOST_CARDS, show } from "./show.ts";
@@ -40,7 +40,7 @@ A video in a repository:
 1. Call remote with the name of the repository. The answer has its git URL.
 2. Clone it (git clone <URL>), or add it to a folder that has the source (git remote add origin <URL>).
 3. Work on a branch (git switch -c <name>), commit, and push the branch (git push origin <name>). The app builds each pushed commit of a branch.
-4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended.
+4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
 6. Call show with the links, so that the person sees the videos.
 7. When the person wants the video published, call publish with the commit. Only publish moves main: a push to main is refused.
@@ -64,18 +64,24 @@ The links. Give the person only links that list, upload or publish gave:
 - ${app.origin}/v/<id>/ plays an upload.
 A repository of one video has no <video> part: ${app.origin}/r/<repository>/@<commit>/ and ${app.origin}/r/<repository>/.`;
 
-/** The line of a branch in list: its commit, and its links or the errors of its build. */
+/** The lines of a branch in list: its commit, and its links or the errors of its build, then the
+ * time of each step; or the step of the build that runs, and the seconds since the push. */
 function branchLine(
   app: URL,
   repository: string,
   name: string,
   commit: string,
   built: Built | null | undefined,
+  running: Running | null | undefined,
 ): string {
   const head = `  ${name} @${commit}`;
-  if (built == null) return `${head}: building`;
-  if ("errors" in built) return `${head}: the build failed\n${built.errors.replace(/^/gm, "    ")}`;
-  return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}`;
+  if (built == null) {
+    if (running == null) return `${head}: building`;
+    return `${head}: building: ${running.step}, ${String(Math.round((Date.now() - running.started) / 1000))} s`;
+  }
+  const times = built.steps == null ? "" : `\n    ${stepLine(built.steps)}`;
+  if ("errors" in built) return `${head}: the build failed${times}\n${built.errors.replace(/^/gm, "    ")}`;
+  return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${times}`;
 }
 
 export function mcpServer(env: Env, config: Settings): McpServer {
@@ -101,7 +107,7 @@ export function mcpServer(env: Env, config: Settings): McpServer {
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, or building. A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each other branch are of its commit (/r/<repository>/@<commit>/<video>/). A repository of one video has no <video> part.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each other branch are of its commit (/r/<repository>/@<commit>/<video>/). A repository of one video has no <video> part.`,
     },
     async () => {
       const repositories = await list(env.ARTIFACTS);
@@ -111,9 +117,9 @@ export function mcpServer(env: Env, config: Settings): McpServer {
       for (const { repository, branches } of repositories) {
         lines.push(branches.length === 0 ? `${repository}: no branch` : repository);
         for (const { name, commit } of branches) {
-          lines.push(
-            branchLine(config.app, repository, name, commit, await readBuild(env.BUNDLES, repository, commit)),
-          );
+          const built = await readBuild(env.BUNDLES, repository, commit);
+          const running = built == null ? await readRunning(env.BUNDLES, repository, commit) : null;
+          lines.push(branchLine(config.app, repository, name, commit, built, running));
         }
       }
       return answer(lines.join("\n"), false);
