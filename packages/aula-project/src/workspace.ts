@@ -61,6 +61,9 @@ export interface LocalVideo {
   /** The file of its `AulaVideo` call, as the host names it (in a workspace: its path from the
    * root, such as `01-intro/video.ts`). `aula web` finds the video of a changed file with it. */
   file: string;
+  /** The place of its `AulaVideo` call: `repository-layout` warns there when the video module is
+   * not `<id>/index.ts`. */
+  place: Location;
   /** The id of its series (`ResolvedVideo.series`). */
   series: string;
   title: string;
@@ -451,9 +454,11 @@ export function localProject(
    * engine's `slideLayout` of all its paragraphs in the body face of the theme, computed on its
    * first text scene and kept for the rest. */
   let slideLayout: { size: number; lines: Map<string, string[]> } | undefined | null;
+  const place = definedAt(definition, host);
   return {
     id: definition.id,
-    file: definedAt(definition, host).file,
+    file: place.file,
+    place: { file: place.file, line: place.line, col: place.col },
     series: definition.series,
     title: definition.title,
     draft: definition.draft ?? false,

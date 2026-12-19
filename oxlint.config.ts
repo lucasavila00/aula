@@ -332,7 +332,7 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/repos.ts#repository",
           "packages/aula-cloud-worker/src/repos.ts#makeRepository",
           "packages/aula-cloud-worker/src/upload.ts#storeSite",
-          "packages/aula-cloud-worker/src/upload.ts#store",
+          "packages/aula-cloud-worker/src/upload.ts#indexedStream",
           "packages/aula-cloud-worker/src/upload.ts#parseManifest",
           "packages/aula-cloud-worker/src/upload.ts#isSiteList",
           "packages/aula-cloud-worker/src/players.ts#playerOrRefusal",

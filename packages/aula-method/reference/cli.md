@@ -40,6 +40,28 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - A failed step does not stop the other steps. Each failed step is an `install-failed` error with the path, the reason and what to do next. The exit code is then 1.
 - `--dry-run` prints each step that it would do, and changes nothing. It gives the same errors and the same exit code.
 
+## Repository layout
+
+`aula check` suggests one layout for a repository. It warns `repository-layout` and `repository-import` for each module or import that is not in it. A warning does not stop a command; with `"warningsAreErrors": true` in `aula.json`, each of these warnings is an error ([Exit codes](#exit-codes)).
+
+```text
+finance/
+├── aula.json  package.json  theme.ts
+├── index.ts                    the list: AulaLibrary or AulaSeries of the videos
+├── shared/                     code that any video can import
+└── compound-interest/          one video: the folder has the name of the video id
+    ├── index.ts                AulaVideo
+    ├── thumbnail.ts
+    ├── what-interest-is.ts     a chapter
+    └── names.ts  chart.svg     the other files of the video
+```
+
+- The module of a video is `<id>/index.ts`. A chapter module is a file directly in the folder of its video (`repository-layout`).
+- Each other module of the repository is in a video folder or in `shared/`, or is the entry or the theme (`repository-layout`).
+- A file of a video imports only its own folder, `shared/` and packages. `shared/` and the theme import only `shared/` and packages (`repository-import`).
+- A repository of one video with no folders (`aula.json` beside the chapters) gets no warning for this layout. The rules start when the entry is a series or a library.
+- `aula check` checks only the modules of the bundle: a file that no module imports is not checked (ADR 16). A module of a package is not a module of the repository.
+
 ## check
 
 - It checks each video of the repository, or the one that `--video` names.
@@ -149,6 +171,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | Slides | `slide-empty` (off with `page.slides: false`) |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-symbols`, `pronounce-empty`, `pronounce-error`, `lexicon-symbols`, `lexicon-no-phonemes`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `misaki-read-error` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `accent-contrast`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
+| Repository layout | `repository-layout`, `repository-import` |
 | Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `unreachable`, `js-callback-threw`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

@@ -1,5 +1,5 @@
 import { AulaSeries } from "@beff/aula";
-import fromRequestToVideo from "./01-from-request-to-video/index.ts";
+import fromRequestToVideo from "./from-request-to-video/index.ts";
 
 // The real videos of the public website in Spanish, in this order.
 export default AulaSeries({

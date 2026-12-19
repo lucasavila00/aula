@@ -1,5 +1,12 @@
 # @beff/aula-cli
 
+## 0.39.0
+
+### Minor Changes
+
+- 06a8795: `aula check --snapshot <file>` writes a JSON snapshot of the checked videos and their chapters: each video's `id`, `title`, `head` hash and chapters, and each chapter's `id`, `heading`, `fingerprint` and timeline `items`. The head hash covers the video's manifest data (title, description, narrator and music), title card scene and thumbnail scene; the fingerprint covers the chapter's scene, narration script and the bytes of the pictures and clips it shows. A draft video is not in the snapshot, and a check with an error writes no snapshot.
+- ab40102: `aula check` warns `repository-layout` and `repository-import` when a repository is not in the suggested layout. A video module is `<id>/index.ts`, its chapters are directly in its folder, other code is in a video folder or `shared/`, videos import only their own folder, `shared/` and packages, and `shared/` and the theme import only `shared/` and packages. A repository of one video with no folders gets no warning. The warnings do not change the exit code unless `aula.json` has `"warningsAreErrors": true`. The reference and the `aula-video` skill describe the layout.
+
 ## 0.38.0
 
 ### Minor Changes

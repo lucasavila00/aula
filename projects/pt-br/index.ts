@@ -1,5 +1,5 @@
 import { AulaSeries } from "@beff/aula";
-import fromRequestToVideo from "./01-from-request-to-video/index.ts";
+import fromRequestToVideo from "./from-request-to-video/index.ts";
 
 // Os vídeos reais do site público, nesta ordem.
 export default AulaSeries({

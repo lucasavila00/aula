@@ -20,7 +20,7 @@ import {
   Text,
 } from "@cloudflare/kumo";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareBranches } from "@cloudflare/artifacts/react";
-import { Link, type ResolvedComponent, router, usePage } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import {
   type AuthorizeProps,
   branchUrl,
@@ -48,6 +48,7 @@ import {
   type DeploymentRow,
   type DeploymentsProps,
   type Level,
+  type Pages,
   type RepositoryBuildsProps,
   type RepositoryDeploymentsProps,
   type RepositoryProps,
@@ -1167,7 +1168,7 @@ function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
 }
 
 /** The component of each page, by the name that the Worker gives. */
-export const pages: Readonly<Record<string, ResolvedComponent>> = {
+export const pages: { readonly [Name in keyof Pages]: (props: Pages[Name]) => ReactNode } = {
   Authorize,
   Videos,
   Repository,

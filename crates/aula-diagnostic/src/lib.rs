@@ -108,6 +108,11 @@ impl Diagnostic {
         Diagnostic::new(Severity::Error, message)
     }
 
+    /// A warning.
+    pub fn warning(message: impl Into<String>) -> Diagnostic {
+        Diagnostic::new(Severity::Warning, message)
+    }
+
     /// With a stable `code` (kebab-case), for tests and for `aula check --json`.
     pub fn code(mut self, code: impl Into<String>) -> Diagnostic {
         self.code = Some(code.into());

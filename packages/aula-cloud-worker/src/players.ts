@@ -101,7 +101,7 @@ export async function ensurePlayer(env: PlayerEnv, version: string, get: Fetch):
     body,
     PLAYER_LIMIT,
     new Refusal(400, `the player package of aula ${version} is larger than ${String(PLAYER_LIMIT / 1_000_000)} MB`),
-    async (path, _size, data) => {
+    async (path, _size, _offset, data) => {
       if (!path.startsWith(PLAYER_PREFIX)) return;
       const name = path.slice(PLAYER_PREFIX.length);
       const bytes = concat(await collect(data));

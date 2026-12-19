@@ -280,8 +280,8 @@ async function gatedCheck(
       throw new Error("check-series tests do not spawn");
     },
   });
-  /** The gate of the video of a cue of the series fixture: the cues of `01-start-here` say "Start
-   * Here" and "A dot appears", those of `02-next-steps` "Next Steps" and "A dot moves". */
+  /** The gate of the video of a cue of the series fixture: the cues of `start-here` say "Start
+   * Here" and "A dot appears", those of `next-steps` "Next Steps" and "A dot moves". */
   const gateOf = (words: readonly string[]): { wait: Promise<void>; fail: boolean } => {
     const current = gates[words.some((word) => /^(Start|appears)/.test(word)) ? 0 : 1];
     return { wait: current?.wait ?? Promise.resolve(), fail: current?.fail ?? false };
@@ -1027,4 +1027,85 @@ test("the videos of aula web load when a chapter module of one of them does not 
       },
     ],
   });
+});
+
+/** A chapter module of `id` for a repository layout test. */
+function layoutChapter(id: string): string {
+  return [
+    'import { AulaChapter, paragraph, say } from "@beff/aula";',
+    `export default AulaChapter({ id: "${id}", heading: say\`One\`, metaphor: "a square", camera: "off", timeline: () => [paragraph({}, {}), say\`A square appears.\`] });`,
+    "",
+  ].join("\n");
+}
+
+/** A series repository in a temporary folder with two videos: `demo` has its module and chapter in
+ * the wrong paths, and `shared/colors.ts` imports the theme. The caller disposes the folder. */
+async function layoutRepository(strict: boolean) {
+  const folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-layout-"));
+  const repository = folder.path;
+  await fs.mkdir(path.join(repository, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(repository, "node_modules/@beff/aula"));
+  const files: Record<string, string> = {
+    "aula.json": JSON.stringify({
+      entry: "./index.ts",
+      theme: "./theme.ts",
+      language: "en",
+      ...(strict ? { warningsAreErrors: true } : {}),
+    }),
+    "theme.ts": "export default {};\n",
+    "index.ts": [
+      'import { AulaSeries } from "@beff/aula";',
+      'import demo from "./demo/video.ts";',
+      'import other from "./other/index.ts";',
+      'export default AulaSeries({ id: "layout", title: "Layout", videos: [demo, other] });',
+      "",
+    ].join("\n"),
+    "shared/colors.ts": ['import theme from "../theme.ts";', "export const color = theme ? 1 : 2;\n"].join("\n"),
+    "demo/video.ts": [
+      'import { AulaVideo, say } from "@beff/aula";',
+      'import { color } from "../shared/colors.ts";',
+      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "demo", music: false, storyboard: String(color), title: say`Demo`, chapters: [() => import("./chapters/one.ts")] });',
+      "",
+    ].join("\n"),
+    "demo/thumbnail.ts": THUMBNAIL_MODULE,
+    "demo/chapters/one.ts": layoutChapter("one"),
+    "other/index.ts": [
+      'import { AulaVideo, say } from "@beff/aula";',
+      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "other", music: false, title: say`Other`, chapters: [() => import("./one.ts")] });',
+      "",
+    ].join("\n"),
+    "other/thumbnail.ts": THUMBNAIL_MODULE,
+    "other/one.ts": layoutChapter("one"),
+  };
+  for (const [file, text] of Object.entries(files)) {
+    await fs.mkdir(path.dirname(path.join(repository, file)), { recursive: true });
+    await fs.writeFile(path.join(repository, file), text);
+  }
+  return folder;
+}
+
+test("a repository outside the suggested layout warns repository-layout and repository-import, and warningsAreErrors applies", async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using loose = await layoutRepository(false);
+  const looseCheck = await withCaps(
+    (capabilities) => checkRepository(capabilities, ROOT, loose.path, [], false, false, undefined),
+    () => 0,
+    4,
+  );
+  expect(looseCheck.ok).toBe(true);
+  const looseText = looseCheck.out.join("\n");
+  expect(looseText).toContain("warning[repository-layout]");
+  expect(looseText).toContain("warning[repository-import]");
+  expect(looseText).toContain("0 errors, 3 warnings");
+  await using strict = await layoutRepository(true);
+  const strictCheck = await withCaps(
+    (capabilities) => checkRepository(capabilities, ROOT, strict.path, [], false, false, undefined),
+    () => 0,
+    4,
+  );
+  expect(strictCheck.ok).toBe(false);
+  const strictText = strictCheck.out.join("\n");
+  expect(strictText).toContain("error[repository-layout]");
+  expect(strictText).toContain("error[repository-import]");
+  expect(strictText).toContain("3 errors, 0 warnings");
 });

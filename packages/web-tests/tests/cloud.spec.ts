@@ -1,9 +1,20 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtempDisposable,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import process from "node:process";
 
 import { expect } from "@playwright/test";
@@ -341,6 +352,28 @@ function gitShellOk(cwd: string, script: string): string {
 
 /** A string for the shell, in single quotes. */
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
+
+/** The largest file of the site in `folder`, except the player's files: its path and its bytes. */
+async function largestFile(folder: string): Promise<{ path: string; bytes: Uint8Array }> {
+  let best: { path: string; size: number } | null | undefined = null;
+  for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const full = join(entry.parentPath, entry.name);
+    const path = relative(folder, full).split(sep).join("/");
+    if (/^(assets\/|isolation\.js$)/.test(path)) continue;
+    const size = (await stat(full)).size;
+    if (best == null || size > best.size) best = { path, size };
+  }
+  if (best == null) throw new Error(`there is no file in ${folder}`);
+  return { path: best.path, bytes: new Uint8Array(await readFile(join(folder, best.path))) };
+}
+
+/** The path of a file of a site in a URL: each segment encoded, the `/` kept. */
+const mediaPath = (path: string): string =>
+  path
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
 
 test("aula-cloud: an upload gives a link that plays, and git keeps a repository, with the tokens of the app", async ({
   browser,
@@ -752,6 +785,17 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       expect(await bundle.json()).toMatchObject({ id: video });
     }
     expect((await fetch(`${APP}/v/nosuchlinkxx/`)).status).toBe(404);
+    // A Range request of the largest file of the site is a 206 with those bytes; a path that the
+    // index does not have is 404.
+    const siteId = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
+    const largest = await largestFile(first);
+    const ranged = await fetch(`${MEDIA}/s/${siteId}/${mediaPath(largest.path)}`, {
+      headers: { Range: "bytes=0-99" },
+    });
+    expect(ranged.status).toBe(206);
+    expect(ranged.headers.get("content-range")).toBe(`bytes 0-99/${String(largest.bytes.length)}`);
+    expect(Buffer.from(await ranged.arrayBuffer()).equals(Buffer.from(largest.bytes.subarray(0, 100)))).toBe(true);
+    expect((await fetch(`${MEDIA}/s/${siteId}/not-in-the-site`)).status).toBe(404);
   });
 
   await test.step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
@@ -895,9 +939,18 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   await test.step("the preview link of a commit plays", async () => {
     const target = await fetch(preview("maria/two-columns", "two-columns"), { redirect: "manual" });
     expect(target.status).toBe(302);
-    expect(target.headers.get("location")).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    expect(target.headers.get("location")).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await page.goto(preview("maria/two-columns", "two-columns"));
     await plays(page);
+    // The built site serves a Range request of a file of its tar and a 404 for a missing path.
+    const id = /\/s\/([a-z2-7]+)\//.exec(target.headers.get("location") ?? "")?.[1] ?? "";
+    const path = `${MEDIA}/s/${id}/two-columns/aula-bundle.json`;
+    const ranged = await fetch(path, { headers: { Range: "bytes=0-99" } });
+    expect(ranged.status).toBe(206);
+    const full = Buffer.from(await (await fetch(path)).arrayBuffer());
+    expect(ranged.headers.get("content-range")).toBe(`bytes 0-99/${String(full.length)}`);
+    expect(Buffer.from(await ranged.arrayBuffer()).equals(full.subarray(0, 100))).toBe(true);
+    expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`)).status).toBe(404);
   });
 
   await test.step("publish refuses a commit that failed its build, and publishes onboarding", async () => {
@@ -1020,7 +1073,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const opened = page.waitForRequest(`${APP}/r/finance/two-columns/`);
     await video.click();
     await opened;
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await plays(page);
 
     // A reader gets 404, not 403, for the writer pages (builds, branches, code, actions, git views).
@@ -1213,7 +1266,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const bob = commits["bob/columns"] ?? "";
     const link = preview("bob/columns", "two-columns");
     await page.goto(link);
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await plays(page);
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
@@ -1256,7 +1309,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const opened = page.waitForRequest(`${APP}/r/finance/two-columns/`);
     await video.click();
     await opened;
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await plays(page);
 
     // The Code tab shows the files of main, and a file opens at its blob URL.
@@ -1319,7 +1372,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const opened = page.waitForRequest(`${APP}/r/onboarding/two-columns-short/`);
     await firstWeekLink.click();
     await opened;
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns-short/$`));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns-short/(?:\\?.*)?$`));
     await plays(page);
   });
 
@@ -1423,7 +1476,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const deploymentHref = await row.getByRole("link", { name: bob.slice(0, 7), exact: true }).getAttribute("href");
     expect(deploymentHref).toMatch(/^\/deployments\/\d+$/);
     await page.goto(published("two-columns"));
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
     await plays(page);
     const bar = page.locator(".aula-top-bar");
     await expect(bar.getByRole("link", { name: "published", exact: true })).toHaveAttribute(

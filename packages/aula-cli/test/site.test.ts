@@ -319,10 +319,10 @@ test(
     expect(entry).toContain('from "./aula-provide-beff-aula.js"');
     expect(entry).not.toContain("assets/");
     const map = await fs.readFile(path.join(out, "start-here", `${manifest.entry}.map`), "utf8");
-    expect(map).toContain('"tree:01-start-here/index.ts"');
+    expect(map).toContain('"tree:start-here/index.ts"');
     // A chapter is a lazy part: a file of its own, not in the entry file. The bundle of a video
     // has its own chapters only.
-    expect(map).not.toContain('"tree:01-start-here/a-dot-appears.ts"');
+    expect(map).not.toContain('"tree:start-here/a-dot-appears.ts"');
     const nextCode = (await manifestOf(out, "next-steps")).files.map((file) => file.path);
     const startCode = manifest.files.map((file) => file.path);
     expect(startCode.filter((file) => !nextCode.includes(file)).length).toBeGreaterThan(0);

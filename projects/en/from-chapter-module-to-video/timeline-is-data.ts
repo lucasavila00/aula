@@ -139,7 +139,7 @@ export default AulaChapter({
 
     return [
       paragraph`a chapter module goes in and a narrated video comes out.`({
-        sources: [CHAPTERS, ENGINE, "03-inside-the-rust-engine/index.ts"],
+        sources: [CHAPTERS, ENGINE, "inside-the-rust-engine/index.ts"],
       }),
       say`An aula chapter is one TypeScript module.`,
       show`a code panel fades in at the left: a short AulaChapter excerpt with a heading, a metaphor and a timeline function``25%`(

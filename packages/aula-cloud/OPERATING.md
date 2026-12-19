@@ -263,7 +263,8 @@ aula-cloud build finance@1a2b3c4: npm ci 41.3 s
 aula-cloud build finance@1a2b3c4: player 0.1 s
 aula-cloud build finance@1a2b3c4: aula check 95.0 s
 aula-cloud build finance@1a2b3c4: aula site 20.4 s
-aula-cloud build finance@1a2b3c4: store 3.2 s
+aula-cloud build finance@1a2b3c4: player 0.1 s
+aula-cloud build finance@1a2b3c4: store 0.8 s
 ```
 
 The build of a publish that merges has `with main` after the commit, and a step `merge`.
@@ -281,7 +282,7 @@ A build has 30 minutes, and the app does not start it again. The Worker logs a J
 
 | Key | Is | If you delete it |
 | --- | --- | --- |
-| `sites/<id>/…`, `sites/<id>.json` | The files of one upload or of one build. | Each link of that site stops, a published link too. |
+| `sites/<id>.tar`, `sites/<id>.json` | The files of one upload or of one build as one tar, and the index of its files (their offsets, sizes and content types, the aula version and the open path). | Each link of that site stops, a published link too. |
 | `builds/<repository>/<commit>.json` | The result of the build of a commit. | The commit shows as building, gets no new build, and cannot be published. |
 | `running/<repository>/<commit>.json` | The step of a build that runs. The build deletes it when it ends. | `list` shows only `building` for that commit. |
 | `hosted/<sha256>/<name>` | The hosted files of the language. | Each build fails, and the repositories with `cloud` cannot download them. Delete the install and deploy it again. |

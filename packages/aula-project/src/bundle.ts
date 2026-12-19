@@ -21,6 +21,7 @@ import {
   type ImportProblem,
   isAssetFile,
   isModuleFile,
+  type Location,
   missingFile,
   unknownFile,
   type Either,
@@ -70,6 +71,12 @@ export interface Bundle {
   /** The metafile of esbuild: `loadedInputs`, `lazyOutputs` and `bundleGraph` read it. */
   metafile: Metafile;
   inputs: string[];
+  /** The `import` statements of each module of the tree: the module that each imports and the
+   * place of its specifier in the importing module, from the root of the tree. */
+  imports: readonly {
+    module: string;
+    imports: readonly { module: string; place: Location }[];
+  }[];
 }
 
 /** The module of a package that the player provides, in `provided.json` of the player's build
@@ -126,6 +133,57 @@ function join(from: string, relative: string): string | null | undefined {
   return parts.join("/");
 }
 
+/** The place of the `import` statement of `specifier` in `source`: the first line and column
+ * that has `specifier` in quotes and that `used` has not taken (line and column from 1). */
+function placeOfImport(
+  source: string,
+  specifier: string,
+  used: Set<string>,
+): { line: number; col: number } | null | undefined {
+  if (specifier === "") return null;
+  for (const [index, line] of source.split("\n").entries()) {
+    for (const quote of ['"', "'"]) {
+      const needle = `${quote}${specifier}${quote}`;
+      for (let from = 0; ;) {
+        const at = line.indexOf(needle, from);
+        if (at < 0) break;
+        const col = at + 1;
+        const key = `${index + 1}:${col}`;
+        if (!used.has(key)) {
+          used.add(key);
+          return { line: index + 1, col };
+        }
+        from = at + 1;
+      }
+    }
+  }
+  return null;
+}
+
+/** The `import` statements of each module of the tree, with the place of each statement. */
+function importStatements(metafile: Metafile, sources: ReadonlyMap<string, string>): Bundle["imports"] {
+  return Object.entries(metafile.inputs).flatMap(([input, { imports }]) => {
+    const module = treePath(input);
+    if (module == null) return [];
+    const source = sources.get(module);
+    const used = new Set<string>();
+    const statements = imports.flatMap((one) => {
+      if (one.kind !== "import-statement") return [];
+      const target = treePath(one.path);
+      if (target == null) return [];
+      const original = one.original;
+      const place = source == null || original == null ? null : placeOfImport(source, original, used);
+      return [
+        {
+          module: target,
+          place: { file: module, line: place?.line ?? 1, col: place?.col ?? 1 },
+        },
+      ];
+    });
+    return [{ module, imports: statements }];
+  });
+}
+
 /** The loader of each extension of `MODULE_EXTENSIONS`. */
 const LOADERS = new Map<string, "ts" | "js" | "json">([
   ["ts", "ts"],
@@ -157,7 +215,12 @@ const resolved = (specifier: string, path: string) =>
  * that a scene loads (`import logo from "./logo.svg"`) is its asset module (`assetModule`, the rule
  * of every module loader of aula), named by its path from the root of the tree. A module of
  * `broken` is a module that throws its diagnostic (`throwing`). */
-function treePlugin(tree: Tree, imports: ImportMap, broken: ReadonlyMap<string, Diagnostic>): Plugin {
+function treePlugin(
+  tree: Tree,
+  imports: ImportMap,
+  broken: ReadonlyMap<string, Diagnostic>,
+  sources: Map<string, string>,
+): Plugin {
   return {
     name: PLUGIN,
     setup(build) {
@@ -186,6 +249,7 @@ function treePlugin(tree: Tree, imports: ImportMap, broken: ReadonlyMap<string, 
         if (failure != null) return { contents: throwing(failure), loader: "js" };
         const contents = await tree.read(args.path);
         if (contents == null) return { errors: [{ text: `cannot read ${args.path}` }] };
+        sources.set(args.path, contents);
         return { contents, loader: loaderOf(args.path) };
       });
     },
@@ -257,6 +321,7 @@ async function esbuildOnce(
   entry: string,
   imports: ImportMap,
   broken: ReadonlyMap<string, Diagnostic>,
+  sources: Map<string, string>,
 ): Promise<Either<Diagnostic[], Built>> {
   try {
     const result = await bundler.build({
@@ -275,7 +340,7 @@ async function esbuildOnce(
       sourcesContent: false,
       metafile: true,
       logLevel: "silent",
-      plugins: [treePlugin(tree, imports, broken)],
+      plugins: [treePlugin(tree, imports, broken, sources)],
     });
     return { _tag: "Right", right: result };
   } catch (failure) {
@@ -296,20 +361,22 @@ export async function bundle(
   entry: string,
   imports: ImportMap,
 ): Promise<Either<Diagnostic[], Bundle>> {
-  const first = await esbuildOnce(bundler, tree, entry, imports, new Map());
-  if (first._tag === "Right") return { _tag: "Right", right: written(first.right, entry) };
+  const firstSources = new Map<string, string>();
+  const first = await esbuildOnce(bundler, tree, entry, imports, new Map(), firstSources);
+  if (first._tag === "Right") return { _tag: "Right", right: written(first.right, entry, firstSources) };
   const broken = brokenModules(first.left);
   if (broken == null) return first;
-  const again = await esbuildOnce(bundler, tree, entry, imports, broken);
+  const againSources = new Map<string, string>();
+  const again = await esbuildOnce(bundler, tree, entry, imports, broken, againSources);
   if (again._tag === "Left") return again;
-  const done = written(again.right, entry);
+  const done = written(again.right, entry, againSources);
   const withEntry = loadedInputs(done.metafile, done.entry);
   const stops = first.left.filter((one) => one.location != null && withEntry.has(one.location.file));
   return stops.length > 0 ? { _tag: "Left", left: stops } : { _tag: "Right", right: done };
 }
 
 /** The bundle of the module `entry` that esbuild built as `result`. */
-function written(result: Built, entry: string): Bundle {
+function written(result: Built, entry: string, sources: ReadonlyMap<string, string>): Bundle {
   const maps = new Map(
     result.outputFiles.filter((f) => f.path.endsWith(".js.map")).map((f) => [own(f.path).slice(0, -4), f.text]),
   );
@@ -326,7 +393,7 @@ function written(result: Built, entry: string): Bundle {
   )?.[0];
   if (main == null || files.length === 0) throw new Error("esbuild wrote no bundle");
   const inputs = Object.keys(metafile.inputs).flatMap((input) => treePath(input) ?? []);
-  return { entry: own(`/${main}`), files, metafile, inputs };
+  return { entry: own(`/${main}`), files, metafile, inputs, imports: importStatements(metafile, sources) };
 }
 
 /** The key of the output file `path` (a path from the folder of the bundle) in the metafile. */
@@ -404,10 +471,49 @@ export function siteCode(
   return { entry, files, lazy: lazyImports, provided: packages };
 }
 
-/** What the bundle with the entry file `entry` loads, for the engine (`static-chapters`): its
- * entry file and each lazy part with the modules of the tree that load with it, and the modules
- * that each module of the tree imports with an `import` statement. */
-export function bundleGraph(metafile: Metafile, entry: string): BundleGraph {
+/** What the bundle with the entry file `entry` loads, for the engine (`static-chapters` and
+ * `repository-warnings`): its entry file and each lazy part with the modules of the tree that
+ * load with it, and the modules that each module of the tree imports with an `import` statement
+ * (with the place of each statement when `statements` gives them), and whether each module is
+ * a module of a package. */
+export function bundleGraph(
+  metafile: Metafile,
+  entry: string,
+  statements?: Bundle["imports"] | null | undefined,
+): BundleGraph {
+  const imported = new Map((statements ?? []).map((module) => [module.module, module.imports]));
+  const treeImports = new Map<string, { target: string; original: string | null | undefined }[]>();
+  for (const [input, { imports }] of Object.entries(metafile.inputs)) {
+    const module = treePath(input);
+    if (module == null) continue;
+    const list = imports.flatMap((one) => {
+      if (one.kind !== "import-statement") return [];
+      const target = treePath(one.path);
+      return target == null ? [] : [{ target, original: one.original }];
+    });
+    treeImports.set(module, list);
+  }
+  const packageModules = new Set<string>();
+  for (const imports of treeImports.values()) {
+    for (const one of imports) {
+      if (one.original != null && !one.original.startsWith(".") && !one.original.startsWith("/")) {
+        packageModules.add(one.target);
+      }
+    }
+  }
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [module, imports] of treeImports) {
+      if (!packageModules.has(module)) continue;
+      for (const one of imports) {
+        if (!packageModules.has(one.target)) {
+          packageModules.add(one.target);
+          grew = true;
+        }
+      }
+    }
+  }
   return {
     parts: [
       { loads: [...loadedInputs(metafile, entry)] },
@@ -416,11 +522,16 @@ export function bundleGraph(metafile: Metafile, entry: string): BundleGraph {
         loads: [...loadedInputs(metafile, output)],
       })),
     ],
-    imports: Object.entries(metafile.inputs).flatMap(([input, { imports }]) => {
-      const at = treePath(input);
-      if (at == null) return [];
-      const statements = imports.filter((one) => one.kind === "import-statement");
-      return [{ module: at, imports: statements.flatMap((one) => treePath(one.path) ?? []) }];
+    imports: [...treeImports].map(([module, imports]) => {
+      const given = imported.get(module);
+      return {
+        module,
+        packageModule: packageModules.has(module),
+        imports: imports.map((one, index) => ({
+          module: one.target,
+          place: given?.[index]?.place ?? { file: module, line: 1, col: 1 },
+        })),
+      };
     }),
   };
 }

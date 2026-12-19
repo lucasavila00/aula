@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 
 import type { Settings } from "../src/env.ts";
 import { signToken } from "../src/token.ts";
-import { receive, type UploadEnv } from "../src/upload.ts";
+import { receive, type UploadEnv, type UploadPartSession } from "../src/upload.ts";
 
 const SECRET = "the upload secret of the test";
 
@@ -39,6 +39,14 @@ class FakeBucket {
       if (at >= 0) this.keys.splice(at, 1);
     }
     return {};
+  }
+
+  async createMultipartUpload(): Promise<UploadPartSession> {
+    return {
+      uploadPart: async (partNumber: number) => ({ partNumber, etag: `part-${String(partNumber)}` }),
+      complete: async () => ({}),
+      abort: async () => ({}),
+    };
   }
 }
 

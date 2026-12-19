@@ -78,7 +78,7 @@ import { Parsers } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
 import { repositoryHost } from "./video.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
-import { repositoryPartFindingsOf, withRepository } from "./workspace-load.ts";
+import { repositoryLayoutWarnings, repositoryPartFindingsOf, withRepository } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw =
@@ -457,7 +457,15 @@ export async function checkRepository(
         projects.map((each) => each.video),
         built.host,
       );
-      showProgress(capabilities, checks.series(path.basename(folder), series));
+      const layout =
+        only.length > 0
+          ? []
+          : await repositoryLayoutWarnings(
+              capabilities,
+              built,
+              projects.map((each) => each.video.id),
+            );
+      showProgress(capabilities, checks.series(path.basename(folder), [...series, ...layout]));
       const end = checks.end();
       printCheckLines(capabilities, end.lines);
       if (snapshot != null && end.ok) {
