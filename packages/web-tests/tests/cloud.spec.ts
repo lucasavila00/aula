@@ -855,10 +855,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(answer?.headers()["cross-origin-embedder-policy"]).toBe("require-corp");
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
-      "href",
-      "/projects/finance",
-    );
+    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute("href", "/projects/finance");
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns");
     await expect(page.locator("iframe")).toHaveAttribute("src", frame);
     await plays(page);
@@ -1055,10 +1052,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.goto(previewLink);
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
-      "href",
-      "/projects/finance",
-    );
+    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute("href", "/projects/finance");
     await expect(bar.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       `/login?next=${encodeURIComponent(new URL(previewLink).pathname)}`,
@@ -1256,10 +1250,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(bar.getByText("alice@example.com")).toBeVisible();
     await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
     await expect(bar.getByRole("link", { name: "aula-cloud", exact: true })).toHaveAttribute("href", "/");
-    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
-      "href",
-      "/projects/finance",
-    );
+    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute("href", "/projects/finance");
     await expect(bar.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
       "href",
       "/projects/finance/drafts/bob/columns",
@@ -1483,10 +1474,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(page.url()).toBe(published("two-columns"));
     await plays(page);
     const bar = page.locator(".aula-top-bar");
-    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
-      "href",
-      "/projects/finance",
-    );
+    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute("href", "/projects/finance");
     await expect(bar.getByRole("link", { name: "published", exact: true })).toHaveCount(0);
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
   });
