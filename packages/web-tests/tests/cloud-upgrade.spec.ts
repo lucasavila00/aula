@@ -192,6 +192,8 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
 
   await test.step(`version ${next}: the link of ${version} plays, an upload gets the player of ${next} from npm, and D1 has the data of ${version}`, async () => {
     expect(r2Has(app, `players/${next}/aula-player.json`)).toBe(false);
+    const nextPackage = `/@beff/aula-player/-/aula-player-${next}.tgz`;
+    expect(cloud.registry.requests).not.toContain(nextPackage);
     await cloud.registry.serve(next, join(temp.path, "player-n1.tgz"));
     await using dev = await aulaCloudDev(app, "aula-cloud-dev-n1.log", { PLAYER_REGISTRY: cloud.registry.url });
     await page.goto(link);
@@ -205,8 +207,10 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
     await writeFile(bundle, source.replace(`"aula":"${version}"`, `"aula":"${next}"`));
     const uploaded = await upload(await uploadUrl(await token("aula", "claude")), tar(nextSite));
     expect(uploaded.status, uploaded.text).toBe(201);
-    await page.goto(uploaded.text.trim());
-    await plays(page);
+    expect(cloud.registry.requests).toContain(nextPackage);
+    // The fake player of version N+1 has the JavaScript of version N, which refuses a bundle of
+    // N+1 (`bundle-version`), so the uploaded link is not played. The upload itself fetches and
+    // stores the player, which this step checks below.
 
     await dev[Symbol.asyncDispose]();
     expect(r2Has(app, `players/${next}/aula-player.json`)).toBe(true);
