@@ -56,9 +56,12 @@ import { plays } from "../host-page.ts";
 const CLI = join(ROOT, "packages/aula-cli/src/cli.ts");
 
 /** The environment of a process with no route to aula.lucasavila.com, nor to any host but this
- * machine: Node's fetch sends every other request to a proxy that is not there. */
+ * machine: Node's fetch sends every other request to a proxy that is not there. The CLI connects
+ * to the first address of a host only, and the runner's resolver gives ::1 first for localhost,
+ * where `wrangler dev` does not listen: IPv4 first. */
 const OFFLINE = {
   ...process.env,
+  NODE_OPTIONS: `${process.env["NODE_OPTIONS"] ?? ""} --dns-result-order=ipv4first`.trim(),
   NODE_USE_ENV_PROXY: "1",
   HTTP_PROXY: "http://127.0.0.1:9",
   HTTPS_PROXY: "http://127.0.0.1:9",
