@@ -1091,32 +1091,32 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const urls: unknown = result["structuredContent"];
     const card = String(Reflect.get(Object(urls), "site"));
     const player = String(Reflect.get(Object(urls), "player"));
-    const token = new RegExp(`^${MEDIA}/c/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(card)?.[1] ?? "";
+    const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(card)?.[1] ?? "";
     expect(token, "the card URL has a token").not.toBe("");
-    const aula = new RegExp(`^${MEDIA}/p/([^/]+)/card\\.html$`).exec(player)?.[1] ?? "";
+    const aula = new RegExp(`^${MEDIA}/public/player/([^/]+)/card\\.html$`).exec(player)?.[1] ?? "";
     expect(aula, player).not.toBe("");
     const html = await (await openFile(card)).text();
     const asset = /(?:src|href)="([^"]*assets\/[^"]+\.js)"/.exec(html)?.[1] ?? "";
     expect(asset, "the page of the video loads a player file").not.toBe("");
     const assetUrl = new URL(asset, card).href;
-    expect(assetUrl.startsWith(`${MEDIA}/c/${token}/s/${site}/assets/`), assetUrl).toBe(true);
+    expect(assetUrl.startsWith(`${MEDIA}/card/${token}/s/${site}/assets/`), assetUrl).toBe(true);
     const assetBytes = Buffer.from(await (await openFile(assetUrl)).arrayBuffer());
     const bundle: unknown = await (await openFile(`${card}aula-bundle.json`)).json();
     expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
-    expect(await (await openFile(`${MEDIA}/c/${token}/s/${site}/aula-cloud-voice.json`)).json()).toEqual({
+    expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-cloud-voice.json`)).json()).toEqual({
       voice: "cloud/voice:@cf/deepgram/aura-2-en:pandora",
       build: expect.any(String),
     });
     expect(cue).toMatch(/^[0-9a-f]{64}$/);
     expect(
-      (await (await openFile(`${MEDIA}/c/${token}/s/${site}/aula-cue/${cue}`)).arrayBuffer()).byteLength,
+      (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-cue/${cue}`)).arrayBuffer()).byteLength,
     ).toBeGreaterThan(0);
     // The player files of the aula version, with no token: the same bytes, for every card.
-    const playerFile = `${MEDIA}/p/${aula}/${assetUrl.slice(`${MEDIA}/c/${token}/s/${site}/`.length)}`;
+    const playerFile = `${MEDIA}/public/player/${aula}/${assetUrl.slice(`${MEDIA}/card/${token}/s/${site}/`.length)}`;
     const shared = await openFile(playerFile);
     expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     expect(Buffer.from(await shared.arrayBuffer()).equals(assetBytes)).toBe(true);
-    expect((await fetch(`${MEDIA}/p/${aula}/two-columns/index.html`)).status).toBe(404);
+    expect((await fetch(`${MEDIA}/public/player/${aula}/two-columns/index.html`)).status).toBe(404);
     // A changed token, an expired token and a token of another site get 403.
     const [payload = "", signature = ""] = token.split(".");
     const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
@@ -1125,7 +1125,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const otherSite = signedToken({ kind: "media-card", site: "nosuchlinkxx", exp: now + 3600 });
     const grantKind = signedToken({ kind: "media-session", site, exp: now + 3600 });
     for (const bad of [changed, expired, otherSite, grantKind]) {
-      const answer = await fetch(`${MEDIA}/c/${bad}/s/${site}/two-columns/aula-bundle.json`, {
+      const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/aula-bundle.json`, {
         headers: { Origin: "null" },
       });
       expect(answer.status).toBe(403);
@@ -1134,7 +1134,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(
       (
         await fetch(
-          `${MEDIA}/c/${signedToken({ kind: "media-card", site, exp: now + 3600 })}/s/${site}/two-columns/aula-bundle.json`,
+          `${MEDIA}/card/${signedToken({ kind: "media-card", site, exp: now + 3600 })}/s/${site}/two-columns/aula-bundle.json`,
         )
       ).status,
     ).toBe(200);

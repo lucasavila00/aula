@@ -9,8 +9,8 @@
 // downloads them from here). The media origin (MEDIA_URL) serves each site at `/s/<id>/`: the
 // files of `aula site` from R2, and the files of the player of its aula version (`assets/`,
 // `isolation.js`) from `players/<aula>/` in R2. The card of show (show.ts) reads the same files
-// at `/c/<token>/s/<id>/` (the token of the tool watch, media-auth.ts) and the player files at
-// `/p/<aula>/`, with CORS `*` and no cookie.
+// at `/card/<token>/s/<id>/` (the token of the tool watch, media-auth.ts) and the player files at
+// `/public/player/<aula>/`, with CORS `*` and no cookie.
 // A site whose build made the cues of `cloud/voice` (narration.ts) gets `<meta name="aula-voice"
 // content="cloud/voice">` in each HTML page, its `CloudVoiceJson` at `/s/<id>/aula-cloud-voice.json` and
 // each finished cue at `/s/<id>/aula-cue/<hash>`, from R2. The page that runs the code of a bundle
@@ -72,20 +72,20 @@ export default {
   fetch: (request, env, ctx) => oauthServer(settings(env), { mcp, app }).fetch(request, env, ctx),
 } satisfies ExportedHandler<Env>;
 
-/** The headers of a file of the card URL (`/c/<token>/s/<id>/`) and of the player
- * (`/p/<aula>/`): the nested frame of the card has an opaque origin and sends no cookie, and the
+/** The headers of a file of the card URL (`/card/<token>/s/<id>/`) and of the player
+ * (`/public/player/<aula>/`): the nested frame of the card has an opaque origin and sends no cookie, and the
  * token in the path (or none, for the player) is the access. */
 const OPEN = [
   ["Access-Control-Allow-Origin", "*"],
   ["Cross-Origin-Resource-Policy", "cross-origin"],
 ] as const;
 
-/** The media origin: /s/<id>/<path> with the grant or cookie of a site, /c/<token>/s/<id>/<path>
- * with the token of a card URL, and /p/<aula>/<path>, the player files of an aula version. */
+/** The media origin: /s/<id>/<path> with the grant or cookie of a site, /card/<token>/s/<id>/<path>
+ * with the token of a card URL, and /public/player/<aula>/<path>, the player files of an aula version. */
 async function media(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
-  const player = /^\/p\/([\w.+-]+)\/(.*)$/.exec(url.pathname);
+  const player = /^\/public\/player\/([\w.+-]+)\/(.*)$/.exec(url.pathname);
   if (player?.[1] != null) return playerFile(request, env, player[1], player[2] ?? "");
-  const card = /^\/c\/([^/]+)\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
+  const card = /^\/card\/([^/]+)\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   if (card?.[1] != null && card[2] != null) {
     if (!(await validCardToken(card[1], config, card[2])))
       return text(403, "this card link is not valid or has expired");

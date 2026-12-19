@@ -9,7 +9,7 @@
 // request that names a used or unknown grant is refused with 403 too.
 //
 // The card of show in a chat (an opaque origin, with no cookie) gets a card URL from the tool
-// watch: the signed token is in the path, `/c/<token>/s/<site>/`, so that each relative URL of
+// watch: the signed token is in the path, `/card/<token>/s/<site>/`, so that each relative URL of
 // the site carries it. It works for one site for one hour, and more than once.
 
 import { type Settings, text } from "./env.ts";
@@ -98,7 +98,7 @@ async function validMediaToken(
 /** The card URL of `path` of a site: the token of one hour for that site is in the path. */
 export async function cardUrl(config: Settings, site: string, path: string): Promise<string> {
   const token = await signToken(config.clientSecret, { kind: "media-card", site, exp: seconds() + CARD_SECONDS });
-  return `${config.media.origin}/c/${token}/s/${site}/${path}`;
+  return `${config.media.origin}/card/${token}/s/${site}/${path}`;
 }
 
 /** Whether `token` is a card token of `site` that has not expired. */

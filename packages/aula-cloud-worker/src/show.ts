@@ -3,7 +3,7 @@
 // puts into dist/card.html). Its CSP lets it load and fetch the files of the media origin. The
 // Watch link is `ui/open-link`. The card has no buttons and does not publish.
 // The tool watch, that only the card calls, gives the card URL of the site of a link (media-auth.ts)
-// and the URL of the player of its aula version (`/p/<aula>/`): the result of show holds no token.
+// and the URL of the player of its aula version (`/public/player/<aula>/`): the result of show holds no token.
 
 import type { Card } from "aula-cloud-core";
 
@@ -122,6 +122,6 @@ export async function watch(
   if (stored == null) return { refused: `${link} is no video: its site is missing` };
   return {
     site: await cardUrl(config, site, built.video === "" ? "" : `${built.video}/`),
-    player: `${config.media.origin}/p/${stored.aula}/card.html`,
+    player: `${config.media.origin}/public/player/${stored.aula}/card.html`,
   };
 }
