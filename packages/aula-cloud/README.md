@@ -1,18 +1,72 @@
 # @beff/aula-cloud
 
-A Cloudflare Worker that gives a link for each video that Claude makes with aula, and keeps the source of each repository in git. Claude builds the site with `aula site`, calls the MCP tool `upload`, and sends the folder to the upload URL. The app keeps it in R2 and plays it on the player of its own version of aula, so an old video keeps playing after an upgrade.
+aula-cloud is a web app for the videos that Claude makes with aula. A company installs it one time, on its own Cloudflare account. Then each video has a link, and the source of each video is in git.
+
+| Who | Gets |
+| --- | --- |
+| A person who asks Claude for a video | A link to the video in the chat, with a card that opens it and publishes it. |
+| A viewer | A link that plays the video in the browser. There is no file to download. |
+| A reviewer | A page for each change: the old video beside the new video, the code diff and the result of the checks. |
+| The IT admin | One dependency and one `.env`. The first deploy and each upgrade are the same command. |
+
+An old video continues to play after an upgrade: the app keeps the player of each aula version.
+
+An agent that makes videos through aula-cloud reads [USING.md](USING.md). A contributor to aula-cloud reads [AGENTS.md](AGENTS.md).
+
+## Use it
+
+### Sign in
+
+Open the URL of the app (`APP_URL`). The app sends you to the sign-in page of your company (the OIDC issuer). After the sign-in you are back in the app. **Sign out** ends the session in the app and at the issuer.
+
+There are no roles. Each person who can sign in sees every page and can publish.
+
+### See the videos
+
+| Page | Shows |
+| --- | --- |
+| The front page | Each repository, with its published videos. **Create** makes a new repository. |
+| A repository | Its published videos, by series. |
+| The branches of a repository | Each change that is not published: its last commit, its author, its time and its check. |
+| A branch | Its check, each video beside the published video, and the code diff against `main`. |
+
+A repository is one folder of videos: one video, one series or a library of series. Claude makes each change on a branch. `main` is the published version.
+
+### Publish
+
+On the page of a branch, **Publish** makes the branch the published version. The published link of each video then plays the new video.
+
+- **Publish** works only when the check of the branch passed.
+- If the published version changed after the branch started, the app merges the two and checks the result. If it cannot, the page shows why: the files in conflict, or the errors.
+
+You can also delete a branch (**Delete** on its row) or a repository (**Delete** in its menu).
+
+### Links
+
+A link plays a video in the browser. A link needs no sign-in: each person who has the link can watch the video. The published link of a video does not change when a new version is published.
+
+### Add the connector in Claude
+
+In Claude, add a custom connector with the URL `<APP_URL>/mcp`. Claude sends you to the sign-in page of your company one time.
+
+Then ask Claude for a video. Claude gives a card for each video in the chat:
+
+| Button | Does |
+| --- | --- |
+| **Open the video** | Plays the video in a new browser tab. |
+| **Publish** | Publishes the video. The card shows the published link, or why the app refused. |
 
 ## Install
+
+You need a Cloudflare account, an OIDC issuer (for example Keycloak) and Node 26 or later.
 
 ```bash
 npx @beff/aula-cloud@latest init videos-app --language en
 cd videos-app
 npm install
-npx aula-cloud dev      # test it locally at http://localhost:8787/
-npx aula-cloud deploy   # set the values of .env first
 ```
 
-The company's folder has two files of its own. All other files come from the installed version of `@beff/aula-cloud`:
+`init` writes `package.json`, `.env` and `.gitignore`, and nothing else. All other files come from the installed version of `@beff/aula-cloud`:
 
 ```
 videos-app/
@@ -21,52 +75,81 @@ videos-app/
 └── .aula-cloud/     the Wrangler project: aula-cloud writes it again on each run (Git ignores it)
 ```
 
-## Settings
+### Settings
 
-`init` writes `.env` with example values. A variable of the environment wins over its line of `.env` (use this in CI). A setting with no value stops the command before it writes or deploys anything, with the line to add: `UPLOAD_SECRET is not set: add UPLOAD_SECRET=<a long random value> to .env`.
+`init` writes `.env` with example values. Set each value before the first deploy.
 
-| Setting                 | What                                                                                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_URL`               | The URL of the app. The MCP server is at `<APP_URL>/mcp`. Each token must have this URL as its audience (`aud`).                                              |
-| `MEDIA_URL`             | A second origin that serves the videos, so that their code cannot act as the app. Route it to the Worker too, for example the custom domain `media.acme.com`. |
-| `OIDC_ISSUER`           | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery.                              |
-| `OIDC_CLIENT_ID` | The client of the web app at the issuer, for example `aula-cloud`. `init` writes `aula-cloud`. |
-| `AULA_LANGUAGE`         | The language of the repositories that the app builds: `en`, `pt-BR` or `es`. `init --language` writes it.                                                            |
-| `UPLOAD_SECRET`         | Signs the upload URLs: a long random value. `init` writes one.                                                                                                |
-| `CLOUDFLARE_ACCOUNT_ID` | The account to deploy to. `deploy` only.                                                                                                                      |
-| `CLOUDFLARE_API_TOKEN`  | An API token of that account, with the permissions of Workers, R2, D1 and Containers. `deploy` only.                                                          |
+| Setting | What |
+| --- | --- |
+| `APP_URL` | The URL of the app, for example `https://videos.acme.com`. |
+| `MEDIA_URL` | A second origin that serves the videos, for example `https://media.acme.com`. Route it to the same Worker. The code of a video runs there, so it cannot act as the app. |
+| `OIDC_ISSUER` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. |
+| `OIDC_CLIENT_ID` | The client of the web app at the issuer. `init` writes `aula-cloud`. |
+| `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. `init --language` writes it. |
+| `UPLOAD_SECRET` | A long random value that signs the upload URLs. `init` writes one. |
+| `CLOUDFLARE_ACCOUNT_ID` | The account to deploy to. |
+| `CLOUDFLARE_API_TOKEN` | An API token of that account, with the permissions of Workers, R2, D1 and Containers. |
 
-The largest upload (500 MB), the Worker name (`aula-cloud`), the R2 bucket (`aula-cloud-bundles`) and the D1 database (`aula-cloud`) are constants, not settings.
+- A variable of the environment wins over its line of `.env`. Use this in CI.
+- A setting with no value stops the command before it writes or deploys anything. The error gives the line to add: `UPLOAD_SECRET is not set: add UPLOAD_SECRET=<a long random value> to .env`.
+- `APP_URL` and `MEDIA_URL` must be two origins.
 
-In the realm of `OIDC_ISSUER`, make two clients: one for Claude, and the client `OIDC_CLIENT_ID` of the web app. Give each a mapper of the type _Audience_ with `APP_URL` as its _Included Custom Audience_, added to the access token. Make the client of the web app public, with the standard flow, PKCE (`S256`), the redirect URI `<APP_URL>/callback` and the post logout redirect URI `<APP_URL>/`. There is no role: a valid token of the issuer for the app can use every tool and every page.
+### The OIDC issuer
 
-## Commands
+In the realm of `OIDC_ISSUER`, make two clients:
 
-| Command                                                      | Does                                                                                                                                                             |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx @beff/aula-cloud@latest init <folder> --language <tag>` | Writes `package.json`, `.env` and `.gitignore`. Nothing else.                                                                                                    |
-| `npx aula-cloud deploy`                                      | The steps below, on Cloudflare. The first deploy and each upgrade are the same command.                                                                          |
-| `npx aula-cloud deploy --dry-run`                            | Steps 1 and 2, then prints what `deploy` would do and the diff of `wrangler.jsonc` against the `.aula-cloud/` of the last run. It changes nothing on Cloudflare. |
-| `npx aula-cloud dev`                                         | The same steps on this machine: `wrangler dev`, with its state in `.aula-cloud/.wrangler/`.                                                                      |
+| Client | Settings |
+| --- | --- |
+| The client of Claude | A mapper of the type _Audience_, with `APP_URL` as its _Included Custom Audience_, added to the access token. |
+| The client of the web app (`OIDC_CLIENT_ID`) | The same mapper. A public client with the standard flow and PKCE (`S256`). The redirect URI is `<APP_URL>/callback`. The post logout redirect URI is `<APP_URL>/`. |
 
-| Step | `deploy` does                                                                                                                                                                                                 |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Checks the settings.                                                                                                                                                                                          |
-| 2    | Writes `.aula-cloud/`: `wrangler.jsonc`, the Worker and its web app (`public/app/`), the Container of the builds, the D1 migrations and `public/players/<version>/` for each player. |
-| 3    | Copies the hosted files of `AULA_LANGUAGE` of each player (the voice weights, and the tagger of `pt-BR` and `es`) from aula's host into R2. It checks the SHA-256 of each file, and skips a file that R2 has. |
-| 4    | Applies the D1 migrations (`wrangler d1 migrations apply --remote`).                                                                                                                                          |
-| 5    | `wrangler deploy`: the Worker, the players, the bindings and the Durable Objects, with the settings of `.env` as secrets of the Worker.                                                                       |
+The app accepts a token only when the issuer signed it and its audience (`aud`) is `APP_URL`.
 
-Before the first deploy, make the R2 bucket and the D1 database. Steps 3 and 4 need them:
+### Deploy
+
+Before the first deploy, make the R2 bucket and the D1 database:
 
 ```bash
 npx wrangler r2 bucket create aula-cloud-bundles
 npx wrangler d1 create aula-cloud --update-config=false
 ```
 
-`dev` serves the app at `http://localhost:8787` and the media origin at `http://127.0.0.1:8787` (the same port, another host name), with the issuer `http://127.0.0.1:8080/realms/aula`. It reads only `AULA_LANGUAGE` and `UPLOAD_SECRET` of `.env`; the client of the web app is `aula-cloud`. The git repositories need Git 2.32 or later, and the builds need Docker.
+Then:
 
-A Worker takes a request body of at most 100 MB on the Free and Pro plans of Cloudflare: that limits an upload and a push.
+```bash
+npx aula-cloud deploy --dry-run   # see what it would do
+npx aula-cloud deploy
+```
+
+| Command | Does |
+| --- | --- |
+| `npx aula-cloud deploy` | The steps below, on Cloudflare. |
+| `npx aula-cloud deploy --dry-run` | Steps 1 and 2. Then it prints what `deploy` would do, and the diff of `wrangler.jsonc` against the last run. It changes nothing on Cloudflare. |
+| `npx aula-cloud dev` | Runs the app on this machine. Refer to [Try it on your machine](#try-it-on-your-machine). |
+
+| Step | `deploy` does |
+| --- | --- |
+| 1 | Checks the settings. |
+| 2 | Writes the Wrangler project into `.aula-cloud/`. |
+| 3 | Copies the voice files of `AULA_LANGUAGE` from aula's host into R2. It checks the SHA-256 of each file, and skips a file that R2 has. |
+| 4 | Applies the D1 migrations. |
+| 5 | Deploys the Worker, with the settings of `.env` as its secrets. |
+
+The Worker name (`aula-cloud`), the R2 bucket (`aula-cloud-bundles`), the D1 database (`aula-cloud`) and the largest upload (500 MB) are constants, not settings.
+
+### Try it on your machine
+
+```bash
+npx aula-cloud dev
+```
+
+`dev` serves the app at `http://localhost:8787`. It reads only `AULA_LANGUAGE` and `UPLOAD_SECRET` of `.env`.
+
+| `dev` needs | Why |
+| --- | --- |
+| An OIDC issuer at `http://127.0.0.1:8080/realms/aula`, with the client `aula-cloud` | The sign-in. |
+| Docker | The builds. |
+| Git 2.32 or later | The git repositories. |
 
 ## Upgrade
 
@@ -85,11 +168,12 @@ $ npx aula-cloud deploy
 copied 1 hosted file · applied 1 migration · deployed aula-cloud 0.37.0 at https://videos.acme.com
 ```
 
-Each version of `@beff/aula-cloud` depends on every released player, so an install goes from any version to any later version in one `deploy`. A release only adds D1 migrations and Durable Objects. An install does not go back to an earlier version: `deploy` and `dev` stop when `.aula-cloud/` is of a later version.
+- An install goes from any version to any later version in one `deploy`.
+- An install does not go back to an earlier version: `deploy` and `dev` stop.
 
 ### Deploy from CI
 
-aula ships no updater. The company's dependency bot (Dependabot or Renovate) opens a pull request for each release of the one dependency. This GitHub Actions workflow deploys each push to `main`. Add each name of `.env` as a secret of the repository.
+aula-cloud has no updater. The dependency bot of the company (Dependabot or Renovate) opens a pull request for each release. This GitHub Actions workflow deploys each push to `main`. Add each name of `.env` as a secret of the repository.
 
 ```yaml
 name: deploy
@@ -117,90 +201,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
 
-## What the Worker does
+## Limits and safety
 
-| Path                                    | Origin | Does                                                                                                                                                                                                                                                                             |
-| --------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`, `/repositories/…` | app | The web app: `/` shows a banner for each repository with its published videos under it (the title of each video of `main`, a link to its published link). The page of a repository shows its published videos by series. The other pages show the branches of each repository, and **Publish**. Each page needs a session. |
-| `/login`, `/callback`, `/logout` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. **Sign out** ends the session and the session at the issuer. |
-| `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for a session. |
-| `/app/…` | app | The scripts and the style of the web app, from `public/app/`. |
-| `/mcp`                                  | app    | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Its tools: `upload`, `list`, `remote`, `publish` and `show`. Each call needs a token of the issuer for the app (401 without).                                                                                    |
-| `/.well-known/oauth-protected-resource` | app    | Names the issuer, for the connector of Claude.                                                                                                                                                                                                                                   |
-| `/git/<repository>.git`                       | app    | The git URL of a repository: git's smart HTTP to its repository in Artifacts, with the token of `remote`. It refuses each push that names `main`.                                                                                                                                      |
-| `/upload/<token>`                       | app    | Takes a tar of the folder of `aula site`, stores it in R2 and answers with the link. It runs no code of the upload. It refuses an upload with no valid `aula-bundle.json`, of an aula version with no player (`no player for aula 0.30.0`), or over `MAX_UPLOAD_BYTES` (500 MB). |
-| `/v/<id>/`                              | app    | The link of an upload. It sends the viewer to the media origin. It needs no token.                                                                                                                                                                                               |
-| `/r/<repository>/@<commit>/<video>/`          | app    | The preview link of a video of a built commit. It sends the viewer to the media origin.                                                                                                                                                                                          |
-| `/r/<repository>/<video>/`                    | app    | The published link: the video of the build of `main`.                                                                                                                                                                                                                            |
-| `/s/<id>/`                              | media  | The files of the upload, and the files of the player of its aula version (`assets/`, `isolation.js`). The page that runs the code of a video is here, not on the app's origin.                                                                                                   |
-| `/players/<version>/`                   | app    | Each player, from `public/players/`.                                                                                                                                                                                                                                             |
-
-The upload is the whole folder of `aula site`, not only the bundle folder of the video. The Worker cannot run the engine, so it cannot fill a player's page or make a site list. `aula site` already made both with the engine (`player-page`): the page of the video (`<video>/index.html`) and the site list (`site-<build>.json`). The media origin serves them as they are, at the same paths, with the player files of the same build. The link opens the page of the video when the upload has one bundle, else the root of the site.
-
-## The source in git
-
-Each repository (the folder with `aula.json`) is one git repository of Cloudflare Artifacts. Branches hold the work; `main` is the saved version, and only `publish` moves it.
-
-| Tool                    | Does                                                                                                                                                                               |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list()`                | The repositories, and the last commit of each branch: the links of its videos, its errors, or `building`.                                                                                 |
-| `remote(repository)`          | The git URL of the repository, `<APP_URL>/git/<repository>.git`, with a write token of one hour. The first call makes the repository.                                                          |
-| `publish(repository, commit)` | Moves `main` to a commit whose build passed. If `main` moved since the branch started, it merges the commit into `main` and builds the merge. It answers with the published links. |
-
-- **The guard.** A push starts with one pkt-line for each branch that it changes (`<old> <new> refs/heads/<branch>`). The Worker reads only these lines. If one names `main`, it refuses the whole push with a report of receive-pack, so git shows `! [remote rejected] HEAD -> main (main is protected: push a branch, then publish)`. Else it streams the push to Artifacts as it is, with the user's token. A push over 1 MiB starts with a probe request (its body is only `0000`): it goes through.
-- **The builds.** Artifacts sends an event for each push to the Workflow `Build`. The Durable Object `Builder` of the commit starts a new Container (`container/Dockerfile`) that gets the commit with git and runs the CLI of the repository: `npm ci`, `aula check`, `aula site`. The Worker stores the site with the checks of an upload, and writes the build of the commit to R2 (`builds/<repository>/<commit>.json`): the site and its videos, or the errors.
-- **The Container runs code of a chat.** It has no Internet (`enableInternet: false`) and holds no token. The Worker answers its requests: a read of the commit at `http://source/<repository>.git` (with a read token that only the Worker holds), GET and HEAD requests to `registry.npmjs.org`, and GET requests of aula's hosted files (`/<sha256>/<name>` on `aula.lucasavila.com`), from R2 only. Every other host fails.
-- **The hosted files.** `deploy` and `dev` first copy, for each player, the hosted files of the app's language that its `aula-player.json` lists (`hosted`) into R2 (`hosted/<sha256>/<name>`). It checks the SHA-256 of each file and skips a file that R2 has. At run time nothing calls `aula.lucasavila.com`. A repository of another language fails its build: the hosted files of its language are not in R2, and the error names both languages.
-- **publish.** One publish at a time for each repository (the Durable Object `publish:<repository>`). If `main` is in the history of the commit (isomorphic-git fetches only the commit and its history: a Worker has 128 MB), one push of receive-pack moves `main` to it. Else the Container merges the commit into `main` with git, before any code of the repository runs, and builds the merge. The Worker checks that the merge commit has the SHA-1 of its bytes and `main` and the commit as its parents, then pushes its objects to `main` with no force. A conflict or a failing build refuses, with the files or the errors.
-
-## The cards in the chat
-
-Claude calls the tool `show(links)` when it gives a person videos (1 to 8 links of this app). The chat shows one card for each video, as an [MCP App](https://github.com/modelcontextprotocol/ext-apps): the view `ui://aula-cloud/videos.html`.
-
-| Link | Line of the card | Actions |
-| --- | --- | --- |
-| `/v/<id>/` (an upload) | `upload` | Open the video |
-| `/r/<repository>/@<commit>/<video>/` | repository, branch, commit, `not published` | Open the video, Publish |
-| `/r/<repository>/<video>/` (`main`) | repository, `published` | Open the video |
-
-- **Open the video** asks Claude to open the link (`ui/open-link`). The video plays in a new tab.
-- **Publish** calls the tool `publish` through Claude, with the token of the connector. The card shows the published link or the refusal, and tells Claude the result (`ui/update-model-context`).
-- The view makes no request: it declares no CSP, so Claude blocks every one. It holds no token, and runs and loads no file of a bundle.
-- The player does not run in the chat. In a view, Claude loads another site only in a frame (`frameDomains`), and it allows that for a custom connector only in some organizations. aula-cloud is always a custom connector.
-- `show` refuses a link that is not a video of this app, with the link in the error. Its text answer is the links, for a host with no MCP Apps.
-
-## The web app
-
-The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com). Each page is a route of the Worker that reads its data and answers with an Inertia page: the name of a React component and its props. Each action (create, delete, **Publish**) is a route that does the work and redirects. The Worker speaks the Inertia protocol itself. In the browser, `@inertiajs/react` only renders the component: the client has no routes and no data of its own.
-
-The git view is Cloudflare's: `useCompareBranches` of `@cloudflare/artifacts/react` gives the diff of a branch against `main`, and the diff browser of the Kumo `Artifacts` block shows it. It reads the handler of the Worker at `/api/artifacts/`, which lets only a session read and nothing write.
-
-The sign-in is generic OIDC, at the issuer of `OIDC_ISSUER` with the client `OIDC_CLIENT_ID`. The session cookie holds the access token, which each request checks with the code of the MCP server.
-
-A video plays in a frame of the page, at its link. The page is cross-origin isolated, and the media origin lets the app's pages frame the page of a video, so the player in the frame is isolated too.
-
-The front page and the page of a repository have no frame: a click on a video opens its published link. The title, the description and the chapter count of a video are those of its `aula-bundle.json`, and its series those of the site list (`site-<build>.json`): the check of the site requires them. The pictures of the repositories and of the videos are placeholders.
-
-## Work on it
-
-- `src/cli.ts` is the command; `src/init.ts` writes the three files of `init`; `src/settings.ts` checks the settings; `src/plan.ts` is the text of `--dry-run`. `template/` has `wrangler.jsonc` and the Container of the builds; `migrations/` has the D1 migrations (none yet: npm packs no empty folder). The Worker is the package [`aula-cloud-worker`](../aula-cloud-worker/README.md): `pnpm build` builds it and copies `dist/worker.js`, `dist/app/` and `dist/licenses/` into `dist/`.
-- `package.json` depends on Wrangler and on each released player (`"aula-player-<version>": "npm:@beff/aula-player@<version>"`). `pnpm version-packages` adds the line of the version that it releases (`scripts/players.ts`). The published manifest adds the player of its own version (`scripts/build.ts`).
-- `packages/web-tests/tests/cloud.spec.ts` is the test of the app. It packs the packages, runs `init`, points the player at the packed player (npm `overrides`), puts the hosted files of English into the local R2, runs `aula-cloud dev` with a real Keycloak in Docker (the realms of `packages/web-tests/keycloak/`), and goes through each path: the discovery, the tokens (none, wrong audience, wrong issuer, expired), the upload URL (used, changed, expired), each refusal, two links, and a link that plays in Chromium. Then real `git` pushes a repository of two videos to branches through `remote`, and each push is built in a Container: a preview link that plays, the errors of a broken commit and of a repository in Portuguese, the requests that code in the Container can make, each push that names `main`, the card of `show` in a host of MCP Apps (Open plays the commit, Publish makes the first `main`, no request of the view, the refusal of a link of another site), and `publish` (a fast-forward, a merge, a conflict). A second repository of one video is pushed and published. The web app signs in at Keycloak, shows the series of a repository, creates a repository, lists the published videos of each repository and plays one, shows a branch with its check, its code diff and its video beside the video of `main`, publishes it (the front page shows its new title), deletes a branch, deletes a repository and signs out.
-- `packages/web-tests/tests/cloud-upgrade.spec.ts` is the test of an upgrade: `init` and `dev` at the packed version N, an upload, then the same checkout packed as N+1 with one more D1 migration, Durable Object and player. `deploy --dry-run` prints the plan and writes nothing to the state, and `dev` of N+1 plays the link of N and keeps the data of N in D1. A setting that `.env` does not have stops `dev` and `deploy --dry-run`.
-
-CI runs them in the first Chromium shard of the web tests, when a change affects aula-cloud: one worker packs the packages and starts Keycloak one time for both, and runs them one after the other. They need Docker (also for the Containers), Git 2.32 or later, the built player (`pnpm --filter @beff/aula-player build`) and the site of the fixtures (`pnpm --filter web-tests sites`):
-
-```bash
-pnpm --filter web-tests exec playwright test tests/cloud.spec.ts tests/cloud-upgrade.spec.ts --project cloud-chromium
-```
-
-To run the same Keycloak alone, for `aula-cloud dev`: its realm `aula` has the issuer and the audience of `dev` (`http://127.0.0.1:8080/realms/aula`, `http://localhost:8787`), a client `claude`, the client `aula-cloud` of the web app and a user `alice` (password `alice`).
-
-```bash
-docker run --rm -p 127.0.0.1:8080:8080 \
-  -v "$PWD/packages/web-tests/keycloak:/opt/keycloak/data/import:ro" \
-  quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406 \
-  start-dev --import-realm
-curl -d grant_type=password -d client_id=claude -d username=alice -d password=alice \
-  http://127.0.0.1:8080/realms/aula/protocol/openid-connect/token
-```
+| Subject | What holds |
+| --- | --- |
+| The size of an upload or a push | 500 MB for an upload. On the Free and Pro plans of Cloudflare, a Worker takes a request of at most 100 MB: that limits an upload and a push. |
+| The language | The app builds videos of `AULA_LANGUAGE` only. A video of another language fails its check, with both languages in the error. |
+| The code of a video in the browser | It runs on `MEDIA_URL`, not on `APP_URL`. |
+| The code of a video in a build | It runs in a container with no Internet and no token. It can only read npm's registry and the voice files in R2. |
+| `main` | Only **Publish** changes it. The app refuses each git push to `main`. |
