@@ -4,22 +4,35 @@ This file is for the agent that installs, configures, deploys, upgrades and runs
 
 ## What an install is
 
-An install is a small Wrangler project in a git repository of the company. It imports the Worker of `@beff/aula-cloud`. The package has no command: `npx wrangler deploy` is the only deploy step. `example/` of the package (`node_modules/@beff/aula-cloud/example/`) has each file, and [aula-cloud-consumer-example](https://github.com/lucasavila00/aula-cloud-consumer-example) is a copy of it.
+An install is a small project in a git repository of the company. It has only the settings of the company. The Wrangler config (the Worker, its bindings, its Container, its Workflow) comes from the release of `@beff/aula-cloud`. `example/` of the package (`node_modules/@beff/aula-cloud/example/`) has each file, and [aula-cloud-consumer-example](https://github.com/lucasavila00/aula-cloud-consumer-example) is a copy of it.
 
 | File | Has |
 | --- | --- |
 | `package.json` | `@beff/aula-cloud` and `wrangler`, each at an exact version. |
-| `src/index.js` | Two lines that export the Worker of the package. Do not change it. |
-| `wrangler.jsonc` | The Worker, its bindings and its settings. The company changes only `routes` and `vars`. |
-| `.github/workflows/deploy.yml` | `npm ci`, then `npx wrangler deploy`, for each push to `main`. |
+| `aula-cloud.jsonc` | The settings of the company. Refer to [The settings](#the-settings). |
+| `.github/workflows/deploy.yml` | `npm ci`, `npx aula-cloud wrangler`, then `npx wrangler deploy`, for each push to `main`. |
 | `.env.example` | The secret of the first deploy. |
-| `.gitignore` | Keeps `.env`, `.dev.vars`, `node_modules/` and `.wrangler/` out of git. |
+| `.gitignore` | Keeps `.env`, `.dev.vars`, `node_modules/` and `.wrangler/` out of git. npm does not ship this file: write it. |
+
+Each deploy is two commands:
+
+```bash
+npx aula-cloud wrangler
+npx wrangler deploy
+```
+
+| Command | Does |
+| --- | --- |
+| `npx aula-cloud wrangler` | Reads `aula-cloud.jsonc`, adds its routes and vars to the Wrangler config of the release, and writes `.aula-cloud/wrangler.jsonc`. Git ignores that folder. It also writes `.wrangler/deploy/config.json`, which points Wrangler at the generated file. An error names the field of `aula-cloud.jsonc` and the fix. |
+| `npx wrangler deploy` | Deploys the generated config. `wrangler dev` and `wrangler secret put` read it too. |
+
+Do not edit `.aula-cloud/wrangler.jsonc`: the next `npx aula-cloud wrangler` writes it again.
 
 | On Cloudflare | Who makes it |
 | --- | --- |
 | The Worker `aula-cloud`, its Durable Object, its Workflow and the image of its Container | `wrangler deploy`. |
 | The R2 bucket, the D1 database and the KV namespace of `OAUTH_KV` | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: KV keeps the MCP clients, their grants and their tokens. It makes the tables of D1 on first use, including the `preferences` table of each person. |
-| The two custom domains | `wrangler deploy`, from `routes`. |
+| The two custom domains | `wrangler deploy`, from the hosts of `app` and `media`. |
 | The git repositories of the videos | The Worker, in Cloudflare Artifacts, the namespace `default`. |
 | The players and the hosted files of the language, in R2 | The Worker, from npm and from aula's host, the first time it needs them. |
 | The client of the app | You, or the admin of the issuer, at the OIDC issuer. |
@@ -32,35 +45,36 @@ Do the steps in this order. Node 26 or later and Docker (for the image of the Co
 
 | Step | Do | Check |
 | --- | --- | --- |
-| 1 | Copy the files of `example/` into a new git repository. Run `npm install --save-exact @beff/aula-cloud@latest` in it. | `package.json` has the latest version. |
-| 2 | Set `routes` and `vars` in `wrangler.jsonc`. Refer to [The settings](#the-settings). | The two hosts of `routes` are the hosts of `APP_URL` and `MEDIA_URL`. |
-| 3 | Make the client of the app. Refer to [The OIDC issuer](#the-oidc-issuer). | Its access token has `APP_URL` or `OIDC_CLIENT_ID` in `aud`, or `OIDC_CLIENT_ID` in `client_id`. |
+| 1 | Copy the files of `example/` into a new git repository, and write its `.gitignore`. Run `npm install --save-exact @beff/aula-cloud@latest` in it. | `package.json` has the latest version. |
+| 2 | Set the fields of `aula-cloud.jsonc`. Refer to [The settings](#the-settings). | `npx aula-cloud wrangler` writes `.aula-cloud/wrangler.jsonc`. |
+| 3 | Make the client of the app. Refer to [The OIDC issuer](#the-oidc-issuer). | Its access token has `app` or `clientId` in `aud`, or `clientId` in `client_id`. |
 | 4 | Copy `.env.example` to `.env`, and write the secret of the client for `OIDC_CLIENT_SECRET`. | Git does not show `.env`. |
-| 5 | `npx wrangler deploy --dry-run` | It lists the bindings and no error. |
+| 5 | `npx wrangler deploy --dry-run` | It lists the bindings, the six vars and no error. |
 | 6 | `npx wrangler deploy --secrets-file .env`, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment. Refer to [The Cloudflare account](#the-cloudflare-account). | [Check a deploy](#check-a-deploy). |
 | 7 | Push the repository to GitHub, and add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets. | The workflow `deploy` passes. |
 | 8 | Give the person the URL of the app, and the URL of the connector: `<APP_URL>/mcp`. Refer to [The MCP clients](#the-mcp-clients). | The person signs in. |
 
-The Worker keeps its secrets. Each later deploy is `npx wrangler deploy`, with no `.env`.
+The Worker keeps its secrets. Each later deploy is `npx aula-cloud wrangler`, then `npx wrangler deploy`, with no `.env`.
 
 ## The settings
 
-The settings are the `vars` of `wrangler.jsonc`, and one secret that the Worker keeps.
+The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worker keeps. Each field is necessary, except `traces`. `npx aula-cloud wrangler` gives each field to the Worker as a var.
 
-| Setting | What | From |
-| --- | --- | --- |
-| `APP_URL` | The URL of the app, for example `https://videos.acme.com`. The MCP server is at `<APP_URL>/mcp`. | Ask the person. |
-| `MEDIA_URL` | A second origin that serves the videos, for example `https://media.acme.com`. The code of a video runs there, so that it cannot act as the app. | Ask the person. |
-| `OIDC_ISSUER` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. | Ask the person. |
-| `OIDC_CLIENT_ID` | The client of the app at the issuer. | The example has `aula-cloud`. |
-| `OIDC_CLIENT_SECRET` | A secret: the secret of that client. | The issuer (step 4). |
-| `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. | Ask the person. |
-| `VISIBILITY` | `public` shows the published videos and every video link to anyone, without a sign-in; `private` needs a sign-in for every page, video link and file of the media origin. | The example has `private`. Ask the person. |
+| Field | Var | What | From |
+| --- | --- | --- | --- |
+| `app` | `APP_URL` | The URL of the app, for example `https://videos.acme.com`. The MCP server is at `<app>/mcp`. | Ask the person. |
+| `media` | `MEDIA_URL` | A second origin that serves the videos, for example `https://media.acme.com`. The code of a video runs there, so that it cannot act as the app. | Ask the person. |
+| `issuer` | `OIDC_ISSUER` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. | Ask the person. |
+| `clientId` | `OIDC_CLIENT_ID` | The client of the app at the issuer. | The example has `aula-cloud`. |
+| `language` | `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. | Ask the person. |
+| `visibility` | `VISIBILITY` | `public` shows the published videos and every video link to anyone, without a sign-in; `private` needs a sign-in for every page, video link and file of the media origin. | The example has `private`. Ask the person. |
+| `traces` | | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`. | Leave it out. |
+| | `OIDC_CLIENT_SECRET` | A secret: the secret of the client `clientId`. | The issuer (step 4). |
 
-- `routes` has the host of `APP_URL` and the host of `MEDIA_URL`, each with `"custom_domain": true`. The two go to the same Worker.
+- The hosts of `app` and `media` become the two custom domains of the Worker.
 - Do not guess a value that the person must give.
-- `APP_URL` and `MEDIA_URL` must be two origins.
-- `secrets.required` of `wrangler.jsonc` names `OIDC_CLIENT_SECRET`: a deploy stops when the Worker does not have it. To change it, run `npx wrangler secret put OIDC_CLIENT_SECRET`.
+- `app` and `media` must be two origins.
+- The config of the release requires the secret `OIDC_CLIENT_SECRET`: a deploy stops when the Worker does not have it. To change it, run `npx wrangler secret put OIDC_CLIENT_SECRET`.
 
 ## The OIDC issuer
 
@@ -175,7 +189,7 @@ You do not set it: the MCP tool `remote` tells the agent that makes the video to
 
 ## Run it on this machine
 
-Run `npx wrangler dev --port 8787 --ip 127.0.0.1 --no-infer-origin-from-routes` in the folder of the install, with a `.dev.vars` file that has the local values. They win over the `vars` of `wrangler.jsonc`. Without `--no-infer-origin-from-routes`, the Worker sees the host of the first route, not the two local origins:
+Run `npx wrangler dev --port 8787 --ip 127.0.0.1 --no-infer-origin-from-routes` in the folder of the install, after `npx aula-cloud wrangler`, with a `.dev.vars` file that has the local values. They win over the vars of `aula-cloud.jsonc`. Without `--no-infer-origin-from-routes`, the Worker sees the host of the first route, not the two local origins:
 
 ```
 APP_URL=http://localhost:8787
@@ -213,8 +227,8 @@ curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<sha256>/<name>
 
 | Result | Cause |
 | --- | --- |
-| No answer at `APP_URL` | The host is not in `routes`, or the zone of the host is not in the account. |
-| `<NAME> is not set: add it to the vars of wrangler.jsonc, then run npx wrangler deploy` | Add the setting to `vars`, and deploy. |
+| No answer at `APP_URL` | The zone of the host of `app` is not in the account. |
+| `<NAME> is not set: set <field> in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy` | Set the field, and deploy. |
 | `OIDC_CLIENT_SECRET is not set: run npx wrangler secret put OIDC_CLIENT_SECRET` | Run the command. |
 | `APP_URL and MEDIA_URL must be two origins` | The two settings have the same origin. Change one and deploy. |
 | `the issuer <url> gave <status> for its OIDC discovery` | `OIDC_ISSUER` is wrong, or the Worker cannot reach the issuer. |
@@ -224,7 +238,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<sha256>/<name>
 | `the sign-in at <issuer> failed: …`, or an error page of the issuer, in the browser | The issuer refused the sign-in. Compare the client of the app with [The OIDC issuer](#the-oidc-issuer). |
 | A client must sign in again before 30 days | The issuer refused a refresh: the person left the policy, or the session or the refresh token at the issuer ended. |
 | **Sign out** stops at a page of the issuer | The client of the web app has no post logout redirect URI `<APP_URL>/`. |
-| A link does not play | The host of `MEDIA_URL` is not in `routes`. |
+| A link does not play | The zone of the host of `media` is not in the account. |
 
 The last check is a real video: ask the person to add the connector in Claude and to make one video.
 
@@ -234,14 +248,24 @@ The dependency bot of the company (Dependabot or Renovate) opens a pull request 
 
 ```bash
 npm install --save-exact @beff/aula-cloud@latest
+npx aula-cloud wrangler
 npx wrangler deploy --dry-run
 npx wrangler deploy
 ```
 
-- If a release changes the `wrangler.jsonc` of `example/`, its changelog says which lines to copy into the `wrangler.jsonc` of the install.
+- The Wrangler config comes with the release. If a release changes the fields of `aula-cloud.jsonc`, `npx aula-cloud wrangler` names each field to change.
 - An old video continues to play on the player of its aula version. The Worker keeps the players of the aula versions that sites used in R2.
 - Until aula v1, a release keeps no data of an older release. When the changelog says so, delete the install and deploy it again.
 - With the workflow `deploy`, do not deploy from your machine too.
+
+## A slow page
+
+A trace gives the time of each binding call and subrequest of one request: D1, R2, KV, Artifacts and `fetch`. The traces are off by default.
+
+1. Set `"traces": true` in `aula-cloud.jsonc`, then run `npx aula-cloud wrangler` and `npx wrangler deploy`.
+2. In the Cloudflare dashboard, open **Workers & Pages** > `aula-cloud` > **Observability** > **Traces**.
+3. Open a request to the slow page.
+4. The call with the most time is the cause.
 
 ## Read the logs
 
@@ -268,7 +292,7 @@ The build of a publish that merges has `with main` after the commit, and a step 
 
 | A build fails with | Cause | Fix |
 | --- | --- | --- |
-| `the repository is in <language>: this app builds repositories in <language> (AULA_LANGUAGE=<language> of wrangler.jsonc), and R2 has only their hosted files` | A repository of another language. | None in the install: an install has one language. |
+| `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc), and R2 has only their hosted files` | A repository of another language. | None in the install: an install has one language. |
 | `the repository needs hosted files that this app does not have: …` | R2 does not have a hosted file that the build asked for. | Check that npm has the aula version of the repository, then run the build again. |
 | `player failed: no player for aula <version>` | npm has no player for the aula version of the repository. | Use an aula version that has a release on npm. |
 | `npm ci failed`, `aula check failed` or `aula site failed` | The repository. | None in the install: the agent that makes the video fixes it. |
@@ -290,9 +314,9 @@ A build has 30 minutes, and the app does not start it again. The Worker logs a J
 | Never | Why |
 | --- | --- |
 | Commit `.env` or `.dev.vars`, or remove them from `.gitignore` | They have `OIDC_CLIENT_SECRET`. |
-| Write a value of a secret in the chat, in a log, in an issue, in a pull request or in `wrangler.jsonc` | Give the name of the setting, not its value. |
-| Change `src/index.js`, or a line of `wrangler.jsonc` other than `routes` and `vars` that the changelog does not name | The Worker needs the bindings and classes of its release. |
+| Write a value of a secret in the chat, in a log, in an issue, in a pull request or in `aula-cloud.jsonc` | Give the name of the setting, not its value. |
+| Edit `.aula-cloud/wrangler.jsonc`, or add a `wrangler.jsonc` to the install | The Worker needs the bindings and classes of its release. `npx aula-cloud wrangler` writes the config again. |
 | Delete or change an object of R2, a row of D1 or a repository of Artifacts by hand | Links stop and builds fail. A person deletes a repository or a branch in the web app. |
 | Delete the R2 bucket or the D1 database | They have the videos of the company. |
 | Change the Worker in the Cloudflare dashboard | The next deploy undoes it. |
-| Change `APP_URL`, `MEDIA_URL` or `AULA_LANGUAGE` of a live install without the person | Each link that people have starts with `APP_URL`, the tokens name it, and the repositories of the old language stop to build. |
+| Change `app`, `media` or `language` of a live install without the person | Each link that people have starts with `app`, the tokens name it, and the repositories of the old language stop to build. |

@@ -2,7 +2,7 @@
   "name": "@beff/aula-cloud",
   "version": "0.40.0",
   "type": "module",
-  "description": "The Cloudflare Worker of aula-cloud, as a library: it plays the video bundles of aula and keeps the source of each repository in git. An install is a small Wrangler project that imports it (example/), and `npx wrangler deploy` deploys it.",
+  "description": "The Cloudflare Worker of aula-cloud: it plays the video bundles of aula and keeps the source of each repository in git. An install is aula-cloud.jsonc and package.json (example/): `npx aula-cloud wrangler` writes the Wrangler config of the release, and `npx wrangler deploy` deploys it.",
   "license": "MIT",
   "keywords": [
     "manim",
@@ -20,10 +20,15 @@
   "exports": {
     ".": "./dist/worker.js"
   },
+  "bin": {
+    "aula-cloud": "./dist/cli.js"
+  },
   "files": [
     "dist",
     "container",
     "example",
+    "wrangler.base.jsonc",
+    "install-schema.json",
     "README.md",
     "OPERATING.md",
     "CHANGELOG.md"

@@ -6,5 +6,6 @@
     "types": ["@cloudflare/workers-types"]
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  // The test of the command (cli/) runs in Node: tsconfig.scripts.json checks it.
+  "exclude": ["node_modules", "dist", "test/cli"]
 }
