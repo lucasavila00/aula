@@ -1,4 +1,4 @@
-// The Repository page of the aula-cloud web app: its banner, series and video cards.
+// The Project page of the aula-cloud web app: its banner, series and video cards.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Repository } from "../../../aula-cloud-client/src/pages.tsx";

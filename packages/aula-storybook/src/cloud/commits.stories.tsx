@@ -1,5 +1,5 @@
-// The Commits page of the aula-cloud web app: the history of a branch, with the state of each
-// build, its author, time and short hash, the links to each commit and the pages of commits.
+// The history page of the aula-cloud web app: the history of a draft, or the published versions
+// of a project, with the author and time of each change.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Commits } from "../../../aula-cloud-client/src/pages.tsx";

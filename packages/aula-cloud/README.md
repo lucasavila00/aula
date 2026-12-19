@@ -77,25 +77,25 @@ Then ask Claude for a video. Claude shows a card for each video:
 
 ### See and publish the videos
 
-The web app shows each repository's videos, code and branches, and the lists of all builds and deployments.
+The web app shows each project's videos and drafts. Git words stay in the MCP tools. The web app says **Project** and **Draft**.
 
 | Page | Shows |
 | --- | --- |
-| The front page | Each repository with its published videos, with tabs for the repositories, the builds and the deployments. A repository is one video, one series or a library of series. |
-| A repository | Its published videos, by series, with tabs for its runs, its branches and, with developer mode on, its code. |
-| The builds | Every build of every repository, newest first: its repository, branch, commit, state, time and whether it was published. A build shows its errors, its videos and its deployment. |
-| The deployments | Every publish, newest first: the repository, the commit that became `main`, who published it, how and when, with its published links and its build. |
-| The branches of a repository | Each change that is not published, with the result of its check. |
-| A branch | The new video beside the published video, **Approve**, **Ask for changes**, the review state, **Publish**, its **History** and, with developer mode on, the code diff. |
-| The history of a branch | Each commit, newest first: its message, author, time, short hash and the state of its build. A row opens the commit's page. |
-| A commit | Its message, the links of its videos when the build passed and, with developer mode on, its code diff against its parent. |
+| The front page | Each project with its published videos. The tab is **Projects**. With Developer mode on, the front page also has **Builds**. A project is one video, one series or a library of series. |
+| A project | Its published videos, by series. The tabs are **Videos** and **Drafts**. With Developer mode on, the tabs also have **Code** and **Builds**. |
+| The builds | Every build of every project, newest first. This page shows only with Developer mode on. |
+| The drafts of a project | Each change that is not published. |
+| A draft | The new video beside the published video, **Approve**, **Ask for changes**, the review state, **Publish** and its **History**. With Developer mode on, the page also shows the code diff and the build state. |
+| The published versions of a project | The history of `main`. Each row shows who published that version. |
+| The history of a draft | Each change, newest first: its message, author and time. A row opens the page of that change. |
+| A change | Its message and the links of its videos when the build passed. With Developer mode on, the page also shows the code diff against its parent. |
 
-Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video page has the same top bar: the player downloads its description from the media origin, and the breadcrumbs go back to the repository, the branch, the build and the deployment.
+Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video page has the same top bar: the player downloads its description from the media origin, and the breadcrumbs go back to the project and the draft.
 
-**Developer mode** is off by default. With it off, a repository page has no **Code** tab, a branch page has no **Code diff against main** section and a commit page has no code diff: a person sees only the videos and their descriptions. With it on, the code and the diffs are there. The setting belongs to the person and stays on each device and after a sign-out. Developer mode hides the code; it does not protect it: a person who opens the URL of the Code tab directly still sees it (ADR 25).
+**Developer mode** is off by default. With it off, a person sees the projects, the videos and the drafts. The **Code** tab, the **Builds** tab, the build state of a draft and the code diffs stay hidden. With it on, those parts show. The setting belongs to the person and stays on each device and after a sign-out. Developer mode hides the code; it does not protect it: a person who opens the URL of the Code tab directly still sees it (ADR 25).
 
-**Publish** works when a person approved the latest version on the branch page and its check passed. A new push has no approval, and the page shows that a newer version is not approved until a person approves it. Only people approve: the MCP tools write no verdict. If Publish cannot publish, the page shows why. The published link of a video does not change: after a publish it plays the new video.
+**Publish** works when a person approved the latest version on the draft page and its check passed. A new push has no approval, and the page shows that a newer version is not approved until a person approves it. Only people approve: the MCP tools write no verdict. If Publish cannot publish, the page shows why. The published link of a video does not change: after a publish it plays the new video.
 
-The menu of a repository has **Archive**. It asks for the name of the repository, then hides the repository and closes it: its pages and video links give 404, and `remote`, push, publish and a new repository of that name are refused. Its git repository and its sites stay, and the operator can restore it or delete it for good, as [OPERATING.md](OPERATING.md#archive-a-repository) says.
+The menu of a project has **Archive**. It asks for the name of the project, then hides the project and closes it: its pages and video links give 404, and `remote`, push, publish and a new project of that name are refused. Its git repository and its sites stay, and the operator can restore it or delete it for good, as [OPERATING.md](OPERATING.md#archive-a-repository) says.
 
 A contributor to aula-cloud reads [AGENTS.md](AGENTS.md).
