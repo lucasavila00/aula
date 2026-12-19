@@ -9,7 +9,8 @@
 // - `aula-cloud dev` does the same steps on this machine, with `wrangler dev` and the local URLs.
 //
 // The project comes from this package: template/ (wrangler.jsonc, the Container), migrations/
-// (the D1 migrations), dist/worker.js and dist/licenses/ (the Worker), and each player that this
+// (the D1 migrations), dist/worker.js and dist/licenses/ (the Worker), dist/app/ (its web app, in
+// public/app/), and each player that this
 // package depends on (`aula-player-<version>`). `..` is the package from src/cli.ts and from
 // dist/cli.js.
 import { spawn, spawnSync, type SpawnSyncOptions } from "node:child_process";
@@ -40,9 +41,17 @@ const DEV_URLS = {
   APP_URL: `http://localhost:${String(DEV_PORT)}`,
   MEDIA_URL: `http://127.0.0.1:${String(DEV_PORT)}`,
   OIDC_ISSUER: "http://127.0.0.1:8080/realms/aula",
+  OIDC_CLIENT_ID: "aula-cloud",
 };
 /** The settings that the Worker reads (env.ts of aula-cloud-worker). */
-const WORKER_SETTINGS = ["APP_URL", "MEDIA_URL", "OIDC_ISSUER", "AULA_LANGUAGE", "UPLOAD_SECRET"] as const;
+const WORKER_SETTINGS = [
+  "APP_URL",
+  "MEDIA_URL",
+  "OIDC_ISSUER",
+  "OIDC_CLIENT_ID",
+  "AULA_LANGUAGE",
+  "UPLOAD_SECRET",
+] as const;
 
 const USAGE = `usage:
   aula-cloud init <folder> --language <en|pt-BR|es>   write package.json, .env and .gitignore
@@ -163,6 +172,7 @@ async function writeProject(list: readonly Player[]): Promise<void> {
   await cp(join(PACKAGE, "template/container"), join(OUT, "container"), { recursive: true });
   await cp(join(PACKAGE, "dist/worker.js"), join(OUT, "src/worker.js"));
   await cp(join(PACKAGE, "dist/licenses"), join(OUT, "licenses"), { recursive: true });
+  await cp(join(PACKAGE, "dist/app"), join(OUT, "public/app"), { recursive: true });
   await mkdir(join(OUT, "migrations"));
   for (const file of await migrations()) await cp(join(PACKAGE, "migrations", file), join(OUT, "migrations", file));
   for (const player of list) {

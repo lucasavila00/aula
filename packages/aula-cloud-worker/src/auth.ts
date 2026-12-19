@@ -1,5 +1,6 @@
-// The token check of the MCP server: an OIDC access token of the issuer, for the app (its
-// audience).
+// The token check of the app: an OIDC access token of the issuer, for the app (its audience).
+// The MCP server reads it from the Authorization header; the web app from its session cookie
+// (session.ts).
 
 import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 
@@ -7,31 +8,53 @@ import type { Settings } from "./env.ts";
 
 type KeySet = ReturnType<typeof createRemoteJWKSet>;
 
-let keySet: { issuer: string; keys: KeySet } | null | undefined = null;
-
-/** The keys of the issuer, from its OIDC discovery. */
-async function issuerKeys(issuer: string): Promise<KeySet> {
-  if (keySet?.issuer === issuer) return keySet.keys;
-  const answer = await fetch(`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`);
-  if (!answer.ok) throw new Error(`the issuer ${issuer} gave ${String(answer.status)} for its OIDC discovery`);
-  const jwks: unknown = Reflect.get(Object(await answer.json()), "jwks_uri");
-  if (typeof jwks !== "string") throw new Error(`the OIDC discovery of ${issuer} has no jwks_uri`);
-  keySet = { issuer, keys: createRemoteJWKSet(new URL(jwks)) };
-  return keySet.keys;
+/** What the app reads of the OIDC discovery of the issuer. */
+interface Issuer {
+  readonly keys: KeySet;
+  /** Where the browser signs in. */
+  readonly authorization: string;
+  /** Where the app takes a token for the code of a sign-in. */
+  readonly token: string;
 }
 
-/** Whether the request has a valid token of the issuer for the app. */
-export async function signedIn(request: Request, config: Settings): Promise<boolean> {
-  const bearer = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
-  if (bearer == null) return false;
-  const keys = await issuerKeys(config.issuer);
+let discovered: { issuer: string; value: Issuer } | null | undefined = null;
+
+/** The keys and the endpoints of the issuer, from its OIDC discovery. */
+export async function discovery(issuer: string): Promise<Issuer> {
+  if (discovered?.issuer === issuer) return discovered.value;
+  const answer = await fetch(`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`);
+  if (!answer.ok) throw new Error(`the issuer ${issuer} gave ${String(answer.status)} for its OIDC discovery`);
+  const json: unknown = await answer.json();
+  const field = (name: string): string => {
+    const value: unknown = Reflect.get(Object(json), name);
+    if (typeof value !== "string") throw new Error(`the OIDC discovery of ${issuer} has no ${name}`);
+    return value;
+  };
+  const value = {
+    keys: createRemoteJWKSet(new URL(field("jwks_uri"))),
+    authorization: field("authorization_endpoint"),
+    token: field("token_endpoint"),
+  };
+  discovered = { issuer, value };
+  return value;
+}
+
+/** Whether `token` is a valid access token of the issuer for the app. */
+export async function validToken(token: string, config: Settings): Promise<boolean> {
+  const { keys } = await discovery(config.issuer);
   try {
-    await jwtVerify(bearer, keys, { issuer: config.issuer, audience: config.app.origin });
+    await jwtVerify(token, keys, { issuer: config.issuer, audience: config.app.origin });
     return true;
   } catch (error) {
     if (error instanceof errors.JOSEError) return false;
     throw error;
   }
+}
+
+/** Whether the request has a valid token of the issuer for the app. */
+export async function signedIn(request: Request, config: Settings): Promise<boolean> {
+  const bearer = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+  return bearer != null && validToken(bearer, config);
 }
 
 export function unauthorized(config: Settings): Response {

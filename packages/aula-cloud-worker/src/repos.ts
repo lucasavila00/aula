@@ -91,7 +91,7 @@ export async function list(artifacts: Artifacts): Promise<Root[]> {
 }
 
 /** The repository of a root; the first call makes it. */
-async function makeRepository(artifacts: Artifacts, root: string): Promise<ArtifactsRepo> {
+export async function makeRepository(artifacts: Artifacts, root: string): Promise<ArtifactsRepo> {
   const found = await repository(artifacts, root);
   if (found != null) return found;
   try {
@@ -134,6 +134,36 @@ async function emptyPack(): Promise<Uint8Array> {
   return concat([head, new Uint8Array(await crypto.subtle.digest("SHA-1", head))]);
 }
 
+/** One command of git's receive-pack on `ref`, from old (null: no ref) to next (null: delete),
+ * with the pack of the objects that the repository does not have. Whether the repository took it:
+ * it refuses it when `ref` is not old any more. */
+async function receivePack(
+  url: string,
+  auth: Auth,
+  ref: string,
+  old: string | null | undefined,
+  next: string | null | undefined,
+  pack: Uint8Array | null | undefined,
+): Promise<boolean> {
+  const command = `${old ?? ZERO} ${next ?? ZERO} ${ref}\0report-status${next == null ? " delete-refs" : ""}\n`;
+  // A push that only deletes sends no pack.
+  const objects = next == null ? [] : [pack ?? (await emptyPack())];
+  const answer = await fetch(`${url}/git-receive-pack`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${btoa(`${auth.username}:${auth.password}`)}`,
+      "Content-Type": "application/x-git-receive-pack-request",
+      Accept: "application/x-git-receive-pack-result",
+    },
+    body: concat([pkt(command), FLUSH, ...objects]),
+  });
+  const report = await answer.text();
+  if (!answer.ok) throw new Error(`Artifacts gave ${String(answer.status)} for the push of ${ref}: ${report}`);
+  if (report.includes(`ok ${ref}`)) return true;
+  if (report.includes(`ng ${ref}`)) return false;
+  throw new Error(`Artifacts gave no status for the push of ${ref}: ${report}`);
+}
+
 /** Moves main from old (null: no main) to commit with one push of git's receive-pack, with the
  * pack of the objects that the repository does not have (none when it has the commit). If main is
  * not old any more, the repository refuses it. */
@@ -144,19 +174,16 @@ export async function setMain(
   commit: string,
   pack: Uint8Array | null | undefined,
 ): Promise<{ readonly refused: string } | { readonly moved: true }> {
-  const command = `${old ?? ZERO} ${commit} ${MAIN}\0report-status\n`;
-  const answer = await fetch(`${url}/git-receive-pack`, {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${btoa(`${auth.username}:${auth.password}`)}`,
-      "Content-Type": "application/x-git-receive-pack-request",
-      Accept: "application/x-git-receive-pack-result",
-    },
-    body: concat([pkt(command), FLUSH, pack ?? (await emptyPack())]),
-  });
-  const report = await answer.text();
-  if (!answer.ok) throw new Error(`Artifacts gave ${String(answer.status)} for the push of main: ${report}`);
-  if (report.includes(`ok ${MAIN}`)) return { moved: true };
-  if (report.includes(`ng ${MAIN}`)) return { refused: "main moved during publish: publish again" };
-  throw new Error(`Artifacts gave no status for the push of main: ${report}`);
+  return (await receivePack(url, auth, MAIN, old, commit, pack))
+    ? { moved: true }
+    : { refused: "main moved during publish: publish again" };
+}
+
+/** Deletes a branch (not main) of a root, at its commit `old`: false when it moved since. */
+export async function deleteBranch(repo: ArtifactsRepo, branch: string, old: string): Promise<boolean> {
+  const token = await repo.createToken("write", 60);
+  const auth = { username: "x", password: password(token) };
+  const deleted = await receivePack((await repo.info()).remote, auth, BRANCH + branch, old, null, null);
+  await repo.revokeToken(token.id);
+  return deleted;
 }

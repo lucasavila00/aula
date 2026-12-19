@@ -42,8 +42,10 @@ import { plays } from "../host-page.ts";
 // of two videos of the fixtures (with the packed aula and CLI in vendor/) to branches through the
 // git URL of `remote`. Each push is built in a Container: the test plays a preview link of `list`,
 // sees the errors of a broken commit and of a root of another language, the requests that code in
-// the Container can make, `publish` (the first main, a fast-forward, a merge and a conflict) and
-// plays a published link. Only in Chromium: the other browsers play the same player in
+// the Container can make, and `publish` (the first main, a fast-forward, a merge and a conflict).
+// The web app signs in at Keycloak, plays a video of main in a frame, shows a branch (its check,
+// its code diff, its video beside the video of main), publishes it, creates a repository, deletes
+// a branch and deletes a repository. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
 
 /** The largest upload: the constant MAX_UPLOAD_BYTES of the Worker (500 MB). */
@@ -553,10 +555,24 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(main()).toBe(base);
   });
 
-  await test.step("the published link plays", async () => {
-    await page.goto(published("two-columns"));
-    expect(page.url()).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
-    await plays(page);
+  await test.step("the web app signs in at Keycloak, and plays a video of main at its published link", async () => {
+    await page.goto(`${APP}/`);
+    // The app sends the browser to the issuer: Keycloak's sign-in page.
+    expect(page.url()).toContain(`${ISSUER}/protocol/openid-connect/auth`);
+    await page.locator("#username").fill("alice");
+    await page.locator("#password").fill("alice");
+    await page.locator("#kc-login").click();
+    await page.waitForURL(`${APP}/`);
+    await page.getByRole("link", { name: "finance" }).click();
+    await page.waitForURL(`${APP}/repositories/finance`);
+    await expect(page.getByText(base.slice(0, 7))).toBeVisible();
+    // The Kumo block shows the files of main.
+    await expect(page.getByText("aula.json").first()).toBeVisible();
+    const frame = page.locator('iframe[title="two-columns on main"]');
+    await expect(frame).toHaveAttribute("src", published("two-columns"));
+    await plays(page.frameLocator('iframe[title="two-columns on main"]'));
+    // The reads of the git views need the session.
+    expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
   });
 
   await test.step("a push that names main is refused as a whole", async () => {
@@ -578,6 +594,37 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(both.output).toContain("! [remote rejected] dave/rates -> dave/rates (the push names main");
     expect(gitOk(work, "ls-remote", "origin", "refs/heads/dave/rates")).toBe("");
     expect(main()).toBe(base);
+  });
+
+  await test.step("a branch shows its check, its code diff, and its video beside the video of main", async () => {
+    const bob = commits["bob/columns"] ?? "";
+    await page.goto(`${APP}/repositories/finance/branches`);
+    const row = page.getByRole("row").filter({ hasText: "bob/columns" });
+    await expect(row).toContainText("Alice");
+    await expect(row).toContainText("check passed");
+    await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("check failed");
+    await row.getByRole("link", { name: "bob/columns" }).click();
+    await page.waitForURL(`${APP}/repositories/finance/branches/bob/columns`);
+    await expect(page.getByText(bob.slice(0, 7))).toBeVisible();
+    await expect(page.getByText("check passed")).toBeVisible();
+    const diff = page.getByRole("region", { name: "Code diff" });
+    await expect(diff).toContainText(COLUMNS);
+    await expect(diff).toContainText("Two Columns by Bob");
+    await expect(page.locator('iframe[title="two-columns on main"]')).toHaveAttribute("src", published("two-columns"));
+    await expect(page.locator('iframe[title="two-columns on bob/columns"]')).toHaveAttribute(
+      "src",
+      preview("bob/columns", "two-columns"),
+    );
+    await plays(page.frameLocator('iframe[title="two-columns on bob/columns"]'));
+  });
+
+  await test.step("Publish in the web app moves main to the branch", async () => {
+    const bob = commits["bob/columns"] ?? "";
+    await page.getByRole("button", { name: "Publish" }).click();
+    await page.waitForURL(`${APP}/repositories/finance`);
+    expect(main()).toBe(bob);
+    await expect(page.getByText(bob.slice(0, 7))).toBeVisible();
+    expect(await title("two-columns")).toBe("Two Columns by Bob");
   });
 
   await test.step("two branches that changed different videos both publish: the second merges", async () => {
@@ -611,5 +658,25 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(carol.refused).toBe(true);
     expect(carol.text).toContain(`conflicts with main (${merge}) in ${COLUMNS}`);
     expect(main()).toBe(merge);
+  });
+
+  await test.step("the web app creates a repository, deletes a branch and deletes a repository", async () => {
+    await page.goto(`${APP}/`);
+    await page.getByLabel("New repository").fill("onboarding");
+    await page.getByRole("button", { name: "Create" }).click();
+    await page.waitForURL(`${APP}/repositories/onboarding`);
+    await expect(page.getByText("main has no commit yet")).toBeVisible();
+    expect((await tool(bearer, "list", {})).text).toContain("onboarding: no branch");
+
+    await page.goto(`${APP}/repositories/finance/branches`);
+    await page.getByRole("button", { name: "Delete broken" }).click();
+    await expect(page.getByRole("link", { name: "broken" })).toBeHidden();
+    expect(gitOk(work, "ls-remote", "origin", "refs/heads/broken")).toBe("");
+    expect(gitOk(work, "ls-remote", "origin", "refs/heads/egress")).not.toBe("");
+
+    await page.goto(`${APP}/`);
+    await page.getByRole("button", { name: "Delete onboarding" }).click();
+    await expect(page.getByRole("link", { name: "onboarding" })).toBeHidden();
+    expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
   });
 });

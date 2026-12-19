@@ -1,0 +1,110 @@
+// The sign-in of the web app: OIDC's authorization code flow with PKCE, at the issuer of
+// OIDC_ISSUER, with the client OIDC_CLIENT_ID. /login sends the browser to the issuer, and
+// /callback takes a token for the code. The session cookie holds that access token: each request
+// checks it with the code of the MCP server (auth.ts), and the session ends with the token.
+
+import { discovery, validToken } from "./auth.ts";
+import { type Settings, text } from "./env.ts";
+
+const SESSION = "aula-session";
+/** The state of a sign-in, from /login to /callback. */
+const LOGIN = "aula-login";
+const LOGIN_SECONDS = 600;
+
+const encoder = new TextEncoder();
+
+const base64url = (bytes: Uint8Array): string =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+const random = (): string => base64url(crypto.getRandomValues(new Uint8Array(32)));
+
+/** The value of the cookie `name` of the request, or null. */
+function cookie(request: Request, name: string): string | null | undefined {
+  for (const part of (request.headers.get("Cookie") ?? "").split(";")) {
+    const [key, ...value] = part.trim().split("=");
+    if (key === name) return value.join("=");
+  }
+  return null;
+}
+
+const setCookie = (config: Settings, name: string, value: string, path: string, seconds: number): string =>
+  `${name}=${value}; Path=${path}; Max-Age=${String(seconds)}; HttpOnly; SameSite=Lax${config.app.protocol === "https:" ? "; Secure" : ""}`;
+
+/** Whether the browser has a session: a valid token of the issuer for the app. */
+export async function hasSession(request: Request, config: Settings): Promise<boolean> {
+  const token = cookie(request, SESSION);
+  return token != null && token !== "" && validToken(token, config);
+}
+
+/** The path of the app that a sign-in goes back to, or "/": a path of the app's pages, which
+ * has no character that a cookie value may not have. */
+const backTo = (next: string | null | undefined): string =>
+  next != null && /^\/(?!\/)[A-Za-z0-9/_.~@%+-]*$/.test(next) ? next : "/";
+
+/** /login?next=<path>: sends the browser to the issuer. */
+export async function login(url: URL, config: Settings): Promise<Response> {
+  const { authorization } = await discovery(config.issuer);
+  const state = random();
+  const verifier = random();
+  const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(verifier))));
+  const target = new URL(authorization);
+  for (const [name, value] of [
+    ["response_type", "code"],
+    ["client_id", config.clientId],
+    ["redirect_uri", `${config.app.origin}/callback`],
+    ["scope", "openid"],
+    ["state", state],
+    ["code_challenge", challenge],
+    ["code_challenge_method", "S256"],
+  ] as const) {
+    target.searchParams.set(name, value);
+  }
+  // state and verifier are base64url: they have no ".".
+  const pending = `${state}.${verifier}.${backTo(url.searchParams.get("next"))}`;
+  return new Response(null, {
+    status: 302,
+    headers: { Location: target.href, "Set-Cookie": setCookie(config, LOGIN, pending, "/callback", LOGIN_SECONDS) },
+  });
+}
+
+/** /callback?code=…&state=…: takes the token of the code, and starts the session. */
+export async function callback(request: Request, url: URL, config: Settings): Promise<Response> {
+  const error = url.searchParams.get("error");
+  if (error != null) return text(403, `the sign-in at ${config.issuer} failed: ${error}`);
+  const [state, verifier, ...next] = (cookie(request, LOGIN) ?? "").split(".");
+  const code = url.searchParams.get("code");
+  if (state == null || state === "" || verifier == null || state !== url.searchParams.get("state")) {
+    return text(400, "this sign-in did not start here: open the app again");
+  }
+  if (code == null) return text(400, "the issuer gave no code");
+  const { token } = await discovery(config.issuer);
+  const answer = await fetch(token, {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: `${config.app.origin}/callback`,
+      client_id: config.clientId,
+      code_verifier: verifier,
+    }),
+  });
+  const tokens: unknown = await answer.json();
+  const access: unknown = Reflect.get(Object(tokens), "access_token");
+  if (!answer.ok || typeof access !== "string") {
+    return text(403, `the issuer gave no token for the code (${String(answer.status)})`);
+  }
+  if (!(await validToken(access, config))) {
+    return text(
+      403,
+      `the token of ${config.issuer} is not for ${config.app.origin}: give the client ${config.clientId} this audience`,
+    );
+  }
+  const seconds = Number(Reflect.get(Object(tokens), "expires_in") ?? 300);
+  const headers = new Headers({ Location: backTo(next.join(".")) });
+  headers.append("Set-Cookie", setCookie(config, SESSION, access, "/", seconds));
+  headers.append("Set-Cookie", setCookie(config, LOGIN, "", "/callback", 0));
+  return new Response(null, { status: 302, headers });
+}

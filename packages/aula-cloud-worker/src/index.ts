@@ -1,21 +1,23 @@
 // The Worker of aula-cloud (`npx aula-cloud deploy` deploys it). See the README of
 // @beff/aula-cloud.
 //
-// The Worker has two origins. The app (APP_URL) serves the MCP server (`/mcp`), the upload URL,
-// the git URLs of the roots (`/git/<root>.git`), the links of the uploads (`/v/<id>/`) and of the
-// builds of the roots (`/r/<root>/@<commit>/<video>/`, `/r/<root>/<video>/` for main), and the
-// players. The media origin (MEDIA_URL) serves each site at `/s/<id>/`: the files of `aula site`
-// from R2, and the files of the player of its aula version from the static assets. The page that runs the
-// code of a bundle is on the media origin, so that code cannot act as the app.
+// The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
+// (`/mcp`), the upload URL, the git URLs of the roots (`/git/<root>.git`), the links of the
+// uploads (`/v/<id>/`) and of the builds of the roots (`/r/<root>/@<commit>/<video>/`,
+// `/r/<root>/<video>/` for main), and the players. The media origin (MEDIA_URL) serves each site
+// at `/s/<id>/`: the files of `aula site` from R2, and the files of the player of its aula version
+// from the static assets. The page that runs the code of a bundle is on the media origin, so that
+// code cannot act as the app.
 
 import { createMcpHandler } from "agents/mcp/server";
 
 import { signedIn, unauthorized } from "./auth.ts";
-import { type Env, type Settings, settings, text } from "./env.ts";
+import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { readBuild } from "./build.ts";
 import { mcpServer } from "./mcp.ts";
 import { mainOf } from "./repos.ts";
+import { web } from "./web.ts";
 import { PLAYER_FILES, receive, type Site } from "./upload.ts";
 
 // The Durable Object of the builds, its Workflow, and the entrypoints of the Container's requests
@@ -64,6 +66,9 @@ export default {
       const { open } = await site.json<Site>();
       return Response.redirect(`${config.media.origin}/s/${link}/${open}`, 302);
     }
+    // The web app: its pages are isolated too, so that the players in their frames are.
+    const page = await web(request, url, env, config);
+    if (page != null) return isolated(page);
     return isolated(await env.ASSETS.fetch(request));
   },
 } satisfies ExportedHandler<Env>;
@@ -110,16 +115,9 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   // A link never changes what it plays.
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
   for (const [name, value] of ISOLATION) headers.set(name, value);
+  // The page of a video plays in a frame of the web app, on the app's origin.
+  if (path.endsWith(".html")) headers.set("Cross-Origin-Resource-Policy", "cross-origin");
   return new Response(request.method === "HEAD" ? null : object.body, { headers });
-}
-
-/** The path of a URL, or null when it is not valid percent-encoding. */
-function decodePath(path: string): string | null | undefined {
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return null;
-  }
 }
 
 function isolated(asset: Response): Response {

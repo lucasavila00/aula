@@ -30,6 +30,7 @@ videos-app/
 | `APP_URL`               | The URL of the app. The MCP server is at `<APP_URL>/mcp`. Each token must have this URL as its audience (`aud`).                                              |
 | `MEDIA_URL`             | A second origin that serves the videos, so that their code cannot act as the app. Route it to the Worker too, for example the custom domain `media.acme.com`. |
 | `OIDC_ISSUER`           | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery.                              |
+| `OIDC_CLIENT_ID` | The client of the web app at the issuer, for example `aula-cloud`. `init` writes `aula-cloud`. |
 | `AULA_LANGUAGE`         | The language of the roots that the app builds: `en`, `pt-BR` or `es`. `init --language` writes it.                                                            |
 | `UPLOAD_SECRET`         | Signs the upload URLs: a long random value. `init` writes one.                                                                                                |
 | `CLOUDFLARE_ACCOUNT_ID` | The account to deploy to. `deploy` only.                                                                                                                      |
@@ -37,7 +38,7 @@ videos-app/
 
 The largest upload (500 MB), the Worker name (`aula-cloud`), the R2 bucket (`aula-cloud-bundles`) and the D1 database (`aula-cloud`) are constants, not settings.
 
-In the realm of `OIDC_ISSUER`, make a client for Claude. Give it a mapper of the type _Audience_ with `APP_URL` as its _Included Custom Audience_, added to the access token. There is no login page, no session and no role: a valid token of the issuer for the app can use every tool.
+In the realm of `OIDC_ISSUER`, make two clients: one for Claude, and the client `OIDC_CLIENT_ID` of the web app. Give each a mapper of the type _Audience_ with `APP_URL` as its _Included Custom Audience_, added to the access token. Make the client of the web app public, with the standard flow, PKCE (`S256`) and the redirect URI `<APP_URL>/callback`. There is no role: a valid token of the issuer for the app can use every tool and every page.
 
 ## Commands
 
@@ -51,7 +52,7 @@ In the realm of `OIDC_ISSUER`, make a client for Claude. Give it a mapper of the
 | Step | `deploy` does                                                                                                                                                                                                 |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | Checks the settings.                                                                                                                                                                                          |
-| 2    | Writes `.aula-cloud/`: `wrangler.jsonc`, the Worker, the Container of the builds, the D1 migrations and `public/players/<version>/` for each player.                                                          |
+| 2    | Writes `.aula-cloud/`: `wrangler.jsonc`, the Worker and its web app (`public/app/`), the Container of the builds, the D1 migrations and `public/players/<version>/` for each player. |
 | 3    | Copies the hosted files of `AULA_LANGUAGE` of each player (the voice weights, and the tagger of `pt-BR` and `es`) from aula's host into R2. It checks the SHA-256 of each file, and skips a file that R2 has. |
 | 4    | Applies the D1 migrations (`wrangler d1 migrations apply --remote`).                                                                                                                                          |
 | 5    | `wrangler deploy`: the Worker, the players, the bindings and the Durable Objects, with the settings of `.env` as secrets of the Worker.                                                                       |
@@ -63,7 +64,7 @@ npx wrangler r2 bucket create aula-cloud-bundles
 npx wrangler d1 create aula-cloud --update-config=false
 ```
 
-`dev` serves the app at `http://localhost:8787` and the media origin at `http://127.0.0.1:8787` (the same port, another host name), with the issuer `http://127.0.0.1:8080/realms/aula`. It reads only `AULA_LANGUAGE` and `UPLOAD_SECRET` of `.env`. The git repositories need Git 2.32 or later, and the builds need Docker.
+`dev` serves the app at `http://localhost:8787` and the media origin at `http://127.0.0.1:8787` (the same port, another host name), with the issuer `http://127.0.0.1:8080/realms/aula`. It reads only `AULA_LANGUAGE` and `UPLOAD_SECRET` of `.env`; the client of the web app is `aula-cloud`. The git repositories need Git 2.32 or later, and the builds need Docker.
 
 A Worker takes a request body of at most 100 MB on the Free and Pro plans of Cloudflare: that limits an upload and a push.
 
@@ -109,6 +110,7 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
           MEDIA_URL: ${{ secrets.MEDIA_URL }}
           OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
+          OIDC_CLIENT_ID: ${{ secrets.OIDC_CLIENT_ID }}
           AULA_LANGUAGE: ${{ secrets.AULA_LANGUAGE }}
           UPLOAD_SECRET: ${{ secrets.UPLOAD_SECRET }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -119,6 +121,10 @@ jobs:
 
 | Path                                    | Origin | Does                                                                                                                                                                                                                                                                             |
 | --------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`, `/repositories/…` | app | The web app: the repositories, `main` and the branches of each, and **Publish**. Each page needs a session. |
+| `/login`, `/callback` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. |
+| `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for a session. |
+| `/app/…` | app | The scripts and the style of the web app, from `public/app/`. |
 | `/mcp`                                  | app    | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Its tools: `upload`, `list`, `remote` and `publish`. Each call needs a token of the issuer for the app (401 without).                                                                                    |
 | `/.well-known/oauth-protected-resource` | app    | Names the issuer, for the connector of Claude.                                                                                                                                                                                                                                   |
 | `/git/<root>.git`                       | app    | The git URL of a root: git's smart HTTP to its repository in Artifacts, with the token of `remote`. It refuses each push that names `main`.                                                                                                                                      |
@@ -147,11 +153,21 @@ Each root (the folder with `aula.json`) is one git repository of Cloudflare Arti
 - **The hosted files.** `deploy` and `dev` first copy, for each player, the hosted files of the app's language that its `aula-player.json` lists (`hosted`) into R2 (`hosted/<sha256>/<name>`). It checks the SHA-256 of each file and skips a file that R2 has. At run time nothing calls `aula.lucasavila.com`. A root of another language fails its build: the hosted files of its language are not in R2, and the error names both languages.
 - **publish.** One publish at a time for each root (the Durable Object `publish:<root>`). If `main` is in the history of the commit (isomorphic-git fetches only the commit and its history: a Worker has 128 MB), one push of receive-pack moves `main` to it. Else the Container merges the commit into `main` with git, before any code of the root runs, and builds the merge. The Worker checks that the merge commit has the SHA-1 of its bytes and `main` and the commit as its parents, then pushes its objects to `main` with no force. A conflict or a failing build refuses, with the files or the errors.
 
+## The web app
+
+The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com). Each page is a route of the Worker that reads its data and answers with an Inertia page: the name of a React component and its props. Each action (create, delete, **Publish**) is a route that does the work and redirects. The Worker speaks the Inertia protocol itself. In the browser, `@inertiajs/react` only renders the component: the client has no routes and no data of its own.
+
+The git views are Cloudflare's. The Kumo `Artifacts` block shows the files and the history of `main`, and `useCompareBranches` of `@cloudflare/artifacts/react` gives the diff of a branch against `main`. They read the handler of the Worker at `/api/artifacts/`, which lets only a session read and nothing write.
+
+The sign-in is generic OIDC, at the issuer of `OIDC_ISSUER` with the client `OIDC_CLIENT_ID`. The session cookie holds the access token, which each request checks with the code of the MCP server.
+
+A video plays in a frame of the page, at its link. The page is cross-origin isolated, and the media origin lets the app's pages frame the page of a video, so the player in the frame is isolated too.
+
 ## Work on it
 
-- `src/cli.ts` is the command; `src/init.ts` writes the three files of `init`; `src/settings.ts` checks the settings; `src/plan.ts` is the text of `--dry-run`. `template/` has `wrangler.jsonc` and the Container of the builds; `migrations/` has the D1 migrations (none yet: npm packs no empty folder). The Worker is the package [`aula-cloud-worker`](../aula-cloud-worker/README.md): `pnpm build` builds it and copies `dist/worker.js` and `dist/licenses/` into `dist/`.
+- `src/cli.ts` is the command; `src/init.ts` writes the three files of `init`; `src/settings.ts` checks the settings; `src/plan.ts` is the text of `--dry-run`. `template/` has `wrangler.jsonc` and the Container of the builds; `migrations/` has the D1 migrations (none yet: npm packs no empty folder). The Worker is the package [`aula-cloud-worker`](../aula-cloud-worker/README.md): `pnpm build` builds it and copies `dist/worker.js`, `dist/app/` and `dist/licenses/` into `dist/`.
 - `package.json` depends on Wrangler and on each released player (`"aula-player-<version>": "npm:@beff/aula-player@<version>"`). `pnpm version-packages` adds the line of the version that it releases (`scripts/players.ts`). The published manifest adds the player of its own version (`scripts/build.ts`).
-- `packages/web-tests/tests/cloud.spec.ts` is the test of the app. It packs the packages, runs `init`, points the player at the packed player (npm `overrides`), puts the hosted files of English into the local R2, runs `aula-cloud dev` with a real Keycloak in Docker (the realms of `packages/web-tests/keycloak/`), and goes through each path: the discovery, the tokens (none, wrong audience, wrong issuer, expired), the upload URL (used, changed, expired), each refusal, two links, and a link that plays in Chromium. Then real `git` pushes a root of two videos to branches through `remote`, and each push is built in a Container: a preview link that plays, the errors of a broken commit and of a root in Portuguese, the requests that code in the Container can make, each push that names `main`, and `publish` (the first `main`, a fast-forward, a merge, a conflict) with a published link that plays.
+- `packages/web-tests/tests/cloud.spec.ts` is the test of the app. It packs the packages, runs `init`, points the player at the packed player (npm `overrides`), puts the hosted files of English into the local R2, runs `aula-cloud dev` with a real Keycloak in Docker (the realms of `packages/web-tests/keycloak/`), and goes through each path: the discovery, the tokens (none, wrong audience, wrong issuer, expired), the upload URL (used, changed, expired), each refusal, two links, and a link that plays in Chromium. Then real `git` pushes a root of two videos to branches through `remote`, and each push is built in a Container: a preview link that plays, the errors of a broken commit and of a root in Portuguese, the requests that code in the Container can make, each push that names `main`, and `publish` (the first `main`, a fast-forward, a merge, a conflict). The web app signs in at Keycloak, plays a video of `main`, shows a branch with its check, its code diff and its video beside the video of `main`, publishes it, creates a repository, deletes a branch and deletes a repository.
 - `packages/web-tests/tests/cloud-upgrade.spec.ts` is the test of an upgrade: `init` and `dev` at the packed version N, an upload, then the same checkout packed as N+1 with one more D1 migration, Durable Object and player. `deploy --dry-run` prints the plan and writes nothing to the state, and `dev` of N+1 plays the link of N and keeps the data of N in D1. A setting that `.env` does not have stops `dev` and `deploy --dry-run`.
 
 CI runs each spec in a shard of its own. They start Keycloak themselves, and need Docker (also for the Containers), Git 2.32 or later, the built player (`pnpm --filter @beff/aula-player build`) and the site of the fixtures (`pnpm --filter web-tests sites`):
@@ -160,7 +176,7 @@ CI runs each spec in a shard of its own. They start Keycloak themselves, and nee
 pnpm --filter web-tests exec playwright test tests/cloud.spec.ts tests/cloud-upgrade.spec.ts --project site-chromium
 ```
 
-To run the same Keycloak alone, for `aula-cloud dev`: its realm `aula` has the issuer and the audience of `dev` (`http://127.0.0.1:8080/realms/aula`, `http://localhost:8787`), a client `claude` and a user `alice` (password `alice`).
+To run the same Keycloak alone, for `aula-cloud dev`: its realm `aula` has the issuer and the audience of `dev` (`http://127.0.0.1:8080/realms/aula`, `http://localhost:8787`), a client `claude`, the client `aula-cloud` of the web app and a user `alice` (password `alice`).
 
 ```bash
 docker run --rm -p 127.0.0.1:8080:8080 \

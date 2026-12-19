@@ -34,6 +34,17 @@ export type Built = { readonly site: string; readonly videos: readonly string[] 
 
 const buildKey = (root: string, commit: string): string => `builds/${root}/${commit}.json`;
 
+/** The link of each video of a build: of the commit (`@<commit>`), or of main (published). */
+export const videoLinks = (
+  app: URL,
+  root: string,
+  videos: readonly string[],
+  commit: string | null | undefined,
+): string[] =>
+  videos.map(
+    (video) => `${app.origin}/r/${root}/${commit == null ? "" : `@${commit}/`}${video === "" ? "" : `${video}/`}`,
+  );
+
 /** The build of a commit, or null while it runs (or before it starts). */
 export async function readBuild(bucket: R2Bucket, root: string, commit: string): Promise<Built | null | undefined> {
   const object = await bucket.get(buildKey(root, commit));
