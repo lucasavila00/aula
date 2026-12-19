@@ -40,6 +40,6 @@ Thus a revocation at the issuer cuts a person off within one hour at most: the l
 
 ## Consequences
 
-- An install has a KV namespace (`OAUTH_KV`) for the clients, grants and tokens. The first `wrangler deploy` makes it.
+- An install has a KV namespace (`OAUTH_KV`) for the clients, grants and tokens. It also keeps the email of each git write token of `remote` and the media grants. The first `wrangler deploy` makes it.
 - The client of the app at the issuer is confidential (`OIDC_CLIENT_SECRET`), and has the refresh tokens on.
 - The consent page is a page of the web app. It shows the name that the client registered and the host that gets the tokens.
