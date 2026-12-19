@@ -17,10 +17,10 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/show.ts` | The tool `show`: the cards of the links that it reads, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |
 | `src/upload.ts`, `src/tar.ts` | The upload URL and the upload of a site. |
 | `src/players.ts`, `src/mime.ts` | The player of an aula version from npm into R2, and the content type of each stored file. |
-| `src/repos.ts` | The repositories in Artifacts: `list`, `remote`, and the git of `publish`. |
+| `src/repos.ts` | The repositories in Artifacts: `list`, `remote` (a plain git URL and a write token), and the git of `publish`. |
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, the Durable Object `Builder`), the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
-| `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts, with a refusal of each push that names `main`. |
+| `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of each push that names `main`, and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
 
 - `pnpm build` builds `aula-cloud-client` first, then bundles `src/index.ts` with esbuild into `dist/worker.js` and embeds the client's `dist/card.html` as the constant `CARD_HTML`. It copies the client's `dist/app/` into `dist/app/` (with the standalone style of Kumo) and its licenses into `dist/licenses/`, then adds the license file of each package that the Worker inlines. `pnpm --filter @beff/aula-cloud build` runs it first.

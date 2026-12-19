@@ -2,17 +2,7 @@
 // and the web app share. No I/O, no React and no Worker API.
 export { cardLine } from "./card.ts";
 export type { Card } from "./card.ts";
-export {
-  branchUrl,
-  codeUrl,
-  countLine,
-  plural,
-  repositoryUrl,
-  shortTime,
-  splitCodePath,
-  videoLinks,
-  videoName,
-} from "./pages.ts";
+export { branchUrl, codeUrl, countLine, plural, repositoryUrl, shortTime, splitCodePath, videoLinks } from "./pages.ts";
 export type {
   BranchProps,
   BranchesProps,

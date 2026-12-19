@@ -174,13 +174,7 @@ export const videoLinks = (
   repository: string,
   videos: readonly string[],
   commit: string | null | undefined,
-): string[] =>
-  videos.map(
-    (video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video === "" ? "" : `${video}/`}`,
-  );
-
-/** The name of a video: its folder, or the repository's name for a repository of one video. */
-export const videoName = (repository: string, video: string): string => (video === "" ? repository : video);
+): string[] => videos.map((video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video}/`);
 
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>

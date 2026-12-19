@@ -45,8 +45,9 @@ import { rpc, showInHost } from "../mcp-host.ts";
 // one video each), checks each refusal, and Playwright plays a link. With no route to
 // aula.lucasavila.com, the CLI of this checkout checks a repository whose aula.json has the app as
 // its `cloud`, and its site plays with the voice weights of the app. Then real `git` pushes a repository
-// of two videos of the fixtures (npm ci gets the packed aula and CLI from R2) to branches through the
-// git URL of `remote`. Each push is built in a Container: the test plays a preview link of `list`,
+// of two videos of the fixtures (npm ci gets the packed aula and CLI from R2) to branches with the
+// clone command of `remote`, whose token is in an Authorization header and not in the URL. Each push
+// is built in a Container: the test plays a preview link of `list`,
 // sees the errors of a broken commit and of a repository of another language, the requests that code in
 // the Container can make, the card of `show` in a host of MCP Apps (../mcp-host.ts: Open plays the
 // commit, Publish makes the first main), and `publish` (a fast-forward, a merge and a conflict).
@@ -256,13 +257,21 @@ async function tool(bearer: string, name: string, args: object): Promise<{ text:
   return { text, refused: Reflect.get(Object(result), "isError") === true };
 }
 
-/** The git URL that the tool `remote` gives for `repository`. */
-async function remoteUrl(bearer: string, repository: string): Promise<string> {
+/** The git URL, write token and clone command that the tool `remote` gives for `repository`. The
+ * URL is plain, and the token is in the Authorization header of the command. */
+async function remoteGit(bearer: string, repository: string): Promise<{ url: string; token: string; command: string }> {
   const { text, refused } = await tool(bearer, "remote", { repository });
   expect(refused, text).toBe(false);
-  const url = /http:\/\/x:[^@\s]+@localhost:\d+\/git\/[^\s]+\.git/.exec(text)?.[0];
+  const url = new RegExp(`${APP}/git/${repository}\\.git`).exec(text)?.[0];
   if (url == null) throw new Error(`the tool remote gave no git URL: ${text}`);
-  return url;
+  const command = /^git clone -c .+$/m.exec(text)?.[0];
+  if (command == null) throw new Error(`the tool remote gave no clone command: ${text}`);
+  const writeToken = /Authorization: Bearer ([^"]+)"/.exec(command)?.[1];
+  if (writeToken == null) throw new Error(`the clone command of remote has no write token: ${text}`);
+  expect(url).not.toContain("@");
+  expect(url).not.toContain(writeToken);
+  expect(command).toContain(`http.${APP}/git/.extraHeader="Authorization: Bearer ${writeToken}"`);
+  return { url, token: writeToken, command };
 }
 
 /** The answer to the upload of the tar of `folder` at `url`, streamed by curl in chunks with no
@@ -283,9 +292,9 @@ function streamed(folder: string, url: string): Promise<{ status: number; text: 
   });
 }
 
-/** `git` in `cwd`, with no config of this machine: its exit code and its output. */
-function git(cwd: string, ...args: string[]): { status: number | null | undefined; output: string } {
-  const env = {
+/** The environment of `git` in `cwd`, with no config of this machine or of a person. */
+function gitEnv() {
+  return {
     ...process.env,
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
@@ -295,7 +304,11 @@ function git(cwd: string, ...args: string[]): { status: number | null | undefine
     GIT_COMMITTER_NAME: "Alice",
     GIT_COMMITTER_EMAIL: "alice@example.com",
   };
-  const done = spawnSync("git", args, { cwd, env, encoding: "utf8", timeout: 60_000 });
+}
+
+/** `git` in `cwd`, with no config of this machine: its exit code and its output. */
+function git(cwd: string, ...args: string[]): { status: number | null | undefined; output: string } {
+  const done = spawnSync("git", args, { cwd, env: gitEnv(), encoding: "utf8", timeout: 60_000 });
   return { status: done.status, output: done.stdout + done.stderr };
 }
 
@@ -305,6 +318,22 @@ function gitOk(cwd: string, ...args: string[]): string {
   expect(status, `git ${args.join(" ")}\n${output}`).toBe(0);
   return output.trim();
 }
+
+/** A shell script that runs a command the tool `remote` gave, in `cwd`. */
+function gitShell(cwd: string, script: string): { status: number | null | undefined; output: string } {
+  const done = spawnSync("sh", ["-c", script], { cwd, env: gitEnv(), encoding: "utf8", timeout: 60_000 });
+  return { status: done.status, output: done.stdout + done.stderr };
+}
+
+/** A shell script that runs a git command: its standard output, trimmed. */
+function gitShellOk(cwd: string, script: string): string {
+  const { status, output } = gitShell(cwd, script);
+  expect(status, `${script}\n${output}`).toBe(0);
+  return output.trim();
+}
+
+/** A string for the shell, in single quotes. */
+const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
 test("aula-cloud: an upload gives a link that plays, and git keeps a repository, with Keycloak's tokens", async ({
   page,
@@ -446,17 +475,18 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       "registry.npmjs.org",
       "aula's hosted files",
       // The tokens.
-      "each hold a token",
-      "Do not give these URLs to the person",
-      "do not write them into a commit",
+      "the git URL holds no token",
+      "If git says that the token expired, call remote again and run the git config command that it gives.",
+      "Do not give a token or the upload URL to the person",
+      "do not write it into a commit",
       // The three forms of a link.
       `${APP}/r/<repository>/@<commit>/<video>/`,
       `${APP}/r/<repository>/<video>/`,
       `${APP}/v/<id>/`,
-      "A repository of one video has no <video> part",
     ]) {
       expect(instructions).toContain(phrase);
     }
+    expect(instructions).not.toContain("<video> part");
     const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
     const description = (name: string): string => {
       const found: unknown = Array.isArray(tools)
@@ -464,17 +494,13 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
         : null;
       return String(Reflect.get(Object(found), "description"));
     };
-    for (const phrase of ["git remote set-url origin", "refused as a whole", "holds the token"]) {
+    for (const phrase of ["git config", "refused as a whole", "Authorization header", "not in the URL"]) {
       expect(description("remote")).toContain(phrase);
     }
-    for (const phrase of [
-      "the step that failed",
-      "the last 20,000 characters",
-      "no <video> part",
-      "building: <step>",
-    ]) {
+    for (const phrase of ["the step that failed", "the last 20,000 characters", "building: <step>"]) {
       expect(description("list")).toContain(phrase);
     }
+    expect(description("list")).not.toContain("<video> part");
     for (const phrase of ["A refused upload uses the URL too", "holds a token"]) {
       expect(description("upload")).toContain(phrase);
     }
@@ -566,8 +592,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   await test.step("remote makes a repository; a branch push goes through, also one over 1 MiB", async () => {
     expect((await tool(bearer, "list", {})).text).toContain("no repository yet");
     expect((await tool(bearer, "remote", { repository: "../finance" })).refused).toBe(true);
-    const url = await remoteUrl(bearer, "finance");
-    gitOk(temp.path, "clone", url, work);
+    const remote = await remoteGit(bearer, "finance");
+    gitShellOk(temp.path, remote.command);
+    expect(gitOk(work, "remote", "get-url", "origin")).toBe(remote.url);
+    expect(gitOk(work, "remote", "get-url", "origin")).not.toContain(remote.token);
     // The repository with recording.bin (2 MiB): over 1 MiB, git sends a
     // probe request first (its body is only a flush, 0000).
     await cp(source, work, { recursive: true });
@@ -579,9 +607,31 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(await listed("finance", "maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
   });
 
+  await test.step("an expired token says how to refresh it, and a push and fetch after the refresh work", async () => {
+    const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
+    const fresh = await remoteGit(bearer, "finance");
+    const expired = fresh.token.replace(/\?expires=\d+$/, "?expires=1");
+    expect(expired).not.toBe(fresh.token);
+    gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${expired}`);
+    const pushed = git(work, "push", "origin", "HEAD:refs/heads/expired-token");
+    expect(pushed.status).not.toBe(0);
+    expect(pushed.output).toContain(message);
+    const fetched = git(work, "fetch", "origin");
+    expect(fetched.status).not.toBe(0);
+    expect(fetched.output).toContain(message);
+    const remote = await remoteGit(bearer, "finance");
+    gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${remote.token}`);
+    gitOk(work, "push", "origin", "maria/two-columns");
+    gitOk(work, "fetch", "origin");
+    expect(gitOk(work, "ls-remote", "origin", "refs/heads/expired-token")).toBe("");
+  });
+
   await test.step("a second remote clones the branch back", async () => {
     const back = join(temp.path, "finance-back");
-    gitOk(temp.path, "clone", "--branch", "maria/two-columns", await remoteUrl(bearer, "finance"), back);
+    const remote = await remoteGit(bearer, "finance");
+    const clone = remote.command.replace("git clone ", "git clone --branch maria/two-columns ");
+    gitShellOk(temp.path, `${clone} ${shellQuote(back)}`);
+    expect(gitOk(back, "remote", "get-url", "origin")).toBe(remote.url);
     expect(gitOk(back, "rev-parse", "HEAD")).toBe(commits["maria/two-columns"]);
     // The same bytes. `equals`: a deep equality of the two buffers of 17 MB takes about 20 s, and
     // blocks the event loop that long.
@@ -593,7 +643,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const base = commits["maria/two-columns"] ?? "";
   await test.step("each push starts a build", async () => {
     // A second repository, of one video: its build runs with those of finance.
-    gitOk(temp.path, "clone", await remoteUrl(bearer, "onboarding"), onboarding);
+    const remote = await remoteGit(bearer, "onboarding");
+    gitShellOk(temp.path, `${remote.command} ${shellQuote(onboarding)}`);
+    expect(gitOk(onboarding, "remote", "get-url", "origin")).toBe(remote.url);
     await cp(onboardingSource, onboarding, { recursive: true });
     gitOk(onboarding, "switch", "-c", "first-week");
     gitOk(onboarding, "add", ".");
