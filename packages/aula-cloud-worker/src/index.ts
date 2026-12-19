@@ -1,5 +1,5 @@
-// The Worker of aula-cloud (`npx aula-cloud deploy` deploys it). See the README of
-// @beff/aula-cloud.
+// The Worker of aula-cloud: @beff/aula-cloud exports it, and an install (example/ of that package)
+// deploys it with `npx wrangler deploy`. See the README of @beff/aula-cloud.
 //
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
 // (`/mcp`) and its OAuth server (oauth.ts), the upload URL, the git URLs of the repositories (`/git/<repository>.git`), the links of
@@ -224,7 +224,7 @@ function markHostBar(page: Response, site: string): Response {
  * the players of its pages on other origins (CORS). 404 when R2 does not have it. */
 async function hostedFile(request: Request, env: Env, path: string): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return text(405, "get a hosted file with GET");
-  const object = (await readHosted(env.BUNDLES, path))?.object;
+  const object = (await readHosted(env, path))?.object;
   if (object == null) return text(404, "this app does not have this hosted file");
   const headers = new Headers({
     ETag: object.httpEtag,

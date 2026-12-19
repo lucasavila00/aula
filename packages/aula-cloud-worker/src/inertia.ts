@@ -4,8 +4,8 @@
 // the page as JSON. An action answers with a redirect (303) to a page, and a page outside the app
 // (the sign-in) with 409 and X-Inertia-Location.
 
-/** The scripts and the style of the web app: dist/app/ of this package, which `aula-cloud init`
- * copies into public/app/ of the project. */
+/** The scripts and the style of the web app: dist/public/app/ of @beff/aula-cloud, the static
+ * assets of an install. */
 const APP = "/app";
 
 export type Props = Readonly<Record<string, unknown>>;

@@ -325,17 +325,17 @@ export default defineConfig({
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",
           // The Worker of aula-cloud: Cloudflare's and jose's errors that a caller handles, and the
-          // refusal of an upload, which becomes its answer.
+          // refusal of an upload or of a player, which becomes its answer or the error of a build.
           "packages/aula-cloud-worker/src/auth.ts#validToken",
           "packages/aula-cloud-worker/src/env.ts#decodePath",
           "packages/aula-cloud-worker/src/oauth.ts#shown",
           "packages/aula-cloud-worker/src/repos.ts#repository",
           "packages/aula-cloud-worker/src/repos.ts#makeRepository",
-          "packages/aula-cloud-worker/src/build.ts#job",
           "packages/aula-cloud-worker/src/upload.ts#storeSite",
           "packages/aula-cloud-worker/src/upload.ts#indexedStream",
           "packages/aula-cloud-worker/src/upload.ts#parseManifest",
           "packages/aula-cloud-worker/src/upload.ts#isSiteList",
+          "packages/aula-cloud-worker/src/players.ts#playerOrRefusal",
         ],
       },
     ],
@@ -597,11 +597,9 @@ export default defineConfig({
         "packages/web-tests/tests/pool.spec.ts",
         "packages/web-tests/tests/isolation.spec.ts",
         "packages/web-tests/tests/cloud.spec.ts",
-        "packages/web-tests/tests/cloud-upgrade.spec.ts",
         "packages/web-tests/cloud-setup.ts",
         "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
-        "packages/aula-cloud/src/cli.ts",
         // The Worker of aula-cloud runs in workerd, which gives each request the globals: every
         // file of it is its entry.
         "packages/aula-cloud-worker/src/*.ts",
@@ -652,8 +650,6 @@ export default defineConfig({
         "packages/web-tests/**/*.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-engine/src/errors.ts",
-        // aula-cloud ships with no dependency but the players: it cannot import aula-engine.
-        "packages/aula-cloud/src/*.ts",
         "packages/aula-cloud-worker/src/*.ts",
         "packages/aula-cloud-client/vite.config.ts",
         "packages/aula-player/src/splash/markup.ts",
@@ -719,6 +715,12 @@ export default defineConfig({
       },
     },
     VIDEO_CODE,
+    // The example install of aula-cloud re-exports the Worker of @beff/aula-cloud: that is its whole
+    // code.
+    {
+      files: ["packages/aula-cloud/example/**"],
+      rules: { "aula/no-re-export": "off" },
+    },
   ],
   settings: {
     react: {

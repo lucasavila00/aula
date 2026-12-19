@@ -5,7 +5,7 @@
 // that file.
 
 /** One file of a site in its tar. */
-export interface SiteFile {
+export interface SiteTarFile {
   readonly offset: number;
   readonly size: number;
   readonly type: string;
@@ -15,7 +15,7 @@ export interface SiteFile {
 export interface SiteRecord {
   readonly aula: string;
   readonly open: string;
-  readonly files: Readonly<Record<string, SiteFile>>;
+  readonly files: Readonly<Record<string, SiteTarFile>>;
 }
 
 /** A site record with its id: where its tar is. */
@@ -40,7 +40,7 @@ export async function readSite(bucket: R2Bucket, id: string): Promise<Site | nul
 }
 
 /** The file at `path` of the site, or null when the index does not have it. */
-export function siteFile(site: Site, path: string): SiteFile | null | undefined {
+export function siteFile(site: Site, path: string): SiteTarFile | null | undefined {
   if (!Object.hasOwn(site.files, path)) return null;
   return site.files[path];
 }

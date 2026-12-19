@@ -10,7 +10,7 @@ import { type Env, type Settings, text } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { player } from "./players.ts";
-import { type SiteFile, type SiteRecord } from "./site.ts";
+import { type SiteRecord, type SiteTarFile } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 import { HOST_BAR_FILE } from "./host-bar.ts";
 import { readToken, signToken } from "./token.ts";
@@ -82,13 +82,6 @@ export interface StoredSite {
   readonly videos: readonly string[];
 }
 
-/** Makes sure that R2 has the player of the aula version `aula`, whose files a site of it uses:
- * the player step of a build, and the check of a site. */
-export async function sitePlayer(env: Env, aula: string): Promise<void> {
-  const prefix = await player(env, aula);
-  if (prefix !== `players/${aula}/`) throw new Refusal(400, `no player for aula ${aula}`);
-}
-
 /** Stores a tar of the folder of aula site at sites/<id>.tar and checks it, as an upload: the site,
  * or why it is refused (then nothing of it stays in R2). Each build of the app goes through it too:
  * the output of a Container is user input. The index of the files goes to sites/<id>.json last. */
@@ -98,7 +91,7 @@ export async function storeSite(
   config: Settings,
   id: string,
 ): Promise<StoredSite | { readonly refused: Refusal }> {
-  const files = new Map<string, SiteFile>();
+  const files = new Map<string, SiteTarFile>();
   const manifests = new Map<string, string>();
   const lists: string[] = [];
   const time: StoreTime = { read: 0, upload: 0, player: 0, bytes: 0 };
@@ -292,7 +285,7 @@ function indexedStream(
 
 interface Upload {
   /** The index of each file but the player's: its offset and size in the tar, and its type. */
-  readonly files: Map<string, SiteFile>;
+  readonly files: Map<string, SiteTarFile>;
   /** The text of each aula-bundle.json. */
   readonly manifests: Map<string, string>;
   /** The text of each site list. */
@@ -398,7 +391,7 @@ async function check({ files, manifests, lists }: Upload, env: Env, time: StoreT
   }
   if (aula == null) throw new Refusal(400, `the upload has no ${MANIFEST}`);
   const start = Date.now();
-  await sitePlayer(env, aula);
+  await player(env, aula);
   time.player += Date.now() - start;
   const only = manifests.size === 1 ? [...manifests.keys()][0] : undefined;
   return {
