@@ -61,8 +61,7 @@ The tokens: the git URL of remote and the upload URL of upload each hold a token
 The links. Give the person only links that list, upload or publish gave:
 - ${app.origin}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
 - ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.
-- ${app.origin}/v/<id>/ plays an upload.
-A repository of one video has no <video> part: ${app.origin}/r/<repository>/@<commit>/ and ${app.origin}/r/<repository>/.`;
+- ${app.origin}/v/<id>/ plays an upload.`;
 
 /** The lines of a branch in list: its commit, and its links or the errors of its build, then the
  * time of each step; or the step of the build that runs, and the seconds since the push. */
@@ -107,7 +106,7 @@ export function mcpServer(env: Env, config: Settings): McpServer {
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each other branch are of its commit (/r/<repository>/@<commit>/<video>/). A repository of one video has no <video> part.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each other branch are of its commit (/r/<repository>/@<commit>/<video>/).`,
     },
     async () => {
       const repositories = await list(env.ARTIFACTS);

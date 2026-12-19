@@ -453,10 +453,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       `${APP}/r/<repository>/@<commit>/<video>/`,
       `${APP}/r/<repository>/<video>/`,
       `${APP}/v/<id>/`,
-      "A repository of one video has no <video> part",
     ]) {
       expect(instructions).toContain(phrase);
     }
+    expect(instructions).not.toContain("<video> part");
     const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
     const description = (name: string): string => {
       const found: unknown = Array.isArray(tools)
@@ -467,14 +467,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     for (const phrase of ["git remote set-url origin", "refused as a whole", "holds the token"]) {
       expect(description("remote")).toContain(phrase);
     }
-    for (const phrase of [
-      "the step that failed",
-      "the last 20,000 characters",
-      "no <video> part",
-      "building: <step>",
-    ]) {
+    for (const phrase of ["the step that failed", "the last 20,000 characters", "building: <step>"]) {
       expect(description("list")).toContain(phrase);
     }
+    expect(description("list")).not.toContain("<video> part");
     for (const phrase of ["A refused upload uses the URL too", "holds a token"]) {
       expect(description("upload")).toContain(phrase);
     }

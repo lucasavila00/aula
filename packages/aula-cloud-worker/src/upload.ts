@@ -77,7 +77,7 @@ export async function receive(request: Request, env: Env, config: Settings, toke
 const tooLargeRefusal = (bytes: number): Refusal =>
   new Refusal(413, `the upload is larger than ${megabytes(bytes)} MB`);
 
-/** A site in R2: its id, and the folder of each video in it ("" for a site of one video at its root). */
+/** A site in R2: its id, and the folder of each video in it. */
 export interface StoredSite {
   readonly id: string;
   readonly videos: readonly string[];
