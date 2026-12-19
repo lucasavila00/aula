@@ -36,11 +36,11 @@
       // the files that the root package.json and oxlint.config.ts run.
       "entry": ["consumer-pack-check.ts", "pack-sizes-check.ts", "types-pack-check.ts", "phonon-voices.ts"]
     },
-    "packages/aula-cloud-worker": {
-      // scripts/build.ts bundles the web app and the view of show by their paths. Its Kumo block is
-      // Cloudflare's code, as `kumo add` copies it.
-      "entry": ["web/main.tsx", "web/card.ts"],
-      "ignore": ["web/kumo/**"]
+    "packages/aula-cloud-client": {
+      // scripts/build.ts bundles the web app and the view of show by their paths. Its Kumo block
+      // is Cloudflare's code, as `kumo add` copies it.
+      "entry": ["src/main.tsx", "src/card.ts"],
+      "ignore": ["src/kumo/**"]
     },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.

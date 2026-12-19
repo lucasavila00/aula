@@ -5,18 +5,7 @@
 // player does not run here: it needs a frame of the media origin (`frameDomains`), which Claude
 // gives a custom connector only in some organizations.
 
-/** A card, as show gives it (src/show.ts). */
-type Card =
-  | { readonly kind: "upload"; readonly link: string; readonly video: string }
-  | {
-      readonly kind: "commit";
-      readonly link: string;
-      readonly video: string;
-      readonly repository: string;
-      readonly commit: string;
-      readonly branches: readonly string[];
-    }
-  | { readonly kind: "main"; readonly link: string; readonly video: string; readonly repository: string };
+import type { Card } from "aula-cloud-core";
 
 /** What a tool call answers: its text, and whether it refused. */
 interface ToolResult {

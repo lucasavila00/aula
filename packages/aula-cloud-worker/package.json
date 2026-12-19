@@ -6,29 +6,22 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "description": "The Cloudflare Worker of aula-cloud, bundled into dist/worker.js: @beff/aula-cloud ships it.",
+  "description": "The Cloudflare Worker of aula-cloud, bundled into dist/worker.js with the web app and cards that aula-cloud-client builds: @beff/aula-cloud ships it.",
   "license": "MIT",
   "scripts": {
-    "build": "node scripts/build.ts",
-    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p tsconfig.web.json"
+    "build": "pnpm --filter aula-cloud-client build && node scripts/build.ts",
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
     "@cloudflare/artifacts": "0.1.0",
-    "@cloudflare/kumo": "2.22.0",
-    "@inertiajs/react": "3.12.0",
     "@modelcontextprotocol/server": "2.4.0",
-    "@phosphor-icons/react": "2.1.10",
     "agents": "0.37.1",
+    "aula-cloud-core": "workspace:*",
     "isomorphic-git": "1.45.14",
-    "jose": "6.3.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "jose": "6.3.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261216.1",
-    "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
-    "aula-engine": "workspace:*",
     "esbuild-wasm": "^0.28.2"
   }
 }

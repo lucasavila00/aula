@@ -152,7 +152,7 @@ importers:
         specifier: 4.176.0
         version: 4.176.0(@types/node@26.6.11)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
 
-  packages/aula-cloud-worker:
+  packages/aula-cloud-client:
     dependencies:
       '@cloudflare/artifacts':
         specifier: 0.1.0
@@ -163,21 +163,12 @@ importers:
       '@inertiajs/react':
         specifier: 3.12.0
         version: 3.12.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@modelcontextprotocol/server':
-        specifier: 2.4.0
-        version: 2.4.0
       '@phosphor-icons/react':
         specifier: 2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      agents:
-        specifier: 0.37.1
-        version: 0.37.1(@babel/core@8.1.5)(@babel/runtime@7.29.16)(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/server@2.4.0)(react@19.3.1)(rolldown@1.4.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
-      isomorphic-git:
-        specifier: 1.45.14
-        version: 1.45.14
-      jose:
-        specifier: 6.3.1
-        version: 6.3.1
+      aula-cloud-core:
+        specifier: workspace:*
+        version: link:../aula-cloud-core
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -185,9 +176,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@cloudflare/workers-types':
-        specifier: 5.20261216.1
-        version: 5.20261216.1
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
@@ -197,6 +185,36 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
+
+  packages/aula-cloud-core: {}
+
+  packages/aula-cloud-worker:
+    dependencies:
+      '@cloudflare/artifacts':
+        specifier: 0.1.0
+        version: 0.1.0(react@19.3.1)
+      '@modelcontextprotocol/server':
+        specifier: 2.4.0
+        version: 2.4.0
+      agents:
+        specifier: 0.37.1
+        version: 0.37.1(@babel/core@8.1.5)(@babel/runtime@7.29.16)(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/server@2.4.0)(react@19.3.1)(rolldown@1.4.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
+      aula-cloud-core:
+        specifier: workspace:*
+        version: link:../aula-cloud-core
+      isomorphic-git:
+        specifier: 1.45.14
+        version: 1.45.14
+      jose:
+        specifier: 6.3.1
+        version: 6.3.1
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20261216.1
+        version: 5.20261216.1
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2

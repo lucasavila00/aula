@@ -32,6 +32,15 @@ export const runsIn = (file: string, browser: Browser): boolean =>
  * CLI, which bundles the player. */
 const PLAYER = ["packages/aula-cli", "fixtures"];
 
+/** The packages of the cloud groups: aula-cloud ships the Worker, which copies the client, and the
+ * client and the Worker use the core. */
+const CLOUD = [
+  "packages/aula-cloud",
+  "packages/aula-cloud-worker",
+  "packages/aula-cloud-client",
+  "packages/aula-cloud-core",
+];
+
 export type Group = {
   name: string;
   /** The workspace package folders that the group tests. A change of one of them, or of a package
@@ -47,18 +56,8 @@ export type Group = {
 // groups are the slowest: they run first and in separate Chromium shards (separate jobs), because
 // both use the same ports of `aula-cloud dev` and Keycloak.
 export const GROUPS: readonly Group[] = [
-  {
-    name: "cloud",
-    packages: ["packages/aula-cloud", "packages/aula-cloud-worker"],
-    workers: 1,
-    testMatch: ["cloud.spec.ts"],
-  },
-  {
-    name: "cloud-upgrade",
-    packages: ["packages/aula-cloud", "packages/aula-cloud-worker"],
-    workers: 1,
-    testMatch: ["cloud-upgrade.spec.ts"],
-  },
+  { name: "cloud", packages: CLOUD, workers: 1, testMatch: ["cloud.spec.ts"] },
+  { name: "cloud-upgrade", packages: CLOUD, workers: 1, testMatch: ["cloud-upgrade.spec.ts"] },
   {
     name: "node",
     packages: PLAYER,
