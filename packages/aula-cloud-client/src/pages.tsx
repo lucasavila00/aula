@@ -20,7 +20,7 @@ import {
   Table,
   Text,
 } from "@cloudflare/kumo";
-import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareBranches } from "@cloudflare/artifacts/react";
+import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { Link, router, usePage } from "@inertiajs/react";
 import {
   type AuthorizeProps,
@@ -577,9 +577,10 @@ export function Branches({ bar, current, repository, filter, counts, branches }:
   );
 }
 
-/** The code diff of a branch against main, from the merge base, as a pull request shows it. */
-function BranchDiff({ repository, head }: { repository: string; head: string }) {
-  const compare = useCompareBranches({ repo: repository, base: "main", head });
+/** The code diff of a draft against main, tip against tip: main and a draft share no commit, as
+ * each publish is a squash commit with the old main as its only parent. */
+function BranchDiff({ repository, base, head }: { repository: string; base: string; head: string }) {
+  const compare = useCompareCommits({ repo: repository, base, head });
   if (compare.data == null) {
     return compare.error == null ? <Loader /> : <Banner variant="error" description={compare.error.message} />;
   }
@@ -689,7 +690,7 @@ export function Branch({
             <Empty title="main has no commit yet" description="Publish makes main." />
           ) : (
             <ArtifactsScope artifacts={artifacts}>
-              <BranchDiff repository={repository} head={commit} />
+              <BranchDiff repository={repository} base={main} head={commit} />
             </ArtifactsScope>
           )}
         </section>
