@@ -23,22 +23,16 @@ import {
   repositoryUrl,
   splitCodePath,
   videoLinks,
-  type BranchProps,
   type BranchRow,
-  type BranchesProps,
   type BuildDetail,
-  type BuildProps,
   type BuildRow,
-  type BuildsProps,
   type Check,
   type CodeLocation,
-  type CodeProps,
-  type DeploymentProps,
   type DeploymentRow,
-  type DeploymentsProps,
   type Level,
+  type PageProps,
+  type Pages,
   type Published,
-  type RepositoryProps,
   type RepositoryRow,
   type Video,
   type VideoLink,
@@ -47,7 +41,7 @@ import {
 
 import { type Built, readBuild } from "./build.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
-import { away, page as inertiaPage, type Props, redirect } from "./inertia.ts";
+import { away, page as inertiaPage, redirect } from "./inertia.ts";
 import { buildOf, builds, deploymentOf, deploymentOfBuild, deployments, type DeploymentRecord } from "./records.ts";
 import {
   branches,
@@ -196,12 +190,12 @@ const relativeTime = (time: string): string => {
 /** A page, with the level of the visitor and the top bar: its name, its home, the trail and the
  * current breadcrumb, the signed-in user, its email and developer mode, and the link to sign in
  * when there is none. A reader has no user. */
-const page = async (
+const page = async <Name extends keyof Pages>(
   request: Request,
   env: Env,
   level: Level,
-  component: string,
-  props: Props,
+  component: Name,
+  props: Omit<Pages[Name], keyof PageProps>,
   trail: readonly Crumb[],
   current: string,
 ): Promise<Response> => {
@@ -219,7 +213,9 @@ const page = async (
     developerMode,
     signIn: signedIn ? null : `/login?next=${encodeURIComponent(url.pathname + url.search)}`,
   };
-  return inertiaPage(request, component, { level, bar, current, ...props });
+  // TypeScript cannot prove that the shared fields plus the route props are Pages[Name].
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrapper adds PageProps, and the route already typed the rest as Omit<Pages[Name], keyof PageProps>
+  return inertiaPage(request, component, { level, bar, current, ...props } as Pages[Name]);
 };
 
 /** The commit of each branch of a repository (main too), or null when there is no repository. */
@@ -260,7 +256,7 @@ async function videosPage(
       };
     }),
   );
-  const props: Omit<VideosProps, "level" | "bar" | "current"> = { repositories: rows, errors };
+  const props = { repositories: rows, errors };
   return page(request, env, level, "Videos", props, [], "Repositories");
 }
 
@@ -274,7 +270,7 @@ async function mainPage(
 ): Promise<Response> {
   if ((await refsOf(env, repository)) == null) return text(404, `there is no repository ${repository}`);
   const { kind, series } = await publishedOf(env, config, repository);
-  const props: Omit<RepositoryProps, "level" | "bar" | "current"> = { repository, kind, series };
+  const props = { repository, kind, series };
   return page(request, env, level, "Repository", props, [], repository);
 }
 
@@ -297,7 +293,7 @@ async function branchesPage(request: Request, env: Env, repository: string): Pro
       check: check(await readBuild(env.BUNDLES, repository, commit)),
     });
   }
-  const props: Omit<BranchesProps, "level" | "bar" | "current"> = {
+  const props = {
     repository,
     branches: rows.toSorted((a, b) => a.name.localeCompare(b.name)),
   };
@@ -330,7 +326,7 @@ async function branchPage(
   const built = await readBuild(env.BUNDLES, repository, commit);
   const published = main == null ? [] : foldersOf(await readBuild(env.BUNDLES, repository, main));
   const mains = videoLinks(config.app, repository, published, null);
-  const props: Omit<BranchProps, "level" | "bar" | "current"> = {
+  const props = {
     repository,
     branch,
     commit,
@@ -383,14 +379,15 @@ async function buildsPage(
       };
     }),
   );
-  const props: Omit<BuildsProps, "level" | "bar" | "current"> = { repository, builds: listed };
+  const props = { builds: listed };
+  if (repository == null) return page(request, env, level, "Builds", { ...props, repository }, [], "Builds");
   return page(
     request,
     env,
     level,
-    repository == null ? "Builds" : "RepositoryBuilds",
-    props,
-    repository == null ? [] : [{ label: repository, href: repositoryUrl(repository) }],
+    "RepositoryBuilds",
+    { ...props, repository },
+    [{ label: repository, href: repositoryUrl(repository) }],
     "Builds",
   );
 }
@@ -413,7 +410,7 @@ async function buildPage(request: Request, env: Env, config: Settings, id: strin
     deployment:
       deployment == null ? null : { id: deployment.id, user: deployment.user, via: deployment.via, at: deployment.at },
   };
-  const props: Omit<BuildProps, "level" | "bar" | "current"> = { build: detail };
+  const props = { build: detail };
   return page(
     request,
     env,
@@ -455,14 +452,17 @@ async function deploymentsPage(
       };
     }),
   );
-  const props: Omit<DeploymentsProps, "level" | "bar" | "current"> = { repository, deployments: listed };
+  const props = { deployments: listed };
+  if (repository == null) {
+    return page(request, env, level, "Deployments", { ...props, repository }, [], "Deployments");
+  }
   return page(
     request,
     env,
     level,
-    repository == null ? "Deployments" : "RepositoryDeployments",
-    props,
-    repository == null ? [] : [{ label: repository, href: repositoryUrl(repository) }],
+    "RepositoryDeployments",
+    { ...props, repository },
+    [{ label: repository, href: repositoryUrl(repository) }],
     "Deployments",
   );
 }
@@ -486,7 +486,7 @@ async function deploymentPage(
     time: relativeTime(deployment.at),
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
   };
-  const props: Omit<DeploymentProps, "level" | "bar" | "current"> = { deployment: row };
+  const props = { deployment: row };
   return page(
     request,
     env,
@@ -525,7 +525,7 @@ async function codePage(
     : kind === "blob"
       ? { repo: repository, ref, tab: "files", path: slash < 0 ? "" : path.slice(0, slash), file: path }
       : { repo: repository, ref, tab: "files", path, file: null };
-  const props: Omit<CodeProps, "level" | "bar" | "current"> = { repository, location };
+  const props = { repository, location };
   return page(request, env, level, "Code", props, [{ label: repository, href: repositoryUrl(repository) }], "Code");
 }
 
