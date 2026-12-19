@@ -78,13 +78,14 @@ claude mcp add --transport http aula-cloud https://videos.acme.com/mcp
 
 The first time, the app asks you to allow Claude, then sends you to the sign-in page of your company. The connection then lasts 30 days. If your company removes your access, it stops within one hour.
 
-Then ask Claude for a video. Claude shows a card for each video with its title, its project and draft (or `published`), and its link:
+Then ask Claude for a video. Claude shows a card for each video with its title, its project and draft (or `published`), the video and its link:
 
 | Part | Does |
 | --- | --- |
-| `Watch: <link>` | Plays the video in a new browser tab. |
+| **Play** | Plays the video in the card. Then click the play button of the player to start the sound. |
+| `Open in the app: <link>` | Plays the video in a new browser tab. |
 
-The card has no buttons and does not publish. The agent publishes with the MCP tool `publish`, or a person publishes the draft on its page in the web app.
+The card plays only the voice that the app made in the build. It does not publish. The agent publishes with the MCP tool `publish`, or a person publishes the draft on its page in the web app.
 
 ### See and publish the videos
 

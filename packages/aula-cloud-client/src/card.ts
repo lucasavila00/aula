@@ -1,17 +1,30 @@
 // The view of the tool show in the chat of Claude (MCP Apps): a card of each video. It speaks
-// JSON-RPC with the host over postMessage, and makes no request of its own. The Watch link asks the
-// host to open the link (`ui/open-link`). The card has no buttons and does not publish. The player
-// does not run here yet.
+// JSON-RPC with the host over postMessage. The link Open in the app asks the host to open the link
+// (`ui/open-link`). The card does not publish.
+//
+// A click on Play calls the tool watch through the host, gets `card.html` of the player from the
+// media origin with `fetch`, adds `<base href>` (the folder of the player) and
+// `<meta name="aula-site">` (the URL of the video), and plays it in a nested frame of a `blob:`
+// document with `sandbox="allow-scripts"`. The code of the video runs there, in an opaque origin:
+// the card handles only the messages of the host (`window.parent`), so that frame cannot call a
+// tool. The card itself loads no script of the media origin and puts none of its HTML in its own
+// document.
 
 import type { Card } from "aula-cloud-core";
 
 import { CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions } from "./card-view.ts";
 
 /** What a tool call answers: its text, and whether it refused. */
-interface ToolResult {
+interface ToolResult<T = { readonly cards?: readonly Card[] | null | undefined }> {
   readonly content?: readonly { readonly type: string; readonly text?: string | null | undefined }[] | null | undefined;
-  readonly structuredContent?: { readonly cards?: readonly Card[] | null | undefined } | null | undefined;
+  readonly structuredContent?: T | null | undefined;
   readonly isError?: boolean | null | undefined;
+}
+
+/** What watch gives: the URL of the video on its site, and the URL of `card.html` of its player. */
+interface Watched {
+  readonly site?: string | null | undefined;
+  readonly player?: string | null | undefined;
 }
 
 /** A JSON-RPC answer of the host. */
@@ -36,7 +49,7 @@ const notify = (method: string, params: object): void => {
   host.postMessage({ jsonrpc: "2.0", method, params }, "*");
 };
 
-const text = (result: ToolResult): string =>
+const text = (result: ToolResult<unknown>): string =>
   (result.content ?? [])
     .flatMap((block) => (block.type === "text" && block.text != null ? [block.text] : []))
     .join("\n");
@@ -51,10 +64,31 @@ function applyContext(context: unknown): void {
   }
 }
 
+/** A value in a double-quoted attribute of HTML. */
+const attribute = (value: string): string =>
+  value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+
+/** The `blob:` document of the player of the video of `link`, or why it does not play. */
+async function playerFrame(link: string): Promise<{ readonly frame: string } | { readonly refused: string }> {
+  const answer = await request("tools/call", { name: "watch", arguments: { link } });
+  if (answer.error != null) return { refused: answer.error.message ?? "the host refused the call of watch" };
+  const result: ToolResult<Watched> = Object(answer.result);
+  if (result.isError === true) return { refused: text(result) };
+  const site = result.structuredContent?.site;
+  const player = result.structuredContent?.player;
+  if (site == null || player == null) return { refused: "watch gave no URL of the video" };
+  const page = await fetch(player);
+  if (!page.ok) return { refused: `${player}: HTTP ${String(page.status)}` };
+  const head = `<base href="${attribute(new URL("./", player).href)}"><meta name="aula-site" content="${attribute(site)}">`;
+  const html = (await page.text()).replace(/<head[^>]*>/i, (open) => open + head);
+  return { frame: URL.createObjectURL(new Blob([html], { type: "text/html" })) };
+}
+
 const actions: CardActions = {
   open: (link: string): void => {
     void request("ui/open-link", { url: link });
   },
+  play: playerFrame,
 };
 
 function render(result: ToolResult): void {
@@ -68,6 +102,7 @@ function render(result: ToolResult): void {
   for (const card of result.structuredContent?.cards ?? []) list.append(cardView(card, actions));
 }
 
+// Only the host: never the nested frame of a player, which runs the code of a video.
 window.addEventListener("message", (event) => {
   if (event.source !== host) return;
   const message: unknown = event.data;

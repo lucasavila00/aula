@@ -71,11 +71,14 @@ Each repository is one git repository of Cloudflare Artifacts.
 
 The tool `show` has a view (`ui://aula-cloud/videos.html`), an [MCP App](https://github.com/modelcontextprotocol/ext-apps).
 
-- The card shows the title of the video, its project and draft (`<project> · draft <branch>`) or `published`, and its link as `Watch: <link>`.
+- The card shows the title of the video, its project and draft (`<project> · draft <branch>`) or `published`, the box of the player (16:9, by CSS) with **Play**, and its link as `Open in the app: <link>`.
 - A click on the link asks the host to open it (`ui/open-link`).
-- The card has no buttons and does not publish. The MCP tool `publish` stays, for the agent.
+- A click on **Play** calls `watch` through the host (`tools/call`). The card gets `card.html` of the player with `fetch`, adds `<base href>` (the folder of the player) and `<meta name="aula-site">` (the URL of the video), and plays it in a nested `<iframe sandbox="allow-scripts">` of a `blob:` document, never with `allow-same-origin`. A card loads nothing before a click. The person starts the sound with the play button of the player.
+- The card handles a message only when its `source` is the host (`window.parent`): the code of the video in the nested frame cannot call a tool. The card has no `<script src>` and puts no HTML of the media origin in its own document.
+- A refusal of `watch` shows its text in place of the player; the link stays. `watch` refuses a build that made no cue of `cloud/voice`: the card plays only those cues.
+- The card does not publish. The MCP tool `publish` stays, for the agent.
 - A card of a commit whose build used an older aula than the app shows the warning.
-- The view declares a CSP (`_meta.ui.csp`) with the media origin in `resourceDomains` and `connectDomains`, so it may load and fetch the files of the media origin. The card does not load them yet.
+- The view declares a CSP (`_meta.ui.csp`) with the media origin in `resourceDomains` and `connectDomains`, and no `frameDomains` and no `permissions`. The nested `blob:` frame and its `blob:` workers keep that CSP.
 - The MCP tool `watch(link)` has `_meta.ui.visibility: ["app"]`: only the card calls it, through the host, and the model never sees its result. It checks the link as `show` does and gives the card URL of the site (`/card/<token>/s/<id>/<video>/`, a token of one hour for that site, `media-auth.ts`) and the URL of the player (`/public/player/<player id>/card.html`). The result of `show` holds no token.
 
 ### The web app

@@ -624,6 +624,8 @@ export default defineConfig({
         "packages/aula-cloud-worker/src/*.ts",
         // The command of aula-cloud: its entry.
         "packages/aula-cloud-worker/cli/main.ts",
+        // The script of the MCP card of aula-cloud: its entry.
+        "packages/aula-cloud-client/src/card.ts",
         "packages/aula-homepage/build.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-player/src/pool/pool-worker-main.ts",

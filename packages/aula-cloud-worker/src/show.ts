@@ -1,9 +1,12 @@
 // The tool show and its view: a card of each video in the chat of Claude (MCP Apps). The view is
 // one HTML file (src/card.ts and src/card.html of aula-cloud-client, which its scripts/build.ts
-// puts into dist/card.html). Its CSP lets it load and fetch the files of the media origin. The
-// Watch link is `ui/open-link`. The card has no buttons and does not publish.
-// The tool watch, that only the card calls, gives the card URL of the site of a link (media-auth.ts)
-// and the URL of its player (`/public/player/<player id>/`): the result of show holds no token.
+// puts into dist/card.html). Its CSP lets it load and fetch the files of the media origin. A click
+// on Play of a card plays the video in the card, in a nested sandboxed frame of `card.html` of the
+// player. The link Open in the app is `ui/open-link`. The card does not publish.
+// The tool watch, that only the card calls on Play, gives the card URL of the site of a link
+// (media-auth.ts) and the URL of its player (`/public/player/<player id>/card.html`): the result of
+// show holds no token. The card plays only the cues of `cloud/voice` of the build: watch refuses a
+// site whose build made none.
 
 import type { Card } from "aula-cloud-core";
 
@@ -124,6 +127,9 @@ export async function watch(
   const { site } = built.build;
   const stored = await readSite(env.BUNDLES, site);
   if (stored == null) return { refused: `${link} is no video: its site is missing` };
+  if (stored.cloud == null) {
+    return { refused: `${link} does not play in the chat: its build made no cue of cloud/voice. Open it in the app.` };
+  }
   return {
     site: await cardUrl(config, site, built.video === "" ? "" : `${built.video}/`),
     player: `${config.media.origin}/public/player/${stored.player}/card.html`,

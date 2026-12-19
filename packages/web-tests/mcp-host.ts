@@ -1,10 +1,11 @@
 // A host of MCP Apps, as Claude is one, for the view of the tool show of aula-cloud
 // (tests/cloud.spec.ts). The page of the host is on one origin; it has a sandboxed frame on
 // another origin (the sandbox proxy), which puts the HTML of `resources/read` into a frame of its
-// own with the default CSP of the MCP Apps specification. The host and the view speak JSON-RPC
-// over postMessage, through the proxy: the host answers `ui/initialize` with its style variables,
-// sends the input and the result of the tool, and keeps each `ui/open-link`. It also logs each
-// `tools/call` and `ui/update-model-context`, which the card does not make.
+// own with the CSP that Claude gives for the domains that the view declares (`cspOf`). The host
+// and the view speak JSON-RPC over postMessage, through the proxy, which passes on only the
+// messages of the view's own frame, as Claude does: the host answers `ui/initialize` with its style
+// variables, sends the input and the result of the tool, keeps each `ui/open-link`, and answers
+// and logs each `tools/call` (the card calls watch on Play) and `ui/update-model-context`.
 import { expect, type FrameLocator, type Page, type Request } from "@playwright/test";
 
 import { MEDIA, mcp } from "./cloud-setup.ts";
@@ -12,9 +13,25 @@ import { MEDIA, mcp } from "./cloud-setup.ts";
 const HOST = "https://claude.test";
 const SANDBOX = "https://sandbox.test";
 
-/** The CSP of a view that declares none (MCP Apps: the default of the host). */
-const DEFAULT_CSP =
-  "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; object-src 'none'; connect-src 'none'";
+/** The CSP of a view that declares `resourceDomains` and `connectDomains`: the template of the
+ * MCP Apps specification, with what the spike of #2142 saw in claude.ai: `worker-src` with the
+ * resource domains and `blob:`, WebAssembly, and `frame-src blob: data:` with no `frameDomains`. A
+ * `blob:` frame and a `blob:` worker of the view keep this CSP. */
+function cspOf(resources: readonly string[], connects: readonly string[]): string {
+  const resource = resources.join(" ");
+  return [
+    "default-src 'none'",
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${resource}`,
+    `style-src 'self' 'unsafe-inline' ${resource}`,
+    `connect-src 'self' ${connects.join(" ")}`,
+    `img-src 'self' data: ${resource}`,
+    `font-src 'self' ${resource}`,
+    `media-src 'self' data: ${resource}`,
+    `worker-src 'self' blob: ${resource}`,
+    "frame-src blob: data:",
+    "object-src 'none'",
+  ].join("; ");
+}
 
 /** The result of a JSON-RPC call of the MCP server: a JSON answer, or a stream of server-sent
  * events with one message. */
@@ -75,9 +92,9 @@ frame.src = ${inScript(`${SANDBOX}/proxy.html`)};
 document.body.append(frame);
 </script></body></html>`;
 
-/** The page of the sandbox proxy: it puts the view into its own frame, with the CSP, and passes
- * the other messages on. */
-const proxyPage = `<!doctype html>
+/** The page of the sandbox proxy: it puts the view into its own frame, with `csp`, and passes the
+ * other messages on: those of the host to the view, and only those of the view's frame to the host. */
+const proxyPage = (csp: string) => `<!doctype html>
 <html><body style="margin:0"><script>
 let inner = null;
 window.addEventListener("message", (event) => {
@@ -86,7 +103,7 @@ window.addEventListener("message", (event) => {
       inner = document.createElement("iframe");
       inner.sandbox = "allow-scripts allow-same-origin";
       inner.style.cssText = "border:0;width:100%;height:100vh";
-      const csp = ${inScript(`<meta http-equiv="Content-Security-Policy" content="${DEFAULT_CSP}">`)};
+      const csp = ${inScript(`<meta http-equiv="Content-Security-Policy" content="${csp}">`)};
       inner.srcdoc = event.data.params.html.replace(/<head[^>]*>/, (head) => head + csp);
       document.body.append(inner);
     } else {
@@ -107,7 +124,8 @@ export interface HostLog {
   readonly calls: { params: unknown; result: Record<string, unknown> }[];
   /** The text of each `ui/update-model-context`. */
   readonly context: string[];
-  /** Each request of a page of the view (its frame, `about:srcdoc`): the host's CSP blocks them. */
+  /** Each request of the view, its nested frame and their workers: each URL but those of the host
+   * and of the sandbox proxy, and `blob:` and `data:` URLs. */
   readonly requests: string[];
   /** Each message of the console of the page about the CSP. */
   readonly blocked: string[];
@@ -134,12 +152,11 @@ export async function showInHost(
   const contents: unknown = Reflect.get(read, "contents");
   const resource: unknown = Array.isArray(contents) ? contents[0] : null;
   expect(Reflect.get(Object(resource), "mimeType")).toBe("text/html;profile=mcp-app");
-  // The view may load and fetch the files of the media origin. This host keeps the default CSP: the
-  // card makes no request.
-  expect(Reflect.get(Object(Reflect.get(Object(Reflect.get(Object(resource), "_meta")), "ui")), "csp")).toEqual({
-    resourceDomains: [MEDIA],
-    connectDomains: [MEDIA],
-  });
+  // The view may load and fetch the files of the media origin, and nothing more.
+  const declared = { resourceDomains: [MEDIA], connectDomains: [MEDIA] };
+  expect(Reflect.get(Object(Reflect.get(Object(Reflect.get(Object(resource), "_meta")), "ui")), "csp")).toEqual(
+    declared,
+  );
   const input = { links };
   const result = await rpc(bearer, "tools/call", { name: "show", arguments: input });
   expect(result["isError"], JSON.stringify(result)).not.toBe(true);
@@ -160,7 +177,9 @@ export async function showInHost(
     },
   );
   page.on("request", (request: Request) => {
-    if (request.serviceWorker() == null && request.frame().url() === "about:srcdoc") log.requests.push(request.url());
+    const url = request.url();
+    const own = [`${HOST}/`, `${SANDBOX}/`, "blob:", "data:"].some((start) => url.startsWith(start));
+    if (!own) log.requests.push(url);
   });
   page.on("console", (message) => {
     if (message.text().includes("Content Security Policy")) log.blocked.push(message.text());
@@ -171,7 +190,12 @@ export async function showInHost(
       body: hostPage({ html: String(Reflect.get(Object(resource), "text")), input, result }),
     }),
   );
-  await page.route(`${SANDBOX}/**`, (route) => route.fulfill({ contentType: "text/html", body: proxyPage }));
+  await page.route(`${SANDBOX}/**`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: proxyPage(cspOf(declared.resourceDomains, declared.connectDomains)),
+    }),
+  );
   await page.goto(`${HOST}/`);
   return { view: page.frameLocator("iframe").frameLocator("iframe"), log };
 }
