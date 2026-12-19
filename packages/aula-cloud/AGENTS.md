@@ -106,7 +106,7 @@ The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com
 | `packages/web-tests/tests/cloud.spec.ts` | The app, in an install of the packed package with `aula-cloud dev`, a local fake npm registry for players and a real Keycloak in Docker: the first upload gets the player from npm, a second upload of the same version does not, the tokens, the uploads and each refusal, the pushes and their builds in Containers, the guard of `main`, the requests that the Container can make, the card of `show`, `publish` (a fast-forward, a merge, a conflict), and the web app from the sign-in to the sign-out. |
 | `packages/web-tests/tests/cloud-upgrade.spec.ts` | An upgrade: an install of the version N, then the same checkout packed as N+1 with one more D1 migration, Durable Object and player. `deploy --dry-run` prints the plan and changes no state. `dev` of N+1 plays the link of N, an upload of N+1 gets the player of N+1 from npm, and D1 keeps the data of N. A setting with no value stops `dev` and `deploy --dry-run`. |
 
-CI runs the two web tests (the `cloud` group of `packages/web-tests/groups.ts`) in a Chromium job, when a change affects aula-cloud. One worker packs the packages and starts Keycloak one time for both.
+CI runs the two web tests (the `cloud` and `cloud-upgrade` groups of `packages/web-tests/groups.ts`) in two Chromium jobs, when a change affects aula-cloud. Each job packs the packages and starts Keycloak one time for its one test.
 
 CI does not test a real Cloudflare account. To test a release on one, with Cloudflare Access as the issuer, follow [docs/testing-cf.md](docs/testing-cf.md).
 
@@ -115,7 +115,7 @@ To run them locally, you need Docker, Git 2.32 or later, the built player and th
 ```bash
 pnpm --filter @beff/aula-player build
 pnpm --filter web-tests sites
-pnpm --filter web-tests exec playwright test tests/cloud.spec.ts tests/cloud-upgrade.spec.ts --project cloud-chromium
+pnpm --filter web-tests exec playwright test tests/cloud.spec.ts tests/cloud-upgrade.spec.ts --project cloud-chromium --project cloud-upgrade-chromium
 ```
 
 ## The dev loop
