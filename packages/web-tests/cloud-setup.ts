@@ -372,7 +372,7 @@ const ASSETS = process.env["AULA_CACHE"] ?? join(homedir(), ".cache/aula/assets"
 
 /** The file `key` (`<sha256>/<name>`) of aula's host: from the site of the fixtures, or from the
  * asset cache, which `pnpm --filter web-tests sites` fills. */
-function hostedPath(key: string): string {
+export function hostedPath(key: string): string {
   const inSite = join(FIXTURES_SITE, "aula-assets", key);
   if (existsSync(inSite)) return inSite;
   const kept = join(ASSETS, key);

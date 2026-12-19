@@ -1,9 +1,8 @@
-// The top bar of the aula web apps: the name of the host with its link, the breadcrumbs of the
-// page, and the signed-in user's profile menu or the link to sign in. It draws only the data that
-// it gets; the web app and the player import it, so the two bars are the same code. `current` is
-// the last breadcrumb, with no link: the page of the web app, or the title of the video. The
-// profile menu shows who is signed in, the developer mode switch and, when the host has it, sign
-// out.
+// The top bar of the aula-cloud web app: the name of the host with its link, the breadcrumbs of
+// the page, and the signed-in user's profile menu or the link to sign in. It draws only the data
+// that it gets. `current` is the last breadcrumb, with no link: the page of the web app, or the
+// title of the video. The profile menu shows who is signed in, the developer mode switch and, when
+// the host has it, sign out.
 
 import { Fragment, type KeyboardEvent, type ReactNode, useId, useState } from "react";
 

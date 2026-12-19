@@ -28,6 +28,7 @@ import type {
   VersionRow,
   Video,
   VideoLink,
+  VideoProps,
   VideosProps,
 } from "aula-cloud-core";
 import { behindWarning, branchUrl, changesLine, draftsUrl, historyUrl, repositoryUrl } from "aula-cloud-core";
@@ -416,6 +417,8 @@ const branchVideos = [
   {
     ...makeVideo("intro", "Introducing the video catalog", 8, "A short tour of the published videos."),
     main: "about:blank",
+    frame: "about:blank",
+    mainFrame: "about:blank",
   },
 ];
 const branchTrail = (repository: string): Crumb[] => [
@@ -486,6 +489,8 @@ export const branchLongNames: BranchProps = {
     {
       ...makeVideo("long-video", longTitle, 24, longTitle),
       main: "about:blank",
+      frame: "about:blank",
+      mainFrame: "about:blank",
     },
   ],
   state: "open",
@@ -1099,6 +1104,22 @@ export const branchDeveloperModeOff: BranchProps = {
   videos: branchVideos,
   changes: scriptChanges,
   refused: null,
+};
+
+// The Video page: a video link stays on the app, with the video in a frame.
+export const videoTypical: VideoProps = {
+  ...page("Introducing the video catalog", { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  video: "intro",
+  title: "Introducing the video catalog",
+  frame: "about:blank",
+};
+export const videoLongNames: VideoProps = {
+  ...page(longTitle, { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  repository: longRepository,
+  video: "long-video",
+  title: longTitle,
+  frame: "about:blank",
 };
 
 // The MCP card of the tool show.

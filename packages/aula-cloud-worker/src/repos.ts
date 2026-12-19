@@ -69,17 +69,85 @@ export async function makeRepository(artifacts: Artifacts, name: string): Promis
   }
 }
 
+/** The signed-in person: the name and the email of the person's git commits. */
+export interface Person {
+  readonly name: string;
+  readonly email: string;
+}
+
+/** The KV key of the email of the person of a write token, by the token id. */
+const TOKEN_KEY = "git-token:";
+/** The KV key of the id of a write token, by a fingerprint of its secret. */
+const TOKEN_INDEX_KEY = "git-token-secret:";
+const encoder = new TextEncoder();
+
+/** A fingerprint of a write token secret: the key of the lookup of its id. Artifacts does not
+ * give the id of a token from its Authorization header, so the KV also maps the secret to the id. */
+async function tokenFingerprint(secret: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(secret));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** The write token secret of an Authorization header: `Bearer <token>` or the password of
+ * `Basic <user>:<token>`, without its "?expires=" part. */
+function tokenSecret(authorization: string | null | undefined): string | null | undefined {
+  if (authorization == null) return null;
+  const value = authorization.trim();
+  let token = /^Bearer\s+(.+)$/i.exec(value)?.[1];
+  if (token == null) {
+    const basic = /^Basic\s+(.+)$/i.exec(value)?.[1];
+    if (basic == null || basic.length % 4 === 1 || !/^[A-Za-z0-9+/]*={0,2}$/.test(basic)) return null;
+    const decoded = atob(basic);
+    const colon = decoded.indexOf(":");
+    if (colon < 0) return null;
+    token = decoded.slice(colon + 1);
+  }
+  const secret = token.trim().split("?expires=")[0] ?? "";
+  return secret === "" ? null : secret;
+}
+
+/** Keeps the email of the person of a write token in KV for the life of the token. */
+async function rememberToken(kv: KVNamespace, token: ArtifactsCreateTokenResult, email: string): Promise<void> {
+  await Promise.all([
+    kv.put(`${TOKEN_KEY}${token.id}`, email, { expirationTtl: REMOTE_SECONDS }),
+    kv.put(`${TOKEN_INDEX_KEY}${await tokenFingerprint(password(token))}`, token.id, {
+      expirationTtl: REMOTE_SECONDS,
+    }),
+  ]);
+}
+
+/** The email of the person of the write token in an Authorization header, or null when the token
+ * was not made by remote (or its record expired). */
+export async function tokenEmail(
+  kv: KVNamespace,
+  authorization: string | null | undefined,
+): Promise<string | null | undefined> {
+  const secret = tokenSecret(authorization);
+  if (secret == null) return null;
+  const id = await kv.get(`${TOKEN_INDEX_KEY}${await tokenFingerprint(secret)}`);
+  if (id == null) return null;
+  return await kv.get(`${TOKEN_KEY}${id}`);
+}
+
 /** The plain git URL of a repository on the app, and a write token of one hour for its
- * Authorization header. The URL holds no token. */
+ * Authorization header, with the person of its commits. The URL holds no token. */
 export interface Remote {
   readonly url: string;
   readonly token: string;
+  readonly person: Person;
 }
 
-export async function remote(artifacts: Artifacts, app: URL, name: string): Promise<Remote> {
+export async function remote(
+  artifacts: Artifacts,
+  kv: KVNamespace,
+  app: URL,
+  name: string,
+  person: Person,
+): Promise<Remote> {
   using repo = await makeRepository(artifacts, name);
   const token = await repo.createToken("write", REMOTE_SECONDS);
-  return { url: `${app.origin}/git/${name}.git`, token: token.plaintext };
+  await rememberToken(kv, token, person.email);
+  return { url: `${app.origin}/git/${name}.git`, token: token.plaintext, person };
 }
 
 /** The git config key of the Authorization header, for the app's /git/ paths only. */
@@ -91,9 +159,10 @@ function doubleQuote(value: string): string {
 }
 
 /** The command that clones `remote` with its write token in an Authorization header for the app's
- * /git/ paths only. The URL that git stores has no token. */
-export function cloneCommand(app: URL, { url, token }: Remote): string {
-  return `git clone -c ${headerKey(app)}=${doubleQuote(`Authorization: Bearer ${token}`)} ${url}`;
+ * /git/ paths only, and the git name and email of the person of the token. The URL that git stores
+ * has no token. */
+export function cloneCommand(app: URL, { url, token, person }: Remote): string {
+  return `git clone -c ${headerKey(app)}=${doubleQuote(`Authorization: Bearer ${token}`)} -c user.name=${doubleQuote(person.name)} -c user.email=${doubleQuote(person.email)} ${url}`;
 }
 
 export interface Auth {

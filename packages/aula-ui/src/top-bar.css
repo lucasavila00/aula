@@ -1,6 +1,5 @@
-/* The look of the top bar of the aula web apps: the values of the mockup, fixed here so that the
- * web app of aula-cloud and the player show the same bar. It uses no component of a host and no
- * token of its theme. */
+/* The look of the top bar of aula-cloud: the values of the mockup, fixed here. It uses no
+ * component of a host and no token of a theme. */
 .aula-top-bar {
   box-sizing: border-box;
   width: 100%;

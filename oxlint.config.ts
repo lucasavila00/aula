@@ -338,6 +338,11 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/upload.ts#parseManifest",
           "packages/aula-cloud-worker/src/build.ts#parseSnapshot",
           "packages/aula-cloud-worker/src/build.ts#parseDiff",
+          // A failed build records its error instead of leaving the build stuck as building, and
+          // a command timeout becomes a failed step rather than an unhandled error.
+          "packages/aula-cloud-worker/src/build.ts#build",
+          "packages/aula-cloud-worker/src/container.ts#stopContainer",
+          "packages/aula-cloud-worker/src/container.ts#runCommand",
           "packages/aula-cloud-worker/src/upload.ts#isSiteList",
           "packages/aula-cloud-worker/src/players.ts#playerOrRefusal",
           // A failed call of Cloudflare AI is the error of the step narration of the build.

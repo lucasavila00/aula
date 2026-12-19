@@ -4,7 +4,6 @@
  * classes, from the tokens of the page (`@theme` below). The loading splash keeps its small
  * critical CSS inline in src/splash/markup.ts, to paint before this stylesheet loads. */
 @import "aula-engine/web.css";
-@import "aula-ui/top-bar.css";
 @source "./";
 @source "../../aula-player/src";
 
@@ -190,10 +189,6 @@
   }
   .player :focus-visible {
     outline-color: var(--aula-focus);
-  }
-  /* The mount of the host's top bar: no height when the page has no bar. */
-  .top-bar-mount:empty {
-    display: none;
   }
 }
 

@@ -1,5 +1,5 @@
-// The data of a top bar, as the player reads it from another server: Beff makes its parser in
-// ../generated (`pnpm build:parsers`). A host makes it; the bar adds nothing.
+// The data of a top bar: Beff makes its parser in ../generated (`pnpm build:parsers`). A host
+// makes it; the bar adds nothing.
 
 import parse from "../generated/parser.js";
 

@@ -5,19 +5,17 @@
 // What the page's data and the browser say of the site (`Site`) is data: the app takes it as a
 // parameter. `createApp` is the whole app.
 
-import { printErrors } from "@beff/client";
 import { Capabilities } from "@beff/diy";
-import { type FileUrl, getEngineModulesMemoized, memoryStorage, once, settled } from "aula-engine";
-import { Parsers as UiParsers, type TopBarData } from "aula-ui";
+import { type FileUrl, getEngineModulesMemoized, memoryStorage, once } from "aula-engine";
 
 import { type App, pageApp } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";
 import type { FilesModule, PageCapabilities, PageIo } from "./capabilities.ts";
-import { type Crash, crashOf, ForeignError, placeStack, placeText } from "./crash.ts";
+import { crashOf, ForeignError, placeStack, placeText } from "./crash.ts";
 import { RELOAD_MARK } from "./isolation/register.ts";
 import { namedByUrl, readWithProgress } from "./narrator/download.ts";
 import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
-import { hostUrl, pageData, readSite } from "./page-data.ts";
+import { pageData, readSite } from "./page-data.ts";
 import { compileWasm } from "./pool/phonon-wasm.ts";
 import { siteStore, type SettingStore } from "./settings.ts";
 import { StaleListError } from "./site-bundle.ts";
@@ -61,9 +59,6 @@ export interface Platform {
    * WebAssembly threads (`SharedArrayBuffer`), and a page that stays not isolated shows the
    * error screen instead of playing (#1315). */
   crossOriginIsolated: boolean;
-  /** Whether the page is inside a frame of another page (`window.top !== window.self`): a framed
-   * player has no top bar, and asks for no host description. */
-  framed: boolean;
   /** The request for aula-voice's weight file: the inline script in the page's head
    * (`voiceScript` of `early.ts`, written by `vite.ts`) starts it on the first call, or at
    * the first byte of the HTML on a page that plays a video. Each call gives the same request. */
@@ -89,41 +84,10 @@ declare global {
   }
 }
 
-/** The top bar that the host of the page gives, or null when the page has none: no meta element,
- * or a framed page. The description is parsed with the parser of aula-ui. A failed download or
- * parse is the crash of the page (no fallback). */
-async function readHost(
-  platform: Platform,
-): Promise<{ readonly host: TopBarData | null | undefined; readonly failure: Crash | null | undefined }> {
-  if (platform.framed) return { host: null, failure: null };
-  const url = hostUrl(platform.document);
-  if (url == null) return { host: null, failure: null };
-  const target = new URL(url, platform.document.baseURI).href;
-  const response = await settled(platform.fetch(target));
-  if (response._tag === "Left") return { host: null, failure: crashOf(response.left, null) };
-  if (!response.right.ok) {
-    return {
-      host: null,
-      failure: crashOf(new Error(`${target}: HTTP ${String(response.right.status)}`), null),
-    };
-  }
-  const json = await settled(response.right.json());
-  if (json._tag === "Left") return { host: null, failure: crashOf(json.left, null) };
-  const parsed = UiParsers.TopBarData.safeParse(json.right);
-  if (!parsed.success) {
-    return {
-      host: null,
-      failure: crashOf(new Error(`the host bar (${target}): ${printErrors(parsed.errors)}`), null),
-    };
-  }
-  return { host: parsed.data, failure: null };
-}
-
 /** Makes the app on `platform`, with the entry's files module. `worker` is the URL of a worker of
  * the pool: the entry chunk `assets/<id>/pool-worker.js` (vite.ts), beside the entry file's chunk.
  * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. It reads no
- * URL: `start` of the app takes the router. It gets the host's top bar one time when the page
- * opens. */
+ * URL: `start` of the app takes the router. */
 export async function createApp(platform: Platform, files: FilesModule, worker: URL): Promise<App> {
   const { AudioContext, AudioWorkletNode } = platform;
   // The page's data resolves now, against the site root: a relative URL of the weights (`aula
@@ -293,6 +257,5 @@ export async function createApp(platform: Platform, files: FilesModule, worker: 
   // own threads): the first worker that asks for it waits less. The page never runs the engine and
   // calls no video code: each pool worker opens its run (pool/pool-worker-main.ts).
   void getEngineModulesMemoized(capabilities);
-  const host = await readHost(platform);
-  return pageApp(capabilities, readSite(capabilities), host.host, host.failure);
+  return pageApp(capabilities, readSite(capabilities));
 }

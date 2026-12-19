@@ -8,7 +8,6 @@ import { concat } from "./pkt.ts";
 import { player } from "./players.ts";
 import { CLOUD_VOICE_FILE, CUE_FOLDER, type SiteRecord, type SiteTarFile, type SiteVoice } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
-import { HOST_BAR_FILE } from "./host-bar.ts";
 
 /** The parts of one multipart upload: the subset of R2MultipartUpload that a site tar uses. */
 export interface StorePartSession {
@@ -95,9 +94,6 @@ export async function storeSite(
     const stream = indexedStream(body, parts, config.maxBytes, tooLarge, time);
     await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset, raw) => {
       if (PLAYER_FILES.test(path)) return;
-      if (path === HOST_BAR_FILE || path.endsWith(`/${HOST_BAR_FILE}`)) {
-        throw new Refusal(400, `the site has a file named ${HOST_BAR_FILE}: the media origin answers that path itself`);
-      }
       if (path === CLOUD_VOICE_FILE || path.startsWith(`${CUE_FOLDER}/`)) {
         throw new Refusal(400, `the site has ${path}: the media origin answers that path itself`);
       }

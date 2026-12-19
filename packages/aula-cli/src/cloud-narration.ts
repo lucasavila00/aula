@@ -28,7 +28,7 @@ import {
   type RunStorageCapability,
   type ScriptCue,
 } from "aula-engine";
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { cueKeyOf, type NarratorCapability, warpedSpeech } from "aula-voice";
 import { getCueBuildMemoized, type FsCapability } from "aula-voice/node";
 import { texts } from "aula-video";
@@ -40,13 +40,7 @@ const AT_ONCE = 4;
 
 /** What `aula narrate` uses. */
 type NarrateCapabilities = Capabilities<
-  | AssetsCapability
-  | ClockCapability
-  | FsCapability
-  | HttpCapability
-  | LogCapability
-  | NarratorCapability
-  | RunStorageCapability
+  AssetsCapability | FsCapability | HttpCapability | LogCapability | NarratorCapability | RunStorageCapability
 >;
 
 /** A cue of a video, with the language of the video and its hash. */
@@ -141,9 +135,9 @@ export async function narrateCloud(
         samples: speech.samples,
         clock: {
           samples: speech.samples.length,
-          words: speech.words ?? undefined,
-          sentences: speech.sentences ?? undefined,
-          sounds: speech.sounds ?? undefined,
+          words: speech.words,
+          sentences: speech.sentences,
+          sounds: speech.sounds,
         },
       });
       await answer(capabilities, `the store of the cue ${hash}`, `${service}/cue/${hash}`, {

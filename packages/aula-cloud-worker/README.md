@@ -10,9 +10,9 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/auth.ts` | The check of the access tokens of the issuer: of the web app, and of each sign-in and refresh of an MCP client. |
 | `src/session.ts` | The sign-in of the web app (`/login`, `/callback`), its session cookie, and whether a request has a session (a signed-in writer). Its steps at the issuer serve `oauth.ts` too. |
 | `src/oauth.ts` | The OAuth server of the MCP clients (`@cloudflare/workers-oauth-provider`, ADR 28): the consent page, the sign-in at the issuer, and the refresh at the issuer of each refresh. It checks the token of each call of `/mcp`. |
-| `src/media-auth.ts` | The sign-in of the media origin: the signed grant in a link, and its cookie for one site. |
+| `src/media-auth.ts` | The sign-in of the media origin: the single-use signed grant in a frame URL, its KV id, the redirect that drops it, and the cookie for one site. |
 | `src/token.ts` | The signed tokens of the app (media grants and media cookies), kept apart by their `kind`. |
-| `src/web.ts` | The web app: its pages and actions (including the history of a branch, a commit page with the build state of each commit, and Archive), and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
+| `src/web.ts` | The web app: its pages and actions (including the video link page, the history of a branch, a commit page with the build state of each commit, and Archive), and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
 | `src/inertia.ts` | The Inertia protocol: a page as HTML or JSON, and the redirects. |
 | `src/mcp.ts` | The MCP server and its tools `list` (the latest version, the open drafts, the diff line of a draft, and the older-aula line), `remote`, `publish` and `show`. |
 | `src/behind.ts` | Whether a site was made with an older aula than this app, and the warning and the list line of that build. |
@@ -21,16 +21,15 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
 | `src/site.ts` | The index of a site in R2 (`sites/<id>.json`): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`), `byteRange` and `fileJson`. |
 | `src/players.ts`, `src/mime.ts` | The player of an aula version from npm into R2, with the hosted files of `AULA_LANGUAGE`, and the content type of each stored file. |
-| `src/repos.ts` | The repositories in Artifacts: their names, `remote` (a plain git URL and a write token), and the git of `publish`, `Close` and the guard (`pushRefs`, `historyOf`, `descends`). |
+| `src/repos.ts` | The repositories in Artifacts: their names, `remote` (a plain git URL and a write token that records its person's email in the KV `OAUTH_KV` for one hour, and a clone command that sets `user.name` and `user.email`), and the git of `publish`, `Close` and the guard (`pushRefs`, `historyOf`, `descends`, `tokenEmail`). |
 | `src/cache.ts` | The refs of each repository and the versions of each `main`, in the KV namespace `CACHE`, from git on a miss; the archive refs, and the state of a draft. |
 | `src/squash.ts` | The squash commit of a publish: its bytes, its one-object pack, its base version and the commits that it squashes. |
 | `src/changes.ts` | What a build changes, for the pages: its stored diff joined with the two snapshots. |
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, which writes the new head to the ref cache, and the Durable Object `Builder`), the snapshot and branch diff of each build, the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
 | `src/records.ts` | The `builds` and `archived_repositories` tables of D1, made on first use: the lists, the pages and the top bar of a video page. |
 | `src/preferences.ts` | The `preferences` table of D1, made on first use with no migration: the developer mode of each person and `POST /api/preferences`. |
-| `src/host-bar.ts` | The description of the top bar of a video page (`/s/<id>/aula-host.json`): the trail, the signed-in user, the user's email and developer mode. |
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
-| `src/guard.ts`, `src/pack.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of an archived repository, a refusal of each push that names `main`, deletes a ref, names a ref that is not a draft or does not keep the head of a draft (it reads the commits of the pack), and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
+| `src/guard.ts`, `src/pack.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of an archived repository, a refusal of each push that names `main`, deletes a ref, names a ref that is not a draft, does not keep the head of a draft or has a commit whose committer email is not the email of the token's person (it reads the commits of the pack), and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
 | `cli/main.ts`, `cli/config.ts` | The command `aula-cloud wrangler`, for Node: it validates `aula-cloud.jsonc` of an install, adds its routes and vars to `wrangler.base.jsonc` of `@beff/aula-cloud`, writes `.aula-cloud/wrangler.jsonc` and points Wrangler at it (`.wrangler/deploy/config.json`). |
 | `cli/parsers.ts`, `beff.json` | The Beff validators of `aula-cloud.jsonc` and of the snapshot and diff JSON of a build (`beff -p beff.json` writes them into `generated/`). |
