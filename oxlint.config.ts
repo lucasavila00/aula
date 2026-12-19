@@ -1,11 +1,13 @@
 // The lint of the repository (`pnpm lint`): oxlint, with type-aware rules, the local rules of
 // packages/dev-scripts/lint-plugin.ts and the rule sets of the React plugins.
 //
-// The React part of the web app (aula-player's src/pages/, #1281) has the recommended rule sets of
-// eslint-plugin-react (with its `jsx-runtime` set: the JSX needs no React in scope),
-// eslint-plugin-react-hooks (`recommended-latest`: the rules of hooks and of the React Compiler)
-// and eslint-plugin-jsx-a11y, loaded from the plugins as oxlint JS plugins, each rule an error. A
-// TypeScript config can import them; oxlint reads a JSON config with no import.
+// The React profile of the repository (ADR 28): every aula React file (the player's src/pages/,
+// the aula-cloud web app and its MCP card, shared React packages, and the Storybook source) has
+// the recommended rule sets of eslint-plugin-react (with its `jsx-runtime` set: the JSX needs no
+// React in scope), eslint-plugin-react-hooks (`recommended-latest`: the rules of hooks and of the
+// React Compiler) and eslint-plugin-jsx-a11y, loaded from the plugins as oxlint JS plugins, each
+// rule an error. A TypeScript config can import them; oxlint reads a JSON config with no import.
+// Vendored Kumo (`packages/aula-cloud-client/src/kumo/`) stays in `ignorePatterns`.
 
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import react from "eslint-plugin-react";
@@ -99,10 +101,9 @@ const NO_MOCK_PROPERTIES = [
   message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
 }));
 
-/** No manual memoization in the page code: the React Compiler compiles src/pages (vite.ts) and
- * memoizes it. `useRef` stays: it holds DOM elements. */
-const NO_MANUAL_MEMO_MESSAGE =
-  "No manual memoization in src/pages: the React Compiler memoizes the page code (vite.ts).";
+/** No manual memoization in React code: the React Compiler compiles it (ADR 28) and memoizes it.
+ * `useRef` stays: it holds DOM elements. */
+const NO_MANUAL_MEMO_MESSAGE = "No manual memoization in React code: the React Compiler memoizes it (ADR 28).";
 const NO_MANUAL_MEMO = {
   name: "react",
   importNames: ["useCallback", "useMemo", "memo"],
@@ -122,24 +123,45 @@ const NO_AULA_METHOD_PATTERNS = [
   { group: ["**/aula-method/**", "@beff/aula-method/*"], message: NO_AULA_METHOD_MESSAGE },
 ];
 
-/** The React part of the web app: its recommended rule sets. */
+/** The one React profile of the repository (ADR 28): every aula React file, with its rules and
+ * restrictions. The Storybook stories, their fixtures and frames, and the cloud client's React
+ * code are included with the player's pages. `aula-ui` is the shared React package. A future
+ * React package adds its files here (and its Vite build calls the shared React Compiler plugin). */
 const REACT = {
   files: [
-    "packages/aula-ui/src/**/*.ts",
-    "packages/aula-ui/src/**/*.tsx",
-    "packages/aula-ui/test/**/*.ts",
-    "packages/aula-ui/test/**/*.tsx",
     "packages/aula-player/src/pages/**/*.ts",
     "packages/aula-player/src/pages/**/*.tsx",
     "packages/aula-player/test/pages/**/*.ts",
     "packages/aula-player/test/pages/**/*.tsx",
-    "packages/aula-cloud-client/src/*.tsx",
+    "packages/aula-cloud-client/src/**/*.ts",
+    "packages/aula-cloud-client/src/**/*.tsx",
+    "packages/aula-storybook/src/**/*.ts",
+    "packages/aula-storybook/src/**/*.tsx",
+    "packages/aula-ui/src/**/*.ts",
+    "packages/aula-ui/src/**/*.tsx",
+    "packages/aula-ui/test/**/*.ts",
+    "packages/aula-ui/test/**/*.tsx",
   ],
   rules: {
     ...errors(react.configs.flat.recommended.rules, "react", "react-js"),
     ...errors(react.configs.flat["jsx-runtime"].rules, "react", "react-js"),
     ...errors(reactHooks.configs["recommended-latest"].rules, "react-hooks", "react-hooks-js"),
     ...errors(jsxA11y.flatConfigs.recommended.rules, "jsx-a11y", "jsx-a11y-js"),
+    "no-restricted-imports": [
+      "error",
+      {
+        paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO, NO_AULA_METHOD],
+        patterns: NO_AULA_METHOD_PATTERNS,
+      },
+    ],
+    "no-restricted-properties": [
+      "error",
+      ...NO_MOCK_PROPERTIES,
+      ...NO_REACT_EFFECT_PROPERTIES,
+      ...NO_REACT_CONTEXT_PROPERTIES,
+      ...NO_MANUAL_MEMO_PROPERTIES,
+      NO_JSON_PARSE,
+    ],
   },
 };
 
@@ -342,7 +364,6 @@ export default defineConfig({
   // The Kumo block of aula-cloud's web app is Cloudflare's code, as `kumo add` copies it.
   ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**", "packages/aula-cloud-client/src/kumo/**"],
   overrides: [
-    REACT,
     {
       // The one Beff parser type whose field is `unknown`: #1466 requires the explicit
       // `unknown | null | undefined`, which this rule calls redundant (parsers.ts only).
@@ -630,6 +651,7 @@ export default defineConfig({
         "packages/aula-player/vite.ts",
         "packages/aula-engine/src/errors.ts",
         "packages/aula-cloud-worker/src/*.ts",
+        "packages/aula-cloud-client/vite.config.ts",
         "packages/aula-player/src/splash/markup.ts",
       ],
       rules: {
@@ -641,36 +663,9 @@ export default defineConfig({
         ],
       },
     },
-    // The page code that the React Compiler compiles (vite.ts) and the shared React components
-    // of aula-ui: no manual memoization, and the restricted imports and properties of the React
-    // code of aula.
-    {
-      files: [
-        "packages/aula-ui/src/**/*.ts",
-        "packages/aula-ui/src/**/*.tsx",
-        "packages/aula-ui/test/**/*.ts",
-        "packages/aula-ui/test/**/*.tsx",
-        "packages/aula-player/src/pages/**/*.ts",
-        "packages/aula-player/src/pages/**/*.tsx",
-      ],
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO, NO_AULA_METHOD],
-            patterns: NO_AULA_METHOD_PATTERNS,
-          },
-        ],
-        "no-restricted-properties": [
-          "error",
-          ...NO_MOCK_PROPERTIES,
-          ...NO_REACT_EFFECT_PROPERTIES,
-          ...NO_REACT_CONTEXT_PROPERTIES,
-          ...NO_MANUAL_MEMO_PROPERTIES,
-          NO_JSON_PARSE,
-        ],
-      },
-    },
+    // The one React profile (ADR 28): the React rule sets and restrictions apply to every aula
+    // React file. It comes after the core/app restrictions so those do not replace its settings.
+    REACT,
     // The one file with React effects (#1554): the DOM hooks of the pages. It keeps the other
     // restricted imports of the page code.
     {

@@ -41,9 +41,9 @@
       "entry": ["example/src/index.js"]
     },
     "packages/aula-cloud-client": {
-      // scripts/build.ts bundles the web app and the view of show by their paths. Its Kumo block
-      // is Cloudflare's code, as `kumo add` copies it.
-      "entry": ["src/main.tsx", "src/card.ts"],
+      // scripts/build.ts bundles the view of show by its path, and vite.config.ts names the web
+      // app's entry (src/main.tsx). Its Kumo block is Cloudflare's code, as `kumo add` copies it.
+      "entry": ["src/card.ts"],
       "ignore": ["src/kumo/**"]
     },
     "packages/aula-ui": {

@@ -5,7 +5,10 @@
     "moduleResolution": "bundler",
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": ["vite/client"],
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    // Cloudflare's Kumo block (aula-cloud-client/src/kumo/, copied as `kumo add` writes it) has no
+    // `override`: the stories import the pages, so TypeScript checks it here too.
+    "noImplicitOverride": false
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", ".storybook/*.ts", ".storybook/*.tsx", "vite.config.ts"],
   "exclude": ["node_modules"]
