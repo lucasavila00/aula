@@ -11,6 +11,7 @@
 // worker samples and paints it off the page's thread.
 
 import { createStore, type Store } from "@tanstack/store";
+import type { TopBarData } from "aula-ui";
 
 import { flushSync } from "react-dom";
 
@@ -193,6 +194,7 @@ export function seekText(now: number, duration: number, ready: number, strings: 
 }
 
 export class Page implements View {
+  readonly top: HTMLElement;
   readonly main: HTMLElement;
   readonly box: HTMLElement;
   readonly stage: HTMLElement;
@@ -353,10 +355,15 @@ export class Page implements View {
     this.onChapter(seconds);
   }
 
-  /** The shell of the page: this island, and what the app gives in `app` and `tag`. */
-  shell(app: Pick<Shell, "changes" | "slides" | "splash" | "stills">, tag: { tag: string; commit: string }): Shell {
+  /** The shell of the page: this island, and what the app gives in `app`, `tag` and `host`. */
+  shell(
+    app: Pick<Shell, "changes" | "slides" | "splash" | "stills">,
+    tag: { tag: string; commit: string },
+    host: TopBarData | null | undefined,
+  ): Shell {
     return {
-      mounts: { main: this.main, player: this.box },
+      mounts: { top: this.top, main: this.main, player: this.box },
+      host,
       strings: this.strings,
       side: this.side,
       ui: {
@@ -411,6 +418,7 @@ export class Page implements View {
     this.strings = strings;
     this.document = document;
     this.side = side;
+    this.top = find(document, ".top-bar-mount", HTMLElement);
     this.main = find(document, "main", HTMLElement);
     this.box = find(this.main, ".player", HTMLElement);
     this.stage = find(this.box, ".stage", HTMLElement);

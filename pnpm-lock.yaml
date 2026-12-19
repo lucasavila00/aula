@@ -169,6 +169,9 @@ importers:
       aula-cloud-core:
         specifier: workspace:*
         version: link:../aula-cloud-core
+      aula-ui:
+        specifier: workspace:*
+        version: link:../aula-ui
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -189,7 +192,11 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
 
-  packages/aula-cloud-core: {}
+  packages/aula-cloud-core:
+    dependencies:
+      aula-ui:
+        specifier: workspace:*
+        version: link:../aula-ui
 
   packages/aula-cloud-worker:
     dependencies:
@@ -208,6 +215,9 @@ importers:
       aula-cloud-core:
         specifier: workspace:*
         version: link:../aula-cloud-core
+      aula-ui:
+        specifier: workspace:*
+        version: link:../aula-ui
       isomorphic-git:
         specifier: 1.45.14
         version: 1.45.14
@@ -347,6 +357,9 @@ importers:
       aula-site:
         specifier: workspace:*
         version: link:../aula-site
+      aula-ui:
+        specifier: workspace:*
+        version: link:../aula-ui
       aula-video:
         specifier: workspace:*
         version: link:../aula-video
@@ -436,6 +449,19 @@ importers:
       vite:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  packages/aula-ui:
+    dependencies:
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
 
   packages/aula-video:
     dependencies:

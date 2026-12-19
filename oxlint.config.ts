@@ -125,6 +125,10 @@ const NO_AULA_METHOD_PATTERNS = [
 /** The React part of the web app: its recommended rule sets. */
 const REACT = {
   files: [
+    "packages/aula-ui/src/**/*.ts",
+    "packages/aula-ui/src/**/*.tsx",
+    "packages/aula-ui/test/**/*.ts",
+    "packages/aula-ui/test/**/*.tsx",
     "packages/aula-player/src/pages/**/*.ts",
     "packages/aula-player/src/pages/**/*.tsx",
     "packages/aula-player/test/pages/**/*.ts",
@@ -601,6 +605,8 @@ export default defineConfig({
         "packages/aula-project/**/*.ts",
         "packages/aula-player/**/*.ts",
         "packages/aula-player/**/*.tsx",
+        "packages/aula-ui/**/*.ts",
+        "packages/aula-ui/**/*.tsx",
       ],
       rules: {
         "no-restricted-imports": [
@@ -638,9 +644,18 @@ export default defineConfig({
         ],
       },
     },
-    // The page code that the React Compiler compiles (vite.ts): no manual memoization.
+    // The page code that the React Compiler compiles (vite.ts) and the shared React components
+    // of aula-ui: no manual memoization, and the restricted imports and properties of the React
+    // code of aula.
     {
-      files: ["packages/aula-player/src/pages/**/*.ts", "packages/aula-player/src/pages/**/*.tsx"],
+      files: [
+        "packages/aula-ui/src/**/*.ts",
+        "packages/aula-ui/src/**/*.tsx",
+        "packages/aula-ui/test/**/*.ts",
+        "packages/aula-ui/test/**/*.tsx",
+        "packages/aula-player/src/pages/**/*.ts",
+        "packages/aula-player/src/pages/**/*.tsx",
+      ],
       rules: {
         "no-restricted-imports": [
           "error",

@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-player",
-  "version": "0.37.1",
+  "version": "0.38.0",
   "description": "The web player of aula: the page that plays the video bundles of `aula site`, as a template with no video in it. A host fills its index.html with a list of videos and serves the files.",
   "license": "MIT AND GPL-3.0-or-later",
   "keywords": [
@@ -50,15 +50,16 @@
     "vite": "^8.4.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "esbuild-wasm": "^0.28.2",
-    "@types/node": "^26.6.11",
     "aula-engine": "workspace:*",
     "aula-music": "workspace:*",
     "aula-project": "workspace:*",
     "aula-site": "workspace:*",
+    "aula-ui": "workspace:*",
     "aula-video": "workspace:*",
-    "aula-voice": "workspace:*"
+    "aula-voice": "workspace:*",
+    "esbuild-wasm": "^0.28.2"
   }
 }

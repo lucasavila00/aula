@@ -194,6 +194,7 @@ export function pageShell(
       changes: { changed: () => undefined },
     },
     { tag: "test-tag", commit: "" },
+    null,
   );
   return {
     page,

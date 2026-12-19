@@ -37,6 +37,35 @@ test("mediaUrl: a public install opens a site with no grant", async () => {
   expect(url).toBe("https://media.example.com/s/abcdefghijkl/two-columns/");
 });
 
+test("mediaUrl: a signed-in user gets a grant on a public install, and the user survives in the cookie", async () => {
+  const publicConfig = { ...config, visibility: "public" as const };
+  const url = await mediaUrl(publicConfig, SITE, "two-columns/", "alice@example.com");
+  const parsed = new URL(url);
+  expect(parsed.pathname).toBe(`/s/${SITE}/two-columns/`);
+  expect(parsed.searchParams.get("grant")).not.toBeNull();
+  const access = await authorizeMedia(new Request(parsed), parsed, publicConfig, SITE);
+  expect("denied" in access).toBe(false);
+  expect("user" in access ? access.user : null).toBe("alice@example.com");
+  const setCookie = "setCookie" in access ? access.setCookie : null;
+  const value = /^aula-media=([^;]+)/.exec(setCookie ?? "")?.[1] ?? "";
+  expect(value).not.toBe("");
+  const nextUrl = new URL(`https://media.example.com/s/${SITE}/two-columns/`);
+  const next = new Request(nextUrl, { headers: { Cookie: `aula-media=${value}` } });
+  expect(await authorizeMedia(next, nextUrl, publicConfig, SITE)).toEqual({
+    user: "alice@example.com",
+    setCookie: null,
+  });
+});
+
+test("authorizeMedia: a public request with no grant is a reader with no user", async () => {
+  const publicConfig = { ...config, visibility: "public" as const };
+  const url = new URL(`https://media.example.com/s/${SITE}/two-columns/`);
+  expect(await authorizeMedia(new Request(url), url, publicConfig, SITE)).toEqual({
+    user: null,
+    setCookie: null,
+  });
+});
+
 test("mediaUrl: a private install adds a grant for the site", async () => {
   const url = await mediaUrl(config, SITE, "two-columns/");
   const parsed = new URL(url);
@@ -64,7 +93,7 @@ test("authorizeMedia: a valid grant sets the site's cookie, and the cookie opens
   const nextUrl = new URL(`https://media.example.com/s/${SITE}/two-columns/aula-bundle.json`);
   const next = new Request(nextUrl, { headers: { Cookie: `aula-media=${value}` } });
   const after = await authorizeMedia(next, nextUrl, config, SITE);
-  expect(after).toEqual({ setCookie: null });
+  expect(after).toEqual({ user: null, setCookie: null });
 
   const otherUrl = new URL(`https://media.example.com/s/${OTHER}/two-columns/`);
   const other = await authorizeMedia(next, otherUrl, config, OTHER);

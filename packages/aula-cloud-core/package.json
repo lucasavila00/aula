@@ -10,5 +10,8 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  },
+  "dependencies": {
+    "aula-ui": "workspace:*"
   }
 }

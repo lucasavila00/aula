@@ -18,6 +18,7 @@
     "@inertiajs/react": "3.12.0",
     "@phosphor-icons/react": "2.1.10",
     "aula-cloud-core": "workspace:*",
+    "aula-ui": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

@@ -104,6 +104,7 @@ export const GROUPS: readonly Group[] = [
       "bundles.spec.ts",
       "player-package.spec.ts",
       "library.spec.ts",
+      "host-bar.spec.ts",
     ],
   },
   { name: "base", packages: PLAYER, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },
