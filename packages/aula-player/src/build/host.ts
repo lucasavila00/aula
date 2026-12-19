@@ -125,11 +125,13 @@ export function buildHost(
     if (paragraphs.length === 0) return null;
     return { scene, frames: paragraphs.map((p) => p.still), alts: paragraphs.map((p) => p.alt) };
   };
-  /** The thumbnail of the video `name` (ADR 16): the video of the entry file of its bundle, its
-   * thunk called, drawn with the theme and the language of the video: the scene of one frame, or
-   * the message of its first error. It waits for the engine and MathJax only: it loads no chapter.
-   * It reads the files that it asks for (the font files of the theme, the pictures of `m.Image`). */
-  const thumbnail = async (name: string): Promise<Thumbnailed> => {
+  /** A loaded thumbnail: draws its one frame, and reads the files that it asks for (the font files
+   * of the theme, the pictures of `m.Image`), when called. */
+  type ThumbnailDraw = () => Promise<Thumbnailed>;
+  /** Loads the video of the entry file of the bundle of `name` and its thumbnail module (ADR 16),
+   * without drawing: the scene of one frame, or the message of its first error, once drawn. It
+   * waits for the engine and MathJax only: it loads no chapter. */
+  const prepareThumbnail = async (name: string): Promise<ThumbnailDraw> => {
     await wordsReady(capabilities);
     const files = capabilities.workspace.open();
     const site = await files.videos();
@@ -137,20 +139,56 @@ export function buildHost(
       scene: null,
       problem: problems[0]?.message ?? `the thumbnail of the video ${name} has an error`,
     });
-    if (site == null) return failed([]);
-    if (site._tag === "Left") return failed(site.left);
+    const error =
+      (problems: readonly Diagnostic[]): ThumbnailDraw =>
+      () =>
+        Promise.resolve(failed(problems));
+    if (site == null) return error([]);
+    if (site._tag === "Left") return error(site.left);
     const bundle = await openBundle(capabilities, files, site.right, name);
-    if (bundle._tag === "Left") return failed(bundle.left);
+    if (bundle._tag === "Left") return error(bundle.left);
     const { media, read } = fileReader(bundle.right);
     const host = workspaceHost(await plainFrames(capabilities), media);
     const entry = await entryVideos(capabilities, bundle.right, host, capabilities.modules);
-    if (entry._tag === "Left") return failed(entry.left);
+    if (entry._tag === "Left") return error(entry.left);
     const video = entry.right.videos.find((one) => one.id === name);
-    if (video == null) return failed([]);
+    if (video == null) return error([]);
     const module = await thumbnailModule(capabilities, video, host);
-    if (module._tag === "Left") return failed(module.left);
-    const drawn = await read(() => thumbnailScene(video, module.right, host));
-    return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right, problem: null };
+    if (module._tag === "Left") return error(module.left);
+    return async () => {
+      const drawn = await read(() => thumbnailScene(video, module.right, host));
+      return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right, problem: null };
+    };
+  };
+  /** The thumbnail requests of a wave: its id and its loaded thumbnail. The build loads all the
+   * modules of a wave before it draws any of them, so the modules are asked for together and the
+   * thumbnails of a screen show together; a request that comes while the wave draws is the next
+   * wave. */
+  let wave: { id: number; ready: Promise<ThumbnailDraw> }[] = [];
+  let draining = false;
+  const drainThumbnails = async (): Promise<void> => {
+    while (wave.length > 0) {
+      const asked = [...wave];
+      draining = true;
+      const draws = await Promise.all(asked.map((one) => one.ready));
+      // Requests that arrived while the modules loaded belong to this wave too.
+      if (wave.length !== asked.length) continue;
+      wave = [];
+      draining = false;
+      // The build draws them one after the other on its one engine.
+      for (const [at, one] of asked.entries()) {
+        const draw = draws[at];
+        if (draw == null) throw new Error(`the thumbnail of the request ${String(one.id)} has no draw`);
+        void draw().then((found) => {
+          post({ kind: "thumbnailed", id: one.id, ...found }, found.scene == null ? [] : [found.scene.buffer]);
+        });
+      }
+      if (wave.length > 0 && !draining) void drainThumbnails();
+    }
+  };
+  const askThumbnail = (id: number, name: string): void => {
+    wave.push({ id, ready: prepareThumbnail(name) });
+    if (!draining) void drainThumbnails();
   };
   /** The slides of timeline chapter `chapter` of the video `name`, from the videos of the last
    * load: its card frame, and for each paragraph (`timeline.paragraphs`) its still, its window,
@@ -289,9 +327,7 @@ export function buildHost(
         });
         return;
       case "thumbnail":
-        void thumbnail(message.name).then((found) => {
-          post({ kind: "thumbnailed", id: message.id, ...found }, found.scene == null ? [] : [found.scene.buffer]);
-        });
+        askThumbnail(message.id, message.name);
         return;
       case "slides":
         void slides(message.name, message.chapter).then((found) => {
