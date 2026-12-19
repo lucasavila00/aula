@@ -51,10 +51,11 @@ export function sessionUser(request: Request): string {
 }
 
 /** Sign out: ends the session, and sends the browser to the sign-out of the issuer, which comes
- * back to the app. An issuer with no sign-out sends the browser to the app. */
+ * back to the app. With an issuer that has no sign-out, the browser goes to /signed-out: the app
+ * would sign it in again at once. */
 export async function logout(request: Request, config: Settings): Promise<Response> {
   const { logout: end } = await discovery(config.issuer);
-  let target = "/";
+  let target = "/signed-out";
   if (end != null) {
     const url = new URL(end);
     url.searchParams.set("client_id", config.clientId);
@@ -135,3 +136,7 @@ export async function callback(request: Request, url: URL, config: Settings): Pr
   headers.append("Set-Cookie", setCookie(config, LOGIN, "", "/callback", 0));
   return new Response(null, { status: 302, headers });
 }
+
+/** /signed-out: the page after a sign-out at an issuer that has no sign-out of its own. */
+export const signedOut = (config: Settings): Response =>
+  text(200, `You signed out of aula-cloud. To sign in again, open ${config.app.origin}/`);

@@ -43,6 +43,8 @@ export default {
       return Response.json({
         resource: config.app.origin,
         authorization_servers: [config.issuer],
+        // An OIDC issuer gives a token only for the scope openid.
+        scopes_supported: ["openid"],
         bearer_methods_supported: ["header"],
       });
     }

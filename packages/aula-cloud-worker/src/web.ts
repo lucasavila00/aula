@@ -23,7 +23,7 @@ import {
   repository as openRepository,
   validRepository,
 } from "./repos.ts";
-import { callback, hasSession, login, logout, sessionUser } from "./session.ts";
+import { callback, hasSession, login, logout, sessionUser, signedOut } from "./session.ts";
 import { MANIFEST, SITE_LIST } from "./upload.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
@@ -268,6 +268,7 @@ export async function web(
   const { pathname } = url;
   if (pathname === "/login") return login(url, config);
   if (pathname === "/callback") return callback(request, url, config);
+  if (pathname === "/signed-out") return signedOut(config);
   if (pathname.startsWith(`${API}/`)) return artifactsHandler(env, config)(request);
   const route = /^\/(?:logout|repositories(?:\/([^/]+)(\/branches(?:\/(.+))?)?)?)?$/.exec(pathname);
   if (route == null) return null;

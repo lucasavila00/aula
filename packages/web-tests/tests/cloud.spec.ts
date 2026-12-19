@@ -330,7 +330,11 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
       const answer = await fetch(`${APP}${path}`);
       expect(answer.status).toBe(200);
-      expect(await answer.json()).toMatchObject({ resource: APP, authorization_servers: [ISSUER] });
+      expect(await answer.json()).toMatchObject({
+        resource: APP,
+        authorization_servers: [ISSUER],
+        scopes_supported: ["openid"],
+      });
     }
   });
 
@@ -367,6 +371,11 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   const bearer = await token("aula", "claude");
+
+  await test.step("the MCP server takes a token whose audience is the client of the web app", async () => {
+    // An issuer with no custom audience, as Cloudflare Access for SaaS, gives its client ID.
+    expect((await tool(await token("aula", "web-audience"), "list", {})).refused).toBe(false);
+  });
 
   // The upload over the limit: a site with a large file (sparse on disk), its tar streamed in
   // chunks with no length, so the app counts its bytes. Its 500 MB take a while, so curl (a child

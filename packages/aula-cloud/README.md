@@ -27,7 +27,7 @@ videos-app/
 
 | Setting                 | What                                                                                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_URL`               | The URL of the app. The MCP server is at `<APP_URL>/mcp`. Each token must have this URL as its audience (`aud`).                                              |
+| `APP_URL`               | The URL of the app. The MCP server is at `<APP_URL>/mcp`. Each token must have this URL or `OIDC_CLIENT_ID` as its audience (`aud`).                                              |
 | `MEDIA_URL`             | A second origin that serves the videos, so that their code cannot act as the app. Route it to the Worker too, for example the custom domain `media.acme.com`. |
 | `OIDC_ISSUER`           | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery.                              |
 | `OIDC_CLIENT_ID` | The client of the web app at the issuer, for example `aula-cloud`. `init` writes `aula-cloud`. |
@@ -38,7 +38,7 @@ videos-app/
 
 The largest upload (500 MB), the Worker name (`aula-cloud`), the R2 bucket (`aula-cloud-bundles`) and the D1 database (`aula-cloud`) are constants, not settings.
 
-In the realm of `OIDC_ISSUER`, make two clients: one for Claude, and the client `OIDC_CLIENT_ID` of the web app. Give each a mapper of the type _Audience_ with `APP_URL` as its _Included Custom Audience_, added to the access token. Make the client of the web app public, with the standard flow, PKCE (`S256`), the redirect URI `<APP_URL>/callback` and the post logout redirect URI `<APP_URL>/`. There is no role: a valid token of the issuer for the app can use every tool and every page.
+In the realm of `OIDC_ISSUER`, make two clients: one for Claude, and the client `OIDC_CLIENT_ID` of the web app. Give each a mapper of the type _Audience_ with `APP_URL` as its _Included Custom Audience_, added to the access token. Make the client of the web app public, with the standard flow, PKCE (`S256`), the redirect URI `<APP_URL>/callback` and the post logout redirect URI `<APP_URL>/`. There is no role: a valid token of the issuer for the app can use every tool and every page. To deploy and test with Cloudflare Access as the issuer, follow [docs/testing-cf.md](docs/testing-cf.md).
 
 ## Commands
 
@@ -122,11 +122,11 @@ jobs:
 | Path                                    | Origin | Does                                                                                                                                                                                                                                                                             |
 | --------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`, `/repositories/…` | app | The web app: `/` shows a banner for each repository with its published videos under it (the title of each video of `main`, a link to its published link). The page of a repository shows its published videos by series. The other pages show the branches of each repository, and **Publish**. Each page needs a session. |
-| `/login`, `/callback`, `/logout` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. **Sign out** ends the session and the session at the issuer. |
+| `/login`, `/callback`, `/logout`, `/signed-out` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. **Sign out** ends the session and the session at the issuer. An issuer with no `end_session_endpoint` keeps its session: the browser goes to `/signed-out`. |
 | `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for a session. |
 | `/app/…` | app | The scripts and the style of the web app, from `public/app/`. |
 | `/mcp`                                  | app    | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Its tools: `upload`, `list`, `remote`, `publish` and `show`. Each call needs a token of the issuer for the app (401 without).                                                                                    |
-| `/.well-known/oauth-protected-resource` | app    | Names the issuer, for the connector of Claude.                                                                                                                                                                                                                                   |
+| `/.well-known/oauth-protected-resource` | app    | Names the issuer and the scope `openid`, for the connector of Claude.                                                                                                                                                                                                                                   |
 | `/git/<repository>.git`                       | app    | The git URL of a repository: git's smart HTTP to its repository in Artifacts, with the token of `remote`. It refuses each push that names `main`.                                                                                                                                      |
 | `/upload/<token>`                       | app    | Takes a tar of the folder of `aula site`, stores it in R2 and answers with the link. It runs no code of the upload. It refuses an upload with no valid `aula-bundle.json`, of an aula version with no player (`no player for aula 0.30.0`), or over `MAX_UPLOAD_BYTES` (500 MB). |
 | `/v/<id>/`                              | app    | The link of an upload. It sends the viewer to the media origin. It needs no token.                                                                                                                                                                                               |
