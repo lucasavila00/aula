@@ -1,8 +1,7 @@
 // The view of the tool show in the chat of Claude (MCP Apps): a card of each video. It speaks
-// JSON-RPC with the host over postMessage, and makes no request of its own (the host's CSP blocks
-// every one). The Watch link asks the host to open the link (`ui/open-link`). The card has no
-// buttons and does not publish. The player does not run here: it needs a frame of the media origin
-// (`frameDomains`), which Claude gives a custom connector only in some organizations.
+// JSON-RPC with the host over postMessage, and makes no request of its own. The Watch link asks the
+// host to open the link (`ui/open-link`). The card has no buttons and does not publish. The player
+// does not run here yet.
 
 import type { Card } from "aula-cloud-core";
 
