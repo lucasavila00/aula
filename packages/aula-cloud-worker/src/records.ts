@@ -10,8 +10,20 @@
 
 import type { Built } from "./build.ts";
 
-/** The state of a build. */
-type BuildState = "building" | "passed" | "failed";
+/** The state of a build. A build over `buildsPerPersonPerHour` is `refused`: it does not run. */
+type BuildState = "building" | "passed" | "failed" | "refused";
+
+/** A build that starts or is refused: who pushed it and when. */
+export interface BuildStart {
+  readonly repository: string;
+  readonly branch: string;
+  readonly commit: string;
+  /** The email of the person who pushed the commit, or null for a build that no push started
+   * (a base build or a publish). */
+  readonly pushedBy?: string | null | undefined;
+  /** The time of the start, the push time for a push build (ISO 8601). */
+  readonly startedAt?: string | null | undefined;
+}
 
 /** A build row. */
 export interface BuildRecord {
@@ -52,10 +64,12 @@ const SCHEMA = [
     state TEXT NOT NULL,
     step TEXT,
     started_at TEXT NOT NULL,
-    ended_at TEXT
+    ended_at TEXT,
+    pushed_by TEXT
   )`,
   "CREATE INDEX IF NOT EXISTS builds_repository_started_at ON builds (repository, started_at)",
   "CREATE INDEX IF NOT EXISTS builds_started_at ON builds (started_at)",
+  "CREATE INDEX IF NOT EXISTS builds_pushed_by_started_at ON builds (pushed_by, started_at)",
   "CREATE INDEX IF NOT EXISTS builds_site ON builds (site)",
   `CREATE TABLE IF NOT EXISTS archived_repositories (
     repository TEXT PRIMARY KEY,
@@ -76,17 +90,64 @@ async function tables(db: D1Database): Promise<D1Database> {
   return db;
 }
 
-/** The build of `commit` on `branch` of `repository` started: its row is `building`. */
-export async function buildStarted(
+/** How many builds of `pushedBy` are in the hour from `since`, and the push time of the oldest. */
+export async function buildsSince(
   db: D1Database,
-  build: { readonly repository: string; readonly branch: string; readonly commit: string },
-): Promise<void> {
-  await (
+  pushedBy: string,
+  since: string,
+): Promise<{ readonly count: number; readonly oldest: string | null | undefined }> {
+  const row = await (
     await tables(db)
   )
     .prepare(
-      `INSERT INTO builds (id, repository, branch, "commit", site, state, step, started_at, ended_at)
-       VALUES (?, ?, ?, ?, NULL, 'building', NULL, ?, NULL)
+      `SELECT COUNT(*) AS count, MIN(started_at) AS oldest FROM builds
+       WHERE pushed_by = ? AND started_at >= ? AND state <> 'refused'`,
+    )
+    .bind(pushedBy, since)
+    .first<{ readonly count: number; readonly oldest: string | null | undefined }>();
+  return { count: row?.count ?? 0, oldest: row?.oldest };
+}
+
+/** The build of `commit` on `branch` of `repository` started: its row is `building`. When
+ * `window` is given (a push), the row is written only when `pushedBy` has fewer than
+ * `window.perHour` builds since `window.since`; it answers whether the build may start. */
+export async function claimBuildStart(
+  db: D1Database,
+  build: BuildStart,
+  window?: { readonly perHour: number; readonly since: string } | null | undefined,
+): Promise<boolean> {
+  const at = now();
+  const pushedBy = build.pushedBy == null ? null : build.pushedBy;
+  const startedAt = build.startedAt ?? at;
+  const database = await tables(db);
+  if (window == null || pushedBy == null) {
+    await database
+      .prepare(
+        `INSERT INTO builds (id, repository, branch, "commit", site, state, step, started_at, ended_at, pushed_by)
+         VALUES (?, ?, ?, ?, NULL, 'building', NULL, ?, NULL, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           repository = excluded.repository,
+           branch = excluded.branch,
+           "commit" = excluded."commit",
+           site = NULL,
+           state = 'building',
+           step = NULL,
+           started_at = excluded.started_at,
+           ended_at = NULL,
+           pushed_by = excluded.pushed_by`,
+      )
+      .bind(buildId(build.repository, build.commit), build.repository, build.branch, build.commit, startedAt, pushedBy)
+      .run();
+    return true;
+  }
+  const result = await database
+    .prepare(
+      `INSERT INTO builds (id, repository, branch, "commit", site, state, step, started_at, ended_at, pushed_by)
+       SELECT ?, ?, ?, ?, NULL, 'building', NULL, ?, NULL, ?
+       WHERE (
+         SELECT COUNT(*) FROM builds
+         WHERE pushed_by = ? AND started_at >= ? AND state <> 'refused'
+       ) < ?
        ON CONFLICT(id) DO UPDATE SET
          repository = excluded.repository,
          branch = excluded.branch,
@@ -95,9 +156,61 @@ export async function buildStarted(
          state = 'building',
          step = NULL,
          started_at = excluded.started_at,
-         ended_at = NULL`,
+         ended_at = NULL,
+         pushed_by = excluded.pushed_by`,
     )
-    .bind(buildId(build.repository, build.commit), build.repository, build.branch, build.commit, now())
+    .bind(
+      buildId(build.repository, build.commit),
+      build.repository,
+      build.branch,
+      build.commit,
+      startedAt,
+      pushedBy,
+      pushedBy,
+      window.since,
+      window.perHour,
+    )
+    .run();
+  return result.meta.changes > 0;
+}
+
+/** The build of `commit` on `branch` of `repository` started: its row is `building`. */
+export async function buildStarted(db: D1Database, build: BuildStart): Promise<void> {
+  await claimBuildStart(db, build, null);
+}
+
+/** The build of `commit` on `branch` of `repository` was refused before it started: its row is
+ * `refused`, with no step and no Container. */
+export async function buildRefused(db: D1Database, build: BuildStart): Promise<void> {
+  const at = now();
+  const pushedBy = build.pushedBy == null ? null : build.pushedBy;
+  const startedAt = build.startedAt ?? at;
+  await (
+    await tables(db)
+  )
+    .prepare(
+      `INSERT INTO builds (id, repository, branch, "commit", site, state, step, started_at, ended_at, pushed_by)
+       VALUES (?, ?, ?, ?, NULL, 'refused', NULL, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         repository = excluded.repository,
+         branch = excluded.branch,
+         "commit" = excluded."commit",
+         site = NULL,
+         state = 'refused',
+         step = NULL,
+         started_at = excluded.started_at,
+         ended_at = excluded.ended_at,
+         pushed_by = excluded.pushed_by`,
+    )
+    .bind(
+      buildId(build.repository, build.commit),
+      build.repository,
+      build.branch,
+      build.commit,
+      startedAt,
+      at,
+      pushedBy,
+    )
     .run();
 }
 
@@ -109,7 +222,7 @@ export async function buildEnded(
   built: Built,
   step: string | null | undefined,
 ): Promise<void> {
-  const state: BuildState = "errors" in built ? "failed" : "passed";
+  const state: BuildState = "errors" in built ? (built.refused === true ? "refused" : "failed") : "passed";
   const site = "errors" in built ? null : built.site;
   const failedAt = step == null ? null : step;
   await (

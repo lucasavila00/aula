@@ -22,6 +22,7 @@ import {
   run,
   GENERATED_CONFIG,
   hostedPath,
+  setLimits,
   signIn,
   webSession,
   test,
@@ -59,6 +60,24 @@ import { rpc, showInHost } from "../mcp-host.ts";
 // video beside the video of main), publishes it (the History tab lists the version), closes a
 // draft and archives a repository. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
+
+/** The limits of the install of the long test: the test makes many builds and MCP calls, and
+ * tests the limits themselves in a step of its own, with low limits (LOW_LIMITS). */
+const HIGH_LIMITS = {
+  buildsPerPersonPerHour: 1000,
+  buildsAtOnce: 16,
+  tokensPerPersonPerHour: 1000,
+  toolCallsPerPersonPerHour: 1_000_000,
+};
+
+/** The low limits of the step that tests the limit reached: one build per person per hour, one at
+ * once, and one write token per person per hour. */
+const LOW_LIMITS = {
+  buildsPerPersonPerHour: 1,
+  buildsAtOnce: 1,
+  tokensPerPersonPerHour: 1,
+  toolCallsPerPersonPerHour: 1_000_000,
+};
 
 /** The CLI of this checkout. */
 const CLI = join(ROOT, "packages/aula-cli/src/cli.ts");
@@ -112,6 +131,23 @@ function d1Rows(app: string, sql: string): Record<string, unknown>[] {
         row != null && typeof row === "object" ? [Object.fromEntries(Object.entries(row))] : [],
       )
     : [];
+}
+
+/** Runs SQL on the local D1 database of `app`, as `d1Rows` does. */
+function d1Execute(app: string, sql: string): void {
+  wrangler(app, [
+    "d1",
+    "execute",
+    "DB",
+    "--local",
+    "--json",
+    "--config",
+    GENERATED_CONFIG,
+    "--persist-to",
+    ".wrangler/state",
+    "--command",
+    sql,
+  ]);
 }
 
 /** The HTML of a page of the web app, with the session cookie `session`. */
@@ -431,7 +467,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   const { packed } = cloud;
   const aulaCli = packed.aulaCli();
   const app = join(temp.path, "videos-app");
-  await install(app, packed.cloud);
+  await install(app, packed.cloud, HIGH_LIMITS);
   const { version, manifest } = await playerVersion();
   const hostedFiles = await putHosted(app, manifest);
   const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
@@ -480,7 +516,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(r2Has(app, `players/${version}/aula-player.json`)).toBe(false);
     expect(cloud.registry.requests).toEqual([]);
   });
-  const dev = await wranglerDev(app, "wrangler-dev.log", cloud.registry.url);
+  let dev = await wranglerDev(app, "wrangler-dev.log", cloud.registry.url);
   await using stopped = {
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
@@ -1907,6 +1943,83 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(nowList).toContain(`${APP}/r/legacy/@${nowCommit}/two-columns-short/`);
     const nowHtml = await writerHtml(session, "/projects/legacy/drafts/old");
     expect(nowHtml).not.toContain("Made with aula");
+  });
+
+  await test.step("limits: a build over the limit is refused, an empty commit after the hour builds, and a token over the limit gets HTTP 429", async () => {
+    await dev[Symbol.asyncDispose]();
+    await setLimits(app, LOW_LIMITS);
+    dev = await wranglerDev(app, "wrangler-dev-limits.log", cloud.registry.url);
+    const email = "alice@example.com";
+    // A new push over buildsPerPersonPerHour (1): the builds of alice in the last hour are over it.
+    gitOk(work, "switch", "-c", "limits/refused", base);
+    await writeFile(join(work, "limits.txt"), "over the limit\n");
+    gitOk(work, "add", "limits.txt");
+    gitOk(work, "commit", "-m", "over the limit");
+    gitOk(work, "push", "origin", "limits/refused");
+    const refusedCommit = gitOk(work, "rev-parse", "HEAD");
+    commits["limits/refused"] = refusedCommit;
+    await expect
+      .poll(async () => (await listed("finance", "limits/refused")).split("\n")[0] ?? "", { timeout: 60_000 })
+      .toContain(": the build was refused");
+    const refused = await listed("finance", "limits/refused");
+    expect(refused).toContain(`Build limit reached: 1 build in one hour (buildsPerPersonPerHour) for ${email}.`);
+    expect(refused).toContain(`The commit ${refusedCommit.slice(0, 7)} was not built. After `);
+    expect(refused).toMatch(/The commit [0-9a-f]{7} was not built\. After \d\d:\d\d, push a new commit to build it:/);
+    expect(refused).toContain('git commit --allow-empty -m "Build again" && git push');
+    expect(refused).not.toContain("/r/finance/@");
+    expect(r2Has(app, `builds/finance/${refusedCommit}.json`)).toBe(true);
+    expect(r2Has(app, `running/finance/${refusedCommit}.json`)).toBe(false);
+    expect(
+      d1Rows(app, `SELECT state FROM builds WHERE repository = 'finance' AND "commit" = '${refusedCommit}'`)[0]?.[
+        "state"
+      ],
+    ).toBe("refused");
+    // The build page, the draft page and the commit page show the state and the message.
+    expect(await writerHtml(session, `/builds/finance@${refusedCommit}`)).toContain('"state":"refused"');
+    await page.goto(`${APP}/projects/finance/drafts/limits/refused`);
+    await expect(page.getByText("refused", { exact: true }).first()).toBeVisible();
+    await expect(
+      page
+        .locator("pre")
+        .filter({ hasText: `Build limit reached: 1 build in one hour (buildsPerPersonPerHour) for ${email}.` })
+        .first(),
+    ).toBeVisible();
+    await page.goto(`${APP}/projects/finance/commit/${refusedCommit}`);
+    await expect(
+      page
+        .locator("pre")
+        .filter({ hasText: `Build limit reached: 1 build in one hour (buildsPerPersonPerHour) for ${email}.` })
+        .first(),
+    ).toBeVisible();
+
+    // An empty commit after the hour (age the rows of D1 instead of waiting an hour) builds.
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    d1Execute(app, `UPDATE builds SET started_at = '${old}' WHERE pushed_by = '${email}' AND state <> 'refused'`);
+    gitOk(work, "commit", "--allow-empty", "-m", "Build again");
+    gitOk(work, "push", "origin", "limits/refused");
+    const afterHour = gitOk(work, "rev-parse", "HEAD");
+    commits["limits/refused"] = afterHour;
+    await expect
+      .poll(
+        async () => {
+          const line = (await listed("finance", "limits/refused")).split("\n")[0] ?? "";
+          return line.includes(": building") ? "" : line;
+        },
+        { timeout: 180_000, intervals: [2000] },
+      )
+      .toContain(`@${afterHour}: ${APP}/r/finance/@${afterHour}/two-columns/`);
+
+    // A write token of remote over tokensPerPersonPerHour (1) gets HTTP 429 with the time.
+    let tokenRefused = "";
+    for (let at = 0; at < 4 && tokenRefused === ""; at += 1) {
+      const answer = await mcp(bearer, "tools/call", { name: "remote", arguments: { repository: "finance" } });
+      if (answer.status === 429) tokenRefused = await answer.text();
+      else expect(answer.status).toBe(200);
+    }
+    expect(tokenRefused).toContain(
+      `Token limit reached: 1 write token in one hour (tokensPerPersonPerHour) for ${email}.`,
+    );
+    expect(tokenRefused).toMatch(/Try again after \d\d:\d\d\./);
   });
 
   await test.step("Sign out ends the session at Keycloak too", async () => {

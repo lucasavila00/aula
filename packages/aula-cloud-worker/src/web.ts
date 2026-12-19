@@ -133,7 +133,9 @@ const check = (built: Built | null | undefined, running?: Running | null | undef
   built == null
     ? { state: "building", ...(running == null ? {} : { step: running.step }) }
     : "errors" in built
-      ? { state: "failed", errors: built.errors }
+      ? built.refused === true
+        ? { state: "refused", errors: built.errors }
+        : { state: "failed", errors: built.errors }
       : { state: "passed" };
 
 const foldersOf = (built: Built | null | undefined): readonly string[] =>

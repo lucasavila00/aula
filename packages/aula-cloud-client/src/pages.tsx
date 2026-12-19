@@ -218,6 +218,7 @@ function Shell({
 function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?: string | null | undefined } }) {
   if (check.state === "passed") return <Badge variant="success">check passed</Badge>;
   if (check.state === "failed") return <Badge variant="error">check failed</Badge>;
+  if (check.state === "refused") return <Badge variant="error">refused</Badge>;
   const step = check.step;
   return (
     <span {...(step == null || step === "" ? {} : { title: step })}>
@@ -659,7 +660,7 @@ export function Branch({
       )}
       {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
       {refused != null && <Banner variant="error" title="Publish refused" description={refused} />}
-      {check.state === "failed" && (
+      {(check.state === "failed" || check.state === "refused") && (
         <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{check.errors}</pre>
       )}
       <VideoChanges changes={changes} check={check} developerMode={bar.developerMode} />
@@ -897,7 +898,7 @@ export function Commit({ bar, current, repository, commit, changes, behind, arti
         )}
       </div>
       {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
-      {bar.developerMode && commit.check.state === "failed" && (
+      {bar.developerMode && (commit.check.state === "failed" || commit.check.state === "refused") && (
         <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{commit.check.errors}</pre>
       )}
       <VideoChanges changes={changes} check={commit.check} developerMode={bar.developerMode} />

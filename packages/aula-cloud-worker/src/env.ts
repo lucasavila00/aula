@@ -5,13 +5,15 @@
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 
 import type { Builder } from "./build.ts";
+import type { BuildGate } from "./gate.ts";
+import type { Limits } from "./limits.ts";
 
 declare global {
   namespace Cloudflare {
     // The exports of the Worker, for ctx.exports (the entrypoints that the Container's requests go to).
     interface GlobalProps {
       mainModule: typeof import("./index.ts");
-      durableNamespaces: "Builder";
+      durableNamespaces: "Builder" | "BuildGate";
     }
   }
 }
@@ -23,6 +25,18 @@ export interface Env {
   readonly OIDC_CLIENT_ID?: string | null | undefined;
   readonly OIDC_CLIENT_SECRET?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
+  /** The limits of the install, from `limits` of aula-cloud.jsonc (`npx aula-cloud wrangler`
+   * gives each as a var). */
+  readonly BUILDS_PER_PERSON_PER_HOUR?: string | number | null | undefined;
+  readonly BUILDS_AT_ONCE?: string | number | null | undefined;
+  readonly TOKENS_PER_PERSON_PER_HOUR?: string | number | null | undefined;
+  readonly TOOL_CALLS_PER_PERSON_PER_HOUR?: string | number | null | undefined;
+  /** The Workers Rate Limiting bindings of `tokensPerPersonPerHour` and
+   * `toolCallsPerPersonPerHour` (rate.ts). */
+  readonly TOKEN_LIMIT: RateLimit;
+  readonly TOOL_CALL_LIMIT: RateLimit;
+  /** The gate of `buildsAtOnce` (gate.ts). */
+  readonly BUILD_GATE: DurableObjectNamespace<BuildGate>;
   /** The voice of the model of `cloud/voice` (narration.ts): `.env` of the install, else `Kore`. */
   readonly CLOUD_VOICE?: string | null | undefined;
   /** Cloudflare AI, which speaks `cloud/voice` (narration.ts): the `AI` binding, or the entrypoint
@@ -66,6 +80,33 @@ export interface Settings {
   readonly maxBytes: number;
   /** The language of the repositories that the app builds: R2 has its hosted files. */
   readonly language: string;
+  /** The limits that aula-cloud.jsonc gives each install. */
+  readonly limits: Limits;
+}
+
+/** The var of each field of `limits`. */
+const LIMIT_VARS = {
+  BUILDS_PER_PERSON_PER_HOUR: "buildsPerPersonPerHour",
+  BUILDS_AT_ONCE: "buildsAtOnce",
+  TOKENS_PER_PERSON_PER_HOUR: "tokensPerPersonPerHour",
+  TOOL_CALLS_PER_PERSON_PER_HOUR: "toolCallsPerPersonPerHour",
+} as const;
+
+function limitSetting(env: Env, name: keyof typeof LIMIT_VARS): number {
+  const raw = env[name];
+  const field = `limits.${LIMIT_VARS[name]}`;
+  if (raw == null || raw === "") {
+    throw new Error(
+      `${name} is not set: set ${field} in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy`,
+    );
+  }
+  const value = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new Error(
+      `${name} is not a whole number of 1 or more: set ${field} in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy`,
+    );
+  }
+  return value;
 }
 
 /** The field of aula-cloud.jsonc that gives each var. */
@@ -104,6 +145,12 @@ export function settings(env: Env): Settings {
     clientSecret: setting(env, "OIDC_CLIENT_SECRET"),
     maxBytes: MAX_SITE_BYTES,
     language: setting(env, "AULA_LANGUAGE"),
+    limits: {
+      buildsPerPersonPerHour: limitSetting(env, "BUILDS_PER_PERSON_PER_HOUR"),
+      buildsAtOnce: limitSetting(env, "BUILDS_AT_ONCE"),
+      tokensPerPersonPerHour: limitSetting(env, "TOKENS_PER_PERSON_PER_HOUR"),
+      toolCallsPerPersonPerHour: limitSetting(env, "TOOL_CALLS_PER_PERSON_PER_HOUR"),
+    },
   };
 }
 

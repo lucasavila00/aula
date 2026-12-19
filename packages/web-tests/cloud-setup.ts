@@ -342,12 +342,52 @@ const DEV_VARS: Readonly<Record<string, string>> = {
   OIDC_CLIENT_SECRET: "the client secret of the tests",
 };
 
+/** The limits of an install (`limits` of aula-cloud.jsonc). */
+export interface InstallLimits {
+  readonly buildsPerPersonPerHour: number;
+  readonly buildsAtOnce: number;
+  readonly tokensPerPersonPerHour: number;
+  readonly toolCallsPerPersonPerHour: number;
+}
+
+/** Rewrites `limits` in aula-cloud.jsonc of an install `app`. */
+async function writeLimits(app: string, limits: InstallLimits): Promise<void> {
+  const settings = join(app, "aula-cloud.jsonc");
+  const text = await readFile(settings, "utf8");
+  const block = [
+    '  "limits": {',
+    `    "buildsPerPersonPerHour": ${String(limits.buildsPerPersonPerHour)},`,
+    `    "buildsAtOnce": ${String(limits.buildsAtOnce)},`,
+    `    "tokensPerPersonPerHour": ${String(limits.tokensPerPersonPerHour)},`,
+    `    "toolCallsPerPersonPerHour": ${String(limits.toolCallsPerPersonPerHour)}`,
+    "  }",
+  ].join("\n");
+  const existing = /  "limits": \{[\s\S]*?\n  \}/;
+  const has = existing.test(text);
+  const next = has ? text.replace(existing, block) : text.replace(/\n}\s*$/, `,\n${block}\n}\n`);
+  if (!has && next === text) throw new Error("aula-cloud.jsonc has no place for limits");
+  await writeFile(settings, next);
+}
+
+/** Runs `npx aula-cloud wrangler --dev` in `app` and names the R2 bucket of the generated config:
+ * the r2 commands of Wrangler (`wrangler()`, `r2Has`) name a bucket, and a local bucket with no
+ * name has none. */
+async function writeWrangler(app: string): Promise<void> {
+  run("npx", ["aula-cloud", "wrangler", "--dev"], app);
+  const config = await readFile(join(app, GENERATED_CONFIG), "utf8");
+  const named = config.replace(
+    '{ "binding": "BUNDLES" }',
+    '{ "binding": "BUNDLES", "bucket_name": "aula-cloud-bundles" }',
+  );
+  if (named === config) throw new Error("the generated Wrangler config has no R2 binding BUNDLES");
+  await writeFile(join(app, GENERATED_CONFIG), named);
+}
+
 /** An install in `app`, as a company makes it: a copy of example/ of @beff/aula-cloud, with
  * `cloud` (the packed @beff/aula-cloud) in place of the one on npm, after `npm install` and `npx
- * aula-cloud wrangler`, and the .dev.vars of `wrangler dev`. The R2 bucket of the generated config
- * gets a name: the r2 commands of Wrangler (`wrangler()`, `r2Has`) name a bucket, and a local bucket
- * with no name has none. */
-export async function install(app: string, cloud: string): Promise<void> {
+ * aula-cloud wrangler`, and the .dev.vars of `wrangler dev`. With `limits`, writes them to
+ * aula-cloud.jsonc before `npx aula-cloud wrangler`. */
+export async function install(app: string, cloud: string, limits?: InstallLimits | null | undefined): Promise<void> {
   await cp(join(ROOT, "packages/aula-cloud/example"), app, { recursive: true });
   const project: unknown = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
   Reflect.set(Object(Reflect.get(Object(project), "dependencies")), "@beff/aula-cloud", `file:${cloud}`);
@@ -358,15 +398,16 @@ export async function install(app: string, cloud: string): Promise<void> {
       .map(([name, value]) => `${name}=${value}\n`)
       .join(""),
   );
+  if (limits != null) await writeLimits(app, limits);
   run("npm", ["install", "--no-audit", "--no-fund"], app);
-  run("npx", ["aula-cloud", "wrangler", "--dev"], app);
-  const config = await readFile(join(app, GENERATED_CONFIG), "utf8");
-  const named = config.replace(
-    '{ "binding": "BUNDLES" }',
-    '{ "binding": "BUNDLES", "bucket_name": "aula-cloud-bundles" }',
-  );
-  if (named === config) throw new Error("the generated Wrangler config has no R2 binding BUNDLES");
-  await writeFile(join(app, GENERATED_CONFIG), named);
+  await writeWrangler(app);
+}
+
+/** Changes `limits` in aula-cloud.jsonc of the install `app`, and writes the generated Wrangler
+ * config again (a new `wrangler dev` reads the new vars and rate limits). */
+export async function setLimits(app: string, limits: InstallLimits): Promise<void> {
+  await writeLimits(app, limits);
+  await writeWrangler(app);
 }
 
 /** aula's asset cache (`AULA_CACHE`, or ~/.cache/aula/assets): CI keeps it between runs. */

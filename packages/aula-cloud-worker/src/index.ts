@@ -22,6 +22,7 @@ import { readHosted } from "./build.ts";
 import { authorizeMedia, mediaRedirect } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
 import { authorize, grantName, grantUser, oauthServer } from "./oauth.ts";
+import { limitMcpRequest } from "./rate.ts";
 import { contentType } from "./mime.ts";
 import { CLOUD_VOICE_FILE, CUE_FOLDER, fileBody, readSite, siteFile } from "./site.ts";
 import { CUE_HASH, cueKey } from "./narration.ts";
@@ -29,8 +30,9 @@ import { web } from "./web.ts";
 import { PLAYER_FILES } from "./upload.ts";
 
 // The Durable Object of the builds, its Workflow, and the entrypoints of the Container's requests
-// (build.ts).
+// (build.ts). The gate of `buildsAtOnce` (gate.ts).
 export { Build, Builder, Hosted, Registry, Source } from "./build.ts";
+export { BuildGate } from "./gate.ts";
 // The narration of `cloud/voice` in the Container, and the `AI` binding of `aula-cloud wrangler
 // --dev` (narration.ts).
 export { DevAI, Narration } from "./narration.ts";
@@ -43,13 +45,19 @@ const ISOLATION = [
 ] as const;
 
 /** The MCP server: the OAuth server (oauth.ts) lets in only a call with a token of the app, and
- * gives the props of its grant, with the user, in ctx.props. */
-const mcp: ExportedHandlerFetchHandler<Env> = (request, env, ctx) =>
-  createMcpHandler(() => mcpServer(env, settings(env), grantUser(ctx.props), grantName(ctx.props)), { route: "/mcp" })(
+ * gives the props of its grant, with the user, in ctx.props. A tool call over a limit of the
+ * install gets HTTP 429 before the MCP server handles it (rate.ts). */
+const mcp: ExportedHandlerFetchHandler<Env> = async (request, env, ctx) => {
+  const config = settings(env);
+  const user = grantUser(ctx.props);
+  const limited = await limitMcpRequest(env, config.limits, user, request, Date.now());
+  if (limited != null) return limited;
+  return createMcpHandler(() => mcpServer(env, config, user, grantName(ctx.props)), { route: "/mcp" })(
     request,
     env,
     ctx,
   );
+};
 
 /** Each request but the OAuth server's own and /mcp. */
 const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {

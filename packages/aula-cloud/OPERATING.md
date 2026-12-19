@@ -49,7 +49,7 @@ Do the steps in this order. Node 26 or later and Docker (for the image of the Co
 | 2    | Set the fields of `aula-cloud.jsonc`. Refer to [The settings](#the-settings).                                                                                                      | `npx aula-cloud wrangler` writes `.aula-cloud/wrangler.jsonc`.                   |
 | 3    | Make the client of the app. Refer to [The OIDC issuer](#the-oidc-issuer).                                                                                                          | Its access token has `app` or `clientId` in `aud`, or `clientId` in `client_id`. |
 | 4    | Copy `.env.example` to `.env`, and write the secret of the client for `OIDC_CLIENT_SECRET`.                                                                                        | Git does not show `.env`.                                                        |
-| 5    | `npx wrangler deploy --dry-run`                                                                                                                                                    | It lists the bindings, the five vars and no error.                               |
+| 5    | `npx wrangler deploy --dry-run`                                                                                                                                                    | It lists the bindings, the vars and no error.                                    |
 | 6    | `npx wrangler deploy --secrets-file .env`, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment. Refer to [The Cloudflare account](#the-cloudflare-account). | [Check a deploy](#check-a-deploy).                                               |
 | 7    | Push the repository to GitHub, and add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets.                                                                          | The workflow `deploy` passes.                                                    |
 | 8    | Give the person the URL of the app, and the URL of the connector: `<APP_URL>/mcp`. Refer to [The MCP clients](#the-mcp-clients).                                                   | The person signs in.                                                             |
@@ -58,7 +58,7 @@ The Worker keeps its secrets. Each later deploy is `npx aula-cloud wrangler`, th
 
 ## The settings
 
-The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worker keeps. Each field is necessary, except `traces`. `npx aula-cloud wrangler` gives each field to the Worker as a var.
+The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worker keeps. Each field and each value of `limits` is necessary, except `traces`. `npx aula-cloud wrangler` gives each field to the Worker as a var and turns the limits into the bindings.
 
 | Field      | Var                  | What                                                                                                                                                                                                            | From                          |
 | ---------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -67,6 +67,7 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 | `issuer`   | `OIDC_ISSUER`        | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery.                                                                                | Ask the person.               |
 | `clientId` | `OIDC_CLIENT_ID`     | The client of the app at the issuer.                                                                                                                                                                            | The example has `aula-cloud`. |
 | `language` | `AULA_LANGUAGE`      | The language of the videos that the app builds: `en`, `pt-BR` or `es`.                                                                                                                                          | Ask the person.               |
+| `limits`   | `BUILDS_PER_PERSON_PER_HOUR`, `BUILDS_AT_ONCE`, `TOKENS_PER_PERSON_PER_HOUR`, `TOOL_CALLS_PER_PERSON_PER_HOUR` | The limits of each person and of the install, each a whole number of 1 or more. Refer to [Limits](#limits). | Ask the person.               |
 | `traces`   |                      | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`.                                                                                                                   | Leave it out.                 |
 |            | `OIDC_CLIENT_SECRET` | A secret: the secret of the client `clientId`.                                                                                                                                                                  | The issuer (step 4).          |
 |            | `CLOUD_VOICE`        | A secret, not necessary: the voice of the model of the voice Cloud. The default is `Kore`. Refer to [The voice Cloud](#the-voice-cloud).                                                                         | Leave it out.                 |
@@ -76,6 +77,29 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 - `app` and `media` must be two origins.
 - The install is always private. `visibility` is not a field: `npx aula-cloud wrangler` refuses it as an unknown field. Every page, video link and file of the media origin needs a sign-in.
 - The config of the release requires the secret `OIDC_CLIENT_SECRET`: a deploy stops when the Worker does not have it. To change it, run `npx wrangler secret put OIDC_CLIENT_SECRET`.
+
+## Limits
+
+Each install sets its limits in the required field `limits` of `aula-cloud.jsonc`. There is no default: `npx aula-cloud wrangler` refuses a config without `limits`, or with a field of `limits` missing, zero or not a whole number, and names the field. Each value is a whole number of 1 or more.
+
+| Field | What it limits |
+| --- | --- |
+| `buildsPerPersonPerHour` | The builds that one person's pushes start in one hour |
+| `buildsAtOnce` | The builds that run at once in the install; a new build waits for a free one |
+| `tokensPerPersonPerHour` | The write tokens that `remote` gives one person in one hour |
+| `toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour |
+
+- A push over `buildsPerPersonPerHour` starts no Container. The commit has the state `refused` in `list` and on its draft, commit and build pages, with this message:
+
+  ```
+  Build limit reached: 20 builds in one hour (buildsPerPersonPerHour) for ana@acme.com.
+  The commit c3d4abc was not built. After 14:20, push a new commit to build it:
+  git commit --allow-empty -m "Build again" && git push
+  ```
+
+  A refused build is not built later by itself: push a new commit after the time. The install counts the builds of each person in D1 (`pushed_by`, `started_at`).
+- A build waits when `buildsAtOnce` builds run in the install. The Worker gives the free slot to the oldest waiting build (the Durable Object `BuildGate`).
+- A call of `remote` over `tokensPerPersonPerHour`, or an MCP tool call over `toolCallsPerPersonPerHour`, gets HTTP 429 with the message and the time to try again. The Workers Rate Limiting bindings `TOKEN_LIMIT` and `TOOL_CALL_LIMIT` take their numbers from `limits`, keyed by the email of the person.
 
 ## The OIDC issuer
 

@@ -40,9 +40,17 @@ An install has five files. [`example/`](example/) has them, and [aula-cloud-cons
   "media": "https://media.acme.com",
   "issuer": "https://keycloak.acme.com/realms/videos",
   "clientId": "aula-cloud",
-  "language": "en"
+  "language": "en",
+  "limits": {
+    "buildsPerPersonPerHour": 20,
+    "buildsAtOnce": 4,
+    "tokensPerPersonPerHour": 30,
+    "toolCallsPerPersonPerHour": 600
+  }
 }
 ```
+
+Each value of `limits` is a whole number of 1 or more, and each is necessary. A build over `buildsPerPersonPerHour` is refused with the time to push a new commit. When `buildsAtOnce` builds run, a new build waits for a free one. A write token of `remote` or an MCP tool call over its limit gets HTTP 429 with the time to try again. Refer to [Limits](OPERATING.md#limits).
 
 The Wrangler config comes with each release of the package. `npx aula-cloud wrangler` adds the settings to it and writes `.aula-cloud/wrangler.jsonc`, which `npx wrangler deploy` reads. An upgrade is a new version of the package.
 
