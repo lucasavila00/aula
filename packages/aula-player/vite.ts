@@ -74,25 +74,34 @@ function stylesheet(): Plugin {
  * weight file (early.ts), which starts in parallel with the page's finished bundle. The page is a
  * template with three slots (`{{aula:<name>}}`): its language, its title and its data, which a
  * host fills in each page it writes (`player-page` of the engine). It carries the text of each
- * language, and shows the text of its `lang` (#1943). */
+ * language, and shows the text of its `lang` (#1943). The card (`card.html`, src/main-card.ts)
+ * fills its data itself, downloads no voice and keeps no setting: it has no request for the weight
+ * file, and its splash reads no kept mode. */
 function splash(): Plugin {
   return {
     name: "aula-splash",
-    transformIndexHtml: () => [
+    transformIndexHtml: (_, context) => [
       {
         tag: "script",
         attrs: { id: PAGE_DATA_ID, type: "application/json" },
         children: "{{aula:data}}",
         injectTo: "head-prepend",
       },
+      ...(context.filename.endsWith("/card.html")
+        ? []
+        : [
+            {
+              tag: "script",
+              children: voiceScript(byLanguage((strings) => strings.app.isolationError)),
+              injectTo: "head-prepend" as const,
+            },
+          ]),
       {
         tag: "script",
-        children: voiceScript(byLanguage((strings) => strings.app.isolationError)),
-        injectTo: "head-prepend",
-      },
-      {
-        tag: "script",
-        children: splashScript(byLanguage((strings) => strings.splash.appDidNotLoad)),
+        children: splashScript(
+          byLanguage((strings) => strings.splash.appDidNotLoad),
+          !context.filename.endsWith("/card.html"),
+        ),
         injectTo: "head-prepend",
       },
       // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
@@ -162,9 +171,12 @@ function isolationWorker(): Plugin {
   };
 }
 
+/** The pages of the build: the page of a site, and the card (src/main-card.ts). */
+const PAGES = ["index.html", "card.html"];
+
 /** Gives the build's folder its id: 8 hex digits of the SHA-256 of all the build's files, which
  * Rollup wrote with the name `FOLDER` for the folder. The id is the same for the same files, and
- * it changes when one file changes. Only `index.html` names the folder: the entry chunks name
+ * it changes when one file changes. Only the pages (`PAGES`) name the folder: the entry chunks name
  * each other with `./`. A chunk with a hashed name that named the folder would keep its name
  * when the id changes, so the build stops on it. Rolldown writes no new name of a chunk from
  * `generateBundle`, so the plugin renames the folder after the write. */
@@ -186,7 +198,7 @@ function buildFolder(): Plugin {
             if (file.code.includes(FOLDER) && !file.fileName.startsWith(`assets/${FOLDER}/`))
               this.error(`${file.fileName} has a hashed name and names the build's folder`);
           } else if (typeof file.source === "string" && file.source.includes(FOLDER)) {
-            if (file.fileName !== "index.html") this.error(`${file.fileName} names the build's folder`);
+            if (!PAGES.includes(file.fileName)) this.error(`${file.fileName} names the build's folder`);
             file.source = file.source.replaceAll(FOLDER, id);
           }
         }
@@ -219,19 +231,6 @@ function providedModules(): Plugin {
         }),
       );
       this.emitFile({ type: "asset", fileName: `assets/${FOLDER}/provided.json`, source: JSON.stringify(provided) });
-    },
-  };
-}
-
-/** Writes `aula-player.json` next to `index.html` (`manifest`, from the engine's
- * `player-manifest`): the format of the player and its version of aula. A host of players reads it
- * (`player-page` of the engine). */
-function playerManifest(manifest: string): Plugin {
-  return {
-    name: "aula-player-manifest",
-    apply: "build",
-    generateBundle() {
-      this.emitFile({ type: "asset", fileName: "aula-player.json", source: manifest });
     },
   };
 }
@@ -274,10 +273,11 @@ function thirdPartyNotices(): Plugin {
  * very modules that the build task runs (aula-project). The worker of the pool is an entry
  * chunk too, `assets/<id>/pool-worker.js`, not a Vite worker bundle: so it shares those modules with
  * the bundles, and the projects' code calls the engine that the worker loaded. The page's entry
- * is `assets/<id>/index.js`, beside the worker of the pool.
+ * is `assets/<id>/index.js`, beside the worker of the pool; the entry of the card page
+ * (`card.html`, src/main-card.ts) is `assets/<id>/card.js`.
  *
  * `<id>` is the build's id (`buildFolder`). The other chunks and assets have a hash of their
- * content in their names, in `assets/`. Thus `index.html` is the only file with a fixed name, and
+ * content in their names, in `assets/`. Thus the pages are the only files with a fixed name, and
  * a browser that has an old copy of a file in its cache never mixes it with the files of a new
  * build (#504). The build copies the one Tailwind CSS file of the repository (#2156). The React
  * part of the page (src/pages/, #1281) goes through the React Compiler (Babel, before Oxc strips
@@ -291,7 +291,6 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
   const bag = await nodeEngine();
   await using run = await videoRun(bag);
   const isolationHeaders = getEngine(bag).site.isolationHeaders();
-  const manifest = getEngine(bag).site.playerManifest(aulaPackageVersion());
   return {
     root: options.root,
     base: "./",
@@ -315,7 +314,6 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       providedModules(),
       buildFolder(),
       thirdPartyNotices(),
-      playerManifest(manifest),
     ],
     oxc: { jsx: { runtime: "automatic", importSource: "react" } },
     // The thread build's helper workers (rayon's `workerHelpers.js`) import the runtime again.
@@ -339,6 +337,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       rollupOptions: {
         input: {
           index: `${options.root}/index.html`,
+          card: `${options.root}/card.html`,
           aula: here("../aula/src/index.ts"),
           "aula-method": here("../aula-method/src/index.ts"),
           "pool-worker": here("src/pool/pool-worker.ts"),

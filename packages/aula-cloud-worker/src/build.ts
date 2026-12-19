@@ -1,18 +1,20 @@
 // The builds of the app: each commit that a push brings to a branch of a repository is built in a
 // Container, and publish merges in one. Artifacts sends a push event to the Workflow `Build`, which
 // asks the Durable Object `Builder` of the commit to build it. The Builder starts a Container
-// (container/Dockerfile of @beff/aula-cloud) that runs the normal CLI: `npm ci`, then the step
-// `player` gets the player of the CLI's aula version into R2 (`player()`), then `aula check`, the
-// step `narration` (`aula narrate`: the finished cues of `cloud/voice` that R2 does not have,
-// narration.ts, narration-worker.ts) and `aula site`. The Worker stores the site with `storeSite` (upload.ts), writes the build of the
-// commit in R2: the site and its videos, or the errors, and records the build in D1 (records.ts).
+// (container/Dockerfile of @beff/aula-cloud) that runs the normal CLI: `npm ci`, then `aula check`
+// (after a check of the `language` of aula.json), the step `narration` (`aula narrate`: the
+// finished cues of `cloud/voice` that R2 does not have, narration.ts, narration-worker.ts) and
+// `aula site`. Before the build passes, R2 gets each hosted file that the site names (hosted.ts).
+// The Worker stores the player files of the site one time each (player-files.ts) and the rest of
+// the site with `storeSite` (upload.ts), writes the build of the commit in R2: the site and its
+// videos, or the errors, and records the build in D1 (records.ts).
 //
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
 //   of registry.npmjs.org (for `npm ci`) and GET requests of aula's hosted files (`aula check`
 //   narrates with the voice weights of aula's host, or of the app when the root's aula.json names
-//   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2
-//   only (`readHosted`; the first `player()` of an aula version fills it);
+//   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2,
+//   which gets a missing file from aula's host (`readHosted`);
 // - it asks the Worker for the speech of Cloudflare AI at http://narration/ (narration-worker.ts), and
 //   gives it each finished cue there;
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
@@ -48,12 +50,13 @@ import { type Env, settings } from "./env.ts";
 import { Parsers } from "../cli/parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept, versionsOfRepository } from "./cache.ts";
 import { cueVoice } from "./narration.ts";
-import { ownPlayer, PLAYER_MANIFEST, player, playerOrRefusal } from "./players.ts";
+import { mirrorHosted, readHosted } from "./hosted.ts";
+import { hasPlayer, PLAYER_ID, storePlayer } from "./player-files.ts";
 import { archivedRepository, buildEnded, buildRefused, buildStarted, buildsSince, claimBuildStart } from "./records.ts";
 import { buildLimitReachedMessage, clockOf, HOUR_MS } from "./limits.ts";
 import { historyOf, MAIN, password, PUBLISH_SECONDS, pushRefs, repository as openRepository } from "./repos.ts";
 import { objectId, onePack, publishBase, squashBytes, squashedOf } from "./squash.ts";
-import { randomId, storeSite } from "./upload.ts";
+import { PLAYER_FILES, randomId, storeSite } from "./upload.ts";
 
 /** The time of one step of a build, in milliseconds. */
 export interface StepTime {
@@ -142,37 +145,6 @@ const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
 const REGISTRY = "registry.npmjs.org";
 /** The host of aula's hosted files (the voice weights that `aula check` narrates with). */
 const HOSTED_HOST = "aula.lucasavila.com";
-/** The path of a hosted file: it ends in /<sha256>/<name>. */
-const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
-
-/** The hosted file that `path` ends with (`…/<sha256>/<name>`), from R2
- * (hosted/<sha256>/<name>): its SHA-256 and its object, null when R2 does not have it. Null when
- * the path names no hosted file. */
-async function storedHosted(
-  env: Env,
-  path: string,
-): Promise<{ sha256: string; object: R2ObjectBody | null | undefined } | null | undefined> {
-  const match = HOSTED_PATH.exec(path);
-  const sha256 = match?.[1];
-  const name = match?.[2];
-  if (sha256 == null || name == null) return null;
-  return { sha256, object: await env.BUNDLES.get(`hosted/${sha256}/${name}`) };
-}
-
-/** The hosted file that `path` ends with, from R2. When R2 does not have it, the player of the
- * Worker's own version comes into R2 first (`ownPlayer`), and R2 is read again: a new install has
- * no hosted file before its first player. The app's own route (`/<sha256>/<name>`, for the CLI and
- * the players of a repository whose `cloud` is the app) reads it. The Container (`Hosted`) reads
- * R2 only, because the build's `player` step fills it before `aula check`. */
-export async function readHosted(
-  env: Env,
-  path: string,
-): Promise<{ sha256: string; object: R2ObjectBody | null | undefined } | null | undefined> {
-  const stored = await storedHosted(env, path);
-  if (stored == null || stored.object != null) return stored;
-  await ownPlayer(env);
-  return await storedHosted(env, path);
-}
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
 /** The host name of the narration of `cloud/voice` in the Container (narration-worker.ts). */
@@ -208,10 +180,9 @@ const ENV: Record<string, string> = {
   npm_config_update_notifier: "false",
 };
 
-/** The steps of a build, in the repository: each must pass. `player` runs in the Worker. */
-const STEPS: readonly (readonly [string, readonly string[] | null | undefined])[] = [
+/** The steps of a build, in the repository: each must pass. */
+const STEPS: readonly (readonly [string, readonly string[]])[] = [
   ["npm ci", ["npm", "ci"]],
-  ["player", null],
   ["aula check", ["./node_modules/.bin/aula", "check", "--snapshot", SNAPSHOT]],
   ["narration", ["./node_modules/.bin/aula", "narrate", `http://${NARRATION_HOST}`]],
   ["aula site", ["./node_modules/.bin/aula", "site", OUT]],
@@ -381,21 +352,45 @@ export type Published =
   | { readonly version: Version; readonly merged: boolean; readonly built: Built }
   | { readonly refused: string };
 
-/** The aula version of the CLI that `npm ci` installed in the Container, or null when the
- * repository has none (then `aula check` fails and says why). */
-async function cliVersion(container: Container): Promise<string | null | undefined> {
-  const cli = await run(container, ["cat", "node_modules/@beff/aula-cli/package.json"], SOURCE, 30_000);
-  // The package.json of the CLI that npm installed: its version only.
-  const version: unknown = cli.code === 0 ? Reflect.get(Object(JSON.parse(cli.output)), "version") : null;
-  return typeof version === "string" ? version : null;
+/** The `language` of the aula.json of the repository, or null when it has none that the Worker
+ * reads (then `aula check` fails and says why). */
+async function repositoryLanguage(container: Container): Promise<string | null | undefined> {
+  const file = await run(container, ["cat", "aula.json"], SOURCE, COMMAND_TIMEOUT_MS);
+  if (file.code !== 0) return null;
+  try {
+    const language: unknown = Reflect.get(Object(JSON.parse(file.output)), "language");
+    return typeof language === "string" ? language : null;
+  } catch {
+    return null;
+  }
 }
+
+/** The URL of each hosted file that the site list `text` (`site-<build>.json` of `aula site`)
+ * names, or why it is not a site list. */
+function hostedUrls(text: string): readonly string[] | string {
+  let list: unknown;
+  try {
+    list = JSON.parse(text);
+  } catch {
+    return "the site has no site list (site-<build>.json) that the app reads";
+  }
+  const paths: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "paths");
+  const hosted: unknown = Reflect.get(Object(paths), "hosted");
+  if (!Array.isArray(hosted)) return "the site list (site-<build>.json) has no hosted files";
+  return hosted.flatMap((file: unknown) => {
+    const url: unknown = Reflect.get(Object(file), "url");
+    return typeof url === "string" && /^https?:\/\//.test(url) ? [url] : [];
+  });
+}
+
+/** The command that gives the player id of the site in OUT: the SHA-256 of the output of
+ * `sha256sum` of its player files, sorted by path (`playerId` of player-files.ts). */
+const PLAYER_ID_COMMAND = `cd ${OUT} && test -d assets && test -f isolation.js && test -f card.html && find assets isolation.js card.html -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`;
 
 /** A Durable Object for each build (`build:<repository>:<commit>`) and for the publish of each
  * repository (`publish:<repository>`): each runs its jobs one at a time in its Container. */
 export class Builder extends DurableObject<Env> {
   private readonly lock: Lock = { tail: Promise.resolve() };
-  /** The SHA-256 of each hosted file that the Container of the job asked for and R2 does not have. */
-  private missing: string[] = [];
 
   /** The narration of the job: its steps, the build of aula of its cues (`aula narrate`), the
    * hashes of the cues that it makes, and the number of cues that R2 has. Null before the step
@@ -411,11 +406,6 @@ export class Builder extends DurableObject<Env> {
       }
     | null
     | undefined = null;
-
-  /** Hosted notes a hosted file that R2 does not have. */
-  missed(sha256: string): void {
-    this.missing.push(sha256);
-  }
 
   /** The Container asked for `total` cues of the build of aula `build`, and R2 does not have
    * `missing`: they are the cues that it can give. */
@@ -839,18 +829,20 @@ export class Builder extends DurableObject<Env> {
       await steps.next(name);
       if (name === "narration")
         this.narration = { steps, build: null, cues: [], total: 0, made: new Set(), asked: new Set() };
-      if (command == null) {
-        // The player of the CLI's aula version, in R2 before `aula check` asks for its hosted files.
-        const version = await cliVersion(container);
-        const got = version == null ? null : await playerOrRefusal(this.env, version);
-        if (got != null && "refused" in got) {
+      if (name === "aula check") {
+        // R2 has the hosted files of the language of the app only.
+        const language = await repositoryLanguage(container);
+        const own = settings(this.env).language;
+        if (language != null && language !== own) {
           return {
-            built: { errors: `${name} failed:\n${got.refused.message}`, steps: steps.end() },
+            built: {
+              errors: `the repository is in ${language}: this app builds repositories in ${own} (language ${own} of aula-cloud.jsonc)`,
+              steps: steps.end(),
+            },
             merge,
             step: name,
           };
         }
-        continue;
       }
       const timeout = name === "narration" ? NARRATION_TIMEOUT_MS : COMMAND_TIMEOUT_MS;
       const ran = await retryCommand(() => run(container, command, SOURCE, timeout), {
@@ -873,9 +865,8 @@ export class Builder extends DurableObject<Env> {
         },
       });
       if (ran.code !== 0) {
-        const language = await this.otherLanguage(container);
         return {
-          built: { errors: `${language}${name} failed:\n${tail(ran.output)}`, steps: steps.end() },
+          built: { errors: `${name} failed:\n${tail(ran.output)}`, steps: steps.end() },
           merge,
           step: name,
         };
@@ -1034,9 +1025,39 @@ export class Builder extends DurableObject<Env> {
       if (typeof parsed === "string") return failed("aula diff", parsed);
       diff = { base, ...parsed };
     }
+    await steps.next("hosted files");
+    // Each hosted file that the site names is in R2 before the build passes: a viewer never waits
+    // for aula's host.
+    const list = await run(container, ["sh", "-c", `cat ${OUT}/site-*.json`], SOURCE, COMMAND_TIMEOUT_MS);
+    if (list.code !== 0) return failed("aula site", "the site has no site list (site-<build>.json)");
+    const urls = hostedUrls(list.output);
+    if (typeof urls === "string") return failed("aula site", urls);
+    for (const url of urls) {
+      const got = await mirrorHosted(this.env, new URL(url).pathname);
+      if (got != null && "refused" in got) return failed("hosted files", got.refused.message);
+    }
     await steps.next("store");
+    // The player files: one copy of each in R2, by the SHA-256 of its bytes. The Container gives
+    // only the player id; the Worker hashes each file that it stores.
+    const hashed = await run(container, ["sh", "-c", PLAYER_ID_COMMAND], "/", COMMAND_TIMEOUT_MS);
+    const player = /^([0-9a-f]{64})\s/.exec(hashed.output)?.[1];
+    if (hashed.code !== 0 || player == null || !PLAYER_ID.test(player)) {
+      return failed("aula site", "the site has no player files (assets/, isolation.js, card.html)");
+    }
+    if (!(await hasPlayer(this.env.BUNDLES, player))) {
+      const files = await container.exec(["tar", "-C", OUT, "-c", "./assets", "./isolation.js", "./card.html"], {
+        stderr: "ignore",
+      });
+      if (files.stdout == null) throw new Error("the Container gave no output for the tar of the player files");
+      const refused = await storePlayer(this.env.BUNDLES, files.stdout, player, (path) => PLAYER_FILES.test(path));
+      if (refused != null) return failed("aula site", `the site of aula site is refused: ${refused.refused.message}`);
+      if ((await files.exitCode) !== 0) throw new Error("the tar of the player files failed in the Container");
+    }
     const execStart = Date.now();
-    const tar = await container.exec(["tar", "-C", OUT, "-c", "--exclude=./assets", "."], { stderr: "ignore" });
+    const tar = await container.exec(
+      ["tar", "-C", OUT, "-c", "--exclude=./assets", "--exclude=./isolation.js", "--exclude=./card.html", "."],
+      { stderr: "ignore" },
+    );
     // The time to start tar in the Container; storeSite logs the rest of the store.
     console.log(JSON.stringify({ message: "aula-cloud store exec", repository, commit, ms: Date.now() - execStart }));
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
@@ -1046,7 +1067,7 @@ export class Builder extends DurableObject<Env> {
     const build = narration?.build;
     const cloud: CloudVoiceJson | null | undefined =
       build == null ? null : { voice: cueVoice(this.env), build, cues: narration?.cues ?? [] };
-    const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId(), cloud);
+    const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId(), cloud, player);
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if ("refused" in stored) {
       return {
@@ -1063,30 +1084,6 @@ export class Builder extends DurableObject<Env> {
       snapshot: snapshotFile.output,
       diff,
     };
-  }
-
-  /** Why the build failed when its Container asked for hosted files that R2 does not have: the
-   * repository is in another language than the app's. The player of the repository's aula version
-   * (its aula-player.json, through `player()`) lists the hosted files of each language. "" when
-   * nothing was missing. */
-  private async otherLanguage(container: Container): Promise<string> {
-    if (this.missing.length === 0) return "";
-    const { language } = settings(this.env);
-    const own = `this app builds repositories in ${language} (language ${language} of aula-cloud.jsonc), and R2 has only their hosted files`;
-    const version = await cliVersion(container);
-    let hosted: unknown = null;
-    if (version != null) {
-      const prefix = await player(this.env, version);
-      const manifest = await this.env.BUNDLES.get(`${prefix}${PLAYER_MANIFEST}`);
-      if (manifest != null) hosted = Reflect.get(Object(await manifest.json()), "hosted");
-    }
-    const repositoryLanguage = Object.entries(Object(hosted)).find(
-      ([, files]) =>
-        Array.isArray(files) && files.some((file) => this.missing.includes(Reflect.get(Object(file), "sha256"))),
-    )?.[0];
-    if (repositoryLanguage == null || repositoryLanguage === language)
-      return `the repository needs hosted files that this app does not have: ${own}\n`;
-    return `the repository is in ${repositoryLanguage}: ${own}\n`;
   }
 
   /** A new Container for a job on repository: no Internet, the repository's git at http://source/
@@ -1107,8 +1104,7 @@ export class Builder extends DurableObject<Env> {
     const narration = this.ctx.exports.Narration({ props: { builder: this.ctx.id.toString() } });
     await container.interceptOutboundHttp(NARRATION_HOST, narration);
     await container.interceptOutboundHttps(REGISTRY, this.ctx.exports.Registry);
-    this.missing = [];
-    const hosted = this.ctx.exports.Hosted({ props: { builder: this.ctx.id.toString() } });
+    const hosted = this.ctx.exports.Hosted;
     await container.interceptOutboundHttps(HOSTED_HOST, hosted);
     // A root whose `cloud` is this app gets its hosted files from the app. An app of `aula-cloud
     // dev` is on localhost, which the Container cannot reach.
@@ -1266,18 +1262,14 @@ export class Registry extends WorkerEntrypoint<Env> {
 }
 
 /** aula's hosted files for the Container: a GET of <path>/<sha256>/<name> of aula's host or of the
- * app, from R2 (`storedHosted`). Nothing else: a file that is not in R2 is 404, and the Worker
- * neither fills R2 nor calls aula's host. */
-export class Hosted extends WorkerEntrypoint<Env, { builder: string }> {
+ * app, from R2, which gets a missing file from aula's host (`readHosted`). Nothing else. */
+export class Hosted extends WorkerEntrypoint<Env> {
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const host = url.hostname === HOSTED_HOST || url.host === settings(this.env).app.host;
-    const hosted = host && request.method === "GET" ? await storedHosted(this.env, url.pathname) : null;
+    const hosted = host && request.method === "GET" ? await readHosted(this.env, url.pathname) : null;
     if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });
-    if (hosted.object == null) {
-      await this.env.BUILDER.get(this.env.BUILDER.idFromString(this.ctx.props.builder)).missed(hosted.sha256);
-      return new Response("this app does not have this hosted file\n", { status: 404 });
-    }
+    if ("refused" in hosted) return new Response(`${hosted.refused.message}\n`, { status: 404 });
     return new Response(hosted.object.body);
   }
 }

@@ -4,18 +4,14 @@ The web app of aula: the player, the build of a video in the browser, and the na
 
 Its one build (`vite build`, `src/main.ts`) is the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: the site list that its data names, the bundle folder of each video (`aula-bundle.json`, `code/`, `media/`) at the URL that the list gives and, in `aula web`, the change events. The build writes into `packages/aula-cli/web/site/`.
 
-## The npm package
-
-Each version of aula publishes its player as `@beff/aula-player`, with the same version. The package is the whole build, with no dependency:
+It is private: the CLI holds the build, and `aula site` copies it into each site. The build is:
 
 | File | What it is |
 | --- | --- |
-| `aula-player.json` | `{ "format": 1, "aula": "<version>", "hosted": { "<language>": [{ "url", "name", "sha256" }] } }`. A host refuses a player whose `format` it does not know. `hosted` lists, for each language (`en`, `pt-BR`, `es`), the hosted files that `aula check` and `aula site` of a repository in it load: a host that runs the CLI, such as aula-cloud, copies them. |
-| `index.html` | The page template, with no video in it: the slots `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`. It has the text of each language and shows the text of its `lang`. |
+| `index.html` | The page template, with no video in it: the slots `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`. It has the text of each language and shows the text of its `lang`. `player-page` of the engine fills it. |
+| `card.html` | The card: the player of one video of aula-cloud in a sandboxed `blob:` frame of any origin (`src/main-card.ts`). Its host adds a `<base href>` at the player folder and `<meta name="aula-site" content="<URL of the video>">`. |
 | `assets/`, `isolation.js` | The engine wasm, the player JS, the fonts and the data files. |
 | `third-party-licenses/` | The license texts of the code and the data in the files. |
-
-A host copies the files, fills `index.html` with `player-page` of the engine (the language, the title of the video, the list of the videos and the base), and serves a bundle of the same version of aula. `@beff/aula-cloud` is such a host. `scripts/package.ts` makes the package in `dist/` (`publishConfig.directory`).
 
 ## A host draws the top bar
 
@@ -34,6 +30,7 @@ article.
 | The sound | One audio worklet (`src/worklet.ts`) makes all the sound. The sound is the clock. |
 | The settings | `src/settings.ts`. A viewer's pick keeps a key in `localStorage`, after the path of the site root (`/aula/en/aula.mode`). Read and write them with `siteStore`. |
 | The narrator | Each cue is a task on the page's worker pool (`src/services.ts`), with at most 2 narrator workers. `voiceScript` of `early.ts` starts the weight download at the first byte of the HTML. |
+| The card | `src/main-card.ts`: the same app with other capabilities (`PageEntry` of `src/services.ts`). It is not isolated and has an opaque origin: no service worker, settings in memory, the HTTP cache only, each pool worker from a `blob:` URL, and only `cloud/voice` (the cues of the build). It has no router: it plays one video. |
 | Cross-origin isolation | `src/isolation/`. `aula web` sends the headers (`packages/aula-cli/src/web/server.ts`). On a static host, `isolation.js` adds them and the page reloads once (`sessionStorage` flag `aula-isolation-reload`). |
 | The model files | `src/asset-cache.ts` and `src/asset-check.ts` keep each file in Cache Storage by its URL and check its SHA-256. A new file gets a new URL. |
 | The text of the app | One catalog per language (`src/ui-catalog/`), with the splash text. No host gives a string. To add a language, add a catalog beside `en.ts` and an entry in `ui-catalog/index.ts`. |

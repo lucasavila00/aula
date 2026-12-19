@@ -40,7 +40,7 @@ jobs:
           fi
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 6
-      # Build, pack and check the five npm packages (packages/dev-scripts/pack-check.sh). CI runs
+      # Build, pack and check the four npm packages (packages/dev-scripts/pack-check.sh). CI runs
       # the same script on each pull request.
       - name: Pack the npm packages and check the tarballs
         timeout-minutes: 10
@@ -49,6 +49,6 @@ jobs:
       - name: Publish with OIDC
         timeout-minutes: 5
         run: |
-          for package in aula aula-cli aula-method aula-player aula-cloud; do
+          for package in aula aula-cli aula-method aula-cloud; do
             npm publish "$RUNNER_TEMP/$package.tgz" --access public
           done

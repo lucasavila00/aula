@@ -600,22 +600,28 @@ export const tuning = (state: UiState): Tuning => {
 };
 
 /** The banner of a picked voice that is not the voice that the video recommends (#1038): the two
- * voices, or null when it hides. It shows until the viewer chooses a voice for the video. */
+ * voices, or null when it hides. It shows until the viewer chooses a voice for the video, and only
+ * when the recommended voice is a voice of the page (the card has only `cloud/voice`). */
 export function banner({
   video,
   answered,
   settings,
+  voices,
 }: UiState): { recommended: string; picked: string } | null | undefined {
   if (video == null || video.theme == null || answered.includes(video.name)) return null;
   const recommended = video.theme.narrator;
   const { narrator } = settings;
-  if (narrator._tag === "video" || narrator.value === recommended) return null;
+  if (narrator._tag === "video" || narrator.value === recommended || !voices.includes(recommended)) return null;
   return { recommended, picked: narrator.value };
 }
 
-/** True when the row `item` of the menu shows: the Narrator row always, the Appearance row when
- * the video does not force a mode. */
-export const rowShown = (state: UiState, item: ItemId): boolean => item !== "mode" || forcedMode(state) == null;
+/** True when the row `item` of the menu shows: the Narrator row when the dialog of the voices has
+ * a choice (two voices of the page, or the video's voice is one: the card has only `cloud/voice`),
+ * the Appearance row when the video does not force a mode. */
+export function rowShown(state: UiState, item: ItemId): boolean {
+  if (item === "narrator") return state.voices.length > 1 || state.voices.includes(state.videoValues.narrator);
+  return item !== "mode" || forcedMode(state) == null;
+}
 
 /** The items of the menu panel that shows, in order; none while the menu is closed. */
 export function items(state: UiState): readonly ItemId[] {

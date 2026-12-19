@@ -11,6 +11,7 @@ import { pageData } from "./page-data.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
+import { siteStore } from "./settings.ts";
 
 // The site root, before the URL changes: a page of a video (`<video>/index.html`) has a
 // `<base href>` at the root. The downloads resolve against it, because the URL can change to a
@@ -41,12 +42,19 @@ const files = siteFiles(
 // (`keepRestoredScroll` of aula-player's router.tsx).
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
 const platform = window as unknown as Platform;
-const app = await createApp(
-  platform,
-  { files: () => files },
+const app = await createApp(platform, {
+  files: { files: () => files },
   // A worker of the pool: the entry chunk `assets/<id>/pool-worker.js`, beside this file's chunk.
-  new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),
-);
+  worker: new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),
+  startWorker: (url, name) => new Worker(url, { type: "module", name }),
+  // The settings of this site only (#1528): every site of the origin has its own keys. The base
+  // URL is the site root's now, before the URL changes.
+  settings: siteStore(localStorage, root.href),
+  // undefined when the page is not a secure context.
+  caches: window.isSecureContext ? caches : null,
+  weights: window.aulaVoice,
+  isolated: crossOriginIsolated,
+});
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
 app.start(appRouter(router));
 mountPages(app.shell, document, router);

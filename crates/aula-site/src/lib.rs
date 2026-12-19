@@ -37,7 +37,7 @@ pub use files::{
     BundleFile, BundleRead, CodeFile, CodeOutput, CopyFile, FileRepository, ManifestFile, PageData,
     PlayerPage, SiteCode, SiteContent, SiteFile, SiteFiles, SiteFilesOptions, SiteRoot, SiteSource,
     SiteSourceSeries, SiteSourceVideo, VIDEO_PAGE_MARK, bundle_manifest, content_type,
-    earlier_files, link_bundle, player_manifest, player_page, read_bundle, site_files,
+    earlier_files, link_bundle, player_page, read_bundle, site_files,
 };
 pub use out::{SiteRemoval, list_name};
 
@@ -73,20 +73,27 @@ pub struct HostedFile {
     pub sha256: String,
 }
 
-/// `file` at its place on its host: `<host><sha256>/<name>`, or `<cloud>/<sha256>/<name>` on the
-/// aula-cloud install `cloud` (the `cloud` field of `aula.json`), which serves the hosted files at
-/// the same paths.
+/// `file` at its place on its host: `<host><sha256>/<name>`, or the same path on the aula-cloud
+/// install `cloud` (the `cloud` field of `aula.json`): `<cloud><path of host><sha256>/<name>`. The
+/// install gets a file that it does not have from the same path on aula's host.
 pub fn hosted_file(file: &PinnedFile, cloud: Option<&str>) -> HostedFile {
     let path = format!("{}/{}", file.sha256, file.name);
     HostedFile {
         url: match cloud {
-            Some(cloud) => format!("{cloud}/{path}"),
+            Some(cloud) => format!("{cloud}{}{path}", host_path(&file.host)),
             None => format!("{}{path}", file.host),
         },
         path,
         bytes: file.bytes,
         sha256: file.sha256.clone(),
     }
+}
+
+/// The path of the base URL `host` (`https://aula.lucasavila.com/aula-ost/stems/` gives
+/// `/aula-ost/stems/`).
+fn host_path(host: &str) -> &str {
+    let rest = host.split_once("://").map_or(host, |(_, rest)| rest);
+    rest.find('/').map_or("/", |at| &rest[at..])
 }
 
 /// The message and hint of a failed download of `url`: `cannot download <file> from <url>:
@@ -377,8 +384,9 @@ mod tests {
         );
         let cloud = SiteOptions { cloud: Some("https://videos.example".into()), ..public.clone() };
         let files = site_paths(&[], &cloud).hosted;
-        assert_eq!(files[0].url, "https://videos.example/ab12/aula-voice.avw");
+        assert_eq!(files[0].url, "https://videos.example/v1/ab12/aula-voice.avw");
         assert_eq!(files[1].url, "https://videos.example/ab12/major-125/a/bass.wav");
+        assert_eq!(files[2].url, "https://videos.example/spacy/ab12/tagger_pt.bin");
         let local = SiteOptions { local_assets: true, ..cloud };
         let files = site_paths(&[], &local).hosted;
         assert_eq!(files[0].url, "aula-assets/ab12/aula-voice.avw");

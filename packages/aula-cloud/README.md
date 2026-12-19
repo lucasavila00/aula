@@ -11,7 +11,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 
 Each build narrates its videos with the voice **Cloud** of the install: Cloudflare AI speaks it, with the model and the speaker of the language of the install, and a viewer picks it in the player. An `en` or `es` install needs no AI credits; a `pt-BR` install needs AI Gateway credits. Refer to [The voice Cloud](OPERATING.md#the-voice-cloud).
 
-An old video continues to play after an upgrade: the Worker keeps the player of each aula version in R2, from npm the first time a site needs it.
+An old video continues to play after an upgrade: each build stores the player files that its own aula wrote, and R2 keeps one copy of each file.
 
 ## Install it
 
@@ -66,7 +66,7 @@ Keep the install in a GitHub repository, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUD
 
 Open the URL of the app. The app sends you to the sign-in page of your company, and then back. **Sign out** ends the session in the app and at the company's sign-in.
 
-There are no separate roles: each person who signs in is a writer and can see each page and publish. Every page, video link and file of a site on the media origin needs a sign-in. A page with no session goes to the sign-in page, and a media file with no session gets 403. The files of the player are public: they are the files of the npm package.
+There are no separate roles: each person who signs in is a writer and can see each page and publish. Every page, video link and file of a site on the media origin needs a sign-in. A page with no session goes to the sign-in page, and a media file with no session gets 403. The player files are public: they are the files of the published CLI.
 
 ### Add the connector in Claude
 

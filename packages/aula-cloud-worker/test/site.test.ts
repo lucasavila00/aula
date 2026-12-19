@@ -53,7 +53,7 @@ test("readSite keeps the index in memory, fileBody serves a sub-range of the tar
   const tar = Uint8Array.from({ length: 500 }, (_, at) => at % 256);
   tar.set(json, 100);
   const file = { offset: 100, size: json.length, type: "application/json" };
-  const record = { aula: "1.2.3", open: "v/", files: { "v/aula-bundle.json": file } };
+  const record = { aula: "1.2.3", player: "0".repeat(64), open: "v/", files: { "v/aula-bundle.json": file } };
   const { bucket, getCount } = bucketWith({
     "sites/abc.json": encoder.encode(JSON.stringify(record)),
     "sites/abc.tar": tar,

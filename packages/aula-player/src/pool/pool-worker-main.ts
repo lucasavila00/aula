@@ -30,7 +30,7 @@ import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
 import { PAINT_TIMES } from "../render/protocol.ts";
-import { hostedFileName, packagedName, wasmName } from "./voice-files.ts";
+import { hostedFileName, packagedName, SITE_ROOT, wasmName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
 import { oneThreadRuntime, THREADS, threadRuntime } from "./phonon-runtime.ts";
 import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
@@ -72,6 +72,10 @@ const sharedBytes = async (name: string): Promise<Uint8Array> => bytesOf(await (
 
 /** The value that the page shared as `name`. */
 const shared = async (name: string): Promise<unknown> => (await page.promise)(name);
+
+/** The site root, from the page (`SITE_ROOT`): the URL of this worker is no place of the site (a
+ * card starts it from a `blob:` URL, and its player files are not in the site). */
+const siteRoot = async (): Promise<URL> => new URL(String(await shared(SITE_ROOT)));
 
 /** True in the worker of the module `cue-threads`: it runs no other task module of the cues. */
 let threads = false;
@@ -137,20 +141,16 @@ let provided: Promise<void> | null | undefined = null;
 const provide = (folder: string): Promise<void> => (provided ??= putProvided(folder));
 
 // The files of the bundle of a video, by their URLs from the site root (`<video>/code/…`, ADR
-// 16): the site root is two folders above the build's folder, `assets/<id>/`, and the site list
-// can give a bundle at any path or origin. The code of a bundle imports each provided package
-// from a module of its own bundle, which reads the module that `provide` put on `globalThis`
-// (a worker reads no import map), so it shares this worker's engine.
+// 16), which the page gives (`siteRoot`): the site list can give a bundle at any path or origin.
+// The code of a bundle imports each provided package from a module of its own bundle, which reads
+// the module that `provide` put on `globalThis` (a worker reads no import map), so it shares this
+// worker's engine.
 const modules: LoadFile = async (path) => {
   const build = await whenOpened();
   await provide(build.folder);
-  const root = new URL("../../", build.folder);
-  const url = new URL(path, root).href;
+  const url = new URL(path, await siteRoot()).href;
   return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
 };
-
-/** The site root: two folders above this worker's script (`assets/<id>/pool-worker.js`). */
-const siteRoot = new URL("../../", self.location.href);
 
 /** The file of the site root where aula-cloud describes the finished cues of `cloud/voice`
  * (`{ "voice", "build", "cues" }`), and the folder of each cue (`aula-cue/<hash>`). Another host has
@@ -160,7 +160,8 @@ const CLOUD_VOICE_FILE = "aula-cloud-voice.json";
 /** The finished cues of `cloud/voice` of the page (cloud.ts of aula-voice): an error on a page that
  * aula-cloud does not serve. */
 async function readCloudCues(): Promise<CloudCues> {
-  const response = await fetch(new URL(CLOUD_VOICE_FILE, siteRoot));
+  const root = await siteRoot();
+  const response = await fetch(new URL(CLOUD_VOICE_FILE, root));
   if (!response.ok) {
     throw new Error(
       `only aula-cloud speaks cloud/voice: the page has no ${CLOUD_VOICE_FILE} (HTTP ${String(response.status)})`,
@@ -177,7 +178,7 @@ async function readCloudCues(): Promise<CloudCues> {
     voice: data.voice,
     build: data.build,
     read: async (hash) => {
-      const cue = await fetch(new URL(`aula-cue/${hash}`, siteRoot));
+      const cue = await fetch(new URL(`aula-cue/${hash}`, root));
       if (!cue.ok) throw new Error(`aula-cloud has no cue ${hash} of cloud/voice (HTTP ${String(cue.status)})`);
       return new Uint8Array(await cue.arrayBuffer());
     },

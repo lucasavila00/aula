@@ -5,15 +5,15 @@
 From aula v1, aula-cloud keeps every video working that a v1.x aula made. Before v1, it keeps nothing ([ADR 27](27-cloud-reset-before-v1.md)).
 
 - **A finished build never changes.** Its site, its cues and the player of its aula version stay in R2 ([ADR 33](33-cloud-r2-is-immutable.md)). aula-cloud never builds an old commit again and never changes an old player. So each built video plays forever with the player that it was built with.
-- **One command, one contract.** A build runs the video's own aula (the version of its lock file), which can be older than the install. That aula and the install meet at one place: the command `aula cloud-build --contract <n> <in> <out>`. It reads one manifest and writes one manifest and the site. The narration requests, `aula-cloud-voice.json`, `aula-cue/<hash>` and the player paths are part of the contract. The build runs no other command of aula and reads no other file of it.
-- **The install keeps every contract.** The contract has a number. A release of aula-cloud answers every contract from 1 up. A change that an older aula cannot follow makes a new contract; the old one stays.
+- **One command, one file.** A build runs the video's own aula (the version of its lock file), which can be older than the install. The build runs one command of it: `aula build --json-metadata <file> --narration <url>`. It checks, narrates and makes the site, and writes one metadata file: the errors, the videos, the snapshot of each video and the times. The cloud reads only this file. The command is cheap: the site renders no video and no audio of the chapters; only the narration makes audio. The narration requests, `aula-cloud-voice.json`, `aula-cue/<hash>` and the files of the site are part of the contract.
+- **The install keeps every contract.** The metadata file says its contract number. A release of aula-cloud reads every contract from 1 up. A change that an older aula cannot follow makes a new contract; the old one stays.
 - **A video with an aula that is too old is refused.** The build fails with one line that names the version and the fix ("aula 0.41.0 has no cloud build: use aula 1.0 or later"), before it runs anything.
-- **CI builds with each released aula.** A test builds one fixture with each released aula v1.x, against the current Worker, and plays it with the player of that version. A change that breaks an older aula fails CI.
+- **CI builds with the first and the last aula of each contract.** aula is released often, so the test does not build with each release. For each contract, it builds one fixture with the first release that writes it (the oldest aula that the contract keeps working) and the last one, against the current Worker, and plays each with the player of its version. A change that breaks a contract fails CI.
 - **Public API.** The contract, the git layout ([ADR 31](31-cloud-git-is-the-only-ledger.md)), the R2 keys ([ADR 33](33-cloud-r2-is-immutable.md)) and the MCP tools are the public API of aula-cloud. They change only in a major version of aula.
 
 ## Why
 
-The install updates on its own schedule; each video keeps the aula it was made with. Today the build calls four commands of aula (`check`, `narrate`, `site`, `diff`), with their flags and files. Each one is a place where a new install and an old aula can disagree. One command with a numbered contract makes that one place, and a test can check it for each released aula.
+The install updates on its own schedule; each video keeps the aula it was made with. Today the build calls four commands of aula (`check`, `narrate`, `site`, `diff`), with their flags and files. Each one is a place where a new install and an old aula can disagree. One command and one file with a numbered contract make that one place, and a test can check it at both ends of each contract.
 
 ## Consequences
 
