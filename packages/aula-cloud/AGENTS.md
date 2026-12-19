@@ -1,6 +1,6 @@
 # Work on aula-cloud
 
-This file is for the contributor to aula-cloud. The [README](README.md) is for the people who install and use it. [USING.md](USING.md) is for the agent that makes videos through it. The [repository instructions](../../AGENTS.md) apply here too. The decisions are [ADR 23](../../docs/adr/23-cloud-builds-ahead.md) and [ADR 24](../../docs/adr/24-one-unit-a-repository.md).
+This file is for the contributor to aula-cloud. The [README](README.md) is for the people who install and use it. [OPERATING.md](OPERATING.md) is for the agent that installs and runs it. The agent that makes videos has no doc: it reads the descriptions of the MCP tools (`src/mcp.ts` of the Worker). The [repository instructions](../../AGENTS.md) apply here too. The decisions are [ADR 23](../../docs/adr/23-cloud-builds-ahead.md) and [ADR 24](../../docs/adr/24-one-unit-a-repository.md).
 
 ## The packages
 
@@ -36,8 +36,8 @@ Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
 | `migrations/` | `migrations/` |
 | `public/players/<version>/` | Each player dependency |
 
-- `deploy` copies the hosted files of `AULA_LANGUAGE` that the `aula-player.json` of each player lists (`hosted`: the voice weights, and the tagger of `pt-BR` and `es`) into R2 at `hosted/<sha256>/<name>`. Then it runs `wrangler d1 migrations apply --remote` and `wrangler deploy`, with the settings as the secrets of the Worker.
-- `dev` does the same steps locally, with `wrangler dev`. Its state is in `.aula-cloud/.wrangler/`. The app is at `http://localhost:8787` and the media origin at `http://127.0.0.1:8787`: the same port, another host name.
+- The hosted files that `deploy` copies are those that the `aula-player.json` of each player lists (`hosted`). The D1 step is `wrangler d1 migrations apply --remote`.
+- [OPERATING.md](OPERATING.md) has the steps of `deploy` and the local URLs of `dev`.
 
 ## What the Worker does
 
