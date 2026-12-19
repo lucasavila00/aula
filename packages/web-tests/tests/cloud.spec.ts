@@ -355,6 +355,14 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     }
   });
 
+  await test.step("/signed-out answers with no session, and does not send the browser to the issuer", async () => {
+    // The page after Sign out at an issuer with no end_session_endpoint (test/session.test.ts of
+    // the Worker): a redirect to the sign-in would sign the browser in again at once.
+    const answer = await fetch(`${APP}/signed-out`, { redirect: "manual" });
+    expect(answer.status).toBe(200);
+    expect(await answer.text()).toContain("You signed out of aula-cloud");
+  });
+
   await test.step("the MCP server refuses each tool with no token", async () => {
     const calls: [string, object][] = [
       ["upload", {}],
