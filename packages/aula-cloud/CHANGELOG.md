@@ -1,5 +1,20 @@
 # @beff/aula-cloud
 
+## 0.40.0
+
+### Minor Changes
+
+- 4c62035: aula-cloud keeps only videos that have their source in git. The MCP tool `upload` and the upload endpoint are removed, and with them the `UPLOAD_SECRET` secret. A person who wants to share a video without a repository makes an MP4 file with `aula render`.
+
+  Until aula v1, an install is disposable (ADR 27): there is no compatibility with an older install, and the old upload links `/v/<id>/` stop working.
+
+  In `wrangler.jsonc` of the install, copy `secrets.required` from `example/wrangler.jsonc`: it now lists only `OIDC_CLIENT_SECRET`. Remove `UPLOAD_SECRET` from `.env` and `.dev.vars`.
+
+### Patch Changes
+
+- 4af5ab2: The sign-in at the issuer asks for the scope `offline_access`: without it, Cloudflare Access gives no refresh token, and an MCP client cannot sign in.
+- 1c3dfac: When the issuer gives no refresh token for an MCP sign-in, the error names the fields of its answer.
+
 ## 0.39.0
 
 ### Minor Changes
