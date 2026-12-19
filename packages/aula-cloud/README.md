@@ -5,7 +5,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | Who | Gets |
 | --- | --- |
 | A person who asks Claude for a video | A card for the video in the chat, which opens it and publishes it. |
-| A viewer | A link that plays the video in the browser. On a private install, the person signs in first. |
+| A viewer | A link that plays the video in the browser. The person signs in first. |
 | A reviewer | A page for each change: the new video beside the published video, the code diff and the result of the checks. A person approves the change or asks for changes there. |
 | The IT admin | A small project with one settings file. Each deploy, the first one too, is `npx aula-cloud wrangler`, then `npx wrangler deploy`. |
 
@@ -38,8 +38,7 @@ An install has five files. [`example/`](example/) has them, and [aula-cloud-cons
   "media": "https://media.acme.com",
   "issuer": "https://keycloak.acme.com/realms/videos",
   "clientId": "aula-cloud",
-  "language": "en",
-  "visibility": "private"
+  "language": "en"
 }
 ```
 
@@ -55,9 +54,9 @@ Keep the install in a GitHub repository, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUD
 
 ### Sign in
 
-Open the URL of the app. On a private install (the default), the app sends you to the sign-in page of your company, and then back. **Sign out** ends the session in the app and at the company's sign-in.
+Open the URL of the app. The app sends you to the sign-in page of your company, and then back. **Sign out** ends the session in the app and at the company's sign-in.
 
-There are no separate roles: each person who signs in is a writer and can see each page and publish. On a public install (`"visibility": "public"`), a visitor with no account is a reader: they see only the published pages and videos, and no button changes anything.
+There are no separate roles: each person who signs in is a writer and can see each page and publish. Every page, video link and file of the media origin needs a sign-in. A page with no session goes to the sign-in page, and a media file with no session gets 403.
 
 ### Add the connector in Claude
 
@@ -80,8 +79,6 @@ Then ask Claude for a video. Claude shows a card for each video:
 
 The web app shows each repository's videos, code and branches, and the lists of all builds and deployments.
 
-With `"visibility": "public"` in `aula-cloud.jsonc`, the front page, the repository pages, the deployments pages and every video link show the published videos to anyone; only people who sign in see the builds, the branches and the buttons to publish. With `"visibility": "private"` (the example), every page, video link and file of the media origin needs a sign-in.
-
 | Page | Shows |
 | --- | --- |
 | The front page | Each repository with its published videos, with tabs for the repositories, the builds and the deployments. A repository is one video, one series or a library of series. |
@@ -95,7 +92,7 @@ With `"visibility": "public"` in `aula-cloud.jsonc`, the front page, the reposit
 
 Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video page has the same top bar: the player downloads its description from the media origin, and the breadcrumbs go back to the repository, the branch, the build and the deployment.
 
-**Developer mode** is off by default. With it off, a repository page has no **Code** tab, a branch page has no **Code diff against main** section and a commit page has no code diff: a person sees only the videos and their descriptions. With it on, the code and the diffs are there. The setting belongs to the person and stays on each device and after a sign-out. Developer mode hides the code; it does not protect it: a reader who opens the URL of the Code tab directly still sees it (ADR 25).
+**Developer mode** is off by default. With it off, a repository page has no **Code** tab, a branch page has no **Code diff against main** section and a commit page has no code diff: a person sees only the videos and their descriptions. With it on, the code and the diffs are there. The setting belongs to the person and stays on each device and after a sign-out. Developer mode hides the code; it does not protect it: a person who opens the URL of the Code tab directly still sees it (ADR 25).
 
 **Publish** works when a person approved the latest version on the branch page and its check passed. A new push has no approval, and the page shows that a newer version is not approved until a person approves it. Only people approve: the MCP tools write no verdict. If Publish cannot publish, the page shows why. The published link of a video does not change: after a publish it plays the new video.
 

@@ -1,16 +1,14 @@
 // The Branches page of the aula-cloud web app: the branches of a repository, their check
-// results, and a reader or a writer.
+// results, with a signed-in user.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Branches } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
   branchesBuilding,
-  branchesEmptyReader,
   branchesEmptyWriter,
   branchesFailedBuild,
   branchesLongNames,
-  branchesTypicalReader,
   branchesTypicalWriter,
 } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
@@ -27,9 +25,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: branchesEmptyWriter };
-export const EmptyReader: Story = { args: branchesEmptyReader };
 export const Typical: Story = { args: branchesTypicalWriter };
-export const Reader: Story = { args: branchesTypicalReader };
 export const Writer: Story = { args: branchesTypicalWriter };
 export const LongNames: Story = { args: branchesLongNames };
 export const FailedBuild: Story = { args: branchesFailedBuild };

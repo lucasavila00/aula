@@ -1,6 +1,5 @@
-// The media origin's sign-in on a private install, and its open files on a public install
-// (media-auth.ts): the grant in the link, the cookie of one site, and the refusal of anything
-// else.
+// The media origin's sign-in (media-auth.ts): the grant in the link, the cookie of one site, and
+// the refusal of anything else.
 
 import { expect, test } from "vitest";
 
@@ -23,25 +22,18 @@ const config: Settings = {
   clientSecret: "client secret",
   maxBytes: 1000,
   language: "en",
-  visibility: "private",
 };
 
 const SITE = "abcdefghijkl";
 const OTHER = "zzzzzzzzzzzz";
 const FUTURE = 4_000_000_000;
 
-test("mediaUrl: a public install opens a site with no grant", async () => {
-  const url = await mediaUrl({ ...config, visibility: "public" }, SITE, "two-columns/");
-  expect(url).toBe("https://media.example.com/s/abcdefghijkl/two-columns/");
-});
-
-test("mediaUrl: a signed-in user gets a grant on a public install, and the user survives in the cookie", async () => {
-  const publicConfig = { ...config, visibility: "public" as const };
-  const url = await mediaUrl(publicConfig, SITE, "two-columns/", "alice@example.com");
+test("mediaUrl: a signed-in user gets a grant, and the user survives in the cookie", async () => {
+  const url = await mediaUrl(config, SITE, "two-columns/", "alice@example.com");
   const parsed = new URL(url);
   expect(parsed.pathname).toBe(`/s/${SITE}/two-columns/`);
   expect(parsed.searchParams.get("grant")).not.toBeNull();
-  const access = await authorizeMedia(new Request(parsed), parsed, publicConfig, SITE);
+  const access = await authorizeMedia(new Request(parsed), parsed, config, SITE);
   expect("denied" in access).toBe(false);
   expect("user" in access ? access.user : null).toBe("alice@example.com");
   const setCookie = "setCookie" in access ? access.setCookie : null;
@@ -49,29 +41,20 @@ test("mediaUrl: a signed-in user gets a grant on a public install, and the user 
   expect(value).not.toBe("");
   const nextUrl = new URL(`https://media.example.com/s/${SITE}/two-columns/`);
   const next = new Request(nextUrl, { headers: { Cookie: `aula-media=${value}` } });
-  expect(await authorizeMedia(next, nextUrl, publicConfig, SITE)).toEqual({
+  expect(await authorizeMedia(next, nextUrl, config, SITE)).toEqual({
     user: "alice@example.com",
     setCookie: null,
   });
 });
 
-test("authorizeMedia: a public request with no grant is a reader with no user", async () => {
-  const publicConfig = { ...config, visibility: "public" as const };
-  const url = new URL(`https://media.example.com/s/${SITE}/two-columns/`);
-  expect(await authorizeMedia(new Request(url), url, publicConfig, SITE)).toEqual({
-    user: null,
-    setCookie: null,
-  });
-});
-
-test("mediaUrl: a private install adds a grant for the site", async () => {
+test("mediaUrl: always adds a grant for the site", async () => {
   const url = await mediaUrl(config, SITE, "two-columns/");
   const parsed = new URL(url);
   expect(parsed.pathname).toBe(`/s/${SITE}/two-columns/`);
   expect(parsed.searchParams.get("grant")).not.toBeNull();
 });
 
-test("authorizeMedia: a private request with no grant or cookie gets 403", async () => {
+test("authorizeMedia: a request with no grant or cookie gets 403", async () => {
   const url = new URL(`https://media.example.com/s/${SITE}/two-columns/`);
   const access = await authorizeMedia(new Request(url), url, config, SITE);
   expect("denied" in access && access.denied.status).toBe(403);

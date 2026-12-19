@@ -49,7 +49,7 @@ Do the steps in this order. Node 26 or later and Docker (for the image of the Co
 | 2 | Set the fields of `aula-cloud.jsonc`. Refer to [The settings](#the-settings). | `npx aula-cloud wrangler` writes `.aula-cloud/wrangler.jsonc`. |
 | 3 | Make the client of the app. Refer to [The OIDC issuer](#the-oidc-issuer). | Its access token has `app` or `clientId` in `aud`, or `clientId` in `client_id`. |
 | 4 | Copy `.env.example` to `.env`, and write the secret of the client for `OIDC_CLIENT_SECRET`. | Git does not show `.env`. |
-| 5 | `npx wrangler deploy --dry-run` | It lists the bindings, the six vars and no error. |
+| 5 | `npx wrangler deploy --dry-run` | It lists the bindings, the five vars and no error. |
 | 6 | `npx wrangler deploy --secrets-file .env`, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment. Refer to [The Cloudflare account](#the-cloudflare-account). | [Check a deploy](#check-a-deploy). |
 | 7 | Push the repository to GitHub, and add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets. | The workflow `deploy` passes. |
 | 8 | Give the person the URL of the app, and the URL of the connector: `<APP_URL>/mcp`. Refer to [The MCP clients](#the-mcp-clients). | The person signs in. |
@@ -67,13 +67,13 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 | `issuer` | `OIDC_ISSUER` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. | Ask the person. |
 | `clientId` | `OIDC_CLIENT_ID` | The client of the app at the issuer. | The example has `aula-cloud`. |
 | `language` | `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. | Ask the person. |
-| `visibility` | `VISIBILITY` | `public` shows the published videos and every video link to anyone, without a sign-in; `private` needs a sign-in for every page, video link and file of the media origin. | The example has `private`. Ask the person. |
 | `traces` | | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`. | Leave it out. |
 | | `OIDC_CLIENT_SECRET` | A secret: the secret of the client `clientId`. | The issuer (step 4). |
 
 - The hosts of `app` and `media` become the two custom domains of the Worker.
 - Do not guess a value that the person must give.
 - `app` and `media` must be two origins.
+- The install is always private. `visibility` is not a field: `npx aula-cloud wrangler` refuses it as an unknown field. Every page, video link and file of the media origin needs a sign-in.
 - The config of the release requires the secret `OIDC_CLIENT_SECRET`: a deploy stops when the Worker does not have it. To change it, run `npx wrangler secret put OIDC_CLIENT_SECRET`.
 
 ## The OIDC issuer
@@ -122,7 +122,7 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 | `OIDC_CLIENT_SECRET` | `saas_app.client_secret` of the answer. Access shows it only in this answer. |
 
 - The refresh tokens must be on: the app keeps the refresh token of Access for each MCP client, and refreshes it at each refresh of the client (refer to [The MCP clients](#the-mcp-clients)).
-- The session of the web app lasts as long as its token: `access_token_lifetime`. On a private install, a video link checks the session at the app and gives the media origin a signed grant for one site; the media origin keeps its own cookie for that site for one hour.
+- The session of the web app lasts as long as its token: `access_token_lifetime`. A video link checks the session at the app and gives the media origin a signed grant for one site; the media origin keeps its own cookie for that site for one hour.
 - Access has no `end_session_endpoint`. **Sign out** ends the session of the app and shows `/signed-out`. The session at Access stays.
 
 ## The web app
@@ -131,7 +131,7 @@ The app has a page for each repository's videos, code, branches and builds, the 
 
 A branch page has **Approve** and **Ask for changes**. A verdict belongs to the head commit of the branch and to the signed-in writer who gave it; the last verdict of a commit is its state. **Publish** needs an approval of the head commit and a passed check, and the MCP tool `publish` has the same rule. A new push has no verdict. Only the pages write verdicts: no MCP tool writes one. Publish deletes the verdicts of the branch.
 
-A reader of a public install sees the history of `main` and its commits only. A writer sees the history of every branch and of `main`. The **History** link of a repository page opens `main`; a branch page has its own **History** link.
+A signed-in person sees the history of every branch and of `main`. The **History** link of a repository page opens `main`; a branch page has its own **History** link.
 
 ## The MCP clients
 

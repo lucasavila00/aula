@@ -4,10 +4,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { RepositoryDeployments } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
-  repositoryDeploymentsEmptyReader,
   repositoryDeploymentsEmptyWriter,
   repositoryDeploymentsLongNames,
-  repositoryDeploymentsTypicalReader,
   repositoryDeploymentsTypicalWriter,
 } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
@@ -24,8 +22,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: repositoryDeploymentsEmptyWriter };
-export const EmptyReader: Story = { args: repositoryDeploymentsEmptyReader };
 export const Typical: Story = { args: repositoryDeploymentsTypicalWriter };
-export const Reader: Story = { args: repositoryDeploymentsTypicalReader };
 export const Writer: Story = { args: repositoryDeploymentsTypicalWriter };
 export const LongNames: Story = { args: repositoryDeploymentsLongNames };

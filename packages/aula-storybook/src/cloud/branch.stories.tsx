@@ -1,5 +1,5 @@
 // The Branch page of the aula-cloud web app: the new video beside the published video, the
-// code diff of the branch against main, failed and building checks, and a reader or a writer.
+// code diff of the branch against main, failed and building checks, with a signed-in user.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
@@ -7,7 +7,6 @@ import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 import {
   storyArtifacts,
   branchBuilding,
-  branchEmptyReader,
   branchEmptyWriter,
   branchFailedBuild,
   branchLongNames,
@@ -17,7 +16,6 @@ import {
   branchNewerVersionDeveloperMode,
   branchPublishNeedsApproval,
   branchPublishRefused,
-  branchTypicalReader,
   branchTypicalWriter,
   branchDeveloperModeOff,
 } from "./fixtures.ts";
@@ -35,9 +33,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: branchEmptyWriter };
-export const EmptyReader: Story = { args: branchEmptyReader };
 export const Typical: Story = { args: branchTypicalWriter };
-export const Reader: Story = { args: branchTypicalReader };
 export const Writer: Story = { args: branchTypicalWriter };
 export const LongNames: Story = { args: branchLongNames };
 export const FailedBuild: Story = { args: branchFailedBuild };

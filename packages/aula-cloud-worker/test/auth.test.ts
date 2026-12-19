@@ -28,7 +28,6 @@ const config: Settings = {
   clientSecret: "client secret",
   maxBytes: 1000,
   language: "en",
-  visibility: "private",
 };
 
 const token = (claims: Record<string, unknown>, audience: string): Promise<string> =>

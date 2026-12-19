@@ -1,14 +1,11 @@
-// The media origin's sign-in on a private install (ADR 25, #1996), and the open files on a public
-// install. The app's session cookie is for the app's origin and does not reach the media origin.
-// After the app checks the session of a link, it sends the browser to the media origin with a
-// short-lived signed grant for one site. The grant and the media cookie carry the signed-in user
-// as a `user` claim: the top bar of the page shows it and knows the visitor's level. The media
-// origin trades the grant for its own cookie, scoped to /s/<site>/, and serves the files only with
-// that cookie. On a public install the media origin needs no sign-in; a signed-in person gets a
-// grant too, so the bar shows the user and the writer links.
+// The media origin's sign-in (ADR 25, #1996). The app's session cookie is for the app's origin and
+// does not reach the media origin. After the app checks the session of a link, it sends the browser
+// to the media origin with a short-lived signed grant for one site. The grant and the media cookie
+// carry the signed-in user as a `user` claim: the top bar of the page shows it. The media origin
+// trades the grant for its own cookie, scoped to /s/<site>/, and serves the files only with that
+// cookie.
 //
-// A media request with no valid grant or cookie on a public install has no user: its visitor is a
-// reader. A private install refuses it with 403 before the site is read.
+// A media request with no valid grant or cookie is refused with 403 before the site is read.
 
 import { type Settings, text } from "./env.ts";
 import { cookie } from "./session.ts";
@@ -27,8 +24,7 @@ const seconds = (): number => Math.floor(Date.now() / 1000);
 const userOf = (user: string | null | undefined): string | null | undefined =>
   user == null || user === "" ? null : user;
 
-/** The URL of a site on the media origin: with a short-lived grant for a private install or a
- * signed-in user, and without one for a reader on a public install. */
+/** The URL of a site on the media origin, with a short-lived grant for the signed-in user. */
 export async function mediaUrl(
   config: Settings,
   site: string,
@@ -36,8 +32,6 @@ export async function mediaUrl(
   user?: string | null | undefined,
 ): Promise<string> {
   const base = `${config.media.origin}/s/${site}/${path}`;
-  const signedIn = userOf(user) != null;
-  if (config.visibility !== "private" && !signedIn) return base;
   const grant = await signToken(config.clientSecret, {
     kind: "media-grant",
     site,
@@ -85,15 +79,14 @@ async function mediaCookie(config: Settings, site: string, user: string | null |
 }
 
 /** What the media origin may do with a request: refuse it with 403, or serve it with the user of
- * the request (null: a reader with no session) and set the cookie of a valid grant (null when the
+ * the request (null when the token has no user) and set the cookie of a valid grant (null when the
  * request already has the site's cookie, or no grant came). */
 export type MediaAccess =
   | { readonly denied: Response }
   | { readonly user: string | null | undefined; readonly setCookie: string | null | undefined };
 
 /** Checks the sign-in of a media request before the site is read, so a request with no grant or
- * cookie learns nothing of a private install's site. On a public install a request with no valid
- * grant or cookie is a reader. */
+ * cookie learns nothing of the site. */
 export async function authorizeMedia(request: Request, url: URL, config: Settings, site: string): Promise<MediaAccess> {
   const existing = cookie(request, MEDIA_COOKIE);
   if (existing != null && existing !== "") {
@@ -107,6 +100,5 @@ export async function authorizeMedia(request: Request, url: URL, config: Setting
       return { user: granted.user, setCookie: await mediaCookie(config, site, granted.user) };
     }
   }
-  if (config.visibility === "public") return { user: null, setCookie: null };
   return { denied: text(403, "sign in to watch this video") };
 }

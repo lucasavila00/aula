@@ -1,16 +1,9 @@
-// The Deployments page of the aula-cloud web app: every deployment, newest first, for a reader
-// or a writer.
+// The Deployments page of the aula-cloud web app: every deployment, newest first, with a signed-in user.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Deployments } from "../../../aula-cloud-client/src/pages.tsx";
 
-import {
-  deploymentsEmptyReader,
-  deploymentsEmptyWriter,
-  deploymentsLongNames,
-  deploymentsTypicalReader,
-  deploymentsTypicalWriter,
-} from "./fixtures.ts";
+import { deploymentsEmptyWriter, deploymentsLongNames, deploymentsTypicalWriter } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
 
 const meta = {
@@ -25,8 +18,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: deploymentsEmptyWriter };
-export const EmptyReader: Story = { args: deploymentsEmptyReader };
 export const Typical: Story = { args: deploymentsTypicalWriter };
-export const Reader: Story = { args: deploymentsTypicalReader };
 export const Writer: Story = { args: deploymentsTypicalWriter };
 export const LongNames: Story = { args: deploymentsLongNames };

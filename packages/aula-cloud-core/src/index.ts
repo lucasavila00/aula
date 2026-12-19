@@ -53,7 +53,6 @@ export type {
   DeploymentRow,
   DeploymentsProps,
   DeploymentVia,
-  Level,
   PageProps,
   Pages,
   Published,
