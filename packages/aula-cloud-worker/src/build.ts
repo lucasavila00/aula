@@ -85,7 +85,7 @@ export async function readHosted(
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
 /** The longest errors that a build keeps: the end of the output. */
-const ERRORS_LENGTH = 20_000;
+export const ERRORS_LENGTH = 20_000;
 const ZERO = "0".repeat(40);
 const COMMIT = /^[0-9a-f]{40}$/;
 

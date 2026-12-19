@@ -18,7 +18,7 @@ const DEFAULT_CSP =
 
 /** The result of a JSON-RPC call of the MCP server: a JSON answer, or a stream of server-sent
  * events with one message. */
-async function rpc(bearer: string, method: string, params: object): Promise<Record<string, unknown>> {
+export async function rpc(bearer: string, method: string, params: object): Promise<Record<string, unknown>> {
   const answer = await mcp(bearer, method, params);
   expect(answer.status).toBe(200);
   const body = await answer.text();

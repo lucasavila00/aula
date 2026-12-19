@@ -125,7 +125,7 @@ Run each command in the folder of the install.
 | `npx aula-cloud deploy` | Each setting | `.aula-cloud/`, R2, D1, the Worker and its secrets. |
 | `npx aula-cloud dev` | `AULA_LANGUAGE`, `UPLOAD_SECRET` | `.aula-cloud/`, with the local state in `.aula-cloud/.wrangler/`. |
 
-Each other argument prints the usage and exits with 1.
+`npx aula-cloud help` (or `--help`) prints the commands and the settings. Each other argument prints the same text as an error and exits with 1.
 
 ### What `deploy` does
 
