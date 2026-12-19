@@ -621,13 +621,19 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(await listed("finance", "maria/two-columns")).toMatch(/^ {2}maria\/two-columns @[0-9a-f]{40}: /);
   });
 
-  await test.step("an expired token says how to refresh it, and a push and fetch after the refresh work", async () => {
+  await test.step("an expired or wrong token says how to refresh it, and a push and fetch after the refresh work", async () => {
     const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
     const fresh = await remoteGit(bearer, "finance");
-    const expired = fresh.token.replace(/\?expires=\d+$/, "?expires=1");
-    expect(expired).not.toBe(fresh.token);
-    gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${expired}`);
-    const pushed = git(work, "push", "origin", "HEAD:refs/heads/expired-token");
+    // Artifacts does not check the expiry in the text of the token: it keeps the expiry with the
+    // token. Change one character of the token itself so Artifacts refuses it with 401, as it
+    // refuses an expired token.
+    const query = fresh.token.indexOf("?");
+    const end = query < 0 ? fresh.token.length : query;
+    expect(end).toBeGreaterThan(0);
+    const wrong = `${fresh.token.slice(0, end - 1)}${fresh.token.charAt(end - 1) === "0" ? "1" : "0"}${fresh.token.slice(end)}`;
+    expect(wrong).not.toBe(fresh.token);
+    gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${wrong}`);
+    const pushed = git(work, "push", "origin", "HEAD:refs/heads/wrong-token");
     expect(pushed.status).not.toBe(0);
     expect(pushed.output).toContain(message);
     const fetched = git(work, "fetch", "origin");
@@ -637,7 +643,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${remote.token}`);
     gitOk(work, "push", "origin", "maria/two-columns");
     gitOk(work, "fetch", "origin");
-    expect(gitOk(work, "ls-remote", "origin", "refs/heads/expired-token")).toBe("");
+    expect(gitOk(work, "ls-remote", "origin", "refs/heads/wrong-token")).toBe("");
   });
 
   await test.step("a second remote clones the branch back", async () => {
