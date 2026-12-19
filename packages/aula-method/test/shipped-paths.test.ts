@@ -7,7 +7,6 @@ import { expect, test } from "vitest";
 
 const METHOD = fileURLToPath(new URL("..", import.meta.url));
 const AULA = join(METHOD, "../aula");
-const ROOT = join(METHOD, "../..");
 
 /** True when `value` looks like the JSON of `npm pack --dry-run --json`. */
 function isPackJson(value: unknown): value is { files: { path: string }[] }[] {
@@ -35,7 +34,7 @@ function packList(cwd: string): Set<string> {
 
 /** The files of the package that `npm pack` makes from packages/aula, after its build. */
 function packedFiles(): Set<string> {
-  execFileSync("pnpm", ["--filter", "@beff/aula", "build"], { cwd: ROOT, stdio: "pipe" });
+  execFileSync("node", ["scripts/build.ts"], { cwd: AULA, stdio: "pipe" });
   return packList(AULA);
 }
 

@@ -1207,7 +1207,9 @@ test(
     await using outFolder = await temp();
     const out = outFolder.path;
     const folder = fileURLToPath(new URL("../../../fixtures/kit-logo", import.meta.url));
-    expect(await site(capabilities([]), { folder, out, base: null })).toBe(true);
+    // One capabilities bag for the runs and the check: they share the bundle of the repository.
+    const caps = capabilities([]);
+    expect(await site(caps, { folder, out, base: null })).toBe(true);
     // The files that the code imports: not the logo of talk/brand/, which no module imports.
     const media = await mediaOf(out);
     expect(media).toEqual([
@@ -1222,7 +1224,6 @@ test(
     }
 
     // `aula check` in the folder: the host names each file that the videos read.
-    const caps = capabilities([]);
     const resolved = await withRepository(
       caps,
       folder,
@@ -1263,7 +1264,7 @@ test(
 
     // The same bytes on each run.
     await using againFolder = await temp();
-    expect(await site(capabilities([]), { folder, out: againFolder.path, base: null })).toBe(true);
+    expect(await site(caps, { folder, out: againFolder.path, base: null })).toBe(true);
     expect(await siteBytes(againFolder.path)).toEqual(await siteBytes(out));
   },
 );

@@ -50,10 +50,8 @@ class SlowestFirstSequencer extends BaseSequencer {
 // from a project.
 const DOM_TESTS = "packages/*/**/*.dom.test.ts";
 const NARRATION_TESTS = [
-  "packages/aula-cli/test/reproducibility.test.ts",
   "packages/aula-cli/test/check-pool.test.ts",
   "packages/dev-scripts/test/same-times.test.ts",
-  "packages/dev-scripts/test/clock-is-speech.test.ts",
   "packages/dev-scripts/test/estimate-rate.test.ts",
   "packages/dev-scripts/test/music-level.test.ts",
   "packages/dev-scripts/test/true-peak.test.ts",

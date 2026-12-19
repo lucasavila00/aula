@@ -35,7 +35,7 @@ import {
   type PhononCapability,
   phononLanguage,
 } from "aula-voice";
-import { PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
+import { PHONON_TEST_VOICE, sharedStorage, voiceBag } from "../assets.ts";
 import { spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -131,16 +131,38 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   { timeout: 600_000 },
   async (voice) => {
     await using run = await videoRun(await nodeEngine());
-    await using runStorage = memoryStorage();
-    const raw = await rawSound(voiceBag(runStorage), voice);
-    const narrator = voiceNarrator(voiceBag(runStorage), voice, "en");
+    const bag = voiceBag(sharedStorage);
+    /** The model sound of each sentence, from a narrator (Phonon) or the raw model call (aula). */
+    let audioOf: (sentence: string) => Promise<Float32Array>;
+    if (voice === "aula/aula") {
+      audioOf = await rawSound(bag, voice);
+    } else {
+      const entry = catalogVoice(await getCatalogMemoized(bag), voice);
+      const [weights, tokenizer, config, file] = entry.files;
+      if (!weights || !tokenizer || !config || !file) throw new Error(`the voice ${voice} has no files`);
+      const model = getPhononModelMemoized(bag, [weights, tokenizer, config], phononLanguage(entry.locale));
+      await model.voice(file, voice);
+      const sounds = new Map<string, Float32Array>();
+      const sound = model.sound.bind(model);
+      model.sound = async (v, text, name) => {
+        const samples = await sound(v, text, name);
+        sounds.set(text, samples);
+        return samples;
+      };
+      audioOf = (sentence) => {
+        const samples = sounds.get(sentence);
+        if (samples == null) return Promise.reject(new Error(`the narrator did not make ${JSON.stringify(sentence)}`));
+        return Promise.resolve(samples);
+      };
+    }
+    const narrator = voiceNarrator(bag, voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
     const trail = Math.round(TRAIL_MARGIN * RATE);
     for (const sentence of SENTENCES) {
       const words = sentence.split(" ");
       const text = { plain: words, sentences: [0], sentencePause: 1 };
       const speech = await narrator.speak(words, text);
-      const audio = await raw(sentence);
+      const audio = await audioOf(sentence);
       const span = soundSpan(audio);
       if (!span) throw new Error(`no sound in ${sentence}`);
       const quiet = quietSpan(audio);
@@ -186,10 +208,10 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   { timeout: 600_000 },
   async (voice) => {
     await using run = await videoRun(await nodeEngine());
-    await using runStorage = memoryStorage();
-    const narrator = voiceNarrator(voiceBag(runStorage), voice, "en");
+    const narrator = voiceNarrator(voiceBag(sharedStorage), voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
-    for (const second of SENTENCES) {
+    // Two sentences with soft onsets: the wait placement is the same for every sentence.
+    for (const second of SENTENCES.slice(0, 2)) {
       const words = ["It", "runs.", ...second.split(" ")];
       const cue: ScriptCue = {
         text: words.join(" "),

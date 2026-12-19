@@ -14,8 +14,6 @@
 //   the bed under speech, and at least 17 dB over the bed with no duck, in each set.
 // - The duck in the pause after the heading is within 1.5 dB of the duck in the pauses between
 //   the paragraphs: the bed does not swell after a heading.
-// - The true peak of the mix of the chapter (the engine's mixer: narration and bed, at the gain of
-//   the mix) is -1 dBTP or lower, in each set. true-peak.test.ts checks the whole video.
 // It gets the weight file and the stems as the CLI does (assets.ts: the asset cache, downloaded on
 // first use). It runs the model. `pnpm test` runs it with the narration tests.
 
@@ -34,17 +32,16 @@ import {
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
-  memoryStorage,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/node";
-import { voiceBag } from "../assets.ts";
+import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { fixtureVideo } from "./fixture-video.ts";
-import { bandLevels, loudness, truePeak } from "./loudness.ts";
+import { bandLevels, loudness } from "./loudness.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
@@ -82,13 +79,12 @@ const dB = (xs: number[]): string => xs.map((x) => x.toFixed(1)).join(" ");
 const rms = (x: Float32Array): number => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
 
 test(
-  "the bed is under the narration in loudness, in the voice band, after the heading and in true peak",
+  "the bed is under the narration in loudness, in the voice band, and after the heading",
   { timeout: 1_200_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
     const MIX = getEngine(tested).site.catalog().mix;
     await using lazies = Lazy.scope();
-    await using runStorage = memoryStorage();
     const loaded = await fixtureVideo(capabilities, ROOT, path.dirname(PROJECT), path.basename(PROJECT));
     const project = loaded.video;
     if (project.music === false) throw new Error("the long music fixture has no music");
@@ -96,7 +92,7 @@ test(
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
-    const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
+    const narrator = voiceNarrator(voiceBag(sharedStorage), "aula/aula", "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     const { narration } = narratedChapter(tested, cues, speeches);
@@ -151,7 +147,8 @@ test(
 
     /** The levels of `bed` when the chapter is chapter `index` of 8, which plays one set of the
      * arc: the LU under the narration under speech and with no duck, the gap of each band of the
-     * voice, the swell after the heading, and the true peak of the mix. */
+     * voice, and the swell after the heading. The true peak of the mix is checked by
+     * true-peak.test.ts. */
     const levels = (bed: ReturnType<typeof loadMusicBed>, index: number) => {
       const music = bed.chapter(timeline, index, 8).subarray(0, samples.length);
       // The same chapter with no speech: the bed with no duck. The first 2 seconds are its crossfade in.
@@ -172,14 +169,7 @@ test(
       });
       const [afterHeading = 0, ...between] = ducks;
       const median = between.toSorted((a, b) => a - b)[Math.floor(between.length / 2)] ?? 0;
-      using mixer = bed.mixer(timeline, index, 8, 24_000);
-      const peak = truePeak(
-        mixer.mix(
-          speeches.map((one) => one.samples),
-          1,
-        ),
-      );
-      return { under, pause, gapsUnder, gapsUp, swell: afterHeading - median, pauses: between.length, peak };
+      return { under, pause, gapsUnder, gapsUp, swell: afterHeading - median, pauses: between.length };
     };
 
     console.log(`music-level: narration ${voice.toFixed(1)} LUFS`);
@@ -187,7 +177,7 @@ test(
       const bed = loadMusicBed(
         tested,
         track,
-        await musicStems(voiceBag(runStorage), pickBed(tested, track, seed).files),
+        await musicStems(voiceBag(sharedStorage), pickBed(tested, track, seed).files),
         MIX,
       );
       const all = levels(bed, 4);
@@ -200,8 +190,7 @@ test(
       ];
       for (const [name, set] of sets) {
         console.log(
-          `music-level: ${name}: bed ${set.under.toFixed(1)} LU under in speech, ${set.pause.toFixed(1)} LU under with no duck, ` +
-            `true peak ${set.peak.toFixed(2)} dBTP`,
+          `music-level: ${name}: bed ${set.under.toFixed(1)} LU under in speech, ${set.pause.toFixed(1)} LU under with no duck`,
         );
         console.log(
           `music-level: ${name}: bands ${centers.join(" ")} Hz: gap under speech ${dB(set.gapsUnder)}, with no duck ${dB(set.gapsUp)}`,
@@ -230,7 +219,6 @@ test(
         for (const gap of set.gapsUp) expect(gap).toBeGreaterThanOrEqual(17);
         expect(set.pauses).toBeGreaterThan(0);
         expect(Math.abs(set.swell)).toBeLessThanOrEqual(1.5);
-        expect(set.peak).toBeLessThanOrEqual(-1);
       }
     }
   },

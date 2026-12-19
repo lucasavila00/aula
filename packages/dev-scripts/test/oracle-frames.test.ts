@@ -120,66 +120,57 @@ class Flat {
   values = new Float64Array(4096);
   parts = new Uint8Array(4096);
   length = 0;
-
-  clear(): void {
-    this.formLength = 0;
-    this.length = 0;
-  }
-
-  addForm(n: number): void {
-    if (this.formLength === this.form.length) {
-      const form = new Int32Array(this.form.length * 2);
-      form.set(this.form);
-      this.form = form;
-    }
-    this.form[this.formLength++] = n;
-  }
-
-  add(v: number, part: number): void {
-    if (this.length === this.values.length) {
-      const values = new Float64Array(this.values.length * 2);
-      values.set(this.values);
-      this.values = values;
-      const parts = new Uint8Array(this.parts.length * 2);
-      parts.set(this.parts);
-      this.parts = parts;
-    }
-    this.values[this.length] = v;
-    this.parts[this.length++] = part;
-  }
-
-  /** A copy with arrays of its own size. */
-  copy(): Flat {
-    const out = new Flat();
-    out.form = this.form.slice(0, this.formLength);
-    out.formLength = this.formLength;
-    out.values = this.values.slice(0, this.length);
-    out.parts = this.parts.slice(0, this.length);
-    out.length = this.length;
-    return out;
-  }
 }
 
 /** Frame `k` of `sampler`, in `out`: the same numbers as `commands`, with
  * no object for each command. */
 function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
-  out.clear();
   const f = sampler.frame(k, k);
   const [w, fl] = [f.words, f.floats];
+  let form = out.form;
+  let values = out.values;
+  let parts = out.parts;
+  let formLength = 0;
+  let length = 0;
+  const growForm = (): void => {
+    const grown = new Int32Array(form.length * 2);
+    grown.set(form);
+    form = grown;
+  };
+  const growValues = (): void => {
+    const grownValues = new Float64Array(values.length * 2);
+    grownValues.set(values);
+    values = grownValues;
+    const grownParts = new Uint8Array(parts.length * 2);
+    grownParts.set(parts);
+    parts = grownParts;
+  };
+  const addForm = (n: number): void => {
+    if (formLength === form.length) growForm();
+    form[formLength++] = n;
+  };
   let i = f.commands;
-  while (i < f.commands + f.length) {
+  const end = f.commands + f.length;
+  while (i < end) {
     const op = w[i] ?? OP.CLEAR;
     if (op === OP.CLEAR) {
       i += OP_WORDS.CLEAR;
       continue;
     }
     if (op === OP.PICTURE) {
-      out.addForm(op);
-      out.addForm(1);
-      out.addForm(6);
-      out.add(fl[i + 8] ?? 0, PAINT);
-      out.add(0, WIDTH);
-      for (let q = i + 2; q < i + 8; q++) out.add(fl[q] ?? 0, POINT);
+      addForm(op);
+      addForm(1);
+      addForm(6);
+      while (length + 2 > values.length) growValues();
+      values[length] = fl[i + 8] ?? 0;
+      parts[length++] = PAINT;
+      values[length] = 0;
+      parts[length++] = WIDTH;
+      while (length + 6 > values.length) growValues();
+      for (let q = i + 2; q < i + 8; q++) {
+        values[length] = fl[q] ?? 0;
+        parts[length++] = POINT;
+      }
       i += OP_WORDS.PICTURE;
       continue;
     }
@@ -195,24 +186,37 @@ function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
     const [words, floats, at] = [w, fl, (id === 0 ? f.geometry : f.scene) + word];
     const stroke = op === OP.STROKE;
     const count = words[at] ?? 0;
-    out.addForm(op);
-    out.addForm(count);
-    for (let q = 0; q < 4; q++) out.add(fl[i + 9 + q] ?? 0, q === 3 ? OPACITY : PAINT);
-    out.add(stroke ? (fl[i + 13] ?? 0) * Math.sqrt(Math.abs(a * d - b * c)) : 0, WIDTH);
+    addForm(op);
+    addForm(count);
+    while (length + 5 > values.length) growValues();
+    for (let q = 0; q < 4; q++) {
+      values[length] = fl[i + 9 + q] ?? 0;
+      parts[length++] = q === 3 ? OPACITY : PAINT;
+    }
+    values[length] = stroke ? (fl[i + 13] ?? 0) * Math.sqrt(Math.abs(a * d - b * c)) : 0;
+    parts[length++] = WIDTH;
     let j = at + 1;
     for (let p = 0; p < count; p++) {
       const n = words[j] ?? 0;
-      out.addForm(2 * n);
+      addForm(2 * n);
       j += 2;
+      while (length + 2 * n > values.length) growValues();
       for (let q = 0; q < n; q++) {
         const [x, y] = [floats[j + 2 * q] ?? 0, floats[j + 2 * q + 1] ?? 0];
-        out.add(a * x + c * y + e, POINT);
-        out.add(b * x + d * y + g, POINT);
+        values[length] = a * x + c * y + e;
+        parts[length++] = POINT;
+        values[length] = b * x + d * y + g;
+        parts[length++] = POINT;
       }
       j += 2 * n;
     }
     i += stroke ? OP_WORDS.STROKE : OP_WORDS.FILL;
   }
+  out.form = form;
+  out.formLength = formLength;
+  out.values = values;
+  out.parts = parts;
+  out.length = length;
   return out;
 }
 
@@ -220,9 +224,15 @@ function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
  * its error. */
 function sameFlat(x: Flat, y: Flat): boolean {
   if (x.formLength !== y.formLength || x.length !== y.length) return false;
-  for (let i = 0; i < x.formLength; i++) if (x.form[i] !== y.form[i]) return false;
+  const [xf, yf] = [x.form, y.form];
+  for (let i = 0; i < x.formLength; i++) {
+    if (xf[i] !== yf[i]) return false;
+  }
+  const [xv, yv, xp, errors] = [x.values, y.values, x.parts, FLAT_ERROR];
   for (let i = 0; i < x.length; i++) {
-    if (!(Math.abs((x.values[i] ?? 0) - (y.values[i] ?? 0)) <= (FLAT_ERROR[x.parts[i] ?? 0] ?? 0))) return false;
+    const error = errors[xp[i] ?? 0] ?? 0;
+    const d = (xv[i] ?? 0) - (yv[i] ?? 0);
+    if (!(d <= error && d >= -error)) return false;
   }
   return true;
 }
@@ -445,6 +455,8 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await getSamplerMemoized(await nodeEngine());
   const problems: string[] = [];
+  const mine = new Flat();
+  const theirs = new Flat();
   for (const project of projects) {
     const h = loaded.host;
     const script = narrationScript(tested, project, texts(project, h));
@@ -460,8 +472,6 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
       expect(info.frames).toBe(oracleInfo.frames);
       // Most frames are equal: the test compares them as flat arrays, and makes the commands
       // (`agrees`) only for a frame that is not equal and for the oracle frames around it.
-      const flat = new Flat();
-      const oracleFlat = Array.from({ length: oracleInfo.frames }, (_, k) => flatten(other, k, flat).copy());
       const oracleCommands = new Map<number, Command[]>();
       const oracle = (k: number): Command[] | undefined | null => {
         if (k < 0 || k >= oracleInfo.frames) return undefined;
@@ -474,8 +484,7 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
       };
       const between = betweenTapeFrames(kept);
       for (let k = 0; k < info.frames; k++) {
-        const at = oracleFlat[k];
-        if (at != null && sameFlat(flatten(one, k, flat), at)) continue;
+        if (sameFlat(flatten(one, k, mine), flatten(other, k, theirs))) continue;
         if (!agrees(commands(one, k), oracle, k, between.has(k))) {
           problems.push(`${project.id} chapter ${String(index)} frame ${String(k)}`);
         }

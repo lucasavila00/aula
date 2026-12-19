@@ -35,18 +35,21 @@ function kWeighting(rate: number): Biquad[] {
 /** `samples` through `filter`. */
 function run(samples: Float32Array, { b, a }: Biquad): Float64Array {
   const out = new Float64Array(samples.length);
+  const [b0, b1, b2] = b;
+  const [a0, a1] = a;
   let x1 = 0;
   let x2 = 0;
   let y1 = 0;
   let y2 = 0;
-  samples.forEach((x, n) => {
-    const y = b[0] * x + b[1] * x1 + b[2] * x2 - a[0] * y1 - a[1] * y2;
+  for (let n = 0; n < samples.length; n++) {
+    const x = samples[n] ?? 0;
+    const y = b0 * x + b1 * x1 + b2 * x2 - a0 * y1 - a1 * y2;
     out[n] = y;
     x2 = x1;
     x1 = x;
     y2 = y1;
     y1 = y;
-  });
+  }
   return out;
 }
 
@@ -66,7 +69,10 @@ export function loudness(samples: Float32Array, rate: number): number {
   const powers: number[] = [];
   for (let start = 0; start + block <= weighted.length; start += step) {
     let sum = 0;
-    for (let n = start; n < start + block; n++) sum += (weighted[n] ?? 0) ** 2;
+    for (let n = start; n < start + block; n++) {
+      const value = weighted[n] ?? 0;
+      sum += value * value;
+    }
     powers.push(sum / block);
   }
   const loud = powers.filter((z) => lufs(z) > -70);
@@ -99,10 +105,11 @@ export function truePeak(samples: Float32Array): number {
   const length = samples.length;
   const start = SIDE - 1;
   const last = length - SIDE;
+  const [taps0, taps1, taps2] = [PHASE_1, PHASE_2, PHASE_3];
   let peak = 0;
   const edge = (n: number): void => {
     const x = samples[n] ?? 0;
-    if (Math.abs(x) > peak) peak = Math.abs(x);
+    if (x < 0 ? -x > peak : x > peak) peak = x < 0 ? -x : x;
     const base = n - SIDE + 1;
     let y0 = 0;
     let y1 = 0;
@@ -110,30 +117,36 @@ export function truePeak(samples: Float32Array): number {
     for (let i = 0; i < 2 * SIDE; i++) {
       const at = base + i;
       const sample = at >= 0 && at < length ? (samples[at] ?? 0) : 0;
-      y0 += (PHASE_1[i] ?? 0) * sample;
-      y1 += (PHASE_2[i] ?? 0) * sample;
-      y2 += (PHASE_3[i] ?? 0) * sample;
+      y0 += (taps0[i] ?? 0) * sample;
+      y1 += (taps1[i] ?? 0) * sample;
+      y2 += (taps2[i] ?? 0) * sample;
     }
-    const max = Math.max(Math.abs(y0), Math.abs(y1), Math.abs(y2));
+    const a0 = y0 < 0 ? -y0 : y0;
+    const a1 = y1 < 0 ? -y1 : y1;
+    const a2 = y2 < 0 ? -y2 : y2;
+    const max = a0 > a1 ? (a0 > a2 ? a0 : a2) : a1 > a2 ? a1 : a2;
     if (max > peak) peak = max;
   };
   for (let n = 0; n < Math.min(start, length); n++) edge(n);
   for (let n = start; n < last; n++) {
     const x = samples[n] ?? 0;
-    if (x < 0 ? -x > peak : x > peak) peak = Math.abs(x);
+    if (x < 0 ? -x > peak : x > peak) peak = x < 0 ? -x : x;
     const base = n - SIDE + 1;
     let y0 = 0;
     let y1 = 0;
     let y2 = 0;
     for (let i = 0; i < 2 * SIDE; i++) {
       const sample = samples[base + i] ?? 0;
-      y0 += (PHASE_1[i] ?? 0) * sample;
-      y1 += (PHASE_2[i] ?? 0) * sample;
-      y2 += (PHASE_3[i] ?? 0) * sample;
+      y0 += (taps0[i] ?? 0) * sample;
+      y1 += (taps1[i] ?? 0) * sample;
+      y2 += (taps2[i] ?? 0) * sample;
     }
-    if (Math.abs(y0) > peak) peak = Math.abs(y0);
-    if (Math.abs(y1) > peak) peak = Math.abs(y1);
-    if (Math.abs(y2) > peak) peak = Math.abs(y2);
+    const a0 = y0 < 0 ? -y0 : y0;
+    const a1 = y1 < 0 ? -y1 : y1;
+    const a2 = y2 < 0 ? -y2 : y2;
+    if (a0 > peak) peak = a0;
+    if (a1 > peak) peak = a1;
+    if (a2 > peak) peak = a2;
   }
   for (let n = Math.max(last, start); n < length; n++) edge(n);
   return 20 * Math.log10(peak);
