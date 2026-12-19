@@ -1,0 +1,64 @@
+// An install of aula-cloud. A company changes `routes` and `vars`; the rest comes from the
+// release of @beff/aula-cloud (its changelog says when a line here changes).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "aula-cloud",
+  // The Worker, its Durable Object, its Workflow and its entrypoints: src/index.js exports them
+  // from @beff/aula-cloud.
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Workers Logs: the logs of the Worker, its Durable Objects and its Workflows.
+  "observability": { "enabled": true },
+  // The app and the media origin: two custom domains of the Worker.
+  "routes": [
+    { "pattern": "videos.example.com", "custom_domain": true },
+    { "pattern": "media.example.com", "custom_domain": true },
+  ],
+  "vars": {
+    "APP_URL": "https://videos.example.com",
+    "MEDIA_URL": "https://media.example.com",
+    "OIDC_ISSUER": "https://keycloak.example.com/realms/videos",
+    "OIDC_CLIENT_ID": "aula-cloud",
+    // The language of the repositories that the app builds: en, pt-BR or es.
+    "AULA_LANGUAGE": "en",
+    // public shows the published videos to anyone; private needs a sign-in.
+    "VISIBILITY": "private",
+  },
+  // A deploy stops when the Worker does not have one of these secrets.
+  "secrets": { "required": ["UPLOAD_SECRET"] },
+  // The web app.
+  "assets": {
+    "directory": "./node_modules/@beff/aula-cloud/dist/public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+  },
+  // With no name and no ID, the first deploy makes the bucket and the database.
+  "r2_buckets": [{ "binding": "BUNDLES" }],
+  "d1_databases": [{ "binding": "DB" }],
+  // The source of the repositories: one git repository for each.
+  "artifacts": [{ "binding": "ARTIFACTS", "namespace": "default" }],
+  // The builds: each push to a branch starts the Workflow Build, which builds the commit in a
+  // Container of the Durable Object Builder. The deploy builds the image from the Dockerfile.
+  "containers": [
+    {
+      "class_name": "Builder",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./node_modules/@beff/aula-cloud/container/Dockerfile" } },
+    },
+  ],
+  "durable_objects": { "bindings": [{ "name": "BUILDER", "class_name": "Builder" }] },
+  "exports": {
+    "Builder": { "type": "durable-object", "storage": "sqlite" },
+    "Build": { "type": "workflow", "name": "aula-cloud-build" },
+  },
+  "triggers": {
+    "events": [
+      {
+        "type": "cf.artifacts.repo.pushed",
+        "filter": { "namespace": "default" },
+        "targets": [{ "type": "workflow", "workflow_name": "aula-cloud-build" }],
+      },
+    ],
+  },
+}

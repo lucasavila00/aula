@@ -7,7 +7,7 @@ With aula-cloud, your whole team makes videos with Claude and keeps them in one 
 | A person who asks Claude for a video | A card for the video in the chat, which opens it and publishes it. |
 | A viewer | A link that plays the video in the browser. On a private install, the person signs in first. |
 | A reviewer | A page for each change: the new video beside the published video, the code diff and the result of the checks. |
-| The IT admin | One dependency and one `.env`. The first deploy and each upgrade are the same command. |
+| The IT admin | A small Wrangler project that imports this package. Each deploy, the first one too, is `npx wrangler deploy`. |
 
 An old video continues to play after an upgrade: the Worker keeps the player of each aula version in R2, from npm the first time a site needs it.
 
@@ -19,44 +19,44 @@ Ask your agent to install it:
 Install aula-cloud for us on our Cloudflare account. Follow OPERATING.md.
 ```
 
-[OPERATING.md](OPERATING.md) is the doc for that agent: the settings, the Cloudflare resources, the OIDC clients, the deploy, the upgrades and the logs. The agent asks you for the two URLs of the app, the OIDC issuer of the company, the language of the videos and a Cloudflare API token.
+[OPERATING.md](OPERATING.md) is the doc for that agent: the settings, the Cloudflare account, the OIDC clients, the deploy, the upgrades and the logs. The agent asks you for the two URLs of the app, the OIDC issuer of the company, the language of the videos and a Cloudflare API token.
+
+An install has four files. [`example/`](example/) has them, and [aula-cloud-consumer-example](https://github.com/lucasavila00/aula-cloud-consumer-example) is a copy of it:
+
+| File | Has |
+| --- | --- |
+| `package.json` | `@beff/aula-cloud` and `wrangler`. |
+| `src/index.js` | Two lines, below. |
+| `wrangler.jsonc` | The file of the example, with the two hosts and the settings of the company. |
+| `.github/workflows/deploy.yml` | `npm ci`, then `npx wrangler deploy`. |
+
+```js
+export * from "@beff/aula-cloud";
+export { default } from "@beff/aula-cloud";
+```
+
+The company changes only this part of `wrangler.jsonc`:
+
+```jsonc
+"routes": [
+  { "pattern": "videos.acme.com", "custom_domain": true },
+  { "pattern": "media.acme.com", "custom_domain": true },
+],
+"vars": {
+  "APP_URL": "https://videos.acme.com",
+  "MEDIA_URL": "https://media.acme.com",
+  "OIDC_ISSUER": "https://keycloak.acme.com/realms/videos",
+  "OIDC_CLIENT_ID": "aula-cloud",
+  "AULA_LANGUAGE": "en",
+  "VISIBILITY": "private",
+},
+```
+
+The first deploy makes the R2 bucket, the D1 database and the two custom domains. Nobody makes them by hand.
 
 ### Deploy from CI
 
-Keep the folder of the install in a GitHub repository. Then an upgrade is one merge:
-
-- The dependency bot of the company (Dependabot or Renovate) opens a pull request for each release of `@beff/aula-cloud`.
-- This workflow deploys each push to `main`. Add `UPLOAD_SECRET` and `CLOUDFLARE_API_TOKEN` as secrets of the repository.
-
-```yaml
-name: deploy
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-concurrency:
-  group: deploy
-  cancel-in-progress: false
-jobs:
-  deploy:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - run: npm ci
-      - run: npx aula-cloud deploy
-        env:
-          APP_URL: https://videos.acme.com
-          MEDIA_URL: https://media.acme.com
-          OIDC_ISSUER: https://keycloak.acme.com/realms/videos
-          OIDC_CLIENT_ID: aula-cloud
-          AULA_LANGUAGE: en
-          CLOUDFLARE_ACCOUNT_ID: 0123456789abcdef0123456789abcdef
-          UPLOAD_SECRET: ${{ secrets.UPLOAD_SECRET }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-```
+Keep the install in a GitHub repository, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as its secrets. The workflow of the example deploys each push to `main`. Then an upgrade is one merge: the dependency bot of the company (Dependabot or Renovate) opens a pull request for each release of `@beff/aula-cloud`.
 
 ## Use it
 
@@ -64,7 +64,7 @@ jobs:
 
 Open the URL of the app. On a private install (the default), the app sends you to the sign-in page of your company, and then back. **Sign out** ends the session in the app and at the company's sign-in.
 
-There are no separate roles: each person who signs in is a writer and can see each page and publish. On a public install (`VISIBILITY=public`), a visitor with no account is a reader: they see only the published pages and videos, and no button changes anything.
+There are no separate roles: each person who signs in is a writer and can see each page and publish. On a public install (`"VISIBILITY": "public"`), a visitor with no account is a reader: they see only the published pages and videos, and no button changes anything.
 
 ### Add the connector in Claude
 
@@ -81,7 +81,7 @@ Then ask Claude for a video. Claude shows a card for each video:
 
 The web app shows each repository's videos, code and branches, and the lists of all builds and deployments.
 
-With `VISIBILITY=public` in `.env`, the front page, the repository pages, the deployments pages and every video link show the published videos to anyone; only people who sign in see the builds, the branches and the buttons to publish. With the default `VISIBILITY=private`, every page, video link and file of the media origin needs a sign-in.
+With `"VISIBILITY": "public"` in `wrangler.jsonc`, the front page, the repository pages, the deployments pages and every video link show the published videos to anyone; only people who sign in see the builds, the branches and the buttons to publish. With `"VISIBILITY": "private"` (the example), every page, video link and file of the media origin needs a sign-in.
 
 | Page | Shows |
 | --- | --- |

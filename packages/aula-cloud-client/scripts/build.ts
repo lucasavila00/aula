@@ -3,7 +3,7 @@
 // with src/card.ts inside) into dist/card.html, which the Worker gets as the constant CARD_HTML
 // (src/show.ts of aula-cloud-worker). The license file of each package that the bundles inline
 // goes into dist/licenses/. A package with no license file gets a note of its license field; a
-// package with neither stops the build. aula-cloud-worker's build copies this output into its dist/.
+// package with neither stops the build. aula-cloud-worker's build copies this output into the dist/ of @beff/aula-cloud.
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

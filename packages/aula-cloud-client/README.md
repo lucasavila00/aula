@@ -10,6 +10,6 @@ The web app and the MCP card of aula-cloud. It is private: `aula-cloud-worker` e
 | `src/kumo/artifacts/` | Cloudflare's Kumo `Artifacts` block, as `npx @cloudflare/kumo add Artifacts` copies it. Do not edit it: copy it again to update it. Lint and format skip it. |
 | `scripts/build.ts` | Bundles the web app into `dist/app/` (`app.js`, its chunks and `app.css`), the card view into `dist/card.html`, and the licenses of the inlined packages into `dist/licenses/`. |
 
-- `pnpm build` writes `dist/app/` and `dist/card.html`. `aula-cloud-worker`'s build runs it first and copies the output into its own `dist/`, embeds `dist/card.html` in the Worker, and ships both through `@beff/aula-cloud`.
+- `pnpm build` writes `dist/app/` and `dist/card.html`. `aula-cloud-worker`'s build runs it first, copies the output into the `dist/` of `@beff/aula-cloud`, and embeds `dist/card.html` in the Worker.
 - It imports `aula-cloud-core` and never `aula-cloud-worker`. The boundary test checks that the client has no import of the Worker.
-- The tests are `packages/web-tests/tests/cloud.spec.ts` and `cloud-upgrade.spec.ts`: they run the packed `@beff/aula-cloud` with `aula-cloud dev`.
+- The test is `packages/web-tests/tests/cloud.spec.ts`: it runs the packed `@beff/aula-cloud` in a copy of its `example/` with `wrangler dev`.

@@ -2,7 +2,7 @@
   "name": "@beff/aula-cloud",
   "version": "0.37.1",
   "type": "module",
-  "description": "A Cloudflare Worker that plays the video bundles of aula and keeps the source of each repository in git. A company keeps one version line of it and a .env; `aula-cloud deploy` installs and upgrades the app.",
+  "description": "The Cloudflare Worker of aula-cloud, as a library: it plays the video bundles of aula and keeps the source of each repository in git. An install is a small Wrangler project that imports it (example/), and `npx wrangler deploy` deploys it.",
   "license": "MIT",
   "keywords": [
     "manim",
@@ -17,13 +17,13 @@
     "url": "git+https://github.com/lucasavila00/aula.git",
     "directory": "packages/aula-cloud"
   },
-  "bin": {
-    "aula-cloud": "src/cli.ts"
+  "exports": {
+    ".": "./dist/worker.js"
   },
   "files": [
     "dist",
-    "template",
-    "migrations",
+    "container",
+    "example",
     "README.md",
     "OPERATING.md",
     "CHANGELOG.md"
@@ -34,13 +34,7 @@
   "engines": {
     "node": ">=26"
   },
-  "scripts": {
-    "build": "pnpm --filter aula-cloud-worker build && rm -rf dist && tsc -p tsconfig.build.json && node scripts/build.ts",
-    "prepack": "node ../dev-scripts/prepack.ts",
-    "postpack": "node ../dev-scripts/postpack.ts",
-    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
-  },
-  "dependencies": {
-    "wrangler": "4.176.0"
+  "peerDependencies": {
+    "wrangler": "^4.176.0"
   }
 }

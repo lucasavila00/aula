@@ -1,7 +1,8 @@
 // The builds of the app: each commit that a push brings to a branch of a repository is built in a
 // Container, and publish merges in one. Artifacts sends a push event to the Workflow `Build`, which
 // asks the Durable Object `Builder` of the commit to build it. The Builder starts a Container
-// (container/Dockerfile of the project) that runs the normal CLI: `npm ci`, `aula check` and
+// (container/Dockerfile of @beff/aula-cloud) that runs the normal CLI: `npm ci`, then the step
+// `player` gets the player of the CLI's aula version into R2 (`player()`), then `aula check` and
 // `aula site`. The Worker stores the site as an upload (storeSite), writes the build of the commit
 // in R2: the site and its videos, or the errors, and records the build in D1 (records.ts).
 //
@@ -10,7 +11,7 @@
 //   of registry.npmjs.org (for `npm ci`) and GET requests of aula's hosted files (`aula check`
 //   narrates with the voice weights of aula's host, or of the app when the root's aula.json names
 //   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2
-//   only (`readHosted`; `deploy` or the first `player()` fills it);
+//   only (`readHosted`; the first `player()` of an aula version fills it);
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
 //   the repository: the Container holds no token, and a push there is refused;
 // - its output is user input: the site goes through the checks of an upload, and the merge commit of
@@ -27,7 +28,7 @@ import {
 import { stopContainer } from "./container.ts";
 import { type Env, settings } from "./env.ts";
 import { concat } from "./pkt.ts";
-import { PLAYER_MANIFEST, player } from "./players.ts";
+import { ownPlayer, PLAYER_MANIFEST, player, playerOrRefusal } from "./players.ts";
 import { buildEnded, buildStarted, buildId, deployed, type PublishVia } from "./records.ts";
 import { branches, descends, MAIN, password, PUBLISH_SECONDS, repository as openRepository, setMain } from "./repos.ts";
 import { randomId, storeSite } from "./upload.ts";
@@ -88,19 +89,25 @@ const HOSTED_HOST = "aula.lucasavila.com";
 const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
 
 /** The hosted file that `path` ends with (`…/<sha256>/<name>`), from R2 (hosted/<sha256>/<name>,
- * which `deploy` or the first `player()` fills): its SHA-256 and its object, null when R2 does not
- * have it. Null when the path names no hosted file. The Container (`Hosted`) and the app's own
- * route (`/<sha256>/<name>`, for the CLI and the players of a repository whose `cloud` is the app)
- * read it. */
+ * which the first `player()` of an aula version fills): its SHA-256 and its object, null when R2
+ * does not have it. When R2 does not have it, the player of the Worker's own version comes into R2
+ * first (`ownPlayer`), and R2 is read again: a new install has no hosted file before its first
+ * player. Null when the path names no hosted file. The Container (`Hosted`) and the app's own route
+ * (`/<sha256>/<name>`, for the CLI and the players of a repository whose `cloud` is the app) read
+ * it. */
 export async function readHosted(
-  bucket: R2Bucket,
+  env: Env,
   path: string,
 ): Promise<{ sha256: string; object: R2ObjectBody | null | undefined } | null | undefined> {
   const match = HOSTED_PATH.exec(path);
   const sha256 = match?.[1];
   const name = match?.[2];
   if (sha256 == null || name == null) return null;
-  return { sha256, object: await bucket.get(`hosted/${sha256}/${name}`) };
+  const key = `hosted/${sha256}/${name}`;
+  const object = await env.BUNDLES.get(key);
+  if (object != null) return { sha256, object };
+  await ownPlayer(env);
+  return { sha256, object: await env.BUNDLES.get(key) };
 }
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
@@ -122,9 +129,10 @@ const ENV: Record<string, string> = {
   npm_config_update_notifier: "false",
 };
 
-/** The steps of a build, in the repository: each must pass. */
-const STEPS: readonly (readonly [string, string])[] = [
+/** The steps of a build, in the repository: each must pass. `player` runs in the Worker. */
+const STEPS: readonly (readonly [string, string | null | undefined])[] = [
   ["npm ci", "npm ci"],
+  ["player", null],
   ["aula check", "./node_modules/.bin/aula check"],
   ["aula site", `./node_modules/.bin/aula site ${OUT}`],
 ];
@@ -255,6 +263,15 @@ type Job =
 export type Published =
   | { readonly main: string; readonly merged: boolean; readonly built: Built }
   | { readonly refused: string };
+
+/** The aula version of the CLI that `npm ci` installed in the Container, or null when the
+ * repository has none (then `aula check` fails and says why). */
+async function cliVersion(container: Container): Promise<string | null | undefined> {
+  const cli = await sh(container, "cat node_modules/@beff/aula-cli/package.json", SOURCE);
+  // The package.json of the CLI that npm installed: its version only.
+  const version: unknown = cli.code === 0 ? Reflect.get(Object(JSON.parse(cli.output)), "version") : null;
+  return typeof version === "string" ? version : null;
+}
 
 /** A Durable Object for each build (`build:<repository>:<commit>`) and for the publish of each
  * repository (`publish:<repository>`): each runs its jobs one at a time in its Container. */
@@ -403,6 +420,19 @@ export class Builder extends DurableObject<Env> {
     }
     for (const [name, script] of STEPS) {
       await steps.next(name);
+      if (script == null) {
+        // The player of the CLI's aula version, in R2 before `aula check` asks for its hosted files.
+        const version = await cliVersion(container);
+        const got = version == null ? null : await playerOrRefusal(this.env, version);
+        if (got != null && "refused" in got) {
+          return {
+            built: { errors: `${name} failed:\n${got.refused.message}`, steps: steps.end() },
+            merge,
+            step: name,
+          };
+        }
+        continue;
+      }
       const ran = await sh(container, script, SOURCE);
       if (ran.code !== 0) {
         const language = await this.otherLanguage(container);
@@ -440,12 +470,10 @@ export class Builder extends DurableObject<Env> {
   private async otherLanguage(container: Container): Promise<string> {
     if (this.missing.length === 0) return "";
     const { language } = settings(this.env);
-    const own = `this app builds repositories in ${language} (AULA_LANGUAGE=${language} of .env), and R2 has only their hosted files`;
-    const cli = await sh(container, "cat node_modules/@beff/aula-cli/package.json", SOURCE);
-    // The package.json of the CLI that npm installed: its version only.
-    const version: unknown = cli.code === 0 ? Reflect.get(Object(JSON.parse(cli.output)), "version") : null;
+    const own = `this app builds repositories in ${language} (AULA_LANGUAGE=${language} of wrangler.jsonc), and R2 has only their hosted files`;
+    const version = await cliVersion(container);
     let hosted: unknown = null;
-    if (typeof version === "string") {
+    if (version != null) {
       const prefix = await player(this.env, version);
       const manifest = await this.env.BUNDLES.get(`${prefix}${PLAYER_MANIFEST}`);
       if (manifest != null) hosted = Reflect.get(Object(await manifest.json()), "hosted");
@@ -583,7 +611,7 @@ export class Hosted extends WorkerEntrypoint<Env, { builder: string }> {
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const host = url.hostname === HOSTED_HOST || url.host === settings(this.env).app.host;
-    const hosted = host && request.method === "GET" ? await readHosted(this.env.BUNDLES, url.pathname) : null;
+    const hosted = host && request.method === "GET" ? await readHosted(this.env, url.pathname) : null;
     if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });
     if (hosted.object == null) {
       await this.env.BUILDER.get(this.env.BUILDER.idFromString(this.ctx.props.builder)).missed(hosted.sha256);
