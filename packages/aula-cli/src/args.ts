@@ -47,7 +47,7 @@ export const OPTIONS = {
     value: "<picture|track|srt|off>",
     choices: ["picture", "track", "srt", "off"],
     about:
-      "picture: draw the captions in the picture, as the player shows them (theme.captions); track: a clean picture and a subtitle track, for a site that shows its own captions; srt: a clean picture and an SRT file next to the MP4, with its name; off: no captions (default: picture)",
+      "track: a clean picture and a subtitle track in the MP4, on by default, for a site that shows its own captions; picture: draw the captions in the picture, as the player shows them (theme.captions); srt: a clean picture and an SRT file next to the MP4, with its name; off: no captions (default: track)",
   },
   "--resolution": {
     value: "<720|1080|1440|2160>",
@@ -151,7 +151,7 @@ export const COMMANDS = {
     options: ["--video", "--include-drafts", "--captions", "--resolution", "--fps", "--voice"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
-      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions drawn in the picture by default (--captions gives a subtitle track, an SRT file or none). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. A person who cannot open the address of aula web (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
+      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. A person who cannot open the address of aula web (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
   },
   web: {
     arguments: [],

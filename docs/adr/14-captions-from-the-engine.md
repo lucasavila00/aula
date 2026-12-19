@@ -16,7 +16,7 @@ A layout of the captions in each renderer gives different lines in the player, t
 
 5. **The size scales; it does not break the lines again.** A line has the same words at each size, and the box is inside the caption band at each size.
 
-6. **`aula export --captions picture|track|srt|off`.** `picture` is the default: the captions are in the picture, as the player shows them.
+6. **`aula export --captions picture|track|srt|off`.** `track` is the default: the captions are a soft subtitle track in the MP4, and the picture is clean.
 
 ## Rejected options
 
