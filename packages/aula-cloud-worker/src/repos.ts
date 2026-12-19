@@ -4,7 +4,7 @@
 // main is the published history, and only publish moves it. Git is append-only (ADR 31): no ref
 // is deleted, and a ref moves only forward.
 
-import { fetch as fetchGit, init, readCommit } from "isomorphic-git";
+import { fetch as fetchGit, init, isDescendent, readCommit } from "isomorphic-git";
 import http from "isomorphic-git/http/web";
 
 import { memoryFs } from "./memory-fs.ts";
@@ -99,6 +99,16 @@ export function cloneCommand(app: URL, { url, token }: Remote): string {
 export interface Auth {
   readonly username: string;
   readonly password: string;
+}
+
+/** Whether `ancestor` is in the history of `commit`. It fetches only the commit and its history (a
+ * Worker has 128 MB). */
+export async function descends(url: string, auth: Auth, ancestor: string, commit: string): Promise<boolean> {
+  const fs = memoryFs();
+  const dir = "/root";
+  await init({ fs, dir, defaultBranch: "main" });
+  await fetchGit({ fs, http, dir, url, onAuth: () => auth, ref: commit, singleBranch: true, tags: false });
+  return isDescendent({ fs, dir, oid: commit, ancestor, depth: -1 });
 }
 
 /** A pack with no object: the push of a commit that the repository has. */
