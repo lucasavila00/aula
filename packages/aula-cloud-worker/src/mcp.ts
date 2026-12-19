@@ -91,6 +91,7 @@ export function mcpServer(env: Env, config: Settings): McpServer {
           `Git URL (its token works for one hour): ${url}`,
           `git clone ${url}`,
           "Work on a branch (git switch -c <name>) and push it. A push to main is refused: call publish with the commit.",
+          `In aula.json of the root, set "cloud": "${config.app.origin}": aula then downloads its files from this app.`,
         ].join("\n"),
         false,
       );

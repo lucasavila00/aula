@@ -570,8 +570,8 @@ pub const PLAYER_FORMAT: u32 = 1;
 
 /// The text of `aula-player.json`, the manifest of the player of the version `aula`: the build of
 /// the page writes it next to `index.html`. `hosted` gives, by the tag of each language, the URL,
-/// the name and the SHA-256 of each hosted file that a root in it loads
-/// ([`crate::catalog::hosted_files`]): a host that runs the CLI copies them.
+/// the name and the SHA-256 of each hosted file that a root in it can load
+/// ([`crate::catalog::hosted_files`]): aula-cloud copies them, and serves its roots from the copies.
 pub fn player_manifest(aula: &str) -> String {
     let mut out = format!("{{\"format\":{PLAYER_FORMAT},\"aula\":");
     push_string(&mut out, aula);
@@ -1934,9 +1934,14 @@ mod tests {
                 .map(|file| file["name"].as_str().unwrap().to_owned())
                 .collect()
         };
-        assert_eq!(names("en"), ["aula-voice.avw"]);
-        assert_eq!(names("pt-BR"), ["aula-voice.avw", "tagger_pt.bin", "labels_pt.txt"]);
-        assert_eq!(names("es"), ["aula-voice.avw", "tagger_es.bin", "labels_es.txt"]);
+        // aula-voice and the tagger first, then each voice of the language and the stems.
+        assert_eq!(names("en")[..1], ["aula-voice.avw"]);
+        assert_eq!(names("pt-BR")[..3], ["aula-voice.avw", "tagger_pt.bin", "labels_pt.txt"]);
+        assert_eq!(names("es")[..3], ["aula-voice.avw", "tagger_es.bin", "labels_es.txt"]);
+        for tag in ["en", "pt-BR", "es"] {
+            assert!(names(tag).iter().any(|name| name == "major-125-pulse-0.wav"), "{tag}");
+        }
+        assert!(names("en").iter().any(|name| name == "tokenizer.json"));
         assert_eq!(
             manifest["hosted"]["en"][0]["url"],
             "https://aula.lucasavila.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw"

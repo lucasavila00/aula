@@ -231,8 +231,9 @@ function has(key: string, where: "--local" | "--remote", env: NodeJS.ProcessEnv)
 }
 
 /** Copies the hosted files of `language` of each player into R2, at hosted/<sha256>/<name>. It
- * skips a file that R2 has; a new one comes from aula's host, and its SHA-256 is checked. The
- * builds read them there: their Container cannot reach aula's host. Gives the count copied. */
+ * skips a file that R2 has; a new one comes from aula's host, and its SHA-256 is checked. The new
+ * files go to R2 in one bulk put. The builds and the app's route `/<sha256>/<name>` read them
+ * there: their Container cannot reach aula's host. Gives the count copied. */
 async function copyHosted(
   list: readonly Player[],
   language: string,
@@ -240,20 +241,29 @@ async function copyHosted(
   env: NodeJS.ProcessEnv,
 ): Promise<number> {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-hosted-"));
-  let copied = 0;
-  for (const [key, { url, sha256 }] of hostedFiles(list, language)) {
-    if (await has(key, where, env)) continue;
+  const files = [...hostedFiles(list, language)];
+  // Eight Wrangler processes at a time: each is a Node process of its own.
+  const kept: boolean[] = [];
+  for (let start = 0; start < files.length; start += 8) {
+    kept.push(...(await Promise.all(files.slice(start, start + 8).map(([key]) => has(key, where, env)))));
+  }
+  const puts: { key: string; file: string }[] = [];
+  for (const [index, [key, { url, sha256 }]] of files.entries()) {
+    if (kept[index] === true) continue;
     const answer = await fetch(url);
     if (!answer.ok) fail(`${url} gave ${String(answer.status)}`);
     const bytes = new Uint8Array(await answer.arrayBuffer());
     if (createHash("sha256").update(bytes).digest("hex") !== sha256) fail(`${url} does not have its SHA-256`);
     const file = join(temp.path, sha256);
     await writeFile(file, bytes);
-    wranglerOk(["r2", "object", "put", `${BUCKET}/${key}`, "--file", file, where], env);
-    console.log(`copied ${key}`);
-    copied++;
+    puts.push({ key, file });
   }
-  return copied;
+  if (puts.length === 0) return 0;
+  const manifest = join(temp.path, "puts.json");
+  await writeFile(manifest, JSON.stringify(puts));
+  wranglerOk(["r2", "bulk", "put", BUCKET, "--filename", manifest, where], env);
+  for (const { key } of puts) console.log(`copied ${key}`);
+  return puts.length;
 }
 
 async function deploy(dryRun: boolean): Promise<void> {

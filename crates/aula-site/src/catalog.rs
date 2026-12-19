@@ -131,14 +131,25 @@ pub fn languages() -> &'static [Language] {
     &LANGUAGES
 }
 
-/// The hosted files that `aula check` and `aula site` of a root in `language` load with the
-/// default voice: the aula-voice weight file of the language and the files that its tagger reads
-/// (none for English). A host that has these files of a language narrates its roots.
+/// Every hosted file that a root in `language` can load: the aula-voice weight file of the
+/// language, the files that its tagger reads (none for English), the files of each voice that
+/// speaks it, and the stems of the music. Each file is listed once. A host that has these files
+/// of a language serves every root in it (the `hosted` of `aula-player.json`).
 pub fn hosted_files(language: NarrationLanguage) -> Vec<PinnedFile> {
     let mut files = vec![language.info().aula_voice.file()];
     if let Some(tagger) = crate::taggers::tagger(language) {
         files.extend([tagger.weights.file(), tagger.labels.file()]);
     }
+    for voice in voices().iter().filter(|voice| voice.speaks(language)) {
+        files.extend(voice.files_in(language));
+    }
+    for track in crate::stems::tracks() {
+        for instrument in track.instruments {
+            files.extend(instrument.takes.iter().map(|take| take.file()));
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    files.retain(|file| seen.insert(file.sha256.clone()));
     files
 }
 

@@ -162,7 +162,7 @@ Put the app's URL in the `aula.json` of each root:
 { "entry": "./index.ts", "theme": "./theme.ts", "language": "en", "cloud": "https://videos.example.com" }
 ```
 
-Then the CLI downloads the voice weights from the app (`<APP_URL>/<sha256>/<name>`), not from `aula.lucasavila.com`, with the same SHA-256 check and the same cache (`~/.cache/aula/assets/`). The pages of `aula site` load them from the app too. So behind a firewall, only the app's domain must be allowed. The app has only the files that `deploy` copied into R2: the files of `AULA_LANGUAGE`.
+The `remote` tool tells Claude to set it. Then the CLI downloads the hosted files from the app (`<APP_URL>/<sha256>/<name>`), not from `aula.lucasavila.com`, with the same SHA-256 check and the same cache (`~/.cache/aula/assets/`). The pages of `aula site` load them from the app too. So behind a firewall, only the app's domain must be allowed. `deploy` copies every hosted file of `AULA_LANGUAGE` into R2: aula-voice, the tagger, the Phonon voices and the music stems (about 170 MB for English).
 
 ## The web app
 
