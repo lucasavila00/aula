@@ -11,7 +11,7 @@
 import { type Env, text } from "./env.ts";
 import { archivedRepository } from "./records.ts";
 import { type PackCommit, packCommits } from "./pack.ts";
-import { descends, MAIN, password, repository as openRepository, tokenEmail, validRepository } from "./repos.ts";
+import { descends, MAIN, repository as openRepository, tokenEmail, validRepository } from "./repos.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
 const PROTECTED = "main is protected: push a draft, then publish";
@@ -256,14 +256,11 @@ export async function guard(request: Request, env: Env, repository: string, path
         if (wrong != null) return pushError(start.features, wrong);
       }
       if (moves.length > 0) {
-        const token = await repo.createToken("read", 60);
-        const auth = { username: "x", password: password(token) };
         for (const move of moves) {
-          if (!(await keepsHead(move, commits, (commit) => descends(upstream, auth, move.old, commit)))) {
+          if (!(await keepsHead(move, commits, (commit) => descends(repo, move.old, commit)))) {
             refused.set(move.ref, notAppend(move.ref));
           }
         }
-        await repo.revokeToken(token.id);
         if (refused.size > 0) return refuse(start, refused);
       }
       body = whole;

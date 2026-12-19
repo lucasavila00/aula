@@ -77,9 +77,10 @@ export async function playerPage(
 }
 
 /** Waits until the build of the page (or of the player in a frame) is done, and plays. A page of
- * the app shows the player in an iframe: `plays` goes into it. */
+ * the app shows the player in an iframe: `plays` goes into the iframe when the page has one. */
 export async function plays(page: Page | FrameLocator): Promise<void> {
-  const frame = "goto" in page ? page.frameLocator("iframe") : page;
+  let frame: Page | FrameLocator = page;
+  if ("goto" in page && (await page.locator("iframe").count()) > 0) frame = page.frameLocator("iframe");
   const main = frame.locator("main");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   await frame.locator("main .play").click();
