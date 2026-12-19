@@ -7,26 +7,13 @@ import type { ArtifactsRenderCodeInput } from "./artifacts-types";
 export const MAX_LINES = 5000;
 
 /** The fallback for unknown formats and the full view of very long files. */
-export function ArtifactsPlainCode({
-  lines,
-  className,
-}: {
-  lines: string[];
-  className?: string;
-}) {
+export function ArtifactsPlainCode({ lines, className }: { lines: string[]; className?: string }) {
   return (
-    <table
-      className={cn(
-        "min-w-full border-collapse font-mono text-xs leading-5",
-        className,
-      )}
-    >
+    <table className={cn("min-w-full border-collapse font-mono text-xs leading-5", className)}>
       <tbody>
         {lines.map((line, index) => (
           <tr key={index}>
-            <td className="w-px py-0 pr-4 pl-4 text-right align-top text-kumo-subtle select-none">
-              {index + 1}
-            </td>
+            <td className="w-px py-0 pr-4 pl-4 text-right align-top text-kumo-subtle select-none">{index + 1}</td>
             <td
               className="py-0 pr-4 align-top whitespace-pre text-kumo-default"
               // Inline too: Kumo's standalone CSS has no `whitespace-pre`.
@@ -80,5 +67,4 @@ function ArtifactsCode({ path, contents, lines }: ArtifactsRenderCodeInput) {
 }
 
 /** Override the renderer locally, including opting into plain text for all files. */
-export const CodeView =
-  createContext<ComponentType<ArtifactsRenderCodeInput>>(ArtifactsCode);
+export const CodeView = createContext<ComponentType<ArtifactsRenderCodeInput>>(ArtifactsCode);

@@ -2,16 +2,8 @@ import { ArrowLeftIcon, GitDiffIcon } from "@phosphor-icons/react";
 import { useRef, useState, type ReactNode } from "react";
 import { Badge, Tabs, cn } from "@cloudflare/kumo";
 import { ArtifactsCommitRow } from "./artifacts-commits";
-import {
-  useArrivalFocus,
-  useArtifactsCompare,
-  useArtifactsView,
-} from "./artifacts-context";
-import {
-  ArtifactsDiffBrowser,
-  ArtifactsDiffToolbar,
-  type ArtifactsDiffListHandle,
-} from "./artifacts-diff";
+import { useArrivalFocus, useArtifactsCompare, useArtifactsView } from "./artifacts-context";
+import { ArtifactsDiffBrowser, ArtifactsDiffToolbar, type ArtifactsDiffListHandle } from "./artifacts-diff";
 import { ArtifactsRefPicker } from "./artifacts-repo-browser";
 import {
   ArtifactsEmpty,
@@ -32,11 +24,7 @@ import type { ArtifactsDiffMode, ArtifactsError } from "./artifacts-types";
  * such as in a repository with no commits: an empty state, not an error.
  */
 function isNothingToCompare(error: ArtifactsError) {
-  return (
-    error.code === "NOT_FOUND" ||
-    error.code === 404 ||
-    /nothing to compare/i.test(error.message)
-  );
+  return error.code === "NOT_FOUND" || error.code === 404 || /nothing to compare/i.test(error.message);
 }
 
 function CompareSkeleton() {
@@ -47,15 +35,8 @@ function CompareSkeleton() {
         count={4}
         row={(index) => (
           <div className={ROW_CLASSES}>
-            <ArtifactsSkeletonShape
-              className="size-4 rounded-sm"
-              delay={index * 0.08}
-            />
-            <ArtifactsSkeletonText
-              width={SKELETON_WIDTHS[index]!}
-              delay={index * 0.08}
-              className="flex-1"
-            />
+            <ArtifactsSkeletonShape className="size-4 rounded-sm" delay={index * 0.08} />
+            <ArtifactsSkeletonText width={SKELETON_WIDTHS[index]!} delay={index * 0.08} className="flex-1" />
           </div>
         )}
       />
@@ -64,13 +45,7 @@ function CompareSkeleton() {
 }
 
 /** A tab's count. `more` when limits left out an unknown number. */
-function CountBadge({
-  count,
-  more = false,
-}: {
-  count: number;
-  more?: boolean;
-}) {
+function CountBadge({ count, more = false }: { count: number; more?: boolean }) {
   return (
     <Badge variant="secondary">
       {count.toLocaleString("en-US")}
@@ -144,9 +119,7 @@ export function ArtifactsCompare({ className }: ArtifactsCompareProps) {
           aria-label={labels.compareViews}
           listClassName="h-10 border-b-0 pt-2"
           value={shown}
-          onValueChange={(value) =>
-            setView(value === "commits" ? "commits" : "files")
-          }
+          onValueChange={(value) => setView(value === "commits" ? "commits" : "files")}
           tabs={[
             {
               value: "files",
@@ -204,10 +177,7 @@ export function ArtifactsCompare({ className }: ArtifactsCompareProps) {
               </ul>
             </section>
           ) : (
-            <section
-              aria-label={labels.changedFiles}
-              className="flex min-h-0 flex-1 flex-col"
-            >
+            <section aria-label={labels.changedFiles} className="flex min-h-0 flex-1 flex-col">
               <ArtifactsDiffBrowser
                 ref={diffs}
                 files={data.files}
@@ -232,10 +202,7 @@ export function ArtifactsCompare({ className }: ArtifactsCompareProps) {
       {...focus}
       data-artifacts-part="compare"
       data-status={repoState.isEmptyRepo || !compare ? "empty" : status}
-      className={cn(
-        "flex min-h-0 flex-1 flex-col text-pretty outline-none",
-        className,
-      )}
+      className={cn("flex min-h-0 flex-1 flex-col text-pretty outline-none", className)}
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-kumo-hairline px-4 py-2">
         <ArtifactsRefPicker
@@ -244,10 +211,7 @@ export function ArtifactsCompare({ className }: ArtifactsCompareProps) {
           onValueChange={(ref) => go({ base: ref })}
           className="w-auto max-w-64 min-w-32"
         />
-        <ArrowLeftIcon
-          aria-hidden
-          className="size-3.5 shrink-0 text-kumo-subtle"
-        />
+        <ArrowLeftIcon aria-hidden className="size-3.5 shrink-0 text-kumo-subtle" />
         <ArtifactsRefPicker
           label={labels.compareHead}
           value={head}

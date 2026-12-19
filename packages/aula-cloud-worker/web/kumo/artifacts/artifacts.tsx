@@ -16,25 +16,18 @@ export function Artifacts(props: ArtifactsProps) {
   );
   // Without `renderDiff`, an outer `DiffView` provider still applies.
   if (props.renderDiff) {
-    block = (
-      <DiffView.Provider value={props.renderDiff}>{block}</DiffView.Provider>
-    );
+    block = <DiffView.Provider value={props.renderDiff}>{block}</DiffView.Provider>;
   }
   // Without `renderFileIcon`, an outer `FileIconView` provider still applies.
   if (props.renderFileIcon) {
-    block = (
-      <FileIconView.Provider value={props.renderFileIcon}>
-        {block}
-      </FileIconView.Provider>
-    );
+    block = <FileIconView.Provider value={props.renderFileIcon}>{block}</FileIconView.Provider>;
   }
   return block;
 }
 
 /** Edit the repository layout here without losing the list and create routes. */
 export function ArtifactsLayout({ repository }: { repository?: ReactNode }) {
-  const { props, location, creating, namespace, hasFileSidebar } =
-    useArtifactsView();
+  const { props, location, creating, namespace, hasFileSidebar } = useArtifactsView();
   return (
     <div
       data-artifacts-root=""
@@ -46,21 +39,14 @@ export function ArtifactsLayout({ repository }: { repository?: ReactNode }) {
         props.className,
       )}
     >
-      {location ? (
-        (repository ?? <ArtifactsRepoBrowser />)
-      ) : (
-        <ArtifactsRepoList key={namespace} />
-      )}
+      {location ? (repository ?? <ArtifactsRepoBrowser />) : <ArtifactsRepoList key={namespace} />}
     </div>
   );
 }
 
 export type * from "./artifacts-types";
 export { formatLocation, parseLocation } from "./artifacts-utils";
-export {
-  ArtifactsCompare,
-  type ArtifactsCompareProps,
-} from "./artifacts-compare";
+export { ArtifactsCompare, type ArtifactsCompareProps } from "./artifacts-compare";
 export {
   ArtifactsDiff,
   ArtifactsDiffBrowser,

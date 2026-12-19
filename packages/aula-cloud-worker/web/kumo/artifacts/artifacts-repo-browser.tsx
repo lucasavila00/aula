@@ -20,17 +20,25 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { Banner, Breadcrumbs, Button, buttonVariants, Combobox, DropdownMenu, LayerCard, LayerDialog, Popover, Tabs, cn, useLinkComponent } from "@cloudflare/kumo";
+import {
+  Banner,
+  Breadcrumbs,
+  Button,
+  buttonVariants,
+  Combobox,
+  DropdownMenu,
+  LayerCard,
+  LayerDialog,
+  Popover,
+  Tabs,
+  cn,
+  useLinkComponent,
+} from "@cloudflare/kumo";
 import { ArtifactsFileIcon } from "./artifacts-file-icon";
 import { ArtifactsCloneButton, ArtifactsRepoMenu } from "./artifacts-actions";
 import { ArtifactsCommits, ArtifactsCommitView } from "./artifacts-commits";
 import { ArtifactsCompare } from "./artifacts-compare";
-import {
-  ArtifactsLink,
-  useArtifactsView,
-  useArtifacts,
-  isModifiedClick,
-} from "./artifacts-context";
+import { ArtifactsLink, useArtifactsView, useArtifacts, isModifiedClick } from "./artifacts-context";
 import { useRepositories } from "./artifacts-data";
 import { ArtifactsFileSheet, ArtifactsFileTree } from "./artifacts-file-tree";
 import {
@@ -40,12 +48,7 @@ import {
   ArtifactsFileView,
   ArtifactsFinder,
 } from "./artifacts-files";
-import {
-  useCurrentRef,
-  useRefChoices,
-  type RefChoice,
-  type RefChoiceGroup,
-} from "./artifacts-refs";
+import { useCurrentRef, useRefChoices, type RefChoice, type RefChoiceGroup } from "./artifacts-refs";
 import {
   ArtifactsErrorState,
   ArtifactsFileLabel,
@@ -61,19 +64,13 @@ import {
 } from "./artifacts-shared";
 import { ArtifactsTokens } from "./artifacts-tokens";
 import type { ArtifactsTab } from "./artifacts-types";
-import {
-  baseName,
-  formatLocation,
-  quotaErrorMessage,
-  refLabel,
-} from "./artifacts-utils";
+import { baseName, formatLocation, quotaErrorMessage, refLabel } from "./artifacts-utils";
 
 /**
  * One row, always 44px: Kumo's smallest breadcrumbs are 40px, so with padding
  * a file's path would make the bar taller than at the root.
  */
-const BAR_CLASSES =
-  "flex h-11 shrink-0 items-center gap-2 border-b border-kumo-hairline px-4";
+const BAR_CLASSES = "flex h-11 shrink-0 items-center gap-2 border-b border-kumo-hairline px-4";
 
 // =============================================================================
 // RepoBrowser: the default layout of one repository
@@ -94,8 +91,7 @@ export interface ArtifactsRepoBrowserProps {
  * instead of copying the switch.
  */
 export function ArtifactsRepoContent() {
-  const { queries, location, finderOpen, repoState, hasFileSidebar } =
-    useArtifactsView();
+  const { queries, location, finderOpen, repoState, hasFileSidebar } = useArtifactsView();
   if (!location) return null;
   if (location.tab === "tokens") return <ArtifactsTokens />;
   if (location.tab === "compare") return <ArtifactsCompare />;
@@ -109,11 +105,7 @@ export function ArtifactsRepoContent() {
       <ArtifactsFileView toolbar={false} />
     ) : (
       <ArtifactsFiles
-        emptyActions={
-          repoState.isEmptyRepo ? (
-            <ArtifactsCloneButton size="base" variant="primary" />
-          ) : undefined
-        }
+        emptyActions={repoState.isEmptyRepo ? <ArtifactsCloneButton size="base" variant="primary" /> : undefined}
       />
     );
   }
@@ -125,17 +117,11 @@ export function ArtifactsRepoContent() {
     <div className="flex min-h-36 flex-1 flex-col @min-[640px]/artifacts:grid @min-[640px]/artifacts:grid-cols-[auto_minmax(0,1fr)] @min-[640px]/artifacts:grid-rows-[minmax(0,1fr)]">
       <TreeColumn current={readme} />
       <div className="h-full min-h-0 min-w-0 flex-1">
-        {finderOpen && (
-          <ArtifactsFinder className="h-full overflow-auto overscroll-contain" />
-        )}
+        {finderOpen && <ArtifactsFinder className="h-full overflow-auto overscroll-contain" />}
         {/* Keep media and scroll position when the user cancels search. */}
         <div hidden={finderOpen} className="h-full">
           {location.file || asReadme ? (
-            <ArtifactsFileView
-              readme={!location.file}
-              toolbar={false}
-              className="h-full"
-            />
+            <ArtifactsFileView readme={!location.file} toolbar={false} className="h-full" />
           ) : (
             <ArtifactsFiles className="h-full overflow-auto overscroll-contain" />
           )}
@@ -161,16 +147,9 @@ function TreeColumn({ current }: { current: string | undefined }) {
     return () => observer.disconnect();
   }, []);
   return (
-    <div
-      ref={column}
-      className="min-h-0 self-stretch @max-[640px]/artifacts:hidden"
-    >
+    <div ref={column} className="min-h-0 self-stretch @max-[640px]/artifacts:hidden">
       {/* Keep the tree mounted so reopening restores expanded folders and scroll. */}
-      <div
-        id={sidebarId}
-        hidden={!sidebarOpen}
-        className="h-full w-64 border-r border-kumo-hairline"
-      >
+      <div id={sidebarId} hidden={!sidebarOpen} className="h-full w-64 border-r border-kumo-hairline">
         {visible && <ArtifactsFileTree current={current} className="h-full" />}
       </div>
     </div>
@@ -181,19 +160,13 @@ function TreeColumn({ current }: { current: string | undefined }) {
  * One repository: header, tabs, the path bar, then `RepoContent`. Compose
  * the parts yourself for another layout.
  */
-export function ArtifactsRepoBrowser({
-  back = true,
-  className,
-}: ArtifactsRepoBrowserProps) {
-  const { queries, location, labels, repoState, hasFileSidebar } =
-    useArtifactsView();
+export function ArtifactsRepoBrowser({ back = true, className }: ArtifactsRepoBrowserProps) {
+  const { queries, location, labels, repoState, hasFileSidebar } = useArtifactsView();
   if (!location) return null;
   const beforePush = repoState.isEmptyRepo && location.tab === "files";
   const { repo } = queries;
   const hasSplitPane =
-    hasFileSidebar ||
-    location.tab === "compare" ||
-    (location.tab === "commits" && Boolean(location.commit));
+    hasFileSidebar || location.tab === "compare" || (location.tab === "commits" && Boolean(location.commit));
   return (
     <LayerCard
       data-artifacts-part="repo-browser"
@@ -255,26 +228,16 @@ const SWITCHER_LIMIT = 50;
  * repositories of every namespace, like the explorer's switcher.
  */
 function RepoSwitcher() {
-  const { location, props, labels, namespaces, generation } =
-    useArtifactsView();
+  const { location, props, labels, namespaces, generation } = useArtifactsView();
   const [open, setOpen] = useState(false);
   const repos = useRepositories(props.repos, namespaces, generation, !open);
   if (!location) return null;
-  const name = (
-    <span className="truncate font-medium text-kumo-default">
-      {location.repo}
-    </span>
-  );
+  const name = <span className="truncate font-medium text-kumo-default">{location.repo}</span>;
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenu.Trigger
         render={
-          <Button
-            variant="ghost"
-            size="sm"
-            className="max-w-64 min-w-0 shrink"
-            title={labels.switchRepository}
-          />
+          <Button variant="ghost" size="sm" className="max-w-64 min-w-0 shrink" title={labels.switchRepository} />
         }
       >
         {name}
@@ -288,13 +251,7 @@ function RepoSwitcher() {
 }
 
 /** The switcher owns the request so reopening the popup can reuse its rows. */
-function RepoSwitcherItems({
-  current,
-  repos,
-}: {
-  current: string;
-  repos: ReturnType<typeof useRepositories>;
-}) {
+function RepoSwitcherItems({ current, repos }: { current: string; repos: ReturnType<typeof useRepositories> }) {
   const { labels, navigate, namespace } = useArtifactsView();
   const items = repos?.data?.items;
   if (!items && !repos?.error) {
@@ -302,9 +259,7 @@ function RepoSwitcherItems({
   }
   // The open repository is where you are, so it isn't offered.
   const others = (items ?? []).filter(
-    (repo) =>
-      repo.name !== current ||
-      (repo.namespace !== undefined && repo.namespace !== namespace),
+    (repo) => repo.name !== current || (repo.namespace !== undefined && repo.namespace !== namespace),
   );
   const shown = others.slice(0, SWITCHER_LIMIT);
   // Use the same description as the list to distinguish duplicate names.
@@ -314,23 +269,18 @@ function RepoSwitcherItems({
     if (names.has(name)) duplicates.add(name);
     names.add(name);
   }
-  const more =
-    !!repos?.error || others.length > shown.length || repos?.data?.hasMore;
+  const more = !!repos?.error || others.length > shown.length || repos?.data?.hasMore;
   return (
     <>
       {shown.map((repo) => (
         <DropdownMenu.Item
           key={`${repo.namespace ?? ""}/${repo.name}`}
-          onClick={() =>
-            navigate({ namespace: repo.namespace, repo: repo.name })
-          }
+          onClick={() => navigate({ namespace: repo.namespace, repo: repo.name })}
         >
           <span className="grid max-w-80 min-w-0 gap-0.5">
             <span className="truncate">{repo.name}</span>
             {duplicates.has(repo.name) && repo.description && (
-              <span className="truncate text-xs text-kumo-subtle">
-                {repo.description}
-              </span>
+              <span className="truncate text-xs text-kumo-subtle">{repo.description}</span>
             )}
           </span>
         </DropdownMenu.Item>
@@ -339,9 +289,7 @@ function RepoSwitcherItems({
       {(more || shown.length === 0) && (
         <>
           {shown.length > 0 && <DropdownMenu.Separator />}
-          <DropdownMenu.Item onClick={() => navigate(null)}>
-            {labels.allRepositories}
-          </DropdownMenu.Item>
+          <DropdownMenu.Item onClick={() => navigate(null)}>{labels.allRepositories}</DropdownMenu.Item>
         </>
       )}
     </>
@@ -368,13 +316,7 @@ export interface ArtifactsRepoHeaderProps {
 }
 
 /** Offer Show more only when the description exceeds two lines. */
-function RepoDescription({
-  description,
-  hideOnMobile,
-}: {
-  description: string;
-  hideOnMobile: boolean;
-}) {
+function RepoDescription({ description, hideOnMobile }: { description: string; hideOnMobile: boolean }) {
   const { labels } = useArtifactsView();
   const id = useId();
   const ref = useRef<HTMLParagraphElement>(null);
@@ -424,10 +366,7 @@ function RepoDescription({
           aria-expanded={expanded}
           aria-controls={id}
           onClick={() => setExpanded((was) => !was)}
-          className={cn(
-            "-ml-1.5 justify-self-start @max-[640px]/artifacts:min-h-8",
-            visibility,
-          )}
+          className={cn("-ml-1.5 justify-self-start @max-[640px]/artifacts:min-h-8", visibility)}
         >
           {expanded ? labels.showLess : labels.showMore}
         </Button>
@@ -441,11 +380,7 @@ function RepoDescription({
  * the name and the description. Below 640px the header puts actions in a sheet. Folders and
  * commit views keep the repository description.
  */
-export function ArtifactsRepoHeader({
-  back = true,
-  actions,
-  className,
-}: ArtifactsRepoHeaderProps) {
+export function ArtifactsRepoHeader({ back = true, actions, className }: ArtifactsRepoHeaderProps) {
   const { queries, location, labels, namespace, arrival } = useArtifactsView();
   const heading = useRef<HTMLHeadingElement>(null);
   // Claim focus before the file or folder effect can scroll a tall README.
@@ -454,16 +389,13 @@ export function ArtifactsRepoHeader({
     if (!title || arrival.current !== "repository") return;
     arrival.current = false;
     title.focus({ preventScroll: true });
-    const header = title.closest<HTMLElement>(
-      '[data-artifacts-part="repo-header"]',
-    );
+    const header = title.closest<HTMLElement>('[data-artifacts-part="repo-header"]');
     if (header) scrollElementIntoContainer(header, { block: "nearest" });
   }, [arrival, location?.repo, namespace]);
   if (!location) return null;
   const info = queries.repo?.data;
   const name = location.repo;
-  const hideMobileDescription =
-    Boolean(location.file) || location.tab === "tokens";
+  const hideMobileDescription = Boolean(location.file) || location.tab === "tokens";
 
   return (
     <div
@@ -471,9 +403,7 @@ export function ArtifactsRepoHeader({
       className={cn(
         "grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 gap-y-2 pt-3 pr-2 pb-2 pl-1 @min-[640px]/artifacts:grid-cols-[minmax(0,1fr)_auto] @min-[640px]/artifacts:gap-x-3 @min-[640px]/artifacts:px-4",
         // Keep the back and menu buttons beside the name as the description grows.
-        info?.description &&
-          !hideMobileDescription &&
-          "@max-[640px]/artifacts:items-start",
+        info?.description && !hideMobileDescription && "@max-[640px]/artifacts:items-start",
         className,
       )}
     >
@@ -504,10 +434,7 @@ export function ArtifactsRepoHeader({
             <ArtifactsLink
               to={null}
               title={labels.backToRepositories}
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "sm" }),
-                "max-w-[40%] min-w-0 shrink-0",
-              )}
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-w-[40%] min-w-0 shrink-0")}
             >
               <span className="truncate">{labels.repositories}</span>
             </ArtifactsLink>
@@ -528,22 +455,14 @@ export function ArtifactsRepoHeader({
         )}
       >
         {/* One line; the full name on hover, as GitHub's repo title does. */}
-        <h2
-          ref={heading}
-          tabIndex={-1}
-          className={cn(TITLE_CLASSES, "@max-[640px]/artifacts:text-lg")}
-          title={name}
-        >
+        <h2 ref={heading} tabIndex={-1} className={cn(TITLE_CLASSES, "@max-[640px]/artifacts:text-lg")} title={name}>
           <span className="truncate">{name}</span>
         </h2>
         {!info && !queries.repo?.error && (
           <ArtifactsSkeletonText
             size="sm"
             width={100}
-            className={cn(
-              "w-72 max-w-full",
-              hideMobileDescription && "@max-[640px]/artifacts:hidden",
-            )}
+            className={cn("w-72 max-w-full", hideMobileDescription && "@max-[640px]/artifacts:hidden")}
           />
         )}
         {info?.description && (
@@ -576,16 +495,7 @@ export function ArtifactsRepoHeader({
  * has `tokens`), as Kumo underline tabs. With `getHref` each tab is a link.
  */
 export function ArtifactsRepoTabs({ className }: { className?: string }) {
-  const {
-    location,
-    navigate,
-    hrefFor,
-    withNamespace,
-    place,
-    props,
-    labels,
-    hasCompare,
-  } = useArtifactsView();
+  const { location, navigate, hrefFor, withNamespace, place, props, labels, hasCompare } = useArtifactsView();
   const LinkComponent = useLinkComponent();
   if (!location) return null;
 
@@ -607,19 +517,15 @@ export function ArtifactsRepoTabs({ className }: { className?: string }) {
   }
   // Phones reach Tokens from the action sheet; the tab shows only while open.
   const phoneHidden = (value: ArtifactsTab) =>
-    value === "tokens" && location.tab !== "tokens"
-      ? "@max-[640px]/artifacts:hidden"
-      : undefined;
-  const routerOwnsClicks =
-    props.location !== undefined && props.onLocationChange === undefined;
+    value === "tokens" && location.tab !== "tokens" ? "@max-[640px]/artifacts:hidden" : undefined;
+  const routerOwnsClicks = props.location !== undefined && props.onLocationChange === undefined;
 
   // Compare starts with the open branch against the default branch.
   const target = (tab: ArtifactsTab) => ({
     repo: location.repo,
     ref: location.ref,
     tab,
-    ...(tab === "compare" &&
-      location.tab !== "compare" && { head: location.ref }),
+    ...(tab === "compare" && location.tab !== "compare" && { head: location.ref }),
     ...(tab === "compare" &&
       location.tab === "compare" && {
         base: location.base,
@@ -629,10 +535,7 @@ export function ArtifactsRepoTabs({ className }: { className?: string }) {
   });
 
   return (
-    <div
-      data-artifacts-part="repo-tabs"
-      className={cn("flex shrink-0 items-center", className)}
-    >
+    <div data-artifacts-part="repo-tabs" className={cn("flex shrink-0 items-center", className)}>
       <Tabs
         className="min-w-0 flex-1"
         variant="underline"
@@ -667,10 +570,7 @@ export function ArtifactsRepoTabs({ className }: { className?: string }) {
                   onClick={(event: MouseEvent<HTMLAnchorElement>) => {
                     if (isModifiedClick(event)) return;
                     if (routerOwnsClicks) {
-                      if (
-                        formatLocation(withNamespace(target(value))) === place
-                      )
-                        event.preventDefault();
+                      if (formatLocation(withNamespace(target(value))) === place) event.preventDefault();
                       return;
                     }
                     event.preventDefault();
@@ -690,14 +590,9 @@ export function ArtifactsRepoTabs({ className }: { className?: string }) {
 // PathBar: the ref picker, breadcrumbs, Find a file
 // =============================================================================
 
-const CRUMB_LINK =
-  "min-w-0 truncate text-kumo-subtle no-underline hover:text-kumo-default";
+const CRUMB_LINK = "min-w-0 truncate text-kumo-subtle no-underline hover:text-kumo-default";
 
-function ParentFolderPopover({
-  folders,
-}: {
-  folders: { name: string; path: string }[];
-}) {
+function ParentFolderPopover({ folders }: { folders: { name: string; path: string }[] }) {
   const { location, labels } = useArtifactsView();
   if (!location) return null;
   const root = { repo: location.repo, ref: location.ref };
@@ -719,18 +614,13 @@ function ParentFolderPopover({
       <Popover.Portal>
         <Popover.Positioner align="start" sideOffset={6}>
           <Popover.Popup className="grid max-h-[min(22rem,var(--available-height))] w-52 overflow-y-auto p-1">
-            <Popover.Title className="sr-only">
-              {labels.parentFolders}
-            </Popover.Title>
+            <Popover.Title className="sr-only">{labels.parentFolders}</Popover.Title>
             {folders.map((folder) => (
               <ArtifactsLink
                 key={folder.path}
                 to={{ ...root, path: folder.path }}
                 title={folder.path}
-                className={cn(
-                  buttonVariants({ size: "sm", variant: "ghost" }),
-                  "w-full min-w-0 justify-start gap-2",
-                )}
+                className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "w-full min-w-0 justify-start gap-2")}
               >
                 <FolderIcon className="size-3.5 shrink-0 text-kumo-subtle" />
                 <span className="truncate">{folder.name}</span>
@@ -759,18 +649,10 @@ export function ArtifactsBreadcrumbs({ className }: { className?: string }) {
   }));
 
   return (
-    <Breadcrumbs
-      size="sm"
-      aria-label={labels.path}
-      className={cn("min-w-0 flex-[1_1_12rem]", className)}
-    >
+    <Breadcrumbs size="sm" aria-label={labels.path} className={cn("min-w-0 flex-[1_1_12rem]", className)}>
       {current ? (
         <>
-          <ArtifactsLink
-            to={root}
-            title={location.repo}
-            className={cn(CRUMB_LINK, "max-w-[25%] shrink-0")}
-          >
+          <ArtifactsLink to={root} title={location.repo} className={cn(CRUMB_LINK, "max-w-[25%] shrink-0")}>
             {location.repo}
           </ArtifactsLink>
           <Breadcrumbs.Separator />
@@ -793,11 +675,7 @@ export function ArtifactsBreadcrumbs({ className }: { className?: string }) {
             ])
           )}
           <Breadcrumbs.Current>
-            {location.file ? (
-              <ArtifactsFileLabel key={current} name={current} />
-            ) : (
-              current
-            )}
+            {location.file ? <ArtifactsFileLabel key={current} name={current} /> : current}
           </Breadcrumbs.Current>
         </>
       ) : (
@@ -807,8 +685,7 @@ export function ArtifactsBreadcrumbs({ className }: { className?: string }) {
   );
 }
 
-const BRANCH_MOTION =
-  "duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
+const BRANCH_MOTION = "duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
 
 /** Measure the ref at its final width so long names stay stable during the
  * phone animation. Beside the sidebar toggle, the picker changes instantly. */
@@ -841,40 +718,20 @@ function CompactBranchButton({
       aria-haspopup={mobile ? "dialog" : undefined}
       onClick={onOpenSheet}
     >
-      <span
-        aria-hidden
-        className={cn(
-          "flex shrink-0 items-center",
-          mobile ? "w-[100cqw] pr-3" : "w-44 pr-2",
-        )}
-      >
-        <span
-          className={cn(
-            "flex shrink-0 justify-center",
-            mobile ? "w-10" : "w-6.5",
-          )}
-        >
+      <span aria-hidden className={cn("flex shrink-0 items-center", mobile ? "w-[100cqw] pr-3" : "w-44 pr-2")}>
+        <span className={cn("flex shrink-0 justify-center", mobile ? "w-10" : "w-6.5")}>
           <GitBranchIcon />
         </span>
         <span
           className={cn(
             "flex min-w-0 flex-1 items-center gap-2",
             !expanded && "invisible opacity-0",
-            mobile &&
-              "transition-[opacity,visibility] duration-75 ease-out motion-reduce:transition-none",
+            mobile && "transition-[opacity,visibility] duration-75 ease-out motion-reduce:transition-none",
             mobile && expanded && "delay-[125ms]",
           )}
         >
-          <ArtifactsFileLabel
-            name={name}
-            className={cn("flex-1", !mobile && "font-mono")}
-          />
-          <Caret
-            className={cn(
-              "shrink-0 text-kumo-subtle",
-              mobile ? "size-4" : "size-3.5",
-            )}
-          />
+          <ArtifactsFileLabel name={name} className={cn("flex-1", !mobile && "font-mono")} />
+          <Caret className={cn("shrink-0 text-kumo-subtle", mobile ? "size-4" : "size-3.5")} />
         </span>
       </span>
     </Button>
@@ -910,8 +767,10 @@ export function ArtifactsRefPicker({
 }) {
   const { location, labels } = useArtifactsView();
   const [query, setQuery] = useState("");
-  const { current, currentChoice, groups, pick, refsError, refetchRefs } =
-    useRefChoices(query, { ref: selected, onPick: onValueChange });
+  const { current, currentChoice, groups, pick, refsError, refetchRefs } = useRefChoices(query, {
+    ref: selected,
+    onPick: onValueChange,
+  });
   if (!location) return null;
   const name = label ?? labels.branchOrTag;
 
@@ -921,9 +780,7 @@ export function ArtifactsRefPicker({
         items={groups}
         filter={null}
         value={currentChoice}
-        isItemEqualToValue={(item: RefChoice, value: RefChoice) =>
-          item.ref === value.ref
-        }
+        isItemEqualToValue={(item: RefChoice, value: RefChoice) => item.ref === value.ref}
         size="sm"
         // Enter opens the first matching option.
         autoHighlight
@@ -944,27 +801,18 @@ export function ArtifactsRefPicker({
           <Combobox.TriggerValue
             className="w-full"
             render={
-              <button
-                type="button"
-                aria-label={name}
-                title={current ? labels.refButton(refLabel(current)) : name}
-              />
+              <button type="button" aria-label={name} title={current ? labels.refButton(refLabel(current)) : name} />
             }
           >
             {(value: unknown) => {
               const shown =
-                value &&
-                typeof value === "object" &&
-                "ref" in value &&
-                typeof value.ref === "string"
+                value && typeof value === "object" && "ref" in value && typeof value.ref === "string"
                   ? value.ref
                   : current;
               return (
                 <span className="flex min-w-0 items-center gap-1.5">
                   <GitBranchIcon className="size-3.5 shrink-0 text-kumo-subtle" />
-                  <span className="min-w-0 truncate font-mono text-xs">
-                    {refLabel(shown) || labels.branchOrTag}
-                  </span>
+                  <span className="min-w-0 truncate font-mono text-xs">{refLabel(shown) || labels.branchOrTag}</span>
                 </span>
               );
             }}
@@ -977,23 +825,13 @@ export function ArtifactsRefPicker({
             spellCheck={false}
             onKeyDown={(event) => {
               // Keep an empty search open so the user can correct it.
-              if (
-                event.key === "Enter" &&
-                !groups.length &&
-                !event.nativeEvent.isComposing
-              ) {
+              if (event.key === "Enter" && !groups.length && !event.nativeEvent.isComposing) {
                 event.preventDefault();
                 event.preventBaseUIHandler();
               }
             }}
           />
-          {refsError && (
-            <RefError
-              hasChoices={groups.length > 0}
-              error={refsError}
-              onRetry={refetchRefs}
-            />
-          )}
+          {refsError && <RefError hasChoices={groups.length > 0} error={refsError} onRetry={refetchRefs} />}
           {!refsError && <Combobox.Empty>{labels.noRefMatches}</Combobox.Empty>}
           <Combobox.List>
             {(group: RefChoiceGroup) => (
@@ -1001,21 +839,10 @@ export function ArtifactsRefPicker({
                 <Combobox.GroupLabel>{group.value}</Combobox.GroupLabel>
                 <Combobox.Collection>
                   {(item: RefChoice) => (
-                    <Combobox.Item
-                      key={item.key}
-                      value={item}
-                      className="grid-cols-[minmax(0,1fr)_16px]"
-                    >
+                    <Combobox.Item key={item.key} value={item} className="grid-cols-[minmax(0,1fr)_16px]">
                       <span className="flex min-w-0 items-baseline gap-2">
-                        <ArtifactsFileLabel
-                          name={item.label}
-                          className="font-mono text-xs"
-                        />
-                        {item.hint && (
-                          <span className="ml-auto shrink-0 text-xs text-kumo-subtle">
-                            {item.hint}
-                          </span>
-                        )}
+                        <ArtifactsFileLabel name={item.label} className="font-mono text-xs" />
+                        {item.hint && <span className="ml-auto shrink-0 text-xs text-kumo-subtle">{item.hint}</span>}
                       </span>
                     </Combobox.Item>
                   )}
@@ -1086,19 +913,11 @@ function BranchSheetBody({ close }: { close: () => void }) {
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault();
-            rows.current
-              ?.querySelector<HTMLElement>("[data-artifacts-row]")
-              ?.click();
+            rows.current?.querySelector<HTMLElement>("[data-artifacts-row]")?.click();
           }
         }}
       />
-      {refsError && (
-        <RefError
-          hasChoices={groups.length > 0}
-          error={refsError}
-          onRetry={refetchRefs}
-        />
-      )}
+      {refsError && <RefError hasChoices={groups.length > 0} error={refsError} onRetry={refetchRefs} />}
       <div ref={rows} data-artifacts-rows="" className="[contain:inline-size]">
         {groups.map((group) => (
           <ArtifactsSheetGroup key={group.kind} title={group.value}>
@@ -1114,28 +933,17 @@ function BranchSheetBody({ close }: { close: () => void }) {
                   onClick={() => onPick(item.ref)}
                 >
                   <span className="grid min-w-0 flex-1">
-                    <ArtifactsFileLabel
-                      name={item.label}
-                      className="font-mono text-sm"
-                    />
-                    {item.hint && (
-                      <span className="truncate text-sm font-normal text-kumo-subtle">
-                        {item.hint}
-                      </span>
-                    )}
+                    <ArtifactsFileLabel name={item.label} className="font-mono text-sm" />
+                    {item.hint && <span className="truncate text-sm font-normal text-kumo-subtle">{item.hint}</span>}
                   </span>
-                  {item.current && (
-                    <CheckIcon aria-hidden className="size-5 shrink-0" />
-                  )}
+                  {item.current && <CheckIcon aria-hidden className="size-5 shrink-0" />}
                 </button>
               </li>
             ))}
           </ArtifactsSheetGroup>
         ))}
         {!refsError && groups.length === 0 && (
-          <p className="m-0 py-6 text-center text-sm text-kumo-subtle">
-            {labels.noRefMatches}
-          </p>
+          <p className="m-0 py-6 text-center text-sm text-kumo-subtle">{labels.noRefMatches}</p>
         )}
       </div>
     </div>
@@ -1146,9 +954,7 @@ function BranchSheetBody({ close }: { close: () => void }) {
 const firstFinderResult = (from: HTMLElement) =>
   from
     .closest("[data-artifacts-root]")
-    ?.querySelector<HTMLElement>(
-      '[data-artifacts-part="finder"] [data-artifacts-row]',
-    );
+    ?.querySelector<HTMLElement>('[data-artifacts-part="finder"] [data-artifacts-row]');
 
 /**
  * The branch picker, breadcrumbs and file finder sit under the tabs.
@@ -1175,8 +981,7 @@ export function ArtifactsPathBar({ className }: { className?: string }) {
   const path = useDisplayedFilePath();
   const bar = useRef<HTMLDivElement>(null);
   const files = location?.tab === "files";
-  const hasBar =
-    location?.tab === "commits" || (files && !repoState.isEmptyRepo);
+  const hasBar = location?.tab === "commits" || (files && !repoState.isEmptyRepo);
   useLayoutEffect(() => {
     const element = bar.current;
     if (!element) {
@@ -1185,9 +990,7 @@ export function ArtifactsPathBar({ className }: { className?: string }) {
       return undefined;
     }
     const sync = () => {
-      const mode = getComputedStyle(element)
-        .getPropertyValue("--artifacts-toolbar")
-        .trim();
+      const mode = getComputedStyle(element).getPropertyValue("--artifacts-toolbar").trim();
       setToolbarMode(mode === "narrow" || mode === "mobile" ? mode : "wide");
       // A hidden finder would leave the user stuck on the results screen.
       if (mode === "mobile" && finderOpen) setFinderOpen(false);
@@ -1206,45 +1009,26 @@ export function ArtifactsPathBar({ className }: { className?: string }) {
     if (!root || !files || !hasFileSidebar) return undefined;
     const doc = root.ownerDocument;
     const shortcut = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey
-      )
-        return;
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target;
       if (
         !(target instanceof HTMLElement) ||
         target.isContentEditable ||
-        target.closest(
-          "textarea,input,select,[role=textbox],[role=combobox],[role=dialog],[role=menu]",
-        )
+        target.closest("textarea,input,select,[role=textbox],[role=combobox],[role=dialog],[role=menu]")
       )
         return;
-      if (
-        !root.contains(target) &&
-        (target !== doc.body ||
-          doc.querySelectorAll("[data-artifacts-root]").length !== 1)
-      )
+      if (!root.contains(target) && (target !== doc.body || doc.querySelectorAll("[data-artifacts-root]").length !== 1))
         return;
       if (event.key === "Escape" && finderOpen) {
         event.preventDefault();
         setFinderOpen(false);
-        bar.current
-          ?.querySelector<HTMLElement>("[data-artifacts-finder-trigger]")
-          ?.focus();
+        bar.current?.querySelector<HTMLElement>("[data-artifacts-finder-trigger]")?.focus();
       } else if (event.key === "/") {
         // CSS may already have switched modes before ResizeObserver runs.
-        const phone = bar.current?.querySelector<HTMLElement>(
-          "[data-artifacts-file-sheet]",
-        );
+        const phone = bar.current?.querySelector<HTMLElement>("[data-artifacts-file-sheet]");
         const trigger = phone?.getClientRects().length
           ? phone
-          : bar.current?.querySelector<HTMLElement>(
-              "[data-artifacts-finder-trigger]",
-            );
+          : bar.current?.querySelector<HTMLElement>("[data-artifacts-finder-trigger]");
         if (!trigger) return;
         event.preventDefault();
         trigger.click();
@@ -1261,9 +1045,7 @@ export function ArtifactsPathBar({ className }: { className?: string }) {
     ? "motion-safe:transition-[opacity,visibility] motion-safe:delay-150 motion-safe:duration-75"
     : "invisible opacity-0";
   const deep = Boolean(location.file ?? location.path);
-  const sidebarLabel = sidebarOpen
-    ? labels.collapseFileSidebar
-    : labels.expandFileSidebar;
+  const sidebarLabel = sidebarOpen ? labels.collapseFileSidebar : labels.expandFileSidebar;
 
   return (
     <div
@@ -1287,22 +1069,13 @@ export function ArtifactsPathBar({ className }: { className?: string }) {
               className="group/sidebar"
               icon={
                 // Split the 12px sidebar outline so only its divider moves.
-                <svg
-                  aria-hidden
-                  width="12"
-                  height="12"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="0.75"
-                >
+                <svg aria-hidden width="12" height="12" fill="none" stroke="currentColor" strokeWidth="0.75">
                   <rect x="1.5" y="2.25" width="9" height="7.5" rx="0.375" />
                   <path
                     d="M4.125 2.25v7.5"
                     className={cn(
                       "transition-transform duration-200 ease-in-out motion-reduce:transition-none",
-                      sidebarOpen
-                        ? "group-hover/sidebar:-translate-x-px"
-                        : "group-hover/sidebar:translate-x-px",
+                      sidebarOpen ? "group-hover/sidebar:-translate-x-px" : "group-hover/sidebar:translate-x-px",
                     )}
                   />
                 </svg>
@@ -1345,8 +1118,7 @@ export function ArtifactsPathBar({ className }: { className?: string }) {
                 inputProps={{ "data-artifacts-finder-input": "" }}
                 onKeyDown={(event) => {
                   // Empty, the first row is a recent file: Enter waits for a query.
-                  if (event.key === "Enter" && finderQuery.trim())
-                    firstFinderResult(event.currentTarget)?.click();
+                  if (event.key === "Enter" && finderQuery.trim()) firstFinderResult(event.currentTarget)?.click();
                   if (event.key === "ArrowDown") {
                     event.preventDefault();
                     firstFinderResult(event.currentTarget)?.focus();
@@ -1367,9 +1139,7 @@ export function ArtifactsPathBar({ className }: { className?: string }) {
       )}
       <div className="@container relative flex min-w-0 flex-1 items-center @min-[640px]/artifacts:hidden">
         <ArtifactsBranchSheet />
-        <div
-          className={cn("absolute right-0 w-[calc(100%-3rem)]", fileControl)}
-        >
+        <div className={cn("absolute right-0 w-[calc(100%-3rem)]", fileControl)}>
           {hasFileSidebar && <ArtifactsFileSheet className="w-full" />}
         </div>
       </div>
@@ -1387,14 +1157,7 @@ function RefError({
   onRetry: ReturnType<typeof useRefChoices>["refetchRefs"];
 }) {
   const { labels } = useArtifactsView();
-  if (!hasChoices)
-    return (
-      <ArtifactsErrorState
-        title={labels.refsFailed}
-        error={error}
-        onRetry={onRetry}
-      />
-    );
+  if (!hasChoices) return <ArtifactsErrorState title={labels.refsFailed} error={error} onRetry={onRetry} />;
   return (
     <Banner
       variant="error"

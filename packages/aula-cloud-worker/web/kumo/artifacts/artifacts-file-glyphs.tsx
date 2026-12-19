@@ -46,20 +46,9 @@ function NextPaths() {
         </linearGradient>
       </defs>
       <>
-        <path
-          className="text-kumo-subtle"
-          fill="currentColor"
-          d="M3 2h1.522v9.09H3z"
-        />
-        <path
-          fill={"url(#" + id + ")"}
-          d="M4.903 2 15 15.075q-.565.5-1.195.925L4.522 3.943z"
-        />
-        <path
-          className="text-kumo-subtle"
-          fill="currentColor"
-          d="M12.172 2h-1.508v9.094h1.508z"
-        />
+        <path className="text-kumo-subtle" fill="currentColor" d="M3 2h1.522v9.09H3z" />
+        <path fill={"url(#" + id + ")"} d="M4.903 2 15 15.075q-.565.5-1.195.925L4.522 3.943z" />
+        <path className="text-kumo-subtle" fill="currentColor" d="M12.172 2h-1.508v9.094h1.508z" />
       </>
     </>
   );
@@ -738,17 +727,8 @@ export const fileGlyphs = {
           opacity=".25"
           d="M4.068 5.935 1 9V4l3.068-3H9z"
         />
-        <path
-          className="text-kumo-badge-teal-subtle"
-          fill="currentColor"
-          d="M15 5.5 5.5 15H1v-4.5L10.5 1H15z"
-        />
-        <path
-          className="text-kumo-badge-teal-subtle"
-          fill="currentColor"
-          opacity=".5"
-          d="M12 15H7l8-8v5z"
-        />
+        <path className="text-kumo-badge-teal-subtle" fill="currentColor" d="M15 5.5 5.5 15H1v-4.5L10.5 1H15z" />
+        <path className="text-kumo-badge-teal-subtle" fill="currentColor" opacity=".5" d="M12 15H7l8-8v5z" />
       </>
     ),
   },
@@ -899,14 +879,7 @@ export const fileGlyphs = {
   },
   vercel: {
     viewBox: "0 0 16 16",
-    paths: (
-      <path
-        className="text-kumo-default"
-        fill="currentColor"
-        fillRule="evenodd"
-        d="m8 2 7 12H1z"
-      />
-    ),
+    paths: <path className="text-kumo-default" fill="currentColor" fillRule="evenodd" d="m8 2 7 12H1z" />,
   },
   vite: {
     viewBox: "0 0 16 16",
@@ -962,11 +935,7 @@ export const fileGlyphs = {
           opacity=".5"
           d="M9.62 2.25 8 5.02 6.38 2.25H1l7 12 7-12z"
         />
-        <path
-          className="text-kumo-success"
-          fill="currentColor"
-          d="M9.54 2.25 8 4.95l-1.54-2.7H4l4 7 4-7z"
-        />
+        <path className="text-kumo-success" fill="currentColor" d="M9.54 2.25 8 4.95l-1.54-2.7H4l4 7 4-7z" />
       </>
     ),
   },

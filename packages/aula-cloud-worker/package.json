@@ -2,12 +2,12 @@
   "name": "aula-cloud-worker",
   "version": "0.0.0",
   "private": true,
+  "description": "The Cloudflare Worker of aula-cloud, bundled into dist/worker.js: @beff/aula-cloud ships it.",
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
-  "description": "The Cloudflare Worker of aula-cloud, bundled into dist/worker.js: @beff/aula-cloud ships it.",
-  "license": "MIT",
   "scripts": {
     "build": "node scripts/build.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p tsconfig.web.json"

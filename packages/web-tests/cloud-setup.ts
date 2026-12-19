@@ -96,6 +96,8 @@ export async function aulaCloudDev(app: string, log: string) {
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
       await writeFile(test.info().outputPath(log), dev.log());
+      // The time of each step of each build, for the log of CI.
+      for (const line of dev.log().split("\n")) if (line.includes("aula-cloud build ")) console.log(line);
     },
   };
 }
