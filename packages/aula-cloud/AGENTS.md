@@ -15,7 +15,7 @@ This file is for the contributor to aula-cloud. The [README](README.md) is for t
 | `src/init.ts` | Writes the three files of `init`. |
 | `src/settings.ts` | Checks the settings. |
 | `src/plan.ts` | The text of `--dry-run`. |
-| `src/r2.ts` | Whether R2 has a hosted file. |
+| `src/r2.ts` | Which hosted files R2 has: the R2 API lists them, or Wrangler reads the local R2. |
 | `template/` | `wrangler.jsonc` and the Container of the builds. |
 | `migrations/` | The D1 migrations. There is none yet, and npm packs no empty folder. |
 | `scripts/build.ts` | The published manifest: it adds the player of its own version. |
@@ -100,7 +100,7 @@ The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com
 | Test | Checks |
 | --- | --- |
 | `test/init.test.ts` | The files of `init`. |
-| `test/r2.test.ts` | The check of a hosted file in R2, with Wrangler's local R2. |
+| `test/r2.test.ts` | The local check with Wrangler's local R2, and the list of the R2 API with a fake API. |
 | `packages/web-tests/tests/cloud.spec.ts` | The app, in an install of the packed package with `aula-cloud dev` and a real Keycloak in Docker: the tokens, the uploads and each refusal, the pushes and their builds in Containers, the guard of `main`, the requests that the Container can make, the card of `show`, `publish` (a fast-forward, a merge, a conflict), and the web app from the sign-in to the sign-out. |
 | `packages/web-tests/tests/cloud-upgrade.spec.ts` | An upgrade: an install of the version N, then the same checkout packed as N+1 with one more D1 migration, Durable Object and player. `deploy --dry-run` prints the plan and changes no state. `dev` of N+1 plays the link of N and keeps the data of N in D1. A setting with no value stops `dev` and `deploy --dry-run`. |
 

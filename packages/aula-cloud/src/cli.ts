@@ -28,7 +28,7 @@ import { parseEnv } from "node:util";
 
 import { init, nextSteps } from "./init.ts";
 import { byVersion, count, header, lineDiff, planText, writtenBy } from "./plan.ts";
-import { has } from "./r2.ts";
+import { hasLocal, remoteKeys } from "./r2.ts";
 import { DEPLOY, DEV, readSettings, type Setting, settingLines } from "./settings.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -232,32 +232,38 @@ function wranglerOk(wranglerArgs: string[], env: NodeJS.ProcessEnv): void {
   if (wrangler(wranglerArgs, env, "inherit").status !== 0) fail(`wrangler ${wranglerArgs.join(" ")} failed`);
 }
 
+/** The hosted files of `files` that the local R2 has. Eight Wrangler processes at a time: each is
+ * a Node process of its own. */
+async function localKeys(files: readonly string[]): Promise<Set<string>> {
+  const kept = new Set<string>();
+  for (let start = 0; start < files.length; start += 8) {
+    const slice = files.slice(start, start + 8);
+    const found = await Promise.all(
+      slice.map((key) => hasLocal([process.execPath, wranglerBin()], OUT, BUCKET, key, process.env)),
+    );
+    for (const [index, key] of slice.entries()) if (found[index] === true) kept.add(key);
+  }
+  return kept;
+}
+
 /** Copies the hosted files of `language` of each player into R2, at hosted/<sha256>/<name>. It
- * skips a file that R2 has; a new one comes from aula's host, and its SHA-256 is checked. The new
- * files go to R2 in one bulk put. The builds and the app's route `/<sha256>/<name>` read them
- * there: their Container cannot reach aula's host. Gives the count copied. */
+ * skips a file that R2 has (`kept` gives them, from the keys of the hosted files); a new one comes
+ * from aula's host, and its SHA-256 is checked. The new files go to R2 in one bulk put. The builds
+ * and the app's route `/<sha256>/<name>` read them there: their Container cannot reach aula's
+ * host. Gives the count copied. */
 async function copyHosted(
   list: readonly Player[],
   language: string,
   where: "--local" | "--remote",
   env: NodeJS.ProcessEnv,
+  kept: (keys: readonly string[]) => Promise<ReadonlySet<string>>,
 ): Promise<number> {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-hosted-"));
   const files = [...hostedFiles(list, language)];
-  // Eight Wrangler processes at a time: each is a Node process of its own.
-  const kept: boolean[] = [];
-  for (let start = 0; start < files.length; start += 8) {
-    kept.push(
-      ...(await Promise.all(
-        files
-          .slice(start, start + 8)
-          .map(([key]) => has([process.execPath, wranglerBin()], OUT, BUCKET, key, where, env)),
-      )),
-    );
-  }
+  const present = await kept(files.map(([key]) => key));
   const puts: { key: string; file: string }[] = [];
-  for (const [index, [key, { url, sha256 }]] of files.entries()) {
-    if (kept[index] === true) continue;
+  for (const [key, { url, sha256 }] of files) {
+    if (present.has(key)) continue;
     const answer = await fetch(url);
     if (!answer.ok) fail(`${url} gave ${String(answer.status)}`);
     const bytes = new Uint8Array(await answer.arrayBuffer());
@@ -302,7 +308,9 @@ async function deploy(dryRun: boolean): Promise<void> {
     CLOUDFLARE_ACCOUNT_ID: value("CLOUDFLARE_ACCOUNT_ID"),
     CLOUDFLARE_API_TOKEN: value("CLOUDFLARE_API_TOKEN"),
   };
-  const copied = await copyHosted(list, value("AULA_LANGUAGE"), "--remote", env);
+  const copied = await copyHosted(list, value("AULA_LANGUAGE"), "--remote", env, () =>
+    remoteKeys(fetch, value("CLOUDFLARE_ACCOUNT_ID"), value("CLOUDFLARE_API_TOKEN"), BUCKET, "hosted/"),
+  );
   // The migrations that D1 does not have: `migrations list` names each.
   const listed = wrangler(["d1", "migrations", "list", DATABASE, "--remote"], env, "pipe");
   if (listed.status !== 0) fail(`wrangler d1 migrations list failed:\n${listed.output}`);
@@ -324,7 +332,7 @@ async function dev(): Promise<void> {
   await write(list);
   const vars = { ...DEV_URLS, AULA_LANGUAGE: value("AULA_LANGUAGE"), UPLOAD_SECRET: value("UPLOAD_SECRET") };
   await writeFile(join(OUT, ".dev.vars"), WORKER_SETTINGS.map((name) => `${name}=${vars[name]}\n`).join(""));
-  await copyHosted(list, value("AULA_LANGUAGE"), "--local", process.env);
+  await copyHosted(list, value("AULA_LANGUAGE"), "--local", process.env, localKeys);
   wranglerOk(["d1", "migrations", "apply", DATABASE, "--local", "--force"], process.env);
   wranglerOk(["dev", "--port", String(DEV_PORT), "--ip", "127.0.0.1"], process.env);
 }
