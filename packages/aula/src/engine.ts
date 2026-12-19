@@ -6,13 +6,14 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), AulaVideo and AulaChapter.
 
-import { currentRun, engine, runTex, seededRandom } from "./run-engine.ts";
+import { currentEngine, currentRun, engine, runTex, seededRandom } from "./run-engine.ts";
 import {
   AulaError,
   fault,
   parseJson,
   type Asset,
   type AssetUse,
+  type EngineClient,
   isAsset,
   isDiagnostic,
   notAsset,
@@ -239,29 +240,54 @@ const ID = Symbol("aula.mobjectId");
 const RUN = Symbol("aula.mobjectRun");
 const ANIMATION = Symbol("aula.animation");
 
-/** In a move, from its first part: the ids of the objects on the real clock and of their
- * members (`Chapter.closed`). The move code does not read or change them. */
-let closed: ReadonlySet<number> = new Set();
+/** The state of the engine client of the open run: its run, its engine chapters, the wrappers
+ * of its nodes by id, and the objects on the real clock in a move. It is made with the client
+ * and dropped with it, so a node id is looked up only in the state of its own client. */
+interface RunState {
+  /** The run: one pass of one chapter. It ends at `closeRun`, which frees its objects. */
+  run: number;
+  /** The engine chapters of the run. */
+  chapters: RawChapter[];
+  /** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of
+   * a live wrapper is not used by another node. */
+  wrappers: Map<number, WeakRef<Mobject>>;
+  /** In a move, from its first part: the ids of the objects on the real clock and of their
+   * members (`Chapter.closed`). The move code does not read or change them. */
+  closed: ReadonlySet<number>;
+}
 
-/** The run: one pass of one chapter. It ends at `closeRun`, which frees its objects. */
-let run = 0;
+/** The state of each engine client of the process, by its client. */
+const states = new WeakMap<EngineClient, RunState>();
+
+/** The state of the engine client of the open run: made with the client, and dropped with it. */
+function state(): RunState {
+  const client = currentEngine();
+  let found = states.get(client);
+  if (found == null) {
+    found = { run: 0, chapters: [], wrappers: new Map(), closed: new Set() };
+    states.set(client, found);
+  }
+  return found;
+}
+
 /** The run of a wrapper that the make function of `alwaysRedraw` made: the engine freed it
  * after its frame. */
 const REDRAWN = -1;
-/** The engine chapters of the run. */
-const chapters: RawChapter[] = [];
 
 /** `handle`, a new engine chapter of the run. */
 function ofRun(handle: RawChapter): RawChapter {
-  chapters.push(handle);
+  state().chapters.push(handle);
   return handle;
 }
 
 /** Ends the run: the engine drops its chapters and frees the content of each object that the
  * run made. A later use of one of these objects is an error. */
 function closeRun(): void {
-  run += 1;
-  for (const handle of chapters.splice(0)) handle.close();
+  const current = state();
+  current.run += 1;
+  // The engine gives an id of a freed node to a node of a later run: keep only this run's wrappers.
+  current.wrappers.clear();
+  for (const handle of current.chapters.splice(0)) handle.close();
 }
 
 /** The run of one pass of a chapter: disposing it ends the run (`closeRun`). `renderChapter`,
@@ -279,7 +305,7 @@ export function raw(m: Mobject): RawMobject {
       "use the objects that the make function makes only in its return value; make an object to keep outside the make function",
     );
   }
-  if (m[RUN] !== run) {
+  if (m[RUN] !== state().run) {
     fault(
       `${m.name}: this object was made by a run of a chapter that ended, and the engine freed it`,
       "make the objects of a chapter in its timeline function, not in a module or in an earlier chapter",
@@ -445,21 +471,17 @@ export interface MobjectAttributes {
   target?: Mobject | null | undefined;
 }
 
-/** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of a
- * live wrapper is not used by another node. */
-const wrappers = new Map<number, WeakRef<Mobject>>();
-const collected = new FinalizationRegistry<number>((id) => {
-  if (wrappers.get(id)?.deref() == null) wrappers.delete(id);
+/** Deletes the entry of a collected wrapper in the state of its engine client. */
+const collected = new FinalizationRegistry<{ state: WeakRef<RunState>; id: number }>(({ state: owner, id }) => {
+  const wrappers = owner.deref()?.wrappers;
+  if (wrappers != null && wrappers.get(id)?.deref() == null) wrappers.delete(id);
 });
 
 /** The wrapper of the node of `handle`: the one that exists, or a new Mobject. An unused
  * handle is freed when it is collected (jco's dispose of a handle from a list frees the
  * wrong handle). */
 export function wrap(handle: RawMobject): Mobject {
-  const existing = wrappers.get(handle.id())?.deref();
-  // A wrapper of an ended run holds a freed node: never reuse it when the engine gives its id to
-  // a node of a later run (the ids of freed nodes come back).
-  return existing != null && existing[RUN] === run ? existing : new Mobject(handle);
+  return state().wrappers.get(handle.id())?.deref() ?? new Mobject(handle);
 }
 
 /** The handles that came in a list (`children`, `family`, `mobjects`): jco's dispose of one of
@@ -488,6 +510,7 @@ function redraw(make: () => Mobject): void {
     engine().redrawn(raw(make()));
   } finally {
     redrawing = outer;
+    const wrappers = state().wrappers;
     for (const m of made) {
       if (wrappers.get(m[ID])?.deref() === m) wrappers.delete(m[ID]);
       m[RUN] = REDRAWN;
@@ -502,6 +525,7 @@ const INDEX = /^-?\d+$/;
 /** `group[i]`: child `i` (negative from the end), or undefined. */
 const indexing: ProxyHandler<Mobject> = {
   get(target, key, receiver) {
+    const closed = state().closed;
     if (closed.size > 0 && typeof key === "string" && closed.has(target[ID])) {
       fault(
         `${key}: this object runs on the real clock, so a move cannot read or change it after its first part`,
@@ -591,12 +615,13 @@ export class Mobject {
   /** @internal */
   constructor(handle: RawMobject);
   constructor(handle: RawMobject) {
+    const current = state();
     this[RAW] = handle;
-    this[RUN] = run;
+    this[RUN] = current.run;
     this[ID] = handle.id();
     const self = new Proxy(this, indexing);
-    wrappers.set(handle.id(), new WeakRef(self));
-    collected.register(self, handle.id());
+    current.wrappers.set(this[ID], new WeakRef(self));
+    collected.register(self, { state: new WeakRef(current), id: this[ID] });
     redrawing?.push(self);
     // oxlint-disable-next-line no-constructor-return -- the Proxy gives `group[i]`; it is the one wrapper of the node
     return self;
@@ -3755,7 +3780,7 @@ function inMove(): Disposable {
   return {
     [Symbol.dispose]: () => {
       moving = false;
-      closed = new Set();
+      state().closed = new Set();
     },
   };
 }
@@ -4042,7 +4067,7 @@ export class Scene {
   /** A part of a move starts: from now on, the move code does not read or change the objects
    * on the real clock. */
   #part(): void {
-    closed = new Set(this.#raw.closed());
+    state().closed = new Set(this.#raw.closed());
   }
 
   /** Plays animations together (Manim `self.play`) until the longest ends. `rateFunc` and
