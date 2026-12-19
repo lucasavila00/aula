@@ -24,7 +24,7 @@ import type {
   VideoLink,
   VideosProps,
 } from "aula-cloud-core";
-import { branchUrl, repositoryUrl } from "aula-cloud-core";
+import { behindWarning, branchUrl, repositoryUrl } from "aula-cloud-core";
 import type { StoryArtifacts } from "../../../aula-cloud-client/src/pages.tsx";
 
 /** The real origin of the fixture links; links are placeholders in Storybook. */
@@ -461,6 +461,10 @@ export const branchPublishNeedsApproval: BranchProps = {
   review: { state: "none" },
   refused: { approval: DEMO_FEATURE },
 };
+export const branchOlderAula: BranchProps = {
+  ...branchTypicalWriter,
+  behind: behindWarning("0.38.0", "0.41.0"),
+};
 
 // The Commits page.
 const commitRow = (hash: string, message: string, author: string, time: string, check: Check): CommitRow => ({
@@ -598,6 +602,10 @@ export const commitBuildingWriter: CommitProps = {
     check: { state: "building", step: "npm ci" },
     videos: [],
   },
+};
+export const commitOlderAula: CommitProps = {
+  ...commitTypicalWriter,
+  behind: behindWarning("0.38.0", "0.41.0"),
 };
 export const commitDeveloperModeOff: CommitProps = {
   ...page(DEMO_FEATURE.slice(0, 7), {
@@ -860,6 +868,10 @@ export const cardCommit: Card = {
   repository: "demo-videos",
   commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
   branches: ["feature/add-docs"],
+};
+export const cardOlderAula: Card = {
+  ...cardCommit,
+  behind: behindWarning("0.38.0", "0.41.0"),
 };
 export const cardPublished: Card = {
   kind: "main",

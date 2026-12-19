@@ -184,6 +184,13 @@ export type BranchesProps = PageProps & {
   readonly branches: readonly BranchRow[];
 };
 
+/** The warning of a build that was made with an older aula than the app. */
+export const behindWarning = (made: string, app: string): string =>
+  `Made with aula ${made}. This app is on ${app}, so this video misses newer player features. Update @beff/aula-cli to ${app}.`;
+
+/** The line of `list` of a commit that was made with an older aula than the app. */
+export const behindListLine = (made: string, app: string): string => `aula ${made} (the app is on ${app})`;
+
 /** The props of the page of a branch. */
 export type BranchProps = PageProps & {
   readonly repository: string;
@@ -194,6 +201,8 @@ export type BranchProps = PageProps & {
   readonly review: BranchReview;
   readonly videos: readonly BranchVideo[];
   readonly refused: PublishRefusal | null | undefined;
+  /** The warning when the build used an older aula than the app. Publish stays enabled. */
+  readonly behind?: string | null | undefined;
 };
 
 /** The props of the history of a branch of a repository. */
@@ -211,6 +220,8 @@ export type CommitsProps = PageProps & {
 export type CommitProps = PageProps & {
   readonly repository: string;
   readonly commit: CommitDetail;
+  /** The warning when the build used an older aula than the app. */
+  readonly behind?: string | null | undefined;
 };
 
 /** The props of the page of the code browser of a repository. */

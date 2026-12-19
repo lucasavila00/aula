@@ -15,6 +15,8 @@ export type {
   StoredDiff,
 } from "./diff.ts";
 export {
+  behindListLine,
+  behindWarning,
   branchUrl,
   buildUrl,
   codeUrl,

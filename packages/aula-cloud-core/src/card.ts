@@ -11,6 +11,8 @@ export type Card =
       readonly commit: string;
       /** The branches at the commit, when one is. */
       readonly branches: readonly string[];
+      /** The warning when the build used an older aula than the app. */
+      readonly behind?: string | null | undefined;
     }
   | { readonly kind: "main"; readonly link: string; readonly video: string; readonly repository: string };
 
@@ -18,5 +20,6 @@ export type Card =
 export function cardLine(one: Card): string {
   if (one.kind === "main") return `${one.video} (${one.repository}, published): ${one.link}`;
   const at = [one.repository, ...one.branches].join(" ");
-  return `${one.video} (${at} @${one.commit.slice(0, 7)}, not published): ${one.link}`;
+  const line = `${one.video} (${at} @${one.commit.slice(0, 7)}, not published): ${one.link}`;
+  return one.behind == null || one.behind === "" ? line : `${line}\n${one.behind}`;
 }
