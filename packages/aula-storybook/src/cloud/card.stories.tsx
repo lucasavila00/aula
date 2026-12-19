@@ -1,8 +1,8 @@
-// The MCP card of the tool show in the chat: a commit with Publish, and a published video.
+// The MCP card of the tool show in the chat: a draft and a published video.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { CardFrame } from "./card-frame.tsx";
-import { cardCommit, cardPublished } from "./fixtures.ts";
+import { cardDraft, cardPublished } from "./fixtures.ts";
 
 const meta = {
   title: "Cloud/MCP card",
@@ -14,6 +14,5 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Commit: Story = { args: { card: cardCommit } };
+export const Draft: Story = { args: { card: cardDraft } };
 export const Published: Story = { args: { card: cardPublished } };
-export const Publishing: Story = { args: { card: cardCommit, publishing: true } };

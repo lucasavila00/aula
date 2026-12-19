@@ -15,7 +15,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/web.ts` | The web app: its pages and actions (including the history of a branch, a commit page with the build state of each commit, and Archive), and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
 | `src/inertia.ts` | The Inertia protocol: a page as HTML or JSON, and the redirects. |
 | `src/mcp.ts` | The MCP server and its tools `list` (with branch heads and review states and the diff line of a branch), `remote`, `publish` and `show`. No tool writes a verdict. |
-| `src/show.ts` | The tool `show`: the cards of the links that it reads, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |
+| `src/show.ts` | The tool `show`: the cards of the links that it reads, with the title, project, draft or published, and link, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |
 | `src/upload.ts` | The store of a site of `aula site` from a build: one multipart upload of its tar into R2 and the checks of the site. |
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
 | `src/site.ts` | The index of a site in R2 (`sites/<id>.json`): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`), `byteRange` and `fileJson`. |

@@ -26,36 +26,14 @@
   overflow-wrap: anywhere;
 }
 .aula-card .line {
-  margin: 2px 0 10px;
+  margin: 2px 0 8px;
   color: var(--color-text-secondary, color-mix(in srgb, CanvasText 65%, transparent));
   overflow-wrap: anywhere;
 }
-.aula-card .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.aula-card button {
-  font: inherit;
-  font-weight: var(--font-weight-medium, 500);
-  padding: 6px 12px;
-  border-radius: var(--border-radius-md, 8px);
-  cursor: pointer;
-}
-.aula-card button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.aula-card .primary {
-  border: 1px solid transparent;
-  background: var(--color-background-inverse, CanvasText);
-  color: var(--color-text-inverse, Canvas);
-}
-.aula-card .secondary {
-  border: var(--border-width-regular, 1px) solid
-    var(--color-border-primary, color-mix(in srgb, CanvasText 30%, transparent));
-  background: var(--color-background-secondary, transparent);
-  color: inherit;
+.aula-card .link {
+  color: var(--color-text-link, LinkText);
+  overflow-wrap: anywhere;
+  text-underline-offset: 2px;
 }
 .aula-card .result {
   margin: 8px 0 0;
