@@ -1,6 +1,6 @@
 // A site in R2: its tar at sites/<id>.tar and its index at sites/<id>.json. The index lists each
-// file of the site (but the player's files) with its offset and size in the tar and its content
-// type. The files of a site never change, so readSite keeps the index in memory once it has read
+// file of the site (but the player's files, which its player id names: player-files.ts) with its
+// offset and size in the tar and its content type. The files of a site never change, so readSite keeps the index in memory once it has read
 // it. A file of a site is a ranged get of the tar, and a browser's Range request is a sub-range of
 // that file.
 
@@ -13,10 +13,12 @@ export interface SiteTarFile {
   readonly type: string;
 }
 
-/** What sites/<id>.json keeps: the aula version, the path that the link opens, its files, and its
- * finished cues of `cloud/voice` (null: the build made none). */
+/** What sites/<id>.json keeps: the aula version, the id of its player (players/<id>.json), the
+ * path that the link opens, its files, and its finished cues of `cloud/voice` (null: the build
+ * made none). */
 export interface SiteRecord {
   readonly aula: string;
+  readonly player: string;
   readonly open: string;
   readonly files: Readonly<Record<string, SiteTarFile>>;
   readonly cloud?: CloudVoiceJson | null | undefined;

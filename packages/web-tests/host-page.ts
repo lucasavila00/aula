@@ -1,7 +1,6 @@
-// A host of players, as the tests of @beff/aula-player and aula-cloud make one: the list of the
-// videos of the site of the fixtures with each bundle at a path of the host, and a player's
-// `index.html` filled with `player-page` of the engine that points at the list
-// (player-package.spec.ts, cloud.spec.ts).
+// A host of players, as the tests make one: the list of the videos of the site of the fixtures
+// with each bundle at a path of the host, and the built page's `index.html` filled with
+// `player-page` of the engine that points at the list (player-package.spec.ts).
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -60,9 +59,8 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
  * with `options`, as a host fills it. */
 export async function playerPage(
   player: string,
-  options: Parameters<ReturnType<typeof getEngine>["site"]["playerPage"]>[2],
+  options: Parameters<ReturnType<typeof getEngine>["site"]["playerPage"]>[1],
 ): Promise<string> {
-  const manifest = await readFile(join(player, "aula-player.json"), "utf8");
   const bag = {
     runStorage: memoryStorage(),
     assets: {
@@ -73,7 +71,7 @@ export async function playerPage(
   };
   await using run = await videoRun(bag);
   const template = await readFile(join(player, "index.html"), "utf8");
-  return getEngine(bag).site.playerPage(manifest, template, options);
+  return getEngine(bag).site.playerPage(template, options);
 }
 
 /** Waits until the build of the page (or of the player in a frame) is done, and plays. A page of

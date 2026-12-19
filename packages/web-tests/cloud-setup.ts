@@ -11,8 +11,8 @@
 import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { existsSync } from "node:fs";
-import { cp, mkdtempDisposable, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { cp, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,7 +24,6 @@ import { type BrowserContext, expect, test as base } from "@playwright/test";
 import { FIXTURES_SITE } from "./sites.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const PLAYER = join(ROOT, "packages/aula-player/dist");
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
 const KEYCLOAK_IMAGE =
   "quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406";
@@ -98,10 +97,10 @@ export const run = (command: string, args: string[], cwd: string) =>
 
 const WRANGLER_ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" };
 
-/** Runs `npx wrangler dev` in the install `app`, with the players of `registry` (the fake npm
- * registry). Its output goes to `log` of the test's results (with the logs of the Worker and of the
- * builds). */
-export async function wranglerDev(app: string, log: string, registry: string) {
+/** Runs `npx wrangler dev` in the install `app`, with `host` (the fake aula host) as the origin of
+ * aula's hosted files. Its output goes to `log` of the test's results (with the logs of the Worker
+ * and of the builds). */
+export async function wranglerDev(app: string, log: string, host: string) {
   const dev = await started(
     "npx",
     [
@@ -115,7 +114,7 @@ export async function wranglerDev(app: string, log: string, registry: string) {
       // not the host of the first route of the generated config.
       "--no-infer-origin-from-routes",
       "--var",
-      `PLAYER_REGISTRY:${registry}`,
+      `HOSTED_ORIGIN:${host}`,
     ],
     { cwd: app, env: WRANGLER_ENV },
     "Ready on",
@@ -158,60 +157,42 @@ export function r2Has(app: string, key: string): boolean {
   return done.status === 0;
 }
 
-/** A fake npm registry of the players of the cloud tests: it gives a tarball for each version
- * that a test adds, and records each path that the Worker asks for. */
-export interface FakeRegistry {
+/** A fake aula host of the cloud tests (aula.lucasavila.com): it serves each hosted file
+ * (`…/<sha256>/<name>`) of the asset cache, and other bytes for a file that the cache does not
+ * have. It records each path that the Worker asks for. */
+export interface FakeHost {
   readonly url: string;
-  /** The paths requested since `clear()`, in order. */
+  /** The paths requested, in order. */
   readonly requests: string[];
-  /** Serves `file` (a packed @beff/aula-player tarball) as the player of `version`. */
-  serve(version: string, file: string): Promise<void>;
-  /** Forgets the paths requested so far. */
-  clear(): void;
 }
 
-/** Starts the fake npm registry at a free local port. */
-async function fakeRegistry(): Promise<{ registry: FakeRegistry; [Symbol.asyncDispose]: () => Promise<void> }> {
-  const files = new Map<string, Uint8Array>();
+/** Starts the fake aula host at a free local port. */
+async function fakeHost(): Promise<{ host: FakeHost; [Symbol.asyncDispose]: () => Promise<void> }> {
   const requests: string[] = [];
   const server = createServer((request, response) => {
     const path = request.url ?? "";
     requests.push(path);
-    const version = /^\/@beff\/aula-player\/-\/aula-player-(.+)\.tgz$/.exec(path)?.[1];
-    const bytes = version == null ? undefined : files.get(decodeURIComponent(version));
-    if (bytes == null) {
+    const match = /\/([0-9a-f]{64})\/([^/]+)$/.exec(path);
+    if (match == null) {
       response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       response.end("not found\n");
       return;
     }
-    response.writeHead(200, { "Content-Type": "application/gzip", "Content-Length": String(bytes.length) });
+    const file = findHosted(`${match[1] ?? ""}/${match[2] ?? ""}`);
+    const bytes = file == null ? new TextEncoder().encode("not the bytes of this file\n") : readFileSync(file);
+    response.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": String(bytes.length) });
     response.end(bytes);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
-  if (address == null || typeof address === "string") throw new Error("the fake registry has no port");
+  if (address == null || typeof address === "string") throw new Error("the fake aula host has no port");
   return {
-    registry: {
-      url: `http://127.0.0.1:${String(address.port)}`,
-      requests,
-      async serve(version, file) {
-        files.set(version, new Uint8Array(await readFile(file)));
-      },
-      clear() {
-        requests.length = 0;
-      },
-    },
+    host: { url: `http://127.0.0.1:${String(address.port)}`, requests },
     [Symbol.asyncDispose]: async () => {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
-}
-
-/** The version of the player of this checkout, and its manifest. */
-export async function playerVersion(): Promise<{ version: string; manifest: unknown }> {
-  const manifest: unknown = JSON.parse(await readFile(join(PLAYER, "aula-player.json"), "utf8"));
-  return { version: String(Reflect.get(Object(manifest), "aula")), manifest };
 }
 
 /** Runs `command` in `cwd` to its end, with its output in the test's. */
@@ -231,10 +212,9 @@ function runAsync(command: string, args: string[], cwd: string): Promise<void> {
   });
 }
 
-/** The packages of this checkout, packed: the player and aula-cloud for an install, and a
- * function that builds and packs aula and its CLI for a root in git when the test needs them. */
+/** The packages of this checkout, packed: aula-cloud for an install, and a function that builds
+ * and packs aula and its CLI for a root in git when the test needs them. */
 export interface Packed {
-  player: string;
   cloud: string;
   /** Builds and packs @beff/aula and @beff/aula-cli when the test needs a root in git. */
   aulaCli(): Promise<{ aula: string; cli: string }>;
@@ -281,17 +261,14 @@ async function packCloud(folder: string, out: string): Promise<void> {
   await packPublished("aula-cloud", folder, out);
 }
 
-/** Builds and packs the packages that an install needs into `folder`: the player that
- * `pnpm install` built (its dist/, which the CLI bundles too) and aula-cloud. The aula package
- * and its CLI are built and packed only when a test needs a root in git (aulaCli), while the app
- * installs. No step changes a package.json of the workspace: the node group runs next to the
- * cloud tests. */
+/** Builds and packs the packages that an install needs into `folder`: aula-cloud. The aula
+ * package and its CLI are built and packed only when a test needs a root in git (aulaCli), while
+ * the app installs. No step changes a package.json of the workspace: the node group runs next to
+ * the cloud tests. */
 async function pack(folder: string): Promise<Packed> {
-  const player = join(folder, "aula-player.tgz");
   const cloud = join(folder, "aula-cloud.tgz");
-  await Promise.all([packCloud(folder, cloud), packCopy(PLAYER, await readdir(PLAYER), null, folder, player)]);
+  await packCloud(folder, cloud);
   return {
-    player,
     cloud,
     async aulaCli() {
       const aula = join(folder, "aula.tgz");
@@ -307,11 +284,10 @@ async function pack(folder: string): Promise<Packed> {
 }
 
 /** The test of aula-cloud, with the fixture `cloud` of its worker: the packed packages, the fake
- * npm registry of the player, and Keycloak, which starts while they are packed. Both stop when
- * the worker stops. */
+ * aula host, and Keycloak, which starts while they are packed. Both stop when the worker stops. */
 export const test = base.extend<
   object,
-  { cloud: { packed: Packed; issuer: Promise<{ output: string }>; registry: FakeRegistry } }
+  { cloud: { packed: Packed; issuer: Promise<{ output: string }>; host: FakeHost } }
 >({
   cloud: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures that a fixture uses from this pattern
@@ -320,10 +296,8 @@ export const test = base.extend<
       const issuer = keycloak();
       await using stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
       const packed = await pack(folder.path);
-      const { version } = await playerVersion();
-      await using fake = await fakeRegistry();
-      await fake.registry.serve(version, packed.player);
-      await use({ packed, issuer, registry: fake.registry });
+      await using fake = await fakeHost();
+      await use({ packed, issuer, host: fake.host });
     },
     { scope: "worker", timeout: 300_000 },
   ],
@@ -418,30 +392,12 @@ export async function setLimits(app: string, limits: InstallLimits): Promise<voi
 const ASSETS = process.env["AULA_CACHE"] ?? join(homedir(), ".cache/aula/assets");
 
 /** The file `key` (`<sha256>/<name>`) of aula's host: from the site of the fixtures, or from the
- * asset cache, which `pnpm --filter web-tests sites` fills. */
-export function hostedPath(key: string): string {
+ * asset cache, which `pnpm --filter web-tests sites` fills. Null when neither has it. */
+export function findHosted(key: string): string | null | undefined {
   const inSite = join(FIXTURES_SITE, "aula-assets", key);
   if (existsSync(inSite)) return inSite;
   const kept = join(ASSETS, key);
-  if (existsSync(kept)) return kept;
-  throw new Error(`the hosted file ${key} is not in ${ASSETS}: run pnpm --filter web-tests sites`);
-}
-
-/** Puts the hosted files of English of the player (its manifest) into the local R2 of `app`, with
- * one bulk put: the first player of the Worker finds them there, and downloads none of them.
- * Gives the hosted files; the first is aula-voice's weight file. */
-export async function putHosted(app: string, manifest: unknown): Promise<unknown[]> {
-  const hostedFiles: unknown = Reflect.get(Object(Reflect.get(Object(manifest), "hosted")), "en");
-  if (!Array.isArray(hostedFiles) || hostedFiles.length === 0) throw new Error("the player lists no hosted file of en");
-  const puts: { key: string; file: string }[] = [];
-  for (const file of hostedFiles) {
-    const key = `${String(Reflect.get(Object(file), "sha256"))}/${String(Reflect.get(Object(file), "name"))}`;
-    puts.push({ key: `hosted/${key}`, file: hostedPath(key) });
-  }
-  const list = join(app, "hosted-puts.json");
-  await writeFile(list, JSON.stringify(puts));
-  wrangler(app, ["r2", "bulk", "put", "aula-cloud-bundles", "--filename", list, "--local"]);
-  return hostedFiles;
+  return existsSync(kept) ? kept : null;
 }
 
 /** A local HTTP server at a free port that answers the callback of an MCP client with "signed

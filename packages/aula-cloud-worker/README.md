@@ -20,7 +20,8 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/upload.ts` | The store of a site of `aula site` from a build: one multipart upload of its tar into R2 and the checks of the site. |
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
 | `src/site.ts` | The index of a site in R2 (`sites/<id>.json`): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`), `byteRange` and `fileJson`. |
-| `src/players.ts`, `src/mime.ts` | The player of an aula version from npm into R2, with the hosted files of `AULA_LANGUAGE`, and the content type of each stored file. |
+| `src/player-files.ts`, `src/mime.ts` | The player files of the sites, one copy of each in R2 (`blobs/<sha256>`, `players/<player id>.json`), and the content type of each stored file. |
+| `src/hosted.ts` | The mirror of aula's hosted files: a file that R2 does not have comes from aula's host, with its SHA-256 checked. |
 | `src/repos.ts` | The repositories in Artifacts: their names, `remote` (a plain git URL and a write token that records its person's email in the KV `OAUTH_KV` for one hour, and a clone command that sets `user.name` and `user.email`), and the git of `publish`, `Close` and the guard (`pushRefs`, `historyOf`, `descends`, `tokenEmail`). |
 | `src/cache.ts` | The refs of each repository and the versions of each `main`, in the KV namespace `CACHE`, from git on a miss; the archive refs, and the state of a draft. |
 | `src/squash.ts` | The squash commit of a publish: its bytes, its one-object pack, its base version and the commits that it squashes. |
@@ -40,4 +41,4 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 
 - `pnpm build` builds `aula-cloud-client` first, then writes the `dist/` of `@beff/aula-cloud`. It bundles `src/index.ts` with esbuild into `dist/worker.js`, embeds the client's `dist/card.html` as the constant `CARD_HTML`, the version of `@beff/aula-cloud` as `AULA_CLOUD_VERSION`, and the version of `@beff/aula` as `AULA_VERSION`. It copies the client's `dist/app/` (its script, its assets and the one stylesheet of the repository as `app.css`) into `dist/public/app/` and its licenses into `dist/licenses/`, then adds the license file of each package that the Worker inlines. It bundles `cli/main.ts` into `dist/cli.js` and writes the JSON schema of `aula-cloud.jsonc` to `install-schema.json`.
 - The dependencies are pinned. `@modelcontextprotocol/server` is the version that `agents` needs.
-- The test is `packages/web-tests/tests/cloud.spec.ts`: it runs the Worker with `wrangler dev`, in a copy of the `example/` of `@beff/aula-cloud` that installs the packed package, with a local fake npm registry for players. The unit tests of `src/` are in `test/`.
+- The test is `packages/web-tests/tests/cloud.spec.ts`: it runs the Worker with `wrangler dev`, in a copy of the `example/` of `@beff/aula-cloud` that installs the packed package, with a local fake aula host for the hosted files. The unit tests of `src/` are in `test/`.

@@ -34,7 +34,7 @@ Do not edit `.aula-cloud/wrangler.jsonc`: the next `npx aula-cloud wrangler` wri
 | The R2 bucket, the D1 database and the KV namespaces `OAUTH_KV` and `CACHE`              | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: `OAUTH_KV` keeps the MCP clients, their grants and their tokens, and the single-use ids of media grants; `CACHE` keeps a copy of the refs and the versions of each repository, which the Worker can make again from git. It makes the tables of D1 on first use (`builds`, `preferences` and `archived_repositories`). |
 | The two custom domains                                                                   | `wrangler deploy`, from the hosts of `app` and `media`.                                                                                                                                                                                                                                                                                                                                                                      |
 | The git repositories of the videos                                                       | The Worker, in Cloudflare Artifacts, the namespace `default`.                                                                                                                                                                                                                                                                                                                                                                |
-| The players and the hosted files of the language, in R2                                  | The Worker, from npm and from aula's host, the first time it needs them.                                                                                                                                                                                                                                                                                                                                                     |
+| The player files and the hosted files, in R2                                             | The Worker: the player files from each build, and each hosted file from aula's host, the first time it needs it.                                                                                                                                                                                                                                                                                                             |
 | The client of the app                                                                    | You, or the admin of the issuer, at the OIDC issuer.                                                                                                                                                                                                                                                                                                                                                                         |
 
 The largest site that a build stores (500 MB) is a constant, not a setting.
@@ -74,7 +74,7 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 - The hosts of `app` and `media` become the two custom domains of the Worker.
 - Do not guess a value that the person must give.
 - `app` and `media` must be two origins.
-- The install is always private. `visibility` is not a field: `npx aula-cloud wrangler` refuses it as an unknown field. Every page, video link and file of a site on the media origin needs a sign-in. The files of the player are public: they are the files of the npm package.
+- The install is always private. `visibility` is not a field: `npx aula-cloud wrangler` refuses it as an unknown field. Every page, video link and file of a site on the media origin needs a sign-in. The player files at `/public/player/<player id>/` are public: they are the files of the published CLI.
 - The config of the release requires the secret `OIDC_CLIENT_SECRET`: a deploy stops when the Worker does not have it. To change it, run `npx wrangler secret put OIDC_CLIENT_SECRET`.
 
 ## Limits
@@ -227,22 +227,19 @@ The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI s
 | A failed call | The build fails at the step `narration`, with the error of Cloudflare AI. Push again, or start the build again. |
 | A new pick | The model and the speaker are in the key of each cue. A new model or speaker in the table makes new cues at the next build of each commit. |
 
-## The hosted files of the language
+## The hosted files
 
-An install has one language. The first time the Worker needs the player of an aula version, it gets the player from npm, stores it in R2 at `players/<version>/`, and copies each hosted file of `AULA_LANGUAGE` that it lists to `hosted/<sha256>/<name>`: aula-voice, the tagger, the Phonon voices and the music stems (about 170 MB for English). It checks the SHA-256 of each file, and skips a file that R2 has.
+The Worker is a mirror of aula's host (`aula.lucasavila.com`) for the hosted files: aula-voice, the taggers, the Phonon voices and the music stems. The first time the Worker needs a file, it gets the same path from aula's host and stores it in R2 at `hosted/<sha256>/<name>`. R2 checks the SHA-256 and keeps nothing when the bytes are wrong.
 
-| When                                             | The Worker gets                                   |
-| ------------------------------------------------ | ------------------------------------------------- |
-| A build, after `npm ci` (the step `player`)      | The player of the aula version of the repository. |
-| A request of a hosted file that R2 does not have | The player of the aula version of the Worker.     |
+| Reader of the hosted files                                                         | How                                                                                                  |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| A build                                                                            | Through the Worker. Its Container cannot reach aula's host.                                          |
+| A build, before it passes                                                          | The Worker gets each hosted file that the site names. A file that it cannot get fails the build.     |
+| The CLI and the pages of a repository whose `aula.json` has `"cloud": "<APP_URL>"` | From the app, at `<APP_URL>` with the path of the file on aula's host. Each person can read them: no token. |
 
-| Reader of the hosted files                                                         | How                                                                                |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| A build                                                                            | From R2 only. Its Container cannot reach aula's host.                              |
-| The CLI and the pages of a repository whose `aula.json` has `"cloud": "<APP_URL>"` | From the app, at `<APP_URL>/<sha256>/<name>`. Each person can read them: no token. |
+So a viewer never waits for aula's host, and a video plays when aula's host is down.
 
-- A repository of another language fails each build.
-- If you change `AULA_LANGUAGE`, the players in R2 do not copy the files of the new language. Delete the install and deploy it again (until aula v1, an install is disposable).
+An install has one language. A repository of another language fails each build before `aula check`.
 
 ## The `cloud` field of the repositories
 
@@ -289,8 +286,8 @@ curl -s -i https://videos.acme.com/mcp
 curl -s -i https://videos.acme.com/
 # a redirect to /login
 
-curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<sha256>/<name>
-# 200, for a hosted file of AULA_LANGUAGE that aula-player.json of the version of the package lists
+curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/aula-voice/models/aula-voice/1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89/aula-voice.avw
+# 200: the weights of aula-voice in English, from aula's host the first time
 ```
 
 | Result                                                                                                         | Cause                                                                                                              |
@@ -322,7 +319,7 @@ npx wrangler deploy
 ```
 
 - The Wrangler config comes with the release. If a release changes the fields of `aula-cloud.jsonc`, `npx aula-cloud wrangler` names each field to change.
-- An old video continues to play on the player of its aula version. The Worker keeps the players of the aula versions that sites used in R2.
+- An old video continues to play: each site keeps the player files that its build stored.
 - Until aula v1, a release keeps no data of an older release. When the changelog says so, delete the install and deploy it again.
 - With the workflow `deploy`, do not deploy from your machine too.
 
@@ -343,17 +340,16 @@ A trace gives the time of each binding call and subrequest of one request: D1, R
 | The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                       |
 | The logs of `wrangler dev` | Its output.                                                                                                                                                                                |
 
-For each pushed commit, the app runs a build in a new Container: `npm ci`, `player`, `aula check`, `narration`, `aula site`. The Worker logs the time of each step:
+For each pushed commit, the app runs a build in a new Container: `npm ci`, `aula check`, `narration`, `aula site`, then the Worker gets the hosted files of the site (`hosted files`) and stores it (`store`). The Worker logs the time of each step:
 
 ```
 aula-cloud build finance@1a2b3c4: start 2.1 s
 aula-cloud build finance@1a2b3c4: fetch 0.8 s
 aula-cloud build finance@1a2b3c4: npm ci 41.3 s
-aula-cloud build finance@1a2b3c4: player 0.1 s
 aula-cloud build finance@1a2b3c4: aula check 95.0 s
 aula-cloud build finance@1a2b3c4: narration 30.2 s
 aula-cloud build finance@1a2b3c4: aula site 20.4 s
-aula-cloud build finance@1a2b3c4: player 0.1 s
+aula-cloud build finance@1a2b3c4: hosted files 0.3 s
 aula-cloud build finance@1a2b3c4: store 0.8 s
 ```
 
@@ -361,23 +357,23 @@ The build of a publish that merges has `with main` after the commit, and a step 
 
 | A build fails with                                                                                                                                          | Cause                                                     | Fix                                                                              |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc), and R2 has only their hosted files` | A repository of another language.                         | None in the install: an install has one language.                                |
-| `the repository needs hosted files that this app does not have: …`                                                                                          | R2 does not have a hosted file that the build asked for.  | Check that npm has the aula version of the repository, then run the build again. |
-| `player failed: no player for aula <version>`                                                                                                               | npm has no player for the aula version of the repository. | Use an aula version that has a release on npm.                                   |
+| `the repository is in <language>: this app builds repositories in <language> (language <language> of aula-cloud.jsonc)` | A repository of another language.                         | None in the install: an install has one language.                                |
+| `hosted files failed: <url> gave <status>` or `… does not have its SHA-256`                                                 | aula's host does not have a hosted file of the site, or gave other bytes. | Check that the Worker can reach `aula.lucasavila.com`, then run the build again. |
 | `npm ci failed`, `aula check failed` or `aula site failed`                                                                                                  | The repository.                                           | None in the install: the agent that makes the video fixes it.                    |
 | `narration failed: … Cloudflare AI …`                                                                                                                       | A call of Cloudflare AI failed.                           | Load AI credits for `pt-BR`, or check the language of the install, then run the build again. |
 
-A build has 30 minutes, and the app does not start it again. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files in R2, and asks the Worker for the speech of the voice Cloud.
+A build has 30 minutes, and the app does not start it again. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files through the Worker, and asks the Worker for the speech of the voice Cloud.
 
 ## What R2 holds
 
 | Key                                  | Is                                                                                                                                                 | If you delete it                                                                                                  |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `sites/<id>.tar`, `sites/<id>.json`  | The files of one build's site as one tar, and the index of its files (their offsets, sizes and content types, the aula version and the open path). | Each link of that site stops, a published link too.                                                               |
+| `sites/<id>.tar`, `sites/<id>.json`  | The files of one build's site as one tar (but its player files), and the index of its files (their offsets, sizes and content types, the aula version, the player id and the open path). | Each link of that site stops, a published link too.                                                               |
 | `builds/<repository>/<commit>.json`  | The result of the build of a commit.                                                                                                               | The commit shows as building, gets no new build, and cannot be published.                                         |
 | `running/<repository>/<commit>.json` | The step of a build that runs. The build deletes it when it ends.                                                                                  | `list` shows only `building` for that commit.                                                                     |
-| `hosted/<sha256>/<name>`             | The hosted files of the language.                                                                                                                  | Each build fails, and the repositories with `cloud` cannot download them. Delete the install and deploy it again. |
-| `players/<version>/…`                | The files of the player of an aula version.                                                                                                        | Each video of that version stops, until the next build fetches the player from npm again.                         |
+| `hosted/<sha256>/<name>`             | A hosted file, from aula's host.                                                                                                                   | The Worker gets it from aula's host again the next time it needs it.                                             |
+| `blobs/<sha256>`                     | One player file, by the SHA-256 of its bytes. Each site with the same file uses it.                                                                | Each video whose player has the file stops.                                                                       |
+| `players/<player id>.json`           | The paths of the files of one player, each with its SHA-256. Each site with the same player bytes uses it.                                         | Each video of that player stops.                                                                                  |
 | `cues/<sha256>`                      | A finished cue of the voice Cloud: its sound and its word times. A cue never changes.                                                              | The voice Cloud stops at that cue, until the next build of the commit makes it again.                             |
 
 ## Never do this

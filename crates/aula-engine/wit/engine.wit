@@ -2474,8 +2474,9 @@ interface site {
 
   /// The paths of the site of `videos`.
   site-paths: func(videos: list<site-video>, options: site-options) -> paths;
-  /// Each of `files` at its place on its host (`<host><sha256>/<name>`), or on the aula-cloud
-  /// install `cloud` (`<cloud>/<sha256>/<name>`), the `cloud` field of the root's `aula.json`.
+  /// Each of `files` at its place on its host (`<host><sha256>/<name>`), or at the same path on
+  /// the aula-cloud install `cloud` (`<cloud><path of host><sha256>/<name>`), the `cloud` field of
+  /// the root's `aula.json`.
   hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
@@ -2603,14 +2604,13 @@ interface site {
 
   /// The files of the site of the raw `videos` of its repository and `source` (none for a site of
   /// diagnostics), with the built page `page` (its `index.html`, a template with the slots
-  /// `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`) and its `aula-player.json` `player`,
-  /// whose files are `page-files`. Each page is a `player-page`. The site list and `llms.txt` are
-  /// text of this call. With no videos and no diagnostics, the site has no files. An error when
-  /// the player is not of a format that aula reads, when the page is not the template of this
-  /// version, when `--base` does not start and end with `/`, or when a video needs a voice that
-  /// the site does not bundle.
+  /// `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`), whose files are `page-files`. Each
+  /// page is a `player-page`. The site list and `llms.txt` are text of this call. With no videos
+  /// and no diagnostics, the site has no files. An error when the page is not the template of
+  /// this version, when `--base` does not start and end with `/`, or when a video needs a voice
+  /// that the site does not bundle.
   record site-files-result { files: list<site-file>, copied: u32 }
-  site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, player: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
+  site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (aula-voice's file in the
   /// language of the page), its language, and the voices that it offers.
@@ -2630,14 +2630,9 @@ interface site {
     head: string,
     data: player-page-data,
   }
-  /// The HTML of a page: `template` (the `index.html` of a player) with every slot filled.
-  /// `player` is the player's `aula-player.json`. An error (`player-format`) when the player is
-  /// not of a format that aula reads, or (`site-page`) when the template is not one of this
-  /// version.
-  player-page: func(player: string, template: string, options: player-page-options) -> result<string, diagnostic>;
-  /// The text of `aula-player.json` of the player of the version `aula`: the build of the page
-  /// writes it next to `index.html`.
-  player-manifest: func(aula: string) -> string;
+  /// The HTML of a page: `template` (the `index.html` of a player) with every slot filled. An
+  /// error (`site-page`) when the template is not one of this version.
+  player-page: func(template: string, options: player-page-options) -> result<string, diagnostic>;
   /// A file of a video bundle: its path from the folder of the bundle, and its bytes.
   record bundle-bytes { path: string, bytes: list<u8> }
   /// The text of `aula-bundle.json`: `head` (of `manifest-file`) and each of `files` with its
