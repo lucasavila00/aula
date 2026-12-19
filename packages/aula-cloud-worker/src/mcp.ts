@@ -6,7 +6,7 @@ import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextpro
 
 import { type Built, ERRORS_LENGTH, readBuild, readRunning, type Running, stepLine, videoLinks } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
-import { list, remote, REPOSITORY_RULE, validRepository } from "./repos.ts";
+import { cloneCommand, headerKey, list, remote, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, cardLine, MOST_CARDS, show } from "./show.ts";
 import { uploadUrl } from "./upload.ts";
 
@@ -37,9 +37,10 @@ const instructions = ({ app, language }: Settings): string =>
   `aula-cloud keeps the videos of aula: the source of each repository in git, the build of each pushed commit, and the links that play the videos.
 
 A video in a repository:
-1. Call remote with the name of the repository. The answer has its git URL.
-2. Clone it (git clone <URL>), or add it to a folder that has the source (git remote add origin <URL>).
+1. Call remote with the name of the repository. The answer has its plain git URL and a clone command that puts a write token of one hour in the Authorization header for the app's /git/ paths only.
+2. Clone it with that command (git clone -c http.${app.origin}/git/.extraHeader="Authorization: Bearer <token>" ${app.origin}/git/<repository>.git), or add it to a folder that has the source (git remote add origin ${app.origin}/git/<repository>.git, then git config http.${app.origin}/git/.extraHeader "Authorization: Bearer <token>").
 3. Work on a branch (git switch -c <name>), commit, and push the branch (git push origin <name>). The app builds each pushed commit of a branch.
+   If git says that the token expired, call remote again and run the git config command that it gives.
 4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
 6. Call show with the links, so that the person sees the videos.
@@ -56,7 +57,7 @@ What a repository must have for its build. The build runs npm ci, aula check and
 
 The build has no Internet. It can only read npm's registry (registry.npmjs.org) and get aula's hosted files. A dependency from a different host (a git URL, a different registry) and a script that downloads a file fail the build.
 
-The tokens: the git URL of remote and the upload URL of upload each hold a token. Do not give these URLs to the person, and do not write them into a commit or a file of the repository.
+The tokens: remote gives a write token in its clone command (the git URL holds no token), and upload gives a URL with a token. Do not give a token or the upload URL to the person, and do not write it into a commit or a file of the repository.
 
 The links. Give the person only links that list, upload or publish gave:
 - ${app.origin}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
@@ -128,18 +129,19 @@ export function mcpServer(env: Env, config: Settings): McpServer {
     "remote",
     {
       description:
-        "Gives the git URL of a repository, with a write token of one hour. The first call makes the repository. Push branches: main is the saved version, and only publish moves it. A push that names main is refused as a whole: if it names main and other branches, no branch moves; push each branch alone. When the token expires in a clone, call remote again, then run git remote set-url origin <the new URL>. The URL holds the token: do not give it to the person, and do not write it into a commit.",
+        'Gives the plain git URL of a repository and a command that clones it with a write token of one hour in an Authorization header for the app\'s /git/ paths only. The first call makes the repository. Push branches: main is the saved version, and only publish moves it. A push that names main is refused as a whole: if it names main and other branches, no branch moves; push each branch alone. When the token expires in a clone, call remote again, then run git config http.<APP_URL>/git/.extraHeader "Authorization: Bearer <the new token>". The token is not in the URL: do not give it to the person, and do not write it into a commit or a file of the repository.',
       inputSchema: strings({ repository: REPOSITORY }),
     },
     async ({ repository }) => {
       if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
-      const url = await remote(env.ARTIFACTS, config.app, repository);
+      const git = await remote(env.ARTIFACTS, config.app, repository);
       return answer(
         [
-          `Git URL (its token works for one hour): ${url}`,
-          `git clone ${url}`,
+          `Git URL: ${git.url}`,
+          "Clone it with the write token in the Authorization header for the app's /git/ paths only (the token works for one hour):",
+          cloneCommand(config.app, git),
           "Work on a branch (git switch -c <name>) and push it. A push to main is refused: call publish with the commit.",
-          "When the token expires: call remote again, then git remote set-url origin <the new URL>.",
+          `When the token expires: call remote again, then run git config ${headerKey(config.app)} "Authorization: Bearer <the new token>".`,
           `In aula.json of the repository, set "cloud": "${config.app.origin}": aula then downloads its files from this app.`,
         ].join("\n"),
         false,
