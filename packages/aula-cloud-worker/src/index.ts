@@ -24,7 +24,7 @@ import { authorizeMedia, mediaUrl } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
 import { authorize, grantUser, oauthServer } from "./oauth.ts";
 import { contentType } from "./mime.ts";
-import { mainOf } from "./repos.ts";
+import { mainOf } from "./cache.ts";
 import { levelOf, sessionUser } from "./session.ts";
 import { fileBody, readSite, siteFile } from "./site.ts";
 import { web } from "./web.ts";
@@ -102,7 +102,7 @@ async function builtLink(
 ): Promise<Response> {
   const video = path.replace(/\/$/, "");
   if (path !== "" && !path.endsWith("/")) return text(404, "no video at this link");
-  const at = commit ?? (await mainOf(env.DB, repository));
+  const at = commit ?? (await mainOf(env, repository));
   if (at == null) return text(404, `${repository} has no published video`);
   const build = await readBuild(env.BUNDLES, repository, at);
   if (build == null) return text(404, `${at} has no build yet`);

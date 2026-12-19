@@ -12,24 +12,26 @@ import type {
   BuildRow,
   BuildsProps,
   Card,
+  Changes,
   Check,
   CodeProps,
   CommitProps,
   CommitRow,
   CommitsProps,
-  DeploymentProps,
-  DeploymentRow,
-  DeploymentsProps,
+  DraftState,
+  HistoryProps,
   Level,
   PageProps,
   RepositoryBuildsProps,
-  RepositoryDeploymentsProps,
   RepositoryProps,
+  Version,
+  VersionProps,
+  VersionRow,
   Video,
   VideoLink,
   VideosProps,
 } from "aula-cloud-core";
-import { branchUrl, repositoryUrl } from "aula-cloud-core";
+import { branchUrl, changesLine, draftsUrl, historyUrl, repositoryUrl } from "aula-cloud-core";
 import type { StoryArtifacts } from "../../../aula-cloud-client/src/pages.tsx";
 
 /** The real origin of the fixture links; links are placeholders in Storybook. */
@@ -68,8 +70,16 @@ const typicalVideos: Video[] = [
 const longTitle =
   "An extremely long video title that keeps going to show how the card wraps on a narrow screen and with a very long repository name";
 
-const branchRow = (name: string, message: string, author: string, time: string, check: Check): BranchRow => ({
+const branchRow = (
+  name: string,
+  message: string,
+  author: string,
+  time: string,
+  check: Check,
+  state: DraftState,
+): BranchRow => ({
   name,
+  state,
   commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
   message,
   author,
@@ -78,10 +88,37 @@ const branchRow = (name: string, message: string, author: string, time: string, 
 });
 
 const typicalBranches: BranchRow[] = [
-  branchRow("feature/add-docs", "Add the docs page and its screenshots", "Maya Chen", "2026-12-18T14:05:00Z", passed),
-  branchRow("feature/retitle", "Retitle the first video", "alice@acme.test", "2026-12-17T09:30:00Z", building),
-  branchRow("feature/old-cut", "Try an older chapter cut", "Maya Chen", "2026-12-16T11:20:00Z", failed),
+  branchRow(
+    "maya-add-docs-1218",
+    "Add the docs page and its screenshots",
+    "Maya Chen",
+    "2026-12-18T14:05:00Z",
+    passed,
+    "open",
+  ),
+  branchRow(
+    "alice-retitle-1217",
+    "Retitle the first video",
+    "alice@acme.test",
+    "2026-12-17T09:30:00Z",
+    building,
+    "open",
+  ),
+  branchRow("maya-old-cut-1216", "Try an older chapter cut", "Maya Chen", "2026-12-16T11:20:00Z", failed, "open"),
 ];
+const allBranches: BranchRow[] = [
+  ...typicalBranches,
+  branchRow(
+    "alice-intro-voice-1212",
+    "Fix the voice of the intro",
+    "alice@acme.test",
+    "2026-12-12T10:00:00Z",
+    passed,
+    "published",
+  ),
+  branchRow("maya-try-music-1210", "Try another music", "Maya Chen", "2026-12-10T10:00:00Z", passed, "closed"),
+];
+const counts = { open: 3, published: 1, closed: 1, all: 5 };
 
 const longBranchName = "feature/add-a-very-long-branch-name-that-describes-the-whole-change";
 const longRepository = "a-really-long-repository-name-for-a-company-video-catalog";
@@ -334,38 +371,75 @@ export const repositoryBuilding: RepositoryProps = {
 export const branchesEmptyWriter: BranchesProps = {
   ...page("writer", "Branches", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
+  filter: "open",
+  counts,
   branches: [],
 };
 export const branchesEmptyReader: BranchesProps = {
   ...page("reader", "Branches", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
+  filter: "open",
+  counts,
   branches: [],
 };
 export const branchesTypicalWriter: BranchesProps = {
   ...page("writer", "Branches", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
+  filter: "open",
+  counts,
   branches: typicalBranches,
 };
 export const branchesTypicalReader: BranchesProps = {
   ...page("reader", "Branches", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
+  filter: "open",
+  counts,
   branches: typicalBranches,
 };
 export const branchesFailedBuild: BranchesProps = {
   ...page("writer", "Branches", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
-  branches: [branchRow("feature/old-cut", "Try an older chapter cut", "Maya Chen", "2026-12-16T11:20:00Z", failed)],
+  filter: "open",
+  counts,
+  branches: [
+    branchRow("feature/old-cut", "Try an older chapter cut", "Maya Chen", "2026-12-16T11:20:00Z", failed, "open"),
+  ],
 };
 export const branchesBuilding: BranchesProps = {
   ...page("writer", "Branches", { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
+  filter: "open",
+  counts,
   branches: [
-    branchRow("feature/retitle", "Retitle the first video", "alice@acme.test", "2026-12-17T09:30:00Z", building),
+    branchRow(
+      "feature/retitle",
+      "Retitle the first video",
+      "alice@acme.test",
+      "2026-12-17T09:30:00Z",
+      building,
+      "open",
+    ),
   ],
+};
+export const branchesAll: BranchesProps = {
+  ...page("writer", "Drafts", { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  filter: "all",
+  counts,
+  branches: allBranches,
+};
+export const branchesPublished: BranchesProps = {
+  ...page("writer", "Drafts", { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  filter: "published",
+  counts,
+  branches: allBranches.filter(({ state }) => state === "published"),
 };
 export const branchesLongNames: BranchesProps = {
   ...page("writer", "Branches", { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
   repository: longRepository,
+  filter: "open",
+  counts,
   branches: [
     branchRow(
       longBranchName,
@@ -373,6 +447,7 @@ export const branchesLongNames: BranchesProps = {
       "Alexandra Long-Name Author",
       "2026-12-18T14:05:00Z",
       passed,
+      "open",
     ),
   ],
 };
@@ -386,7 +461,7 @@ const branchVideos = [
 ];
 const branchTrail = (repository: string): Crumb[] => [
   ...repoTrail(repository),
-  { label: "Branches", href: `${repositoryUrl(repository)}/branches` },
+  { label: "Drafts", href: draftsUrl(repository) },
 ];
 
 export const branchEmptyWriter: BranchProps = {
@@ -397,7 +472,9 @@ export const branchEmptyWriter: BranchProps = {
   main: null,
   check: passed,
   videos: [],
-  review: { state: "none" },
+  state: "open",
+  title: "Add the docs page and its screenshots",
+  changes: null,
   refused: null,
 };
 export const branchEmptyReader: BranchProps = {
@@ -408,7 +485,9 @@ export const branchEmptyReader: BranchProps = {
   main: null,
   check: passed,
   videos: [],
-  review: { state: "none" },
+  state: "open",
+  title: "Add the docs page and its screenshots",
+  changes: null,
   refused: null,
 };
 export const branchTypicalWriter: BranchProps = {
@@ -419,7 +498,9 @@ export const branchTypicalWriter: BranchProps = {
   main: DEMO_MAIN,
   check: passed,
   videos: branchVideos,
-  review: { state: "none" },
+  state: "open",
+  title: "Add the docs page and its screenshots",
+  changes: null,
   refused: null,
 };
 export const branchTypicalReader: BranchProps = {
@@ -430,7 +511,9 @@ export const branchTypicalReader: BranchProps = {
   main: DEMO_MAIN,
   check: passed,
   videos: branchVideos,
-  review: { state: "none" },
+  state: "open",
+  title: "Add the docs page and its screenshots",
+  changes: null,
   refused: null,
 };
 export const branchFailedBuild: BranchProps = {
@@ -441,7 +524,9 @@ export const branchFailedBuild: BranchProps = {
   main: DEMO_MAIN,
   check: failed,
   videos: branchVideos,
-  review: { state: "none" },
+  state: "open",
+  title: "Add the docs page and its screenshots",
+  changes: null,
   refused: null,
 };
 export const branchBuilding: BranchProps = {
@@ -452,7 +537,9 @@ export const branchBuilding: BranchProps = {
   main: DEMO_MAIN,
   check: building,
   videos: branchVideos,
-  review: { state: "none" },
+  state: "open",
+  title: "Add the docs page and its screenshots",
+  changes: null,
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -468,7 +555,9 @@ export const branchLongNames: BranchProps = {
       main: "about:blank",
     },
   ],
-  review: { state: "none" },
+  state: "open",
+  title: "Add the docs page and its screenshots",
+  changes: null,
   refused: null,
 };
 export const branchPublishRefused: BranchProps = {
@@ -479,51 +568,130 @@ export const branchPublishRefused: BranchProps = {
   main: DEMO_MAIN,
   check: passed,
   videos: branchVideos,
-  review: { state: "none" },
-  refused: { message: "publish refused: main has a newer commit: merge main and push again" },
+  state: "open",
+  title: "Add the docs page and its screenshots",
+  changes: null,
+  refused:
+    "publish refused: 7c9d46d conflicts with main in intro/index.ts: pull main, merge it into the draft (never rebase), fix these files, push and publish again",
 };
 
-const approvedVerdict = {
-  commit: DEMO_FEATURE,
-  author: OTHER_AUTHOR,
-  verdict: "approved" as const,
-  created: "2026-12-18T14:10:00Z",
+// The changes of a version: each case of the section.
+const scriptChanges: Changes = {
+  base: DEMO_MAIN,
+  aula: null,
+  videos: [
+    {
+      id: "compound-interest",
+      title: "Compound interest",
+      state: "changed",
+      whole: false,
+      head: { changed: false, before: "h1", after: "h1" },
+      link: "about:blank",
+      chapters: [
+        {
+          id: "what-interest-is",
+          heading: "What interest is",
+          state: "changed",
+          fingerprint: { before: "a1b2c3d4e5", after: "f6e5d4c3b2" },
+          lines: [
+            { change: "removed", kind: "say", seconds: 0, text: "Interest is the price of money.", timing: null },
+            { change: "added", kind: "say", seconds: 0, text: "Interest is the price of time.", timing: null },
+            { change: "same", kind: "show", seconds: 3, text: "the bar grows", timing: "25%" },
+            { change: "added", kind: "say", seconds: 6, text: "You pay it each year.", timing: null },
+          ],
+        },
+        {
+          id: "the-formula",
+          heading: "The formula",
+          state: "changed",
+          fingerprint: { before: "1111111aaa", after: "2222222bbb" },
+          lines: null,
+        },
+        {
+          id: "an-example",
+          heading: "An example",
+          state: "new",
+          fingerprint: { before: null, after: "3333333ccc" },
+          lines: [
+            { change: "added", kind: "paragraph", seconds: 0, text: "Put 100 in the bank.", timing: null },
+            { change: "added", kind: "show", seconds: 2, text: "the coin drops", timing: null },
+            { change: "added", kind: "embed", seconds: 4, text: "bank.mp4", timing: null },
+          ],
+        },
+        {
+          id: "doubling-time",
+          heading: "Doubling time",
+          state: "same",
+          fingerprint: { before: "4444444ddd", after: "4444444ddd" },
+          lines: null,
+        },
+      ],
+    },
+    {
+      id: "simple-interest",
+      title: "Simple interest",
+      state: "same",
+      whole: false,
+      head: { changed: false, before: "h2", after: "h2" },
+      link: "about:blank",
+      chapters: [],
+    },
+    {
+      id: "inflation",
+      title: "Inflation",
+      state: "same",
+      whole: false,
+      head: { changed: false, before: "h3", after: "h3" },
+      link: "about:blank",
+      chapters: [],
+    },
+  ],
 };
-const changesVerdict = {
-  commit: DEMO_FEATURE,
-  author: OTHER_AUTHOR,
-  verdict: "changes" as const,
-  created: "2026-12-18T14:10:00Z",
+const otherChanges: Changes = {
+  base: DEMO_MAIN,
+  aula: { from: "0.40.0", to: "0.41.0" },
+  videos: [
+    {
+      id: "intro",
+      title: "Introducing the video catalog",
+      state: "changed",
+      whole: true,
+      head: { changed: true, before: "aaaaaaa111", after: "bbbbbbb222" },
+      link: "about:blank",
+      chapters: [
+        { id: "start", heading: "Start", state: "changed", fingerprint: { before: "5a", after: "5b" }, lines: null },
+      ],
+    },
+    {
+      id: "old-tour",
+      title: "The old tour",
+      state: "removed",
+      whole: false,
+      head: { changed: false, before: "cccccc", after: null },
+      link: "about:blank",
+      chapters: [
+        {
+          id: "tour",
+          heading: "The tour",
+          state: "removed",
+          fingerprint: { before: "6a", after: null },
+          lines: [{ change: "removed", kind: "say", seconds: 0, text: "Here is the old tour.", timing: null }],
+        },
+      ],
+    },
+  ],
 };
+const noChanges: Changes = { base: DEMO_MAIN, aula: null, videos: scriptChanges.videos.slice(1) };
 
-export const branchApproved: BranchProps = {
+export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
+export const branchChangesDeveloperMode: BranchProps = {
   ...branchTypicalWriter,
-  review: { state: "head", verdict: approvedVerdict },
-};
-export const branchChangesAsked: BranchProps = {
-  ...branchTypicalWriter,
-  review: { state: "head", verdict: changesVerdict },
-};
-export const branchNewerVersion: BranchProps = {
-  ...branchTypicalWriter,
-  review: { state: "newer", verdict: approvedVerdict, newer: 1 },
-};
-export const branchNewerVersionDeveloperMode: BranchProps = {
   ...page("writer", "feature/add-docs", { trail: branchTrail("demo-videos"), developerMode: true }),
-  repository: "demo-videos",
-  branch: "feature/add-docs",
-  commit: DEMO_FEATURE,
-  main: DEMO_MAIN,
-  check: passed,
-  review: { state: "newer", verdict: { ...approvedVerdict, commit: DEMO_MAIN }, newer: 2 },
-  videos: branchVideos,
-  refused: null,
+  changes: scriptChanges,
 };
-export const branchPublishNeedsApproval: BranchProps = {
-  ...branchTypicalWriter,
-  review: { state: "none" },
-  refused: { approval: DEMO_FEATURE },
-};
+export const branchChangesWholeAndRemoved: BranchProps = { ...branchTypicalWriter, changes: otherChanges };
+export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges };
+export const branchPublished: BranchProps = { ...branchTypicalWriter, state: "published", changes: scriptChanges };
 
 // The Commits page.
 const commitRow = (hash: string, message: string, author: string, time: string, check: Check): CommitRow => ({
@@ -634,6 +802,7 @@ const commitVideos = [
 export const commitTypicalWriter: CommitProps = {
   ...page("writer", DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
+  changes: null,
   commit: {
     hash: DEMO_FEATURE,
     message: "Add the docs page and its screenshots",
@@ -646,6 +815,7 @@ export const commitTypicalWriter: CommitProps = {
 export const commitTypicalReader: CommitProps = {
   ...page("reader", DEMO_MAIN.slice(0, 7), { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
+  changes: null,
   commit: {
     hash: DEMO_MAIN,
     message: "Add the page of a video",
@@ -658,6 +828,7 @@ export const commitTypicalReader: CommitProps = {
 export const commitFailedWriter: CommitProps = {
   ...page("writer", DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
+  changes: null,
   commit: {
     hash: DEMO_FEATURE,
     message: "Add the docs page and its screenshots",
@@ -670,6 +841,7 @@ export const commitFailedWriter: CommitProps = {
 export const commitBuildingWriter: CommitProps = {
   ...page("writer", DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
   repository: "demo-videos",
+  changes: null,
   commit: {
     hash: DEMO_FEATURE,
     message: "Add the docs page and its screenshots",
@@ -685,6 +857,7 @@ export const commitDeveloperModeOff: CommitProps = {
     developerMode: false,
   }),
   repository: "demo-videos",
+  changes: null,
   commit: {
     hash: DEMO_FEATURE,
     message: "Add the docs page and its screenshots",
@@ -694,9 +867,11 @@ export const commitDeveloperModeOff: CommitProps = {
     videos: commitVideos,
   },
 };
+export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
 export const commitLongNames: CommitProps = {
   ...page("writer", LONG_FEATURE.slice(0, 7), { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
   repository: longRepository,
+  changes: null,
   commit: {
     hash: LONG_FEATURE,
     message: "Add the very long branch's documentation change with an equally long commit message that keeps going",
@@ -754,7 +929,7 @@ const buildRow = (
   state: BuildRow["state"],
   time: string,
   step?: string | null | undefined,
-  deployment?: number | null | undefined,
+  version?: number | null | undefined,
 ): BuildRow => ({
   id,
   repository,
@@ -766,7 +941,7 @@ const buildRow = (
   started_at: "2026-12-18T14:05:00Z",
   ended_at: state === "building" ? null : "2026-12-18T14:07:00Z",
   time,
-  deployment,
+  version,
 });
 
 const typicalBuilds: BuildRow[] = [
@@ -778,7 +953,7 @@ const typicalBuilds: BuildRow[] = [
     "passed",
     "2 min ago",
     null,
-    101,
+    4,
   ),
   buildRow(
     "demo-videos@a1b2c3d",
@@ -800,7 +975,7 @@ const typicalBuilds: BuildRow[] = [
 ];
 
 const typicalBuildDetail = (state: "passed" | "failed" | "building", repository: string): BuildDetail => {
-  const { deployment: _deployment, ...row } = buildRow(
+  const row = buildRow(
     `${repository}@7c9d46d`,
     repository,
     "feature/add-docs",
@@ -808,14 +983,13 @@ const typicalBuildDetail = (state: "passed" | "failed" | "building", repository:
     state,
     "2 min ago",
     state === "failed" ? "aula site" : null,
-    state === "passed" ? 101 : null,
+    state === "passed" ? 4 : null,
   );
   return {
     ...row,
     endedTime: state === "building" ? null : "2 min ago",
     errors: state === "failed" ? failed.errors : null,
     videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
-    deployment: state === "passed" ? { id: 101, user: AUTHOR, via: "web", at: "2026-12-18T14:07:00Z" } : null,
   };
 };
 
@@ -943,150 +1117,86 @@ export const buildLongNames: BuildProps = {
   },
 };
 
-// The deployments pages.
-const deploymentRow = (
-  id: number,
-  repository: string,
-  commit: string,
-  build: string,
-  user: string,
-  via: DeploymentRow["via"],
-  time: string,
-  videos: readonly VideoLink[],
-): DeploymentRow => ({
-  id,
-  repository,
-  commit,
-  build,
-  user,
-  via,
-  at: "2026-12-18T14:07:00Z",
-  time,
-  videos,
+// The History tab and the page of a version.
+const version = (number: number, title: string, publishedBy: string, date: string, squashed: number): Version => ({
+  number,
+  title,
+  draft: `${publishedBy.split("@")[0] ?? "ana"}-version-${String(number)}-1219`,
+  source: DEMO_FEATURE,
+  publishedBy,
+  aula: "0.41.0",
+  squashed: Array.from({ length: squashed }, (_, at) => ({
+    commit: String(at).repeat(40).slice(0, 40),
+    subject: ["Narration: the example", "Timeline: the coin drops", "Fix a typo"][at % 3] ?? "",
+  })),
+  date,
+  commit: DEMO_MAIN,
 });
-
-const typicalDeployment: DeploymentRow = deploymentRow(
-  101,
-  "demo-videos",
-  DEMO_MAIN,
-  "demo-videos@c186fe3",
-  AUTHOR,
-  "web",
-  "2 min ago",
-  [videoLink("intro", "Introducing the video catalog")],
-);
-const typicalDeployments: DeploymentRow[] = [
-  typicalDeployment,
-  deploymentRow(
-    100,
-    "product-launch",
-    "f0e1d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d",
-    "product-launch@f0e1d2c",
-    OTHER_AUTHOR,
-    "mcp",
-    "1 h ago",
-    [videoLink("launch", "Product launch")],
-  ),
+const typicalVersions: VersionRow[] = [
+  {
+    ...version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
+    summary: changesLine(scriptChanges),
+  },
+  {
+    ...version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z", 1),
+    summary: changesLine(otherChanges),
+  },
+  { ...version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z", 3), summary: null },
+  { ...version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z", 5), summary: "3 of 3 videos changed: 9 new." },
+];
+const historyTrail = (repository: string): Crumb[] => [
+  ...repoTrail(repository),
+  { label: "History", href: historyUrl(repository) },
 ];
 
-export const deploymentsEmptyWriter: DeploymentsProps = {
-  ...page("writer", "Deployments"),
-  repository: null,
-  deployments: [],
+export const historyEmpty: HistoryProps = {
+  ...page("writer", "History", { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  versions: [],
 };
-export const deploymentsEmptyReader: DeploymentsProps = {
-  ...page("reader", "Deployments"),
-  repository: null,
-  deployments: [],
+export const historyTypicalWriter: HistoryProps = {
+  ...page("writer", "History", { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  versions: typicalVersions,
 };
-export const deploymentsTypicalWriter: DeploymentsProps = {
-  ...page("writer", "Deployments"),
-  repository: null,
-  deployments: typicalDeployments,
+export const historyTypicalReader: HistoryProps = {
+  ...page("reader", "History", { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  versions: typicalVersions,
 };
-export const deploymentsTypicalReader: DeploymentsProps = {
-  ...page("reader", "Deployments"),
-  repository: null,
-  deployments: typicalDeployments,
-};
-export const deploymentsLongNames: DeploymentsProps = {
-  ...page("writer", "Deployments", { user: LONG_AUTHOR }),
-  repository: longRepository,
-  deployments: [
-    deploymentRow(
-      202,
-      longRepository,
-      LONG_MAIN,
-      `${longRepository}@${LONG_MAIN.slice(0, 7)}`,
-      LONG_AUTHOR,
-      "web",
-      "1 h ago",
-      [videoLink("long-video", longTitle)],
-    ),
-  ],
+export const historyDeveloperMode: HistoryProps = {
+  ...page("writer", "History", { trail: repoTrail("demo-videos"), developerMode: true }),
+  repository: "demo-videos",
+  versions: typicalVersions,
 };
 
-export const repositoryDeploymentsEmptyWriter: RepositoryDeploymentsProps = {
-  ...page("writer", "Deployments", { trail: repoTrail("demo-videos") }),
+export const versionTypicalWriter: VersionProps = {
+  ...page("writer", "Version 4", { trail: historyTrail("demo-videos") }),
   repository: "demo-videos",
-  deployments: [],
+  version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
+  check: passed,
+  videos: [videoLink("compound-interest", "Compound interest")],
+  changes: scriptChanges,
 };
-export const repositoryDeploymentsEmptyReader: RepositoryDeploymentsProps = {
-  ...page("reader", "Deployments", { trail: repoTrail("demo-videos") }),
-  repository: "demo-videos",
-  deployments: [],
+export const versionTypicalReader: VersionProps = {
+  ...versionTypicalWriter,
+  ...page("reader", "Version 4", { trail: historyTrail("demo-videos") }),
 };
-export const repositoryDeploymentsTypicalWriter: RepositoryDeploymentsProps = {
-  ...page("writer", "Deployments", { trail: repoTrail("demo-videos") }),
-  repository: "demo-videos",
-  deployments: typicalDeployments,
+export const versionDeveloperMode: VersionProps = {
+  ...versionTypicalWriter,
+  ...page("writer", "Version 4", { trail: historyTrail("demo-videos"), developerMode: true }),
 };
-export const repositoryDeploymentsTypicalReader: RepositoryDeploymentsProps = {
-  ...page("reader", "Deployments", { trail: repoTrail("demo-videos") }),
-  repository: "demo-videos",
-  deployments: typicalDeployments,
+export const versionWholeAndRemoved: VersionProps = {
+  ...versionTypicalWriter,
+  version: version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z", 1),
+  changes: otherChanges,
 };
-export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
-  ...page("writer", "Deployments", { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
-  repository: longRepository,
-  deployments: [
-    deploymentRow(
-      202,
-      longRepository,
-      LONG_MAIN,
-      `${longRepository}@${LONG_MAIN.slice(0, 7)}`,
-      LONG_AUTHOR,
-      "web",
-      "1 h ago",
-      [videoLink("long-video", longTitle)],
-    ),
-  ],
-};
-
-export const deploymentTypicalWriter: DeploymentProps = {
-  ...page("writer", DEMO_MAIN.slice(0, 7), { trail: repoTrail("demo-videos") }),
-  deployment: typicalDeployment,
-};
-export const deploymentTypicalReader: DeploymentProps = {
-  ...page("reader", DEMO_MAIN.slice(0, 7), { trail: repoTrail("demo-videos") }),
-  deployment: typicalDeployment,
-};
-export const deploymentEmptyVideos: DeploymentProps = {
-  ...page("writer", DEMO_MAIN.slice(0, 7), { trail: repoTrail("demo-videos") }),
-  deployment: deploymentRow(99, "demo-videos", DEMO_MAIN, "demo-videos@c186fe3", AUTHOR, "web", "1 h ago", []),
-};
-export const deploymentLongNames: DeploymentProps = {
-  ...page("writer", LONG_MAIN.slice(0, 7), { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
-  deployment: deploymentRow(
-    202,
-    longRepository,
-    LONG_MAIN,
-    `${longRepository}@${LONG_MAIN.slice(0, 7)}`,
-    LONG_AUTHOR,
-    "web",
-    "1 h ago",
-    [videoLink("long-video", longTitle)],
-  ),
+export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes: noChanges };
+export const versionBuilding: VersionProps = { ...versionTypicalWriter, check: building, changes: null };
+export const versionFirst: VersionProps = {
+  ...versionTypicalWriter,
+  version: version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z", 5),
+  changes: { base: null, aula: null, videos: scriptChanges.videos.map((one) => ({ ...one, state: "new" as const })) },
 };
 
 // The profile menu's developer mode off: the repository tabs leave out Code and the branch page
@@ -1107,8 +1217,10 @@ export const branchDeveloperModeOff: BranchProps = {
   commit: DEMO_FEATURE,
   main: DEMO_MAIN,
   check: passed,
-  review: { state: "head", verdict: approvedVerdict },
+  state: "open",
+  title: "Add the docs page and its screenshots",
   videos: branchVideos,
+  changes: scriptChanges,
   refused: null,
 };
 

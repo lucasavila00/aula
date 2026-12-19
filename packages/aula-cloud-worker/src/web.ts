@@ -9,67 +9,68 @@
 // @cloudflare/artifacts at /api/artifacts/ serves the reads of the Kumo block and of its hooks,
 // and only to a writer (session.ts). Nothing writes through it.
 //
-// The pages of the domains: Repositories (the front page and each repository), Builds (writer
-// only) and Deployments (reader pages). A build link goes to its repository, its branch and, if
-// it was published, its deployment; a deployment link goes to its build for a writer. Every page
-// has the top bar (aula-ui): the name, the breadcrumbs that its visitor can open, and the
-// signed-in user.
+// The pages of the domains: Repositories (the front page and each repository, with its Drafts and
+// its History) and Builds (writer only). The History of a repository is main in git (ADR 31): its
+// versions, and what each changed. A build link goes to its repository, its draft and, if it is a
+// version, the version. Every page has the top bar (aula-ui): the name, the breadcrumbs that its
+// visitor can open, and the signed-in user.
 
 import { createArtifactsClient } from "@cloudflare/artifacts";
 import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } from "@cloudflare/artifacts/server";
 import type { TopBarData } from "aula-ui/data";
 import {
   branchUrl,
+  changesLine,
   COMMITS_PER_PAGE,
+  draftsUrl,
+  historyUrl,
   repositoryUrl,
   splitCodePath,
+  versionUrl,
   videoLinks,
-  type BranchReview,
   type BranchRow,
   type BuildDetail,
   type BuildRow,
+  type Changes,
   type Check,
   type CodeLocation,
   type CommitDetail,
   type CommitRow,
-  type DeploymentRow,
+  type DraftFilter,
   type Level,
   type PageProps,
   type Pages,
   type Published,
-  type PublishRefusal,
   type RepositoryRow,
+  type Version,
+  type VersionRow,
   type Video,
   type VideoLink,
   type VideosProps,
 } from "aula-cloud-core";
 
-import { type Built, readBuild, readRunning, type Running } from "./build.ts";
+import { type Built, readBuild, readDiff, readRunning, readSnapshot, type Running } from "./build.ts";
+import {
+  archiveRef,
+  draftState,
+  forgetRepository,
+  refMoved,
+  refsOf as cachedRefs,
+  versionsAt,
+  versionsOfRepository,
+} from "./cache.ts";
+import { changesOf } from "./changes.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { actionFields, away, page as inertiaPage, redirect } from "./inertia.ts";
+import { buildOf, builds } from "./records.ts";
 import {
-  buildOf,
-  builds,
-  deleteHead,
-  deploymentOf,
-  deploymentOfBuild,
-  deployments,
-  type DeploymentRecord,
-  headsOf,
-  lastVerdictOfBranch,
-  verdictAdded,
-  verdictOf,
-  type VerdictRecord,
-  verdictsOfBranchDeleted,
-  verdictsOfRepositoryDeleted,
-} from "./records.ts";
-import {
-  deleteBranch,
   descends,
   makeRepository,
   password,
+  pushRefs,
   REPOSITORY_RULE,
   repository as openRepository,
+  repositoryNames,
   validRepository,
 } from "./repos.ts";
 import { clientCallback } from "./oauth.ts";
@@ -243,50 +244,31 @@ const page = async <Name extends keyof Pages>(
   return inertiaPage(request, component, { level, bar, current, ...props } as Pages[Name]);
 };
 
-/** The head of each branch of a repository (main too), from D1, or null when there is no
- * repository. */
+/** The head of each branch of a repository (main too), from the cache of git, or null when there
+ * is no repository. */
 async function refsOf(env: Env, repository: string): Promise<{ name: string; commit: string }[] | null | undefined> {
-  using repo = await openRepository(env.ARTIFACTS, repository);
-  if (repo == null) return null;
-  return (await headsOf(env.DB, repository)).map(({ branch, commit }) => ({ name: branch, commit }));
+  return (await cachedRefs(env, repository))?.heads.map(({ name, commit }) => ({ name, commit }));
 }
 
-/** How many commits of `branch` come after `older`, newest first in its history. */
-async function newerCommits(env: Env, repository: string, branch: string, older: string): Promise<number> {
-  using repo = await openRepository(env.ARTIFACTS, repository);
-  if (repo == null) return 1;
-  const limit = 100;
-  let offset = 0;
-  let count = 0;
-  for (;;) {
-    const log = await repo.log({ ref: branch, limit, offset });
-    for (const { hash } of log) {
-      if (hash === older) return count;
-      count += 1;
-    }
-    if (log.length < limit) return Math.max(count, 1);
-    offset += limit;
-  }
-}
-
-/** The props of a verdict from its D1 row. */
-const verdictProps = ({ commit, author, verdict, created }: VerdictRecord) => ({
-  commit,
-  author,
-  verdict,
-  created,
-});
-
-/** The repositories. */
-async function repositories(env: Env): Promise<string[]> {
-  const names: string[] = [];
-  let cursor: string | null | undefined;
-  do {
-    const listed = await env.ARTIFACTS.list(cursor == null ? { limit: 200 } : { limit: 200, cursor });
-    names.push(...listed.repos.map(({ name }) => name));
-    cursor = listed.cursor;
-  } while (cursor != null);
-  return names.toSorted((a, b) => a.localeCompare(b));
+/** What the build of `commit` changes from its base (its stored diff and the two snapshots), or
+ * null while it has none: the build runs or failed, or it is a base build. The link of a video is
+ * of this commit, or of main for a removed video. */
+async function changesFor(
+  env: Env,
+  config: Settings,
+  repository: string,
+  commit: string,
+): Promise<Changes | null | undefined> {
+  const diff = await readDiff(env.BUNDLES, repository, commit);
+  const head = diff == null ? null : await readSnapshot(env.BUNDLES, repository, commit);
+  if (diff == null || head == null) return null;
+  const base = diff.base == null ? null : await readSnapshot(env.BUNDLES, repository, diff.base);
+  return changesOf(
+    diff,
+    base,
+    head,
+    (video, removed) => videoLinks(config.app, repository, [video], removed ? null : commit)[0],
+  );
 }
 
 /** The page of the published videos of each repository: the videos of the build of its main. */
@@ -297,16 +279,9 @@ async function videosPage(
   level: Level,
   errors: VideosProps["errors"],
 ): Promise<Response> {
-  const heads = await headsOf(env.DB);
-  const byRepository = new Map<string, { name: string; commit: string }[]>();
-  for (const { repository, branch, commit } of heads) {
-    const refs = byRepository.get(repository) ?? [];
-    refs.push({ name: branch, commit });
-    byRepository.set(repository, refs);
-  }
   const rows: RepositoryRow[] = await Promise.all(
-    (await repositories(env)).map(async (repository) => {
-      const { kind, series } = await publishedOf(env, config, repository, byRepository.get(repository) ?? []);
+    (await repositoryNames(env.ARTIFACTS)).map(async (repository) => {
+      const { kind, series } = await publishedOf(env, config, repository, (await refsOf(env, repository)) ?? []);
       return {
         repository,
         series: kind === "library" ? series.length : null,
@@ -333,28 +308,41 @@ async function mainPage(
   return page(request, env, level, "Repository", props, [], repository);
 }
 
-/** The page of the branches of a repository (not main): the last commit of each, and its check. */
-async function branchesPage(request: Request, env: Env, repository: string): Promise<Response> {
-  const refs = await refsOf(env, repository);
+/** The Drafts tab of a repository: the drafts (not main) of the filter (`?state=`: open, published,
+ * closed or all; open when absent), with the last commit of each, its state and its check. */
+async function branchesPage(request: Request, url: URL, env: Env, repository: string): Promise<Response> {
+  const refs = await cachedRefs(env, repository);
   if (refs == null) return text(404, `there is no repository ${repository}`);
+  const asked = url.searchParams.get("state");
+  const filter: DraftFilter = asked === "published" || asked === "closed" || asked === "all" ? asked : "open";
+  const versions = await versionsAt(env, repository, refs.heads.find(({ name }) => name === "main")?.commit);
+  const drafts = refs.heads
+    .filter(({ name }) => name !== "main")
+    .map((head) => ({ head, state: draftState(head, refs, versions) }));
   const client = createArtifactsClient({
     transport: createBindingTransport({ namespaces: { [NAMESPACE]: env.ARTIFACTS } }),
   });
   const rows: BranchRow[] = [];
-  for (const { name, commit } of refs.filter((ref) => ref.name !== "main")) {
-    const { author, authoredAt, message } = await client.getCommit(NAMESPACE, repository, commit);
+  for (const { head, state } of drafts) {
+    if (filter !== "all" && state !== filter) continue;
+    const { author, authoredAt, message } = await client.getCommit(NAMESPACE, repository, head.commit);
     rows.push({
-      name,
-      commit,
+      name: head.name,
+      state,
+      commit: head.commit,
       message: message.split("\n")[0] ?? "",
       author: author.name,
       time: authoredAt,
-      check: check(await readBuild(env.BUNDLES, repository, commit)),
+      check: check(await readBuild(env.BUNDLES, repository, head.commit)),
     });
   }
+  const count = (state: DraftFilter): number =>
+    state === "all" ? drafts.length : drafts.filter((draft) => draft.state === state).length;
   const props = {
     repository,
-    branches: rows.toSorted((a, b) => a.name.localeCompare(b.name)),
+    filter,
+    counts: { open: count("open"), published: count("published"), closed: count("closed"), all: count("all") },
+    branches: rows.toSorted((a, b) => b.time.localeCompare(a.time) || a.name.localeCompare(b.name)),
   };
   return page(
     request,
@@ -363,7 +351,7 @@ async function branchesPage(request: Request, env: Env, repository: string): Pro
     "Branches",
     props,
     [{ label: repository, href: repositoryUrl(repository) }],
-    "Branches",
+    "Drafts",
   );
 }
 
@@ -460,7 +448,7 @@ async function commitPage(
     check: check(built, running),
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
   };
-  const props = { repository, commit: detail };
+  const props = { repository, commit: detail, changes: await changesFor(env, config, repository, sha) };
   return page(
     request,
     env,
@@ -472,50 +460,46 @@ async function commitPage(
   );
 }
 
-/** The page of a branch: its diff against main (the hooks of the Artifacts SDK), its check, and
- * its videos beside those of main. `refused` is why Publish refused. */
+/** The page of a draft: its state, its check, what it changes from the newest version that it has,
+ * its videos beside those of main, and its code diff against main (the hooks of the Artifacts SDK).
+ * `refused` is why Publish refused. */
 async function branchPage(
   request: Request,
   env: Env,
   config: Settings,
   repository: string,
   branch: string,
-  refused: PublishRefusal | null | undefined,
+  refused: string | null | undefined,
 ): Promise<Response> {
-  const refs = await refsOf(env, repository);
+  const refs = await cachedRefs(env, repository);
   if (refs == null) return text(404, `there is no repository ${repository}`);
-  const commit = refs.find(({ name }) => name === branch)?.commit;
-  if (commit == null) return text(404, `${repository} has no branch ${branch}`);
-  const main = refs.find(({ name }) => name === "main")?.commit;
+  const head = refs.heads.find(({ name }) => name === branch);
+  if (head == null) return text(404, `${repository} has no draft ${branch}`);
+  const { commit } = head;
+  const main = refs.heads.find(({ name }) => name === "main")?.commit;
+  const versions = await versionsAt(env, repository, main);
   const built = await readBuild(env.BUNDLES, repository, commit);
-  const head = await verdictOf(env.DB, repository, branch, commit);
-  let review: BranchReview;
-  if (head != null) {
-    review = { state: "head", verdict: verdictProps(head) };
-  } else {
-    const last = await lastVerdictOfBranch(env.DB, repository, branch);
-    review =
-      last == null
-        ? { state: "none" }
-        : {
-            state: "newer",
-            verdict: verdictProps(last),
-            newer: await newerCommits(env, repository, branch, last.commit),
-          };
-  }
   const published = main == null ? [] : foldersOf(await readBuild(env.BUNDLES, repository, main));
   const mains = videoLinks(config.app, repository, published, null);
+  let title = branch;
+  {
+    using repo = await openRepository(env.ARTIFACTS, repository);
+    const read = await repo?.readCommit(commit);
+    if (read != null) title = read.message.split("\n")[0]?.trim() || branch;
+  }
   const props = {
     repository,
     branch,
     commit,
     main,
+    state: draftState(head, refs, versions),
     check: check(built),
-    review,
+    title,
     videos: (await videosOf(env, config, repository, built, commit)).map((video) => ({
       ...video,
       main: mains[published.indexOf(video.video)],
     })),
+    changes: await changesFor(env, config, repository, commit),
     refused,
   };
   return page(
@@ -526,10 +510,21 @@ async function branchPage(
     props,
     [
       { label: repository, href: repositoryUrl(repository) },
-      { label: "Branches", href: `${repositoryUrl(repository)}/branches` },
+      { label: "Drafts", href: draftsUrl(repository) },
     ],
     branch,
   );
+}
+
+/** The version of main that the build of `commit` is, or null. */
+async function versionOfBuild(
+  env: Env,
+  repository: string,
+  branch: string,
+  commit: string,
+): Promise<number | null | undefined> {
+  if (branch !== "main") return null;
+  return (await versionsOfRepository(env, repository)).find((version) => version.commit === commit)?.number;
 }
 
 /** The page of the builds: every build newest first, or the builds of a repository when
@@ -550,14 +545,11 @@ async function buildsPage(
     before: before == null || before === "" ? null : before,
   });
   const listed: BuildRow[] = await Promise.all(
-    rows.map(async (build) => {
-      const deployment = await deploymentOfBuild(env.DB, build.id);
-      return {
-        ...build,
-        time: relativeTime(build.started_at),
-        deployment: deployment == null ? null : deployment.id,
-      };
-    }),
+    rows.map(async (build) => ({
+      ...build,
+      time: relativeTime(build.started_at),
+      version: await versionOfBuild(env, build.repository, build.branch, build.commit),
+    })),
   );
   const props = { builds: listed };
   if (repository == null) return page(request, env, level, "Builds", { ...props, repository }, [], "Builds");
@@ -573,22 +565,20 @@ async function buildsPage(
 }
 
 /** The page of one build: its state, the step that failed and the errors (R2), its video links,
- * and its deployment if it has one. A writer page. */
+ * and its version if it is one. A writer page. */
 async function buildPage(request: Request, env: Env, config: Settings, id: string): Promise<Response> {
   const build = await buildOf(env.DB, id);
   if (build == null) return text(404, "not found");
   const built = await readBuild(env.BUNDLES, build.repository, build.commit);
   const errors = built != null && "errors" in built ? built.errors : null;
   const videos = await videosOf(env, config, build.repository, built, build.commit);
-  const deployment = await deploymentOfBuild(env.DB, build.id);
   const detail: BuildDetail = {
     ...build,
     time: relativeTime(build.started_at),
     endedTime: build.ended_at == null ? null : relativeTime(build.ended_at),
     errors,
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-    deployment:
-      deployment == null ? null : { id: deployment.id, user: deployment.user, via: deployment.via, at: deployment.at },
+    version: await versionOfBuild(env, build.repository, build.branch, build.commit),
   };
   const props = { build: detail };
   return page(
@@ -605,77 +595,96 @@ async function buildPage(request: Request, env: Env, config: Settings, id: strin
   );
 }
 
-/** The page of the deployments: every publish newest first, or those of a repository when
- * `repository` is given. A reader page; the build link is only for a writer. */
-async function deploymentsPage(
-  request: Request,
-  url: URL,
-  env: Env,
-  config: Settings,
-  level: Level,
-  repository: string | null | undefined,
-): Promise<Response> {
-  if (repository != null && (await refsOf(env, repository)) == null) {
-    return text(404, `there is no repository ${repository}`);
-  }
-  const beforeText = url.searchParams.get("before");
-  const before = beforeText != null && /^\d+$/.test(beforeText) ? Number(beforeText) : null;
-  const rows = await deployments(env.DB, { repository, before });
-  const listed: DeploymentRow[] = await Promise.all(
-    rows.map(async (deployment) => {
-      const built = await readBuild(env.BUNDLES, deployment.repository, deployment.commit);
-      const videos = await videosOf(env, config, deployment.repository, built, null);
-      return {
-        ...deployment,
-        time: relativeTime(deployment.at),
-        videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
-      };
+/** The History tab of a repository: its versions, newest first, each with what it changed in one
+ * line. A reader page: the versions are published. */
+async function historyPage(request: Request, env: Env, config: Settings, level: Level, repository: string) {
+  const refs = await refsOf(env, repository);
+  if (refs == null) return text(404, `there is no repository ${repository}`);
+  const versions = await versionsAt(env, repository, refs.find(({ name }) => name === "main")?.commit);
+  const rows: VersionRow[] = await Promise.all(
+    versions.map(async (version) => {
+      const changes = await changesFor(env, config, repository, version.commit);
+      return { ...version, summary: changes == null ? null : changesLine(changes) };
     }),
   );
-  const props = { deployments: listed };
-  if (repository == null) {
-    return page(request, env, level, "Deployments", { ...props, repository }, [], "Deployments");
-  }
   return page(
     request,
     env,
     level,
-    "RepositoryDeployments",
-    { ...props, repository },
+    "History",
+    { repository, versions: rows },
     [{ label: repository, href: repositoryUrl(repository) }],
-    "Deployments",
+    "History",
   );
 }
 
-/** The page of one deployment: the repository, the commit that became main, the user, the time,
- * the published videos, and its build (a writer only sees the link). A reader page. */
-async function deploymentPage(
+/** The page of one version: who published it, from which draft, what it squashed, its videos, and
+ * what it changed from the version before it. A reader page. */
+async function versionPage(
   request: Request,
   env: Env,
   config: Settings,
   level: Level,
-  idText: string,
+  repository: string,
+  numberText: string,
 ): Promise<Response> {
-  if (!/^\d+$/.test(idText)) return text(404, "not found");
-  const deployment: DeploymentRecord | null | undefined = await deploymentOf(env.DB, Number(idText));
-  if (deployment == null) return text(404, "not found");
-  const built = await readBuild(env.BUNDLES, deployment.repository, deployment.commit);
-  const videos = await videosOf(env, config, deployment.repository, built, null);
-  const row: DeploymentRow = {
-    ...deployment,
-    time: relativeTime(deployment.at),
+  if (!/^[1-9]\d*$/.test(numberText)) return text(404, "not found");
+  const versions = await versionsOfRepository(env, repository);
+  const version: Version | null | undefined = versions.find(({ number }) => number === Number(numberText));
+  if (version == null) return text(404, `${repository} has no version ${numberText}`);
+  const built = await readBuild(env.BUNDLES, repository, version.commit);
+  const running = built == null ? await readRunning(env.BUNDLES, repository, version.commit) : null;
+  const videos = await videosOf(env, config, repository, built, version.commit);
+  const props = {
+    repository,
+    version,
+    check: check(built, running),
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
+    changes: await changesFor(env, config, repository, version.commit),
   };
-  const props = { deployment: row };
   return page(
     request,
     env,
     level,
-    "Deployment",
+    "Version",
     props,
-    [{ label: deployment.repository, href: repositoryUrl(deployment.repository) }],
-    shortCommit(deployment.commit),
+    [
+      { label: repository, href: repositoryUrl(repository) },
+      { label: "History", href: historyUrl(repository) },
+    ],
+    `Version ${String(version.number)}`,
   );
+}
+
+/** Closes a draft: the archive ref `refs/archive/<draft>/closed-<unix seconds>` at its head. Its
+ * own ref does not move. Nothing when it is closed already. */
+async function closeDraft(
+  env: Env,
+  repository: string,
+  draft: string,
+  commit: string,
+): Promise<string | null | undefined> {
+  const refs = await cachedRefs(env, repository);
+  const head = refs?.heads.find(({ name }) => name === draft);
+  if (refs == null || head == null) return `${repository} has no draft ${draft}`;
+  if (head.commit !== commit) return `the draft ${draft} moved: load its page again`;
+  const versions = await versionsAt(env, repository, refs.heads.find(({ name }) => name === "main")?.commit);
+  if (draftState(head, refs, versions) === "closed") return null;
+  using repo = await openRepository(env.ARTIFACTS, repository);
+  if (repo == null) return `there is no repository ${repository}`;
+  const seconds = Math.floor(Date.now() / 1000);
+  const ref = archiveRef(draft, "closed", seconds);
+  const token = await repo.createToken("write", 60);
+  const refused = await pushRefs(
+    (await repo.info()).remote,
+    { username: "x", password: password(token) },
+    [{ ref, old: null, next: commit }],
+    null,
+  );
+  await repo.revokeToken(token.id);
+  if (refused.length > 0) return `the draft ${draft} could not be closed: close it again`;
+  await refMoved(env, repository, ref, commit, new Date(seconds * 1000).toISOString());
+  return null;
 }
 
 /** The page of the code browser: the Kumo Artifacts block at a ref and a path of the repository. */
@@ -732,18 +741,14 @@ export async function web(
     return artifactsHandler(env, config)(request);
   }
   const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
-  const deploymentRoute = /^\/deployments(?:\/([^/]+))?$/.exec(pathname);
   const repositoryRoute =
-    /^\/repositories(?:\/([^/]+)(?:\/(branches|tree|blob|builds|commits|commit|deployments|verdict)(?:\/(.+))?)?)?$/.exec(
-      pathname,
-    );
+    /^\/repositories(?:\/([^/]+)(?:\/(branches|tree|blob|builds|commits|commit|history)(?:\/(.+))?)?)?$/.exec(pathname);
   const app =
     pathname === "/" ||
     pathname === "/logout" ||
     pathname === "/repositories" ||
     pathname.startsWith("/repositories/") ||
-    pathname.startsWith("/builds") ||
-    pathname.startsWith("/deployments");
+    pathname.startsWith("/builds");
   if (!app) return null;
   const level = await levelOf(request, config);
   if (level == null) return away(request, `/login?next=${encodeURIComponent(pathname)}`);
@@ -751,21 +756,15 @@ export async function web(
   if (level === "reader") {
     if (method !== "GET") return text(404, "not found");
     if (pathname === "/") return videosPage(request, env, config, level, {});
-    if (deploymentRoute != null) {
-      const id = deploymentRoute[1];
-      if (id == null) return deploymentsPage(request, url, env, config, level, null);
-      const decoded = decodePath(id);
-      if (decoded == null) return text(404, "not found");
-      return deploymentPage(request, env, config, level, decoded);
-    }
     const repository = repositoryRoute?.[1];
     if (repository != null) {
       if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
       if (repositoryRoute?.[2] == null) return mainPage(request, env, config, level, repository);
-      if (repositoryRoute[2] === "deployments" && repositoryRoute?.[3] == null) {
-        return deploymentsPage(request, url, env, config, level, repository);
+      // A reader sees the history of main: its versions, and each commit of main.
+      if (repositoryRoute[2] === "history") {
+        if (repositoryRoute[3] == null) return historyPage(request, env, config, level, repository);
+        return versionPage(request, env, config, level, repository, repositoryRoute[3]);
       }
-      // A reader sees the history of main only: the history and each commit of main.
       if (repositoryRoute[2] === "commits" && repositoryRoute[3] != null) {
         const branch = decodePath(repositoryRoute[3]);
         if (branch === "main") return commitsPage(request, url, env, level, repository, "main");
@@ -781,7 +780,7 @@ export async function web(
         return commitPage(request, env, config, level, repository, sha);
       }
     }
-    // A reader gets 404, not 403, for a writer page, so branch names do not leak.
+    // A reader gets 404, not 403, for a writer page, so draft names do not leak.
     return text(404, "not found");
   }
   // An action comes from a page of the app: a cookie of another site's request does nothing.
@@ -800,8 +799,7 @@ export async function web(
       using existing = await openRepository(env.ARTIFACTS, name);
       if (existing == null) {
         using repo = await makeRepository(env.ARTIFACTS, name);
-        await deleteHead(env.DB, name);
-        await verdictsOfRepositoryDeleted(env.DB, name);
+        await forgetRepository(env, name);
       }
       return redirect(repositoryUrl(name));
     }
@@ -815,14 +813,6 @@ export async function web(
     if (decoded == null) return text(404, "not found");
     return buildPage(request, env, config, decoded);
   }
-  if (deploymentRoute != null) {
-    if (method !== "GET") return text(405, "not an action of the web app");
-    const id = deploymentRoute[1];
-    if (id == null) return deploymentsPage(request, url, env, config, level, null);
-    const decoded = decodePath(id);
-    if (decoded == null) return text(404, "not found");
-    return deploymentPage(request, env, config, level, decoded);
-  }
   const repository = repositoryRoute?.[1];
   if (repository == null) return text(404, "not found");
   if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
@@ -832,8 +822,7 @@ export async function web(
     if (method === "GET") return mainPage(request, env, config, level, repository);
     if (method === "DELETE") {
       await env.ARTIFACTS.delete(repository);
-      await deleteHead(env.DB, repository);
-      await verdictsOfRepositoryDeleted(env.DB, repository);
+      await forgetRepository(env, repository);
       return redirect("/");
     }
     return text(405, "not an action of the web app");
@@ -847,27 +836,10 @@ export async function web(
     if (method !== "GET") return text(405, "not an action of the web app");
     return buildsPage(request, url, env, level, repository);
   }
-  if (section === "deployments") {
-    if (tail != null) return text(404, "not found");
+  if (section === "history") {
     if (method !== "GET") return text(405, "not an action of the web app");
-    return deploymentsPage(request, url, env, config, level, repository);
-  }
-  if (section === "verdict") {
-    if (tail != null) return text(404, "not found");
-    if (method !== "POST") return text(405, "save a verdict with POST");
-    const fields = await actionFields(request, ["branch", "commit", "verdict"]);
-    const branch = fields.get("branch") ?? "";
-    const commit = fields.get("commit") ?? "";
-    const verdict = fields.get("verdict") ?? "";
-    if (branch === "" || branch === "main") return text(400, "a verdict is for a branch that is not main");
-    if (verdict !== "approved" && verdict !== "changes") {
-      return text(400, 'the verdict must be "approved" or "changes"');
-    }
-    const head = (await refsOf(env, repository))?.find(({ name }) => name === branch)?.commit;
-    if (head == null) return text(404, `${repository} has no branch ${branch}`);
-    if (commit !== "" && commit !== head) return text(409, "the branch moved: load the branch page again");
-    await verdictAdded(env.DB, { repository, branch, commit: head, author: sessionUser(request), verdict });
-    return redirect(branchUrl(repository, branch));
+    if (tail == null) return historyPage(request, env, config, level, repository);
+    return versionPage(request, env, config, level, repository, tail);
   }
   if (section === "commits") {
     if (tail == null) return text(404, "not found");
@@ -884,40 +856,33 @@ export async function web(
     return commitPage(request, env, config, level, repository, sha);
   }
   if (tail == null) {
-    return method === "GET" ? branchesPage(request, env, repository) : text(405, "not an action of the web app");
+    return method === "GET" ? branchesPage(request, url, env, repository) : text(405, "not an action of the web app");
   }
   const name = decodePath(tail);
   if (name == null) return text(404, "not a branch");
   if (name === "main") return redirect(repositoryUrl(repository));
   if (method === "GET") return branchPage(request, env, config, repository, name, null);
-  if (method === "DELETE") {
-    const commit = (await refsOf(env, repository))?.find((one) => one.name === name)?.commit;
-    if (commit != null) {
-      using repo = await openRepository(env.ARTIFACTS, repository);
-      if (repo != null && (await deleteBranch(repo, name, commit))) {
-        await deleteHead(env.DB, repository, name);
-        await verdictsOfBranchDeleted(env.DB, repository, name);
-      }
-    }
-    return redirect(`${repositoryUrl(repository)}/branches`);
-  }
   if (method === "POST") {
-    // Publish: the commit that the page showed. Only Publish moves main (the MCP tool publish).
-    const fields = await actionFields(request, ["commit"]);
+    // Publish (it accepts the draft) or Close, of the commit that the page showed. Only Publish
+    // moves main (the MCP tool publish too).
+    const fields = await actionFields(request, ["action", "commit", "title"]);
     const commit = fields.get("commit") ?? "";
-    if (!/^[0-9a-f]{40}$/.test(commit)) return text(400, "Publish needs the whole commit id");
+    if (!/^[0-9a-f]{40}$/.test(commit)) return text(400, "Publish and Close need the whole commit id");
+    if (fields.get("action") === "close") {
+      const refused = await closeDraft(env, repository, name, commit);
+      if (refused != null) return branchPage(request, env, config, repository, name, refused);
+      return redirect(draftsUrl(repository));
+    }
     const result = await env.BUILDER.getByName(`publish:${repository}`).publish(
       repository,
+      name,
       commit,
+      fields.get("title"),
       sessionUser(request),
-      "web",
     );
-    if ("refused" in result) {
-      const refused: PublishRefusal =
-        result.approval == null ? { message: `publish refused: ${result.refused}` } : { approval: result.approval };
-      return branchPage(request, env, config, repository, name, refused);
-    }
-    return redirect(repositoryUrl(repository));
+    if ("refused" in result)
+      return branchPage(request, env, config, repository, name, `publish refused: ${result.refused}`);
+    return redirect(versionUrl(repository, result.version.number));
   }
   return text(405, "not an action of the web app");
 }

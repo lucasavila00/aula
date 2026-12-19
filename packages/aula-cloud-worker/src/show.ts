@@ -8,8 +8,8 @@ import type { Card } from "aula-cloud-core";
 
 import { readBuild } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
-import { headsOf } from "./records.ts";
-import { mainOf, validRepository } from "./repos.ts";
+import { mainOf, refsOf } from "./cache.ts";
+import { validRepository } from "./repos.ts";
 
 /** The HTML of the view: scripts/build.ts defines it. */
 declare const CARD_HTML: string;
@@ -35,7 +35,7 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
   if (named == null || !validRepository(named)) return no("is not a link of a video of this app");
   const commit = built?.[2];
   const video = built?.[3] ?? "";
-  const at = commit ?? (await mainOf(env.DB, named));
+  const at = commit ?? (await mainOf(env, named));
   if (at == null) return no(`is no video: ${named} has no published video`);
   const build = await readBuild(env.BUNDLES, named, at);
   if (build == null) return no(`is no video yet: the build of ${at} has not ended`);
@@ -43,9 +43,9 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
   if (!build.videos.includes(video)) return no(`is no video: the build of ${at} has no video ${video}`);
   const name = video || named;
   if (commit == null) return { kind: "main", link, video: name, repository: named };
-  const heads = (await headsOf(env.DB, named))
-    .filter(({ commit: oid, branch }) => oid === commit && branch !== "main")
-    .map(({ branch }) => branch);
+  const heads = ((await refsOf(env, named))?.heads ?? [])
+    .filter(({ commit: oid, name: branch }) => oid === commit && branch !== "main")
+    .map(({ name: branch }) => branch);
   return { kind: "commit", link, video: name, repository: named, commit, branches: heads.toSorted() };
 }
 

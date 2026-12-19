@@ -64,7 +64,7 @@ function publish(one: CommitCard, view: CardView): void {
   view.result.textContent = "Publishing…";
   void request("tools/call", {
     name: "publish",
-    arguments: { repository: one.repository, commit: one.commit },
+    arguments: { repository: one.repository, draft: one.branches[0] ?? "", commit: one.commit },
   }).then((answer) => {
     const done: ToolResult = Object(answer.result);
     const said = answer.error?.message ?? text(done);

@@ -1,22 +1,16 @@
-// The records of the builds, the publishes, the branch heads and the verdicts in D1: the lists,
-// the pages and the top bar of a video page read them. The videos, the errors, the snapshot and
-// the diff of a build stay in R2 (`readBuild`, `readSnapshot` and `readDiff` of build.ts). The
-// Worker makes the tables on first use (`tables`): an install has no schema step. Until aula v1 an
-// install is disposable (ADR 27): a release changes the tables in place.
+// The records of the builds in D1: the lists, the pages and the top bar of a video page read
+// them. The videos, the errors, the snapshot and the diff of a build stay in R2 (`readBuild`,
+// `readSnapshot` and `readDiff` of build.ts). The history of a repository is main in git, not here
+// (ADR 31; cache.ts). The Worker makes the table on first use (`tables`): an install has no schema
+// step. Until aula v1 an install is disposable (ADR 27): a release changes the table in place.
 //
 // A build row has the id `<repository>@<commit>`. It is written before the Container starts and
-// updated after the build JSON goes to R2. A deployment row is written after main moves. A head
-// row is written by each push (the Workflow `Build`) and each app action that moves a branch. A
-// verdict row is on the head commit of a branch; the last verdict of a commit is its state.
+// updated after the build JSON goes to R2.
 
 import type { Built } from "./build.ts";
 
 /** The state of a build. */
 type BuildState = "building" | "passed" | "failed";
-/** Where a publish came from. */
-export type PublishVia = "mcp" | "web";
-/** A person's verdict on a commit of a branch. */
-export type VerdictState = "approved" | "changes";
 
 /** A build row. */
 export interface BuildRecord {
@@ -31,37 +25,8 @@ export interface BuildRecord {
   readonly ended_at: string | null | undefined;
 }
 
-/** The head of a branch: its commit, and the time of the push or the publish that moved it. */
-export interface HeadRecord {
-  readonly repository: string;
-  readonly branch: string;
-  readonly commit: string;
-  readonly pushed: string;
-}
-
-/** A verdict row: the last verdict of a commit is its state. */
-export interface VerdictRecord {
-  readonly repository: string;
-  readonly branch: string;
-  readonly commit: string;
-  readonly author: string;
-  readonly verdict: VerdictState;
-  readonly created: string;
-}
-
-/** A deployment row. */
-export interface DeploymentRecord {
-  readonly id: number;
-  readonly repository: string;
-  readonly commit: string;
-  readonly build: string;
-  readonly user: string;
-  readonly via: PublishVia;
-  readonly at: string;
-}
-
 /** The id of the build of `commit` in `repository`: `<repository>@<commit>`. */
-export const buildId = (repository: string, commit: string): string => `${repository}@${commit}`;
+const buildId = (repository: string, commit: string): string => `${repository}@${commit}`;
 
 /** The lists return this many rows: the newest first. */
 const PAGE = 50;
@@ -84,35 +49,6 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS builds_repository_started_at ON builds (repository, started_at)",
   "CREATE INDEX IF NOT EXISTS builds_started_at ON builds (started_at)",
   "CREATE INDEX IF NOT EXISTS builds_site ON builds (site)",
-  `CREATE TABLE IF NOT EXISTS deployments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    repository TEXT NOT NULL,
-    "commit" TEXT NOT NULL,
-    build TEXT NOT NULL,
-    "user" TEXT NOT NULL,
-    via TEXT NOT NULL,
-    at TEXT NOT NULL
-  )`,
-  "CREATE INDEX IF NOT EXISTS deployments_repository_at ON deployments (repository, at)",
-  "CREATE INDEX IF NOT EXISTS deployments_at ON deployments (at)",
-  "CREATE INDEX IF NOT EXISTS deployments_build ON deployments (build)",
-  `CREATE TABLE IF NOT EXISTS verdicts (
-    repository TEXT NOT NULL,
-    branch TEXT NOT NULL,
-    "commit" TEXT NOT NULL,
-    author TEXT NOT NULL,
-    verdict TEXT NOT NULL,
-    created TEXT NOT NULL
-  )`,
-  "CREATE INDEX IF NOT EXISTS verdicts_branch ON verdicts (repository, branch, created)",
-  'CREATE INDEX IF NOT EXISTS verdicts_commit ON verdicts (repository, "commit", created)',
-  `CREATE TABLE IF NOT EXISTS heads (
-    repository TEXT NOT NULL,
-    branch TEXT NOT NULL,
-    "commit" TEXT NOT NULL,
-    pushed TEXT NOT NULL,
-    PRIMARY KEY (repository, branch)
-  )`,
 ];
 
 /** The databases of this isolate that have the tables. */
@@ -171,25 +107,6 @@ export async function buildEnded(
     .run();
 }
 
-/** A publish that moved main to `commit`, whose build is `build`. */
-export async function deployed(
-  db: D1Database,
-  deployment: {
-    readonly repository: string;
-    readonly commit: string;
-    readonly build: string;
-    readonly user: string;
-    readonly via: PublishVia;
-  },
-): Promise<void> {
-  await (
-    await tables(db)
-  )
-    .prepare('INSERT INTO deployments (repository, "commit", build, "user", via, at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(deployment.repository, deployment.commit, deployment.build, deployment.user, deployment.via, now())
-    .run();
-}
-
 /** The builds, newest first: of one repository when `repository` is given, before `before` (the
  * started_at of the last row of the page before) for the next page. */
 export async function builds(
@@ -218,34 +135,6 @@ export async function builds(
   return result.results;
 }
 
-/** The deployments, newest first: of one repository when `repository` is given, before `before`
- * (the id of the last row of the page before) for the next page. */
-export async function deployments(
-  db: D1Database,
-  options: { readonly repository?: string | null | undefined; readonly before?: number | null | undefined },
-): Promise<DeploymentRecord[]> {
-  const where: string[] = [];
-  const values: unknown[] = [];
-  if (options.repository != null) {
-    where.push("repository = ?");
-    values.push(options.repository);
-  }
-  if (options.before != null) {
-    where.push("id < ?");
-    values.push(options.before);
-  }
-  const clause = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
-  const result = await (
-    await tables(db)
-  )
-    .prepare(
-      `SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments${clause} ORDER BY at DESC, id DESC LIMIT ${String(PAGE)}`,
-    )
-    .bind(...values)
-    .all<DeploymentRecord>();
-  return result.results;
-}
-
 /** The build with the id `id`, or null. */
 export async function buildOf(db: D1Database, id: string): Promise<BuildRecord | null | undefined> {
   const row = await (
@@ -270,184 +159,4 @@ export async function buildOfSite(db: D1Database, site: string): Promise<BuildRe
     .bind(site)
     .first<BuildRecord>();
   return row;
-}
-
-/** The deployment with the id `id`, or null. */
-export async function deploymentOf(db: D1Database, id: number): Promise<DeploymentRecord | null | undefined> {
-  const row = await (
-    await tables(db)
-  )
-    .prepare('SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments WHERE id = ?')
-    .bind(id)
-    .first<DeploymentRecord>();
-  return row;
-}
-
-/** The deployment of the build `build`, or null. */
-export async function deploymentOfBuild(db: D1Database, build: string): Promise<DeploymentRecord | null | undefined> {
-  const row = await (
-    await tables(db)
-  )
-    .prepare(
-      'SELECT id, repository, "commit", build, "user" AS user, via, at FROM deployments WHERE build = ? ORDER BY id DESC LIMIT 1',
-    )
-    .bind(build)
-    .first<DeploymentRecord>();
-  return row;
-}
-
-/** Records a verdict on the head commit of a branch: the last verdict of a commit is its state. */
-export async function verdictAdded(
-  db: D1Database,
-  verdict: {
-    readonly repository: string;
-    readonly branch: string;
-    readonly commit: string;
-    readonly author: string;
-    readonly verdict: VerdictState;
-  },
-): Promise<void> {
-  await (
-    await tables(db)
-  )
-    .prepare('INSERT INTO verdicts (repository, branch, "commit", author, verdict, created) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(verdict.repository, verdict.branch, verdict.commit, verdict.author, verdict.verdict, now())
-    .run();
-}
-
-/** The last verdict of `commit` on `branch` of `repository`, or null when it has none. */
-export async function verdictOf(
-  db: D1Database,
-  repository: string,
-  branch: string,
-  commit: string,
-): Promise<VerdictRecord | null | undefined> {
-  const row = await (
-    await tables(db)
-  )
-    .prepare(
-      'SELECT repository, branch, "commit", author, verdict, created FROM verdicts WHERE repository = ? AND branch = ? AND "commit" = ? ORDER BY created DESC, rowid DESC LIMIT 1',
-    )
-    .bind(repository, branch, commit)
-    .first<VerdictRecord>();
-  return row;
-}
-
-/** The last verdict of `commit` in `repository`, on any branch, or null when it has none. */
-export async function verdictOfCommit(
-  db: D1Database,
-  repository: string,
-  commit: string,
-): Promise<VerdictRecord | null | undefined> {
-  const row = await (
-    await tables(db)
-  )
-    .prepare(
-      `SELECT verdicts.repository, verdicts.branch, verdicts."commit", verdicts.author, verdicts.verdict, verdicts.created
-       FROM verdicts JOIN heads
-         ON heads.repository = verdicts.repository AND heads.branch = verdicts.branch AND heads."commit" = verdicts."commit"
-       WHERE verdicts.repository = ? AND verdicts."commit" = ?
-       ORDER BY verdicts.created DESC, verdicts.rowid DESC LIMIT 1`,
-    )
-    .bind(repository, commit)
-    .first<VerdictRecord>();
-  return row;
-}
-
-/** The last verdict of `branch` of `repository`, on any commit, or null when it has none. */
-export async function lastVerdictOfBranch(
-  db: D1Database,
-  repository: string,
-  branch: string,
-): Promise<VerdictRecord | null | undefined> {
-  const row = await (
-    await tables(db)
-  )
-    .prepare(
-      'SELECT repository, branch, "commit", author, verdict, created FROM verdicts WHERE repository = ? AND branch = ? ORDER BY created DESC, rowid DESC LIMIT 1',
-    )
-    .bind(repository, branch)
-    .first<VerdictRecord>();
-  return row;
-}
-
-/** Deletes the verdicts of a branch: when the branch is deleted. */
-export async function verdictsOfBranchDeleted(db: D1Database, repository: string, branch: string): Promise<void> {
-  await (
-    await tables(db)
-  )
-    .prepare("DELETE FROM verdicts WHERE repository = ? AND branch = ?")
-    .bind(repository, branch)
-    .run();
-}
-
-/** Deletes the verdicts of a commit and of the branches that publish moved: when a branch is
- * published. */
-export async function verdictsOfPublishDeleted(
-  db: D1Database,
-  repository: string,
-  commit: string,
-  branches: readonly string[],
-): Promise<void> {
-  const database = await tables(db);
-  await database.batch([
-    database.prepare('DELETE FROM verdicts WHERE repository = ? AND "commit" = ?').bind(repository, commit),
-    ...branches.map((branch) =>
-      database.prepare("DELETE FROM verdicts WHERE repository = ? AND branch = ?").bind(repository, branch),
-    ),
-  ]);
-}
-
-/** The heads of `repository`, by branch; or of every repository when `repository` is absent, by
- * repository then branch. */
-export async function headsOf(db: D1Database, repository?: string | null | undefined): Promise<HeadRecord[]> {
-  const database = await tables(db);
-  const query =
-    repository == null
-      ? database.prepare('SELECT repository, branch, "commit", pushed FROM heads ORDER BY repository, branch')
-      : database
-          .prepare('SELECT repository, branch, "commit", pushed FROM heads WHERE repository = ? ORDER BY branch')
-          .bind(repository);
-  const result = await query.all<HeadRecord>();
-  return result.results;
-}
-
-/** Writes the head of a branch: the push or the app action that moved it. */
-export async function setHead(
-  db: D1Database,
-  head: {
-    readonly repository: string;
-    readonly branch: string;
-    readonly commit: string;
-    readonly pushed?: string | null | undefined;
-  },
-): Promise<void> {
-  await (
-    await tables(db)
-  )
-    .prepare(
-      `INSERT INTO heads (repository, branch, "commit", pushed) VALUES (?, ?, ?, ?)
-       ON CONFLICT(repository, branch) DO UPDATE SET "commit" = excluded."commit", pushed = excluded.pushed`,
-    )
-    .bind(head.repository, head.branch, head.commit, head.pushed ?? now())
-    .run();
-}
-
-/** Deletes a branch head, or every head of a repository when `branch` is absent. */
-export async function deleteHead(
-  db: D1Database,
-  repository: string,
-  branch?: string | null | undefined,
-): Promise<void> {
-  const database = await tables(db);
-  if (branch == null) {
-    await database.prepare("DELETE FROM heads WHERE repository = ?").bind(repository).run();
-    return;
-  }
-  await database.prepare("DELETE FROM heads WHERE repository = ? AND branch = ?").bind(repository, branch).run();
-}
-
-/** Deletes the verdicts of a repository: when the repository is deleted. */
-export async function verdictsOfRepositoryDeleted(db: D1Database, repository: string): Promise<void> {
-  await (await tables(db)).prepare("DELETE FROM verdicts WHERE repository = ?").bind(repository).run();
 }

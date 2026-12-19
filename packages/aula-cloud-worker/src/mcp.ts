@@ -6,9 +6,9 @@ import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextpro
 import { cardLine, plural, type StoredDiff, videoLinks } from "aula-cloud-core";
 
 import { type Built, ERRORS_LENGTH, readBuild, readDiff, readRunning, type Running, stepLine } from "./build.ts";
+import { draftState, refsOf, versionsAt } from "./cache.ts";
 import type { Env, Settings } from "./env.ts";
-import { type VerdictRecord, verdictOf } from "./records.ts";
-import { cloneCommand, headerKey, list, remote, REPOSITORY_RULE, validRepository } from "./repos.ts";
+import { cloneCommand, headerKey, remote, repositoryNames, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show } from "./show.ts";
 
 /** The answer of a tool: its text, an error when refused. */
@@ -40,12 +40,14 @@ const instructions = ({ app, language }: Settings): string =>
 A video in a repository:
 1. Call remote with the name of the repository. The answer has its plain git URL and a clone command that puts a write token of one hour in the Authorization header for the app's /git/ paths only.
 2. Clone it with that command (git clone -c http.${app.origin}/git/.extraHeader="Authorization: Bearer <token>" ${app.origin}/git/<repository>.git), or add it to a folder that has the source (git remote add origin ${app.origin}/git/<repository>.git, then git config http.${app.origin}/git/.extraHeader "Authorization: Bearer <token>").
-3. Work on a branch (git switch -c <name>), commit, and push the branch (git push origin <name>). The app builds each pushed commit of a branch.
+3. Work on a draft: a branch (git switch -c <name>). Commit, and push it (git push origin <name>). The app builds each pushed commit of a draft.
+   Name a new draft with the person's name, what it changes and the date (month and day): lucas-video-01-edit-1219. A draft name stays taken forever: git here is append-only, and no ref is deleted.
+   Never rebase or force push: a force push is refused. To take new commits of main, merge main into the draft (git pull origin main, or git merge origin/main) and push.
    If git says that the token expired, call remote again and run the git config command that it gives.
 4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
 6. Call show with the links, so that the person sees the videos.
-7. When the person wants the video published, call publish with the commit. A person must first approve the latest version on the branch page in the web app: publish is refused until the head commit is approved. The agent cannot approve a branch: no MCP tool writes a verdict. Only publish moves main: a push to main is refused.
+7. When the person wants the video published, call publish with the draft and its commit. Publish adds one commit to main: a new version, with a title, the draft, the commit, who published it and the commits that it squashed. Only publish moves main: a push to main is refused. The person can also publish or close the draft on its page in the web app.
 
 What a repository must have for its build. The build runs npm ci, aula check and aula site at the top of the repository:
 - aula.json at the top of the repository.
@@ -62,8 +64,9 @@ The links. Give the person only links that list or publish gave:
 - ${app.origin}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
 - ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.`;
 
-/** The lines of a branch in list: its commit, and its links or the errors of its build, then the
- * time of each step; or the step of the build that runs, and the seconds since the push. */
+/** The lines of a draft (or of main) in list: its commit, and its links or the errors of its
+ * build, then the time of each step; or the step of the build that runs, and the seconds since the
+ * push. */
 function branchLine(
   app: URL,
   repository: string,
@@ -71,20 +74,15 @@ function branchLine(
   commit: string,
   built: Built | null | undefined,
   running: Running | null | undefined,
-  verdict: VerdictRecord | null | undefined,
   diff: StoredDiff | null | undefined,
 ): string {
-  const review =
-    verdict == null
-      ? "no review yet"
-      : `${verdict.verdict === "approved" ? "approved" : "changes asked"} at ${verdict.commit}`;
-  const head = `  ${name} @${commit} (${review})`;
+  const head = `  ${name} @${commit}`;
   if (built == null) {
     if (running == null) return `${head}: building`;
     return `${head}: building: ${running.step}, ${String(Math.round((Date.now() - running.started) / 1000))} s`;
   }
   const changes =
-    diff == null
+    diff == null || name === "main"
       ? ""
       : `\n    changes ${plural(
           diff.videos.filter(({ state }) => state !== "same").length,
@@ -105,22 +103,34 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch, with the review state of its head: "approved", "changes asked" or "no review yet", with the commit of the verdict: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each other branch are of its commit (/r/<repository>/@<commit>/<video>/).`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
-      const repositories = await list(env.ARTIFACTS, env.DB);
-      if (repositories.length === 0)
+      const names = await repositoryNames(env.ARTIFACTS);
+      if (names.length === 0)
         return answer("The app keeps no repository yet. Call remote with a new repository name to make one.", false);
       const lines: string[] = [];
-      for (const { repository, branches } of repositories) {
-        lines.push(branches.length === 0 ? `${repository}: no branch` : repository);
-        for (const { name, commit } of branches) {
+      for (const repository of names) {
+        const refs = await refsOf(env, repository);
+        const heads = refs?.heads ?? [];
+        const main = heads.find(({ name }) => name === "main");
+        const versions = await versionsAt(env, repository, main?.commit);
+        const latest = versions[0];
+        lines.push(
+          `${repository}: ${latest == null ? "no version yet" : `version ${String(latest.number)}, "${latest.title}"`}`,
+        );
+        const ended =
+          refs == null
+            ? []
+            : heads.filter((head) => head.name !== "main" && draftState(head, refs, versions) !== "open");
+        for (const { name, commit } of heads) {
+          if (ended.some((head) => head.name === name)) continue;
           const built = await readBuild(env.BUNDLES, repository, commit);
           const running = built == null ? await readRunning(env.BUNDLES, repository, commit) : null;
-          const verdict = await verdictOf(env.DB, repository, name, commit);
           const diff = name === "main" ? null : await readDiff(env.BUNDLES, repository, commit);
-          lines.push(branchLine(config.app, repository, name, commit, built, running, verdict, diff));
+          lines.push(branchLine(config.app, repository, name, commit, built, running, diff));
         }
+        if (ended.length > 0) lines.push(`  ${plural(ended.length, "draft", "drafts")} published or closed`);
       }
       return answer(lines.join("\n"), false);
     },
@@ -129,7 +139,7 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
     "remote",
     {
       description:
-        'Gives the plain git URL of a repository and a command that clones it with a write token of one hour in an Authorization header for the app\'s /git/ paths only. The first call makes the repository. Push branches: main is the saved version, and only publish moves it. A push that names main is refused as a whole: if it names main and other branches, no branch moves; push each branch alone. When the token expires in a clone, call remote again, then run git config http.<APP_URL>/git/.extraHeader "Authorization: Bearer <the new token>". The token is not in the URL: do not give it to the person, and do not write it into a commit or a file of the repository.',
+        'Gives the plain git URL of a repository and a command that clones it with a write token of one hour in an Authorization header for the app\'s /git/ paths only. The first call makes the repository. Push drafts (branches): main is the published history, and only publish moves it. A push that names main is refused as a whole: if it names main and other branches, no branch moves; push each branch alone. Git is append-only: a force push, a push that deletes a ref, and a push of other history to a taken draft name are refused. When the token expires in a clone, call remote again, then run git config http.<APP_URL>/git/.extraHeader "Authorization: Bearer <the new token>". The token is not in the URL: do not give it to the person, and do not write it into a commit or a file of the repository.',
       inputSchema: strings({ repository: REPOSITORY }),
     },
     async ({ repository }) => {
@@ -140,7 +150,7 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
           `Git URL: ${git.url}`,
           "Clone it with the write token in the Authorization header for the app's /git/ paths only (the token works for one hour):",
           cloneCommand(config.app, git),
-          "Work on a branch (git switch -c <name>) and push it. A push to main is refused: call publish with the commit.",
+          "Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. A push to main is refused: call publish with the draft and its commit. Merge main into a draft, never rebase: a force push is refused.",
           `When the token expires: call remote again, then run git config ${headerKey(config.app)} "Authorization: Bearer <the new token>".`,
           `In aula.json of the repository, set "cloud": "${config.app.origin}": aula then downloads its files from this app.`,
         ].join("\n"),
@@ -152,13 +162,31 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
     "publish",
     {
       description:
-        "Publishes a pushed commit whose build passed and that a person approved on the branch page in the web app (list gives its links and the review state of its branch): main of the repository moves to it. A person must first approve the latest head commit on the branch page; the agent cannot approve a branch, and no MCP tool writes a verdict. If main moved since the branch started, the app merges the commit into main, builds the merge and publishes it; a conflict or a failing build refuses, with the files or the errors. The answer has the published links.",
-      inputSchema: strings({
-        repository: REPOSITORY,
-        commit: "The whole commit id (git rev-parse HEAD) of a pushed branch.",
+        "Publishes the head commit of a draft whose build passed (list gives its links): main of the repository gets one new commit, a new version, with the title, the draft, the commit, who published it (the person of this connector, who so accepts the draft) and the commits that it squashed. The draft keeps its commits and its links. If main moved since the draft started, the app merges the draft into main, builds the merge and publishes it; a conflict or a failing build refuses, with the files or the errors. A later publish of the same draft adds only what is new since its last publish. The answer has the version and the published links.",
+      inputSchema: fromJsonSchema<{
+        repository: string;
+        draft: string;
+        commit: string;
+        title?: string | null | undefined;
+      }>({
+        type: "object",
+        properties: {
+          repository: { type: "string", description: REPOSITORY },
+          draft: { type: "string", description: "The draft: its branch name, as list gives it." },
+          commit: {
+            type: "string",
+            description: "The whole commit id of the head of the draft (git rev-parse HEAD), as list gives it.",
+          },
+          title: {
+            type: "string",
+            description:
+              "The title of the version: what it changes, in one short sentence. Without it, the subject of the commit.",
+          },
+        },
+        required: ["repository", "draft", "commit"],
       }),
     },
-    async ({ repository, commit }) => {
+    async ({ repository, draft, commit, title }) => {
       if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
       if (!/^[0-9a-f]{40}$/.test(commit)) {
         return answer(
@@ -166,12 +194,19 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
           true,
         );
       }
-      const result = await env.BUILDER.getByName(`publish:${repository}`).publish(repository, commit, user, "mcp");
+      const result = await env.BUILDER.getByName(`publish:${repository}`).publish(
+        repository,
+        draft,
+        commit,
+        title,
+        user,
+      );
       if ("refused" in result) return answer(`publish refused: ${result.refused}`, true);
       const videos = "videos" in result.built ? result.built.videos : [];
+      const { version } = result;
       return answer(
         [
-          `main of ${repository} is ${result.main}${result.merged ? ` (${commit} merged with main)` : ""}`,
+          `version ${String(version.number)} of ${repository}: "${version.title}", main is ${version.commit} (the squash of ${plural(version.squashed.length, "commit", "commits")} of ${draft}${result.merged ? ", merged with main" : ""})`,
           ...videoLinks(config.app, repository, videos, null),
         ].join("\n"),
         false,

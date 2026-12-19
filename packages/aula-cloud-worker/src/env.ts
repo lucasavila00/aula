@@ -26,7 +26,7 @@ export interface Env {
   readonly VISIBILITY?: string | null | undefined;
   /** The registry of a player package: npm, or the fake registry of the cloud tests. */
   readonly PLAYER_REGISTRY?: string | null | undefined;
-  /** The D1 database: the builds and deployments records (records.ts makes its tables). */
+  /** The D1 database: the records of the builds (records.ts makes its table) and the preferences. */
   readonly DB: D1Database;
   /** The web app's files: dist/public/ of @beff/aula-cloud. */
   readonly ASSETS: Fetcher;
@@ -36,6 +36,8 @@ export interface Env {
   readonly ARTIFACTS: Artifacts;
   /** The builds: a Durable Object with a Container for each (build.ts). */
   readonly BUILDER: DurableObjectNamespace<Builder>;
+  /** The cache of git: the refs and the versions of each repository (cache.ts). */
+  readonly CACHE: KVNamespace;
   /** The clients, grants and tokens of the OAuth server of the MCP clients (oauth.ts). */
   readonly OAUTH_KV: KVNamespace;
   /** The helpers of that server, which it gives each request that it passes on to the app. */

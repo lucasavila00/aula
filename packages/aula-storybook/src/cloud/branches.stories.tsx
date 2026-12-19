@@ -1,15 +1,17 @@
-// The Branches page of the aula-cloud web app: the branches of a repository, their check
-// results, and a reader or a writer.
+// The Drafts tab of the aula-cloud web app: the drafts of a repository by state (Open, Published,
+// Closed, All), their check results, and a reader or a writer.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Branches } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
+  branchesAll,
   branchesBuilding,
   branchesEmptyReader,
   branchesEmptyWriter,
   branchesFailedBuild,
   branchesLongNames,
+  branchesPublished,
   branchesTypicalReader,
   branchesTypicalWriter,
 } from "./fixtures.ts";
@@ -34,3 +36,5 @@ export const Writer: Story = { args: branchesTypicalWriter };
 export const LongNames: Story = { args: branchesLongNames };
 export const FailedBuild: Story = { args: branchesFailedBuild };
 export const Building: Story = { args: branchesBuilding };
+export const All: Story = { args: branchesAll };
+export const Published: Story = { args: branchesPublished };

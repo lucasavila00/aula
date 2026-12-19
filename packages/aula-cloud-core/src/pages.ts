@@ -4,6 +4,8 @@
 
 import type { TopBarData } from "aula-ui/data";
 
+import type { Version } from "./version.ts";
+
 /** What the visitor of a page may do: a writer sees the branches and the actions, and a reader
  * sees only the published videos. */
 export type Level = "writer" | "reader";
@@ -51,7 +53,7 @@ export type Published = {
   readonly series: readonly Series[];
 };
 
-/** A video link in a list or a detail page of a build or a deployment. */
+/** A video link in a list or a detail page of a build or a version. */
 export type VideoLink = {
   readonly video: string;
   readonly title: string;
@@ -73,65 +75,75 @@ export type BuildRow = {
   readonly started_at: string;
   readonly ended_at: string | null | undefined;
   readonly time: string;
-  readonly deployment: number | null | undefined;
+  /** The number of the version of main that this build is, or null. */
+  readonly version: number | null | undefined;
 };
 
 /** One build: its record and what its build JSON in R2 gives. */
-export type BuildDetail = Omit<BuildRow, "deployment"> & {
+export type BuildDetail = BuildRow & {
   readonly endedTime: string | null | undefined;
   readonly errors: string | null | undefined;
   readonly videos: readonly VideoLink[];
-  readonly deployment:
-    | {
-        readonly id: number;
-        readonly user: string;
-        readonly via: "mcp" | "web";
-        readonly at: string;
-      }
-    | null
-    | undefined;
 };
 
-/** Where a publish came from. */
-export type DeploymentVia = "mcp" | "web";
+/** The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens it
+ * again. */
+export type DraftState = "open" | "published" | "closed";
 
-/** A deployment row of the lists and its page. */
-export type DeploymentRow = {
-  readonly id: number;
-  readonly repository: string;
-  readonly commit: string;
-  readonly build: string;
-  readonly user: string;
-  readonly via: DeploymentVia;
-  readonly at: string;
-  readonly time: string;
-  readonly videos: readonly VideoLink[];
+/** The filter of the Drafts tab. */
+export type DraftFilter = DraftState | "all";
+
+/** The kind of an item of a script: what the viewer hears (`say`, and the text of a `paragraph`),
+ * sees (`show`, `open`) or plays (`embed`). */
+export type ScriptKind = "paragraph" | "say" | "show" | "open" | "embed";
+
+/** One line of the script of a chapter in a change: the same, added or removed. */
+export type ScriptLine = {
+  readonly change: "same" | "added" | "removed";
+  readonly kind: ScriptKind;
+  readonly seconds: number | null | undefined;
+  readonly text: string;
+  readonly timing: string | null | undefined;
 };
 
-/** A person's verdict on a commit of a branch. */
-export type VerdictState = "approved" | "changes";
-
-/** A verdict of a person on the head commit of a branch. */
-export type Verdict = {
-  readonly commit: string;
-  readonly author: string;
-  readonly verdict: VerdictState;
-  readonly created: string;
+/** What a version changes in a chapter. `lines` is null for a chapter that is the same, or that
+ * changed with the same words and moves. */
+export type ChapterChange = {
+  readonly id: string;
+  readonly heading: string;
+  readonly state: "new" | "removed" | "changed" | "same";
+  readonly lines: readonly ScriptLine[] | null | undefined;
+  readonly fingerprint: { readonly before: string | null | undefined; readonly after: string | null | undefined };
 };
 
-/** The review state of the head commit of a branch: its verdict, or the last verdict of an earlier
- * commit with the number of newer commits, or none. */
-export type BranchReview =
-  | { readonly state: "head"; readonly verdict: Verdict }
-  | { readonly state: "newer"; readonly verdict: Verdict; readonly newer: number }
-  | { readonly state: "none" };
+/** What a version changes in a video. `link` plays this version (the published one for a removed
+ * video). */
+export type VideoChange = {
+  readonly id: string;
+  readonly title: string;
+  readonly state: "new" | "removed" | "changed" | "same";
+  readonly whole: boolean;
+  readonly head: {
+    readonly changed: boolean;
+    readonly before: string | null | undefined;
+    readonly after: string | null | undefined;
+  };
+  readonly link: string | null | undefined;
+  readonly chapters: readonly ChapterChange[];
+};
 
-/** Why Publish of a branch refused: the head commit needs an approval, or another message. */
-export type PublishRefusal = { readonly approval: string } | { readonly message: string };
+/** What a version changes from its base: the base commit (null: no base, each video is new), the
+ * aula versions when they differ, and each video. */
+export type Changes = {
+  readonly base: string | null | undefined;
+  readonly aula: { readonly from: string; readonly to: string } | null | undefined;
+  readonly videos: readonly VideoChange[];
+};
 
 /** A branch of a repository, with its last commit and its check. */
 export type BranchRow = {
   readonly name: string;
+  readonly state: DraftState;
   readonly commit: string;
   readonly message: string;
   readonly author: string;
@@ -151,6 +163,12 @@ export type CommitRow = {
 /** One commit and the links of its videos when its build passed. */
 export type CommitDetail = CommitRow & {
   readonly videos: readonly VideoLink[];
+};
+
+/** A version in the History tab: its changes in one line ("1 of 3 videos changed: 1 chapter
+ * changed, 1 new."), null while the changes are not known. */
+export type VersionRow = Version & {
+  readonly summary: string | null | undefined;
 };
 
 /** A video of a branch, and the link of the same video on main when main has it. */
@@ -191,22 +209,28 @@ export type RepositoryProps = PageProps & {
   readonly series: readonly Series[];
 };
 
-/** The props of the page of the branches of a repository. */
+/** The props of the Drafts tab of a repository: the drafts of the filter, and how many each filter
+ * has. */
 export type BranchesProps = PageProps & {
   readonly repository: string;
+  readonly filter: DraftFilter;
+  readonly counts: { readonly [Filter in DraftFilter]: number };
   readonly branches: readonly BranchRow[];
 };
 
-/** The props of the page of a branch. */
+/** The props of the page of a draft: its state, its check, its videos beside those of main, what
+ * it changes from its base, the title that Publish gives the version, and why Publish refused. */
 export type BranchProps = PageProps & {
   readonly repository: string;
   readonly branch: string;
   readonly commit: string;
   readonly main: string | null | undefined;
+  readonly state: DraftState;
   readonly check: Check;
-  readonly review: BranchReview;
+  readonly title: string;
   readonly videos: readonly BranchVideo[];
-  readonly refused: PublishRefusal | null | undefined;
+  readonly changes: Changes | null | undefined;
+  readonly refused: string | null | undefined;
 };
 
 /** The props of the history of a branch of a repository. */
@@ -224,6 +248,22 @@ export type CommitsProps = PageProps & {
 export type CommitProps = PageProps & {
   readonly repository: string;
   readonly commit: CommitDetail;
+  readonly changes: Changes | null | undefined;
+};
+
+/** The props of the History tab: the versions of main, newest first. */
+export type HistoryProps = PageProps & {
+  readonly repository: string;
+  readonly versions: readonly VersionRow[];
+};
+
+/** The props of the page of one version: what it changed from the version before it. */
+export type VersionProps = PageProps & {
+  readonly repository: string;
+  readonly version: Version;
+  readonly check: Check;
+  readonly videos: readonly VideoLink[];
+  readonly changes: Changes | null | undefined;
 };
 
 /** The props of the page of the code browser of a repository. */
@@ -249,23 +289,6 @@ export type BuildProps = PageProps & {
   readonly build: BuildDetail;
 };
 
-/** The props of the page of all the deployments. */
-export type DeploymentsProps = PageProps & {
-  readonly repository: string | null | undefined;
-  readonly deployments: readonly DeploymentRow[];
-};
-
-/** The props of the page of the deployments of one repository. */
-export type RepositoryDeploymentsProps = PageProps & {
-  readonly repository: string;
-  readonly deployments: readonly DeploymentRow[];
-};
-
-/** The props of the page of one deployment. */
-export type DeploymentProps = PageProps & {
-  readonly deployment: DeploymentRow;
-};
-
 /** The name of each Inertia page, and the type of its props. The Worker sends a page by this
  * name, and the web app renders it. A name that is not here, or props of another page, is a
  * type error. */
@@ -281,9 +304,8 @@ export type Pages = {
   Builds: BuildsProps;
   RepositoryBuilds: RepositoryBuildsProps;
   Build: BuildProps;
-  Deployments: DeploymentsProps;
-  RepositoryDeployments: RepositoryDeploymentsProps;
-  Deployment: DeploymentProps;
+  History: HistoryProps;
+  Version: VersionProps;
 };
 
 /** The page of a repository. */
@@ -296,8 +318,16 @@ const encodedPath = (path: string): string => path.split("/").map(encodeURICompo
 export const branchUrl = (repository: string, branch: string): string =>
   `/repositories/${repository}/branches/${encodedPath(branch)}`;
 
-/** The route of a verdict on a branch of a repository. */
-export const verdictUrl = (repository: string): string => `/repositories/${repository}/verdict`;
+/** The Drafts tab of a repository, with a filter (open when absent). */
+export const draftsUrl = (repository: string, filter?: DraftFilter | null | undefined): string =>
+  `/repositories/${repository}/branches${filter == null || filter === "open" ? "" : `?state=${filter}`}`;
+
+/** The History tab of a repository: its versions. */
+export const historyUrl = (repository: string): string => `/repositories/${repository}/history`;
+
+/** The page of a version of a repository. */
+export const versionUrl = (repository: string, version: number): string =>
+  `/repositories/${repository}/history/${String(version)}`;
 
 /** The number of commits on one page of the history of a branch. */
 export const COMMITS_PER_PAGE = 30;
@@ -313,9 +343,6 @@ export const commitUrl = (repository: string, commit: string): string => `/repos
 
 /** The page of a build: its id, `<repository>@<commit>`. */
 export const buildUrl = (id: string): string => `/builds/${id}`;
-
-/** The page of a deployment. */
-export const deploymentUrl = (id: number): string => `/deployments/${String(id)}`;
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {
@@ -380,3 +407,20 @@ export const countLine = (series: number | null | undefined, videos: number): st
 
 /** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 export const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
+
+/** What a version changes, in one line: "1 of 3 videos changed: 1 chapter changed, 1 new.", or
+ * "This version changes no video." */
+export function changesLine(changes: Changes): string {
+  const moved = changes.videos.filter(({ state }) => state !== "same");
+  if (moved.length === 0) return "This version changes no video.";
+  const chapters = moved.flatMap((video) => video.chapters);
+  const count = (state: ChapterChange["state"]): number => chapters.filter((one) => one.state === state).length;
+  const changed = count("changed");
+  const parts = [
+    changed > 0 ? `${plural(changed, "chapter", "chapters")} changed` : null,
+    count("new") > 0 ? `${String(count("new"))} new` : null,
+    count("removed") > 0 ? `${String(count("removed"))} removed` : null,
+  ].filter((part) => part != null);
+  const videos = `${String(moved.length)} of ${plural(changes.videos.length, "video", "videos")} changed`;
+  return parts.length === 0 ? `${videos}.` : `${videos}: ${parts.join(", ")}.`;
+}

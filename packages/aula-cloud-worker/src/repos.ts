@@ -1,18 +1,17 @@
 // The repositories in git: one repository of Artifacts for each aula repository (the folder with
-// aula.json). The tools list and remote, and the git of publish (build.ts): whether main is in the
-// history of a commit, and the push that moves main. Branches hold the work; main is the saved
-// version, and only publish moves it.
+// aula.json). The tools list and remote, and the git of publish (build.ts): the history of a
+// commit, and the push that moves main and adds an archive ref. Drafts (branches) hold the work;
+// main is the published history, and only publish moves it. Git is append-only (ADR 31): no ref
+// is deleted, and a ref moves only forward.
 
-import { fetch as fetchGit, init, isDescendent, listServerRefs } from "isomorphic-git";
+import { fetch as fetchGit, init, isDescendent, readCommit } from "isomorphic-git";
 import http from "isomorphic-git/http/web";
 
 import { memoryFs } from "./memory-fs.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
-import { headsOf } from "./records.ts";
 
 /** The branch that only publish moves. */
 export const MAIN = "refs/heads/main";
-const BRANCH = "refs/heads/";
 /** How long the token of remote works: one hour. */
 const REMOTE_SECONDS = 3600;
 /** How long the token of a publish works. */
@@ -39,42 +38,8 @@ export async function repository(artifacts: Artifacts, name: string): Promise<Ar
   }
 }
 
-/** The password of a token in a git URL: the token without its "?expires=" part. */
-export const password = (token: ArtifactsCreateTokenResult): string => token.plaintext.split("?expires=")[0] ?? "";
-
-/** The branches of a repository, with a read token that the call revokes. */
-export async function branches(repo: ArtifactsRepo, url: string): Promise<{ ref: string; oid: string }[]> {
-  const token = await repo.createToken("read", 60);
-  const refs = await listServerRefs({
-    http,
-    url,
-    onAuth: () => ({ username: "x", password: password(token) }),
-    prefix: BRANCH,
-  });
-  await repo.revokeToken(token.id);
-  return refs;
-}
-
-/** The commit of main of a repository, or null when it does not exist. */
-export async function mainOf(db: D1Database, name: string): Promise<string | null | undefined> {
-  if (!validRepository(name)) return null;
-  return (await headsOf(db, name)).find(({ branch }) => branch === "main")?.commit;
-}
-
-/** A branch and its commit. */
-interface Branch {
-  readonly name: string;
-  readonly commit: string;
-}
-
-/** A repository and its branches. */
-export interface Repository {
-  readonly repository: string;
-  readonly branches: readonly Branch[];
-}
-
-/** The repositories and their branches: the names from Artifacts and the heads from D1. */
-export async function list(artifacts: Artifacts, db: D1Database): Promise<Repository[]> {
+/** The names of the repositories, sorted. */
+export async function repositoryNames(artifacts: Artifacts): Promise<string[]> {
   const names: string[] = [];
   let cursor: string | null | undefined;
   do {
@@ -82,19 +47,11 @@ export async function list(artifacts: Artifacts, db: D1Database): Promise<Reposi
     names.push(...page.repos.map(({ name }) => name));
     cursor = page.cursor;
   } while (cursor != null);
-  const heads = new Map<string, { name: string; commit: string }[]>();
-  for (const { repository: repoName, branch, commit } of await headsOf(db)) {
-    const listed = heads.get(repoName) ?? [];
-    listed.push({ name: branch, commit });
-    heads.set(repoName, listed);
-  }
-  return names
-    .toSorted((a, b) => a.localeCompare(b))
-    .map((repoName) => ({
-      repository: repoName,
-      branches: (heads.get(repoName) ?? []).toSorted((a, b) => a.name.localeCompare(b.name)),
-    }));
+  return names.toSorted((a, b) => a.localeCompare(b));
 }
+
+/** The password of a token in a git URL: the token without its "?expires=" part. */
+export const password = (token: ArtifactsCreateTokenResult): string => token.plaintext.split("?expires=")[0] ?? "";
 
 /** The Artifacts repository of an aula repository; the first call makes it. */
 export async function makeRepository(artifacts: Artifacts, name: string): Promise<ArtifactsRepo> {
@@ -160,20 +117,26 @@ async function emptyPack(): Promise<Uint8Array> {
   return concat([head, new Uint8Array(await crypto.subtle.digest("SHA-1", head))]);
 }
 
-/** One command of git's receive-pack on `ref`, from old (null: no ref) to next (null: delete),
- * with the pack of the objects that the repository does not have. Whether the repository took it:
- * it refuses it when `ref` is not old any more. */
-async function receivePack(
+/** One ref update of git's receive-pack: from old (null: no ref) to next. */
+export interface RefUpdate {
+  readonly ref: string;
+  readonly old: string | null | undefined;
+  readonly next: string;
+}
+
+/** Updates refs with one request of git's receive-pack, with the pack of the objects that the
+ * repository does not have (an empty pack when it has them). The refs of the app only move forward
+ * or are made: a push never deletes. The refs that the repository refused: a ref that is not `old`
+ * any more. */
+export async function pushRefs(
   url: string,
   auth: Auth,
-  ref: string,
-  old: string | null | undefined,
-  next: string | null | undefined,
+  updates: readonly RefUpdate[],
   pack: Uint8Array | null | undefined,
-): Promise<boolean> {
-  const command = `${old ?? ZERO} ${next ?? ZERO} ${ref}\0report-status${next == null ? " delete-refs" : ""}\n`;
-  // A push that only deletes sends no pack.
-  const objects = next == null ? [] : [pack ?? (await emptyPack())];
+): Promise<string[]> {
+  const commands = updates.map(({ ref, old, next }, at) =>
+    pkt(`${old ?? ZERO} ${next} ${ref}${at === 0 ? "\0report-status" : ""}\n`),
+  );
   const answer = await fetch(`${url}/git-receive-pack`, {
     method: "POST",
     headers: {
@@ -181,35 +144,42 @@ async function receivePack(
       "Content-Type": "application/x-git-receive-pack-request",
       Accept: "application/x-git-receive-pack-result",
     },
-    body: concat([pkt(command), FLUSH, ...objects]),
+    body: concat([...commands, FLUSH, pack ?? (await emptyPack())]),
   });
   const report = await answer.text();
-  if (!answer.ok) throw new Error(`Artifacts gave ${String(answer.status)} for the push of ${ref}: ${report}`);
-  if (report.includes(`ok ${ref}`)) return true;
-  if (report.includes(`ng ${ref}`)) return false;
-  throw new Error(`Artifacts gave no status for the push of ${ref}: ${report}`);
+  if (!answer.ok) throw new Error(`Artifacts gave ${String(answer.status)} for a push: ${report}`);
+  return updates.flatMap(({ ref }) => {
+    if (report.includes(`ok ${ref}\n`)) return [];
+    if (report.includes(`ng ${ref} `)) return [ref];
+    throw new Error(`Artifacts gave no status for the push of ${ref}: ${report}`);
+  });
 }
 
-/** Moves main from old (null: no main) to commit with one push of git's receive-pack, with the
- * pack of the objects that the repository does not have (none when it has the commit). If main is
- * not old any more, the repository refuses it. */
-export async function setMain(
-  url: string,
-  auth: Auth,
-  old: string | null | undefined,
-  commit: string,
-  pack: Uint8Array | null | undefined,
-): Promise<{ readonly refused: string } | { readonly moved: true }> {
-  return (await receivePack(url, auth, MAIN, old, commit, pack))
-    ? { moved: true }
-    : { refused: "main moved during publish: publish again" };
+/** A commit of a history: its parents, its subject and its committer time (Unix seconds). */
+export interface HistoryCommit {
+  readonly parents: readonly string[];
+  readonly subject: string;
+  readonly time: number;
 }
 
-/** Deletes a branch (not main) of a repository, at its commit `old`: false when it moved since. */
-export async function deleteBranch(repo: ArtifactsRepo, branch: string, old: string): Promise<boolean> {
-  const token = await repo.createToken("write", 60);
-  const auth = { username: "x", password: password(token) };
-  const deleted = await receivePack((await repo.info()).remote, auth, BRANCH + branch, old, null, null);
-  await repo.revokeToken(token.id);
-  return deleted;
+/** The whole history of a commit: each commit that it has (itself too), by id. It fetches only the
+ * commit and its history (a Worker has 128 MB). */
+export async function historyOf(url: string, auth: Auth, commit: string): Promise<Map<string, HistoryCommit>> {
+  const fs = memoryFs();
+  const dir = "/root";
+  await init({ fs, dir, defaultBranch: "main" });
+  await fetchGit({ fs, http, dir, url, onAuth: () => auth, ref: commit, singleBranch: true, tags: false });
+  const history = new Map<string, HistoryCommit>();
+  const next = [commit];
+  for (let oid = next.pop(); oid != null; oid = next.pop()) {
+    if (history.has(oid)) continue;
+    const { commit: read } = await readCommit({ fs, dir, oid });
+    history.set(oid, {
+      parents: read.parent,
+      subject: read.message.split("\n")[0] ?? "",
+      time: read.committer.timestamp,
+    });
+    next.push(...read.parent);
+  }
+  return history;
 }
