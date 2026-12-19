@@ -1,5 +1,13 @@
 # @beff/aula-cloud
 
+## 0.37.1
+
+### Patch Changes
+
+- 21be29a: aula-cloud builds its web app and the card of `show` in a separate client package, with the page types and link formats shared with the Worker. Installing and using it are unchanged.
+- f1f8614: The MCP tool `remote` gives a plain git URL and a `git clone -c http.<APP_URL>/git/.extraHeader="Authorization: Bearer <token>" <URL>` command. The write token is in the `Authorization` header for the app's `/git/` paths only and not in the URL, so tools that read the URL of the remote (for example `npm init`) do not copy the token into a file. When Artifacts refuses the token (401), git prints a message that names the repository and the `git config` command that sets the new token from `remote`.
+- fb5a541: The Worker logs the time of each part of storing a site: for each file, the wait for its bytes from the tar and its R2 put; then the totals, the checks, the player and the site record.
+
 ## 0.37.0
 
 ### Minor Changes
