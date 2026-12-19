@@ -6,7 +6,7 @@ import type { Either } from "./errors.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 import type { SiteList, SiteListSeries, SiteListVideo } from "./generated/interfaces/aula-engine-site.js";
 
-/** The id of the element of a page's HTML that holds its `PageData` (aula-project) as JSON:
+/** The id of the element of a page's HTML that holds its `PageData` as JSON:
  * `<script id="aula-page" type="application/json">`. `aula site` and `aula web` write it. */
 export const PAGE_DATA_ID = "aula-page";
 
