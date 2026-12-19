@@ -121,12 +121,15 @@ export function groupsOfFile(file: string): readonly string[] {
   return own.length > 0 ? own : GROUPS.map((group) => group.name);
 }
 
-/** The CI jobs of the web tests in Chromium: 3 shards of these groups. The `cloud` and
+/** The CI jobs of the web tests in Chromium: 4 shards of these groups. The `cloud` and
  * `cloud-upgrade` groups use the same ports, so they run in different shards (different jobs). The
- * first shard has the `node` group and `edit`, which depends on it: in another shard, `node` would
- * run again as that dependency. */
+ * `cloud` group also runs in a shard of its own: its Container starts change the machine's network,
+ * and Chromium fails requests in flight with `ERR_NETWORK_CHANGED` (cloud.spec.ts), so the other
+ * groups cannot run next to it. The `node` group and `edit`, which depends on it, share a shard:
+ * in another shard, `node` would run again as that dependency. */
 export const CHROMIUM_SHARDS: readonly (readonly string[])[] = [
-  ["cloud", "node", "edit"],
+  ["cloud"],
   ["cloud-upgrade"],
+  ["node", "edit"],
   ["pages", "site", "base", "offline"],
 ];
