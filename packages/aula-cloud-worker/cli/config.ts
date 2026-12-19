@@ -19,7 +19,9 @@ export function wranglerConfig(base: string, settings: string): string {
   const json: unknown = parse(settings, errors, { allowTrailingComma: true });
   const first = errors[0];
   if (first != null) {
-    throw new Error(`${SETTINGS_FILE} is not JSONC: ${printParseErrorCode(first.error)} at offset ${String(first.offset)}: ${FIX}`);
+    throw new Error(
+      `${SETTINGS_FILE} is not JSONC: ${printParseErrorCode(first.error)} at offset ${String(first.offset)}: ${FIX}`,
+    );
   }
   const parsed = Parsers.InstallSettings.safeParse(json, { disallowExtraProperties: true });
   if (!parsed.success) throw new Error(`${SETTINGS_FILE}: ${printErrors(parsed.errors)}: ${FIX}`);

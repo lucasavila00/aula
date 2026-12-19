@@ -33,7 +33,10 @@ function run(args: readonly string[]): void {
     `// Written by npx aula-cloud wrangler from ${SETTINGS_FILE}. Do not edit: change ${SETTINGS_FILE}, then run the command again.\n${config}`,
   );
   mkdirSync(join(install, ".wrangler/deploy"), { recursive: true });
-  writeFileSync(join(install, ".wrangler/deploy/config.json"), `${JSON.stringify({ configPath: `../../${GENERATED}` })}\n`);
+  writeFileSync(
+    join(install, ".wrangler/deploy/config.json"),
+    `${JSON.stringify({ configPath: `../../${GENERATED}` })}\n`,
+  );
   process.stdout.write(`wrote ${GENERATED}: npx wrangler deploy reads it\n`);
 }
 

@@ -7,7 +7,7 @@ import type { StringFormat } from "@beff/client";
 import parse from "../generated/parser.js";
 
 /** An absolute URL, such as `https://videos.acme.com`. */
-export type Url = StringFormat<"Url">;
+type Url = StringFormat<"Url">;
 
 /** aula-cloud.jsonc: what a company chooses for its install. */
 export interface InstallSettings {
@@ -28,6 +28,10 @@ export interface InstallSettings {
 
 export const Parsers = parse.buildParsers<{ InstallSettings: InstallSettings }>({
   stringFormats: {
-    Url: { validator: (input) => URL.canParse(input), errorMessage: () => "expected an absolute URL", jsonSchemaFormat: "uri" },
+    Url: {
+      validator: (input) => URL.canParse(input),
+      errorMessage: () => "expected an absolute URL",
+      jsonSchemaFormat: "uri",
+    },
   },
 });
