@@ -179,14 +179,14 @@ export const assetCache = (env: Readonly<Record<string, string | undefined | nul
 
 /** The place of `file` in the asset cache `cache`: `<cache>/<sha256>/<file>`, the path of the file
  * on its host (`hostedFiles` of the engine's `site`). */
-export const cachedAsset = (cache: string, file: HostedFile): string => path.join(cache, file.path);
+export const cachedAsset = (cache: string, file: Pick<HostedFile, "path">): string => path.join(cache, file.path);
 
 /** The bytes of `file`, kept in the asset cache `cache`: downloaded from its URL only when it is
  * missing there, and checked by its SHA-256. */
 export function hostedFile(
   capabilities: DownloadCapabilities,
   cache: string,
-  file: HostedFile,
+  file: Pick<HostedFile, "path" | "sha256" | "url">,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
   return download(capabilities, cachedAsset(cache, file), file.url, file.sha256);
 }

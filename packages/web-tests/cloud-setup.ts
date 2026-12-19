@@ -7,12 +7,11 @@
 // The ports are fixed: the realms put the app's URL in the audience of their tokens, and
 // `aula-cloud dev` serves the app at http://localhost:8787.
 import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
-import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
@@ -147,21 +146,14 @@ export async function install(app: string, cloud: string, players: Readonly<Reco
 /** aula's asset cache (`AULA_CACHE`, or ~/.cache/aula/assets): CI keeps it between runs. */
 const ASSETS = process.env["AULA_CACHE"] ?? join(homedir(), ".cache/aula/assets");
 
-/** The file `key` (`<sha256>/<name>`) of aula's host at `url`: from the site of the fixtures, or
- * from the asset cache, where a missing file is downloaded first and its SHA-256 checked. */
-async function hostedPath(key: string, url: string, sha256: string): Promise<string> {
+/** The file `key` (`<sha256>/<name>`) of aula's host: from the site of the fixtures, or from the
+ * asset cache, which `pnpm --filter web-tests sites` fills. */
+function hostedPath(key: string): string {
   const inSite = join(FIXTURES_SITE, "aula-assets", key);
   if (existsSync(inSite)) return inSite;
   const kept = join(ASSETS, key);
   if (existsSync(kept)) return kept;
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`${url} gave ${String(answer.status)}`);
-  const bytes = new Uint8Array(await answer.arrayBuffer());
-  if (createHash("sha256").update(bytes).digest("hex") !== sha256) throw new Error(`${url} has another SHA-256`);
-  await mkdir(dirname(kept), { recursive: true });
-  await writeFile(`${kept}.part`, bytes);
-  await rename(`${kept}.part`, kept);
-  return kept;
+  throw new Error(`the hosted file ${key} is not in ${ASSETS}: run pnpm --filter web-tests sites`);
 }
 
 /** Puts the hosted files of English of the player (its manifest) into the R2 of `aula-cloud dev`
@@ -173,10 +165,8 @@ export async function putHosted(app: string, manifest: unknown): Promise<unknown
   await mkdir(join(app, ".aula-cloud"), { recursive: true });
   const puts: { key: string; file: string }[] = [];
   for (const file of hostedFiles) {
-    const sha256 = String(Reflect.get(Object(file), "sha256"));
-    const key = `${sha256}/${String(Reflect.get(Object(file), "name"))}`;
-    const from = await hostedPath(key, String(Reflect.get(Object(file), "url")), sha256);
-    puts.push({ key: `hosted/${key}`, file: from });
+    const key = `${String(Reflect.get(Object(file), "sha256"))}/${String(Reflect.get(Object(file), "name"))}`;
+    puts.push({ key: `hosted/${key}`, file: hostedPath(key) });
   }
   const list = join(app, ".aula-cloud", "hosted-puts.json");
   await writeFile(list, JSON.stringify(puts));
