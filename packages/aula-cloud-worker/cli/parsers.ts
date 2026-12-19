@@ -24,6 +24,9 @@ export interface InstallSettings {
   language: "en" | "pt-BR" | "es";
   /** `public` shows the published videos to anyone; `private` needs a sign-in. */
   visibility: "public" | "private";
+  /** `true` turns on Workers traces: each request shows the time of each binding call and
+   * subrequest (D1, R2, KV, Artifacts, fetch). The default is `false`. */
+  traces?: boolean | null | undefined;
 }
 
 export const Parsers = parse.buildParsers<{ InstallSettings: InstallSettings }>({

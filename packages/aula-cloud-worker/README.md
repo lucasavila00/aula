@@ -1,6 +1,6 @@
 # aula-cloud-worker
 
-The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is private: its build is the `dist/` of `@beff/aula-cloud`, which an install imports. What the Worker does is in the [AGENTS.md](../aula-cloud/AGENTS.md) of `@beff/aula-cloud`. The web app and the card view are in [`aula-cloud-client`](../aula-cloud-client/README.md).
+The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and the command `aula-cloud wrangler` of an install. It is private: its build is the `dist/` of `@beff/aula-cloud`, which an install imports. What the Worker does is in the [AGENTS.md](../aula-cloud/AGENTS.md) of `@beff/aula-cloud`. The web app and the card view are in [`aula-cloud-client`](../aula-cloud-client/README.md).
 
 ## Work on it
 
@@ -28,7 +28,9 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
 | `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of each push that names `main`, and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
+| `cli/main.ts`, `cli/config.ts` | The command `aula-cloud wrangler`, for Node: it validates `aula-cloud.jsonc` of an install, adds its routes and vars to `wrangler.base.jsonc` of `@beff/aula-cloud`, writes `.aula-cloud/wrangler.jsonc` and points Wrangler at it (`.wrangler/deploy/config.json`). |
+| `cli/parsers.ts` | The Beff type of `aula-cloud.jsonc`. |
 
-- `pnpm build` builds `aula-cloud-client` first, then writes the `dist/` of `@beff/aula-cloud`. It bundles `src/index.ts` with esbuild into `dist/worker.js`, embeds the client's `dist/card.html` as the constant `CARD_HTML` and the version of `@beff/aula-cloud` as `AULA_CLOUD_VERSION`. It copies the client's `dist/app/` into `dist/public/app/` (with the standalone style of Kumo) and its licenses into `dist/licenses/`, then adds the license file of each package that the Worker inlines.
+- `pnpm build` builds `aula-cloud-client` first, then writes the `dist/` of `@beff/aula-cloud`. It bundles `src/index.ts` with esbuild into `dist/worker.js`, embeds the client's `dist/card.html` as the constant `CARD_HTML` and the version of `@beff/aula-cloud` as `AULA_CLOUD_VERSION`. It copies the client's `dist/app/` into `dist/public/app/` (with the standalone style of Kumo) and its licenses into `dist/licenses/`, then adds the license file of each package that the Worker inlines. It bundles `cli/main.ts` into `dist/cli.js` and writes the JSON schema of `aula-cloud.jsonc` to `install-schema.json`.
 - The dependencies are pinned. `@modelcontextprotocol/server` is the version that `agents` needs.
 - The test is `packages/web-tests/tests/cloud.spec.ts`: it runs the Worker with `wrangler dev`, in a copy of the `example/` of `@beff/aula-cloud` that installs the packed package, with a local fake npm registry for players. The unit tests of `src/` are in `test/`.

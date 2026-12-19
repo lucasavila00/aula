@@ -32,6 +32,12 @@ test("the example gives the routes and the vars, and keeps the base config", () 
     VISIBILITY: "private",
   });
   expect(Reflect.get(Object(config), "main")).toBe("../node_modules/@beff/aula-cloud/dist/worker.js");
+  expect(Reflect.get(Object(config), "observability")).toEqual({ enabled: true });
+});
+
+test("traces: true turns on the traces", () => {
+  const config: unknown = parse(wranglerConfig(BASE, settings({ traces: true })));
+  expect(Reflect.get(Object(config), "observability")).toEqual({ enabled: true, traces: { enabled: true } });
 });
 
 test.each([

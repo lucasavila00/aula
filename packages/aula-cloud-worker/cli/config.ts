@@ -25,11 +25,13 @@ export function wranglerConfig(base: string, settings: string): string {
   }
   const parsed = Parsers.InstallSettings.safeParse(json, { disallowExtraProperties: true });
   if (!parsed.success) throw new Error(`${SETTINGS_FILE}: ${printErrors(parsed.errors)}: ${FIX}`);
-  const { app, media, issuer, clientId, language, visibility } = parsed.data;
+  const { app, media, issuer, clientId, language, visibility, traces } = parsed.data;
   const appUrl = new URL(app);
   const mediaUrl = new URL(media);
   if (appUrl.origin === mediaUrl.origin) throw new Error(`${SETTINGS_FILE}: app and media must be two origins: ${FIX}`);
   const fields: [string, unknown][] = [
+    // The traces give the time of each binding call and subrequest of a request.
+    ["observability", traces === true ? { enabled: true, traces: { enabled: true } } : { enabled: true }],
     [
       "routes",
       [
