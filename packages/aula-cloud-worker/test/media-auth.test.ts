@@ -1,6 +1,5 @@
-// The media origin's sign-in on a private install, and its open files on a public install
-// (media-auth.ts): the single-use grant in the frame URL, the cookie of one site, and the refusal
-// of anything else.
+// The media origin's sign-in (media-auth.ts): the single-use grant in the frame URL, the cookie of
+// one site, and the refusal of anything else.
 
 import { expect, test } from "vitest";
 
@@ -23,7 +22,6 @@ const config: Settings = {
   clientSecret: "client secret",
   maxBytes: 1000,
   language: "en",
-  visibility: "private",
 };
 
 const SITE = "abcdefghijkl";
@@ -55,22 +53,14 @@ class FakeGrants implements GrantStore {
 const cookieValue = (setCookie: string | null | undefined): string =>
   /^aula-media=([^;]+)/.exec(setCookie ?? "")?.[1] ?? "";
 
-test("mediaUrl: a public install opens a site with no grant", async () => {
+test("mediaUrl: a signed-in user gets a grant, and the user survives in the cookie", async () => {
   const grants = new FakeGrants();
-  const url = await mediaUrl(grants, { ...config, visibility: "public" }, SITE, "two-columns/");
-  expect(url).toBe("https://media.example.com/s/abcdefghijkl/two-columns/");
-  expect(grants.entries.size).toBe(0);
-});
-
-test("mediaUrl: a signed-in user gets a grant on a public install, and the user survives in the cookie", async () => {
-  const grants = new FakeGrants();
-  const publicConfig = { ...config, visibility: "public" as const };
-  const url = await mediaUrl(grants, publicConfig, SITE, "two-columns/", "alice@example.com");
+  const url = await mediaUrl(grants, config, SITE, "two-columns/", "alice@example.com");
   const parsed = new URL(url);
   expect(parsed.pathname).toBe(`/s/${SITE}/two-columns/`);
   expect(parsed.searchParams.get("grant")).not.toBeNull();
   expect([...grants.entries.values()].map((entry) => entry.ttl)).toEqual([60]);
-  const access = await authorizeMedia(grants, new Request(parsed), parsed, publicConfig, SITE);
+  const access = await authorizeMedia(grants, new Request(parsed), parsed, config, SITE);
   expect("denied" in access).toBe(false);
   expect("user" in access ? access.user : null).toBe("alice@example.com");
   expect("redirect" in access ? access.redirect : null).toBe(`/s/${SITE}/two-columns/`);
@@ -80,7 +70,7 @@ test("mediaUrl: a signed-in user gets a grant on a public install, and the user 
   expect(grants.entries.size).toBe(0);
   const nextUrl = new URL(`https://media.example.com/s/${SITE}/two-columns/`);
   const next = new Request(nextUrl, { headers: { Cookie: `aula-media=${value}` } });
-  expect(await authorizeMedia(grants, next, nextUrl, publicConfig, SITE)).toEqual({
+  expect(await authorizeMedia(grants, next, nextUrl, config, SITE)).toEqual({
     user: "alice@example.com",
     setCookie: null,
     redirect: null,
@@ -95,24 +85,9 @@ test("authorizeMedia: a grant trades once, and the second request with it gets 4
   expect(grants.entries.size).toBe(0);
   const second = await authorizeMedia(grants, new Request(url), url, config, SITE);
   expect("denied" in second && second.denied.status).toBe(403);
-  // On a public install too, a grant that was used is refused, not read as an anonymous reader.
-  const publicConfig = { ...config, visibility: "public" as const };
-  const used = await authorizeMedia(grants, new Request(url), url, publicConfig, SITE);
-  expect("denied" in used && used.denied.status).toBe(403);
 });
 
-test("authorizeMedia: a public request with no grant is a reader with no user", async () => {
-  const grants = new FakeGrants();
-  const publicConfig = { ...config, visibility: "public" as const };
-  const url = new URL(`https://media.example.com/s/${SITE}/two-columns/`);
-  expect(await authorizeMedia(grants, new Request(url), url, publicConfig, SITE)).toEqual({
-    user: null,
-    setCookie: null,
-    redirect: null,
-  });
-});
-
-test("mediaUrl: a private install adds a grant for the site", async () => {
+test("mediaUrl: always adds a grant for the site", async () => {
   const grants = new FakeGrants();
   const url = await mediaUrl(grants, config, SITE, "two-columns/");
   const parsed = new URL(url);
@@ -120,7 +95,7 @@ test("mediaUrl: a private install adds a grant for the site", async () => {
   expect(parsed.searchParams.get("grant")).not.toBeNull();
 });
 
-test("authorizeMedia: a private request with no grant or cookie gets 403", async () => {
+test("authorizeMedia: a request with no grant or cookie gets 403", async () => {
   const grants = new FakeGrants();
   const url = new URL(`https://media.example.com/s/${SITE}/two-columns/`);
   const access = await authorizeMedia(grants, new Request(url), url, config, SITE);

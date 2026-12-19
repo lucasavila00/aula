@@ -9,6 +9,4 @@
   "clientId": "aula-cloud",
   // The language of the repositories that the app builds: en, pt-BR or es.
   "language": "en",
-  // public shows the published videos to anyone; private needs a sign-in.
-  "visibility": "private",
 }

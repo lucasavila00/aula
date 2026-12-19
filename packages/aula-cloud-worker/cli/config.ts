@@ -25,7 +25,7 @@ export function wranglerConfig(base: string, settings: string): string {
   }
   const parsed = Parsers.InstallSettings.safeParse(json, { disallowExtraProperties: true });
   if (!parsed.success) throw new Error(`${SETTINGS_FILE}: ${printErrors(parsed.errors)}: ${FIX}`);
-  const { app, media, issuer, clientId, language, visibility, traces } = parsed.data;
+  const { app, media, issuer, clientId, language, traces } = parsed.data;
   const appUrl = new URL(app);
   const mediaUrl = new URL(media);
   if (appUrl.origin === mediaUrl.origin) throw new Error(`${SETTINGS_FILE}: app and media must be two origins: ${FIX}`);
@@ -47,7 +47,6 @@ export function wranglerConfig(base: string, settings: string): string {
         OIDC_ISSUER: issuer,
         OIDC_CLIENT_ID: clientId,
         AULA_LANGUAGE: language,
-        VISIBILITY: visibility,
       },
     ],
   ];

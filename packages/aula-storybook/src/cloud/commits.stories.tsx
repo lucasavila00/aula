@@ -9,7 +9,6 @@ import {
   commitsLaterPageWriter,
   commitsLongNames,
   commitsMoreWriter,
-  commitsTypicalReader,
   commitsTypicalWriter,
 } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
@@ -27,7 +26,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: commitsEmptyWriter };
 export const Typical: Story = { args: commitsTypicalWriter };
-export const Reader: Story = { args: commitsTypicalReader };
 export const Writer: Story = { args: commitsTypicalWriter };
 export const LongNames: Story = { args: commitsLongNames };
 export const More: Story = { args: commitsMoreWriter };

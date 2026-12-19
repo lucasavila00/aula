@@ -1,15 +1,12 @@
-// The media origin's sign-in on a private install (ADR 25, #1996), and the open files on a public
-// install. The app's session cookie is for the app's origin and does not reach the media origin.
-// After the app checks the session of a link, it gives the page of the video a frame URL with a
-// single-use grant for one site. The grant and the media cookie carry the signed-in user as a
-// `user` claim: the top bar of the page shows it and knows the visitor's level. The media origin
-// trades the grant once for its own cookie, scoped to /s/<site>/, and redirects to the same URL
-// without the grant. On a public install the media origin needs no sign-in; a signed-in person
-// gets a grant too, so the cookie carries the user and the app's top bar shows the writer links.
+// The media origin's sign-in (ADR 25, #1996). The app's session cookie is for the app's origin and
+// does not reach the media origin. After the app checks the session of a link, it gives the page of
+// the video a frame URL with a single-use grant for one site. The grant and the media cookie carry
+// the signed-in user as a `user` claim: the top bar of the page shows it. The media origin trades
+// the grant once for its own cookie, scoped to /s/<site>/, and redirects to the same URL without
+// the grant.
 //
-// A media request with no valid grant or cookie on a public install has no user: its visitor is a
-// reader. A private install refuses it with 403 before the site is read. A request that names a
-// used or unknown grant is refused with 403, on either install.
+// A media request with no valid grant or cookie is refused with 403 before the site is read. A
+// request that names a used or unknown grant is refused with 403 too.
 
 import { type Settings, text } from "./env.ts";
 import { cookie } from "./session.ts";
@@ -43,8 +40,7 @@ const userOf = (user: string | null | undefined): string | null | undefined =>
 const grantKey = (id: string): string => `${GRANT_KEY}${id}`;
 const randomId = (): string => base64url(crypto.getRandomValues(new Uint8Array(18)));
 
-/** The URL of a site on the media origin: with a single-use grant for a private install or a
- * signed-in user, and without one for a reader on a public install. */
+/** The URL of a site on the media origin, with a single-use grant for the signed-in user. */
 export async function mediaUrl(
   grants: GrantStore,
   config: Settings,
@@ -53,8 +49,6 @@ export async function mediaUrl(
   user?: string | null | undefined,
 ): Promise<string> {
   const base = `${config.media.origin}/s/${site}/${path}`;
-  const signedIn = userOf(user) != null;
-  if (config.visibility !== "private" && !signedIn) return base;
   const id = randomId();
   await grants.put(grantKey(id), "1", { expirationTtl: GRANT_SECONDS });
   const grant = await signToken(config.clientSecret, {
@@ -110,7 +104,7 @@ async function mediaCookie(config: Settings, site: string, user: string | null |
 }
 
 /** What the media origin may do with a request: refuse it with 403, or serve it with the user of
- * the request (null: a reader with no session), set the cookie of a valid grant, and redirect to
+ * the request (null when the token has no user), set the cookie of a valid grant, and redirect to
  * the same URL without the grant. */
 export type MediaAccess =
   | { readonly denied: Response }
@@ -121,9 +115,8 @@ export type MediaAccess =
     };
 
 /** Checks the sign-in of a media request before the site is read, so a request with no grant or
- * cookie learns nothing of a private install's site. On a public install a request with no grant
- * and no valid cookie is a reader. A grant trades once: its id is deleted from KV, and the answer
- * redirects to the same URL without it. */
+ * cookie learns nothing of the site. A grant trades once: its id is deleted from KV, and the
+ * answer redirects to the same URL without it. */
 export async function authorizeMedia(
   grants: GrantStore,
   request: Request,
@@ -151,6 +144,5 @@ export async function authorizeMedia(
     const session = await validMediaToken(existing, config, "media-session", site);
     if (session != null) return { user: session.user, setCookie: null, redirect: null };
   }
-  if (config.visibility === "public") return { user: null, setCookie: null, redirect: null };
   return { denied: text(403, "sign in to watch this video") };
 }

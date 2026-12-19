@@ -48,7 +48,6 @@ export type {
   CommitProps,
   CommitRow,
   CommitsProps,
-  Level,
   PageProps,
   Pages,
   Published,

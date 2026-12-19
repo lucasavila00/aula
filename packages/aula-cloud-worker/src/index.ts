@@ -72,7 +72,6 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
     if (setCookie != null) headers.append("Set-Cookie", setCookie);
     return new Response(null, { status: 302, headers });
   }
-  const open = config.visibility === "public";
   const site = await readSite(env.BUNDLES, id);
   if (site == null) return text(404, "no video at this link");
   const { aula } = site;
@@ -87,8 +86,8 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
     const headers = new Headers();
     headers.set("Content-Type", contentType(path));
     headers.set("ETag", object.httpEtag);
-    // A player version never changes. A private install keeps it out of shared caches.
-    headers.set("Cache-Control", `${open ? "public" : "private"}, max-age=31536000, immutable`);
+    // A player version never changes. An install is private: keep it out of shared caches.
+    headers.set("Cache-Control", "private, max-age=31536000, immutable");
     for (const [name, value] of ISOLATION) headers.set(name, value);
     if (setCookie != null) headers.append("Set-Cookie", setCookie);
     return new Response(request.method === "HEAD" ? null : object.body, { headers });
@@ -97,8 +96,8 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   const etag = JSON.stringify(`${id}:${path}`);
   const headers = new Headers();
   headers.set("ETag", etag);
-  // A link never changes what it plays.
-  headers.set("Cache-Control", `${open ? "public" : "private"}, max-age=31536000, immutable`);
+  // A link never changes what it plays. An install is private: keep it out of shared caches.
+  headers.set("Cache-Control", "private, max-age=31536000, immutable");
   for (const [name, value] of ISOLATION) headers.set(name, value);
   // The page of a video plays in a frame of the web app, on the app's origin.
   if (path.endsWith(".html")) headers.set("Cross-Origin-Resource-Policy", "cross-origin");

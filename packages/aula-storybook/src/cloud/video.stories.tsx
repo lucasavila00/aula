@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Video } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { videoLongNames, videoTypicalReader, videoTypicalWriter } from "./fixtures.ts";
+import { videoLongNames, videoTypical } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
 
 const meta = {
@@ -18,6 +18,5 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Typical: Story = { args: videoTypicalWriter };
-export const Reader: Story = { args: videoTypicalReader };
+export const Typical: Story = { args: videoTypical };
 export const LongNames: Story = { args: videoLongNames };

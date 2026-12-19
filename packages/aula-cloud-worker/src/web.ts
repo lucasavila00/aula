@@ -1,18 +1,19 @@
-// The web app of the app's origin: a reader sees the published videos of every project and
-// of each of its series; a writer also sees the drafts, what a draft changes, and publishes it.
-// With developer mode on, a writer also sees the code and the builds. The agent writes every
-// change; the web app writes no video. Only levelOf (session.ts) tells a reader from a writer.
+// The web app of the app's origin: each page and action needs a session, else the browser goes to
+// /login. A signed-in person is a writer: they see the published videos of every project and its
+// series, the drafts, what a draft changes, and publish it. With developer mode on they also see
+// the code and the builds. The agent writes every change; the web app writes no video. Only
+// levelOf (session.ts) tells a signed-in person from no session.
 //
 // Each page is a route here that reads its data and answers an Inertia page (inertia.ts): the
 // React component of aula-cloud-client's pages.tsx and its props. Each action (create, delete, Publish) is a
 // route that does the work and redirects. The git views are Cloudflare's: the handler of
 // @cloudflare/artifacts at /api/artifacts/ serves the reads of the Kumo block and of its hooks,
-// and only to a writer (session.ts). Nothing writes through it.
+// and only to a signed-in person (session.ts). Nothing writes through it.
 //
 // The pages of the domains: Projects (the front page and each project), Builds (developer
 // mode) and Video (the page of a video link: the app's top bar, then the video in a frame of
 // the media origin). A build link goes to its project and its draft. Every page has the top bar
-// (aula-ui): the name, the breadcrumbs that its visitor can open, and the signed-in user.
+// (aula-ui): the name, the breadcrumbs and the signed-in user.
 
 import { createArtifactsClient } from "@cloudflare/artifacts";
 import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } from "@cloudflare/artifacts/server";
@@ -32,7 +33,6 @@ import {
   type CodeLocation,
   type CommitDetail,
   type CommitRow,
-  type Level,
   type PageProps,
   type Pages,
   type Published,
@@ -67,10 +67,8 @@ import {
 } from "./records.ts";
 import {
   deleteBranch,
-  descends,
   mainOf,
   makeRepository,
-  password,
   REPOSITORY_RULE,
   repository as openRepository,
   validRepository,
@@ -215,23 +213,19 @@ const relativeTime = (time: string): string => {
   return `${String(Math.floor(hours / 24))} d ago`;
 };
 
-/** A page, with the level of the visitor and the top bar: its name, its home, the trail and the
- * current breadcrumb, the signed-in user, its email and developer mode, and the link to sign in
- * when there is none. A reader has no user. */
+/** A page, with the top bar: its name, its home, the trail and the current breadcrumb, the
+ * signed-in user, its email and developer mode. */
 const page = async <Name extends keyof Pages>(
   request: Request,
   env: Env,
-  level: Level,
   component: Name,
   props: Omit<Pages[Name], keyof PageProps>,
   trail: readonly Crumb[],
   current: string,
 ): Promise<Response> => {
-  const url = new URL(request.url);
-  const signedIn = level === "writer";
-  const user = signedIn ? sessionUser(request) : "";
-  const email = signedIn ? sessionEmail(request) : null;
-  const developerMode = signedIn && user !== "" ? await developerModeOf(env.DB, user) : false;
+  const user = sessionUser(request);
+  const email = sessionEmail(request);
+  const developerMode = user !== "" ? await developerModeOf(env.DB, user) : false;
   const bar: TopBarData = {
     name: "aula-cloud",
     home: "/",
@@ -239,11 +233,11 @@ const page = async <Name extends keyof Pages>(
     user: user === "" ? null : user,
     email,
     developerMode,
-    signIn: signedIn ? null : `/login?next=${encodeURIComponent(url.pathname + url.search)}`,
+    signIn: null,
   };
   // TypeScript cannot prove that the shared fields plus the route props are Pages[Name].
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrapper adds PageProps, and the route already typed the rest as Omit<Pages[Name], keyof PageProps>
-  return inertiaPage(request, component, { level, bar, current, ...props } as Pages[Name]);
+  return inertiaPage(request, component, { bar, current, ...props } as Pages[Name]);
 };
 
 /** The head of each branch of a repository (main too), from D1, or null when there is no
@@ -298,7 +292,6 @@ async function videosPage(
   request: Request,
   env: Env,
   config: Settings,
-  level: Level,
   errors: VideosProps["errors"],
 ): Promise<Response> {
   const heads = await headsOf(env.DB);
@@ -319,55 +312,42 @@ async function videosPage(
     }),
   );
   const props = { repositories: rows, errors };
-  return page(request, env, level, "Videos", props, [], "Projects");
+  return page(request, env, "Videos", props, [], "Projects");
 }
 
 /** The page of a repository: the published videos of its main, by series. */
-async function mainPage(
-  request: Request,
-  env: Env,
-  config: Settings,
-  level: Level,
-  repository: string,
-): Promise<Response> {
+async function mainPage(request: Request, env: Env, config: Settings, repository: string): Promise<Response> {
   const refs = await refsOf(env, repository);
   if (refs == null) return text(404, `there is no repository ${repository}`);
   const { kind, series } = await publishedOf(env, config, repository, refs);
   const props = { repository, kind, series };
-  return page(request, env, level, "Repository", props, [], repository);
+  return page(request, env, "Repository", props, [], repository);
 }
 
 /** The page of the published videos of a repository, when a link has no video at its root. */
 const repositoryPage = (repository: string): Response =>
   new Response(null, { status: 302, headers: { Location: repositoryUrl(repository) } });
 
-/** The trail of the top bar of a video page: the pages that its visitor can open (ADR 25). */
-async function videoTrail(
-  env: Env,
-  site: string,
-  signedIn: boolean,
-  developerMode: boolean,
-): Promise<readonly Crumb[]> {
+/** The trail of the top bar of a video page: the project, the draft when the build is not main,
+ * and the build with developer mode on. */
+async function videoTrail(env: Env, site: string, developerMode: boolean): Promise<readonly Crumb[]> {
   const build = await buildOfSite(env.DB, site);
   if (build == null) throw new Error(`the site ${site} has no build`);
   const trail: Crumb[] = [{ label: build.repository, href: repositoryUrl(build.repository) }];
-  if (signedIn) {
-    if (build.branch !== "main") {
-      trail.push({ label: build.branch, href: branchUrl(build.repository, build.branch) });
-    }
-    if (developerMode) trail.push({ label: shortCommit(build.commit), href: buildUrl(build.id) });
+  if (build.branch !== "main") {
+    trail.push({ label: build.branch, href: branchUrl(build.repository, build.branch) });
   }
+  if (developerMode) trail.push({ label: shortCommit(build.commit), href: buildUrl(build.id) });
   return trail;
 }
 
 /** The page of a video link: /r/<repository>/@<commit>/<video>/ plays the build of a commit,
  * /r/<repository>/<video>/ the build of main. The page is the app's: the top bar, then the video
- * in a frame of the media origin (with a single-use grant when the visitor or install needs one). */
+ * in a frame of the media origin with a single-use grant for the signed-in user. */
 async function videoLinkPage(
   request: Request,
   env: Env,
   config: Settings,
-  level: Level,
   repository: string,
   commit: string | null | undefined,
   path: string,
@@ -387,13 +367,12 @@ async function videoLinkPage(
   if (site == null) return text(404, "no video at this link");
   const manifest = await fileJson<{ title: string }>(env.BUNDLES, site, `${video}/${MANIFEST}`);
   if (manifest == null) throw new Error(`the site ${build.site} has no ${MANIFEST} for ${video}`);
-  const signedIn = level === "writer";
-  const user = signedIn ? sessionUser(request) : null;
-  const developerMode = user != null && user !== "" ? await developerModeOf(env.DB, user) : false;
+  const user = sessionUser(request);
+  const developerMode = user !== "" ? await developerModeOf(env.DB, user) : false;
   const frame = await mediaUrl(env.OAUTH_KV, config, build.site, `${video}/`, user);
-  const trail = await videoTrail(env, build.site, signedIn, developerMode);
+  const trail = await videoTrail(env, build.site, developerMode);
   const props = { repository, video, title: manifest.title, frame };
-  return page(request, env, level, "Video", props, trail, manifest.title);
+  return page(request, env, "Video", props, trail, manifest.title);
 }
 
 /** The page of the branches of a repository (not main): the last commit of each, and its check. */
@@ -419,15 +398,7 @@ async function branchesPage(request: Request, env: Env, repository: string): Pro
     repository,
     branches: rows.toSorted((a, b) => a.name.localeCompare(b.name)),
   };
-  return page(
-    request,
-    env,
-    "writer",
-    "Branches",
-    props,
-    [{ label: repository, href: repositoryUrl(repository) }],
-    "Drafts",
-  );
+  return page(request, env, "Branches", props, [{ label: repository, href: repositoryUrl(repository) }], "Drafts");
 }
 
 /** The history of a branch, newest first, a page of 30 commits: the commit, its author and time,
@@ -437,7 +408,6 @@ async function commitsPage(
   request: Request,
   url: URL,
   env: Env,
-  level: Level,
   repository: string,
   branch: string,
 ): Promise<Response> {
@@ -470,7 +440,6 @@ async function commitsPage(
   return page(
     request,
     env,
-    level,
     "Commits",
     props,
     [
@@ -481,22 +450,6 @@ async function commitsPage(
   );
 }
 
-/** Whether a commit of the history of main is in main's own history: a reader sees only main. */
-async function commitInMain(env: Env, repository: string, commit: string, main: string): Promise<boolean> {
-  if (commit === main) return true;
-  using repo = await openRepository(env.ARTIFACTS, repository);
-  if (repo == null) return false;
-  const token = await repo.createToken("read", 60);
-  const allowed = await descends(
-    (await repo.info()).remote,
-    { username: "x", password: password(token) },
-    commit,
-    main,
-  );
-  await repo.revokeToken(token.id);
-  return allowed;
-}
-
 /** The page of one commit: its message, author and time, the state of its build, and its videos
  * when the build passed. The code diff against its parent is loaded by the web app (Kumo's
  * Artifacts diff view) only with developer mode on, as on the Code tab. */
@@ -504,7 +457,6 @@ async function commitPage(
   request: Request,
   env: Env,
   config: Settings,
-  level: Level,
   repository: string,
   sha: string,
 ): Promise<Response> {
@@ -529,7 +481,6 @@ async function commitPage(
   return page(
     request,
     env,
-    level,
     "Commit",
     props,
     [{ label: repository, href: repositoryUrl(repository) }],
@@ -599,7 +550,6 @@ async function branchPage(
   return page(
     request,
     env,
-    "writer",
     "Branch",
     props,
     [
@@ -611,12 +561,11 @@ async function branchPage(
 }
 
 /** The page of the builds: every build newest first, or the builds of a repository when
- * `repository` is given. A writer page. */
+ * `repository` is given. */
 async function buildsPage(
   request: Request,
   url: URL,
   env: Env,
-  level: Level,
   repository: string | null | undefined,
 ): Promise<Response> {
   if (repository != null && (await refsOf(env, repository)) == null) {
@@ -641,11 +590,10 @@ async function buildsPage(
     }),
   );
   const props = { builds: listed };
-  if (repository == null) return page(request, env, level, "Builds", { ...props, repository }, [], "Builds");
+  if (repository == null) return page(request, env, "Builds", { ...props, repository }, [], "Builds");
   return page(
     request,
     env,
-    level,
     "RepositoryBuilds",
     { ...props, repository },
     [{ label: repository, href: repositoryUrl(repository) }],
@@ -654,7 +602,7 @@ async function buildsPage(
 }
 
 /** The page of one build: its state, the step that failed and the errors (R2), its video links,
- * and its deployment if it has one. A writer page. */
+ * and its deployment if it has one. */
 async function buildPage(request: Request, env: Env, config: Settings, id: string): Promise<Response> {
   const build = await buildOf(env.DB, id);
   if (build == null) return text(404, "not found");
@@ -676,7 +624,6 @@ async function buildPage(request: Request, env: Env, config: Settings, id: strin
   return page(
     request,
     env,
-    "writer",
     "Build",
     props,
     [
@@ -692,7 +639,6 @@ async function codePage(
   request: Request,
   env: Env,
   url: URL,
-  level: Level,
   repository: string,
   kind: "tree" | "blob",
   tail: string | null | undefined,
@@ -715,7 +661,7 @@ async function codePage(
       ? { repo: repository, ref, tab: "files", path: slash < 0 ? "" : path.slice(0, slash), file: path }
       : { repo: repository, ref, tab: "files", path, file: null };
   const props = { repository, location };
-  return page(request, env, level, "Code", props, [{ label: repository, href: repositoryUrl(repository) }], "Code");
+  return page(request, env, "Code", props, [{ label: repository, href: repositoryUrl(repository) }], "Code");
 }
 
 /** The routes of the web app, or null when the path is none of them. */
@@ -732,12 +678,10 @@ export async function web(
   }
   if (pathname === "/signed-out") return signedOut(config);
   if (pathname === "/api/preferences") {
-    const level = await levelOf(request, config);
-    return updatePreferences(request, env, config.app.origin, level === "writer" ? sessionUser(request) : null);
+    const signedIn = (await levelOf(request, config)) != null;
+    return updatePreferences(request, env, config.app.origin, signedIn ? sessionUser(request) : null);
   }
   if (pathname.startsWith(`${API}/`)) {
-    // A reader gets the answer of no route, not 403, so branch names do not leak.
-    if ((await levelOf(request, config)) === "reader") return text(404, "not found");
     const named = /^\/api\/artifacts\/namespaces\/[^/]+\/repos\/([^/]+)/.exec(pathname)?.[1];
     const name = named == null ? null : decodePath(named);
     if (name != null && (await archivedRepository(env.DB, name)) != null) return text(404, "not found");
@@ -759,40 +703,12 @@ export async function web(
   if (builtRoute?.[1] != null && (await archivedRepository(env.DB, builtRoute[1])) != null) {
     return text(404, `the repository ${builtRoute[1]} is archived`);
   }
-  const level = await levelOf(request, config);
-  if (level == null) return away(request, `/login?next=${encodeURIComponent(pathname)}`);
+  if ((await levelOf(request, config)) == null) {
+    return away(request, `/login?next=${encodeURIComponent(pathname)}`);
+  }
   if (builtRoute?.[1] != null) {
     if (method !== "GET" && method !== "HEAD") return text(405, "get a video with GET");
-    return videoLinkPage(request, env, config, level, builtRoute[1], builtRoute[2], builtRoute[3] ?? "");
-  }
-  if (level === "reader") {
-    if (method !== "GET") return text(404, "not found");
-    if (pathname === "/") return videosPage(request, env, config, level, {});
-    const repository = repositoryRoute?.[1];
-    if (repository != null) {
-      if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
-      if ((await archivedRepository(env.DB, repository)) != null) {
-        return text(404, `there is no repository ${repository}`);
-      }
-      if (repositoryRoute?.[2] == null) return mainPage(request, env, config, level, repository);
-      // A reader sees the history of main only: the history and each commit of main.
-      if (repositoryRoute[2] === "commits" && repositoryRoute[3] != null) {
-        const branch = decodePath(repositoryRoute[3]);
-        if (branch === "main") return commitsPage(request, url, env, level, repository, "main");
-        return text(404, "not found");
-      }
-      if (repositoryRoute[2] === "commit" && repositoryRoute[3] != null) {
-        const sha = decodePath(repositoryRoute[3]);
-        if (sha == null || !/^[0-9a-f]{40}$/.test(sha)) return text(404, "not found");
-        const refs = await refsOf(env, repository);
-        if (refs == null) return text(404, `there is no repository ${repository}`);
-        const main = refs.find(({ name }) => name === "main")?.commit;
-        if (main == null || !(await commitInMain(env, repository, sha, main))) return text(404, "not found");
-        return commitPage(request, env, config, level, repository, sha);
-      }
-    }
-    // A reader gets 404, not 403, for a writer page, so branch names do not leak.
-    return text(404, "not found");
+    return videoLinkPage(request, env, config, builtRoute[1], builtRoute[2], builtRoute[3] ?? "");
   }
   // An action comes from a page of the app: a cookie of another site's request does nothing.
   if (method !== "GET" && method !== "HEAD" && request.headers.get("Origin") !== config.app.origin) {
@@ -800,15 +716,15 @@ export async function web(
   }
   if (pathname === "/logout") return method === "POST" ? logout(request, config) : text(405, "sign out with POST");
   if (pathname === "/") {
-    return method === "GET" ? videosPage(request, env, config, level, {}) : text(405, "not an action of the web app");
+    return method === "GET" ? videosPage(request, env, config, {}) : text(405, "not an action of the web app");
   }
   if (pathname === "/projects") {
     if (method === "POST") {
       const fields = await actionFields(request, ["name"]);
       const name = fields.get("name") ?? "";
-      if (!validRepository(name)) return videosPage(request, env, config, level, { name: REPOSITORY_RULE });
+      if (!validRepository(name)) return videosPage(request, env, config, { name: REPOSITORY_RULE });
       if ((await archivedRepository(env.DB, name)) != null) {
-        return videosPage(request, env, config, level, { name: `the repository ${name} is archived` });
+        return videosPage(request, env, config, { name: `the repository ${name} is archived` });
       }
       using existing = await openRepository(env.ARTIFACTS, name);
       if (existing == null) {
@@ -823,7 +739,7 @@ export async function web(
   if (buildRoute != null) {
     if (method !== "GET") return text(405, "not an action of the web app");
     const id = buildRoute[1];
-    if (id == null) return buildsPage(request, url, env, level, null);
+    if (id == null) return buildsPage(request, url, env, null);
     const decoded = decodePath(id);
     if (decoded == null) return text(404, "not found");
     return buildPage(request, env, config, decoded);
@@ -840,7 +756,7 @@ export async function web(
     return text(404, `there is no repository ${repository}`);
   }
   if (section == null) {
-    if (method === "GET") return mainPage(request, env, config, level, repository);
+    if (method === "GET") return mainPage(request, env, config, repository);
     if (method === "DELETE") {
       await archiveRepository(env.DB, repository, sessionUser(request));
       return redirect("/");
@@ -849,12 +765,12 @@ export async function web(
   }
   if (section === "tree" || section === "blob") {
     if (method !== "GET") return text(405, "not an action of the web app");
-    return codePage(request, env, url, level, repository, section, tail);
+    return codePage(request, env, url, repository, section, tail);
   }
   if (section === "builds") {
     if (tail != null) return text(404, "not found");
     if (method !== "GET") return text(405, "not an action of the web app");
-    return buildsPage(request, url, env, level, repository);
+    return buildsPage(request, url, env, repository);
   }
   if (section === "verdict") {
     if (tail != null) return text(404, "not found");
@@ -878,14 +794,14 @@ export async function web(
     if (method !== "GET") return text(405, "not an action of the web app");
     const branch = decodePath(tail);
     if (branch == null) return text(404, "not a branch");
-    return commitsPage(request, url, env, level, repository, branch);
+    return commitsPage(request, url, env, repository, branch);
   }
   if (section === "commit") {
     if (tail == null) return text(404, "not found");
     if (method !== "GET") return text(405, "not an action of the web app");
     const sha = decodePath(tail);
     if (sha == null) return text(404, "not found");
-    return commitPage(request, env, config, level, repository, sha);
+    return commitPage(request, env, config, repository, sha);
   }
   if (tail == null) {
     return method === "GET" ? branchesPage(request, env, repository) : text(405, "not an action of the web app");

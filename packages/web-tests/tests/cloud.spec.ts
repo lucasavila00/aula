@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -21,7 +21,6 @@ import {
   ROOT,
   run,
   GENERATED_CONFIG,
-  setDevVar,
   signIn,
   webSession,
   test,
@@ -84,9 +83,6 @@ const actionAs = (session: string | null | undefined, path: string, method: stri
     ...(body == null ? {} : { body: JSON.stringify(body) }),
   });
 
-/** A request of an action of the web app, with the origin and the JSON body that it needs. */
-const action = (path: string, method: string, body?: object | null | undefined) => actionAs(null, path, method, body);
-
 /** A verdict of the signed-in writer `session` on the head commit of a branch, as the branch page
  * sends it. */
 async function verdictAs(
@@ -146,9 +142,11 @@ function r2Json(app: string, key: string): unknown {
 /** The published link of a video of the repository of the test. */
 const published = (video: string) => `${APP}/r/finance/${video}/`;
 
-/** The frame URL of the video page at `link`, from its Inertia props. */
-async function frameUrlOf(link: string): Promise<string> {
-  const answer = await fetch(link, { headers: { "X-Inertia": "true" } });
+/** The frame URL of the video page at `link`, from its Inertia props, with `session`. */
+async function frameUrlOf(link: string, session: string): Promise<string> {
+  const answer = await fetch(link, {
+    headers: { "X-Inertia": "true", Cookie: `aula-session=${session}` },
+  });
   expect(answer.status, link).toBe(200);
   const data: unknown = await answer.json();
   const props = Reflect.get(Object(data), "props");
@@ -157,10 +155,16 @@ async function frameUrlOf(link: string): Promise<string> {
   return frame;
 }
 
-/** The title of a published video, from its bundle. */
-async function title(video: string): Promise<string> {
-  const frame = await frameUrlOf(published(video));
-  const bundle = await fetch(new URL("aula-bundle.json", frame));
+/** The title of a published video, from its bundle, with the signed-in `session`. */
+async function title(video: string, session: string): Promise<string> {
+  const frame = await frameUrlOf(published(video), session);
+  const moved = await fetch(frame, { redirect: "manual" });
+  expect(moved.status).toBe(302);
+  const media = /^aula-media=([^;]+)/.exec(moved.headers.get("set-cookie") ?? "")?.[1] ?? "";
+  expect(media).not.toBe("");
+  const bundle = await fetch(new URL("aula-bundle.json", frame), {
+    headers: { Cookie: `aula-media=${media}` },
+  });
   return String(Reflect.get(Object(await bundle.json()), "title"));
 }
 
@@ -475,6 +479,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await using closeClientBrowser = { [Symbol.asyncDispose]: () => clientBrowser.close() };
   let bearer = "";
   let session = "";
+  let site = "";
 
   await test.step("an MCP client registers, signs in, calls a tool, refreshes its token and calls a tool again", async () => {
     const signed = await signIn(clientBrowser);
@@ -775,7 +780,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(broken).toContain("aula check failed");
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain(APP);
-    expect((await fetch(preview("broken", "two-columns"), { redirect: "manual" })).status).toBe(404);
+    expect(
+      (
+        await fetch(preview("broken", "two-columns"), {
+          redirect: "manual",
+          headers: { Cookie: `aula-session=${session}` },
+        })
+      ).status,
+    ).toBe(404);
     expect(await listed("finance", "portuguese")).toContain(
       "the repository is in pt-BR: this app builds repositories in en (language en of aula-cloud.jsonc), and R2 has only their hosted files",
     );
@@ -843,12 +855,23 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   // After the builds: the first Container start makes Docker change the machine's network, and
   // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load.
+  await test.step("the web app signs in at Keycloak", async () => {
+    await page.goto(`${APP}/`);
+    await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
+    await page.locator("#username").fill("alice");
+    await page.locator("#password").fill("alice");
+    await page.locator("#kc-login").click();
+    await page.waitForURL(`${APP}/`);
+    await expect(page.getByText("alice@example.com")).toBeVisible();
+  });
+
   await test.step("the preview link of a commit stays on the app and plays in its frame", async () => {
     const link = preview("maria/two-columns", "two-columns");
-    const target = await fetch(link, { redirect: "manual" });
+    const target = await fetch(link, {
+      redirect: "manual",
+      headers: { Cookie: `aula-session=${session}` },
+    });
     expect(target.status).toBe(200);
-    const frame = await frameUrlOf(link);
-    expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
     const answer = await page.goto(link);
     expect(page.url()).toBe(link);
     expect(answer?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
@@ -857,17 +880,24 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute("href", "/projects/finance");
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns");
-    await expect(page.locator("iframe")).toHaveAttribute("src", frame);
+    const frame = await page.locator("iframe").getAttribute("src");
+    if (frame == null) throw new Error("the video page has no frame");
+    expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
     await plays(page);
     // The built site serves a Range request of a file of its tar and a 404 for a missing path.
     const id = /\/s\/([a-z2-7]+)\//.exec(frame)?.[1] ?? "";
+    expect(id).not.toBe("");
+    site = id;
     const path = `${MEDIA}/s/${id}/two-columns/aula-bundle.json`;
-    const ranged = await fetch(path, { headers: { Range: "bytes=0-99" } });
+    const mediaCookie = (await page.context().cookies(path)).find((one) => one.name === "aula-media")?.value ?? "";
+    expect(mediaCookie).not.toBe("");
+    const headers = { Cookie: `aula-media=${mediaCookie}` };
+    const ranged = await fetch(path, { headers: { ...headers, Range: "bytes=0-99" } });
     expect(ranged.status).toBe(206);
-    const full = Buffer.from(await (await fetch(path)).arrayBuffer());
+    const full = Buffer.from(await (await fetch(path, { headers })).arrayBuffer());
     expect(ranged.headers.get("content-range")).toBe(`bytes 0-99/${String(full.length)}`);
     expect(Buffer.from(await ranged.arrayBuffer()).equals(full.subarray(0, 100))).toBe(true);
-    expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`)).status).toBe(404);
+    expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
   });
 
   await test.step("publish needs a person's approval, refuses a failed build, and publishes onboarding", async () => {
@@ -879,7 +909,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(unapproved.text).toContain(base);
     expect(unapproved.text).toContain("not approved");
     expect(main()).toBe("");
-    expect((await fetch(published("two-columns"), { redirect: "manual" })).status).toBe(404);
+    expect(
+      (
+        await fetch(published("two-columns"), {
+          redirect: "manual",
+          headers: { Cookie: `aula-session=${session}` },
+        })
+      ).status,
+    ).toBe(404);
 
     // A person approves a failed build on the branch page; publish still refuses for the build.
     await verdictAs(session, "finance", "broken", commits["broken"] ?? "", "approved");
@@ -944,132 +981,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   /** The banner and the videos of a repository on the front page. */
   const section = (repository: string) => page.getByRole("listitem", { name: `Project ${repository}`, exact: true });
 
-  await test.step("with no session, a public install shows the published videos and no writer controls", async () => {
+  await test.step("a project shows its series", async () => {
     await page.goto(`${APP}/`);
-    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      `/login?next=${encodeURIComponent("/")}`,
-    );
-    await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
-    await expect(page.getByText("alice@example.com")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Create", exact: true })).toHaveCount(0);
-    await expect(page.getByLabel("New project")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "More about finance" })).toHaveCount(0);
-    const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
-    await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
-    await expect(homeTabs.getByRole("link", { name: "Deployments", exact: true })).toHaveCount(0);
-    const finance = section("finance");
-    await expect(finance.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
-      "href",
-      published("two-columns"),
-    );
-    await expect(finance.getByRole("link", { name: "Two Columns Short", exact: true })).toHaveAttribute(
-      "href",
-      published("two-columns-short"),
-    );
-    await expect(finance).not.toContainText("Two Columns by Bob");
-    await expect(section("onboarding").getByRole("link", { name: "Your First Week", exact: true })).toHaveAttribute(
-      "href",
-      `${APP}/r/onboarding/two-columns-short/`,
-    );
-    await finance.getByRole("link", { name: /^finance/ }).click();
-    await page.waitForURL(`${APP}/projects/finance`);
-    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      `/login?next=${encodeURIComponent("/projects/finance")}`,
-    );
-    await expect(page.getByRole("button", { name: "More about finance" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
-    const tabs = page.getByRole("navigation", { name: "Project tabs" });
-    await expect(tabs.getByRole("link", { name: "Videos", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(tabs.getByRole("link", { name: "Code", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("link", { name: "Drafts", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "History", exact: true })).toHaveAttribute(
-      "href",
-      "/projects/finance/commits/main",
-    );
-    const series = page.getByRole("region", { name: "Finance", exact: true });
-    await expect(series.getByRole("heading", { name: "Finance" })).toBeVisible();
-    await expect(series).toContainText("2 videos");
-    await expect(series).not.toContainText("Two Columns by Bob");
-    const video = series.getByRole("link", { name: /^Two Columns(?! Short)/ });
-    await expect(video).toHaveAttribute("href", published("two-columns"));
-    const opened = page.waitForRequest(`${APP}/r/finance/two-columns/`);
-    await video.click();
-    await opened;
-    await page.waitForURL(published("two-columns"));
-    await plays(page);
-    const videoBar = page.locator(".aula-top-bar");
-    await expect(videoBar).toBeVisible();
-    await expect(videoBar.locator('[aria-current="page"]')).toHaveText("Two Columns");
-
-    // A reader gets 404, not 403, for the writer pages (builds, branches, code, actions, git views).
-    for (const path of [
-      "/builds",
-      `/builds/finance@${base}`,
-      "/projects/finance/builds",
-      "/projects/finance/drafts",
-      "/projects/finance/drafts/bob/columns",
-      "/projects/finance/tree",
-      "/projects/finance/tree/main",
-      "/projects/finance/blob/main/aula.json",
-      "/projects/finance/commits/bob/columns",
-      `/projects/finance/commit/${commits["bob/columns"] ?? ""}`,
-    ]) {
-      const answer = await fetch(`${APP}${path}`, { redirect: "manual" });
-      expect(answer.status, path).toBe(404);
-    }
-    // The old deployments pages are gone. The history of main and its commits stay open.
-    expect((await fetch(`${APP}/deployments`)).status).toBe(404);
-    expect((await fetch(`${APP}/projects/finance/deployments`)).status).toBe(404);
-    expect((await fetch(`${APP}/repositories/finance`)).status).toBe(404);
-    expect((await fetch(`${APP}/projects/finance/commits/main`)).status).toBe(200);
-    expect((await fetch(`${APP}/projects/finance/commit/${base}`)).status).toBe(200);
-    expect((await action("/projects", "POST", { name: "reader" })).status).toBe(404);
-    expect((await action("/projects/finance", "DELETE")).status).toBe(404);
-    expect((await action("/projects/finance/drafts/bob/columns", "POST", { commit: base })).status).toBe(404);
-    expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(404);
-
-    // The link of a series with no video opens the page of its published videos.
-    const link = await fetch(`${APP}/r/finance/`, { redirect: "manual" });
-    expect(link.status).toBe(302);
-    expect(link.headers.get("location")).toBe("/projects/finance");
-
-    // A reader's preview link is a page of the app: the top bar has only the pages that a reader
-    // can open, and the frame of the public media origin has no grant.
-    const previewLink = preview("bob/columns", "two-columns");
-    const direct = await fetch(previewLink, { redirect: "manual" });
-    expect(direct.status).toBe(200);
-    const frame = await frameUrlOf(previewLink);
-    expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
-    expect(frame).not.toContain("grant=");
-    // A page of an older aula has no top bar of its own: the app draws it for every video.
-    const mediaPage = await fetch(frame);
-    expect(await mediaPage.text()).not.toContain("aula-host");
-    await page.goto(previewLink);
-    const bar = page.locator(".aula-top-bar");
-    await expect(bar).toBeVisible();
-    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute("href", "/projects/finance");
-    await expect(bar.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      `/login?next=${encodeURIComponent(new URL(previewLink).pathname)}`,
-    );
-    await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
-    await plays(page);
-  });
-
-  await test.step("the web app signs in at Keycloak, and a repository shows its series", async () => {
-    await page.goto(`${APP}/`);
-    await page.getByRole("link", { name: "Sign in" }).click();
-    // The app sends the browser to the issuer: Keycloak's sign-in page.
-    await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
-    await page.locator("#username").fill("alice");
-    await page.locator("#password").fill("alice");
-    await page.locator("#kc-login").click();
-    await page.waitForURL(`${APP}/`);
     await expect(page.getByText("alice@example.com")).toBeVisible();
     const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
     await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
@@ -1087,9 +1000,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       published("two-columns"),
     );
     await expect(series).toContainText("2 videos");
-    // The reads of the git views need the writer's session: no session on a public install is a
-    // reader, which gets 404.
-    expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(404);
+    // The reads of the git views need a session: a request with no session gets 401.
+    expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
   });
 
   await test.step("a new person sees no Code tab, Builds tab or code diff until they turn on developer mode", async () => {
@@ -1458,7 +1370,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "href",
       published("two-columns"),
     );
-    expect(await title("two-columns")).toBe("Two Columns by Bob");
+    expect(await title("two-columns", session)).toBe("Two Columns by Bob");
     await page.goto(`${APP}/`);
     await expect(section("finance").getByRole("link", { name: "Two Columns by Bob", exact: true })).toHaveAttribute(
       "href",
@@ -1501,8 +1413,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     gitOk(work, "fetch", "origin", "main");
     expect(gitOk(work, "rev-list", "--parents", "-n", "1", merge)).toBe(`${merge} ${bob} ${alice}`);
-    expect(await title("two-columns")).toBe("Two Columns by Bob");
-    expect(await title("two-columns-short")).toBe("Two Columns Short by Alice");
+    expect(await title("two-columns", session)).toBe("Two Columns by Bob");
+    expect(await title("two-columns-short", session)).toBe("Two Columns Short by Alice");
     const [mainLine, mainSteps] = (await listed("finance", "main")).split("\n");
     expect(mainLine).toBe(`  main @${merge}: ${published("two-columns")} ${published("two-columns-short")}`);
     // The build of the merge has a step more: the merge.
@@ -1702,32 +1614,18 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.getByRole("button", { name: "alice@example.com" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     // Keycloak asks to confirm a sign-out that has no ID token, then comes back to the app, which
-    // has no session: it shows the published videos as a reader.
+    // has no session: it sends the browser to the sign-in page of the issuer.
     await page.locator("#kc-logout").click();
-    await page.waitForURL(`${APP}/`);
-    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Sign out" })).toHaveCount(0);
+    await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await expect(page.getByText("alice@example.com")).toHaveCount(0);
   });
 
-  await test.step("a private install sends every link to sign-in, and the media origin refuses a direct request", async () => {
-    const previewFrame = await frameUrlOf(preview("maria/two-columns", "two-columns"));
-    const site = /\/s\/([a-z2-7]+)\//.exec(previewFrame)?.[1] ?? "";
-    expect(site).not.toBe("");
-    await setDevVar(app, "VISIBILITY", "private");
-    // Wrangler dev reads .dev.vars again when the config changes: no second startup and Docker
-    // pull of a Container image.
-    const config = join(app, GENERATED_CONFIG);
-    await utimes(config, new Date(), new Date());
-    await expect
-      .poll(
-        async () => {
-          const answer = await fetch(published("two-columns"), { redirect: "manual" });
-          return answer.headers.get("location")?.startsWith("/login?next=") ?? false;
-        },
-        { timeout: 30_000 },
-      )
-      .toBe(true);
+  await test.step("every page and link sends the browser to sign-in, and the media origin refuses a direct request", async () => {
+    // Every page and link needs a session: with no session the app sends the browser to /login with
+    // next.
+    const root = await fetch(`${APP}/`, { redirect: "manual" });
+    expect(root.status).toBe(302);
+    expect(root.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/")}`);
     for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns")]) {
       const path = new URL(link).pathname;
       const answer = await fetch(link, { redirect: "manual" });
@@ -1745,7 +1643,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     }
   });
 
-  await test.step("a private install: a member signs in at a video link, and each link plays", async () => {
+  await test.step("a member signs in at a video link, and each link plays", async () => {
     await page.goto(published("two-columns"));
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await page.locator("#username").fill("alice");
