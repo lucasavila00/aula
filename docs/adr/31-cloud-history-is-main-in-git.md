@@ -5,6 +5,7 @@
 The history of a project is the first-parent history of its `main` branch in git. Nothing else records it: no D1 table, no other file.
 
 - Only **Publish** writes `main`. A push to `main` is refused.
+- No push rewrites history: a force push or a ref deletion by push is refused on every branch. A draft only grows.
 - Each publish adds exactly one commit to `main`, with the previous `main` as its only parent. `main` is a straight line: one commit for each published version.
 - The message of that commit has a fixed shape: a title, then git trailers.
 
@@ -32,7 +33,8 @@ The `Source` trailer also gives the merge base of a later publish of the same dr
 
 ## Consequences
 
-- `main` must never get a commit that the app did not write. The refusal of a push to `main` is part of this decision.
+- `main` must never get a commit that the app did not write. The refusal of a push to `main`, and of any force push, is part of this decision.
+- The `Source` of a version always stays in its draft's history, and a reviewed commit never disappears.
 - A clone of the repository has the whole history, with who published and approved each version.
 - A change to the trailers is a change to the parser, its writer and this ADR together.
 - Data that is not yet history (approvals of a draft that is not published) can live outside git, until publish writes it into the commit.
