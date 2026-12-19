@@ -1,4 +1,4 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, truncate, writeFile } from "node:fs/promises";
@@ -292,6 +292,24 @@ function streamed(folder: string, url: string): Promise<{ status: number; text: 
   });
 }
 
+/** Runs `script` with `sh` and the positional arguments `args`, and gives its standard output
+ * when it succeeds. The child is asynchronous: the fake npm registry runs in this process, and
+ * the Worker asks it for a player while the upload runs. */
+function shell(script: string, ...args: string[]): Promise<string> {
+  const child = spawn("sh", ["-c", script, "sh", ...args], { stdio: ["ignore", "pipe", "inherit"] });
+  let output = "";
+  child.stdout.on("data", (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  return new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) resolve(output);
+      else reject(new Error(`sh stopped with exit code ${String(code)}`));
+    });
+  });
+}
+
 /** The environment of `git` in `cwd`, with no config of this machine or of a person. */
 function gitEnv() {
   return {
@@ -514,16 +532,12 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(await tools.text()).toContain('"name":"upload"');
     const url = await uploadUrl(bearer);
     // The command of the tool's answer.
-    const link = execFileSync(
-      "sh",
-      [
-        "-c",
+    const link = (
+      await shell(
         'tar -C "$1" -c --exclude=./assets . | curl --silent --show-error --fail-with-body --data-binary @- "$2"',
-        "sh",
         first,
         url,
-      ],
-      { encoding: "utf8" },
+      )
     ).trim();
     expect(link).toMatch(new RegExp(`^${APP}/v/[a-z2-7]+/$`));
     links.push(link);
