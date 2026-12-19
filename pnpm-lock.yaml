@@ -151,6 +151,9 @@ importers:
       aula-player-0.35.0:
         specifier: npm:@beff/aula-player@0.35.0
         version: '@beff/aula-player@0.35.0'
+      aula-player-0.36.0:
+        specifier: npm:@beff/aula-player@0.36.0
+        version: '@beff/aula-player@0.36.0'
       wrangler:
         specifier: 4.176.0
         version: 4.176.0(@types/node@26.6.11)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
@@ -853,6 +856,9 @@ packages:
 
   '@beff/aula-player@0.35.0':
     resolution: {integrity: sha512-pbiCyolGAwpD/M05Mma5kEWBsPK5Yg5CUuNc16JR1j9dcgX4jtWBD/ffCuygkfoPoJg2xc2Bssiid8oKNe+MfQ==}
+
+  '@beff/aula-player@0.36.0':
+    resolution: {integrity: sha512-pMPuWYFDDp+cOsdmDNcSTzqyS4+ea5YA1DLqqcEdZh3g34KVhiNtt+wNgBFulNZx7vwRF+t1SrRBJUvDXl6RsA==}
 
   '@beff/cli@1.0.1':
     resolution: {integrity: sha512-AJq2sEAEne7p07OJFOsSx/2YBvV/Ap/TItPvcsLnE73QDmBskcHYnFCKhM+PZcSj9JmKTFrzAaIIQeMzaG7FSQ==}
@@ -6156,6 +6162,8 @@ snapshots:
       '@types/react': 19.3.3
 
   '@beff/aula-player@0.35.0': {}
+
+  '@beff/aula-player@0.36.0': {}
 
   '@beff/cli@1.0.1': {}
 

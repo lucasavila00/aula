@@ -1,5 +1,14 @@
 # @beff/aula-cloud
 
+## 0.36.1
+
+### Patch Changes
+
+- 96d56a6: aula-cloud: the README is short, for the people who use the app. The new `OPERATING.md` is for an agent that installs, deploys and upgrades an install.
+- bf7a931: aula-cloud works with an OIDC issuer that sets no custom audience, such as Cloudflare Access for SaaS: a token whose audience is `OIDC_CLIENT_ID` is valid, as one whose audience is `APP_URL`. The metadata of the MCP server names the scope `openid`, which such an issuer requires. With an issuer that has no `end_session_endpoint`, **Sign out** shows `/signed-out` and does not sign the browser in again. `docs/testing-cf.md` deploys and tests aula-cloud on Cloudflare with Access.
+- c924584: The README says what aula-cloud gives a team first.
+- 6fe9104: aula-cloud: the MCP server has `instructions` with the whole workflow, what a repository must have for its build, the rules of the tokens and the forms of a link, and each tool description covers its own limits. `aula-cloud help` and `--help` print the commands, the settings of `.env` and where `OPERATING.md` is.
+
 ## 0.36.0
 
 ### Minor Changes
