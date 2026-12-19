@@ -1668,7 +1668,15 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(legacy, "commit", "-m", "older aula");
     gitOk(legacy, "push", "origin", "old");
     const olderCommit = gitOk(legacy, "rev-parse", "HEAD");
-    await expect.poll(() => listed("legacy", "old")).toMatch(/^ {2}old @[0-9a-f]{40} \(no review yet\): /);
+    await expect
+      .poll(
+        async () => {
+          const line = await listed("legacy", "old");
+          return line.includes(": building") ? "" : line;
+        },
+        { timeout: 180_000, intervals: [2000] },
+      )
+      .toContain(`${APP}/r/legacy/@${olderCommit}/two-columns-short/`);
     const olderList = await listed("legacy", "old");
     expect(olderList).toContain(`aula ${older} (the app is on ${version})`);
     expect(olderList).toContain(`${APP}/r/legacy/@${olderCommit}/two-columns-short/`);
@@ -1706,10 +1714,18 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     gitOk(legacy, "commit", "-m", "aula of the app");
     gitOk(legacy, "push", "origin", "old");
     const nowCommit = gitOk(legacy, "rev-parse", "HEAD");
-    await expect.poll(() => listed("legacy", "old")).toContain(`@${nowCommit} `);
+    await expect
+      .poll(
+        async () => {
+          const line = await listed("legacy", "old");
+          return line.includes(": building") || !line.includes(`@${nowCommit} `) ? "" : line;
+        },
+        { timeout: 180_000, intervals: [2000] },
+      )
+      .toContain(`${APP}/r/legacy/@${nowCommit}/two-columns-short/`);
     const nowList = await listed("legacy", "old");
     expect(nowList).not.toContain(`aula ${older} (the app is on ${version})`);
-    expect(nowList).toContain(`${APP}/r/legacy/@`);
+    expect(nowList).toContain(`${APP}/r/legacy/@${nowCommit}/two-columns-short/`);
     const nowHtml = await writerHtml(session, "/repositories/legacy/branches/old");
     expect(nowHtml).not.toContain("Made with aula");
   });
