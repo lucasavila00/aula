@@ -7,6 +7,8 @@
 //   runs `wrangler deploy` with the settings as secrets. `--dry-run` writes .aula-cloud/ and prints
 //   what `deploy` would do (plan.ts): it changes nothing on Cloudflare.
 // - `aula-cloud dev` does the same steps on this machine, with `wrangler dev` and the local URLs.
+// - `aula-cloud help` and `--help` print the commands, the settings of .env and where OPERATING.md
+//   is. Each other argument prints the same text as an error.
 //
 // The project comes from this package: template/ (wrangler.jsonc, the Container), migrations/
 // (the D1 migrations), dist/worker.js and dist/licenses/ (the Worker), dist/app/ (its web app, in
@@ -26,7 +28,7 @@ import { parseEnv } from "node:util";
 
 import { init, nextSteps } from "./init.ts";
 import { byVersion, count, header, lineDiff, planText, writtenBy } from "./plan.ts";
-import { DEPLOY, DEV, readSettings, type Setting } from "./settings.ts";
+import { DEPLOY, DEV, readSettings, type Setting, settingLines } from "./settings.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);
@@ -53,10 +55,25 @@ const WORKER_SETTINGS = [
   "UPLOAD_SECRET",
 ] as const;
 
-const USAGE = `usage:
+/** The text of `aula-cloud help`: the commands, the settings of .env and the file for operators. */
+const HELP = `aula-cloud installs, upgrades and runs the app aula-cloud of a company on Cloudflare.
+
+Commands. Run deploy and dev in the folder of the install (the folder that init wrote):
   aula-cloud init <folder> --language <en|pt-BR|es>   write package.json, .env and .gitignore
   aula-cloud deploy [--dry-run]                       deploy to Cloudflare, or print what it would do
-  aula-cloud dev                                      run the app on this machine`;
+  aula-cloud dev                                      run the app on this machine
+  aula-cloud help                                     print this text (--help too)
+
+Settings. Each is a line of .env in the folder of the install, or a variable of the environment,
+which wins. deploy needs each one; dev needs only AULA_LANGUAGE and UPLOAD_SECRET:
+${settingLines().join("\n")}
+
+For the operator of an install, OPERATING.md has the first install, the OIDC issuer, the
+Cloudflare account, what each command does, the checks of a deploy, the upgrade and the logs:
+  ${join(PACKAGE, "OPERATING.md")}
+
+An agent that makes videos needs no file: the MCP server of the app (<APP_URL>/mcp) says how to
+use it.`;
 
 function fail(message: string): never {
   console.error(message);
@@ -325,13 +342,15 @@ const args = process.argv.slice(2);
 const [command] = args;
 if (command === "init") {
   const [, folder, flag, language, ...rest] = args;
-  if (folder == null || flag !== "--language" || language == null || rest.length > 0) fail(USAGE);
+  if (folder == null || flag !== "--language" || language == null || rest.length > 0) fail(HELP);
   await init({ mkdir, writeFile }, folder, VERSION, language, randomBytes(32).toString("hex"));
   console.log(`${folder}: an install of aula-cloud ${VERSION}. Set the values of .env, then:\n\n${nextSteps(folder)}`);
 } else if (command === "deploy" && (args.length === 1 || (args.length === 2 && args[1] === "--dry-run"))) {
   await deploy(args[1] === "--dry-run");
 } else if (command === "dev" && args.length === 1) {
   await dev();
+} else if ((command === "help" || command === "--help") && args.length === 1) {
+  console.log(HELP);
 } else {
-  fail(USAGE);
+  fail(HELP);
 }
