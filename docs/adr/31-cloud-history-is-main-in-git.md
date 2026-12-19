@@ -35,5 +35,5 @@ The `Source` trailer also gives the merge base of a later publish of the same dr
 
 - `main` must never get a commit that the app did not write. The refusal of a push to `main`, and of any force push, is part of this decision.
 - The `Source` of a version always stays in its draft's history, and a reviewed commit never disappears.
-- A clone of the repository has the whole history, with who published and approved each version.
+- A clone of the repository has the whole history, with who published each version.
 - A change to the trailers is a change to the parser, its writer and this ADR together.
