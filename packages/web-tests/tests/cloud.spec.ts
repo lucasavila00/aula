@@ -19,6 +19,7 @@ import {
   r2Has,
   ROOT,
   run,
+  GENERATED_CONFIG,
   setDevVar,
   signIn,
   webSession,
@@ -687,7 +688,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(broken).not.toContain(APP);
     expect((await fetch(preview("broken", "two-columns"), { redirect: "manual" })).status).toBe(404);
     expect(await listed("finance", "portuguese")).toContain(
-      "the repository is in pt-BR: this app builds repositories in en (AULA_LANGUAGE=en of wrangler.jsonc), and R2 has only their hosted files",
+      "the repository is in pt-BR: this app builds repositories in en (language en of aula-cloud.jsonc), and R2 has only their hosted files",
     );
     // The first build got the player of this checkout from the fake registry and stored it in R2.
     expect(cloud.registry.requests).toContain(`/@beff/aula-player/-/aula-player-${version}.tgz`);
@@ -1338,7 +1339,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await setDevVar(app, "VISIBILITY", "private");
     // Wrangler dev reads .dev.vars again when the config changes: no second startup and Docker
     // pull of a Container image.
-    const config = join(app, "wrangler.jsonc");
+    const config = join(app, GENERATED_CONFIG);
     await utimes(config, new Date(), new Date());
     await expect
       .poll(

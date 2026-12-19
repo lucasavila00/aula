@@ -117,8 +117,9 @@ grep -F '<title>{{aula:title}}</title>' <(tar -xOzf "$out/aula-player.tgz" packa
 if tar -xOzf "$out/aula-player.tgz" package/package.json | grep -F '"dependencies"'; then exit 1; fi
 
 # aula-cloud from its tarball: its manifest has no dependency, only Wrangler as a peer. A copy of
-# its example/ that installs the tarball passes `wrangler deploy --dry-run`: Wrangler bundles the
-# Worker with its classes, reads the web app and builds the image of the Container (Docker).
+# its example/ that installs the tarball writes its Wrangler config (`aula-cloud wrangler`) and
+# passes `wrangler deploy --dry-run`: Wrangler bundles the Worker with its classes, reads the web
+# app and builds the image of the Container (Docker).
 # cloud.spec.ts of the web tests runs such an install with `wrangler dev`.
 cloud=$(mktemp -d)
 (
@@ -134,8 +135,9 @@ cloud=$(mktemp -d)
     require("fs").writeFileSync("package.json", JSON.stringify(p));
   ' "$out/aula-cloud.tgz"
   npm install --no-audit --no-fund
+  npx aula-cloud wrangler
   WRANGLER_SEND_METRICS=false npx wrangler deploy --dry-run --outdir out
-  for name in Build Builder Hosted Registry Source; do grep -x "  $name," out/index.js > /dev/null; done
+  for name in Build Builder Hosted Registry Source; do grep -x "  $name," out/worker.js > /dev/null; done
 )
 rm -rf "$cloud"
 

@@ -1,0 +1,55 @@
+// The Wrangler config of an install: the base config of the release (wrangler.base.jsonc of
+// @beff/aula-cloud) with the routes and the vars of the install's aula-cloud.jsonc. The edits keep
+// the comments of the base config.
+
+import { printErrors } from "@beff/client";
+import { applyEdits, modify, type ParseError, parse, printParseErrorCode } from "jsonc-parser";
+
+import { Parsers } from "./parsers.ts";
+
+/** The file of the install's settings. */
+export const SETTINGS_FILE = "aula-cloud.jsonc";
+
+const FIX = `correct ${SETTINGS_FILE} (node_modules/@beff/aula-cloud/install-schema.json has each field), then run npx aula-cloud wrangler`;
+
+/** The Wrangler config of the base config `base` and the text of aula-cloud.jsonc `settings`.
+ * A settings file that does not parse, or a missing or wrong field, throws naming it. */
+export function wranglerConfig(base: string, settings: string): string {
+  const errors: ParseError[] = [];
+  const json: unknown = parse(settings, errors, { allowTrailingComma: true });
+  const first = errors[0];
+  if (first != null) {
+    throw new Error(`${SETTINGS_FILE} is not JSONC: ${printParseErrorCode(first.error)} at offset ${String(first.offset)}: ${FIX}`);
+  }
+  const parsed = Parsers.InstallSettings.safeParse(json, { disallowExtraProperties: true });
+  if (!parsed.success) throw new Error(`${SETTINGS_FILE}: ${printErrors(parsed.errors)}: ${FIX}`);
+  const { app, media, issuer, clientId, language, visibility } = parsed.data;
+  const appUrl = new URL(app);
+  const mediaUrl = new URL(media);
+  if (appUrl.origin === mediaUrl.origin) throw new Error(`${SETTINGS_FILE}: app and media must be two origins: ${FIX}`);
+  const fields: [string, unknown][] = [
+    [
+      "routes",
+      [
+        { pattern: appUrl.host, custom_domain: true },
+        { pattern: mediaUrl.host, custom_domain: true },
+      ],
+    ],
+    [
+      "vars",
+      {
+        APP_URL: appUrl.origin,
+        MEDIA_URL: mediaUrl.origin,
+        OIDC_ISSUER: issuer,
+        OIDC_CLIENT_ID: clientId,
+        AULA_LANGUAGE: language,
+        VISIBILITY: visibility,
+      },
+    ],
+  ];
+  let text = base;
+  for (const [field, value] of fields) {
+    text = applyEdits(text, modify(text, [field], value, { formattingOptions: { insertSpaces: true, tabSize: 2 } }));
+  }
+  return text;
+}

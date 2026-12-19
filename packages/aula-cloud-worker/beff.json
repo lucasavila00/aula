@@ -1,0 +1,5 @@
+{
+  "parser": "./cli/parsers.ts",
+  "outputDir": "./generated",
+  "stringFormats": [{ "name": "Url" }]
+}
