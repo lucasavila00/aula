@@ -10,6 +10,7 @@ import { expect } from "@playwright/test";
 
 import {
   APP,
+  endIssuerSession,
   install,
   ISSUER,
   MEDIA,
@@ -468,14 +469,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("a refresh fails once the session at Keycloak ended, and the client must sign in again", async () => {
-    // A second client, in its own context: the sign-out at Keycloak ends only its session.
+    // A second client, in its own context. The app's sign-in asks for offline_access, whose
+    // offline tokens survive a browser sign-out: revoke alice's consent and offline tokens for
+    // the app's client at Keycloak, which makes the refresh fail.
     const other = await browser.newContext();
     await using closeOther = { [Symbol.asyncDispose]: () => other.close() };
     const signed = await signIn(other);
-    const keycloak = await other.newPage();
-    await keycloak.goto(`${ISSUER}/protocol/openid-connect/logout`);
-    await keycloak.locator("#kc-logout").click();
-    await keycloak.waitForURL((url) => !url.pathname.endsWith("/logout"));
+    await endIssuerSession();
     const grant = { grant_type: "refresh_token", refresh_token: signed.refresh, client_id: signed.client };
     const refused = await appToken(grant);
     expect(refused.status).toBe(400);

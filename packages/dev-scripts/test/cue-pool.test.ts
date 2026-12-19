@@ -166,8 +166,10 @@ test(
   async () => {
     await using run = await videoRun(await nodeEngine());
     await using runStorage = memoryStorage();
-    const chapters = [(await script()).flat().slice(0, 8)];
-    expect(chapters.flat().length).toBe(8);
+    // The first four cues (the title, the heading and the first paragraphs) give work to all
+    // four workers: equality and dispatch are per cue, so more cues only speak again.
+    const chapters = [(await script()).flat().slice(0, 4)];
+    expect(chapters.flat().length).toBe(4);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
     const here = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
