@@ -47,7 +47,7 @@ const workspace = (files: Record<string, string>): WorkspaceFiles => ({
   list: () => Promise.resolve([]),
 });
 
-/** The record of the root's `aula.json` that a bundle exports (`__aulaJson`). */
+/** The record of the repository's `aula.json` that a bundle exports (`__aulaJson`). */
 const record = {
   file: "aula.json",
   entry: "./main.ts",
@@ -58,7 +58,7 @@ const record = {
   warningsAreErrors: false,
 };
 
-/** The exports of a bundle of a root whose entry module exports `value`. */
+/** The exports of a bundle of a repository whose entry module exports `value`. */
 const rooted = (value: unknown) => ({ default: value, __aulaJson: record, __aulaTheme: {} });
 
 /** A step that the test must not reach. */
@@ -284,7 +284,7 @@ describe("localProject", () => {
             (chapter) => () => Promise.resolve({ default: chapter }),
           ),
         }),
-        { rootTheme: {}, language: "en", warningsAreErrors: false },
+        { repositoryTheme: {}, language: "en", warningsAreErrors: false },
       ),
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));
@@ -318,7 +318,7 @@ describe("loadProject", () => {
         // @ts-expect-error The default export of a chapter module is a chapter.
         chapters: [() => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) })],
       }),
-      { rootTheme: {}, language: "en", warningsAreErrors: false },
+      { repositoryTheme: {}, language: "en", warningsAreErrors: false },
     );
     const loaded = await loadProject(
       tested,

@@ -187,12 +187,13 @@ export type PageCapabilities = Capabilities<PageIo>;
 /** What the page's data and the browser say of the site, read one time when the page opens
  * (`readSite` of src/page-data.ts). */
 export interface Site {
-  /** The language of the root (#1459): the text of the whole app is resolved from it. */
+  /** The language of the repository (#1459): the text of the whole app is resolved from it. */
   language: NarrationLanguage;
   /** The voices of the site that speak its language (`PageData.voices`): the dialog of the voices
    * lists only these, and a kept narrator is one of them. */
   voices: readonly string[];
-  /** The weight file of aula-voice in the language of the root (`PageData.weights`): the app reads
+  /** The weight file of aula-voice in the language of the repository (`PageData.weights`): the app
+   * reads
    * it when it opens a video. */
   weights: PinnedFile;
   /** The page will not be cross-origin isolated and will not load again to become so (#1315,

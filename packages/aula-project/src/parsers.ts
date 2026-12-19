@@ -27,9 +27,9 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
 /** The data of a page of a site, in the element `PAGE_DATA_ID` of aula-site of its HTML: `aula
  * site` and `aula web` write it, and the page reads it before its site list. `list` is the
  * name of the site list at the site root, `weights` the weight file of aula-voice in the
- * language of the root: its URL (from the site root, or absolute), which the early script
+ * language of the repository: its URL (from the site root, or absolute), which the early script
  * downloads, and its pin.
- * `language` is the language of the root (#1459). `voices`: the voices of the dialog of the
+ * `language` is the language of the repository (#1459). `voices`: the voices of the dialog of the
  * voices: the voices of the site that speak its language (with `aula site --copy-assets`, only
  * the voices that it bundles). */
 export interface PageData {

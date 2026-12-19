@@ -40,7 +40,7 @@ test("a shared.json that is not a record of strings throws naming it", async () 
   );
 });
 
-test("cliVersion reads the version of the package.json next to the root, else of aula-cli", async () => {
+test("cliVersion reads the version of the package.json next to the package folder, else of aula-cli", async () => {
   await using published = await base(new Map([["package.json", JSON.stringify({ version: "1.2.3" })]]));
   expect(await cliVersion(capabilities, pathToFileURL(`${published.path}/src/`))).toBe("1.2.3");
   await using checkout = await base(new Map([["aula-cli/package.json", JSON.stringify({ version: "4.5.6" })]]));

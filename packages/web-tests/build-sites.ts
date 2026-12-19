@@ -23,7 +23,7 @@ import { BASE_PATH, BASE_SITE, FIXTURES_SITE, OFFLINE_SITE, PAGES_SITE } from ".
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const CLI = fileURLToPath(new URL("../aula-cli/src/cli.ts", import.meta.url));
 
-/** The root of each site, and the arguments of `aula site` in it. */
+/** The repository of each site, and the arguments of `aula site` in it. */
 const BUILDS: readonly (readonly [string, readonly string[]])[] = [
   ["fixtures/pages", [PAGES_SITE, "--copy-assets"]],
   ["fixtures", [FIXTURES_SITE, "--copy-assets"]],
@@ -31,10 +31,14 @@ const BUILDS: readonly (readonly [string, readonly string[]])[] = [
   ["packages/aula-cli/test/fixtures/offline-site", [OFFLINE_SITE, "--copy-assets"]],
 ];
 
-/** Runs `aula site <args>` in the root `root`; resolves to null when it succeeds, else to the reason. */
-const build = ([root, args]: readonly [string, readonly string[]]): Promise<string | null | undefined> =>
+/** Runs `aula site <args>` in the repository `repository`; resolves to null when it succeeds, else to
+ * the reason. */
+const build = ([repository, args]: readonly [string, readonly string[]]): Promise<string | null | undefined> =>
   new Promise((resolve) => {
-    const child = spawn(process.execPath, [CLI, "site", ...args], { cwd: path.join(ROOT, root), stdio: "inherit" });
+    const child = spawn(process.execPath, [CLI, "site", ...args], {
+      cwd: path.join(ROOT, repository),
+      stdio: "inherit",
+    });
     child.on("error", (error) => resolve(error.message));
     child.on("exit", (code, signal) =>
       resolve(code === 0 ? null : `exit code ${String(code)}${signal == null ? "" : `, signal ${signal}`}`),
@@ -67,9 +71,9 @@ async function hostedOfPlayer(): Promise<string | null | undefined> {
 
 const started = performance.now();
 const results = await Promise.all([...BUILDS.map(build), hostedOfPlayer()]);
-const failed = BUILDS.flatMap(([root, args], i) => {
+const failed = BUILDS.flatMap(([repository, args], i) => {
   const reason = results[i];
-  return reason == null ? [] : [`${root}: aula site ${args.join(" ")}: ${reason}`];
+  return reason == null ? [] : [`${repository}: aula site ${args.join(" ")}: ${reason}`];
 });
 const hosted = results[BUILDS.length];
 if (hosted != null) failed.push(`the hosted files of the player: ${hosted}`);

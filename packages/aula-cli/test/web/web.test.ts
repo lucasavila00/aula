@@ -85,10 +85,13 @@ async function listFileIn(folder: string): Promise<string> {
   return name;
 }
 
-/** Writes the `aula.json` of the root `root`, whose entry module is `entry`, and its theme module. */
-async function writeRoot(root: string, entry: string): Promise<void> {
-  await fs.writeFile(path.join(root, "aula.json"), JSON.stringify({ entry, theme: "./theme.ts", language: "en" }));
-  await fs.writeFile(path.join(root, "theme.ts"), "export default {};\n");
+/** Writes the `aula.json` of the repository `repository`, whose entry module is `entry`, and its theme module. */
+async function writeRepository(repository: string, entry: string): Promise<void> {
+  await fs.writeFile(
+    path.join(repository, "aula.json"),
+    JSON.stringify({ entry, theme: "./theme.ts", language: "en" }),
+  );
+  await fs.writeFile(path.join(repository, "theme.ts"), "export default {};\n");
 }
 
 describe("aula web", () => {
@@ -117,19 +120,19 @@ describe("aula web", () => {
 
   test("serves the files of the site: the pages, the site list and the bundle of each video, and 404 for each other path", async () => {
     await using run = await videoRun(await nodeEngine());
-    await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-"));
-    const root = rootFolder.path;
-    await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
+    await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-"));
+    const repository = repositoryFolder.path;
+    await fs.mkdir(path.join(repository, "01-demo", "pictures"), { recursive: true });
     await fs.writeFile(
-      path.join(root, "01-demo", "index.ts"),
+      path.join(repository, "01-demo", "index.ts"),
       'import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.png";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
     );
-    await fs.writeFile(path.join(root, "01-demo", "thumbnail.ts"), THUMBNAIL_MODULE);
+    await fs.writeFile(path.join(repository, "01-demo", "thumbnail.ts"), THUMBNAIL_MODULE);
     // The imported picture is a media file of the bundle of the video.
-    await fs.writeFile(path.join(root, "01-demo", "pictures", "a.png"), "png-bytes");
-    await writeRoot(root, "./index.ts");
+    await fs.writeFile(path.join(repository, "01-demo", "pictures", "a.png"), "png-bytes");
+    await writeRepository(repository, "./index.ts");
     await fs.writeFile(
-      path.join(root, "index.ts"),
+      path.join(repository, "index.ts"),
       'import { AulaSeries } from "@beff/aula";\nimport demo from "./01-demo/index.ts";\nexport default AulaSeries({ id: "site", title: "Site", videos: [demo] });\n',
     );
 
@@ -162,7 +165,7 @@ describe("aula web", () => {
       },
     });
 
-    const running = serve(capabilities, { root, port: 0, stop: stop.signal });
+    const running = serve(capabilities, { repository, port: 0, stop: stop.signal });
     const url = await loopbackUrl(lines, 0);
     try {
       const listRes = await fetch(`${url}/${await listNameAt(url)}`);
@@ -180,7 +183,7 @@ describe("aula web", () => {
         },
       });
       expect(rightOf(bundled).paths.videos.map((video) => video.bundle)).toEqual(["demo/"]);
-      expect(watched).toContain(path.join(root, "01-demo"));
+      expect(watched).toContain(path.join(repository, "01-demo"));
       // The manifest of the bundle of the video: its entry file and its media file.
       const manifestRes = await fetch(`${url}/demo/aula-bundle.json`);
       expect(manifestRes.headers.get("content-type")).toBe("application/json");
@@ -201,7 +204,7 @@ describe("aula web", () => {
       expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
       expect(await index.text()).toContain("<title>Site</title>");
       expect(await (await fetch(`${url}/demo/`)).text()).toContain("<title>Demo</title>");
-      // A root series has no page of a series.
+      // A repository that exports a series has no page of a series.
       expect((await fetch(`${url}/site/`)).status).toBe(404);
 
       // The media files of the bundle, and no other file of the folder.
@@ -229,7 +232,7 @@ describe("aula web", () => {
       expect(weightsRes.status).toBe(200);
       expect(await weightsRes.text()).toBe(`voice ${weights?.path ?? ""}`);
       expect((await fetch(`${url}/aula-assets/${"0".repeat(64)}/${aulaVoiceWeights().name}`)).status).toBe(404);
-      // An en root: the weight files of the other languages are not in the site.
+      // An en repository: the weight files of the other languages are not in the site.
       for (const language of ["pt-br", "es"] as const) {
         expect((await fetch(`${url}${servedAt(catalogLanguage(catalogNow(), language).aulaVoice)}`)).status).toBe(404);
       }
@@ -238,7 +241,7 @@ describe("aula web", () => {
       if (!maeve) throw new Error("no file");
       expect((await fetch(`${url}${servedAt(maeve)}`)).status).toBe(200);
 
-      // An en root: no file of a tagger, and the server asks the asset cache for none.
+      // An en repository: no file of a tagger, and the server asks the asset cache for none.
       const taggerFiles = catalogNow().taggers.flatMap((row) => row.files);
       for (const file of taggerFiles) expect((await fetch(`${url}${servedAt(file)}`)).status).toBe(404);
       expect(hosted.filter((file) => taggerFiles.some((tagger) => file.endsWith(`/${tagger.name}`)))).toEqual([]);
@@ -253,15 +256,15 @@ describe("aula web", () => {
 
   test("listens on --host and prints a loopback URL when binding 0.0.0.0", async () => {
     await using run = await videoRun(await nodeEngine());
-    await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-host-"));
-    const root = rootFolder.path;
-    await fs.mkdir(path.join(root, "01-demo"), { recursive: true });
+    await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-host-"));
+    const repository = repositoryFolder.path;
+    await fs.mkdir(path.join(repository, "01-demo"), { recursive: true });
     await fs.writeFile(
-      path.join(root, "01-demo", "index.ts"),
+      path.join(repository, "01-demo", "index.ts"),
       'import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
     );
-    await fs.writeFile(path.join(root, "01-demo", "thumbnail.ts"), THUMBNAIL_MODULE);
-    await writeRoot(root, "./01-demo/index.ts");
+    await fs.writeFile(path.join(repository, "01-demo", "thumbnail.ts"), THUMBNAIL_MODULE);
+    await writeRepository(repository, "./01-demo/index.ts");
 
     const lines: string[] = [];
     const stop = new AbortController();
@@ -283,7 +286,7 @@ describe("aula web", () => {
       hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`))),
     });
 
-    const running = serve(capabilities, { root, port: 0, host: "0.0.0.0", stop: stop.signal });
+    const running = serve(capabilities, { repository, port: 0, host: "0.0.0.0", stop: stop.signal });
     const url = await loopbackUrl(lines, 0);
     expect(lines.find((line) => line.includes("in a browser")) ?? "").toMatch(
       /open http:\/\/127\.0\.0\.1:\d+\/ in a browser \(listening on 0\.0\.0\.0\)/,
@@ -298,22 +301,22 @@ describe("aula web", () => {
 
   test("prints each change that it sees: the files of a video, a video added, a new order, a video removed", async () => {
     await using run = await videoRun(await nodeEngine());
-    await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-changes-"));
-    const root = rootFolder.path;
+    await using repositoryFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-changes-"));
+    const repository = repositoryFolder.path;
     /** Writes the video `id` in the folder `folder`; its `index.ts` imports `intro.ts`. */
     const video = async (folder: string, id: string): Promise<void> => {
-      await fs.mkdir(path.join(root, folder), { recursive: true });
-      await fs.writeFile(path.join(root, folder, "intro.ts"), `export const intro = "${id}";\n`);
+      await fs.mkdir(path.join(repository, folder), { recursive: true });
+      await fs.writeFile(path.join(repository, folder, "intro.ts"), `export const intro = "${id}";\n`);
       await fs.writeFile(
-        path.join(root, folder, "index.ts"),
+        path.join(repository, folder, "index.ts"),
         `import { AulaVideo, m, say } from "@beff/aula";\nimport { intro } from "./intro.ts";\nexport const words = intro;\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "${id}", music: false, title: say\`Video ${id}\`, chapters: [] });\n`,
       );
-      await fs.writeFile(path.join(root, folder, "thumbnail.ts"), THUMBNAIL_MODULE);
+      await fs.writeFile(path.join(repository, folder, "thumbnail.ts"), THUMBNAIL_MODULE);
     };
-    /** Writes the series of the root with the videos of `folders`, in that order. */
+    /** Writes the series of the repository with the videos of `folders`, in that order. */
     const series = (folders: readonly string[]): Promise<void> =>
       fs.writeFile(
-        path.join(root, "index.ts"),
+        path.join(repository, "index.ts"),
         'import { AulaSeries } from "@beff/aula";\n' +
           folders.map((folder, i) => `import v${String(i)} from "./${folder}/index.ts";\n`).join("") +
           `export default AulaSeries({ id: "site", title: "Site", videos: [${folders.map((_, i) => `v${String(i)}`).join(", ")}] });\n`,
@@ -321,7 +324,7 @@ describe("aula web", () => {
     await video("01-one", "one");
     await video("02-two", "two");
     await series(["01-one", "02-two"]);
-    await writeRoot(root, "./index.ts");
+    await writeRepository(repository, "./index.ts");
 
     const lines: string[] = [];
     let timers: AbortController[] = [];
@@ -355,7 +358,7 @@ describe("aula web", () => {
       hostedFiles: () => Promise.resolve([]),
     });
 
-    const running = serve(capabilities, { root, port: 0, stop: stop.signal });
+    const running = serve(capabilities, { repository, port: 0, stop: stop.signal });
     const url = await loopbackUrl(lines, 0);
     const bundle = await listNameAt(url);
     /** The files `files` change, the quiet time passes, and the server makes its files again: the
@@ -363,7 +366,7 @@ describe("aula web", () => {
     const change = async (...files: string[]): Promise<string[]> => {
       expect((await fetch(`${url}/${bundle}`, { method: "HEAD" })).status).toBe(200);
       const start = lines.length;
-      for (const file of files) changed?.(path.join(root, file));
+      for (const file of files) changed?.(path.join(repository, file));
       const due = timers;
       timers = [];
       for (const controller of due) controller.abort();
@@ -371,7 +374,7 @@ describe("aula web", () => {
       return lines.slice(start);
     };
     try {
-      await fs.writeFile(path.join(root, "01-one", "intro.ts"), 'export const intro = "one, again";\n');
+      await fs.writeFile(path.join(repository, "01-one", "intro.ts"), 'export const intro = "one, again";\n');
       expect(await change("01-one/intro.ts", "01-one/intro.ts")).toEqual(["aula web: one changed: intro.ts"]);
 
       await video("03-three", "three");
@@ -388,7 +391,7 @@ describe("aula web", () => {
       ]);
 
       await series(["02-two", "01-one"]);
-      await fs.rm(path.join(root, "03-three"), { recursive: true });
+      await fs.rm(path.join(repository, "03-three"), { recursive: true });
       expect(await change("index.ts", "03-three")).toEqual([
         "aula web: video removed: three",
         "aula web: changed, no video uses it: index.ts",
@@ -464,7 +467,7 @@ describe("aula web in fixtures", () => {
     if (!(await site(capabilities, { folder: FIXTURES, out: written.path, base: null }))) {
       throw new Error(`aula site in fixtures failed: ${lines.join("\n")}`);
     }
-    running = serve(capabilities, { root: FIXTURES, port: 0, stop: stop.signal });
+    running = serve(capabilities, { repository: FIXTURES, port: 0, stop: stop.signal });
     const start = lines.length;
     url = await loopbackUrl(lines, start);
     // The server makes its files once, at its start: the tests wait for them here.

@@ -1,4 +1,4 @@
-// A pt-BR page (#1459): the data element of the page names the language of its root, and the
+// A pt-BR page (#1459): the data element of the page names the language of its repository, and the
 // player, the settings menu and dialogs, the side column and the error screens show their text
 // in Portuguese. An en page (the default of every other suite) shows the English text exactly
 // as before.

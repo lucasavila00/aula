@@ -113,7 +113,7 @@ const mergeRecords = (base: Record<string, unknown>, override: Record<string, un
   return merged;
 };
 
-/** The strings of the app in the language `language` of its root: its catalog (exact tag, then
+/** The strings of the app in the language `language` of its repository: its catalog (exact tag, then
  * base subtag, then English), merged over English, with the registered tag it resolved to. */
 export function uiStrings(language: string): UiStrings {
   const tag = registeredTag(language);

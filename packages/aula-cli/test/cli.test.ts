@@ -57,14 +57,14 @@ describe("aula CLI", () => {
   });
 
   test(
-    "--root from another folder: the sources of a paragraph are paths from the root, not from the working directory",
+    "--repository from another folder: the sources of a paragraph are paths from the repository, not from the working directory",
     { timeout: 60_000 },
     async () => {
       await using run = await videoRun(await nodeEngine());
-      // The sources of the bank fixture are paths from fixtures/; the command runs in the repository root.
+      // The sources of the bank fixture are paths from fixtures/; the command runs at the top of the checkout.
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
       const argv = ["check", "1", "--video", "bank-funding-and-solvency", "--json"];
-      const ran = spawnSync("node", [cli, ...argv, "--root", "fixtures"], {
+      const ran = spawnSync("node", [cli, ...argv, "--repository", "fixtures"], {
         cwd: fileURLToPath(new URL("../../..", import.meta.url)),
         encoding: "utf8",
       });
@@ -81,12 +81,12 @@ describe("aula CLI", () => {
     async () => {
       await using run = await videoRun(await nodeEngine());
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-      await using root = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-mismatch-"));
-      const folder = path.join(root.path, "node_modules", "@beff", "aula");
+      await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-mismatch-"));
+      const folder = path.join(temp.path, "node_modules", "@beff", "aula");
       await fs.mkdir(folder, { recursive: true });
       await fs.writeFile(path.join(folder, "package.json"), JSON.stringify({ name: "@beff/aula", version: "0.0.1" }));
       const tokens = spawnSync("node", [cli, "tokens", "--language", "en"], {
-        cwd: root.path,
+        cwd: temp.path,
         encoding: "utf8",
         input: "",
       });
@@ -95,7 +95,7 @@ describe("aula CLI", () => {
       expect(tokens.stderr).toContain("error[version-mismatch]");
       expect(tokens.stderr).toContain("@beff/aula 0.0.1");
       // With --json, the error is the finding of one JSON object on stdout.
-      const checked = spawnSync("node", [cli, "check", "--json"], { cwd: root.path, encoding: "utf8" });
+      const checked = spawnSync("node", [cli, "check", "--json"], { cwd: temp.path, encoding: "utf8" });
       expect(checked.status).toBe(1);
       expect(checked.stderr).not.toContain("error[version-mismatch]");
       const parsed: unknown = JSON.parse(checked.stdout);
@@ -103,7 +103,7 @@ describe("aula CLI", () => {
         errors: 1,
         findings: [{ code: "version-mismatch", message: expect.stringContaining("@beff/aula 0.0.1") }],
       });
-      const version = spawnSync("node", [cli, "--version"], { cwd: root.path, encoding: "utf8" });
+      const version = spawnSync("node", [cli, "--version"], { cwd: temp.path, encoding: "utf8" });
       expect(version.status).toBe(0);
       expect(version.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
     },

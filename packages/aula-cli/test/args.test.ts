@@ -1,5 +1,5 @@
 // The table of the commands (args.ts): for each command of the table, its help, and each
-// argument error in its one form. No test needs a root.
+// argument error in its one form. No test needs a repository.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -142,14 +142,16 @@ describe("aula", () => {
     });
   });
 
-  test("no command takes a folder: --root <folder> names the root", () => {
+  test("no command takes a folder: --repository <folder> names the repository", () => {
     for (const command of NAMES) {
       expect(usageLine(command)).not.toContain("<folder>");
-      expect(commandHelp(command)).toContain("  --root <folder>");
-      expect(parseArgs(command, [...required(command), "--root", "fixtures"]).values.get("--root")).toBe("fixtures");
+      expect(commandHelp(command)).toContain("  --repository <folder>");
+      expect(parseArgs(command, [...required(command), "--repository", "fixtures"]).values.get("--repository")).toBe(
+        "fixtures",
+      );
     }
     expectFails(["web", "fixtures"], "unexpected argument fixtures");
-    expect(commandList()).not.toContain("--root");
+    expect(commandList()).not.toContain("--repository");
   });
 
   // The tags of the engine's catalog: tokens.ts checks them (tokens.test.ts).

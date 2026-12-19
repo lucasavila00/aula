@@ -1,5 +1,5 @@
-// The root of a folder, as its `aula.json` declares (#1427, #1435, #1433, #1589): only the
-// `aula.json` of that folder counts, with no search of its parents. The folder of `aula.json` is the root; the file names its entry module and its theme module,
+// The repository of a folder, as its `aula.json` declares (#1427, #1435, #1433, #1589): only the
+// `aula.json` of that folder counts, with no search of its parents. The folder of `aula.json` is the repository; the file names its entry module and its theme module,
 // paths relative to it. The `theme` field also takes a package specifier (#1444): a value that
 // does not start with `./` or `../` is left as a specifier for the bundler to resolve, never a path
 // of this module. With no `aula.json` in the folder, the caller throws `no-aula-json`. The
@@ -15,10 +15,10 @@ import type { FsCapability } from "aula-voice/node";
 import { type AssetsCapability, engineCall, getEngineMemoized, Problems, type RunStorageCapability } from "aula-engine";
 import { read } from "./effects.ts";
 
-/** The `aula.json` that governs a folder: the file, its folder (the declared root), and the
+/** The `aula.json` that governs a folder: the file, its folder (the declared repository), and the
  * entry and theme modules it declares (absolute paths, with the paths as written). */
-export interface DeclaredRoot {
-  /** The folder that holds `aula.json` (absolute): the root folder. */
+export interface DeclaredRepository {
+  /** The folder that holds `aula.json` (absolute): the repository folder. */
   folder: string;
   /** The `aula.json` file (absolute). */
   file: string;
@@ -35,13 +35,13 @@ export interface DeclaredRoot {
    * `../`; undefined for a relative path. The bundle imports this specifier as written. */
   themeSpecifier: string | undefined | null;
   /** The language of the narration: the required `language` field of `aula.json` (#1429,
-   * #1449, #1418). Every video of the root has this language. */
+   * #1449, #1418). Every video of the repository has this language. */
   language: NarrationLanguage;
   /** What `aula site --copy-assets` bundles (#1560): the `bundle` field of `aula.json`, or
    * undefined when it has none. */
   bundle: { voices: "all" | string[] } | null | undefined;
   /** The `warningsAreErrors` field of `aula.json`, false when it has none: `aula check` reports
-   * each warning of every video of the root as an error. */
+   * each warning of every video of the repository as an error. */
   warningsAreErrors: boolean;
   /** The `cloud` field of `aula.json`: the URL of the aula-cloud install that the hosted files
    * come from, with no `/` at its end; undefined when it has none (aula's host). */
@@ -49,21 +49,21 @@ export interface DeclaredRoot {
 }
 
 /** What the capabilities of a read of `aula.json` have: the files. */
-type RootCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
+type RepositoryCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
 
-/** The root that the `aula.json` of `folder` (absolute) declares, or null when the folder has
- * none. `root` is the working directory: the paths of its errors are named from it. Throws
+/** The repository that the `aula.json` of `folder` (absolute) declares, or null when the folder has
+ * none. `repository` is the working directory: the paths of its errors are named from it. Throws
  * `bad-aula-json` for a malformed file. A `theme` package specifier is not resolved here: the
  * bundler resolves it, and a missing one is its error. */
-export async function declaredRoot(
-  capabilities: RootCapabilities,
-  root: string,
+export async function declaredRepository(
+  capabilities: RepositoryCapabilities,
+  repository: string,
   folder: string,
-): Promise<DeclaredRoot | null | undefined> {
+): Promise<DeclaredRepository | null | undefined> {
   const dir = path.resolve(folder);
   const file = path.join(dir, "aula.json");
   if (!capabilities.fs.existsSync(file)) return null;
-  const shown = path.relative(root, file) || file;
+  const shown = path.relative(repository, file) || file;
   const text = await read(capabilities, file, "utf8");
   const engine = await getEngineMemoized(capabilities);
   const parsed = engineCall(capabilities, () =>

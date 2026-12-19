@@ -1,6 +1,6 @@
 //! The files of a site: the list of every file of `aula site` and `aula web`, with its media type
 //! and where its bytes come from, and the HTML of each page. The shell reads the built page, gives
-//! it here with what its root says, and writes or serves each file of the list.
+//! it here with what its repository says, and writes or serves each file of the list.
 //!
 //! The built page is a template with three slots (`{{aula:<name>}}`): the language of the page
 //! (`<html lang="{{aula:lang}}">`), its title (`<title>{{aula:title}}</title>`) and its data
@@ -14,26 +14,26 @@ use aula_stage::markdown;
 use crate::catalog::{self, NarrationLanguage, Voice};
 use crate::{HostedFile, PinnedFile, SiteOptions, SitePaths, SiteVideo, hosted_file, site_paths};
 
-/// Where a copied file comes from: a file of the built page, or a file of the root (an imported
+/// Where a copied file comes from: a file of the built page, or a file of the repository (an imported
 /// file of a scene).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileRoot {
+pub enum FileRepository {
     /// A file of the built page, as `page_files` names it.
     Page,
-    /// A file of the root's bundle, as `SiteFilesOptions::inputs` names it.
-    Root,
+    /// A file of the repository's bundle, as `SiteFilesOptions::inputs` names it.
+    Repository,
 }
 
-/// A file of a site that is a copy of a file of the page or of the root.
+/// A file of a site that is a copy of a file of the page or of the repository.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CopyFile {
-    /// The page or the root.
-    pub source: FileRoot,
+    /// The page or the repository.
+    pub source: FileRepository,
     /// Its path there.
     pub file: String,
 }
 
-/// A file of the code of the root's bundle: its path in the bundle, and the module of each
+/// A file of the code of the repository's bundle: its path in the bundle, and the module of each
 /// package that the player provides, for `link_bundle`: a file of the same video bundle, so the
 /// bundle has the same bytes in every place.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,7 +55,7 @@ pub struct ManifestFile {
     pub files: Vec<String>,
 }
 
-/// A file that the shell makes from the root's bundle.
+/// A file that the shell makes from the repository's bundle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BundleFile {
     /// A file of the code.
@@ -71,7 +71,7 @@ pub enum BundleFile {
 pub enum SiteContent {
     /// This text: a page, the site list or `llms.txt`.
     Text(String),
-    /// A copy of a file of the page or of the root.
+    /// A copy of a file of the page or of the repository.
     Copy(CopyFile),
     /// A copy of a hosted file, read from its host (through the asset cache).
     Hosted(HostedFile),
@@ -90,7 +90,7 @@ pub struct SiteFile {
     pub content: SiteContent,
 }
 
-/// What the entry module of a root exports.
+/// What the entry module of a repository exports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SiteRoot {
     /// A library: the landing page lists its series.
@@ -147,11 +147,11 @@ struct SiteListedSeries {
 /// What a site lists.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct SiteListing {
-    /// What the root exports.
+    /// What the repository exports.
     pub root: SiteRoot,
-    /// The title of the root.
+    /// The title of the repository.
     pub title: String,
-    /// The description of the root, when it has one.
+    /// The description of the repository, when it has one.
     pub description: Option<String>,
     /// True when the listing has a `description` key (a null, not an absent field).
     pub description_present: bool,
@@ -176,13 +176,13 @@ struct PageVideo {
     pub music: Option<(String, String)>,
     /// The hosted files of its music: the stems of its bed.
     pub stems: Vec<PinnedFile>,
-    /// The module of its `AulaVideo` call, from the root.
+    /// The module of its `AulaVideo` call, from the repository.
     pub file: String,
-    /// The module of each of its chapters, from the root.
+    /// The module of each of its chapters, from the repository.
     pub chapters: Vec<String>,
 }
 
-/// A video of a root, as the shell reads it, for `site_files`: its id, title, series, first
+/// A video of a repository, as the shell reads it, for `site_files`: its id, title, series, first
 /// paragraph, chapters and what its theme asks the site to show and load.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteSourceVideo {
@@ -194,7 +194,7 @@ pub struct SiteSourceVideo {
     pub series: String,
     /// The first paragraph of its text; none when it has none or its text does not read.
     pub description: Option<String>,
-    /// The module of each of its chapters, from the root.
+    /// The module of each of its chapters, from the repository.
     pub chapters: Vec<String>,
     /// True when its theme shows its article page.
     pub article: bool,
@@ -208,11 +208,11 @@ pub struct SiteSourceVideo {
     pub narrator: String,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
-    /// The module of its `AulaVideo` call, from the root.
+    /// The module of its `AulaVideo` call, from the repository.
     pub file: String,
 }
 
-/// A series of the root of a site, for `site_files`.
+/// A series of a site's repository, for `site_files`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteSourceSeries {
     /// Its id.
@@ -225,46 +225,46 @@ pub struct SiteSourceSeries {
     pub description_present: bool,
 }
 
-/// What the root of a site is, for `site_files`.
+/// What a site's repository is, for `site_files`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteSource {
-    /// What the root exports.
+    /// What the repository exports.
     pub root: SiteRoot,
-    /// The title of the root.
+    /// The title of the repository.
     pub title: String,
-    /// The description of the root, when it has one.
+    /// The description of the repository, when it has one.
     pub description: Option<String>,
     /// True when the JSON has a `description` key (a null, not an absent field).
     pub description_present: bool,
-    /// The language of the root's `aula.json`.
+    /// The language of the repository's `aula.json`.
     pub language: NarrationLanguage,
-    /// The series of the root, in order.
+    /// The series of the repository, in order.
     pub series: Vec<SiteSourceSeries>,
 }
 
-/// A file of the code of the root's bundle.
+/// A file of the code of the repository's bundle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CodeOutput {
     /// Its path in the bundle.
     pub path: String,
-    /// The module of the root whose `import()` it is the entry of; none for the entry file and
+    /// The module of the repository whose `import()` it is the entry of; none for the entry file and
     /// for a chunk of shared code.
     pub module: Option<String>,
     /// The files of the bundle that it imports with an `import` statement.
     pub imports: Vec<String>,
-    /// The modules of the root in it: an imported file of a scene is one.
+    /// The modules of the repository in it: an imported file of a scene is one.
     pub inputs: Vec<String>,
 }
 
-/// The code of the root's bundle: its entry file, each of its files, and the modules that each
-/// module of the root imports with `import()`.
+/// The code of the repository's bundle: its entry file, each of its files, and the modules that each
+/// module of the repository imports with `import()`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteCode {
     /// The entry file.
     pub entry: String,
     /// Each file.
     pub files: Vec<CodeOutput>,
-    /// Each module of the root and the modules that it imports with `import()`.
+    /// Each module of the repository and the modules that it imports with `import()`.
     pub lazy: Vec<(String, Vec<String>)>,
     /// Each package that the player provides, and the names that it exports.
     pub provided: Vec<(String, Vec<String>)>,
@@ -277,7 +277,7 @@ pub struct SiteFilesOptions {
     pub aula: String,
     /// The base path of the site; none: each page has its own.
     pub base: Option<String>,
-    /// The code of the root (none: a site of diagnostics).
+    /// The code of the repository (none: a site of diagnostics).
     pub code: Option<SiteCode>,
     /// The voices of `bundle.voices` of `aula.json` (`--copy-assets`); none: every voice.
     pub bundled: Option<Vec<String>>,
@@ -295,7 +295,7 @@ pub struct SiteFilesOptions {
 pub struct SiteFiles {
     /// Every file of the site, in order.
     pub files: Vec<SiteFile>,
-    /// The number of files that are copies of a file of the root or of a host.
+    /// The number of files that are copies of a file of the repository or of a host.
     pub copied: u32,
 }
 
@@ -475,7 +475,7 @@ fn video_head(title: &str, description: Option<&str>) -> String {
 }
 
 /// The voices of a site, in the order of the registry ([`catalog::voices`]): the first
-/// (`aula/aula`, the voice of every site, whose file in the language of the root is the weight
+/// (`aula/aula`, the voice of every site, whose file in the language of the repository is the weight
 /// file of the page), and each voice of `bundled` (every voice with no `bundled`).
 fn site_voices(options: &SiteFilesOptions) -> Vec<&'static Voice> {
     catalog::voices()
@@ -493,7 +493,7 @@ fn site_voices(options: &SiteFilesOptions) -> Vec<&'static Voice> {
 }
 
 /// The hosted files of a site with `videos`, sorted by SHA-256, each one time: the weight file of
-/// the first voice in the language of the root, the files of each voice of the site in the
+/// the first voice in the language of the repository, the files of each voice of the site in the
 /// language of each video, the files of the tagger of the language of each video, and the stems
 /// of each video. A voice that a video recommends and that the site does not bundle is an error.
 fn hosted_files(
@@ -570,8 +570,9 @@ pub const PLAYER_FORMAT: u32 = 1;
 
 /// The text of `aula-player.json`, the manifest of the player of the version `aula`: the build of
 /// the page writes it next to `index.html`. `hosted` gives, by the tag of each language, the URL,
-/// the name and the SHA-256 of each hosted file that a root in it can load
-/// ([`crate::catalog::hosted_files`]): aula-cloud copies them, and serves its roots from the copies.
+/// the name and the SHA-256 of each hosted file that a repository in it can load
+/// ([`crate::catalog::hosted_files`]): aula-cloud copies them, and serves its repositories from
+/// the copies.
 pub fn player_manifest(aula: &str) -> String {
     let mut out = format!("{{\"format\":{PLAYER_FORMAT},\"aula\":");
     push_string(&mut out, aula);
@@ -698,7 +699,7 @@ fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<PinnedFile>, Diagnosti
         .collect()
 }
 
-/// The site listing of `projects` under `source`: the series of the root that have a listed
+/// The site listing of `projects` under `source`: the series of the repository that have a listed
 /// video, each with its videos in order.
 fn site_listing(source: &SiteSource, projects: &[SiteSourceVideo]) -> SiteListing {
     let series = source
@@ -738,7 +739,7 @@ fn site_listing(source: &SiteSource, projects: &[SiteSourceVideo]) -> SiteListin
     }
 }
 
-/// The video of a site made from the raw `project` of its root.
+/// The video of a site made from the raw `project` of its repository.
 fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
     let views = views_of(project);
     let stems = match &project.music {
@@ -765,7 +766,7 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
 /// are `page_files` (paths from its folder): each file of the page, the root page, the site list,
 /// the page of each series and of each view of each video, the bundle of each video (its
 /// manifest, its code and its media files), `llms.txt` and, with
-/// `local_assets`, the copies of the hosted files. `source` is what the root gives the site:
+/// `local_assets`, the copies of the hosted files. `source` is what the repository gives the site:
 /// none for a site of diagnostics. `player` is the page's `aula-player.json`. An error when the
 /// player is not of `PLAYER_FORMAT`, when the page is not a template of this version, when
 /// `--base` does not start and end with `/`, or when a video needs a voice that the site does
@@ -864,7 +865,7 @@ pub fn site_files(
         .map(|one| {
             file(
                 one.as_str(),
-                SiteContent::Copy(CopyFile { source: FileRoot::Page, file: one.clone() }),
+                SiteContent::Copy(CopyFile { source: FileRepository::Page, file: one.clone() }),
             )
         })
         .collect();
@@ -918,13 +919,13 @@ pub fn site_files(
         .iter()
         .filter(|file| {
             matches!(&file.content, SiteContent::Hosted(_))
-                || matches!(&file.content, SiteContent::Copy(copy) if copy.source == FileRoot::Root)
+                || matches!(&file.content, SiteContent::Copy(copy) if copy.source == FileRepository::Repository)
         })
         .count() as u32;
     Ok(SiteFiles { files, copied })
 }
 
-/// The files of the code of the root's bundle that `video` loads: the entry file, the entry file
+/// The files of the code of the repository's bundle that `video` loads: the entry file, the entry file
 /// of each lazy part of the video (each module that the module of its `AulaVideo` call imports with
 /// `import()`, and the module of each chapter), and each file that they import, again and again.
 /// In the order of `code.files`.
@@ -1013,7 +1014,10 @@ fn video_bundle(
     for one in &media {
         files.push(file(
             format!("{folder}{MEDIA}{one}"),
-            SiteContent::Copy(CopyFile { source: FileRoot::Root, file: (*one).to_owned() }),
+            SiteContent::Copy(CopyFile {
+                source: FileRepository::Repository,
+                file: (*one).to_owned(),
+            }),
         ));
     }
     let in_bundle: Vec<String> =
@@ -1805,7 +1809,7 @@ mod tests {
                 "start-here/code/chunk-2.js.map | application/json | source map chunk-2.js\n",
                 "start-here/code/a/one-3.js | text/javascript | code a/one-3.js @beff/aula=../aula-provide-beff-aula.js\n",
                 "start-here/code/a/one-3.js.map | application/json | source map a/one-3.js\n",
-                "start-here/media/intro/logo.svg | image/svg+xml | copy Root intro/logo.svg\n",
+                "start-here/media/intro/logo.svg | image/svg+xml | copy Repository intro/logo.svg\n",
                 "next/index.html | text/html; charset=utf-8 | text\n",
                 "next/aula-bundle.json | application/json | manifest code/aula-provide-beff-aula.js code/index-1.js code/index-1.js.map code/chunk-2.js code/chunk-2.js.map code/next/one-4.js code/next/one-4.js.map\n",
                 "next/code/aula-provide-beff-aula.js | text/javascript | text\n",

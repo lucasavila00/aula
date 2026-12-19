@@ -38,12 +38,12 @@ export interface Host {
   /** The name of a frame's file in diagnostics (a path from the workspace root), or undefined
    * for a frame that is not a workspace file. */
   name(file: string): string | undefined | null;
-  /** True when `path`, from the root (the folder of `aula.json` in the CLI), is a
+  /** True when `path`, from the repository (the folder of `aula.json` in the CLI), is a
    * file. The rules of the theme get it (`ChapterFacts.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
   exists(path: string): boolean;
-  /** The file at `path` (from the root of the run, as `name` gives the paths, with
-   * `node_modules/<name>/…` for a file of a package outside the root), or undefined when there is none: a picture,
+  /** The file at `path` (from the repository of the run, as `name` gives the paths, with
+   * `node_modules/<name>/…` for a file of a package outside the repository), or undefined when there is none: a picture,
    * a clip or a font (`resolveAsset`). A host with no files gives none. */
   media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
 }

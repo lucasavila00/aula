@@ -1,12 +1,12 @@
-// Load the videos of a root the way the page does: from the canonical `WorkspaceBundle` of the
+// Load the videos of a repository the way the page does: from the canonical `WorkspaceBundle` of the
 // synthetic entry that its `aula.json` declares, split at each `import()` (ADR 16). Node is the
-// compiler frontend: it bundles the root with esbuild, writes the files to a scratch folder and
-// imports them. Every command loads the root through `withRoot`, which keeps the one bundle and
+// compiler frontend: it bundles the repository with esbuild, writes the files to a scratch folder and
+// imports them. Every command loads the repository through `withRepository`, which keeps the one bundle and
 // its scratch files for the run in `runStorage`.
 //
-// The host reads the files of the root for `exists` and `media`, and names each file of the
+// The host reads the files of the repository for `exists` and `media`, and names each file of the
 // bundle from the working directory, as Node's own host did; its stack frames map back to the
-// files of the tree through the source map of the bundle. One resolver turns a root folder into
+// files of the tree through the source map of the bundle. One resolver turns a repository folder into
 // the list of videos; the engine's `run-videos` filters drafts.
 
 import type { LogCapability } from "aula-engine/capability";
@@ -24,7 +24,7 @@ import {
   partFindings,
   declaredEntryTree,
   noAulaJson,
-  ROOT_ENTRY,
+  REPOSITORY_ENTRY,
   SOURCE_PREFIX,
   type WorkspaceBundle,
   type DeclaredModules,
@@ -34,7 +34,7 @@ import {
   loadProject,
   type LocalVideo,
 } from "aula-project";
-import { type DeclaredRoot, declaredRoot, host as nodeHost, writtenBundle } from "aula-project/node";
+import { type DeclaredRepository, declaredRepository, host as nodeHost, writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
@@ -57,16 +57,16 @@ import { getBundlerMemoized, nodeTree, type NodeTree } from "./bundler.ts";
 
 import { tempFolder } from "./temp.ts";
 
-/** What the videos of a root load as: the options of a run that change the resolved videos. */
-export interface RootLoadOptions {
+/** What the videos of a repository load as: the options of a run that change the resolved videos. */
+export interface RepositoryLoadOptions {
   /** Keep the `rules` of each theme (`aula check`, `preview`, `export`, `timeline`); false for
    * `aula site` and `aula web`, which check nothing. */
   rules: boolean;
-  /** How a missing `aula.json` names the folder; the root folder itself when not given. */
+  /** How a missing `aula.json` names the folder; the repository folder itself when not given. */
   folderLabel?: string | null | undefined;
 }
 
-/** What picks one video of a root: the engine's `run-videos` only. */
+/** What picks one video of a repository: the engine's `run-videos` only. */
 export interface VideoPickOptions {
   command: string;
   only?: string | null | undefined;
@@ -74,14 +74,14 @@ export interface VideoPickOptions {
   one: boolean;
 }
 
-/** The videos of a root as `aula site`, `aula web`, and every command load them: the bundle of
+/** The videos of a repository as `aula site`, `aula web`, and every command load them: the bundle of
  * its entry module, the bundle's files written to a scratch folder and imported. */
-export interface BuiltRoot {
+export interface BuiltRepository {
   /** The working directory: the host names files from it. */
-  root: string;
+  repository: string;
   /** The folder of the tree of the bundle. */
   treeRoot: string;
-  declared: DeclaredRoot;
+  declared: DeclaredRepository;
   bundle: WorkspaceBundle;
   inputs: string[];
   workspace: LoadedWorkspace;
@@ -94,9 +94,9 @@ export interface BuiltRoot {
   host: Host;
 }
 
-/** A bundle of one root, written to its scratch folder: the files stay until the run ends or the
- * root changes (`invalidateRoot`), so the lazy thunks of its videos still import them. */
-interface PreparedRoot {
+/** A bundle of one repository, written to its scratch folder: the files stay until the run ends or the
+ * repository changes (`invalidateRepository`), so the lazy thunks of its videos still import them. */
+interface PreparedRepository {
   key: string;
   bundle: WorkspaceBundle;
   inputs: string[];
@@ -106,11 +106,11 @@ interface PreparedRoot {
 
 interface CacheEntry {
   folder: string;
-  promise: Promise<Either<Diagnostic[], PreparedRoot>>;
+  promise: Promise<Either<Diagnostic[], PreparedRepository>>;
 }
 
-/** The bundles of the roots of one run, kept in `runStorage`. */
-class RootCache implements AsyncDisposable {
+/** The bundles of the repositories of one run, kept in `runStorage`. */
+class RepositoryCache implements AsyncDisposable {
   readonly entries = new Map<string, CacheEntry>();
 
   async [Symbol.asyncDispose](): Promise<void> {
@@ -125,22 +125,22 @@ class RootCache implements AsyncDisposable {
 
 /** The caches of every capability bag of the run: each bag sees one cache, and the run closes
  * all of them when it ends. */
-class RootCaches implements AsyncDisposable {
-  readonly all: RootCache[] = [];
+class RepositoryCaches implements AsyncDisposable {
+  readonly all: RepositoryCache[] = [];
 
   async [Symbol.asyncDispose](): Promise<void> {
     for (const cache of this.all.toReversed()) await cache[Symbol.asyncDispose]();
   }
 }
 
-const cachesByBag = new WeakMap<object, RootCache>();
+const cachesByBag = new WeakMap<object, RepositoryCache>();
 
-function rootCache(capabilities: Capabilities<RunStorageCapability>): RootCache {
+function repositoryCache(capabilities: Capabilities<RunStorageCapability>): RepositoryCache {
   // diy-ignore-next-line -- the identity of the bag keeps the cache of each bag apart; once reads runStorage
   const known = cachesByBag.get(capabilities);
   if (known != null) return known;
-  const set = once(capabilities, "root-caches", () => new RootCaches());
-  const made = new RootCache();
+  const set = once(capabilities, "repository-caches", () => new RepositoryCaches());
+  const made = new RepositoryCache();
   set.all.push(made);
   // diy-ignore-next-line -- the identity of the bag keeps the cache of each bag apart; once reads runStorage
   cachesByBag.set(capabilities, made);
@@ -149,8 +149,11 @@ function rootCache(capabilities: Capabilities<RunStorageCapability>): RootCache 
 
 /** Drops the bundle of `folder` from the run and removes its scratch folder: `aula web` calls it
  * after a file changed, so the next load bundles the files again. */
-export async function invalidateRoot(capabilities: Capabilities<RunStorageCapability>, folder: string): Promise<void> {
-  const cache = rootCache(capabilities);
+export async function invalidateRepository(
+  capabilities: Capabilities<RunStorageCapability>,
+  folder: string,
+): Promise<void> {
+  const cache = repositoryCache(capabilities);
   const at = path.resolve(folder);
   const removed: CacheEntry[] = [];
   for (const [key, entry] of cache.entries) {
@@ -179,19 +182,19 @@ const player = (): ImportMap => {
 const missingPackageMessage = (specifier: string): string =>
   `cannot find the package "${specifier}" in node_modules or the workspace packages`;
 
-/** Builds and writes the bundle of the root `folder` for the scratch folder of a prepared root. */
-async function prepareRoot(
+/** Builds and writes the bundle of the repository `folder` for the scratch folder of a prepared repository. */
+async function prepareRepository(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   folder: string,
   tree: NodeTree,
   modules: DeclaredModules,
   key: string,
-): Promise<Either<Diagnostic[], PreparedRoot>> {
+): Promise<Either<Diagnostic[], PreparedRepository>> {
   const bundled = await bundleWorkspace(
     getBundlerMemoized(capabilities),
     declaredEntryTree(tree, modules),
     path.basename(folder),
-    ROOT_ENTRY,
+    REPOSITORY_ENTRY,
   );
   if (bundled._tag === "Left") return bundled;
   const { bundle, inputs } = bundled.right;
@@ -226,43 +229,43 @@ async function prepareRoot(
   };
 }
 
-/** The bundle of the root of `folder`: one time in the run for its declared modules, with its
+/** The bundle of the repository of `folder`: one time in the run for its declared modules, with its
  * files written to a scratch folder and mapped back through their source maps. */
-async function getPreparedRoot(
+async function getPreparedRepository(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   folder: string,
   tree: NodeTree,
   treeRoot: string,
   modules: DeclaredModules,
-): Promise<{ key: string; result: Either<Diagnostic[], PreparedRoot> }> {
+): Promise<{ key: string; result: Either<Diagnostic[], PreparedRepository> }> {
   const key = `${path.resolve(folder)}|${path.resolve(treeRoot)}|${JSON.stringify(modules)}`;
-  const cache = rootCache(capabilities);
+  const cache = repositoryCache(capabilities);
   const existing = cache.entries.get(key);
   if (existing != null) return { key, result: await existing.promise };
-  const promise = prepareRoot(capabilities, folder, tree, modules, key);
+  const promise = prepareRepository(capabilities, folder, tree, modules, key);
   cache.entries.set(key, { folder: path.resolve(folder), promise });
   return { key, result: await promise };
 }
 
-/** Runs `use` on the root `folder` (absolute), with its files named from `root` (the working
- * directory), its listed videos and their host. Gives Left with `no-aula-json` when the root has
+/** Runs `use` on the repository `folder` (absolute), with its files named from `repository` (the working
+ * directory), its listed videos and their host. Gives Left with `no-aula-json` when the repository has
  * no `aula.json`, `bad-entry` naming its `aula.json` when a declared entry or theme module does
  * not exist, and the errors of the bundle. The bundle is built one time in the run. */
-export async function withRoot<T>(
+export async function withRepository<T>(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  root: string,
+  repository: string,
   folder: string,
   includeDrafts: boolean,
-  options: RootLoadOptions,
-  use: (built: BuiltRoot) => Promise<Either<Diagnostic[], T>>,
+  options: RepositoryLoadOptions,
+  use: (built: BuiltRepository) => Promise<Either<Diagnostic[], T>>,
 ): Promise<Either<Diagnostic[], T>> {
-  const declared = await declaredRoot(capabilities, root, folder);
+  const declared = await declaredRepository(capabilities, repository, folder);
   if (declared == null) {
-    const label = options.folderLabel ?? (path.relative(root, folder) || ".");
+    const label = options.folderLabel ?? (path.relative(repository, folder) || ".");
     return { _tag: "Left", left: [noAulaJson(label)] };
   }
   const engine = await getEngineMemoized(capabilities);
-  const named = (at: string): string => path.relative(root, at) || at;
+  const named = (at: string): string => path.relative(repository, at) || at;
   const missing = (kind: "entry" | "theme"): Problems => {
     const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
     const module = kind === "entry" ? declared.entry : declared.theme;
@@ -274,11 +277,11 @@ export async function withRoot<T>(
   if (declared.theme != null && !capabilities.fs.existsSync(declared.theme)) {
     return { _tag: "Left", left: missing("theme").diagnostics };
   }
-  const resolvedRoot = path.resolve(root);
+  const resolvedRepository = path.resolve(repository);
   const resolvedFolder = path.resolve(folder);
-  const inside = path.relative(resolvedRoot, resolvedFolder);
+  const inside = path.relative(resolvedRepository, resolvedFolder);
   const treeRoot =
-    inside === "" || (!inside.startsWith("..") && !path.isAbsolute(inside)) ? resolvedRoot : resolvedFolder;
+    inside === "" || (!inside.startsWith("..") && !path.isAbsolute(inside)) ? resolvedRepository : resolvedFolder;
   const tree = nodeTree(capabilities, treeRoot);
   const rel = (at: string): string => path.relative(treeRoot, at).split(path.sep).join("/");
   const modules: DeclaredModules = {
@@ -291,9 +294,9 @@ export async function withRoot<T>(
     language: declared.language,
     warningsAreErrors: declared.warningsAreErrors,
   };
-  const preparedRoot = await getPreparedRoot(capabilities, folder, tree, treeRoot, modules);
+  const preparedRepository = await getPreparedRepository(capabilities, folder, tree, treeRoot, modules);
   const frames = await bundleFrames(capabilities, getSourceMapsMemoized(capabilities).original);
-  const node = nodeHost(capabilities, root, [fileURLToPath(import.meta.url)]);
+  const node = nodeHost(capabilities, repository, [fileURLToPath(import.meta.url)]);
   const namedTree = (file: string): string | null | undefined => {
     if (file === "" || /^[a-z][a-z0-9+.-]*:/i.test(file)) return undefined;
     return node.name(tree.diskPath(file));
@@ -304,26 +307,26 @@ export async function withRoot<T>(
         ? d
         : { ...d, location: { ...d.location, file: namedTree(d.location.file) ?? d.location.file } },
     );
-  if (preparedRoot.result._tag === "Left") {
-    const left = preparedRoot.result.left;
+  if (preparedRepository.result._tag === "Left") {
+    const left = preparedRepository.result.left;
     const theme = declared.themeSpecifier;
     if (
       theme != null &&
       left.some(
         (diagnostic) =>
           diagnostic.message === missingPackageMessage(theme) ||
-          (diagnostic.location?.file === ROOT_ENTRY && diagnostic.location.line === 1),
+          (diagnostic.location?.file === REPOSITORY_ENTRY && diagnostic.location.line === 1),
       )
     ) {
       return { _tag: "Left", left: missing("theme").diagnostics };
     }
     return { _tag: "Left", left: shown(left) };
   }
-  const prepared = preparedRoot.result.right;
+  const prepared = preparedRepository.result.right;
   const bundle = prepared.bundle;
   const exists = (file: string): boolean => capabilities.fs.existsSync(path.resolve(folder, file));
   const media = (file: string): MediaSource | null | undefined => {
-    const first = file.startsWith("node_modules/") ? tree.diskPath(file) : path.resolve(root, file);
+    const first = file.startsWith("node_modules/") ? tree.diskPath(file) : path.resolve(repository, file);
     const second = tree.diskPath(file);
     for (const at of first === second ? [first] : [first, second]) {
       const stat = capabilities.fs.statSync(at, { throwIfNoEntry: false });
@@ -339,7 +342,7 @@ export async function withRoot<T>(
   const host: Host = { frames, name: namedTree, exists, media };
   const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);
   if (loaded._tag === "Left") {
-    rootCache(capabilities).entries.delete(preparedRoot.key);
+    repositoryCache(capabilities).entries.delete(preparedRepository.key);
     await prepared.close();
     return loaded;
   }
@@ -366,7 +369,7 @@ export async function withRoot<T>(
     );
   });
   return await use({
-    root,
+    repository,
     treeRoot,
     declared,
     bundle,
@@ -378,11 +381,11 @@ export async function withRoot<T>(
   });
 }
 
-/** The one video of a command, from the workspace of an open root: the video of the root or
+/** The one video of a command, from the workspace of an open repository: the video of the repository or
  * `--video` of its series, picked by the engine's `run-videos` only. Its chapters are not loaded. */
 export async function selectVideo(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  built: Pick<BuiltRoot, "root" | "declared" | "workspace">,
+  built: Pick<BuiltRepository, "repository" | "declared" | "workspace">,
   pick: VideoPickOptions,
 ): Promise<LazyVideo> {
   const engine = await getEngineMemoized(capabilities);
@@ -391,7 +394,7 @@ export async function selectVideo(
     engine.engine.runVideos(
       {
         command: pick.command,
-        entry: path.relative(built.root, built.declared.entry),
+        entry: path.relative(built.repository, built.declared.entry),
         series: built.workspace.root !== "video",
         ...(pick.only == null ? {} : { only: pick.only }),
         includeDrafts: pick.includeDrafts,
@@ -405,17 +408,17 @@ export async function selectVideo(
   return found;
 }
 
-/** The one video of a command of `folder`, loaded through `withRoot` and picked by the engine's
- * `run-videos` only (`selectVideo`). Throws Problems when the root or the pick fails. */
+/** The one video of a command of `folder`, loaded through `withRepository` and picked by the engine's
+ * `run-videos` only (`selectVideo`). Throws Problems when the repository or the pick fails. */
 export async function pickVideo(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  root: string,
+  repository: string,
   folder: string,
-  options: RootLoadOptions & VideoPickOptions,
+  options: RepositoryLoadOptions & VideoPickOptions,
 ): Promise<LazyVideo> {
-  const found = await withRoot(
+  const found = await withRepository(
     capabilities,
-    root,
+    repository,
     folder,
     options.includeDrafts,
     { rules: options.rules, folderLabel: options.folderLabel },
@@ -428,13 +431,13 @@ export async function pickVideo(
   return found.right;
 }
 
-/** The findings of the lazy parts of the listed videos `ids` of an open root, by id (ADR 16):
+/** The findings of the lazy parts of the listed videos `ids` of an open repository, by id (ADR 16):
  * the `chapter-static-import` errors of the bundle (`partFindings`), the error of a thumbnail
  * module that does not load, and with `thumbnails` the errors of each thumbnail, drawn here
  * (`aula check`, ADR 10). It loads the chapters of `ids` only. */
-export async function rootPartFindingsOf(
+export async function repositoryPartFindingsOf(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  built: BuiltRoot,
+  built: BuiltRepository,
   ids: readonly string[],
   thumbnails: boolean,
 ): Promise<Map<string, Diagnostic[]>> {
@@ -459,7 +462,7 @@ export async function rootPartFindingsOf(
         };
       });
   const fromTree = relativeTo(built.treeRoot);
-  const fromHost = relativeTo(built.root);
+  const fromHost = relativeTo(built.repository);
   const partFindingsOf = await partFindings(capabilities, built.bundle, projects);
   const drawn = await Promise.all(
     projects.map(async (project): Promise<[string, Diagnostic[]]> => {
@@ -474,34 +477,34 @@ export async function rootPartFindingsOf(
   return new Map(drawn);
 }
 
-/** The findings of the lazy parts of the listed videos `ids` of `root`, by id (ADR 16):
- * `rootPartFindingsOf` on the bundle of `root`. It loads the chapters of `ids` only. */
-export async function rootPartFindings(
+/** The findings of the lazy parts of the listed videos `ids` of `repository`, by id (ADR 16):
+ * `repositoryPartFindingsOf` on the bundle of `repository`. It loads the chapters of `ids` only. */
+export async function repositoryPartFindings(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  root: string,
+  repository: string,
   includeDrafts: boolean,
   ids: readonly string[],
   thumbnails: boolean,
 ): Promise<Map<string, Diagnostic[]>> {
-  const found = await withRoot(
+  const found = await withRepository(
     capabilities,
-    root,
-    root,
+    repository,
+    repository,
     includeDrafts,
-    { rules: false, folderLabel: root },
+    { rules: false, folderLabel: repository },
     async (built): Promise<Either<Diagnostic[], Map<string, Diagnostic[]>>> => ({
       _tag: "Right",
-      right: await rootPartFindingsOf(capabilities, built, ids, thumbnails),
+      right: await repositoryPartFindingsOf(capabilities, built, ids, thumbnails),
     }),
   );
   if (found._tag === "Left") throw new Problems(found.left);
   return found.right;
 }
 
-/** The videos of a root and what it gives the site, after `resolveRootProjects`. */
-interface ResolvedRoot {
+/** The videos of a repository and what it gives the site, after `resolveRepositoryProjects`. */
+interface ResolvedRepository {
   root: LoadedWorkspace["root"];
-  /** The `language` of the root's `aula.json`. */
+  /** The `language` of the repository's `aula.json`. */
   language: NarrationLanguage;
   title: string;
   description: LoadedWorkspace["description"];
@@ -509,7 +512,7 @@ interface ResolvedRoot {
   projects: LocalVideo[];
   bundle: WorkspaceBundle;
   inputs: string[];
-  /** `bundle.voices` of the root's aula.json: `"all"`, or the voices that `--copy-assets`
+  /** `bundle.voices` of the repository's aula.json: `"all"`, or the voices that `--copy-assets`
    * bundles besides the aula voice. */
   bundled: "all" | readonly string[];
   /** `cloud` of the root's aula.json: the aula-cloud install that the page loads the hosted files
@@ -517,26 +520,26 @@ interface ResolvedRoot {
   cloud: string | null | undefined;
 }
 
-/** The videos of the entry module of `root` after draft filtering, with their chapters: one shared
+/** The videos of the entry module of `repository` after draft filtering, with their chapters: one shared
  * path for web and site. Prints a skip line for each draft left out. Left with the diagnostics of
- * a root that does not load, and the `chapter-static-import` errors (ADR 16). An empty `projects`
+ * a repository that does not load, and the `chapter-static-import` errors (ADR 16). An empty `projects`
  * with skip lines means every video was a draft. The bundle keeps the drafts, and the page leaves
  * them out unless `includeDrafts`. */
-export async function resolveRootProjects(
+export async function resolveRepositoryProjects(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>,
-  root: string,
+  repository: string,
   includeDrafts: boolean,
-): Promise<Either<Diagnostic[], ResolvedRoot>> {
+): Promise<Either<Diagnostic[], ResolvedRepository>> {
   // The site lists each video with the first paragraph of its first chapter, so it loads the
   // chapters of each listed video. It draws no thumbnail: the page draws them. A chapter that loads
   // with the entry stops the site (ADR 16). `site` and `web` check nothing: the rules are empty.
-  const resolved = await withRoot(
+  const resolved = await withRepository(
     capabilities,
-    root,
-    root,
+    repository,
+    repository,
     includeDrafts,
-    { rules: false, folderLabel: root },
-    async (built): Promise<Either<Diagnostic[], BuiltRoot & { projects: LocalVideo[] }>> => {
+    { rules: false, folderLabel: repository },
+    async (built): Promise<Either<Diagnostic[], BuiltRepository & { projects: LocalVideo[] }>> => {
       const loaded = await Promise.all(built.ids.map((id) => built.project(id)));
       const failed = loaded.flatMap((project) => (project._tag === "Left" ? project.left : []));
       if (failed.length > 0) return { _tag: "Left", left: failed };
@@ -549,12 +552,12 @@ export async function resolveRootProjects(
   if (resolved._tag === "Left") return resolved;
   const { declared, bundle, inputs, workspace, projects } = resolved.right;
   const engine = await getEngineMemoized(capabilities);
-  const run = { command: "site", entry: root, series: workspace.root !== "video", includeDrafts, one: false };
+  const run = { command: "site", entry: repository, series: workspace.root !== "video", includeDrafts, one: false };
   const videos = workspace.videos.map((video) => ({ id: video.id, draft: video.draft ?? false }));
   for (const { skip } of planned(capabilities, () => engine.engine.runVideos(run, videos)))
     if (skip != null) capabilities.log.out(skip);
   // The voices that `--copy-assets` bundles besides the aula voice (#1560): `bundle.voices` of the
-  // root's aula.json.
+  // repository's aula.json.
   const bundledVoices = declared.bundle?.voices ?? [];
   const { root: kind, title, description, series } = workspace;
   return {

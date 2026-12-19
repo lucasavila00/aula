@@ -1245,7 +1245,7 @@ interface engine {
   /// file that aula cannot play is the error `asset-file`, and a picture, or a video with an
   /// `image`, the error `asset-kind`, with no place: the host puts it at the line of the call.
   probe-clip: func(path: string, bytes: list<u8>, with-image: bool) -> result<clip-file, diagnostic>;
-  /// The check of the file `path` (from the root of the run) for `used`, what takes it:
+  /// The check of the file `path` (from the repository of the run) for `used`, what takes it:
   /// `m.Image`, `embed` (its clip), `embed image` (the picture of a sound) or `fonts` (a font of a
   /// theme): the error `asset-kind` when its extension is not one that `used` takes, else
   /// `asset-missing` when it is not there (`found` false), else none. With no place: the host
@@ -1560,17 +1560,17 @@ interface engine {
   /// starts at sample `start` of a video at `sample-rate` starts.
   sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;
 
-  /// A video of a root, for the plan of a run: its id and whether it is a draft.
+  /// A video of a repository, for the plan of a run: its id and whether it is a draft.
   record listed-video { id: string, draft: bool }
   /// What a command runs on: `command` is its name (`check`, `preview`), `entry` the entry file of
-  /// the root as the messages name it, `series` true when the root lists a series, `only` the
+  /// the repository as the messages name it, `series` true when the repository lists a series, `only` the
   /// `--video <id>`, and `one` true when the command needs one video (every command but `check`
   /// of whole videos).
   record video-run { command: string, entry: string, series: bool, only: option<string>, include-drafts: bool, one: bool }
   /// A video of a run: its id, and the line that says why it is skipped (a draft).
   record run-video { id: string, skip: option<string> }
   /// The videos of a run, in the order of `videos`. With `only`, that video; with `one` and no
-  /// `only`, the video of a root that is not a series. A draft is skipped with its line, and a
+  /// `only`, the video of a repository that is not a series. A draft is skipped with its line, and a
   /// draft that the run names is an error. An id that is not there is an error with the ids.
   run-videos: func(run: video-run, videos: list<listed-video>) -> result<list<run-video>, diagnostic>;
   /// One target of `timeline`: a chapter (0 the title card), the line of a paragraph in it, and
@@ -2340,7 +2340,7 @@ interface site {
   enum view-name { video, article, slides }
   /// What a site's entry module exports: a library, a series or one video.
   enum site-root { library, series, video }
-  /// A series of the root of a site, for `site-files`.
+  /// A series of a site's repository, for `site-files`.
   record site-source-series {
     id: string,
     title: string,
@@ -2348,7 +2348,7 @@ interface site {
     /// True when the JSON has a `description` key (a null, not an absent field).
     description-present: bool,
   }
-  /// What the root of a site is, for `site-files`.
+  /// What a site's repository is, for `site-files`.
   record site-source {
     root: site-root,
     title: string,
@@ -2360,14 +2360,14 @@ interface site {
   }
   /// The music of a page's video: the track of its bed and the seed that picks its takes.
   record page-music { track: string, seed: string }
-  /// A video of a root, as the shell reads it, for `site-files`: its id, title, series, first
+  /// A video of a repository, as the shell reads it, for `site-files`: its id, title, series, first
   /// paragraph, chapters and what its theme asks the site to show and load.
   record site-source-video {
     id: string,
     title: string,
     series: string,
     description: option<string>,
-    /// The module of each of its chapters, from the root.
+    /// The module of each of its chapters, from the repository.
     chapters: list<string>,
     /// True when its theme shows its article page.
     article: bool,
@@ -2409,23 +2409,23 @@ interface site {
   }
   /// The hosted files of a language.
   record language-files { language: narration-language, files: list<pinned-file> }
-  /// A file of the code of the root's bundle: its path in the bundle, the module of the root whose
+  /// A file of the code of the repository's bundle: its path in the bundle, the module of the repository whose
   /// `import()` it is the entry of (none: the entry file or a chunk of shared code), the files of
-  /// the bundle that it imports with an `import` statement, and the modules of the root in it.
+  /// the bundle that it imports with an `import` statement, and the modules of the repository in it.
   record code-output { path: string, module: option<string>, imports: list<string>, inputs: list<string> }
-  /// A module of the root and the modules that it imports with `import()`.
+  /// A module of the repository and the modules that it imports with `import()`.
   record lazy-imports { module: string, imports: list<string> }
   /// A package that the player provides, and the names that it exports.
   record provided-package { name: string, exports: list<string> }
-  /// The code of the root's bundle: its entry file, each of its files, the `import()` of each
+  /// The code of the repository's bundle: its entry file, each of its files, the `import()` of each
   /// module, and the packages that the player provides. The bundle of a video has the entry file,
   /// the lazy parts of the video, the files that they import, and a module of its own for each
   /// provided package.
   record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports>, provided: list<provided-package> }
   /// What a site is made with besides its videos and its page: its base path (none: each page
-  /// has its own), the code of its root (none: a site of diagnostics), the voices of
+  /// has its own), the code of its repository (none: a site of diagnostics), the voices of
   /// `bundle.voices` of `aula.json` (none: every voice of the catalog; `aula/aula` is in every
-  /// site, and its file in the language of the root is the page's weight file), and whether the
+  /// site, and its file in the language of the repository is the page's weight file), and whether the
   /// page loads the hosted files from the site's copies. The taggers and the stems are in the
   /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
   /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
@@ -2440,17 +2440,17 @@ interface site {
     aula: string,
     diagnostics: option<list<diagnostic>>,
   }
-  /// Where a copied file comes from: the built page, or the root (an imported file of a scene).
-  enum file-root { page, root }
-  /// A copy of a file of the page or of the root, at `file` there.
-  record copy-file { source: file-root, file: string }
+  /// Where a copied file comes from: the built page, or the repository (an imported file of a scene).
+  enum file-repository { page, repository }
+  /// A copy of a file of the page or of the repository, at `file` there.
+  record copy-file { source: file-repository, file: string }
   /// A file of the code: its path in the bundle, and the name of each package that the player
   /// provides with the path of its module in the same bundle, for `link-bundle`.
   record code-file { path: string, links: list<tuple<string, string>> }
   /// The manifest of a video bundle (`aula-bundle.json`) before the shell reads its files: the
   /// JSON of its fields up to `files`, and the path of each file from the folder of the bundle.
   record manifest-file { head: string, files: list<string> }
-  /// A file that the shell makes from the root's bundle: a file of the code, the source map of
+  /// A file that the shell makes from the repository's bundle: a file of the code, the source map of
   /// the file of the code at a path, or the manifest of a video bundle (`bundle-manifest` makes its text from the bytes of its files).
   variant bundle-file { code(code-file), source-map(string), manifest(manifest-file) }
   /// Where the bytes of a file of a site come from: a page or a made text, a copy, a copy of a
@@ -2460,7 +2460,7 @@ interface site {
   /// content.
   record site-file { path: string, content-type: string, content: site-content }
 
-  /// The files of the site of the raw `videos` of its root and `source` (none for a site of
+  /// The files of the site of the raw `videos` of its repository and `source` (none for a site of
   /// diagnostics), with the built page `page` (its `index.html`, a template with the slots
   /// `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`) and its `aula-player.json` `player`,
   /// whose files are `page-files`. Each page is a `player-page`. The site list and `llms.txt` are
@@ -2522,9 +2522,9 @@ interface site {
   earlier-files: func(out: string) -> result<site-removal, diagnostic>;
   /// The files to remove before a site is written, and their parent folders, deepest first.
   record site-removal { files: list<string>, folders: list<string> }
-  /// An error when the output folder and the root folder hold each other (`site-out` of the
+  /// An error when the output folder and the repository folder hold each other (`site-out` of the
   /// engine). `aula site` checks its two folders with it, and `aula web` too.
-  site-out: func(root: string, out: string) -> result<_, diagnostic>;
+  site-out: func(repository: string, out: string) -> result<_, diagnostic>;
   /// The line that prints after `aula site` wrote the site: `<out>: N videos, N files, N kB`.
   site-line: func(out: string, videos: u32, copied: u32, bytes: u64) -> string;
   /// The message and hint of a failed download of `url`: `cannot download <file> from <url>:
@@ -2549,7 +2549,7 @@ interface site {
   /// removed, a change of order or titles, the changed files of each video
   /// (`<id> changed: ...`) and each changed file in no video folder
   /// (`changed, no video uses it: ...`).
-  change-lines: func(root: string, before: list<change-video>, after: list<change-video>, paths: list<string>) -> list<string>;
+  change-lines: func(repository: string, before: list<change-video>, after: list<change-video>, paths: list<string>) -> list<string>;
   /// The headers of a cross-origin isolated page: `aula web` sends them, and the service worker
   /// of a static site adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;

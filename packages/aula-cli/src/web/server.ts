@@ -1,4 +1,4 @@
-// `aula web`: the site of the projects of the entry module of the root, served on a listen host (default 127.0.0.1). The server serves the
+// `aula web`: the site of the projects of the entry module of the repository, served on a listen host (default 127.0.0.1). The server serves the
 // files of `siteFiles` (site.ts), each with its media type, the same files that `aula site` writes (ADR 04), from memory. It
 // makes them again after each change of the watched files. The browser runs the prebuilt bundle
 // on the engine and narrates with aula-voice.
@@ -47,10 +47,10 @@ import { nodeTree } from "../bundler.ts";
 import type { WatchCapability, HostedFilesCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { printDiagnostics } from "../problems.ts";
-import { exists, host as rootFiles } from "../video.ts";
+import { exists, host as repositoryFiles } from "../video.ts";
 import { type Resolved, type Site, siteFiles } from "../site.ts";
 
-import { invalidateRoot, resolveRootProjects } from "../workspace-load.ts";
+import { invalidateRepository, resolveRepositoryProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
 
 type WebCapabilities = Capabilities<
@@ -116,18 +116,18 @@ function changes(
   };
 }
 
-/** Watches the workspace root and its immediate project/section folders so adding, removing or
+/** Watches the repository and its immediate project/section folders so adding, removing or
  * renaming a project folder triggers a rebuild. */
 async function watchWorkspaceFolders(
   capabilities: Capabilities<FsCapability>,
-  root: string,
+  repository: string,
   watching: Changes,
 ): Promise<void> {
-  watching.folder(root);
-  const top = await capabilities.fs.readdir(root, { withFileTypes: true });
+  watching.folder(repository);
+  const top = await capabilities.fs.readdir(repository, { withFileTypes: true });
   for (const entry of top) {
     if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
-    const sub = join(root, entry.name);
+    const sub = join(repository, entry.name);
     const stat = await capabilities.fs.stat(sub);
     if (!stat.isDirectory()) continue;
     watching.folder(sub);
@@ -143,15 +143,19 @@ async function watchWorkspaceFolders(
 
 /** The videos of the list of the page, with the folder of the file of each `AulaVideo` call, on
  * disk, as the engine's `change-lines` compares them from one change to the next. */
-const listedOf = (root: string, projects: readonly LocalVideo[]): ChangeVideo[] =>
-  projects.map((project) => ({ id: project.id, title: project.title, folder: dirname(join(root, project.file)) }));
+const listedOf = (repository: string, projects: readonly LocalVideo[]): ChangeVideo[] =>
+  projects.map((project) => ({
+    id: project.id,
+    title: project.title,
+    folder: dirname(join(repository, project.file)),
+  }));
 
 /** Serves the site of the folder on `<host>:<port>` (host defaults to `127.0.0.1`; port 0 picks a
  * free port) until `stop` aborts (the CLI aborts it on SIGINT or SIGTERM). */
 export async function serve(
   capabilities: WebCapabilities,
   options: {
-    root: string;
+    repository: string;
     port: number;
     host?: string | null | undefined;
     includeDrafts?: boolean | null | undefined;
@@ -161,12 +165,12 @@ export async function serve(
   const engine = await getEngineMemoized(capabilities);
   const host = options.host ?? engine.site.defaultHost();
   const includeDrafts = options.includeDrafts === true;
-  const tree = nodeTree(capabilities, options.root);
+  const tree = nodeTree(capabilities, options.repository);
   /** The projects of the folder, or the diagnostics of its code; it watches the folders of the
    * files that they read. */
   const resolve = async (): Promise<Resolved> => {
-    await watchWorkspaceFolders(capabilities, options.root, watching);
-    const resolved = await resolveRootProjects(capabilities, options.root, includeDrafts);
+    await watchWorkspaceFolders(capabilities, options.repository, watching);
+    const resolved = await resolveRepositoryProjects(capabilities, options.repository, includeDrafts);
     if (resolved._tag === "Left") {
       // Chapter/project diagnostics are a Left for the page (alert), not an HTTP 500.
       for (const diagnostic of resolved.left) {
@@ -188,21 +192,21 @@ export async function serve(
    * the site. Its media files are inputs of the bundle: `resolve` watches them. After a change of
    * `paths` (null at the start), it prints what changed. */
   const build = async (paths: readonly string[] | null | undefined): Promise<Site> => {
-    if (paths != null) await invalidateRoot(capabilities, options.root);
+    if (paths != null) await invalidateRepository(capabilities, options.repository);
     const resolved = await resolve();
     const before = listed;
-    if (resolved._tag === "Right") listed = listedOf(options.root, resolved.right.projects);
-    for (const line of paths == null ? [] : engine.site.changeLines(options.root, before, listed, [...paths])) {
+    if (resolved._tag === "Right") listed = listedOf(options.repository, resolved.right.projects);
+    for (const line of paths == null ? [] : engine.site.changeLines(options.repository, before, listed, [...paths])) {
       capabilities.log.out(`aula web: ${line}`);
     }
-    return siteFiles(capabilities, options.root, resolved, { base: null, hosts: "site", copyAssets: false });
+    return siteFiles(capabilities, options.repository, resolved, { base: null, hosts: "site", copyAssets: false });
   };
   /** The text of `error` in the engine's form of a diagnostic, with its source line, as the
    * other commands print it. */
   const errorText = async (error: unknown): Promise<string> => {
     const lines: string[] = [];
-    const diagnostics = diagnosticsOf(capabilities, error, rootFiles(capabilities, options.root));
-    await printDiagnostics(capabilities, options.root, diagnostics, (text) => void lines.push(text));
+    const diagnostics = diagnosticsOf(capabilities, error, repositoryFiles(capabilities, options.repository));
+    await printDiagnostics(capabilities, options.repository, diagnostics, (text) => void lines.push(text));
     return lines.join("\n");
   };
   /** Prints why the files could not be made once, and gives the text for each request until the

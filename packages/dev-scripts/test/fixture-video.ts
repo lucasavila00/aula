@@ -1,4 +1,4 @@
-// Load fixture roots through their bundles, as `aula check` does, for the dev-scripts tests.
+// Load fixture repositories through their bundles, as `aula check` does, for the dev-scripts tests.
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
@@ -6,16 +6,16 @@ import { resolveChapters, type ResolvedVideo } from "@beff/aula";
 import { type AssetsCapability, type Host, Problems, type RunStorageCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
-import { selectVideo, withRoot } from "../../aula-cli/src/workspace-load.ts";
+import { selectVideo, withRepository } from "../../aula-cli/src/workspace-load.ts";
 
-/** The videos of the root `folder`, with their chapters, and the host of its files. */
+/** The videos of the repository `folder`, with their chapters, and the host of its files. */
 export async function fixtureVideos(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   cwd: string,
   folder: string,
   includeDrafts: boolean,
 ): Promise<{ videos: ResolvedVideo[]; host: Host }> {
-  const found = await withRoot(
+  const found = await withRepository(
     capabilities,
     cwd,
     folder,
@@ -30,7 +30,7 @@ export async function fixtureVideos(
   return found.right;
 }
 
-/** The video `id` (or the one video) of the root `folder`, with its chapters, and the host of its
+/** The video `id` (or the one video) of the repository `folder`, with its chapters, and the host of its
  * files. */
 export async function fixtureVideo(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
@@ -38,7 +38,7 @@ export async function fixtureVideo(
   folder: string,
   id?: string | null | undefined,
 ): Promise<{ video: ResolvedVideo; host: Host }> {
-  const found = await withRoot(
+  const found = await withRepository(
     capabilities,
     cwd,
     folder,

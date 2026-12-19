@@ -1,4 +1,4 @@
-//! The `aula.json` of a root, checked in Rust from its text: its six fields, the language tag
+//! The `aula.json` of a repository, checked in Rust from its text: its six fields, the language tag
 //! in the catalog, and the voice ids of `bundle.voices` (#1756). The messages and hints are the
 //! ones of the Beff parser that TypeScript used before, and of the old TypeScript checks.
 
@@ -254,7 +254,7 @@ fn extra_errors(key: &str, allowed: &[&str], value: &Input, base: &[String]) -> 
 }
 
 /// The fields of `aula.json`, in the sorted order of the generated Beff schema.
-const ROOT_FIELDS: [&str; 6] =
+const REPOSITORY_FIELDS: [&str; 6] =
     ["bundle", "cloud", "entry", "language", "theme", "warningsAreErrors"];
 
 /// The fields of `bundle` of `aula.json`.
@@ -359,21 +359,21 @@ fn report_warnings_optional(input: &Input, base: &[String]) -> Vec<BeffError> {
     union_error(base, input, vec![nullish, boolean])
 }
 
-/// The errors of the root `aula.json` object, in the order and wording of Beff.
+/// The errors of the top-level `aula.json` object, in the order and wording of Beff.
 fn report_root(input: &Input, base: &[String]) -> Vec<BeffError> {
     let Some(object) = input.as_object() else {
         return vec![regular(base, "expected object", input)];
     };
     let extras: Vec<&str> =
-        object.keys().map(String::as_str).filter(|key| !ROOT_FIELDS.contains(key)).collect();
+        object.keys().map(String::as_str).filter(|key| !REPOSITORY_FIELDS.contains(key)).collect();
     if !extras.is_empty() {
         return extras
             .into_iter()
-            .flat_map(|key| extra_errors(key, &ROOT_FIELDS, &input.get(key), base))
+            .flat_map(|key| extra_errors(key, &REPOSITORY_FIELDS, &input.get(key), base))
             .collect();
     }
     let mut errors = Vec::new();
-    for field in ROOT_FIELDS {
+    for field in REPOSITORY_FIELDS {
         let value = input.get(field);
         let mut path = base.to_vec();
         path.push(field.to_string());

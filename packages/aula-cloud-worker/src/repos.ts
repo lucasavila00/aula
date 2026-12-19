@@ -1,7 +1,7 @@
-// The roots in git: one repository of Artifacts for each root (the folder with aula.json). The
-// tools list and remote, and the git of publish (build.ts): whether main is in the history of a
-// commit, and the push that moves main. Branches hold the work; main is the saved version, and only
-// publish moves it.
+// The repositories in git: one repository of Artifacts for each aula repository (the folder with
+// aula.json). The tools list and remote, and the git of publish (build.ts): whether main is in the
+// history of a commit, and the push that moves main. Branches hold the work; main is the saved
+// version, and only publish moves it.
 
 import { fetch as fetchGit, init, isDescendent, listServerRefs } from "isomorphic-git";
 import http from "isomorphic-git/http/web";
@@ -18,19 +18,20 @@ const REMOTE_SECONDS = 3600;
 export const PUBLISH_SECONDS = 600;
 /** The id of no commit: the old value of a branch that a push makes. */
 const ZERO = "0".repeat(40);
-const ROOT_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const REPOSITORY_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
-/** Why a root name is refused. */
-export const ROOT_RULE = "a root name has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
+/** Why a repository name is refused. */
+export const REPOSITORY_RULE =
+  "a repository name has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
 
-export const validRoot = (root: string): boolean => root.length <= 63 && ROOT_NAME.test(root);
+export const validRepository = (name: string): boolean => name.length <= 63 && REPOSITORY_NAME.test(name);
 
 const errorCode = (error: unknown): unknown => Reflect.get(Object(error), "code");
 
-/** The repository of a root, or null when there is none. Dispose of it (`using`). */
-export async function repository(artifacts: Artifacts, root: string): Promise<ArtifactsRepo | null | undefined> {
+/** The git repository of an aula repository, or null when there is none. Dispose of it (`using`). */
+export async function repository(artifacts: Artifacts, name: string): Promise<ArtifactsRepo | null | undefined> {
   try {
-    return await artifacts.get(root);
+    return await artifacts.get(name);
   } catch (error) {
     if (errorCode(error) === "NOT_FOUND") return null;
     throw error;
@@ -53,10 +54,10 @@ export async function branches(repo: ArtifactsRepo, url: string): Promise<{ ref:
   return refs;
 }
 
-/** The commit of main of a root, or null when the root or its main does not exist. */
-export async function mainOf(artifacts: Artifacts, root: string): Promise<string | null | undefined> {
-  if (!validRoot(root)) return null;
-  using repo = await repository(artifacts, root);
+/** The commit of main of a repository, or null when the repository or its main does not exist. */
+export async function mainOf(artifacts: Artifacts, name: string): Promise<string | null | undefined> {
+  if (!validRepository(name)) return null;
+  using repo = await repository(artifacts, name);
   if (repo == null) return null;
   return (await branches(repo, (await repo.info()).remote)).find(({ ref }) => ref === MAIN)?.oid;
 }
@@ -67,15 +68,15 @@ interface Branch {
   readonly commit: string;
 }
 
-/** A root and its branches. */
-export interface Root {
-  readonly root: string;
+/** A repository and its branches. */
+export interface Repository {
+  readonly repository: string;
   readonly branches: readonly Branch[];
 }
 
-/** The roots and their branches. */
-export async function list(artifacts: Artifacts): Promise<Root[]> {
-  const roots: Root[] = [];
+/** The repositories and their branches. */
+export async function list(artifacts: Artifacts): Promise<Repository[]> {
+  const repositories: Repository[] = [];
   let cursor: string | null | undefined;
   do {
     const page = await artifacts.list(cursor == null ? { limit: 200 } : { limit: 200, cursor });
@@ -83,34 +84,34 @@ export async function list(artifacts: Artifacts): Promise<Root[]> {
       using repo = await artifacts.get(name);
       const refs = await branches(repo, (await repo.info()).remote);
       const named = refs.map(({ ref, oid }) => ({ name: ref.slice(BRANCH.length), commit: oid }));
-      roots.push({ root: name, branches: named.toSorted((a, b) => a.name.localeCompare(b.name)) });
+      repositories.push({ repository: name, branches: named.toSorted((a, b) => a.name.localeCompare(b.name)) });
     }
     cursor = page.cursor;
   } while (cursor != null);
-  return roots;
+  return repositories;
 }
 
-/** The repository of a root; the first call makes it. */
-export async function makeRepository(artifacts: Artifacts, root: string): Promise<ArtifactsRepo> {
-  const found = await repository(artifacts, root);
+/** The Artifacts repository of an aula repository; the first call makes it. */
+export async function makeRepository(artifacts: Artifacts, name: string): Promise<ArtifactsRepo> {
+  const found = await repository(artifacts, name);
   if (found != null) return found;
   try {
-    const created = await artifacts.create(root, { setDefaultBranch: "main" });
-    const repo = await artifacts.get(root);
+    const created = await artifacts.create(name, { setDefaultBranch: "main" });
+    const repo = await artifacts.get(name);
     await repo.revokeToken(created.token);
     return repo;
   } catch (error) {
     // Another call made it first.
     if (errorCode(error) !== "ALREADY_EXISTS") throw error;
-    return artifacts.get(root);
+    return artifacts.get(name);
   }
 }
 
-/** The git URL of a root on the app, with a write token of one hour. */
-export async function remote(artifacts: Artifacts, app: URL, root: string): Promise<string> {
-  using repo = await makeRepository(artifacts, root);
+/** The git URL of a repository on the app, with a write token of one hour. */
+export async function remote(artifacts: Artifacts, app: URL, name: string): Promise<string> {
+  using repo = await makeRepository(artifacts, name);
   const token = await repo.createToken("write", REMOTE_SECONDS);
-  return `${app.protocol}//x:${password(token)}@${app.host}/git/${root}.git`;
+  return `${app.protocol}//x:${password(token)}@${app.host}/git/${name}.git`;
 }
 
 export interface Auth {
@@ -179,7 +180,7 @@ export async function setMain(
     : { refused: "main moved during publish: publish again" };
 }
 
-/** Deletes a branch (not main) of a root, at its commit `old`: false when it moved since. */
+/** Deletes a branch (not main) of a repository, at its commit `old`: false when it moved since. */
 export async function deleteBranch(repo: ArtifactsRepo, branch: string, old: string): Promise<boolean> {
   const token = await repo.createToken("write", 60);
   const auth = { username: "x", password: password(token) };

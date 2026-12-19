@@ -1,5 +1,5 @@
 {
   "entry": "./index.ts",
-  "theme": "./root-theme.ts",
+  "theme": "./repository-theme.ts",
   "language": "en"
 }

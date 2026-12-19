@@ -124,7 +124,7 @@ async function arrowCodes(part: m.ThemePart): Promise<(string | null | undefined
     .filter((code) => code === "layout-arrow");
 }
 
-test("the theme changes the margin of layout-arrow, and a fixture root sets it", async () => {
+test("the theme changes the margin of layout-arrow, and a fixture repository sets it", async () => {
   await using run = await videoRun(await nodeEngine());
   expect(await shown(arrowNear)).toEqual([]);
   const sharp = m.mergeTheme(method, { rules: { "layout-arrow": ["warn", { margin: 0.05 }] } });

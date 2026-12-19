@@ -131,10 +131,10 @@ pub fn languages() -> &'static [Language] {
     &LANGUAGES
 }
 
-/// Every hosted file that a root in `language` can load: the aula-voice weight file of the
+/// Every hosted file that a repository in `language` can load: the aula-voice weight file of the
 /// language, the files that its tagger reads (none for English), the files of each voice that
 /// speaks it, and the stems of the music. Each file is listed once. A host that has these files
-/// of a language serves every root in it (the `hosted` of `aula-player.json`).
+/// of a language serves every repository in it (the `hosted` of `aula-player.json`).
 pub fn hosted_files(language: NarrationLanguage) -> Vec<PinnedFile> {
     let mut files = vec![language.info().aula_voice.file()];
     if let Some(tagger) = crate::taggers::tagger(language) {

@@ -1,4 +1,4 @@
-// The builds of the app: each commit that a push brings to a branch of a root is built in a
+// The builds of the app: each commit that a push brings to a branch of a repository is built in a
 // Container, and publish merges in one. Artifacts sends a push event to the Workflow `Build`, which
 // asks the Durable Object `Builder` of the commit to build it. The Builder starts a Container
 // (container/Dockerfile of the project) that runs the normal CLI: `npm ci`, `aula check` and
@@ -12,7 +12,7 @@
 //   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2
 //   only (`readHosted`; the copy step of deploy fills it);
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
-//   the root: the Container holds no token, and a push there is refused;
+//   the repository: the Container holds no token, and a push there is refused;
 // - its output is user input: the site goes through the checks of an upload, and the merge commit of
 //   publish must have main and the commit as its parents, and the bytes of its id.
 
@@ -26,35 +26,39 @@ import {
 
 import { type Env, settings } from "./env.ts";
 import { concat } from "./pkt.ts";
-import { branches, descends, MAIN, password, PUBLISH_SECONDS, repository, setMain } from "./repos.ts";
+import { branches, descends, MAIN, password, PUBLISH_SECONDS, repository as openRepository, setMain } from "./repos.ts";
 import { randomId, storeSite } from "./upload.ts";
 
-/** The build of a commit, in R2 at builds/<root>/<commit>.json: the id of its site and the folder
- * of each video, or why it failed. */
+/** The build of a commit, in R2 at builds/<repository>/<commit>.json: the id of its site and the
+ * folder of each video, or why it failed. */
 export type Built = { readonly site: string; readonly videos: readonly string[] } | { readonly errors: string };
 
-const buildKey = (root: string, commit: string): string => `builds/${root}/${commit}.json`;
+const buildKey = (repository: string, commit: string): string => `builds/${repository}/${commit}.json`;
 
 /** The link of each video of a build: of the commit (`@<commit>`), or of main (published). */
 export const videoLinks = (
   app: URL,
-  root: string,
+  repository: string,
   videos: readonly string[],
   commit: string | null | undefined,
 ): string[] =>
   videos.map(
-    (video) => `${app.origin}/r/${root}/${commit == null ? "" : `@${commit}/`}${video === "" ? "" : `${video}/`}`,
+    (video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video === "" ? "" : `${video}/`}`,
   );
 
 /** The build of a commit, or null while it runs (or before it starts). */
-export async function readBuild(bucket: R2Bucket, root: string, commit: string): Promise<Built | null | undefined> {
-  const object = await bucket.get(buildKey(root, commit));
+export async function readBuild(
+  bucket: R2Bucket,
+  repository: string,
+  commit: string,
+): Promise<Built | null | undefined> {
+  const object = await bucket.get(buildKey(repository, commit));
   // The app wrote it.
   return object == null ? null : object.json<Built>();
 }
 
-/** The folder in the Container where the root is, and where aula site writes. */
-const SOURCE = "/work/root";
+/** The folder in the Container where the repository is, and where aula site writes. */
+const SOURCE = "/work/repository";
 const OUT = "/work/out";
 const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
 const REGISTRY = "registry.npmjs.org";
@@ -66,7 +70,8 @@ const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
 /** The hosted file that `path` ends with (`…/<sha256>/<name>`), from R2 (hosted/<sha256>/<name>,
  * which the copy step of deploy fills): its SHA-256 and its object, null when R2 does not have it.
  * Null when the path names no hosted file. The Container (`Hosted`) and the app's own route
- * (`/<sha256>/<name>`, for the CLI and the players of a root whose `cloud` is the app) read it. */
+ * (`/<sha256>/<name>`, for the CLI and the players of a repository whose `cloud` is the app) read
+ * it. */
 export async function readHosted(
   bucket: R2Bucket,
   path: string,
@@ -77,7 +82,7 @@ export async function readHosted(
   if (sha256 == null || name == null) return null;
   return { sha256, object: await bucket.get(`hosted/${sha256}/${name}`) };
 }
-/** The host name of the root's git in the Container. */
+/** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
 /** The longest errors that a build keeps: the end of the output. */
 const ERRORS_LENGTH = 20_000;
@@ -97,19 +102,19 @@ const ENV: Record<string, string> = {
   npm_config_update_notifier: "false",
 };
 
-/** The steps of a build, in the root: each must pass. */
+/** The steps of a build, in the repository: each must pass. */
 const STEPS: readonly (readonly [string, string])[] = [
   ["npm ci", "npm ci"],
   ["aula check", "./node_modules/.bin/aula check"],
   ["aula site", `./node_modules/.bin/aula site ${OUT}`],
 ];
 
-/** The Container of one job, with a read token of the root in the Worker. Dispose of it. */
+/** The Container of one job, with a read token of the repository in the Worker. Dispose of it. */
 interface Box extends AsyncDisposable {
   readonly container: Container;
 }
 
-/** One holder at a time: the publish of a root. */
+/** One holder at a time: the publish of a repository. */
 interface Lock {
   tail: Promise<void>;
 }
@@ -173,8 +178,8 @@ export type Published =
   | { readonly main: string; readonly merged: boolean; readonly built: Built }
   | { readonly refused: string };
 
-/** A Durable Object for each build (`build:<root>:<commit>`) and for the publish of each root
- * (`publish:<root>`): each runs its jobs one at a time in its Container. */
+/** A Durable Object for each build (`build:<repository>:<commit>`) and for the publish of each
+ * repository (`publish:<repository>`): each runs its jobs one at a time in its Container. */
 export class Builder extends DurableObject<Env> {
   private readonly lock: Lock = { tail: Promise.resolve() };
   /** The SHA-256 of each hosted file that the Container of the job asked for and R2 does not have. */
@@ -185,23 +190,23 @@ export class Builder extends DurableObject<Env> {
     this.missing.push(sha256);
   }
 
-  /** Builds a commit of a root and writes its build, if it has none. */
-  async build(root: string, commit: string): Promise<void> {
+  /** Builds a commit of a repository and writes its build, if it has none. */
+  async build(repository: string, commit: string): Promise<void> {
     await locked(this.lock, async () => {
-      if ((await readBuild(this.env.BUNDLES, root, commit)) != null) return;
-      const job = await this.job(root, commit, null);
-      if ("built" in job) await this.env.BUNDLES.put(buildKey(root, commit), JSON.stringify(job.built));
+      if ((await readBuild(this.env.BUNDLES, repository, commit)) != null) return;
+      const job = await this.job(repository, commit, null);
+      if ("built" in job) await this.env.BUNDLES.put(buildKey(repository, commit), JSON.stringify(job.built));
     });
   }
 
-  /** Moves main of a root to a commit whose build passed: a fast-forward, or a merge with main that
-   * passes its build too. */
-  async publish(root: string, commit: string): Promise<Published> {
-    return locked(this.lock, () => this.publishNow(root, commit));
+  /** Moves main of a repository to a commit whose build passed: a fast-forward, or a merge with main
+   * that passes its build too. */
+  async publish(repository: string, commit: string): Promise<Published> {
+    return locked(this.lock, () => this.publishNow(repository, commit));
   }
 
-  private async publishNow(root: string, commit: string): Promise<Published> {
-    const built = await readBuild(this.env.BUNDLES, root, commit);
+  private async publishNow(repository: string, commit: string): Promise<Published> {
+    const built = await readBuild(this.env.BUNDLES, repository, commit);
     if (built == null)
       return { refused: `the build of ${commit} has not ended: call list, and publish when it has links` };
     if ("errors" in built) {
@@ -209,8 +214,8 @@ export class Builder extends DurableObject<Env> {
         refused: `${commit} failed its build: fix the errors that list gives, push, and publish the new commit`,
       };
     }
-    using repo = await repository(this.env.ARTIFACTS, root);
-    if (repo == null) return { refused: `there is no root ${root}: call remote, then push a branch` };
+    using repo = await openRepository(this.env.ARTIFACTS, repository);
+    if (repo == null) return { refused: `there is no repository ${repository}: call remote, then push a branch` };
     const { remote: url } = await repo.info();
     const token = await repo.createToken("write", PUBLISH_SECONDS);
     await using revoke = {
@@ -225,7 +230,7 @@ export class Builder extends DurableObject<Env> {
       const moved = await setMain(url, auth, main, commit, null);
       return "refused" in moved ? moved : { main: commit, merged: false, built };
     }
-    const job = await this.job(root, commit, main);
+    const job = await this.job(repository, commit, main);
     if ("conflicts" in job) {
       return {
         refused: `${commit} conflicts with main (${main}) in ${job.conflicts.join(", ")}: pull main, merge it into the branch, fix these files, push and publish again`,
@@ -237,14 +242,14 @@ export class Builder extends DurableObject<Env> {
       };
     }
     if (job.merge == null) throw new Error("a job with main gave no merge commit");
-    await this.env.BUNDLES.put(buildKey(root, job.merge.oid), JSON.stringify(job.built));
+    await this.env.BUNDLES.put(buildKey(repository, job.merge.oid), JSON.stringify(job.built));
     const moved = await setMain(url, auth, main, job.merge.oid, job.merge.pack);
     return "refused" in moved ? moved : { main: job.merge.oid, merged: true, built: job.built };
   }
 
   /** Builds commit, or the merge of commit into main, in a new Container. */
-  private async job(root: string, commit: string, main: string | null | undefined): Promise<Job> {
-    await using box = await this.box(root);
+  private async job(repository: string, commit: string, main: string | null | undefined): Promise<Job> {
+    await using box = await this.box(repository);
     const { container } = box;
     const fetched = await sh(
       container,
@@ -252,12 +257,13 @@ export class Builder extends DurableObject<Env> {
         "set -e",
         `git init -q ${SOURCE}`,
         `cd ${SOURCE}`,
-        `git fetch -q --no-tags http://${SOURCE_HOST}/${root}.git ${commit} ${main ?? ""}`,
+        `git fetch -q --no-tags http://${SOURCE_HOST}/${repository}.git ${commit} ${main ?? ""}`,
         `git checkout -q --detach ${main ?? commit}`,
       ].join("\n"),
       "/",
     );
-    if (fetched.code !== 0) throw new Error(`the Container could not get ${commit} of ${root}:\n${fetched.output}`);
+    if (fetched.code !== 0)
+      throw new Error(`the Container could not get ${commit} of ${repository}:\n${fetched.output}`);
     let merge: Merge | null | undefined = null;
     if (main != null) {
       const merged = await mergeCommit(container, main, commit);
@@ -284,12 +290,12 @@ export class Builder extends DurableObject<Env> {
   }
 
   /** Why the build failed when its Container asked for hosted files that R2 does not have: the
-   * root is in another language than the app's. The player of the root's aula version
+   * repository is in another language than the app's. The player of the repository's aula version
    * (aula-player.json) lists the hosted files of each language. "" when nothing was missing. */
   private async otherLanguage(container: Container): Promise<string> {
     if (this.missing.length === 0) return "";
     const { language, app } = settings(this.env);
-    const own = `this app builds roots in ${language} (AULA_LANGUAGE=${language} of .env), and R2 has only their hosted files`;
+    const own = `this app builds repositories in ${language} (AULA_LANGUAGE=${language} of .env), and R2 has only their hosted files`;
     const cli = await sh(container, "cat node_modules/@beff/aula-cli/package.json", SOURCE);
     // The package.json of the CLI that npm installed: its version only.
     const version: unknown = cli.code === 0 ? Reflect.get(Object(JSON.parse(cli.output)), "version") : null;
@@ -297,22 +303,23 @@ export class Builder extends DurableObject<Env> {
       new Request(`${app.origin}/players/${String(version)}/aula-player.json`),
     );
     const hosted: unknown = player.ok ? Reflect.get(Object(await player.json()), "hosted") : null;
-    const root = Object.entries(Object(hosted)).find(
+    const repositoryLanguage = Object.entries(Object(hosted)).find(
       ([, files]) =>
         Array.isArray(files) && files.some((file) => this.missing.includes(Reflect.get(Object(file), "sha256"))),
     )?.[0];
-    if (root == null || root === language) return `the root needs hosted files that this app does not have: ${own}\n`;
-    return `the root is in ${root}: ${own}\n`;
+    if (repositoryLanguage == null || repositoryLanguage === language)
+      return `the repository needs hosted files that this app does not have: ${own}\n`;
+    return `the repository is in ${repositoryLanguage}: ${own}\n`;
   }
 
-  /** A new Container for a job on root: no Internet, the root's git at http://source/ (with a read
-   * token that only the Worker holds), and reads of npm and of aula's hosted files. */
-  private async box(root: string): Promise<Box> {
+  /** A new Container for a job on repository: no Internet, the repository's git at http://source/
+   * (with a read token that only the Worker holds), and reads of npm and of aula's hosted files. */
+  private async box(repository: string): Promise<Box> {
     const container = this.ctx.container;
     if (container == null) throw new Error("the Builder has no Container: wrangler.jsonc must give it one");
     if (container.running) await container.destroy();
-    const repo = await repository(this.env.ARTIFACTS, root);
-    if (repo == null) throw new Error(`there is no root ${root}`);
+    const repo = await openRepository(this.env.ARTIFACTS, repository);
+    if (repo == null) throw new Error(`there is no repository ${repository}`);
     const token = await repo.createToken("read", 3600);
     const { remote } = await repo.info();
     const source = this.ctx.exports.Source({ props: { remote, password: password(token) } });
@@ -339,7 +346,7 @@ export class Builder extends DurableObject<Env> {
   }
 }
 
-/** Merges commit into main (checked out) with git, before any code of the root runs: the merge
+/** Merges commit into main (checked out) with git, before any code of the repository runs: the merge
  * commit and the pack of its new objects, or the files in conflict. */
 async function mergeCommit(container: Container, main: string, commit: string): Promise<Merge | Conflicts> {
   const ran = await sh(
@@ -376,8 +383,8 @@ async function mergeCommit(container: Container, main: string, commit: string): 
   return { oid, pack: new Uint8Array(stdout) };
 }
 
-/** The root's git for the Container (http://source/<root>.git): git's smart HTTP to Artifacts with
- * the read token of the job, for a fetch only. */
+/** The repository's git for the Container (http://source/<repository>.git): git's smart HTTP to
+ * Artifacts with the read token of the job, for a fetch only. */
 export class Source extends WorkerEntrypoint<Env, { remote: string; password: string }> {
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -425,16 +432,16 @@ export class Hosted extends WorkerEntrypoint<Env, { builder: string }> {
 }
 
 /** The commit that a push event brings to a branch (not main, not a deletion), or null. */
-function pushed(event: unknown): { root: string; commit: string } | null | undefined {
+function pushed(event: unknown): { repository: string; commit: string } | null | undefined {
   const source: unknown = Reflect.get(Object(event), "source");
   const payload: unknown = Reflect.get(Object(event), "payload");
-  const root: unknown = Reflect.get(Object(source), "repoName");
+  const repository: unknown = Reflect.get(Object(source), "repoName");
   const ref: unknown = Reflect.get(Object(payload), "ref");
   const commit: unknown = Reflect.get(Object(payload), "after");
   if (Reflect.get(Object(event), "type") !== "cf.artifacts.repo.pushed") return null;
-  if (typeof root !== "string" || typeof ref !== "string" || typeof commit !== "string") return null;
+  if (typeof repository !== "string" || typeof ref !== "string" || typeof commit !== "string") return null;
   if (!ref.startsWith("refs/heads/") || ref === MAIN || commit === ZERO || !COMMIT.test(commit)) return null;
-  return { root, commit };
+  return { repository, commit };
 }
 
 /** The Workflow of each push event of Artifacts (triggers.events of wrangler.jsonc): it builds the
@@ -444,7 +451,7 @@ export class Build extends WorkflowEntrypoint<Env> {
     const push = pushed(event.payload);
     if (push == null) return null;
     await step.do("build", { retries: { limit: 0, delay: 0 }, timeout: "30 minutes" }, async () => {
-      await this.env.BUILDER.getByName(`build:${push.root}:${push.commit}`).build(push.root, push.commit);
+      await this.env.BUILDER.getByName(`build:${push.repository}:${push.commit}`).build(push.repository, push.commit);
       return null;
     });
     return null;

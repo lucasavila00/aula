@@ -30,7 +30,7 @@ import { exportVideo } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
 import { ffmpeg, ffmpegFed } from "../src/media.ts";
-import { fixtureVideo } from "./root-video.ts";
+import { fixtureVideo } from "./repository-video.ts";
 import { run } from "../src/process.ts";
 import { threads } from "./fixtures/test-pool.ts";
 import { exportFormat, run as runCommand } from "../src/run.ts";

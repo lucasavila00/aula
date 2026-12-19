@@ -1,4 +1,4 @@
-// A root whose chapter comes in with an import statement: the entry of the site would load it
+// A repository whose chapter comes in with an import statement: the entry of the site would load it
 // (`chapter-static-import`, check-series.test.ts and site.test.ts).
 import { AulaVideo, say } from "@beff/aula";
 import chapter from "./chapter.ts";

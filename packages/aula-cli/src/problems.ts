@@ -17,15 +17,15 @@ import type { FsCapability } from "aula-voice/node";
 import { host } from "./video.ts";
 
 /** Prints each diagnostic in the engine's one text form, with its source line from the file
- * under `root`: each with `print`. */
+ * under `repository`: each with `print`. */
 export async function printDiagnostics(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  root: string,
+  repository: string,
   diagnostics: readonly Diagnostic[],
   print: (text: string) => void,
 ): Promise<void> {
   const engine = await getEngineMemoized(capabilities);
-  for (const d of diagnostics) print(engine.engine.renderDiagnostic(await withSource(capabilities, root, d)));
+  for (const d of diagnostics) print(engine.engine.renderDiagnostic(await withSource(capabilities, repository, d)));
 }
 
 /** Runs `run`, a command with `--json`, named `name`: an error that stops it prints as one JSON

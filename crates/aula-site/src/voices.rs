@@ -6,7 +6,7 @@
 
 use crate::catalog::{Gender, Language, Pin, Provider, Voice};
 
-/// A narration language: the required `language` of a root's `aula.json`. `En` narrates in
+/// A narration language: the required `language` of a repository's `aula.json`. `En` narrates in
 /// English (its voices are British and American English), `PtBr` in Brazilian Portuguese and
 /// `Es` in Spanish.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

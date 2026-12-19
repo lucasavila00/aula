@@ -1,5 +1,5 @@
-// The web app of the app's origin: a person sees the published videos of every repository (one
-// for each root) and of each of its series, the branches of each, what a branch changes, in the
+// The web app of the app's origin: a person sees the published videos of every repository
+// and of each of its series, the branches of each, what a branch changes, in the
 // code and in the player, and publishes it. The agent writes every change; the web app writes no
 // video.
 //
@@ -15,7 +15,14 @@ import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } fr
 import { type Built, readBuild, videoLinks } from "./build.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { away, page as inertiaPage, type Props, redirect } from "./inertia.ts";
-import { branches, deleteBranch, makeRepository, repository, ROOT_RULE, validRoot } from "./repos.ts";
+import {
+  branches,
+  deleteBranch,
+  makeRepository,
+  REPOSITORY_RULE,
+  repository as openRepository,
+  validRepository,
+} from "./repos.ts";
 import { callback, hasSession, login, logout, sessionUser } from "./session.ts";
 import { MANIFEST, SITE_LIST } from "./upload.ts";
 
@@ -74,7 +81,7 @@ const check = (built: Built | null | undefined): Check =>
 const foldersOf = (built: Built | null | undefined): readonly string[] =>
   built == null || "errors" in built ? [] : built.videos;
 
-/** A video of a page: its folder in the root, its title, its description and its chapter count
+/** A video of a page: its folder in the repository, its title, its description and its chapter count
  * (of its aula-bundle.json), and its link. */
 interface Video {
   readonly video: string;
@@ -84,25 +91,25 @@ interface Video {
   readonly link: string;
 }
 
-/** What the root of a build is (one video, one series or a library), and its series with their
+/** What the site root of a build is (one video, one series or a library), and its series with their
  * videos, in the order of its site. */
 interface Published {
   readonly kind: "video" | "series" | "library";
   readonly series: readonly { readonly title: string; readonly videos: readonly Video[] }[];
 }
 
-/** The videos of the build of a commit of a root, with the title and the description of the
+/** The videos of the build of a commit of a repository, with the title and the description of the
  * aula-bundle.json of each, and their links: of the commit, or of main (published) when `commit`
  * is null. */
 async function videosOf(
   env: Env,
   config: Settings,
-  root: string,
+  repository: string,
   built: Built | null | undefined,
   commit: string | null | undefined,
 ): Promise<Video[]> {
   if (built == null || "errors" in built) return [];
-  const links = videoLinks(config.app, root, built.videos, commit);
+  const links = videoLinks(config.app, repository, built.videos, commit);
   return Promise.all(
     built.videos.map(async (video, at): Promise<Video> => {
       const object = await env.BUNDLES.get(`sites/${built.site}/${video === "" ? "" : `${video}/`}${MANIFEST}`);
@@ -120,12 +127,12 @@ async function videosOf(
   );
 }
 
-/** The published videos of a root: the build of its main, by series (its site list). */
-async function publishedOf(env: Env, config: Settings, root: string): Promise<Published> {
-  const main = (await refsOf(env, root))?.find(({ name }) => name === "main")?.commit;
-  const built = main == null ? null : await readBuild(env.BUNDLES, root, main);
+/** The published videos of a repository: the build of its main, by series (its site list). */
+async function publishedOf(env: Env, config: Settings, repository: string): Promise<Published> {
+  const main = (await refsOf(env, repository))?.find(({ name }) => name === "main")?.commit;
+  const built = main == null ? null : await readBuild(env.BUNDLES, repository, main);
   if (built == null || "errors" in built) return { kind: "series", series: [] };
-  const videos = await videosOf(env, config, root, built, null);
+  const videos = await videosOf(env, config, repository, built, null);
   const listed = await env.BUNDLES.list({ prefix: `sites/${built.site}/site-`, delimiter: "/" });
   const key = listed.objects.find((object) => SITE_LIST.test(object.key.slice(`sites/${built.site}/`.length)))?.key;
   const object = key == null ? null : await env.BUNDLES.get(key);
@@ -149,9 +156,9 @@ async function publishedOf(env: Env, config: Settings, root: string): Promise<Pu
 const page = (request: Request, component: string, props: Props): Response =>
   inertiaPage(request, component, { user: sessionUser(request), ...props });
 
-/** The commit of each branch of a root (main too), or null when there is no root. */
-async function refsOf(env: Env, root: string): Promise<{ name: string; commit: string }[] | null | undefined> {
-  using repo = await repository(env.ARTIFACTS, root);
+/** The commit of each branch of a repository (main too), or null when there is no repository. */
+async function refsOf(env: Env, repository: string): Promise<{ name: string; commit: string }[] | null | undefined> {
+  using repo = await openRepository(env.ARTIFACTS, repository);
   if (repo == null) return null;
   const refs = await branches(repo, (await repo.info()).remote);
   return refs.map(({ ref, oid }) => ({ name: ref.slice(BRANCH.length), commit: oid }));
@@ -172,41 +179,45 @@ async function repositories(env: Env): Promise<string[]> {
 /** The page of the published videos of each repository: the videos of the build of its main. */
 async function videosPage(request: Request, env: Env, config: Settings, errors: Props): Promise<Response> {
   const rows = await Promise.all(
-    (await repositories(env)).map(async (root) => {
-      const { kind, series } = await publishedOf(env, config, root);
-      return { root, series: kind === "library" ? series.length : null, videos: series.flatMap((one) => one.videos) };
+    (await repositories(env)).map(async (repository) => {
+      const { kind, series } = await publishedOf(env, config, repository);
+      return {
+        repository,
+        series: kind === "library" ? series.length : null,
+        videos: series.flatMap((one) => one.videos),
+      };
     }),
   );
   return page(request, "Videos", { repositories: rows, errors });
 }
 
-/** The page of a root: the published videos of its main, by series. */
-async function mainPage(request: Request, env: Env, config: Settings, root: string): Promise<Response> {
-  if ((await refsOf(env, root)) == null) return text(404, `there is no repository ${root}`);
-  const { kind, series } = await publishedOf(env, config, root);
-  return page(request, "Repository", { root, kind, series });
+/** The page of a repository: the published videos of its main, by series. */
+async function mainPage(request: Request, env: Env, config: Settings, repository: string): Promise<Response> {
+  if ((await refsOf(env, repository)) == null) return text(404, `there is no repository ${repository}`);
+  const { kind, series } = await publishedOf(env, config, repository);
+  return page(request, "Repository", { repository, kind, series });
 }
 
-/** The page of the branches of a root (not main): the last commit of each, and its check. */
-async function branchesPage(request: Request, env: Env, root: string): Promise<Response> {
-  const refs = await refsOf(env, root);
-  if (refs == null) return text(404, `there is no repository ${root}`);
+/** The page of the branches of a repository (not main): the last commit of each, and its check. */
+async function branchesPage(request: Request, env: Env, repository: string): Promise<Response> {
+  const refs = await refsOf(env, repository);
+  if (refs == null) return text(404, `there is no repository ${repository}`);
   const client = createArtifactsClient({
     transport: createBindingTransport({ namespaces: { [NAMESPACE]: env.ARTIFACTS } }),
   });
   const rows = [];
   for (const { name, commit } of refs.filter((ref) => ref.name !== "main")) {
-    const { author, authoredAt, message } = await client.getCommit(NAMESPACE, root, commit);
+    const { author, authoredAt, message } = await client.getCommit(NAMESPACE, repository, commit);
     rows.push({
       name,
       commit,
       message: message.split("\n")[0] ?? "",
       author: author.name,
       time: authoredAt,
-      check: check(await readBuild(env.BUNDLES, root, commit)),
+      check: check(await readBuild(env.BUNDLES, repository, commit)),
     });
   }
-  return page(request, "Branches", { root, branches: rows.toSorted((a, b) => a.name.localeCompare(b.name)) });
+  return page(request, "Branches", { repository, branches: rows.toSorted((a, b) => a.name.localeCompare(b.name)) });
 }
 
 /** The page of a branch: its diff against main (the hooks of the Artifacts SDK), its check, and
@@ -215,25 +226,25 @@ async function branchPage(
   request: Request,
   env: Env,
   config: Settings,
-  root: string,
+  repository: string,
   branch: string,
   refused: string | null | undefined,
 ): Promise<Response> {
-  const refs = await refsOf(env, root);
-  if (refs == null) return text(404, `there is no repository ${root}`);
+  const refs = await refsOf(env, repository);
+  if (refs == null) return text(404, `there is no repository ${repository}`);
   const commit = refs.find(({ name }) => name === branch)?.commit;
-  if (commit == null) return text(404, `${root} has no branch ${branch}`);
+  if (commit == null) return text(404, `${repository} has no branch ${branch}`);
   const main = refs.find(({ name }) => name === "main")?.commit;
-  const built = await readBuild(env.BUNDLES, root, commit);
-  const published = main == null ? [] : foldersOf(await readBuild(env.BUNDLES, root, main));
-  const mains = videoLinks(config.app, root, published, null);
+  const built = await readBuild(env.BUNDLES, repository, commit);
+  const published = main == null ? [] : foldersOf(await readBuild(env.BUNDLES, repository, main));
+  const mains = videoLinks(config.app, repository, published, null);
   return page(request, "Branch", {
-    root,
+    repository,
     branch,
     commit,
     main,
     check: check(built),
-    videos: (await videosOf(env, config, root, built, commit)).map((video) => ({
+    videos: (await videosOf(env, config, repository, built, commit)).map((video) => ({
       ...video,
       main: mains[published.indexOf(video.video)],
     })),
@@ -267,47 +278,48 @@ export async function web(
     return text(403, "an action of the web app comes from its own pages");
   }
   if (pathname === "/logout") return method === "POST" ? logout(request, config) : text(405, "sign out with POST");
-  const [, root, rest, branch] = route;
-  if (root == null) {
+  const [, repository, rest, branch] = route;
+  if (repository == null) {
     if (method === "GET" && pathname === "/") return videosPage(request, env, config, {});
     if (method === "POST" && pathname === "/repositories") {
       const name = await field(request, "name");
-      if (!validRoot(name)) return videosPage(request, env, config, { name: ROOT_RULE });
+      if (!validRepository(name)) return videosPage(request, env, config, { name: REPOSITORY_RULE });
       using repo = await makeRepository(env.ARTIFACTS, name);
       return redirect(`/repositories/${name}`);
     }
     return text(405, "not an action of the web app");
   }
-  if (!validRoot(root)) return text(404, ROOT_RULE);
+  if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
   if (rest == null) {
-    if (method === "GET") return mainPage(request, env, config, root);
+    if (method === "GET") return mainPage(request, env, config, repository);
     if (method === "DELETE") {
-      await env.ARTIFACTS.delete(root);
+      await env.ARTIFACTS.delete(repository);
       return redirect("/");
     }
     return text(405, "not an action of the web app");
   }
   if (branch == null)
-    return method === "GET" ? branchesPage(request, env, root) : text(405, "not an action of the web app");
+    return method === "GET" ? branchesPage(request, env, repository) : text(405, "not an action of the web app");
   const name = decodePath(branch);
   if (name == null) return text(404, "not a branch");
-  if (name === "main") return redirect(`/repositories/${root}`);
-  if (method === "GET") return branchPage(request, env, config, root, name, null);
+  if (name === "main") return redirect(`/repositories/${repository}`);
+  if (method === "GET") return branchPage(request, env, config, repository, name, null);
   if (method === "DELETE") {
-    const commit = (await refsOf(env, root))?.find((one) => one.name === name)?.commit;
+    const commit = (await refsOf(env, repository))?.find((one) => one.name === name)?.commit;
     if (commit != null) {
-      using repo = await repository(env.ARTIFACTS, root);
+      using repo = await openRepository(env.ARTIFACTS, repository);
       if (repo != null) await deleteBranch(repo, name, commit);
     }
-    return redirect(`/repositories/${root}/branches`);
+    return redirect(`/repositories/${repository}/branches`);
   }
   if (method === "POST") {
     // Publish: the commit that the page showed. Only Publish moves main (the MCP tool publish).
     const commit = await field(request, "commit");
     if (!/^[0-9a-f]{40}$/.test(commit)) return text(400, "Publish needs the whole commit id");
-    const result = await env.BUILDER.getByName(`publish:${root}`).publish(root, commit);
-    if ("refused" in result) return branchPage(request, env, config, root, name, `publish refused: ${result.refused}`);
-    return redirect(`/repositories/${root}`);
+    const result = await env.BUILDER.getByName(`publish:${repository}`).publish(repository, commit);
+    if ("refused" in result)
+      return branchPage(request, env, config, repository, name, `publish refused: ${result.refused}`);
+    return redirect(`/repositories/${repository}`);
   }
   return text(405, "not an action of the web app");
 }

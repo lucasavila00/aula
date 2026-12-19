@@ -1,4 +1,4 @@
-// The inputs of a test run (#1461): an English root with no root theme.
+// The inputs of a test run (#1461): an English repository with no repository theme.
 import {
   type AulaChapter,
   type AulaVideo,
@@ -12,9 +12,9 @@ import {
 import type { NarratedChapter } from "aula-voice";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The inputs of an English root with no `aula.json` theme. */
+/** The inputs of an English repository with no `aula.json` theme. */
 export const EN: VideoInputs = {
-  rootTheme: {},
+  repositoryTheme: {},
   language: "en",
   warningsAreErrors: false,
 };
