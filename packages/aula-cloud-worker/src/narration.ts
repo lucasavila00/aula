@@ -123,15 +123,27 @@ export class Narration extends WorkerEntrypoint<Env, { builder: string }> {
       }
       const bytes = new Uint8Array(await request.arrayBuffer());
       if (bytes.length > MAX_CUE_BYTES) return new Response("the cue is too large\n", { status: 413 });
-      await this.env.BUNDLES.put(cueKey(hash), bytes, {
+      // R2 is immutable (ADR 33): the Worker writes a cue only when its key is free. The same key
+      // with other bytes fails the step.
+      const stored = await this.env.BUNDLES.put(cueKey(hash), bytes, {
         httpMetadata: { contentType: "application/octet-stream" },
+        onlyIf: new Headers({ "If-None-Match": "*" }),
       });
+      if (stored == null) {
+        const kept = await this.env.BUNDLES.get(cueKey(hash));
+        const same = kept != null && sameBytes(new Uint8Array(await kept.arrayBuffer()), bytes);
+        if (!same) return new Response(`R2 has the cue ${hash} with other bytes\n`, { status: 409 });
+      }
       await builder.narratedCue(hash);
       return new Response(null, { status: 204 });
     }
     return new Response("the Container may only ask for the narration of cloud/voice\n", { status: 403 });
   }
 }
+
+/** Whether `a` and `b` have the same bytes. */
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
+  a.length === b.length && a.every((byte, at) => byte === b[at]);
 
 /** The speech of `text` from the `AI` binding as a WAV file, or the error of the call. */
 async function speak(env: Env, text: string): Promise<{ wav: Uint8Array<ArrayBuffer> } | { failed: string }> {

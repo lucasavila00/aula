@@ -122,6 +122,8 @@ export async function wranglerDev(app: string, log: string, registry: string) {
     () => undefined,
   );
   return {
+    /** All the output of `wrangler dev` so far: the logs of the Worker and of the builds. */
+    log: dev.log,
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
       await writeFile(test.info().outputPath(log), dev.log());

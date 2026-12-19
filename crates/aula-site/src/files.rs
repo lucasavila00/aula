@@ -1762,6 +1762,15 @@ mod tests {
     }
 
     #[test]
+    fn a_site_has_every_voice_but_cloud_voice() {
+        let every = SiteFilesOptions { bundled: None, ..options() };
+        let ids: Vec<&str> = site_voices(&every).iter().map(|voice| voice.id).collect();
+        assert_eq!(ids.len(), catalog::voices().len() - 1);
+        assert!(!ids.contains(&"cloud/voice"));
+        assert_eq!(ids.first(), Some(&"aula/aula"));
+    }
+
+    #[test]
     fn an_earlier_bundle_without_files_or_with_a_file_out_of_the_folder_is_an_error() {
         for bundle in [
             "not json",

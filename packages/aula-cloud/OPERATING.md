@@ -69,6 +69,7 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 | `language` | `AULA_LANGUAGE`      | The language of the videos that the app builds: `en`, `pt-BR` or `es`.                                                                                                                                          | Ask the person.               |
 | `traces`   |                      | `true` turns on Workers traces. Refer to [A slow page](#a-slow-page). The default is `false`.                                                                                                                   | Leave it out.                 |
 |            | `OIDC_CLIENT_SECRET` | A secret: the secret of the client `clientId`.                                                                                                                                                                  | The issuer (step 4).          |
+|            | `CLOUD_VOICE`        | A secret, not necessary: the voice of the model of the voice Cloud. The default is `Kore`. Refer to [The voice Cloud](#the-voice-cloud).                                                                         | Leave it out.                 |
 
 - The hosts of `app` and `media` become the two custom domains of the Worker.
 - Do not guess a value that the person must give.
@@ -181,10 +182,21 @@ The API token is an account token with these permissions:
 
 | Scope                     | Permissions                                                                                                                                           |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The account               | Workers Scripts Write, Workers Containers Write, D1 Write, Workers R2 Storage Write, Workers KV Storage Write, Artifacts Write, Account Settings Read |
+| The account               | Workers Scripts Write, Workers Containers Write, D1 Write, Workers R2 Storage Write, Workers KV Storage Write, Artifacts Write, Workers AI Read, Account Settings Read |
 | The zone of the two hosts | Workers Routes Write, Zone Read                                                                                                                       |
 
 On the Free and Pro plans of Cloudflare, a Worker takes a request body of at most 100 MB. That limits a git push.
+
+## The voice Cloud
+
+The voice **Cloud** (`cloud/voice`) is the voice of the install. Cloudflare AI speaks it, with the model `google/gemini-3.8-flash-tts`, through the `AI` binding of the Worker. Only aula-cloud has it: `aula site`, `aula web` and `aula export` do not.
+
+| Item | What |
+| --- | --- |
+| The cost | Workers AI bills each call. Load AI credits on the Cloudflare account before the first build. |
+| When | The step `narration` of each build, after `aula check`. It makes each cue of the videos that R2 does not have, at `cues/<sha256>`. A changed cue is a new call; an unchanged cue is not. A play makes no call. |
+| A failed call | The build fails at the step `narration`, with the error of Cloudflare AI. Push again, or start the build again. |
+| The voice of the model | `CLOUD_VOICE`, for example `Puck`: `npx wrangler secret put CLOUD_VOICE`. A new voice makes new cues at the next build of each commit. |
 
 ## The hosted files of the language
 
@@ -215,7 +227,7 @@ You do not set it: the MCP tool `remote` tells the agent that makes the video to
 
 ## Run it on this machine
 
-Run `npx wrangler dev --port 8787 --ip 127.0.0.1 --no-infer-origin-from-routes` in the folder of the install, after `npx aula-cloud wrangler`, with a `.dev.vars` file that has the local values. They win over the vars of `aula-cloud.jsonc`. Without `--no-infer-origin-from-routes`, the Worker sees the host of the first route, not the two local origins:
+Run `npx wrangler dev --port 8787 --ip 127.0.0.1 --no-infer-origin-from-routes` in the folder of the install, after `npx aula-cloud wrangler --dev`, with a `.dev.vars` file that has the local values. They win over the vars of `aula-cloud.jsonc`. Without `--no-infer-origin-from-routes`, the Worker sees the host of the first route, not the two local origins:
 
 ```
 APP_URL=http://localhost:8787
@@ -230,6 +242,7 @@ OIDC_CLIENT_SECRET=<the secret of the client>
 | The media origin    | `http://127.0.0.1:8787` (the same port, another host name)                                                      |
 | The issuer          | `http://127.0.0.1:8080/realms/aula`, with the client `aula-cloud` and the secret of the tests. You must run it. |
 | Docker              | For the builds.                                                                                                 |
+| Cloudflare AI       | None: with `--dev`, the binding `AI` is the entrypoint `DevAI` of the Worker. It answers a tone of 60 ms for each character, and logs each call. |
 | Git 2.32 or later   | For the git repositories.                                                                                       |
 
 ## Check a deploy
@@ -301,7 +314,7 @@ A trace gives the time of each binding call and subrequest of one request: D1, R
 | The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                       |
 | The logs of `wrangler dev` | Its output.                                                                                                                                                                                |
 
-For each pushed commit, the app runs a build in a new Container: `npm ci`, `player`, `aula check`, `aula site`. The Worker logs the time of each step:
+For each pushed commit, the app runs a build in a new Container: `npm ci`, `player`, `aula check`, `narration`, `aula site`. The Worker logs the time of each step:
 
 ```
 aula-cloud build finance@1a2b3c4: start 2.1 s
@@ -309,6 +322,7 @@ aula-cloud build finance@1a2b3c4: fetch 0.8 s
 aula-cloud build finance@1a2b3c4: npm ci 41.3 s
 aula-cloud build finance@1a2b3c4: player 0.1 s
 aula-cloud build finance@1a2b3c4: aula check 95.0 s
+aula-cloud build finance@1a2b3c4: narration 30.2 s
 aula-cloud build finance@1a2b3c4: aula site 20.4 s
 aula-cloud build finance@1a2b3c4: player 0.1 s
 aula-cloud build finance@1a2b3c4: store 0.8 s
@@ -322,8 +336,9 @@ The build of a publish that merges has `with main` after the commit, and a step 
 | `the repository needs hosted files that this app does not have: …`                                                                                          | R2 does not have a hosted file that the build asked for.  | Check that npm has the aula version of the repository, then run the build again. |
 | `player failed: no player for aula <version>`                                                                                                               | npm has no player for the aula version of the repository. | Use an aula version that has a release on npm.                                   |
 | `npm ci failed`, `aula check failed` or `aula site failed`                                                                                                  | The repository.                                           | None in the install: the agent that makes the video fixes it.                    |
+| `narration failed: … Cloudflare AI …`                                                                                                                       | A call of Cloudflare AI failed.                           | Load AI credits, check `CLOUD_VOICE`, then run the build again.                  |
 
-A build has 30 minutes, and the app does not start it again. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files in R2.
+A build has 30 minutes, and the app does not start it again. The Worker logs a JSON line at the end of each step of a build (`"message": "aula-cloud build step"`, with the repository, the commit, the step and its milliseconds), and one at the end of the build (`"aula-cloud build ended"`). `wrangler tail` and the Workers logs show them. The Container has no Internet and no token: it reads only the commit, npm's registry and the hosted files in R2, and asks the Worker for the speech of the voice Cloud.
 
 ## What R2 holds
 
@@ -334,6 +349,7 @@ A build has 30 minutes, and the app does not start it again. The Worker logs a J
 | `running/<repository>/<commit>.json` | The step of a build that runs. The build deletes it when it ends.                                                                                  | `list` shows only `building` for that commit.                                                                     |
 | `hosted/<sha256>/<name>`             | The hosted files of the language.                                                                                                                  | Each build fails, and the repositories with `cloud` cannot download them. Delete the install and deploy it again. |
 | `players/<version>/…`                | The files of the player of an aula version.                                                                                                        | Each video of that version stops, until the next build fetches the player from npm again.                         |
+| `cues/<sha256>`                      | A finished cue of the voice Cloud: its sound and its word times. A cue never changes.                                                              | The voice Cloud stops at that cue, until the next build of the commit makes it again.                             |
 
 ## Never do this
 
