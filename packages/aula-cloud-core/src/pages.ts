@@ -92,22 +92,6 @@ export type BuildDetail = Omit<BuildRow, "deployment"> & {
     | undefined;
 };
 
-/** Where a publish came from. */
-export type DeploymentVia = "mcp" | "web";
-
-/** A deployment row of the lists and its page. */
-export type DeploymentRow = {
-  readonly id: number;
-  readonly repository: string;
-  readonly commit: string;
-  readonly build: string;
-  readonly user: string;
-  readonly via: DeploymentVia;
-  readonly at: string;
-  readonly time: string;
-  readonly videos: readonly VideoLink[];
-};
-
 /** A person's verdict on a commit of a branch. */
 export type VerdictState = "approved" | "changes";
 
@@ -139,13 +123,21 @@ export type BranchRow = {
   readonly check: Check;
 };
 
-/** One commit of a branch's history, with the state of its build. */
+/** Who published a commit of main, and when. */
+export type PublishedBy = {
+  readonly user: string;
+  readonly at: string;
+};
+
+/** One commit of a branch's history, with the state of its build. A commit of main can also
+ * say who published it. */
 export type CommitRow = {
   readonly hash: string;
   readonly message: string;
   readonly author: string;
   readonly time: string;
   readonly check: Check;
+  readonly published?: PublishedBy | null | undefined;
 };
 
 /** One commit and the links of its videos when its build passed. */
@@ -249,23 +241,6 @@ export type BuildProps = PageProps & {
   readonly build: BuildDetail;
 };
 
-/** The props of the page of all the deployments. */
-export type DeploymentsProps = PageProps & {
-  readonly repository: string | null | undefined;
-  readonly deployments: readonly DeploymentRow[];
-};
-
-/** The props of the page of the deployments of one repository. */
-export type RepositoryDeploymentsProps = PageProps & {
-  readonly repository: string;
-  readonly deployments: readonly DeploymentRow[];
-};
-
-/** The props of the page of one deployment. */
-export type DeploymentProps = PageProps & {
-  readonly deployment: DeploymentRow;
-};
-
 /** The name of each Inertia page, and the type of its props. The Worker sends a page by this
  * name, and the web app renders it. A name that is not here, or props of another page, is a
  * type error. */
@@ -281,41 +256,35 @@ export type Pages = {
   Builds: BuildsProps;
   RepositoryBuilds: RepositoryBuildsProps;
   Build: BuildProps;
-  Deployments: DeploymentsProps;
-  RepositoryDeployments: RepositoryDeploymentsProps;
-  Deployment: DeploymentProps;
 };
 
-/** The page of a repository. */
-export const repositoryUrl = (repository: string): string => `/repositories/${repository}`;
+/** The page of a repository. The web app says project. */
+export const repositoryUrl = (repository: string): string => `/projects/${repository}`;
 
 /** A path in a URL: each segment, encoded. */
 const encodedPath = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
-/** The page of a branch of a repository. */
+/** The page of a branch of a repository. The web app says draft. */
 export const branchUrl = (repository: string, branch: string): string =>
-  `/repositories/${repository}/branches/${encodedPath(branch)}`;
+  `/projects/${repository}/drafts/${encodedPath(branch)}`;
 
 /** The route of a verdict on a branch of a repository. */
-export const verdictUrl = (repository: string): string => `/repositories/${repository}/verdict`;
+export const verdictUrl = (repository: string): string => `/projects/${repository}/verdict`;
 
 /** The number of commits on one page of the history of a branch. */
 export const COMMITS_PER_PAGE = 30;
 
 /** The history of a branch of a repository, at a page that starts after `offset` commits. */
 export const commitsUrl = (repository: string, branch: string, offset?: number | null | undefined): string => {
-  const path = `/repositories/${repository}/commits/${encodedPath(branch)}`;
+  const path = `/projects/${repository}/commits/${encodedPath(branch)}`;
   return offset != null && offset > 0 ? `${path}?offset=${String(offset)}` : path;
 };
 
 /** The page of one commit of a repository. */
-export const commitUrl = (repository: string, commit: string): string => `/repositories/${repository}/commit/${commit}`;
+export const commitUrl = (repository: string, commit: string): string => `/projects/${repository}/commit/${commit}`;
 
 /** The page of a build: its id, `<repository>@<commit>`. */
 export const buildUrl = (id: string): string => `/builds/${id}`;
-
-/** The page of a deployment. */
-export const deploymentUrl = (id: number): string => `/deployments/${String(id)}`;
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {
