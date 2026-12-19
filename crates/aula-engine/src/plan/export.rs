@@ -133,8 +133,14 @@ pub(crate) fn export_plan(
                     .captions
                     .iter()
                     .map(|block| {
-                        let drawn = crate::caption::picture(&block.lines, size, colors, None)
-                            .map_err(crate::caption_error)?;
+                        let drawn = crate::caption::picture(
+                            &block.lines,
+                            size,
+                            colors,
+                            None,
+                            crate::caption::EXPORT_HEIGHT,
+                        )
+                        .map_err(crate::caption_error)?;
                         Ok(ExportCaption {
                             from: block.from,
                             to: block.to,
