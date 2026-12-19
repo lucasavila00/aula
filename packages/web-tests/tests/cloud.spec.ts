@@ -56,9 +56,9 @@ import { rpc, showInHost } from "../mcp-host.ts";
 // commit, Publish makes the first main), and `publish` (a fast-forward, a merge and a conflict).
 // A second repository of one video, "onboarding", is built and published too. The web app signs in at
 // Keycloak, creates a repository, lists the published videos of each repository and plays one,
-// plays a video of main in a frame, shows a branch (its check, its code diff, its video beside the
-// video of main), publishes it (the home page shows its new title), deletes a branch and deletes a
-// repository. Only in Chromium: the other browsers play the same player in
+// plays a video of main in a frame, shows a branch (its history with its builds, a commit's diff
+// and videos, its check, its code diff, its video beside the video of main), publishes it (the home
+// page shows its new title), deletes a branch and deletes a repository. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
 
 /** The CLI of this checkout. */
@@ -1007,6 +1007,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     await expect(tabs.getByRole("link", { name: "Branches", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "History", exact: true })).toHaveAttribute(
+      "href",
+      "/repositories/finance/commits/main",
+    );
     const series = page.getByRole("region", { name: "Finance", exact: true });
     await expect(series.getByRole("heading", { name: "Finance" })).toBeVisible();
     await expect(series).toContainText("2 videos");
@@ -1029,13 +1033,17 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       "/repositories/finance/tree",
       "/repositories/finance/tree/main",
       "/repositories/finance/blob/main/aula.json",
+      "/repositories/finance/commits/bob/columns",
+      `/repositories/finance/commit/${commits["bob/columns"] ?? ""}`,
     ]) {
       const answer = await fetch(`${APP}${path}`, { redirect: "manual" });
       expect(answer.status, path).toBe(404);
     }
-    // The reader pages of the deployments are open.
+    // The reader pages of the deployments, and the history of main and its commits, are open.
     expect((await fetch(`${APP}/deployments`)).status).toBe(200);
     expect((await fetch(`${APP}/repositories/finance/deployments`)).status).toBe(200);
+    expect((await fetch(`${APP}/repositories/finance/commits/main`)).status).toBe(200);
+    expect((await fetch(`${APP}/repositories/finance/commit/${base}`)).status).toBe(200);
     expect((await action("/repositories", "POST", { name: "reader" })).status).toBe(404);
     expect((await action("/repositories/finance", "DELETE")).status).toBe(404);
     expect((await action("/repositories/finance/branches/bob/columns", "POST", { commit: base })).status).toBe(404);
@@ -1098,6 +1106,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const tabs = page.getByRole("navigation", { name: "Repository tabs" });
     await expect(tabs.getByRole("link", { name: "Code", exact: true })).toHaveCount(0);
     await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
+    await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
+    const bob = commits["bob/columns"] ?? "";
+    await page.goto(`${APP}/repositories/finance/commit/${bob}`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
 
     // The profile menu shows who is signed in, with developer mode off.
@@ -1355,6 +1366,33 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     const framed = page.frameLocator('iframe[title="two-columns on bob/columns"]');
     await expect(framed.locator(".aula-top-bar")).toHaveCount(0);
     await plays(framed);
+  });
+
+  await test.step("a branch history shows two commits with their builds, and a commit shows its diff and videos", async () => {
+    const bob = commits["bob/columns"] ?? "";
+    await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
+    await page.getByRole("link", { name: "History", exact: true }).click();
+    await page.waitForURL(`${APP}/repositories/finance/commits/bob/columns`);
+    const rows = page.getByRole("list", { name: "Commits" }).getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    const latest = rows.filter({ hasText: "bob/columns" });
+    await expect(latest).toContainText("Alice");
+    await expect(latest).toContainText(bob.slice(0, 7));
+    await expect(latest).toContainText("check passed");
+    const parent = rows.filter({ hasText: "two columns" });
+    await expect(parent).toContainText(base.slice(0, 7));
+    await expect(parent).toContainText("check passed");
+    await latest.getByRole("link").click();
+    await page.waitForURL(`${APP}/repositories/finance/commit/${bob}`);
+    await expect(page.getByRole("heading", { name: "bob/columns", exact: true })).toBeVisible();
+    await expect(page.getByText("check passed")).toBeVisible();
+    const diff = page.getByRole("region", { name: "Code diff" });
+    await expect(diff).toContainText(COLUMNS);
+    await expect(diff).toContainText("Two Columns by Bob");
+    await expect(page.getByRole("link", { name: "Two Columns by Bob", exact: true })).toHaveAttribute(
+      "href",
+      preview("bob/columns", "two-columns"),
+    );
   });
 
   await test.step("Publish in the web app moves main to the branch", async () => {

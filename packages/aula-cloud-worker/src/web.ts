@@ -20,6 +20,7 @@ import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } fr
 import type { TopBarData } from "aula-ui/data";
 import {
   branchUrl,
+  COMMITS_PER_PAGE,
   repositoryUrl,
   splitCodePath,
   videoLinks,
@@ -33,6 +34,10 @@ import {
   type Check,
   type CodeLocation,
   type CodeProps,
+  type CommitDetail,
+  type CommitProps,
+  type CommitRow,
+  type CommitsProps,
   type DeploymentProps,
   type DeploymentRow,
   type DeploymentsProps,
@@ -45,14 +50,16 @@ import {
   type VideosProps,
 } from "aula-cloud-core";
 
-import { type Built, readBuild } from "./build.ts";
+import { type Built, readBuild, readRunning, type Running } from "./build.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { away, page as inertiaPage, type Props, redirect } from "./inertia.ts";
 import { buildOf, builds, deploymentOf, deploymentOfBuild, deployments, type DeploymentRecord } from "./records.ts";
 import {
   branches,
   deleteBranch,
+  descends,
   makeRepository,
+  password,
   REPOSITORY_RULE,
   repository as openRepository,
   validRepository,
@@ -102,9 +109,9 @@ function artifactsHandler(env: Env, config: Settings): (request: Request) => Pro
 }
 
 /** The result of the check of a commit. */
-const check = (built: Built | null | undefined): Check =>
+const check = (built: Built | null | undefined, running?: Running | null | undefined): Check =>
   built == null
-    ? { state: "building" }
+    ? { state: "building", ...(running == null ? {} : { step: running.step }) }
     : "errors" in built
       ? { state: "failed", errors: built.errors }
       : { state: "passed" };
@@ -303,6 +310,117 @@ async function branchesPage(request: Request, env: Env, repository: string): Pro
     props,
     [{ label: repository, href: repositoryUrl(repository) }],
     "Branches",
+  );
+}
+
+/** The history of a branch, newest first, a page of 30 commits: the commit, its author and time,
+ * and the state of its build (its build JSON in R2, or its running step). The icon of each video
+ * and the links are those of the build of the commit. */
+async function commitsPage(
+  request: Request,
+  url: URL,
+  env: Env,
+  level: Level,
+  repository: string,
+  branch: string,
+): Promise<Response> {
+  const refs = await refsOf(env, repository);
+  if (refs == null) return text(404, `there is no repository ${repository}`);
+  if (!refs.some(({ name }) => name === branch)) return text(404, `${repository} has no branch ${branch}`);
+  const offsetText = url.searchParams.get("offset");
+  const parsed = Number(offsetText ?? "0");
+  const offset = Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
+  using repo = await openRepository(env.ARTIFACTS, repository);
+  if (repo == null) return text(404, `there is no repository ${repository}`);
+  const log = await repo.log({ ref: branch, limit: COMMITS_PER_PAGE + 1, offset });
+  const hasMore = log.length > COMMITS_PER_PAGE;
+  const commits: CommitRow[] = await Promise.all(
+    log.slice(0, COMMITS_PER_PAGE).map(async ({ hash, message, author, authoredAt }) => {
+      const built = await readBuild(env.BUNDLES, repository, hash);
+      const running = built == null ? await readRunning(env.BUNDLES, repository, hash) : null;
+      return {
+        hash,
+        message,
+        author: author.name,
+        time: new Date(authoredAt * 1000).toISOString(),
+        check: check(built, running),
+      };
+    }),
+  );
+  const props: Omit<CommitsProps, "level" | "bar" | "current"> = {
+    repository,
+    branch,
+    commits,
+    offset,
+    hasMore,
+  };
+  return page(
+    request,
+    env,
+    level,
+    "Commits",
+    props,
+    [
+      { label: repository, href: repositoryUrl(repository) },
+      ...(branch === "main" ? [] : [{ label: branch, href: branchUrl(repository, branch) }]),
+    ],
+    "Commits",
+  );
+}
+
+/** Whether a commit of the history of main is in main's own history: a reader sees only main. */
+async function commitInMain(env: Env, repository: string, commit: string, main: string): Promise<boolean> {
+  if (commit === main) return true;
+  using repo = await openRepository(env.ARTIFACTS, repository);
+  if (repo == null) return false;
+  const token = await repo.createToken("read", 60);
+  const allowed = await descends(
+    (await repo.info()).remote,
+    { username: "x", password: password(token) },
+    commit,
+    main,
+  );
+  await repo.revokeToken(token.id);
+  return allowed;
+}
+
+/** The page of one commit: its message, author and time, the state of its build, and its videos
+ * when the build passed. The code diff against its parent is loaded by the web app (Kumo's
+ * Artifacts diff view) only with developer mode on, as on the Code tab. */
+async function commitPage(
+  request: Request,
+  env: Env,
+  config: Settings,
+  level: Level,
+  repository: string,
+  sha: string,
+): Promise<Response> {
+  if (!/^[0-9a-f]{40}$/.test(sha)) return text(404, "not found");
+  using repo = await openRepository(env.ARTIFACTS, repository);
+  if (repo == null) return text(404, `there is no repository ${repository}`);
+  const commit = await repo.readCommit(sha);
+  if (commit == null) return text(404, `there is no commit ${sha} in ${repository}`);
+  const built = await readBuild(env.BUNDLES, repository, sha);
+  const running = built == null ? await readRunning(env.BUNDLES, repository, sha) : null;
+  const videos: Video[] =
+    built != null && !("errors" in built) ? await videosOf(env, config, repository, built, sha) : [];
+  const detail: CommitDetail = {
+    hash: commit.hash,
+    message: commit.message,
+    author: commit.author.name,
+    time: new Date(commit.authoredAt * 1000).toISOString(),
+    check: check(built, running),
+    videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
+  };
+  const props: Omit<CommitProps, "level" | "bar" | "current"> = { repository, commit: detail };
+  return page(
+    request,
+    env,
+    level,
+    "Commit",
+    props,
+    [{ label: repository, href: repositoryUrl(repository) }],
+    shortCommit(commit.hash),
   );
 }
 
@@ -554,7 +672,9 @@ export async function web(
   const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
   const deploymentRoute = /^\/deployments(?:\/([^/]+))?$/.exec(pathname);
   const repositoryRoute =
-    /^\/repositories(?:\/([^/]+)(?:\/(branches|tree|blob|builds|deployments)(?:\/(.+))?)?)?$/.exec(pathname);
+    /^\/repositories(?:\/([^/]+)(?:\/(branches|tree|blob|builds|commits|commit|deployments)(?:\/(.+))?)?)?$/.exec(
+      pathname,
+    );
   const app =
     pathname === "/" ||
     pathname === "/logout" ||
@@ -582,6 +702,21 @@ export async function web(
       if (repositoryRoute?.[2] == null) return mainPage(request, env, config, level, repository);
       if (repositoryRoute[2] === "deployments" && repositoryRoute?.[3] == null) {
         return deploymentsPage(request, url, env, config, level, repository);
+      }
+      // A reader sees the history of main only: the history and each commit of main.
+      if (repositoryRoute[2] === "commits" && repositoryRoute[3] != null) {
+        const branch = decodePath(repositoryRoute[3]);
+        if (branch === "main") return commitsPage(request, url, env, level, repository, "main");
+        return text(404, "not found");
+      }
+      if (repositoryRoute[2] === "commit" && repositoryRoute[3] != null) {
+        const sha = decodePath(repositoryRoute[3]);
+        if (sha == null || !/^[0-9a-f]{40}$/.test(sha)) return text(404, "not found");
+        const refs = await refsOf(env, repository);
+        if (refs == null) return text(404, `there is no repository ${repository}`);
+        const main = refs.find(({ name }) => name === "main")?.commit;
+        if (main == null || !(await commitInMain(env, repository, sha, main))) return text(404, "not found");
+        return commitPage(request, env, config, level, repository, sha);
       }
     }
     // A reader gets 404, not 403, for a writer page, so branch names do not leak.
@@ -646,6 +781,20 @@ export async function web(
     if (tail != null) return text(404, "not found");
     if (method !== "GET") return text(405, "not an action of the web app");
     return deploymentsPage(request, url, env, config, level, repository);
+  }
+  if (section === "commits") {
+    if (tail == null) return text(404, "not found");
+    if (method !== "GET") return text(405, "not an action of the web app");
+    const branch = decodePath(tail);
+    if (branch == null) return text(404, "not a branch");
+    return commitsPage(request, url, env, level, repository, branch);
+  }
+  if (section === "commit") {
+    if (tail == null) return text(404, "not found");
+    if (method !== "GET") return text(405, "not an action of the web app");
+    const sha = decodePath(tail);
+    if (sha == null) return text(404, "not found");
+    return commitPage(request, env, config, level, repository, sha);
   }
   if (tail == null) {
     return method === "GET" ? branchesPage(request, env, repository) : text(405, "not an action of the web app");

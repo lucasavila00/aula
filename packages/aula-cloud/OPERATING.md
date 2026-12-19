@@ -112,6 +112,12 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 - The session of the web app lasts as long as its token: `access_token_lifetime`. On a private install, a video link checks the session at the app and gives the media origin a signed grant for one site; the media origin keeps its own cookie for that site for one hour.
 - Access has no `end_session_endpoint`. **Sign out** ends the session of the app and shows `/signed-out`. The session at Access stays.
 
+## The web app
+
+The app has a page for each repository's videos, code, branches and builds, the history of each branch at `/repositories/<repository>/commits/<branch>`, and one commit at `/repositories/<repository>/commit/<sha>`. The history is the first-parent log of the branch, newest first, 30 commits a page (`?offset=`); each row shows the message, author, time, short hash and the state of the build of that commit (passed, failed or building). A commit page shows its message, the links of its videos when the build passed, and, with developer mode on, its code diff against its parent.
+
+A reader of a public install sees the history of `main` and its commits only. A writer sees the history of every branch and of `main`. The **History** link of a repository page opens `main`; a branch page has its own **History** link.
+
 ## The MCP clients
 
 The app is the OAuth server of the MCP clients ([ADR 28](../../docs/adr/28-cloud-own-oauth-for-mcp.md)). A client registers itself (`/register`), so a person gives only the URL of the connector:
@@ -244,7 +250,7 @@ npx wrangler deploy
 
 | You want | Read |
 | --- | --- |
-| The errors of one build | The page of the branch in the web app. It shows the end of the output of the command that failed. |
+| The errors of one build | The page of the branch in the web app, or the history of the branch, which shows the state of each commit's build. The branch page shows the end of the output of the command that failed. |
 | The logs of the Worker | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment. |
 | The logs of `wrangler dev` | Its output. |
 

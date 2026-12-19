@@ -17,7 +17,7 @@ export type PageProps = {
 
 /** The result of the check of a commit: its build (npm ci, aula check, aula site). */
 export type Check =
-  | { readonly state: "building" }
+  | { readonly state: "building"; readonly step?: string | null | undefined }
   | { readonly state: "passed" }
   | { readonly state: "failed"; readonly errors: string };
 
@@ -118,6 +118,20 @@ export type BranchRow = {
   readonly check: Check;
 };
 
+/** One commit of a branch's history, with the state of its build. */
+export type CommitRow = {
+  readonly hash: string;
+  readonly message: string;
+  readonly author: string;
+  readonly time: string;
+  readonly check: Check;
+};
+
+/** One commit and the links of its videos when its build passed. */
+export type CommitDetail = CommitRow & {
+  readonly videos: readonly VideoLink[];
+};
+
 /** A video of a branch, and the link of the same video on main when main has it. */
 export type BranchVideo = Video & {
   readonly main: string | null | undefined;
@@ -173,6 +187,23 @@ export type BranchProps = PageProps & {
   readonly refused: string | null | undefined;
 };
 
+/** The props of the history of a branch of a repository. */
+export type CommitsProps = PageProps & {
+  readonly repository: string;
+  readonly branch: string;
+  readonly commits: readonly CommitRow[];
+  /** How many commits of the history come before this page. */
+  readonly offset: number;
+  /** Whether older commits follow this page. */
+  readonly hasMore: boolean;
+};
+
+/** The props of the page of one commit. */
+export type CommitProps = PageProps & {
+  readonly repository: string;
+  readonly commit: CommitDetail;
+};
+
 /** The props of the page of the code browser of a repository. */
 export type CodeProps = PageProps & {
   readonly repository: string;
@@ -222,6 +253,18 @@ const encodedPath = (path: string): string => path.split("/").map(encodeURICompo
 /** The page of a branch of a repository. */
 export const branchUrl = (repository: string, branch: string): string =>
   `/repositories/${repository}/branches/${encodedPath(branch)}`;
+
+/** The number of commits on one page of the history of a branch. */
+export const COMMITS_PER_PAGE = 30;
+
+/** The history of a branch of a repository, at a page that starts after `offset` commits. */
+export const commitsUrl = (repository: string, branch: string, offset?: number | null | undefined): string => {
+  const path = `/repositories/${repository}/commits/${encodedPath(branch)}`;
+  return offset != null && offset > 0 ? `${path}?offset=${String(offset)}` : path;
+};
+
+/** The page of one commit of a repository. */
+export const commitUrl = (repository: string, commit: string): string => `/repositories/${repository}/commit/${commit}`;
 
 /** The page of a build: its id, `<repository>@<commit>`. */
 export const buildUrl = (id: string): string => `/builds/${id}`;

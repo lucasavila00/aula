@@ -4,7 +4,7 @@ The data of aula-cloud's web pages and chat cards, and the link formats that the
 
 | File | Contents |
 | --- | --- |
-| `src/pages.ts` | `Level`, `Check`, `Video`, `Series`, `RepositoryRow`, `Published`, `BranchRow`, `BranchVideo`, `CodeLocation`, the props of each page, and the link formats (`repositoryUrl`, `branchUrl`, `codeUrl`, `splitCodePath`, `videoLinks`). |
+| `src/pages.ts` | `Level`, `Check`, `Video`, `Series`, `RepositoryRow`, `Published`, `BranchRow`, `CommitRow`, `CommitDetail`, `BranchVideo`, `CodeLocation`, the props of each page, and the link formats (`repositoryUrl`, `branchUrl`, `commitsUrl`, `commitUrl`, `codeUrl`, `splitCodePath`, `videoLinks`). |
 | `src/card.ts` | `Card`, the data of one card of the tool `show`, and `cardLine`. |
 | `src/index.ts` | The package entry: every type and helper above. |
 
