@@ -152,6 +152,8 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
     expect(answer.status, answer.text).toBe(201);
     link = answer.text.trim();
     expect((await fetch(`${APP}/players/${next}/`)).status).toBe(404);
+    // The D1 of the test, written by Wrangler from outside the Worker, once `dev` stops.
+    await dev[Symbol.asyncDispose]();
     wrangler(app, [
       "d1",
       "execute",
@@ -160,7 +162,6 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
       "--command",
       "INSERT INTO upgrade_test (note) VALUES ('from N')",
     ]);
-    await dev[Symbol.asyncDispose]();
   });
 
   await test.step(`npm install of ${next}, then deploy --dry-run prints the plan and writes nothing to the state`, async () => {
@@ -190,6 +191,7 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
     await page.goto(link);
     expect(page.url()).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
     await plays(page);
+    await dev[Symbol.asyncDispose]();
     const rows = wrangler(app, [
       "d1",
       "execute",
@@ -200,6 +202,5 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
       "SELECT note, later FROM upgrade_test",
     ]);
     expect(JSON.parse(rows)).toMatchObject([{ results: [{ note: "from N", later: null }] }]);
-    await dev[Symbol.asyncDispose]();
   });
 });
