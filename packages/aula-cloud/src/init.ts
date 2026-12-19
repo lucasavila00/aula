@@ -28,6 +28,7 @@ const manifest = (name: string, version: string): string =>
 const dotenv = (language: string, secret: string): string => `APP_URL=https://videos.example.com
 MEDIA_URL=https://media.example.com
 OIDC_ISSUER=https://keycloak.example.com/realms/videos
+OIDC_CLIENT_ID=aula-cloud
 AULA_LANGUAGE=${language}
 UPLOAD_SECRET=${secret}
 CLOUDFLARE_ACCOUNT_ID=

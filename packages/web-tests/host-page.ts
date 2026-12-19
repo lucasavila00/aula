@@ -5,7 +5,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { expect, type Page } from "@playwright/test";
+import { expect, type FrameLocator, type Page } from "@playwright/test";
 import { getEngine, memoryStorage, type PinnedFile } from "aula-engine";
 import { packagedFiles, requireTex } from "aula-engine/node";
 
@@ -76,8 +76,8 @@ export async function playerPage(
   return getEngine(bag).site.playerPage(manifest, template, options);
 }
 
-/** Waits until the build of the page is done, and plays. */
-export async function plays(page: Page): Promise<void> {
+/** Waits until the build of the page (or of the player in a frame) is done, and plays. */
+export async function plays(page: Page | FrameLocator): Promise<void> {
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   await page.locator("main .play").click();

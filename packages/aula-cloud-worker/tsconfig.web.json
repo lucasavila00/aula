@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The web app runs in the browser; esbuild bundles it (scripts/build.ts).
+    "lib": ["es2024", "dom", "dom.iterable", "esnext.disposable"],
+    "types": [],
+    "jsx": "react-jsx",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    // Cloudflare's Kumo block (web/kumo/, copied as `kumo add` writes it) has no `override`.
+    "noImplicitOverride": false
+  },
+  "include": ["web/**/*.ts", "web/**/*.tsx"],
+  "exclude": ["node_modules", "dist"]
+}

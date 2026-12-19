@@ -1,5 +1,5 @@
 // `pnpm build`, after the build of the Worker (packages/aula-cloud-worker) and after `tsc` compiles
-// src/ into dist/: copies the Worker and its licenses into dist/, and writes the manifest of the
+// src/ into dist/: copies the Worker, its web app and its licenses into dist/, and writes the manifest of the
 // published package (package.publish.json, which `prepack` puts in place of package.json): the
 // bin of dist/, no script, and the dependencies of package.json (Wrangler and each released
 // player) with the player of this version, `aula-player-<version>`.
@@ -12,6 +12,7 @@ const WORKER = join(PACKAGE, "../aula-cloud-worker/dist");
 
 cpSync(join(WORKER, "worker.js"), join(PACKAGE, "dist/worker.js"));
 cpSync(join(WORKER, "licenses"), join(PACKAGE, "dist/licenses"), { recursive: true });
+cpSync(join(WORKER, "app"), join(PACKAGE, "dist/app"), { recursive: true });
 
 const json: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
 if (typeof json !== "object" || json == null) throw new Error("package.json is not an object");
