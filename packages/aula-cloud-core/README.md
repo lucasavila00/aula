@@ -8,7 +8,7 @@ The data of aula-cloud's web pages and chat cards, the finished cues of `cloud/v
 | `src/version.ts` | `Version`: a commit of `main` (ADR 31). `versionMessage` writes its message (the title and the trailers), `parseVersion` reads it back or refuses it, and `versionsOf` numbers the first-parent log of `main`. |
 | `src/diff.ts` | `Snapshot` and its items, chapters and videos, `Diff` and its videos and chapters, and `StoredDiff` with its base commit. |
 | `src/card.ts` | `Card`, the data of one card of the tool `show` (the title, project, draft or published, and link), and `cardLine`. |
-| `src/parsers.ts` | `CloudVoiceJson`: the voice and build of the finished cues of `cloud/voice` of a site, and its Beff parser (`Parsers.CloudVoiceJson`). |
+| `src/parsers.ts` | `CloudVoiceJson` (the voice, build and cue hashes of the finished cues of `cloud/voice` of a site), `CloudBuildResult` and its errors and times, `NarrationCuesRequest` and `NarrationCuesAnswer` of contract 1, and their Beff parsers (`Parsers`). |
 | `src/index.ts` | The package entry: every type and helper above. |
 
-`aula-cloud-worker` uses it for the props that it sends, the cards that it returns and the `CloudVoiceJson` that it writes for a site; `aula-cloud-client` uses it for the pages and the card view; `aula-player` reads `CloudVoiceJson` with its parser. The shared types make a wrong prop a type error in both.
+`aula-cloud-worker` uses it for the props that it sends, the cards that it returns, the `CloudVoiceJson` that it writes for a site and each narration request; `@beff/aula-cli` uses it for the `result.json` and the narration answers of `aula cloud-build`; `aula-cloud-client` uses it for the pages and the card view; `aula-player` reads `CloudVoiceJson` with its parser. The shared types make a wrong prop a type error in both.

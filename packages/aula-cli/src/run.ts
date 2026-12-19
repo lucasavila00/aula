@@ -139,6 +139,33 @@ export async function run(
   }
 }
 
+/** The options of `cloud-build`: whether `--contracts` was given, the contract number, the
+ * narration service URL, the base folder (absolute; none when absent) and the output folder
+ * (absolute; none when absent). `parseArgs` checks that a value is a number and a contract number
+ * that this aula writes. */
+export function cloudBuildOptions(
+  cwd: string,
+  args: Args,
+): {
+  contracts: boolean;
+  contract: number | null | undefined;
+  narration: string | null | undefined;
+  base: string | null | undefined;
+  out: string | null | undefined;
+} {
+  const contract = args.values.get("--contract");
+  const narration = args.values.get("--narration");
+  const base = args.values.get("--base");
+  const out = args.values.get("--out");
+  return {
+    contracts: args.flags.has("--contracts"),
+    contract: typeof contract === "number" ? contract : undefined,
+    narration: typeof narration === "string" ? narration : undefined,
+    base: typeof base === "string" ? path.resolve(cwd, base) : undefined,
+    out: typeof out === "string" ? path.resolve(cwd, out) : undefined,
+  };
+}
+
 /** The options of `web`: the repository (absolute), the port, the listen host (none: the engine's
  * default), and `--include-drafts`. */
 export function webOptions(

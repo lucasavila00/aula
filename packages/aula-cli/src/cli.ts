@@ -207,7 +207,8 @@ const capabilities = Capabilities.create<CliCapability>({
 const { host } = await import("./video.ts");
 const { selectVideo, withRepository } = await import("./workspace-load.ts");
 const { commandLine } = await import("./args.ts");
-const { checkOptions, diffOptions, repositoryOf, run, siteOptions, webOptions } = await import("./run.ts");
+const { checkOptions, cloudBuildOptions, diffOptions, repositoryOf, run, siteOptions, webOptions } =
+  await import("./run.ts");
 
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
@@ -225,6 +226,12 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const { command, args } = line;
+  // `aula cloud-build --contracts` reads no repository and needs no engine: it prints the numbers.
+  if (command === "cloud-build" && args.flags.has("--contracts")) {
+    const { CLOUD_CONTRACTS } = await import("./cloud-build.ts");
+    capabilities.log.out(CLOUD_CONTRACTS.join("\n"));
+    return 0;
+  }
   // With --json, an error that stops the command, from here on, is one JSON object on stdout, not
   // text. Arguments that do not parse print text: there, --json is not known.
   if (!args.flags.has("--json")) return await start(command, args);
@@ -293,6 +300,11 @@ async function installAula(folder: string, version: string, dryRun: boolean): Pr
 async function runCommand(command: CommandName, args: Args): Promise<number> {
   const engine = await getEngineMemoized(capabilities);
   const plan = engine.engine.planCommand(command);
+  if (command === "cloud-build") {
+    const { cloudBuild } = await import("./cloud-build.ts");
+    const options = cloudBuildOptions(cwd, args);
+    return (await cloudBuild(capabilities, cwd, repositoryOf(cwd, args), options)) ? 0 : 1;
+  }
   if (command === "web") {
     const options = webOptions(cwd, args);
     const { serve } = await import("./web/server.ts");

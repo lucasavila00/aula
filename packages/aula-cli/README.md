@@ -2,6 +2,8 @@
 
 The `aula` command of [aula](https://github.com/lucasavila00/aula): it runs chapter modules on the [`@beff/aula`](https://www.npmjs.com/package/@beff/aula) engine, checks and lints them, writes PNG pictures for review, exports MP4 videos, makes websites, and serves the web player, which narrates in the browser: aula-voice on WebAssembly.
 
+`aula cloud-build` writes the whole build of a root for aula-cloud: the check, the narration of `cloud/voice`, the site and the diff from the base. It writes the contract 1 of aula-cloud, which `reference/cloud-build.md` of `@beff/aula-method` gives.
+
 It needs Node 26. Narration (aula-voice, the voice `aula/aula`) needs only Node. A voice id is `<provider>/<voice>`: `aula/aula` or `phonon/<name>`. `aula export` needs ffmpeg. `aula --help` lists the commands. `reference/cli.md` of `@beff/aula-method` has the rest, and its `METHOD.md` has the setup.
 
 The package has no model file and no music file: the first command that narrates or times a video downloads the narrator's weight file into the asset cache (`~/.cache/aula/assets/`, which `AULA_CACHE` moves), and a video's music bed downloads its stems there too. `reference/site.md` ("The model file") and `reference/narration.md` ("The music bed") of `@beff/aula-method` have the aula-voice release, the download and the music.

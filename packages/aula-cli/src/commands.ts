@@ -91,6 +91,38 @@ type Draw =
   | RunStorageCapability
   | ThreadCapability;
 
+/** One error of the check of a repository, as `cloud-build` writes it to `result.json`: its video,
+ * its chapter (null for the video or the repository), the message and the fix. */
+export interface CheckError {
+  readonly video: string;
+  readonly chapter: number | null | undefined;
+  readonly message: string;
+  readonly fix: string | null | undefined;
+}
+
+/** Adds the errors of `findings` for `video` and `chapter` to `errors`. */
+function collectCheckErrors(
+  video: string,
+  chapter: number | null | undefined,
+  findings: readonly Diagnostic[],
+  errors: CheckError[],
+): void {
+  for (const finding of findings) {
+    if (finding.severity !== "error") continue;
+    errors.push({ video, chapter, message: finding.message, fix: finding.hint == null ? null : finding.hint });
+  }
+}
+
+/** Adds the errors of the checked model `model` of `video` to `errors`: those of the video, then
+ * those of each chapter and its items. Chapter numbers count the title card as 0. */
+function collectModelErrors(video: string, model: VideoTimeline, errors: CheckError[]): void {
+  collectCheckErrors(video, null, model.findings, errors);
+  model.chapters.forEach((chapter, index) => {
+    collectCheckErrors(video, index + 1, chapter.findings, errors);
+    for (const item of chapter.items) collectCheckErrors(video, index + 1, item.findings, errors);
+  });
+}
+
 /** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
 async function withWork<T>(
   capabilities: Capabilities<EnvCapability | FsCapability>,
@@ -311,6 +343,7 @@ export async function checkRepository(
   videoId?: string | null | undefined,
   site?: boolean | null | undefined,
   snapshot?: string | null | undefined,
+  errors?: CheckError[] | null | undefined,
 ): Promise<boolean> {
   const found = await withRepository(
     capabilities,
@@ -376,14 +409,15 @@ export async function checkRepository(
               checks.thumbnails(),
               snapshot == null ? undefined : thumbnailScenes,
             );
-      const failedVideo = async (index: number, error: Error): Promise<void> => {
+      const failedVideo = async (index: number, id: string, error: Error): Promise<void> => {
         const diagnostics = diagnosticsOf(capabilities, error, built.host);
+        if (errors != null) collectCheckErrors(id, null, diagnostics, errors);
         showProgress(capabilities, checks.failed(index, diagnostics));
       };
       const checkOne = async (video: LazyVideo, index: number): Promise<void> => {
         const chapterLoad = await chapters(video.id);
         if (chapterLoad._tag === "Left") {
-          await failedVideo(index, chapterLoad.left);
+          await failedVideo(index, video.id, chapterLoad.left);
           return;
         }
         try {
@@ -410,6 +444,7 @@ export async function checkRepository(
                 ),
                 snapshot: null,
               };
+          if (errors != null) collectModelErrors(video.id, made.model, errors);
           showProgress(capabilities, checks.checked(index, made.model));
           if (wantSnapshot && made.snapshot != null) {
             let thumbnail = thumbnailScenes.get(video.id);
@@ -433,7 +468,7 @@ export async function checkRepository(
           }
         } catch (error: unknown) {
           if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
-          await failedVideo(index, error);
+          await failedVideo(index, video.id, error);
         }
       };
 
@@ -465,7 +500,14 @@ export async function checkRepository(
               built,
               projects.map((each) => each.video.id),
             );
-      showProgress(capabilities, checks.series(path.basename(folder), [...series, ...layout]));
+      const seriesFindings = [...series, ...layout];
+      if (errors != null) {
+        const asErrors = built.declared.warningsAreErrors
+          ? seriesFindings.map((finding) => ({ ...finding, severity: "error" as const }))
+          : seriesFindings;
+        collectCheckErrors(path.basename(folder), null, asErrors, errors);
+      }
+      showProgress(capabilities, checks.series(path.basename(folder), seriesFindings));
       const end = checks.end();
       printCheckLines(capabilities, end.lines);
       if (snapshot != null && end.ok) {
@@ -494,7 +536,13 @@ export async function checkRepository(
       return { _tag: "Right", right: end.ok };
     },
   );
-  if (found._tag === "Left") throw new Problems(found.left);
+  if (found._tag === "Left") {
+    if (errors != null) {
+      collectCheckErrors(path.basename(folder), null, found.left, errors);
+      return false;
+    }
+    throw new Problems(found.left);
+  }
   return found.right;
 }
 

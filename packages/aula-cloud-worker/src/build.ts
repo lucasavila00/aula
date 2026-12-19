@@ -404,6 +404,7 @@ export class Builder extends DurableObject<Env> {
     | {
         steps: Steps;
         build: string | null | undefined;
+        cues: readonly string[];
         total: number;
         made: Set<string>;
         asked: Set<string>;
@@ -418,18 +419,19 @@ export class Builder extends DurableObject<Env> {
 
   /** The Container asked for `total` cues of the build of aula `build`, and R2 does not have
    * `missing`: they are the cues that it can give. */
-  async narrationCues(build: string, total: number, missing: readonly string[]): Promise<void> {
+  async narrationCues(build: string, cues: readonly string[], missing: readonly string[]): Promise<void> {
     const narration = this.narration;
     if (narration == null) throw new Error("the Container asked for cues outside the step narration");
     narration.build = build;
-    narration.total = total;
+    narration.cues = cues;
+    narration.total = cues.length;
     narration.asked = new Set(missing);
     narration.made = new Set();
     await this.showNarration();
   }
 
   /** Whether the Container may give the cue `hash`: the build asked for it. */
-  expectsCue(hash: string): boolean {
+  async expectsCue(hash: string): Promise<boolean> {
     return this.narration?.asked.has(hash) ?? false;
   }
 
@@ -835,7 +837,8 @@ export class Builder extends DurableObject<Env> {
     this.narration = null;
     for (const [name, command] of STEPS) {
       await steps.next(name);
-      if (name === "narration") this.narration = { steps, build: null, total: 0, made: new Set(), asked: new Set() };
+      if (name === "narration")
+        this.narration = { steps, build: null, cues: [], total: 0, made: new Set(), asked: new Set() };
       if (command == null) {
         // The player of the CLI's aula version, in R2 before `aula check` asks for its hosted files.
         const version = await cliVersion(container);
@@ -1039,8 +1042,10 @@ export class Builder extends DurableObject<Env> {
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of storeSite.
     // The finished cues of the site: the build of aula that `aula narrate` gave.
-    const build = this.narration?.build;
-    const cloud: CloudVoiceJson | null | undefined = build == null ? null : { voice: cueVoice(this.env), build };
+    const narration = this.narration;
+    const build = narration?.build;
+    const cloud: CloudVoiceJson | null | undefined =
+      build == null ? null : { voice: cueVoice(this.env), build, cues: narration?.cues ?? [] };
     const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId(), cloud);
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if ("refused" in stored) {

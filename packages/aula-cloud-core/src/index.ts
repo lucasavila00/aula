@@ -3,7 +3,14 @@
 // Worker API.
 export { cardLine } from "./card.ts";
 export { Parsers } from "./parsers.ts";
-export type { CloudVoiceJson } from "./parsers.ts";
+export type {
+  CloudBuildError,
+  CloudBuildResult,
+  CloudBuildTimes,
+  CloudVoiceJson,
+  NarrationCuesAnswer,
+  NarrationCuesRequest,
+} from "./parsers.ts";
 export { parseVersion, versionMessage, versionsOf } from "./version.ts";
 export type { MainCommit, Squashed, Version, VersionMessage } from "./version.ts";
 export type { Card } from "./card.ts";

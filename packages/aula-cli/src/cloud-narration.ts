@@ -2,6 +2,7 @@
 // build gives the narration service of its Worker at <url>: the Container of the build has no
 // Internet, and only the Worker holds the `AI` binding of Cloudflare AI.
 //
+// The narration protocol is contract 1 (reference/cloud-build.md of @beff/aula-method):
 // - `GET <url>/voice`: the voice of the cue keys (the model and the voice of the install).
 // - `POST <url>/cues` with `{ build, cues }`: the hashes of the cues that aula-cloud does not have.
 // - `POST <url>/speech` with the text of one sentence: its speech, a WAV file.
@@ -15,6 +16,7 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
+import { type NarrationCuesAnswer, type NarrationCuesRequest, Parsers } from "aula-cloud-core";
 import { resolveChapters } from "@beff/aula";
 import {
   type AssetsCapability,
@@ -24,6 +26,7 @@ import {
   getCatalogMemoized,
   getEngineMemoized,
   narrationScript,
+  parseJson,
   Problems,
   type RunStorageCapability,
   type ScriptCue,
@@ -38,7 +41,7 @@ import { withRepository } from "./workspace-load.ts";
 /** The cues of `cloud/voice` that a build makes at the same time. */
 const AT_ONCE = 4;
 
-/** What `aula narrate` uses. */
+/** What the narration uses. */
 type NarrateCapabilities = Capabilities<
   AssetsCapability | FsCapability | HttpCapability | LogCapability | NarratorCapability | RunStorageCapability
 >;
@@ -50,6 +53,16 @@ interface CloudCue {
   hash: string;
 }
 type ScriptLanguage = Parameters<typeof cueKeyOf>[1];
+
+/** What the narration of a cloud build gave: the voice of the cue keys, the build of aula that
+ * made the cues, the hashes of all cues of the site (in the order of the videos), and the bytes of
+ * each finished cue that the build made. */
+export interface CloudNarration {
+  readonly voice: string;
+  readonly build: string;
+  readonly cues: readonly string[];
+  readonly made: ReadonlyMap<string, Uint8Array>;
+}
 
 /** The answer of the narration service to `what`, or the error of a failed request. */
 async function answer(
@@ -68,13 +81,14 @@ async function answer(
 }
 
 /** `aula narrate`: makes the finished cue of `cloud/voice` of each cue of each video of the
- * repository in `folder` that the narration service `url` does not have, and sends it there. */
-export async function narrateCloud(
+ * repository in `folder` that the narration service `url` does not have, and sends it there. It
+ * gives the voice, the build, all cue hashes and the finished cues that it made. */
+export async function narrateCloudCues(
   capabilities: NarrateCapabilities,
   cwd: string,
   folder: string,
   url: string,
-): Promise<boolean> {
+): Promise<CloudNarration> {
   const service = url.replace(/\/$/, "");
   const found = await withRepository(
     capabilities,
@@ -82,7 +96,7 @@ export async function narrateCloud(
     folder,
     true,
     { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "narrate" },
-    async (built): Promise<Either<Diagnostic[], CloudCue[]>> => {
+    async (built): Promise<Either<Diagnostic[], { voice: string; build: string; cues: Map<string, CloudCue> }>> => {
       const voice = (
         await (await answer(capabilities, "the voice of aula-cloud", `${service}/voice`, null)).text()
       ).trim();
@@ -98,21 +112,23 @@ export async function narrateCloud(
           }
         }
       }
-      const asked = await answer(capabilities, "the cues of aula-cloud", `${service}/cues`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ build, cues: [...cues.keys()] }),
-      });
-      const missing: unknown = Reflect.get(Object(await asked.json()), "missing");
-      if (!Array.isArray(missing)) return fault("aula-cloud gave no missing cues", "report it");
-      return {
-        _tag: "Right",
-        right: missing.map((hash) => cues.get(String(hash)) ?? fault(`aula-cloud asked for no cue ${String(hash)}`)),
-      };
+      return { _tag: "Right", right: { voice, build, cues } };
     },
   );
   if (found._tag === "Left") throw new Problems(found.left);
-  const missing = found.right;
+  const { voice, build, cues } = found.right;
+  const request: NarrationCuesRequest = { build, cues: [...cues.keys()] };
+  const asked = await answer(capabilities, "the cues of aula-cloud", `${service}/cues`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  const json = parseJson(await asked.text());
+  if (json._tag === "Left") return fault("aula-cloud gave no missing cues", "report it");
+  const parsed = Parsers.NarrationCuesAnswer.safeParse(json.right);
+  if (!parsed.success) return fault("aula-cloud gave no missing cues", "report it");
+  const given: NarrationCuesAnswer = parsed.data;
+  const missing = given.missing.map((hash) => cues.get(hash) ?? fault(`aula-cloud asked for no cue ${hash}`));
   const { defaultVoice } = await getCatalogMemoized(capabilities);
   const { tts } = await getEngineMemoized(capabilities);
   /** The speech of one sentence, from Cloudflare AI through the service. */
@@ -124,6 +140,7 @@ export async function narrateCloud(
     });
     return tts.speechWav(new Uint8Array(await spoken.arrayBuffer()));
   };
+  const made = new Map<string, Uint8Array>();
   let next = 0;
   let done = 0;
   const work = async (): Promise<void> => {
@@ -140,6 +157,7 @@ export async function narrateCloud(
           sounds: speech.sounds,
         },
       });
+      made.set(hash, new Uint8Array(bytes));
       await answer(capabilities, `the store of the cue ${hash}`, `${service}/cue/${hash}`, {
         method: "PUT",
         headers: { "Content-Type": "application/octet-stream" },
@@ -151,5 +169,17 @@ export async function narrateCloud(
   };
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, missing.length) }, work));
   capabilities.log.out(`aula narrate: ${String(missing.length)} new cues`);
+  return { voice, build, cues: [...cues.keys()], made };
+}
+
+/** `aula narrate`: makes the finished cue of `cloud/voice` of each cue of each video of the
+ * repository in `folder` that the narration service `url` does not have, and sends it there. */
+export async function narrateCloud(
+  capabilities: NarrateCapabilities,
+  cwd: string,
+  folder: string,
+  url: string,
+): Promise<boolean> {
+  await narrateCloudCues(capabilities, cwd, folder, url);
   return true;
 }

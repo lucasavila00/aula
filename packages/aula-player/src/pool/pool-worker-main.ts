@@ -153,8 +153,8 @@ const modules: LoadFile = async (path) => {
 const siteRoot = new URL("../../", self.location.href);
 
 /** The file of the site root where aula-cloud describes the finished cues of `cloud/voice`
- * (`{ "voice", "build" }`), and the folder of each cue (`aula-cue/<hash>`). Another host has
- * neither. */
+ * (`{ "voice", "build", "cues" }`), and the folder of each cue (`aula-cue/<hash>`). Another host
+ * has neither. */
 const CLOUD_VOICE_FILE = "aula-cloud-voice.json";
 
 /** The finished cues of `cloud/voice` of the page (cloud.ts of aula-voice): an error on a page that

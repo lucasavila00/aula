@@ -121,6 +121,12 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It writes one bundle folder for each video: its manifest `aula-bundle.json`, its code and its media files.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
+## cloud-build
+
+- `aula cloud-build --contract 1 --narration <url> --base <base site folder> --out <folder>` is the whole build of a root for aula-cloud in one process: the check, the narration of `cloud/voice`, the site and the diff from the base. Refer to [Contract 1 of aula-cloud](./cloud-build.md).
+- It writes `<folder>/site/` and `<folder>/result.json`. A failed check writes its errors in `result.json` and exits with 0.
+- `aula cloud-build --contracts` prints the contract numbers that this aula can write, one for each line: `1`.
+
 ## tokens
 
 It reads JSON lines `{"id"?, "text"}` on stdin and writes the phonemes and token ids on stdout. With `--video <id>`, it uses the language and the lexicon of that video: use it to [test a reading](./narration.md#test-a-reading).

@@ -1093,6 +1093,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(await voice.json()).toEqual({
       voice: "cloud/voice:@cf/deepgram/aura-2-en:pandora",
       build: expect.any(String),
+      cues: expect.arrayContaining([expect.stringMatching(/^[0-9a-f]{64}$/)]),
     });
   });
 

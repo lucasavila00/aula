@@ -71,9 +71,27 @@ export const OPTIONS = {
     value: "<host>",
     about: "the host to listen on (default: 127.0.0.1; 0.0.0.0 listens on all interfaces)",
   },
+  "--contract": {
+    value: "<n>",
+    number: true,
+    choices: ["1"],
+    about: "cloud-build: the contract number to write (1; --contracts lists the numbers of this aula)",
+  },
+  "--contracts": {
+    about: "cloud-build: print the contract numbers that this aula can write, one for each line, and exit",
+  },
+  "--narration": {
+    value: "<url>",
+    about: "cloud-build: the narration service of the build of aula-cloud",
+  },
+  "--out": {
+    value: "<dir>",
+    about: "cloud-build: the output folder; it gets site/ and result.json",
+  },
   "--base": {
     value: "<path>",
-    about: "pin the site to a base path such as /aula/ (default: the site works at any path)",
+    about:
+      "site: pin the site to a base path such as /aula/ (default: the site works at any path); cloud-build: the folder of the base build to compare the changes with",
   },
   "--copy-assets": {
     about:
@@ -173,6 +191,13 @@ export const COMMANDS = {
     summary: "The narration of cloud/voice, for the build of aula-cloud only.",
     description:
       "The narration of cloud/voice: only the build of a commit on aula-cloud runs it. For each cue of each video (drafts too), it asks <url> whether aula-cloud has its finished cue. For each cue that it does not have, Cloudflare AI speaks each sentence through <url>, aula-voice speaks the same cue, and the command sends the finished cue (its audio and the time of each word) to <url>. A failed request stops it with the error.",
+  },
+  "cloud-build": {
+    arguments: [],
+    options: ["--contract", "--contracts", "--narration", "--out", "--base"],
+    summary: "The whole build of a root for aula-cloud: check, narration, site and diff, as one JSON file.",
+    description:
+      "The whole build of a root for aula-cloud in one process: the check of each video, the narration of cloud/voice, the site and the diff from the base site. It writes <out>/site/ (the site, as `aula site`, with the cloud voice files) and <out>/result.json (the contract number, the errors of the check, the snapshot videos, the changes and the time of each phase). A failed check is not a failed command: its errors go into result.json and the exit code is 0. With --base <folder>, the changes compare the build with the base cloud-build output of that folder (without it, every video is new). With --contracts, it prints the contract numbers that this aula can write, one for each line, and exits.",
   },
   diff: {
     arguments: [
