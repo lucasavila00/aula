@@ -1,0 +1,16 @@
+/* The shared Tailwind setup of aula's web apps (#1969): the Tailwind build, and the page colours
+ * of aula as Tailwind theme values. The values themselves are `PAGE_TOKENS` and `PAGE_STYLE` of
+ * page-tokens.ts, which each app puts in the page before its stylesheet. Each app imports this
+ * file and adds its own theme tokens, variants and the few base rules that Tailwind cannot give
+ * a page with classes. */
+@import "tailwindcss";
+
+@theme inline {
+  --color-page-bg: var(--aula-page-bg);
+  --color-page-fg: var(--aula-page-fg);
+  --color-page-fg-2: var(--aula-page-fg-2);
+  --color-page-line: var(--aula-page-line);
+  --color-page-hover: var(--aula-page-hover);
+  --color-accent: var(--aula-accent);
+  --color-error: var(--aula-error);
+}
