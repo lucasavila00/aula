@@ -2,11 +2,13 @@
 // sites/<id>.tar, checks each aula-bundle.json and the site list, and writes the index of its
 // files at sites/<id>.json last. The app runs none of the code of the site.
 
+import type { CloudVoiceJson } from "aula-cloud-core";
+
 import type { Settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { player } from "./players.ts";
-import { CLOUD_VOICE_FILE, CUE_FOLDER, type SiteRecord, type SiteTarFile, type SiteVoice } from "./site.ts";
+import { CLOUD_VOICE_FILE, CUE_FOLDER, type SiteRecord, type SiteTarFile } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 
 /** The parts of one multipart upload: the subset of R2MultipartUpload that a site tar uses. */
@@ -77,7 +79,7 @@ export async function storeSite(
   env: StoreEnv,
   config: Settings,
   id: string,
-  cloud: SiteVoice | null | undefined,
+  cloud: CloudVoiceJson | null | undefined,
 ): Promise<StoredSite | { readonly refused: Refusal }> {
   const files = new Map<string, SiteTarFile>();
   const manifests = new Map<string, string>();

@@ -4,18 +4,13 @@
 // it. A file of a site is a ranged get of the tar, and a browser's Range request is a sub-range of
 // that file.
 
+import type { CloudVoiceJson } from "aula-cloud-core";
+
 /** One file of a site in its tar. */
 export interface SiteTarFile {
   readonly offset: number;
   readonly size: number;
   readonly type: string;
-}
-
-/** The finished cues of `cloud/voice` of a site (narration.ts): the voice of their keys and the
- * build of aula that made them. The player reads it at `/s/<id>/aula-cloud-voice.json`. */
-export interface SiteVoice {
-  readonly voice: string;
-  readonly build: string;
 }
 
 /** What sites/<id>.json keeps: the aula version, the path that the link opens, its files, and its
@@ -24,7 +19,7 @@ export interface SiteRecord {
   readonly aula: string;
   readonly open: string;
   readonly files: Readonly<Record<string, SiteTarFile>>;
-  readonly cloud?: SiteVoice | null | undefined;
+  readonly cloud?: CloudVoiceJson | null | undefined;
 }
 
 /** A site record with its id: where its tar is. */
@@ -32,7 +27,7 @@ export interface Site extends SiteRecord {
   readonly id: string;
 }
 
-/** The file of a site where the media origin answers its `SiteVoice`, and the folder of its
+/** The file of a site where the media origin answers its `CloudVoiceJson`, and the folder of its
  * finished cues (`aula-cue/<hash>`). No file of a site has these paths. */
 export const CLOUD_VOICE_FILE = "aula-cloud-voice.json";
 export const CUE_FOLDER = "aula-cue";

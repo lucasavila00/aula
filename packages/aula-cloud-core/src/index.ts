@@ -1,6 +1,9 @@
-// aula-cloud-core: the data of aula-cloud's pages and cards, and the link formats that the Worker
-// and the web app share. No I/O, no React and no Worker API.
+// aula-cloud-core: the data of aula-cloud's pages and cards, the finished cues of `cloud/voice`,
+// and the link formats that the Worker, the web app and the player share. No I/O, no React and no
+// Worker API.
 export { cardLine } from "./card.ts";
+export { Parsers } from "./parsers.ts";
+export type { CloudVoiceJson } from "./parsers.ts";
 export { parseVersion, versionMessage, versionsOf } from "./version.ts";
 export type { MainCommit, Squashed, Version, VersionMessage } from "./version.ts";
 export type { Card } from "./card.ts";
