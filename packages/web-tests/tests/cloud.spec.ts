@@ -413,7 +413,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const bearer = await token("aula", "claude");
 
   await test.step("the MCP server takes a token whose audience is the client of the web app", async () => {
-    // An issuer with no custom audience, as Cloudflare Access for SaaS, gives its client ID.
+    // An issuer with no custom audience gives its client ID.
     expect((await tool(await token("aula", "web-audience"), "list", {})).refused).toBe(false);
   });
 

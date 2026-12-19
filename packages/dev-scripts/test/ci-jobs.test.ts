@@ -1,12 +1,43 @@
 // The jobs of CI that a change runs (ci-jobs.ts), on the real graph of the workspace.
+import { readdirSync } from "node:fs";
+
 import { expect, test } from "vitest";
 
+import { CHROMIUM_SHARDS, GROUPS } from "../../web-tests/groups.ts";
 import { ALL_JOBS, ciJobs, type CiJobs } from "../ci-jobs.ts";
 import { edges, FOLDERS, testFolders } from "../workspace-graph.ts";
 
 const EDGES = edges();
 const WITH_TESTS = testFolders();
-const NONE: CiJobs = { rust: false, lint: false, pack: false, roots: "", vitest: "", web: false, cloud: false };
+const NONE: CiJobs = { rust: false, lint: false, pack: false, roots: "", vitest: "", web: "", webJobs: [] };
+const PLAYER_GROUPS = "node edit pages site base offline";
+/** The player groups in the 3 browsers: all the web jobs but the aula-cloud tests. */
+const PLAYER_JOBS = [
+  { browser: "chromium", shard: 1, shards: 2, select: "--project=node-chromium --project=edit-chromium --workers=2" },
+  {
+    browser: "chromium",
+    shard: 2,
+    shards: 2,
+    select:
+      "--project=pages-chromium --project=site-chromium --project=base-chromium --project=offline-chromium --workers=2",
+  },
+  {
+    browser: "firefox",
+    shard: 1,
+    shards: 1,
+    select:
+      "--project=node-firefox --project=pages-firefox --project=site-firefox --project=offline-firefox --workers=2",
+  },
+  {
+    browser: "webkit",
+    shard: 1,
+    shards: 1,
+    select: "--project=node-webkit --project=pages-webkit --project=site-webkit --project=offline-webkit --workers=1",
+  },
+] as const;
+const CLOUD_ONLY = [
+  { browser: "chromium", shard: 1, shards: 1, select: "--project=cloud-chromium --workers=2" },
+] as const;
 
 test.each<[string, string[], CiJobs]>([
   ["the docs only", ["docs/adr/x.md", "README.md"], NONE],
@@ -17,20 +48,78 @@ test.each<[string, string[], CiJobs]>([
     ["packages/aula-homepage/build.ts"],
     { ...NONE, lint: true, pack: true, vitest: "packages/aula-homepage/" },
   ],
-  ["a package of the fixtures", ["packages/aula-method/METHOD.md"], { ...ALL_JOBS, rust: false, cloud: false }],
+  [
+    "a package of the fixtures",
+    ["packages/aula-method/METHOD.md"],
+    { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS] },
+  ],
   ["a real video", ["projects/es/index.ts"], { ...NONE, lint: true, roots: "projects/es" }],
-  ["a web test", ["packages/web-tests/tests/x.spec.ts"], { ...NONE, lint: true, pack: true, web: true }],
+  [
+    "a web test",
+    ["packages/web-tests/tests/pages.spec.ts"],
+    {
+      ...NONE,
+      lint: true,
+      pack: true,
+      vitest: "packages/dev-scripts/ packages/tts-tests/",
+      web: "pages",
+      webJobs: [
+        { browser: "chromium", shard: 1, shards: 1, select: "--project=pages-chromium --workers=2" },
+        { browser: "firefox", shard: 1, shards: 1, select: "--project=pages-firefox --workers=2" },
+        { browser: "webkit", shard: 1, shards: 1, select: "--project=pages-webkit --workers=1" },
+      ],
+    },
+  ],
   [
     "aula-cloud",
     ["packages/aula-cloud/src/x.ts"],
-    { ...NONE, lint: true, pack: true, vitest: "packages/aula-cloud/", web: true, cloud: true },
+    { ...NONE, lint: true, pack: true, vitest: "packages/aula-cloud/", web: "cloud", webJobs: [...CLOUD_ONLY] },
+  ],
+  [
+    "the Worker of aula-cloud",
+    ["packages/aula-cloud-worker/src/x.ts"],
+    {
+      ...NONE,
+      lint: true,
+      pack: true,
+      vitest: "packages/aula-cloud/ packages/aula-cloud-worker/",
+      web: "cloud",
+      webJobs: [...CLOUD_ONLY],
+    },
   ],
   [
     "a test of aula-cloud",
     ["packages/web-tests/tests/cloud.spec.ts"],
-    { ...NONE, lint: true, pack: true, web: true, cloud: true },
+    {
+      ...NONE,
+      lint: true,
+      pack: true,
+      vitest: "packages/dev-scripts/ packages/tts-tests/",
+      web: "cloud",
+      webJobs: [...CLOUD_ONLY],
+    },
+  ],
+  [
+    "the player",
+    ["packages/aula-player/src/x.ts"],
+    { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS] },
   ],
   ["a path with no rule", ["new-folder/x.ts"], ALL_JOBS],
 ])("%s", (_, paths, jobs) => {
   expect(ciJobs(paths, FOLDERS, EDGES, WITH_TESTS)).toEqual(jobs);
+});
+
+test("on main, the web matrix has 2 Chromium shards, Firefox and WebKit", () => {
+  expect(ALL_JOBS.webJobs.map((j) => `${j.browser} ${String(j.shard)}/${String(j.shards)}`)).toEqual([
+    "chromium 1/2",
+    "chromium 2/2",
+    "firefox 1/1",
+    "webkit 1/1",
+  ]);
+});
+
+test("each spec file of web-tests is in one group, and each group in one Chromium shard", () => {
+  const specs = readdirSync(new URL("../../web-tests/tests", import.meta.url)).filter((f) => f.endsWith(".spec.ts"));
+  expect(GROUPS.flatMap((g) => g.testMatch).toSorted()).toEqual(specs.toSorted());
+  expect(CHROMIUM_SHARDS.flat().toSorted()).toEqual(GROUPS.map((g) => g.name).toSorted());
 });

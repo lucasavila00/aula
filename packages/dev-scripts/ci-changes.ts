@@ -18,7 +18,9 @@ const jobs =
         testFolders(),
       )
     : ALL_JOBS;
-const lines = Object.entries(jobs).map(([key, value]) => `${key}=${String(value)}`);
+const lines = Object.entries(jobs).map(
+  ([key, value]) => `${key}=${typeof value === "object" ? JSON.stringify(value) : String(value)}`,
+);
 console.log(lines.join("\n"));
 const output = process.env.GITHUB_OUTPUT;
 if (output == null) throw new Error("ci-changes.ts: no GITHUB_OUTPUT; it runs only as a step of CI");

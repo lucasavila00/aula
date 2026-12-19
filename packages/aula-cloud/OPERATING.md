@@ -25,7 +25,7 @@ Do the steps in this order.
 | --- | --- | --- |
 | 1 | `npx @beff/aula-cloud@latest init <folder> --language <en\|pt-BR\|es>`, then `npm install` in the folder. | The folder has `package.json`, `.env`, `.gitignore` and `node_modules/`. |
 | 2 | Set each value of `.env`. Refer to [The settings](#the-settings). | Each line has a value. |
-| 3 | Make the clients. Refer to [The OIDC issuer](#the-oidc-issuer). | An access token of each client has `APP_URL` or `OIDC_CLIENT_ID` in `aud`. |
+| 3 | Make the clients. Refer to [The OIDC issuer](#the-oidc-issuer). | An access token of each client has `APP_URL` or `OIDC_CLIENT_ID` in `aud`, or `OIDC_CLIENT_ID` in `client_id`. |
 | 4 | Make the R2 bucket and the D1 database. Refer to [The Cloudflare account](#the-cloudflare-account). | `npx wrangler r2 bucket list` and `npx wrangler d1 list` show them. |
 | 5 | `npx aula-cloud deploy --dry-run` | It prints the plan and no error. |
 | 6 | `npx aula-cloud deploy` | Its last line is `copied … · applied … · deployed aula-cloud <version> at <APP_URL>`. On the first deploy, the count of copied hosted files is not 0. |
@@ -57,7 +57,7 @@ Node 26 or later is necessary.
 
 ## The OIDC issuer
 
-The app accepts a token when the issuer signed it and its audience (`aud`) is `APP_URL` or `OIDC_CLIENT_ID`. The scope is `openid`. There are no separate roles: each valid token is a writer and can use each tool and each page. Who can sign in is a decision of the issuer.
+The app accepts a token when the issuer signed it and its audience (`aud`) is `APP_URL` or `OIDC_CLIENT_ID`, or its `client_id` claim is `OIDC_CLIENT_ID`. Cloudflare Access sets `aud` to the redirect URI of the sign-in and `client_id` to its client ID. The scope is `openid`. There are no separate roles: each valid token is a writer and can use each tool and each page. Who can sign in is a decision of the issuer.
 
 ### Keycloak
 
@@ -242,7 +242,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<sha256>/<name>
 | `<NAME> is not set: add it to .env, then run npx aula-cloud deploy` | The Worker does not have that secret. Run `deploy` again. |
 | `APP_URL and MEDIA_URL must be two origins` | The two settings have the same origin. Change one and deploy. |
 | `the issuer <url> gave <status> for its OIDC discovery` | `OIDC_ISSUER` is wrong, or the Worker cannot reach the issuer. |
-| `/mcp` answers 401 to a request with a token | The token is not of `OIDC_ISSUER`, or its `aud` is neither `APP_URL` nor `OIDC_CLIENT_ID`: the client has no audience mapper. |
+| `/mcp` answers 401 to a request with a token | The token is not of `OIDC_ISSUER`, or its `aud` is neither `APP_URL` nor `OIDC_CLIENT_ID` and its `client_id` is not `OIDC_CLIENT_ID`: the client has no audience mapper. |
 | `the sign-in at <issuer> failed: …`, or an error page of the issuer, in the browser | The issuer refused the sign-in. Compare the client of the web app with [The OIDC issuer](#the-oidc-issuer). |
 | **Sign out** stops at a page of the issuer | The client of the web app has no post logout redirect URI `<APP_URL>/`. |
 | A link does not play | The host of `MEDIA_URL` is not a custom domain of the same Worker. |

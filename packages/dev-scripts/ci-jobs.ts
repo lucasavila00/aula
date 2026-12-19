@@ -1,10 +1,12 @@
 // The jobs of CI that a pull request runs, from the paths that it changes (.github/workflows/ci.yml,
 // the job `changes`). A change runs the jobs of each workspace package that it changes and of each
 // package that uses one of these, to any depth. A change of the engine, of CI or of a path with no
-// rule runs all the jobs. A change of the docs only runs no job.
+// rule runs all the jobs. A change of the docs only runs no job. Of the web tests, it runs only the
+// groups (packages/web-tests/groups.ts) that the change can affect, in the browsers of each.
 import path from "node:path";
 
 import { COMPONENT_INPUTS } from "../aula-engine/scripts/components.ts";
+import { BROWSER_NAMES, type Browser, CHROMIUM_SHARDS, GROUPS, groupsOfFile, runsIn } from "../web-tests/groups.ts";
 import { type Edge, folderOf } from "./workspace-graph.ts";
 
 /** The uses of a package that no import shows: `from` runs or bundles `to` by its path. */
@@ -16,16 +18,35 @@ const USES_BY_PATH: readonly Omit<Edge, "where">[] = [
   { from: "projects/es", to: "packages/aula-cli" },
   // The CLI bundles the page of the player.
   { from: "packages/aula-cli", to: "packages/aula-player" },
-  // The sites of the web tests are the fixtures.
-  { from: "packages/web-tests", to: "fixtures" },
   // aula-cloud ships the build of its Worker.
   { from: "packages/aula-cloud", to: "packages/aula-cloud-worker" },
 ];
 
-/** The files of web-tests that only the aula-cloud tests use: cloud.spec.ts and
- * cloud-upgrade.spec.ts pack aula-cloud, with cloud-setup.ts and the Keycloak of keycloak/. */
-function isCloudTest(file: string): boolean {
-  return /^packages\/web-tests\/(tests\/cloud[^/]*\.spec\.ts|cloud-setup\.ts|keycloak\/)/u.test(file);
+const WEB_TESTS = "packages/web-tests";
+
+/** One job of the web matrix of CI: the projects of the selected groups in one browser. */
+type WebJob = { browser: Browser; shard: number; shards: number; select: string };
+
+/** Whether `group` has a project in `browser`: one of its spec files runs there. */
+function hasProject(group: string, browser: Browser): boolean {
+  return GROUPS.some((g) => g.name === group && g.testMatch.some((file) => runsIn(file, browser)));
+}
+
+/** The Playwright options of one job: the projects of `names` in `browser`, and its workers. */
+function select(browser: Browser, names: readonly string[]): string {
+  return [...names.map((n) => `--project=${n}-${browser}`), `--workers=${browser === "webkit" ? "1" : "2"}`].join(" ");
+}
+
+/** The jobs of the web matrix for the groups `groups`. Chromium runs its groups in the shards of
+ * CHROMIUM_SHARDS, and Firefox and WebKit in 1 job each. A shard or a browser with no group has no
+ * job. Chromium and Firefox run two tests at a time; WebKit one. */
+function webJobs(groups: readonly string[]): WebJob[] {
+  return BROWSER_NAMES.flatMap((browser) => {
+    const shards = (browser === "chromium" ? CHROMIUM_SHARDS : [GROUPS.map((g) => g.name)])
+      .map((shard) => shard.filter((g) => groups.includes(g) && hasProject(g, browser)))
+      .filter((shard) => shard.length > 0);
+    return shards.map((names, i) => ({ browser, shard: i + 1, shards: shards.length, select: select(browser, names) }));
+  });
 }
 
 /** The roots that `aula check` of the job `lint` checks. */
@@ -58,10 +79,13 @@ export type CiJobs = {
   roots: string;
   /** `all`, empty for no Vitest, or the folders of the Vitest filters, each with a `/` at the end. */
   vitest: string;
-  web: boolean;
-  /** The aula-cloud tests in the first Chromium shard of the web tests. */
-  cloud: boolean;
+  /** The groups of the web tests, separated by spaces. */
+  web: string;
+  /** The jobs of the web matrix (`webJobs` of `web`). */
+  webJobs: WebJob[];
 };
+
+const ALL_GROUPS = GROUPS.map((g) => g.name);
 
 /** All the jobs: a run on main, or a change that can affect everything. */
 export const ALL_JOBS: CiJobs = {
@@ -70,8 +94,8 @@ export const ALL_JOBS: CiJobs = {
   pack: true,
   roots: ROOTS.join(" "),
   vitest: "all",
-  web: true,
-  cloud: true,
+  web: ALL_GROUPS.join(" "),
+  webJobs: webJobs(ALL_GROUPS),
 };
 
 /** The jobs that a change of `paths` runs. `folders` are the workspace package folders, `edges`
@@ -83,10 +107,12 @@ export function ciJobs(
   withTests: readonly string[],
 ): CiJobs {
   const changed = new Set<string>();
+  const groups = new Set<string>();
   for (const file of paths.filter((p) => !isDocs(p))) {
     const folder = folderOf(file, folders);
     if (isEverything(file, folder)) return ALL_JOBS;
     if (folder != null) changed.add(folder);
+    if (folder === WEB_TESTS) for (const g of groupsOfFile(file.slice(WEB_TESTS.length + 1))) groups.add(g);
   }
   const users = new Map<string, string[]>();
   for (const { from, to } of [...edges, ...USES_BY_PATH]) users.set(to, [...(users.get(to) ?? []), from]);
@@ -94,7 +120,8 @@ export function ciJobs(
   for (const folder of affected) for (const user of users.get(folder) ?? []) affected.add(user);
   const has = affected.has.bind(affected);
   const allVitest = has("fixtures") || has("examples/example-kit");
-  const cloud = has("packages/aula-cloud") || paths.some(isCloudTest);
+  for (const { name, packages } of GROUPS) if (packages.some(has)) groups.add(name);
+  const web = ALL_GROUPS.filter((g) => groups.has(g));
   return {
     rust: false,
     lint: affected.size > 0,
@@ -107,7 +134,7 @@ export function ciJobs(
           .toSorted()
           .map((f) => `${f}/`)
           .join(" "),
-    web: has("packages/web-tests") || cloud,
-    cloud,
+    web: web.join(" "),
+    webJobs: webJobs(web),
   };
 }
