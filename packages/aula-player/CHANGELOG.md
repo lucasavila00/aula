@@ -1,5 +1,12 @@
 # @beff/aula-player
 
+## 0.37.1
+
+### Patch Changes
+
+- Updated dependencies [dffa0f7]
+  - @beff/aula@0.37.1
+
 ## 0.37.0
 
 ### Patch Changes
