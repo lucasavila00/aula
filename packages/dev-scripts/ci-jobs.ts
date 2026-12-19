@@ -34,12 +34,12 @@ function hasProject(group: string, browser: Browser): boolean {
 }
 
 /** The Playwright options of one job: the projects of `names` in `browser`, and its workers. A
- * group with one worker runs one test at a time. Chromium's other groups run 4 tests at a time:
+ * group with one worker runs one test at a time. Chromium and Firefox run 2 tests at a time:
  * most of a test's time waits on builds and playback, so the runner's cores are idle then.
- * Firefox runs 2 (a 4-core runner with a timing test); WebKit 1 (a timing test flaked at two). */
+ * WebKit runs 1 (a timing test flaked at two). */
 function select(browser: Browser, names: readonly string[]): string {
   const one = names.some((name) => GROUPS.find((group) => group.name === name)?.workers === 1);
-  const workers = browser === "webkit" || one ? 1 : browser === "chromium" ? 4 : 2;
+  const workers = browser === "webkit" || one ? 1 : 2;
   return [...names.map((n) => `--project=${n}-${browser}`), `--workers=${String(workers)}`].join(" ");
 }
 

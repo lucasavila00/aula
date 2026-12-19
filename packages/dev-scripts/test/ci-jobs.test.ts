@@ -17,14 +17,14 @@ const PLAYER_JOBS = [
     browser: "chromium",
     shard: 1,
     shards: 2,
-    select: "--project=node-chromium --project=edit-chromium --workers=4",
+    select: "--project=node-chromium --project=edit-chromium --workers=2",
   },
   {
     browser: "chromium",
     shard: 2,
     shards: 2,
     select:
-      "--project=pages-chromium --project=site-chromium --project=base-chromium --project=offline-chromium --workers=4",
+      "--project=pages-chromium --project=site-chromium --project=base-chromium --project=offline-chromium --workers=2",
   },
   {
     browser: "firefox",
@@ -71,7 +71,7 @@ test.each<[string, string[], CiJobs]>([
       vitest: "packages/dev-scripts/ packages/tts-tests/",
       web: "pages",
       webJobs: [
-        { browser: "chromium", shard: 1, shards: 1, select: "--project=pages-chromium --workers=4" },
+        { browser: "chromium", shard: 1, shards: 1, select: "--project=pages-chromium --workers=2" },
         { browser: "firefox", shard: 1, shards: 1, select: "--project=pages-firefox --workers=2" },
         { browser: "webkit", shard: 1, shards: 1, select: "--project=pages-webkit --workers=1" },
       ],
@@ -170,7 +170,7 @@ test("each spec file of web-tests is in one group, and each group in one Chromiu
 
 test("selectedGroups reads the groups of --project, or null for all groups", () => {
   expect(selectedGroups([])).toBeNull();
-  expect(selectedGroups(["--project=node-chromium", "--project=edit-chromium", "--workers=4"])).toEqual(
+  expect(selectedGroups(["--project=node-chromium", "--project=edit-chromium", "--workers=2"])).toEqual(
     new Set(["node", "edit"]),
   );
   expect(selectedGroups(["--project", "cloud-chromium"])).toEqual(new Set(["cloud"]));
