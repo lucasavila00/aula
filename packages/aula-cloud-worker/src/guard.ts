@@ -5,6 +5,7 @@
 // Artifacts as it is.
 
 import { type Env, text } from "./env.ts";
+import { archivedRepository } from "./records.ts";
 import { MAIN, repository as openRepository, validRepository } from "./repos.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
@@ -43,6 +44,23 @@ function expiredMessage(repository: string, app: URL): string {
   return `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "${repository}", then run: git config http.${app.origin}/git/.extraHeader "Authorization: Bearer <the new token>"`;
 }
 
+/** A git service answer with an ERR pkt-line: git prints it as "fatal: remote error: <message>"
+ * for a clone, fetch or push. */
+function gitError(request: Request, path: string, message: string): Response {
+  const url = new URL(request.url);
+  const service =
+    path === "/git-receive-pack" || url.searchParams.get("service") === "git-receive-pack"
+      ? "receive-pack"
+      : "upload-pack";
+  const kind = path === "/info/refs" ? "advertisement" : "result";
+  return new Response(pkt(`ERR ${message}\n`), {
+    headers: {
+      "Content-Type": `application/x-git-${service}-${kind}`,
+      "Cache-Control": "no-cache",
+    },
+  });
+}
+
 /** The status, body and headers that git sees. When Artifacts answers 401 (an expired or wrong
  * token), the guard answers as a git service with an ERR pkt-line: git prints it as
  * "fatal: remote error: <message>" for a clone, fetch or push. Other answers pass through. */
@@ -54,18 +72,7 @@ export async function gitResponse(
 ): Promise<Response> {
   if (answer.status !== 401) return new Response(answer.body, { status: answer.status, headers: answer.headers });
   await answer.body?.cancel();
-  const url = new URL(request.url);
-  const service =
-    path === "/git-receive-pack" || url.searchParams.get("service") === "git-receive-pack"
-      ? "receive-pack"
-      : "upload-pack";
-  const kind = path === "/info/refs" ? "advertisement" : "result";
-  return new Response(pkt(`ERR ${expiredMessage(repository, url)}\n`), {
-    headers: {
-      "Content-Type": `application/x-git-${service}-${kind}`,
-      "Cache-Control": "no-cache",
-    },
-  });
+  return gitError(request, path, expiredMessage(repository, new URL(request.url)));
 }
 
 /** The start of a push: its commands, the features (capabilities) of the client, and the bytes read. */
@@ -77,6 +84,9 @@ interface PushStart {
 
 export async function guard(request: Request, env: Env, repository: string, path: string): Promise<Response> {
   if (!validRepository(repository) || !SERVICES.has(path)) return text(404, "not a git URL of aula-cloud");
+  if ((await archivedRepository(env.DB, repository)) != null) {
+    return gitError(request, path, `the repository ${repository} is archived`);
+  }
   let upstream: string;
   {
     using repo = await openRepository(env.ARTIFACTS, repository);

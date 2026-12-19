@@ -156,7 +156,7 @@ npx aula check
 | What | How |
 | --- | --- |
 | The connector | Remove it in claude.ai. |
-| The repository `smoke` | On its page of the web app, delete it. |
+| The repository `smoke` | On its page of the web app, archive it. To delete it for good, follow [Archive a repository](../OPERATING.md#archive-a-repository). |
 | The Custom Domains | `GET /accounts/<ACCOUNT_ID>/workers/domains`, then `DELETE` each of the Worker. |
 | The Worker, its Durable Objects and Container | `npx wrangler delete --name aula-cloud` |
 | The images of the Container | `npx wrangler containers images list`, then `npx wrangler containers images delete` for each of aula-cloud. |

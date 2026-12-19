@@ -23,6 +23,7 @@ import {
 } from "react";
 import { Banner, Button, ClipboardText, DropdownMenu, Input, LayerDialog, Loader, Popover, cn, type ButtonProps } from "@cloudflare/kumo";
 import { useActionLifetime, useArtifactsView } from "./artifacts-context";
+import { useLabels } from "./artifacts-labels";
 import { toError } from "./artifacts-data";
 import {
   canDownload,
@@ -85,14 +86,14 @@ export function ArtifactsForkButton({
   );
 }
 
-/** Delete, as a button that opens a dialog asking to confirm. Calls `onDeleteRepo`, then goes back to the list. */
+/** Archive, as a button that opens a dialog asking to confirm. Calls `onDeleteRepo`, then goes back to the list. */
 export function ArtifactsDeleteButton({
   variant = "secondary-destructive",
   size = "sm",
   className,
   label,
 }: ArtifactsActionButtonProps) {
-  const { location, props, labels } = useArtifactsView();
+  const { location, props, labels, navigate, target } = useArtifactsView();
   const [open, setOpen] = useState(false);
   if (!props.onDeleteRepo || !location) return null;
   return (
@@ -110,7 +111,16 @@ export function ArtifactsDeleteButton({
             })}
         onClick={() => setOpen(true)}
       />
-      <DeleteDialog open={open} onOpenChange={setOpen} />
+      <DeleteDialog
+        open={open}
+        onOpenChange={setOpen}
+        repo={location.repo}
+        onDelete={async () => {
+          if (!props.onDeleteRepo || !target) return;
+          await props.onDeleteRepo(location.repo, target);
+          navigate(null);
+        }}
+      />
     </>
   );
 }
@@ -151,6 +161,7 @@ export function ArtifactsRepoMenu({ className }: { className?: string }) {
     toolbarMode,
     repoState,
     navigate,
+    target,
     canClone,
   } = useArtifactsView();
   const path = useDisplayedFilePath();
@@ -268,6 +279,12 @@ export function ArtifactsRepoMenu({ className }: { className?: string }) {
           open={dialog === "delete"}
           onOpenChange={onOpenChange}
           finalFocus={trigger}
+          repo={location.repo}
+          onDelete={async () => {
+            if (!props.onDeleteRepo || !target) return;
+            await props.onDeleteRepo(location.repo, target);
+            navigate(null);
+          }}
         />
       )}
     </>
@@ -568,15 +585,24 @@ function ForkDialog({ open, onOpenChange, finalFocus }: ActionDialogProps) {
   );
 }
 
-/** Confirm the name while retaining the full target for deletion. Outside clicks cannot dismiss the alert. */
-function DeleteDialog({ open, onOpenChange, finalFocus }: ActionDialogProps) {
-  const { location, props, labels, navigate, target } = useArtifactsView();
+/** Confirm the name of the repository to archive it. Outside clicks cannot dismiss the alert. */
+export function DeleteDialog({
+  open,
+  onOpenChange,
+  finalFocus,
+  repo,
+  onDelete,
+}: ActionDialogProps & {
+  repo: string;
+  onDelete: () => Promise<void>;
+}) {
+  const labels = useLabels();
   const active = useActionLifetime();
   const formId = useId();
   const [confirmationInput, setConfirmationInput] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
-  const name = location?.repo ?? "";
+  const name = repo;
   const { copy, copied, resetCopy, fallback } = useCopyText(name);
   const isConfirmed = confirmationInput === name && name.length > 0;
 
@@ -588,15 +614,14 @@ function DeleteDialog({ open, onOpenChange, finalFocus }: ActionDialogProps) {
 
   const remove = async (event: FormEvent) => {
     event.preventDefault();
-    if (!isConfirmed || pending || !props.onDeleteRepo || !target) return;
+    if (!isConfirmed || pending) return;
     setPending(true);
     setError(undefined);
     try {
-      await props.onDeleteRepo(name, target);
+      await onDelete();
       if (!active.current) return;
       reset();
       onOpenChange(false);
-      navigate(null);
     } catch (cause) {
       if (!active.current) return;
       setError(quotaErrorMessage(toError(cause)) ?? labels.somethingWentWrong);
@@ -615,7 +640,7 @@ function DeleteDialog({ open, onOpenChange, finalFocus }: ActionDialogProps) {
       }}
     >
       <LayerDialog.Content size="sm" finalFocus={finalFocus}>
-        <LayerDialog.Title>{labels.deleteRepository}</LayerDialog.Title>
+        <LayerDialog.Title>{labels.deleteTitle(name)}</LayerDialog.Title>
         <LayerDialog.Description>
           <span className="block text-pretty">{labels.deleteDescription}</span>
         </LayerDialog.Description>
