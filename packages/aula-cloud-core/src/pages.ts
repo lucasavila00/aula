@@ -4,13 +4,8 @@
 
 import type { TopBarData } from "aula-ui/data";
 
-/** What the visitor of a page may do: a writer sees the branches and the actions, and a reader
- * sees only the published videos. */
-export type Level = "writer" | "reader";
-
-/** What every page gets: its level, the top bar and the current breadcrumb. */
+/** What every page gets: the top bar and the current breadcrumb. */
 export type PageProps = {
-  readonly level: Level;
   readonly bar: TopBarData;
   readonly current: string;
 };

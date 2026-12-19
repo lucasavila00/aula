@@ -4,7 +4,7 @@ The data of aula-cloud's web pages and chat cards, and the link formats that the
 
 | File | Contents |
 | --- | --- |
-| `src/pages.ts` | `Level`, `Check`, `Video`, `Series`, `RepositoryRow`, `Published`, `BranchRow`, `Verdict`, `BranchReview`, `PublishRefusal`, `CommitRow`, `CommitDetail`, `BranchVideo`, `CodeLocation`, the props of each page, the older-aula warning (`behindWarning`, `behindListLine`), and the link formats (`repositoryUrl`, `branchUrl`, `verdictUrl`, `commitsUrl`, `commitUrl`, `buildUrl`, `codeUrl`, `splitCodePath`, `videoLinks`). The web app URLs use `/projects/` and `/drafts/`. |
+| `src/pages.ts` | `Check`, `Video`, `Series`, `RepositoryRow`, `Published`, `BranchRow`, `Verdict`, `BranchReview`, `PublishRefusal`, `CommitRow`, `CommitDetail`, `BranchVideo`, `CodeLocation`, the props of each page, the older-aula warning (`behindWarning`, `behindListLine`), and the link formats (`repositoryUrl`, `branchUrl`, `verdictUrl`, `commitsUrl`, `commitUrl`, `buildUrl`, `codeUrl`, `splitCodePath`, `videoLinks`). The web app URLs use `/projects/` and `/drafts/`. |
 | `src/diff.ts` | `Snapshot` and its items, chapters and videos, `Diff` and its videos and chapters, and `StoredDiff` with its base commit. |
 | `src/card.ts` | `Card`, the data of one card of the tool `show`, and `cardLine`. |
 | `src/index.ts` | The package entry: every type and helper above. |

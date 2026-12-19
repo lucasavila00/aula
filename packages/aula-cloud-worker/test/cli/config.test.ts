@@ -29,7 +29,6 @@ test("the example gives the routes and the vars, and keeps the base config", () 
     OIDC_ISSUER: "https://keycloak.example.com/realms/videos",
     OIDC_CLIENT_ID: "aula-cloud",
     AULA_LANGUAGE: "en",
-    VISIBILITY: "private",
   });
   expect(Reflect.get(Object(config), "main")).toBe("../node_modules/@beff/aula-cloud/dist/worker.js");
   expect(Reflect.get(Object(config), "observability")).toEqual({ enabled: true });
@@ -45,6 +44,7 @@ test.each([
   ["a wrong language", { language: "fr" }, "language"],
   ["a URL that is not one", { media: "media.example.com" }, "media"],
   ["an unknown field", { visibilty: "public" }, "visibilty"],
+  ["the visibility field", { visibility: "public" }, "visibility"],
 ])("%s fails with its name", (_name, change, field) => {
   expect(() => wranglerConfig(BASE, settings(change))).toThrow(field);
 });

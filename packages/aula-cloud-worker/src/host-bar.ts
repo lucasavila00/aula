@@ -3,9 +3,8 @@
 // sign-in check, and writes the meta element that names it into each HTML page of the site. A
 // person who opens a video link can go back to the project.
 //
-// The trail has only the pages that its visitor can open (ADR 25): a reader sees the project; a
-// signed-in member also sees the draft, and the build with developer mode on. All links are
-// absolute URLs of the app origin.
+// The trail has the pages of the project, the draft when the build is not main, and the build
+// with developer mode on. All links are absolute URLs of the app origin.
 
 import type { TopBarData } from "aula-ui/data";
 
@@ -28,8 +27,8 @@ const branchPath = (branch: string): string =>
 
 const shortCommit = (commit: string): string => commit.slice(0, 7);
 
-/** The description of the top bar of the site `site`, for the signed-in user `user` (null: a
- * reader, or a visitor with no session on a public install). */
+/** The description of the top bar of the site `site`, for the signed-in user `user` (null when
+ * the media token has no user claim). */
 export async function hostBar(
   env: Env,
   config: Settings,
@@ -46,15 +45,13 @@ export async function hostBar(
   const trail: { label: string; href: string }[] = [
     { label: build.repository, href: `${app}/projects/${encodeURIComponent(build.repository)}` },
   ];
-  if (signedIn) {
-    if (build.branch !== "main") {
-      trail.push({
-        label: build.branch,
-        href: `${app}/projects/${encodeURIComponent(build.repository)}/drafts/${branchPath(build.branch)}`,
-      });
-    }
-    if (developerMode) trail.push({ label: shortCommit(build.commit), href: `${app}/builds/${build.id}` });
+  if (build.branch !== "main") {
+    trail.push({
+      label: build.branch,
+      href: `${app}/projects/${encodeURIComponent(build.repository)}/drafts/${branchPath(build.branch)}`,
+    });
   }
+  if (developerMode) trail.push({ label: shortCommit(build.commit), href: `${app}/builds/${build.id}` });
   return {
     name: "aula-cloud",
     home: `${app}/`,
@@ -62,6 +59,6 @@ export async function hostBar(
     user: name,
     email,
     developerMode,
-    signIn: signedIn ? null : `${app}/login?next=${encodeURIComponent(`${app}/builds/${build.id}`)}`,
+    signIn: null,
   };
 }

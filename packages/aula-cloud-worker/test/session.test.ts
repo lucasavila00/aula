@@ -1,6 +1,6 @@
-// The level of a request on a private and on a public install, and sign out at an issuer with no
-// end_session_endpoint (Cloudflare Access for SaaS): Keycloak, the issuer of the cloud tests,
-// always has one, so this test gives the discovery itself.
+// The level of a request, and sign out at an issuer with no end_session_endpoint (Cloudflare
+// Access for SaaS): Keycloak, the issuer of the cloud tests, always has one, so this test gives the
+// discovery itself.
 
 import { expect, test } from "vitest";
 
@@ -24,7 +24,6 @@ const config: Settings = {
   clientSecret: "client secret",
   maxBytes: 1000,
   language: "en",
-  visibility: "private",
 };
 
 test("Sign out at an issuer with no sign-out ends the session and goes to /signed-out", async () => {
@@ -38,14 +37,8 @@ test("Sign out at an issuer with no sign-out ends the session and goes to /signe
   expect(await page.text()).toContain("You signed out of aula-cloud");
 });
 
-test("levelOf: a private install with no session gives no level, so the app sends the browser to /login", async () => {
+test("levelOf: a request with no session gives no level, so the app sends the browser to /login", async () => {
   const request = new Request("https://videos.example.com/");
   expect(await levelOf(request, config)).toBeNull();
   expect(await levelOf(null, config)).toBeNull();
-});
-
-test("levelOf: a public install with no session gives a reader", async () => {
-  const request = new Request("https://videos.example.com/");
-  expect(await levelOf(request, { ...config, visibility: "public" })).toBe("reader");
-  expect(await levelOf(null, { ...config, visibility: "public" })).toBe("reader");
 });

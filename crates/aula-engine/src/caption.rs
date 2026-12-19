@@ -13,12 +13,16 @@
 //! scales the box and its lines; it does not break them again.
 //!
 //! The look: the house font at the normal weight (400), whatever the weight of the body text;
-//! the size small 15, medium 18 or large 24 pixels of a picture 860 pixels high (a desktop
-//! player), so the medium text is about 2 % of the height; the line height 1.35; the lines
-//! centred; the box black at the opacity 0xc7 / 255, with the padding 4 by 12 and the radius 6
-//! in the same pixels, its bottom edge 8 % of the height above the bottom of the frame, inside
-//! the caption band (`CAPTION_BAND`). White text or yellow text; with a mark, the other words
-//! are dimmer.
+//! the size small 15, medium 18 or large 24 pixels of a picture 860 pixels high, so the medium
+//! text of an export is about 2 % of the height; the line height 1.35; the lines centred; the box
+//! black at the opacity 0xc7 / 255, with the padding 4 by 12 and the radius 6 in the same pixels,
+//! its bottom edge 8 % of the height above the bottom of the frame, inside the caption band
+//! (`CAPTION_BAND`). White text or yellow text; with a mark, the other words are dimmer.
+//!
+//! The size on a screen: a player of any height shows the caption at the size of a player
+//! [`EXPORT_HEIGHT`] (1080) CSS pixels high, which is the export's picture. So small is about
+//! 18.8, medium 22.6 and large 30.1 CSS pixels, on a phone, on a desktop and in full screen. When
+//! a line is wider than 90 % of a small player, the words of the block break into more lines.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -31,7 +35,7 @@ use aula_mobject::shapes::rounded_rectangle;
 use aula_mobject::text::{
     EM_PER_SIZE, FaceStyle, FontError, HOUSE, TextStyle, shape_text, text_styled, text_width,
 };
-use aula_mobject::{PIXEL_HEIGHT, SCALE};
+use aula_mobject::{PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_scene::{Recording, Sampler};
 use aula_stage::Clock;
 use aula_stage::narration::Narration;
@@ -620,6 +624,12 @@ const RADIUS: f64 = 6.0;
 const BOX_OPACITY: f64 = 0xc7 as f64 / 255.0;
 /// The pixels of the player in one unit of the frame.
 const PIXELS: f64 = SCALE * PLAYER_HEIGHT / PIXEL_HEIGHT as f64;
+/// The height in CSS pixels of the player that shows the caption as the export draws it (the
+/// sizes of [`PLAYER_HEIGHT`] in the frame). A player of another height shows it at the same CSS
+/// size.
+pub(crate) const EXPORT_HEIGHT: f64 = 1080.0;
+/// The widest box on a small player, as a share of the width of the frame.
+const WIDEST: f64 = 0.9;
 
 /// The text and the dim words of `colors`.
 fn inks(colors: Colors) -> (Color, Color) {
@@ -630,13 +640,15 @@ fn inks(colors: Colors) -> (Color, Color) {
 }
 
 /// The caption block of `lines` (as [`blocks`] breaks them) over the frame, in `size` and
-/// `colors`. With `mark`, the word of that index (in the order of the words of the lines) is in
+/// `colors`, for a picture `height` CSS pixels high on the screen ([`EXPORT_HEIGHT`] for the
+/// export). With `mark`, the word of that index (in the order of the words of the lines) is in
 /// the colour of the text and the other words are dimmer.
 pub(crate) fn picture(
     lines: &[String],
     size: Size,
     colors: Colors,
     mark: Option<u32>,
+    height: f64,
 ) -> Result<Commands, FontError> {
     let lines: Vec<&str> = lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
     if lines.is_empty() {
@@ -647,21 +659,32 @@ pub(crate) fn picture(
         Size::Medium => 18.0,
         Size::Large => 24.0,
     };
+    // The pixels of the 860 picture per CSS pixel of the screen, as a factor of the sizes: 1 at
+    // the export's height.
+    let zoom = EXPORT_HEIGHT / height.max(1.0);
     // In units of the frame, y up.
-    let em = px / PIXELS;
+    let em = px / PIXELS * zoom;
+    let padding = (PADDING.0 / PIXELS * zoom, PADDING.1 / PIXELS * zoom);
     let face = house();
-    let shaped = lines.iter().map(|l| shape_text(l, &face)).collect::<Result<Vec<_>, _>>()?;
+    let mut shaped = lines.iter().map(|l| shape_text(l, &face)).collect::<Result<Vec<_>, _>>()?;
+    // On a small player, the words break into lines that fit the frame.
+    let limit = (WIDEST * PIXEL_WIDTH as f64 / SCALE - 2.0 * padding.0) / em;
+    let broken;
+    let mut lines = lines;
+    if shaped.iter().any(|s| s.width > limit) {
+        let words: Vec<&str> = lines.iter().flat_map(|l| l.split_whitespace()).collect();
+        broken = fill_lines(&mut Widths::new(&words, face.clone(), limit))?;
+        lines = broken.iter().map(String::as_str).collect();
+        shaped = lines.iter().map(|l| shape_text(l, &face)).collect::<Result<Vec<_>, _>>()?;
+    }
     let widest = shaped.iter().map(|s| s.width).fold(0.0, f64::max) * em;
     let (above, below) =
         shaped.iter().fold((0.0, 0.0), |(a, b): (f64, f64), s| (a.max(s.height), b.max(s.depth)));
     let line_height = LINE_HEIGHT * em;
-    let (w, h) = (
-        widest + 2.0 * PADDING.0 / PIXELS,
-        lines.len() as f64 * line_height + 2.0 * PADDING.1 / PIXELS,
-    );
-    let height = f64::from(PIXEL_HEIGHT);
-    let bottom = (0.08 - 0.5) * height / SCALE;
-    let backdrop = rounded_rectangle(w, h, RADIUS / PIXELS)
+    let (w, h) = (widest + 2.0 * padding.0, lines.len() as f64 * line_height + 2.0 * padding.1);
+    let frame = f64::from(PIXEL_HEIGHT);
+    let bottom = (0.08 - 0.5) * frame / SCALE;
+    let backdrop = rounded_rectangle(w, h, RADIUS / PIXELS * zoom)
         .set_fill(BLACK, BOX_OPACITY)
         .set_stroke_parts(None, Some(0.0), Some(0.0))
         .move_to([0.0, bottom + h / 2.0]);
@@ -688,7 +711,7 @@ pub(crate) fn picture(
         let style = TextStyle { t2c, ..TextStyle::of(face.clone()) };
         let text = text_styled(line, em / EM_PER_SIZE, base, &style)?;
         // The ink of the lines is centred in each line, on one baseline for the lines.
-        let centre = bottom + h - PADDING.1 / PIXELS - (row as f64 + 0.5) * line_height;
+        let centre = bottom + h - padding.1 - (row as f64 + 0.5) * line_height;
         let baseline = centre - (above - below) / 2.0 * em;
         mobs.push(text.move_to([0.0, baseline + (s.height - s.depth) / 2.0 * em]));
         index += count;
@@ -775,6 +798,7 @@ mod tests {
             Size::Medium,
             Colors::WhiteOnDark,
             None,
+            EXPORT_HEIGHT,
         )
         .unwrap();
         let f = fills(&c);
@@ -799,14 +823,21 @@ mod tests {
     #[test]
     fn the_size_the_colours_and_the_mark_of_the_spoken_word() {
         let height = |size| {
-            let c = picture(&lines(&["One line."]), size, Colors::WhiteOnDark, None).unwrap();
+            let c = picture(&lines(&["One line."]), size, Colors::WhiteOnDark, None, EXPORT_HEIGHT)
+                .unwrap();
             let [_, top, _, bottom] = bounds(&c, &fills(&c)[0]);
             bottom - top
         };
         assert!(near(height(Size::Small), player(1.35 * 15.0 + 8.0)));
         assert!(near(height(Size::Large), player(1.35 * 24.0 + 8.0)));
-        let c = picture(&lines(&["One two three."]), Size::Medium, Colors::YellowOnDark, Some(1))
-            .unwrap();
+        let c = picture(
+            &lines(&["One two three."]),
+            Size::Medium,
+            Colors::YellowOnDark,
+            Some(1),
+            EXPORT_HEIGHT,
+        )
+        .unwrap();
         let colors: Vec<[f64; 3]> =
             fills(&c)[1..].iter().map(|(_, _, c)| [c[0], c[1], c[2]]).collect();
         let is = |a: [f64; 3], b: Color| {
@@ -819,7 +850,7 @@ mod tests {
         assert!(colors[6..].iter().all(|&c| is(c, dim)));
         // No text, no commands.
         assert_eq!(
-            picture(&[], Size::Medium, Colors::WhiteOnDark, None).unwrap(),
+            picture(&[], Size::Medium, Colors::WhiteOnDark, None, EXPORT_HEIGHT).unwrap(),
             Commands::default()
         );
     }
@@ -827,7 +858,9 @@ mod tests {
     #[test]
     fn the_normal_weight_whatever_the_weight_of_the_body() {
         use aula_mobject::fonts::{Defaults, RoleFont, set_fonts};
-        let draw = || picture(&lines(&["One line."]), Size::Medium, Colors::WhiteOnDark, None);
+        let draw = || {
+            picture(&lines(&["One line."]), Size::Medium, Colors::WhiteOnDark, None, EXPORT_HEIGHT)
+        };
         let normal = draw().unwrap();
         let body = RoleFont { family: HOUSE.to_string(), weight: 700 };
         set_fonts(vec![], Defaults { body, ..Defaults::default() });
@@ -1125,7 +1158,7 @@ mod tests {
             }
         }
         let two = vec![line.join(" "), line.join(" ")];
-        let c = picture(&two, Size::Large, Colors::WhiteOnDark, None).unwrap();
+        let c = picture(&two, Size::Large, Colors::WhiteOnDark, None, EXPORT_HEIGHT).unwrap();
         let f = fills(&c);
         let [left, top, right, bottom] = bounds(&c, &f[0]);
         let band = 480.0 - aula_mobject::CAPTION_BAND * SCALE;
@@ -1134,6 +1167,34 @@ mod tests {
         let baselines: std::collections::BTreeSet<i64> =
             f[1..].iter().map(|g| bounds(&c, g)[3].round() as i64).collect();
         assert_eq!(baselines.len(), 2, "two lines, not more");
+    }
+
+    #[test]
+    fn the_text_has_the_same_css_size_on_a_phone_and_in_full_screen() {
+        // The height of a line in CSS pixels: the scene pixels of the box times the CSS pixels
+        // of one scene pixel at that player height. At 1080 it is today's size of a 1080 player.
+        let one = lines(&["One line."]);
+        let css = |height: f64| {
+            let c = picture(&one, Size::Medium, Colors::WhiteOnDark, None, height).unwrap();
+            let [_, top, _, bottom] = bounds(&c, &fills(&c)[0]);
+            (bottom - top) * height / 480.0
+        };
+        let reference = 1.35 * 18.0 * 1080.0 / 860.0 + 8.0 * 1080.0 / 860.0;
+        for height in [300.0, 860.0, 1080.0, 2160.0] {
+            assert!((css(height) - reference).abs() < 0.05, "{height}: {}", css(height));
+        }
+    }
+
+    #[test]
+    fn on_a_small_player_the_words_break_into_lines_that_fit_the_frame() {
+        let long = lines(&["The sun spreads through the quiet shade of the row", "and waits."]);
+        let c = picture(&long, Size::Large, Colors::WhiteOnDark, None, 300.0).unwrap();
+        let f = fills(&c);
+        let [left, _, right, _] = bounds(&c, &f[0]);
+        assert!(left >= 0.05 * 854.0 - 0.5 && right <= 0.95 * 854.0 + 0.5, "{left} {right}");
+        let baselines: std::collections::BTreeSet<i64> =
+            f[1..].iter().map(|g| bounds(&c, g)[3].round() as i64).collect();
+        assert!(baselines.len() > 2, "{baselines:?}");
     }
 
     #[test]

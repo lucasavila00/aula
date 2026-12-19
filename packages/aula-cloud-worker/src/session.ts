@@ -5,7 +5,6 @@
 
 import { decodeJwt } from "jose";
 
-import { type Level } from "aula-cloud-core";
 import { discovery, validToken } from "./auth.ts";
 import { type Settings, text } from "./env.ts";
 import { away } from "./inertia.ts";
@@ -38,16 +37,15 @@ async function hasSession(request: Request, config: Settings): Promise<boolean> 
   return token != null && token !== "" && validToken(token, config);
 }
 
-/** The level of a request: a session is a writer; with no session, a public install gives a
- * reader, and a private install gives null (which sends the browser to /login). Pass null for a
- * request that has no app session (the media origin, which has its own cookie). This is the one
- * rule that tells the two installs and their levels apart. */
+/** The level of a request: a session is a writer; with no session it gives null, which sends the
+ * browser to /login. Pass null for a request that has no app session (the media origin, which has
+ * its own cookie). */
 export async function levelOf(
   request: Request | null | undefined,
   config: Settings,
-): Promise<Level | null | undefined> {
+): Promise<"writer" | null | undefined> {
   if (request != null && (await hasSession(request, config))) return "writer";
-  return config.visibility === "public" ? "reader" : null;
+  return null;
 }
 
 /** The user of the session that levelOf checked: the email of the token of the issuer, else its
