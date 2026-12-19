@@ -1,14 +1,29 @@
 // The pages of the web app: each shows the props that its route of the Worker gives
-// (src/web.ts). The git views are Cloudflare's Kumo block (kumo/artifacts/, copied in by
-// `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
-// handler of the Worker at /api/artifacts/. The videos play in the player of their aula version,
-// at their links, in frames.
-import { Badge, Banner, Breadcrumbs, Button, Empty, Input, Loader, Table, Text } from "@cloudflare/kumo";
-import { ArtifactsProvider, useArtifactsLoaders, useCompareBranches } from "@cloudflare/artifacts/react";
+// (src/web.ts). The front page shows the published videos of each repository under its banner;
+// the page of a repository shows them by series. A video opens at its published link, in the
+// player of its aula version. The git views of a branch are Cloudflare's Kumo block
+// (kumo/artifacts/, copied in by `npx @cloudflare/kumo add Artifacts`) and the hooks of
+// @cloudflare/artifacts, which read the handler of the Worker at /api/artifacts/. The pictures are
+// placeholders: what fills them comes later.
+import {
+  Badge,
+  Banner,
+  Breadcrumbs,
+  Button,
+  DropdownMenu,
+  Empty,
+  Input,
+  LayerCard,
+  Loader,
+  Popover,
+  Table,
+  Text,
+} from "@cloudflare/kumo";
+import { ArtifactsProvider, useCompareBranches } from "@cloudflare/artifacts/react";
 import { Link, type ResolvedComponent, router } from "@inertiajs/react";
 import type { FormEvent, ReactNode } from "react";
 
-import { Artifacts, ArtifactsDiffBrowser } from "./kumo/artifacts/artifacts.tsx";
+import { ArtifactsDiffBrowser } from "./kumo/artifacts/artifacts.tsx";
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
@@ -18,9 +33,27 @@ type Check =
   | { readonly state: "passed" }
   | { readonly state: "failed"; readonly errors: string };
 
+/** A video of a build: its folder, the title, the description and the chapter count of its
+ * bundle, and its link. */
 interface Video {
   readonly video: string;
+  readonly title: string;
+  readonly description: string | null | undefined;
+  readonly chapters: number;
   readonly link: string;
+}
+
+/** A repository on the front page: its series count (of a library), and its published videos. */
+interface RepositoryRow {
+  readonly root: string;
+  readonly series: number | null | undefined;
+  readonly videos: readonly Video[];
+}
+
+/** A series of a repository, and its published videos. */
+interface Series {
+  readonly title: string;
+  readonly videos: readonly Video[];
 }
 
 const repositoryUrl = (root: string): string => `/repositories/${root}`;
@@ -30,19 +63,57 @@ const branchUrl = (root: string, branch: string): string =>
 /** The name of a video: its folder, or the root's name for a root of one video. */
 const videoName = (root: string, video: string): string => (video === "" ? root : video);
 
-function Shell({ trail, children }: { trail: readonly (readonly [string, string])[]; children: ReactNode }) {
+const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
+
+/** What a banner says under the name: "2 series · 4 videos", "1 video". */
+const countLine = (series: number | null | undefined, videos: number): string =>
+  [...(series == null ? [] : [plural(series, "series", "series")]), plural(videos, "video", "videos")].join(" · ");
+
+/** The breadcrumbs, and the signed-in user with Sign out. */
+function Top({ trail, user }: { trail: readonly (readonly [string, string])[]; user: string }) {
   const last = trail.at(-1);
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6">
-      <Breadcrumbs>
+    <div className="app-top">
+      <Breadcrumbs className="app-crumbs">
         {trail.slice(0, -1).flatMap(([label, href]) => [
           <Breadcrumbs.Link key={href} href={href}>
             {label}
           </Breadcrumbs.Link>,
-          <Breadcrumbs.Separator key={`${href}/`} />,
+          <span key={`${href}/`} className="app-sep" aria-hidden="true">
+            /
+          </span>,
         ])}
         {last != null && <Breadcrumbs.Current>{last[0]}</Breadcrumbs.Current>}
       </Breadcrumbs>
+      <div className="app-user">
+        <Text variant="secondary" as="span" DANGEROUS_className="app-user-name">
+          {user}
+        </Text>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="app-btn app-btn-sm app-btn-ghost"
+          onClick={() => router.post("/logout")}
+        >
+          Sign out
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Shell({
+  trail,
+  user,
+  children,
+}: {
+  trail: readonly (readonly [string, string])[];
+  user: string;
+  children: ReactNode;
+}) {
+  return (
+    <main className="app-page app-shell">
+      <Top trail={trail} user={user} />
       {children}
     </main>
   );
@@ -69,6 +140,63 @@ function Player({ title, link }: { title: string; link: string }) {
   );
 }
 
+/** The menu of a repository: its branches, and Delete. */
+function RepositoryMenu({ root }: { root: string }) {
+  return (
+    <div className="app-menu">
+      <DropdownMenu>
+        <DropdownMenu.Trigger
+          render={
+            <Button
+              variant="ghost"
+              shape="square"
+              size="sm"
+              className="app-btn app-btn-sm app-btn-ghost app-btn-square"
+              aria-label={`More about ${root}`}
+            />
+          }
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="5" cy="12" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="19" cy="12" r="2" />
+          </svg>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" sideOffset={4} className="app-sheet">
+          <DropdownMenu.Item onClick={() => router.visit(`${repositoryUrl(root)}/branches`)}>
+            Branches
+          </DropdownMenu.Item>
+          <DropdownMenu.Item variant="danger" onClick={() => router.delete(repositoryUrl(root))}>
+            Delete
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+/** The card of a video: its picture (a placeholder with its title) and its title, and on the
+ * page of a repository its description and its chapter count. A click opens its published link. */
+function VideoCard({ video, large }: { video: Video; large: boolean }) {
+  return (
+    <LayerCard render={<li />} className="app-card">
+      {/* A plain link: the published link is outside the app's pages. */}
+      <a className="app-video" href={video.link}>
+        <span className="app-picture" aria-hidden="true">
+          <span>{video.title}</span>
+        </span>
+        <span className="app-card-text">
+          <span className="app-names">
+            <span className="app-name">{video.title}</span>
+            {large && video.description != null && <span className="app-subtle">{video.description}</span>}
+            {large && <span className="app-subtle app-small">{plural(video.chapters, "chapter", "chapters")}</span>}
+          </span>
+        </span>
+      </a>
+    </LayerCard>
+  );
+}
+
 /** Creates the repository of the name in the form. */
 function create(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
@@ -76,114 +204,125 @@ function create(event: FormEvent<HTMLFormElement>) {
   router.post("/repositories", { name: typeof name === "string" ? name : "" });
 }
 
-function Repositories({
+function Videos({
+  user,
   repositories,
   errors,
 }: {
-  repositories: readonly string[];
+  user: string;
+  repositories: readonly RepositoryRow[];
   errors: { name?: string | null | undefined };
 }) {
   return (
-    <Shell trail={[["Repositories", "/"]]}>
-      <Text variant="heading" size="lg">
-        Repositories
-      </Text>
-      <form onSubmit={create} className="flex items-end gap-2">
-        <Input name="name" label="New repository" {...(errors.name == null ? {} : { error: errors.name })} />
-        <Button type="submit" variant="primary">
-          Create
-        </Button>
-      </form>
+    <Shell trail={[["Videos", "/"]]} user={user}>
+      <div className="app-head">
+        <Text variant="heading" size="lg" as="h1" DANGEROUS_className="app-title">
+          Videos
+        </Text>
+        <div className="app-end">
+          <Popover defaultOpen={errors.name != null}>
+            <Popover.Trigger
+              render={<Button variant="secondary" size="sm" className="app-btn app-btn-sm app-btn-secondary" />}
+            >
+              Create
+            </Popover.Trigger>
+            <Popover.Content align="end">
+              <form onSubmit={create} className="app-create">
+                <Input name="name" label="New repository" {...(errors.name == null ? {} : { error: errors.name })} />
+                <Button type="submit" variant="primary">
+                  Create repository
+                </Button>
+              </form>
+            </Popover.Content>
+          </Popover>
+        </div>
+      </div>
       {repositories.length === 0 ? (
         <Empty
           title="No repository yet"
           description="An agent makes one with the MCP tool remote, or create one here."
         />
       ) : (
-        <Table>
-          <Table.Body>
-            {repositories.map((root) => (
-              <Table.Row key={root}>
-                <Table.Cell>
-                  <Link href={repositoryUrl(root)}>{root}</Link>
-                </Table.Cell>
-                <Table.Cell className="text-right">
-                  <Button
-                    variant="secondary-destructive"
-                    size="sm"
-                    aria-label={`Delete ${root}`}
-                    onClick={() => router.delete(repositoryUrl(root))}
-                  >
-                    Delete
-                  </Button>
-                </Table.Cell>
-              </Table.Row>
-            ))}
-          </Table.Body>
-        </Table>
+        <ul className="app-banners">
+          {repositories.map(({ root, series, videos }) => (
+            <li key={root} aria-label={`Repository ${root}`}>
+              <Link className="app-banner" href={repositoryUrl(root)}>
+                <span className="app-banner-name">{root}</span>
+                <span className="app-banner-count">{countLine(series, videos.length)}</span>
+              </Link>
+              <RepositoryMenu root={root} />
+              {videos.length === 0 ? (
+                <p className="app-none">No videos yet</p>
+              ) : (
+                <ol className="app-thumbs">
+                  {videos.map((video) => (
+                    <VideoCard key={video.video} video={video} large={false} />
+                  ))}
+                </ol>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </Shell>
   );
 }
 
-/** The Kumo block on a repository, at `ref`: its files, its history and its commits. */
-function RepositoryBlock({ root, at }: { root: string; at: string }) {
-  const loaders = useArtifactsLoaders();
-  return <Artifacts {...loaders} namespace={NAMESPACE} defaultLocation={{ repo: root, ref: at }} />;
-}
-
+/** The page of a repository: its banner, then its series, each with the cards of its videos. A
+ * root of one video has no series heading. */
 function Repository({
+  user,
   root,
-  main,
-  check,
-  videos,
+  kind,
+  series,
 }: {
+  user: string;
   root: string;
-  main: string | null | undefined;
-  check: Check | null | undefined;
-  videos: readonly Video[];
+  kind: "video" | "series" | "library";
+  series: readonly Series[];
 }) {
+  const videos = series.flatMap((one) => one.videos);
   return (
-    <Shell
-      trail={[
-        ["Repositories", "/"],
-        [root, repositoryUrl(root)],
-      ]}
-    >
-      <div className="flex items-center gap-3">
-        <Text variant="heading" size="lg">
-          {root}: main
-        </Text>
-        {main != null && <Text variant="mono-secondary">{main.slice(0, 7)}</Text>}
-        {check != null && <CheckBadge check={check} />}
-        <Link href={`${repositoryUrl(root)}/branches`}>Branches</Link>
-        <Button
-          variant="secondary-destructive"
-          size="sm"
-          className="ml-auto"
-          onClick={() => router.delete(repositoryUrl(root))}
-        >
-          Delete repository
-        </Button>
+    <main className="app-page">
+      <div className="app-shell">
+        <Top
+          user={user}
+          trail={[
+            ["Videos", "/"],
+            [root, repositoryUrl(root)],
+          ]}
+        />
       </div>
-      {main == null ? (
-        <Empty title="main has no commit yet" description="An agent pushes a branch; Publish on its page makes main." />
-      ) : (
-        <>
-          {videos.map(({ video, link }) => (
-            <section key={video} aria-label={`Video ${videoName(root, video)}`} className="flex flex-col gap-2">
-              <Text variant="heading">{videoName(root, video)}</Text>
-              <Player title={`${videoName(root, video)} on main`} link={link} />
-            </section>
-          ))}
-          <ArtifactsProvider baseUrl="/api/artifacts" namespace={NAMESPACE}>
-            <div style={{ height: 640 }}>
-              <RepositoryBlock root={root} at="main" />
-            </div>
-          </ArtifactsProvider>
-        </>
-      )}
-    </Shell>
+      <section className="app-banner app-wide" aria-labelledby="repository">
+        <div className="app-in">
+          <h1 id="repository" className="app-banner-name">
+            {root}
+          </h1>
+          <span className="app-banner-count">
+            {countLine(kind === "library" ? series.length : null, videos.length)}
+          </span>
+        </div>
+        <RepositoryMenu root={root} />
+      </section>
+      <div className="app-shell app-body">
+        {videos.length === 0 && <p className="app-none">No videos yet</p>}
+        {series.map((one) => (
+          <section key={one.title} className="app-series" aria-label={kind === "video" ? root : one.title}>
+            {kind !== "video" && (
+              <div className="app-series-head">
+                <h2 className="app-subtitle">{one.title}</h2>
+                <span className="app-subtle">{plural(one.videos.length, "video", "videos")}</span>
+              </div>
+            )}
+            <ol className="app-grid">
+              {one.videos.map((video) => (
+                <VideoCard key={video.video} video={video} large />
+              ))}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </main>
   );
 }
 
@@ -199,11 +338,12 @@ interface BranchRow {
 /** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
 
-function Branches({ root, branches }: { root: string; branches: readonly BranchRow[] }) {
+function Branches({ user, root, branches }: { user: string; root: string; branches: readonly BranchRow[] }) {
   return (
     <Shell
+      user={user}
       trail={[
-        ["Repositories", "/"],
+        ["Videos", "/"],
         [root, repositoryUrl(root)],
         ["Branches", `${repositoryUrl(root)}/branches`],
       ]}
@@ -282,6 +422,7 @@ interface BranchVideo extends Video {
 }
 
 function Branch({
+  user,
   root,
   branch,
   commit,
@@ -290,6 +431,7 @@ function Branch({
   videos,
   refused,
 }: {
+  user: string;
   root: string;
   branch: string;
   commit: string;
@@ -300,8 +442,9 @@ function Branch({
 }) {
   return (
     <Shell
+      user={user}
       trail={[
-        ["Repositories", "/"],
+        ["Videos", "/"],
         [root, repositoryUrl(root)],
         ["Branches", `${repositoryUrl(root)}/branches`],
         [branch, branchUrl(root, branch)],
@@ -328,7 +471,7 @@ function Branch({
       )}
       {videos.map((video) => (
         <section key={video.video} aria-label={`Video ${videoName(root, video.video)}`} className="flex flex-col gap-2">
-          <Text variant="heading">{videoName(root, video.video)}</Text>
+          <Text variant="heading">{video.title}</Text>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1">
               <Text variant="secondary">This branch</Text>
@@ -361,7 +504,7 @@ function Branch({
 
 /** The component of each page, by the name that the Worker gives. */
 export const pages: Readonly<Record<string, ResolvedComponent>> = {
-  Repositories,
+  Videos,
   Repository,
   Branches,
   Branch,

@@ -2,6 +2,8 @@
 // with its props (src/inertia.ts). It has no routes and no data of its own.
 // oxlint-disable-next-line import/no-unassigned-import -- the stylesheet is imported for its effect
 import "@cloudflare/kumo/styles/standalone";
+// oxlint-disable-next-line import/no-unassigned-import -- the stylesheet is imported for its effect
+import "./app.css";
 
 import { createInertiaApp } from "@inertiajs/react";
 

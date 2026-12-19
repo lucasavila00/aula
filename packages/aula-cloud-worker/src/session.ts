@@ -3,8 +3,11 @@
 // /callback takes a token for the code. The session cookie holds that access token: each request
 // checks it with the code of the MCP server (auth.ts), and the session ends with the token.
 
+import { decodeJwt } from "jose";
+
 import { discovery, validToken } from "./auth.ts";
 import { type Settings, text } from "./env.ts";
+import { away } from "./inertia.ts";
 
 const SESSION = "aula-session";
 /** The state of a sign-in, from /login to /callback. */
@@ -37,6 +40,30 @@ const setCookie = (config: Settings, name: string, value: string, path: string, 
 export async function hasSession(request: Request, config: Settings): Promise<boolean> {
   const token = cookie(request, SESSION);
   return token != null && token !== "" && validToken(token, config);
+}
+
+/** The name of the signed-in user, from the token of the session that hasSession checked: its
+ * email, its user name or its subject. */
+export function sessionUser(request: Request): string {
+  const claims = decodeJwt(cookie(request, SESSION) ?? "");
+  const name = [claims["email"], claims["preferred_username"], claims.sub].find((one) => typeof one === "string");
+  return typeof name === "string" ? name : "";
+}
+
+/** Sign out: ends the session, and sends the browser to the sign-out of the issuer, which comes
+ * back to the app. An issuer with no sign-out sends the browser to the app. */
+export async function logout(request: Request, config: Settings): Promise<Response> {
+  const { logout: end } = await discovery(config.issuer);
+  let target = "/";
+  if (end != null) {
+    const url = new URL(end);
+    url.searchParams.set("client_id", config.clientId);
+    url.searchParams.set("post_logout_redirect_uri", `${config.app.origin}/`);
+    target = url.href;
+  }
+  const response = away(request, target);
+  response.headers.append("Set-Cookie", setCookie(config, SESSION, "", "/", 0));
+  return response;
 }
 
 /** The path of the app that a sign-in goes back to, or "/": a path of the app's pages, which
