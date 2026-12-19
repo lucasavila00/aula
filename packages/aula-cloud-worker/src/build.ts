@@ -4,7 +4,8 @@
 // (container/Dockerfile of @beff/aula-cloud) that runs the normal CLI: `npm ci`, then `aula check`
 // (after a check of the `language` of aula.json), the step `narration` (`aula narrate`: the
 // finished cues of `cloud/voice` that R2 does not have, narration.ts, narration-worker.ts) and
-// `aula site`. Before the build passes, R2 gets each hosted file that the site names (hosted.ts).
+// `aula site`. Before the build passes, R2 gets each hosted file that the site names for the
+// voices of `bundle.voices` when aula.json lists them, else each one (hosted.ts).
 // The Worker stores the player files of the site one time each (player-files.ts) and the rest of
 // the site with `storeSite` (upload.ts), writes the build of the commit in R2: the site and its
 // videos, or the errors, and records the build in D1 (records.ts).
@@ -50,7 +51,7 @@ import { type Env, settings } from "./env.ts";
 import { Parsers } from "../cli/parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept, versionsOfRepository } from "./cache.ts";
 import { cueVoice } from "./narration.ts";
-import { mirrorHosted, readHosted } from "./hosted.ts";
+import { hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
 import { hasPlayer, PLAYER_ID, storePlayer } from "./player-files.ts";
 import { archivedRepository, buildEnded, buildRefused, buildStarted, buildsSince, claimBuildStart } from "./records.ts";
 import { buildLimitReachedMessage, clockOf, HOUR_MS } from "./limits.ts";
@@ -365,22 +366,39 @@ async function repositoryLanguage(container: Container): Promise<string | null |
   }
 }
 
+/** The `bundle.voices` list of the aula.json of the repository, or null when it names every voice
+ * (none, or `"all"`), or undefined when the Worker cannot read it. */
+async function repositoryBundledVoices(container: Container): Promise<readonly string[] | null | undefined> {
+  const file = await run(container, ["cat", "aula.json"], SOURCE, COMMAND_TIMEOUT_MS);
+  if (file.code !== 0) return undefined;
+  try {
+    const bundle: unknown = Reflect.get(Object(JSON.parse(file.output)), "bundle");
+    const voices: unknown = Reflect.get(Object(bundle), "voices");
+    if (!Array.isArray(voices)) return null;
+    return voices.filter((voice: unknown): voice is string => typeof voice === "string");
+  } catch {
+    return undefined;
+  }
+}
+
 /** The URL of each hosted file that the site list `text` (`site-<build>.json` of `aula site`)
- * names, or why it is not a site list. */
-function hostedUrls(text: string): readonly string[] | string {
+ * names for the bundled `voices`, or why it is not a site list. */
+function siteHostedUrls(text: string, bundled: readonly string[] | null | undefined): readonly string[] | string {
   let list: unknown;
   try {
     list = JSON.parse(text);
   } catch {
     return "the site has no site list (site-<build>.json) that the app reads";
   }
-  const paths: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "paths");
+  const right: unknown = Reflect.get(Object(list), "right");
+  const paths: unknown = Reflect.get(Object(right), "paths");
   const hosted: unknown = Reflect.get(Object(paths), "hosted");
   if (!Array.isArray(hosted)) return "the site list (site-<build>.json) has no hosted files";
-  return hosted.flatMap((file: unknown) => {
-    const url: unknown = Reflect.get(Object(file), "url");
-    return typeof url === "string" && /^https?:\/\//.test(url) ? [url] : [];
-  });
+  if (bundled == null) return hostedUrls(hosted, [], bundled);
+  const catalog: unknown = Reflect.get(Object(right), "catalog");
+  const voices: unknown = Reflect.get(Object(catalog), "voices");
+  if (!Array.isArray(voices)) return "the site list (site-<build>.json) has no voices";
+  return hostedUrls(hosted, voices, bundled);
 }
 
 /** The command that gives the player id of the site in OUT: the SHA-256 of the output of
@@ -1026,11 +1044,12 @@ export class Builder extends DurableObject<Env> {
       diff = { base, ...parsed };
     }
     await steps.next("hosted files");
-    // Each hosted file that the site names is in R2 before the build passes: a viewer never waits
-    // for aula's host.
+    // Each hosted file that the site names for the bundled voices is in R2 before the build
+    // passes: a viewer never waits for aula's host.
     const list = await run(container, ["sh", "-c", `cat ${OUT}/site-*.json`], SOURCE, COMMAND_TIMEOUT_MS);
     if (list.code !== 0) return failed("aula site", "the site has no site list (site-<build>.json)");
-    const urls = hostedUrls(list.output);
+    const bundled = await repositoryBundledVoices(container);
+    const urls = siteHostedUrls(list.output, bundled);
     if (typeof urls === "string") return failed("aula site", urls);
     for (const url of urls) {
       const got = await mirrorHosted(this.env, new URL(url).pathname);

@@ -158,11 +158,13 @@ impl Voice {
     }
 
     /// The files of the voice speaking `language`: the aula-voice weight file of the language for
-    /// `aula/aula`, the files of the voice for a Phonon voice.
+    /// `aula/aula`, the files of the voice for a Phonon voice, and none for a Phonon voice that
+    /// does not speak `language`.
     pub fn files_in(&self, language: NarrationLanguage) -> Vec<PinnedFile> {
         match self.provider {
             Provider::Aula => vec![language.info().aula_voice.file()],
-            Provider::Phonon => self.files.iter().map(Pin::file).collect(),
+            Provider::Phonon if self.speaks(language) => self.files.iter().map(Pin::file).collect(),
+            Provider::Phonon => Vec::new(),
             Provider::Cloud => Vec::new(),
         }
     }
@@ -325,6 +327,7 @@ mod tests {
         let hugh = voice("phonon/hugh").unwrap();
         assert!(hugh.speaks(NarrationLanguage::En));
         assert!(!hugh.speaks(NarrationLanguage::PtBr));
+        assert!(hugh.files_in(NarrationLanguage::PtBr).is_empty());
         let spanish = voices().iter().filter(|voice| voice.locale.starts_with("es-")).count();
         assert_eq!(spanish, 25);
         let files = voice_files("phonon/hugh", NarrationLanguage::En).unwrap();
