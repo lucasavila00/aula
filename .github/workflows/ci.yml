@@ -261,6 +261,13 @@ jobs:
       # `pnpm test:web`, which builds it again.
       - run: pnpm --filter web-tests sites
         timeout-minutes: 2
+      # Playwright passes a `--test-list` that matches no test of the browser's projects: a shard
+      # with no test fails here (a spec file that no project's testMatch names, for example).
+      - run: |
+          total=$(pnpm --filter web-tests exec playwright test --project='*-${{ matrix.browser }}' ${{ matrix.select }} --list | tail -n 1)
+          echo "$total"
+          case "$total" in "Total: 0 tests"*) exit 1 ;; esac
+        timeout-minutes: 1
       # `--update-snapshots=none`: a golden frame with no baseline fails, and writes none.
       - run: pnpm --filter web-tests exec playwright test --project='*-${{ matrix.browser }}' ${{ matrix.select }} --update-snapshots=none
         timeout-minutes: 9

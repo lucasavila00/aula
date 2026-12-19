@@ -118,6 +118,7 @@ const GROUPS = [
       "bundles.spec.ts",
       "player-package.spec.ts",
       "cloud.spec.ts",
+      "cloud-upgrade.spec.ts",
       "library.spec.ts",
     ],
   },

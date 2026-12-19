@@ -49,10 +49,12 @@ async function started(command: string, args: string[], options: SpawnOptions, r
     /** All its output so far. */
     log: () => output,
     [Symbol.asyncDispose]: async () => {
-      if (child.exitCode != null || child.pid == null) return;
+      // A child that a signal stopped has a signalCode and no exitCode.
+      const done = () => child.exitCode != null || child.signalCode != null;
+      if (done() || child.pid == null) return;
       const exit = once(child, "exit");
       stop();
-      if (child.exitCode == null) process.kill(-child.pid, "SIGTERM");
+      if (!done()) process.kill(-child.pid, "SIGTERM");
       await exit;
     },
   };
