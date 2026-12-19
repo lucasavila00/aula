@@ -38,9 +38,10 @@ export function releaseFile(
   file: ModelFile,
   release: string,
 ): HostedFile {
-  const [kept] = getEngine(capabilities).site.hostedFiles([
-    { host: "", name: file.name, bytes: file.bytes, sha256: file.sha256 },
-  ]);
+  const [kept] = getEngine(capabilities).site.hostedFiles(
+    [{ host: "", name: file.name, bytes: file.bytes, sha256: file.sha256 }],
+    undefined,
+  );
   if (kept == null) throw new Error(`no place for ${file.name}`);
   return { ...kept, url: aulaVoiceUrl(file, release) };
 }

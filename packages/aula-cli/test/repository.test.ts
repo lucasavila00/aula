@@ -125,7 +125,27 @@ test("a malformed aula.json stops the command with bad-aula-json", async () => {
     expect.objectContaining({
       severity: "error",
       code: "bad-aula-json",
-      message: `aula.json: (extra) extra property. Allowed: "bundle", "entry", "language", "theme", "warningsAreErrors", received: 1`,
+      message: `aula.json: (extra) extra property. Allowed: "bundle", "cloud", "entry", "language", "theme", "warningsAreErrors", received: 1`,
+    }),
+  ]);
+});
+
+test("cloud of aula.json is the URL of an aula-cloud install, with no / at its end", async () => {
+  await using run = await videoRun(await nodeEngine());
+  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-repository-"));
+  const base = temp.path;
+  const write = (cloud: string) =>
+    writeFile(
+      path.join(base, "aula.json"),
+      `{"entry": "./index.ts", "theme": "./theme.ts", "language": "en", "cloud": ${cloud}}`,
+    );
+  await write(`"https://videos.example.com/"`);
+  expect((await declaredRepository(capabilities, base, base))?.cloud).toBe("https://videos.example.com");
+  await write(`"videos.example.com"`);
+  expect(await refused(base)).toEqual([
+    expect.objectContaining({
+      code: "bad-aula-json",
+      message: `aula.json: (cloud) expected the URL of an aula-cloud install, like "https://videos.example.com", received: "videos.example.com"`,
     }),
   ]);
 });

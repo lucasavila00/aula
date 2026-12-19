@@ -119,13 +119,13 @@ const cache = assetCache(process.env, os.homedir());
 const here = fileURLToPath(import.meta.url);
 const install = here.indexOf(`${sep}node_modules${sep}`);
 const { cliVersion } = await import("./package.ts");
-// The downloads of the asset cache connect to one address of the host, in the order of the
-// system's resolver (which puts IPv4 first on a host with no global IPv6 address). Node's default
-// tries each address of the host for 250 ms (happy eyeballs), on a timer of this event loop: while
-// `check` keeps the loop busy for more than 250 ms at a time, each attempt "times out" though its
-// connection is made, and the download fails with ETIMEDOUT (the cold web caches of CI, where IPv6
-// is unreachable).
-net.setDefaultAutoSelectFamily(false);
+// The downloads of the asset cache try each address of the host, in the order of the system's
+// resolver, as a browser does (happy eyeballs): `localhost` of an aula-cloud dev install is ::1
+// first, where it may not listen. Node gives each attempt 250 ms by default, on a timer of this
+// event loop: while `check` keeps the loop busy for more than 250 ms at a time, each attempt "times
+// out" though its connection is made, and the download fails with ETIMEDOUT (the cold web caches of
+// CI, where IPv6 is unreachable). So each attempt has 5 s; a refused address moves on at once.
+net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 /** The narrators of each voice on the worker pool, one cue for each task of the pool. Each worker
  * loads a voice on its first cue of that voice. */
@@ -149,9 +149,11 @@ type CliCapability =
   | ThreadCapability
   | WatchCapability;
 
-/** The hosted files of the asset cache, with `capabilities`. */
-function hosted(file: PinnedFile): Promise<Either<string, Uint8Array>> {
-  return hostedBytes(capabilities, cache, file);
+/** The hosted files of the asset cache, from aula's host or from the aula-cloud install of the
+ * run (`getCloud`), with `capabilities`. */
+async function hosted(file: PinnedFile): Promise<Either<string, Uint8Array>> {
+  const { getCloud } = await import("./cloud.ts");
+  return hostedBytes(capabilities, cache, await getCloud(capabilities), file);
 }
 
 const capabilities = Capabilities.create<CliCapability>({
@@ -234,6 +236,10 @@ async function start(command: CommandName, args: Args): Promise<number> {
   const { oneVersion, refreshLatest } = await import("aula-project/node");
   // `install` puts the three aula packages at one version: it runs on any versions.
   if (!plan.checksVersion) return installAula(repositoryOf(cwd, args), version, args.flags.has("--dry-run"));
+  // The hosted files of the command come from the aula-cloud install of its repository, when its
+  // aula.json names one.
+  const { startCloud } = await import("./cloud.ts");
+  await startCloud(capabilities, cwd, repositoryOf(cwd, args));
   // The cache file of the latest version. A source checkout of aula has no install: it has no
   // cache file, and it asks nothing.
   const latest =

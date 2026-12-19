@@ -128,6 +128,7 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
         }),
         bundled,
         local_assets: options.local_assets,
+        cloud: options.cloud,
         diagnostics: options
             .diagnostics
             .unwrap_or_default()
@@ -213,6 +214,7 @@ impl Guest for Component {
             series: options.series,
             hosted: options.hosted.into_iter().map(pinned).collect(),
             local_assets: options.local_assets,
+            cloud: options.cloud,
         };
         paths(aula_site::site_paths(&videos, &options))
     }
@@ -294,8 +296,11 @@ impl Guest for Component {
         aula_site::link_bundle(&code, &player)
     }
 
-    fn hosted_files(files: Vec<PinnedFile>) -> Vec<HostedFile> {
-        files.into_iter().map(|file| hosted(aula_site::hosted_file(&pinned(file)))).collect()
+    fn hosted_files(files: Vec<PinnedFile>, cloud: Option<String>) -> Vec<HostedFile> {
+        files
+            .into_iter()
+            .map(|file| hosted(aula_site::hosted_file(&pinned(file), cloud.as_deref())))
+            .collect()
     }
 
     fn earlier_files(out: String) -> Result<WitSiteRemoval, Diagnostic> {
@@ -384,6 +389,7 @@ impl Guest for Component {
                 aula_site::aula_json::BundledVoices::Ids(ids) => WitBundledVoices::Ids(ids),
             }),
             warnings_are_errors: parsed.warnings_are_errors,
+            cloud: parsed.cloud,
         })
     }
 

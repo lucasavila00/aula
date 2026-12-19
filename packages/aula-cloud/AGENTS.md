@@ -54,6 +54,7 @@ Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
 | `/v/<id>/`, `/r/<repository>/@<commit>/<video>/`, `/r/<repository>/<video>/` | app | The links. Each sends the viewer to the media origin. They need no token. |
 | `/s/<id>/` | media | The files of a site, and the player files of its aula version (`assets/`, `isolation.js`). The page that runs the code of a video is here. |
 | `/players/<version>/` | app | Each player, from `public/players/`. |
+| `/<sha256>/<name>` | app | A hosted file of R2, for anyone, with CORS. 404 when R2 does not have it. The CLI and the players of a repository whose `cloud` is the app read it. |
 
 ### The upload
 
@@ -69,7 +70,7 @@ Each repository is one git repository of Cloudflare Artifacts.
 | --- | --- |
 | The guard | A push starts with one pkt-line for each branch that it changes (`<old> <new> refs/heads/<branch>`). The Worker reads only these lines. If one names `main`, it refuses the whole push with a report of receive-pack, so that git shows the reason. Else it streams the push to Artifacts as it is, with the token of the user. The probe request of a large push (its body is only `0000`) goes through. |
 | The builds | Artifacts sends an event for each push to the Workflow `Build`. The Durable Object `Builder` of the commit starts a new Container that gets the commit with git and runs `npm ci`, `aula check` and `aula site`. The Worker stores the site with the checks of an upload, and writes the build to R2 (`builds/<repository>/<commit>.json`): the site and its videos, or the errors. |
-| The Container | It runs code of a chat. It has no Internet (`enableInternet: false`) and holds no token. The Worker answers its requests: a read of the commit at `http://source/<repository>.git` (with a read token that only the Worker holds), GET and HEAD requests to `registry.npmjs.org`, and GET requests of aula's hosted files (`/<sha256>/<name>` on `aula.lucasavila.com`), from R2 only. Each other host fails. At run time nothing calls `aula.lucasavila.com`. |
+| The Container | It runs code of a chat. It has no Internet (`enableInternet: false`) and holds no token. The Worker answers its requests: a read of the commit at `http://source/<repository>.git` (with a read token that only the Worker holds), GET and HEAD requests to `registry.npmjs.org`, and GET requests of aula's hosted files (`/<sha256>/<name>` on `aula.lucasavila.com`, or on the app when it has HTTPS), from R2 only. Each other host fails. At run time nothing calls `aula.lucasavila.com`. |
 | `publish` | One publish at a time for each repository (the Durable Object `publish:<repository>`). If `main` is in the history of the commit, one push of receive-pack moves `main` to it. isomorphic-git fetches only the commit and its history: a Worker has 128 MB. Else the Container merges the commit into `main` with git, before any code of the repository runs, and builds the merge. The Worker checks that the merge commit has the SHA-1 of its bytes, and `main` and the commit as its parents. Then it pushes its objects to `main` with no force. |
 
 ### The cards in the chat

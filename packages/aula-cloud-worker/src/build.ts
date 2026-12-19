@@ -8,8 +8,9 @@
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
 //   of registry.npmjs.org (for `npm ci`) and GET requests of aula's hosted files (`aula check`
-//   narrates with the voice weights of aula's host): each such URL ends in /<sha256>/<name>, and
-//   the Worker answers it from R2 only (the copy step of deploy fills it);
+//   narrates with the voice weights of aula's host, or of the app when the root's aula.json names
+//   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2
+//   only (`readHosted`; the copy step of deploy fills it);
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
 //   the repository: the Container holds no token, and a push there is refused;
 // - its output is user input: the site goes through the checks of an upload, and the merge commit of
@@ -63,6 +64,24 @@ const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
 const REGISTRY = "registry.npmjs.org";
 /** The host of aula's hosted files (the voice weights that `aula check` narrates with). */
 const HOSTED_HOST = "aula.lucasavila.com";
+/** The path of a hosted file: it ends in /<sha256>/<name>. */
+const HOSTED_PATH = /\/([0-9a-f]{64})\/([^/]+)$/;
+
+/** The hosted file that `path` ends with (`…/<sha256>/<name>`), from R2 (hosted/<sha256>/<name>,
+ * which the copy step of deploy fills): its SHA-256 and its object, null when R2 does not have it.
+ * Null when the path names no hosted file. The Container (`Hosted`) and the app's own route
+ * (`/<sha256>/<name>`, for the CLI and the players of a repository whose `cloud` is the app) read
+ * it. */
+export async function readHosted(
+  bucket: R2Bucket,
+  path: string,
+): Promise<{ sha256: string; object: R2ObjectBody | null | undefined } | null | undefined> {
+  const match = HOSTED_PATH.exec(path);
+  const sha256 = match?.[1];
+  const name = match?.[2];
+  if (sha256 == null || name == null) return null;
+  return { sha256, object: await bucket.get(`hosted/${sha256}/${name}`) };
+}
 /** The host name of the repository's git in the Container. */
 const SOURCE_HOST = "source";
 /** The longest errors that a build keeps: the end of the output. */
@@ -324,10 +343,12 @@ export class Builder extends DurableObject<Env> {
     await container.interceptOutboundHttp(SOURCE_HOST, source);
     await container.interceptOutboundHttps(REGISTRY, this.ctx.exports.Registry);
     this.missing = [];
-    await container.interceptOutboundHttps(
-      HOSTED_HOST,
-      this.ctx.exports.Hosted({ props: { builder: this.ctx.id.toString() } }),
-    );
+    const hosted = this.ctx.exports.Hosted({ props: { builder: this.ctx.id.toString() } });
+    await container.interceptOutboundHttps(HOSTED_HOST, hosted);
+    // A root whose `cloud` is this app gets its hosted files from the app. An app of `aula-cloud
+    // dev` is on localhost, which the Container cannot reach.
+    const { app } = settings(this.env);
+    if (app.protocol === "https:") await container.interceptOutboundHttps(app.host, hosted);
     const image = container.images["base"];
     if (image == null) throw new Error("the Builder has no image base: wrangler.jsonc must give it one");
     container.start({ image, enableInternet: false, instance: "standard-2", env: ENV });
@@ -410,22 +431,20 @@ export class Registry extends WorkerEntrypoint<Env> {
   }
 }
 
-/** aula's hosted files for the Container: a GET of <path>/<sha256>/<name>, from R2
- * (hosted/<sha256>/<name>, which the copy step of deploy fills). Nothing else: a file that is not
- * in R2 is 404, and the Worker never calls aula's host. */
+/** aula's hosted files for the Container: a GET of <path>/<sha256>/<name> of aula's host or of the
+ * app, from R2 (`readHosted`). Nothing else: a file that is not in R2 is 404, and the Worker never
+ * calls aula's host. */
 export class Hosted extends WorkerEntrypoint<Env, { builder: string }> {
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const match = /\/([0-9a-f]{64})\/([^/]+)$/.exec(url.pathname);
-    if (url.hostname !== HOSTED_HOST || request.method !== "GET" || match == null) {
-      return new Response("the Container may only get aula's hosted files\n", { status: 403 });
-    }
-    const kept = await this.env.BUNDLES.get(`hosted/${match[1] ?? ""}/${match[2] ?? ""}`);
-    if (kept == null) {
-      await this.env.BUILDER.get(this.env.BUILDER.idFromString(this.ctx.props.builder)).missed(match[1] ?? "");
+    const host = url.hostname === HOSTED_HOST || url.host === settings(this.env).app.host;
+    const hosted = host && request.method === "GET" ? await readHosted(this.env.BUNDLES, url.pathname) : null;
+    if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });
+    if (hosted.object == null) {
+      await this.env.BUILDER.get(this.env.BUILDER.idFromString(this.ctx.props.builder)).missed(hosted.sha256);
       return new Response("this app does not have this hosted file\n", { status: 404 });
     }
-    return new Response(kept.body);
+    return new Response(hosted.object.body);
   }
 }
 

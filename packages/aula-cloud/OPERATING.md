@@ -105,10 +105,25 @@ The first deploy and each upgrade are the same command. Each step is safe to run
 
 ### The hosted files of the language
 
-An install has one language. Step 3 copies the hosted files of that language only (the voice weights, and the tagger of `pt-BR` and `es`), for each player, to `hosted/<sha256>/<name>` in R2. It checks the SHA-256 of each file, and skips a file that R2 has. A build reads these files from R2: it cannot reach aula's host.
+An install has one language. Step 3 copies each hosted file of that language, for each player, to `hosted/<sha256>/<name>` in R2: aula-voice, the tagger, the Phonon voices and the music stems (about 170 MB for English). It checks the SHA-256 of each file, and skips a file that R2 has.
+
+| Reader of the hosted files | How |
+| --- | --- |
+| A build | From R2 only. Its Container cannot reach aula's host. |
+| The CLI and the pages of a repository whose `aula.json` has `"cloud": "<APP_URL>"` | From the app, at `<APP_URL>/<sha256>/<name>`. Each person can read them: no token. |
 
 - A repository of another language fails each build.
 - If you change `AULA_LANGUAGE`, the next `deploy` copies the files of the new language. The repositories of the old language then fail their builds.
+
+### The `cloud` field of the repositories
+
+Each repository of videos has the URL of the app in its `aula.json`:
+
+```json
+{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en", "cloud": "https://videos.acme.com" }
+```
+
+You do not set it: the MCP tool `remote` tells the agent that makes the video to set it. With it, aula downloads the hosted files from the app, not from `aula.lucasavila.com`, with the same SHA-256 check. Thus behind a firewall, only the domain of the app must be open.
 
 ### Read a dry run
 
@@ -165,6 +180,9 @@ curl -s -i https://videos.acme.com/mcp
 
 curl -s -i https://videos.acme.com/
 # a redirect to /login
+
+curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<sha256>/<name>
+# 200, for a line `copied hosted/<sha256>/<name>` of deploy
 ```
 
 | Result | Cause |
@@ -229,7 +247,7 @@ A build has 30 minutes, and the app does not start it again. The Container has n
 | --- | --- | --- |
 | `sites/<id>/…`, `sites/<id>.json` | The files of one upload or of one build. | Each link of that site stops, a published link too. |
 | `builds/<repository>/<commit>.json` | The result of the build of a commit. | The commit shows as building, gets no new build, and cannot be published. |
-| `hosted/<sha256>/<name>` | The hosted files of the language. | Each build fails until the next `deploy` copies them again. |
+| `hosted/<sha256>/<name>` | The hosted files of the language. | Each build fails, and the repositories with `cloud` cannot download them, until the next `deploy` copies them again. |
 | `used/<id>` | An upload URL that was used. | That URL works a second time, during its hour. |
 
 ## Never do this
