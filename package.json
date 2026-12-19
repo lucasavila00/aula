@@ -25,7 +25,7 @@
     "check:static": "node packages/dev-scripts/check-static.ts",
     "check:bundles": "node packages/dev-scripts/check-bundles.ts",
     "check": "pnpm check:static && pnpm test",
-    "version-packages": "changeset version && node packages/aula-cloud/scripts/players.ts"
+    "version-packages": "node packages/aula-cloud/scripts/players.ts && changeset version && pnpm install --lockfile-only"
   },
   "devDependencies": {
     "@beff/aula-cli": "workspace:*",

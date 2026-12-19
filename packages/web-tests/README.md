@@ -10,7 +10,7 @@ CI runs Chromium and Firefox in 2 shards each and WebKit in 3, each split by the
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the ring on the chapter that loads and the play button.
 
-`tests/cloud.spec.ts` (Chromium only) runs a project of `aula-cloud init` with `npm run dev` and a real Keycloak in Docker: it needs Docker. [`@beff/aula-cloud`](../aula-cloud/README.md) says what it checks and how to run its Keycloak alone.
+`tests/cloud.spec.ts` and `tests/cloud-upgrade.spec.ts` (Chromium only) run an install of `aula-cloud init` with `aula-cloud dev` and a real Keycloak in Docker: they need Docker. [`@beff/aula-cloud`](../aula-cloud/README.md) says what it checks and how to run its Keycloak alone.
 
 `tests/golden.spec.ts` shows the golden frames in the player and compares the canvas with its baseline of each browser and with the export's frame.
 
@@ -18,10 +18,10 @@ CI runs Chromium and Firefox in 2 shards each and WebKit in 3, each split by the
 
 `packages/aula-cli/test/fixtures/golden-frames/frames.json` lists the golden frames: 427×240 PNG files of the fixtures.
 
-| Test | Compares |
-| --- | --- |
-| `packages/aula-cli/test/golden-frames.test.ts` | The export's frames, exactly. |
-| `tests/golden.spec.ts` | The player's canvas with the baseline of each browser, exactly, and with the export within a small tolerance. |
+| Test                                           | Compares                                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `packages/aula-cli/test/golden-frames.test.ts` | The export's frames, exactly.                                                                                 |
+| `tests/golden.spec.ts`                         | The player's canvas with the baseline of each browser, exactly, and with the export within a small tolerance. |
 
 A failure writes the actual picture, the expected one and a diff. CI keeps them as artifacts (`golden-frames-export`, `web-results-<browser>-<shard>`). Look at them before you update.
 
