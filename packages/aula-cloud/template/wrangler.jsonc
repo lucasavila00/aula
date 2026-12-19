@@ -1,13 +1,14 @@
 {
-  // The Worker of aula-cloud (npx @beff/aula-cloud init). Test it with `npm run dev`, then
-  // deploy it with `npm run deploy`. README.md says how to set each value.
   "name": "aula-cloud",
   // The Worker, built and bundled by aula-cloud.
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // The players: public/players/<version>/, one for each player that @beff/aula-cloud depends on.
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   "r2_buckets": [{ "binding": "BUNDLES", "bucket_name": "aula-cloud-bundles" }],
+  // The migrations of each release: a release only adds to them.
+  "d1_databases": [{ "binding": "DB", "database_name": "aula-cloud", "migrations_dir": "migrations" }],
   // The source of the roots: one git repository for each.
   "artifacts": [{ "binding": "ARTIFACTS", "namespace": "default" }],
   // The builds: each push to a branch starts the Workflow Build, which builds the commit in a
@@ -17,37 +18,25 @@
     {
       "class_name": "Builder",
       "scheduling_policy": "durable_object",
-      "images": { "base": { "dockerfile": "./container/Dockerfile" } }
-    }
+      "images": { "base": { "dockerfile": "./container/Dockerfile" } },
+    },
   ],
   "durable_objects": { "bindings": [{ "name": "BUILDER", "class_name": "Builder" }] },
+  // The Durable Objects and the Workflows of each release. A release only adds to them: a class
+  // that goes away stays here with "state": "deleted".
   "exports": {
     "Builder": { "type": "durable-object", "storage": "sqlite" },
-    "Build": { "type": "workflow", "name": "aula-cloud-build" }
+    "Build": { "type": "workflow", "name": "aula-cloud-build" },
   },
   "triggers": {
     "events": [
       {
         "type": "cf.artifacts.repo.pushed",
         "filter": { "namespace": "default" },
-        "targets": [{ "type": "workflow", "workflow_name": "aula-cloud-build" }]
-      }
-    ]
+        "targets": [{ "type": "workflow", "workflow_name": "aula-cloud-build" }],
+      },
+    ],
   },
-  "vars": {
-    // The URL of the app: the MCP server is at /mcp, and the audience of each token is this URL.
-    "APP_URL": "https://videos.example.com",
-    // The second origin, which serves the videos: their code cannot act as the app.
-    "MEDIA_URL": "https://media.example.com",
-    // The OIDC issuer of the tokens (a realm of Keycloak).
-    "OIDC_ISSUER": "https://keycloak.example.com/realms/videos",
-    // The client of the web app at the issuer: a public client with PKCE, whose redirect URI is
-    // <APP_URL>/callback, and whose tokens have APP_URL as their audience.
-    "OIDC_CLIENT_ID": "aula-cloud",
-    // The language of the roots that the app builds (aula-cloud init --language): en, pt-BR or
-    // es. `npm run dev` and `npm run deploy` copy its hosted files into R2 (copy-hosted.js).
-    "LANGUAGE": "en",
-    // The largest upload: 500 MB.
-    "MAX_UPLOAD_BYTES": "500000000"
-  }
+  // The settings of .env are secrets of the Worker. This is a constant: the largest upload, 500 MB.
+  "vars": { "MAX_UPLOAD_BYTES": "500000000" },
 }

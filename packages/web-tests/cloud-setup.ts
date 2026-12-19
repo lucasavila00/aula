@@ -1,0 +1,218 @@
+// What the tests of aula-cloud share (tests/cloud.spec.ts, tests/cloud-upgrade.spec.ts): a real
+// Keycloak in Docker (the realms of keycloak/), an install of the packed @beff/aula-cloud as a
+// company has it (`aula-cloud init`, its .env, `npm install`) with the packed player of this
+// checkout in place of the one on npm, `aula-cloud dev` (Wrangler, with its Containers in Docker),
+// and the calls of the MCP server and of the upload URL.
+//
+// The ports are fixed: the realms put the app's URL in the audience of their tokens, and
+// `aula-cloud dev` serves the app at http://localhost:8787.
+import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
+import { once } from "node:events";
+import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+
+import { expect, test } from "@playwright/test";
+
+import { FIXTURES_SITE } from "./sites.ts";
+
+export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const PLAYER = join(ROOT, "packages/aula-player/dist");
+const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
+const KEYCLOAK_IMAGE =
+  "quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406";
+const KEYCLOAK = "http://127.0.0.1:8080";
+export const ISSUER = `${KEYCLOAK}/realms/aula`;
+/** The app and the media origin of `aula-cloud dev`: one `wrangler dev`, two host names. */
+export const APP = "http://localhost:8787";
+export const MEDIA = "http://127.0.0.1:8787";
+export const SECRET = "the upload secret of the test";
+
+/** A child process whose output says when it is ready, until its disposal stops it. */
+async function started(command: string, args: string[], options: SpawnOptions, readyLine: string, stop: () => void) {
+  const child = spawn(command, args, { ...options, detached: true });
+  let output = "";
+  // Empty when the child is ready, else why it stopped.
+  const stopped = await new Promise<string>((resolve) => {
+    const read = (chunk: Buffer) => {
+      output += chunk.toString();
+      if (output.includes(readyLine)) resolve("");
+    };
+    child.stdout?.on("data", read);
+    child.stderr?.on("data", read);
+    child.on("exit", (code) => resolve(`${command} stopped (${String(code)}):\n${output}`));
+  });
+  if (stopped !== "") throw new Error(stopped);
+  return {
+    output,
+    /** All its output so far. */
+    log: () => output,
+    [Symbol.asyncDispose]: async () => {
+      if (child.exitCode != null || child.pid == null) return;
+      const exit = once(child, "exit");
+      stop();
+      if (child.exitCode == null) process.kill(-child.pid, "SIGTERM");
+      await exit;
+    },
+  };
+}
+
+/** Keycloak in Docker, in dev mode, with the realms of keycloak/. */
+export function keycloak() {
+  const name = `aula-cloud-keycloak-${String(process.pid)}`;
+  const args = [
+    "run",
+    "--rm",
+    "--name",
+    name,
+    "-p",
+    "127.0.0.1:8080:8080",
+    "-v",
+    `${REALMS}:/opt/keycloak/data/import:ro`,
+  ];
+  return started("docker", [...args, KEYCLOAK_IMAGE, "start-dev", "--import-realm"], {}, "Listening on:", () =>
+    execFileSync("docker", ["rm", "-f", name], { stdio: "ignore" }),
+  );
+}
+
+/** Runs `command` in `cwd`, with its output in the test's. */
+export const run = (command: string, args: string[], cwd: string) =>
+  execFileSync(command, args, { cwd, stdio: "inherit", timeout: 180_000 });
+
+const WRANGLER_ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" };
+
+/** `npx aula-cloud dev` in the install `app`. Its output goes to `log` of the test's results
+ * (with the logs of the Worker and of the builds). */
+export async function aulaCloudDev(app: string, log: string) {
+  const dev = await started("npx", ["aula-cloud", "dev"], { cwd: app, env: WRANGLER_ENV }, "Ready on", () => undefined);
+  return {
+    [Symbol.asyncDispose]: async () => {
+      await dev[Symbol.asyncDispose]();
+      await writeFile(test.info().outputPath(log), dev.log());
+    },
+  };
+}
+
+/** Runs the Wrangler of the install `app` in its project (.aula-cloud/). */
+export const wrangler = (app: string, args: string[]) =>
+  execFileSync("node", [join(app, "node_modules/wrangler/bin/wrangler.js"), ...args], {
+    cwd: join(app, ".aula-cloud"),
+    env: WRANGLER_ENV,
+    encoding: "utf8",
+    timeout: 180_000,
+  });
+
+/** The version of the player of this checkout, and its manifest. */
+export async function playerVersion(): Promise<{ version: string; manifest: unknown }> {
+  const manifest: unknown = JSON.parse(await readFile(join(PLAYER, "aula-player.json"), "utf8"));
+  return { version: String(Reflect.get(Object(manifest), "aula")), manifest };
+}
+
+/** Packs the player and aula-cloud of this checkout into `folder`: aula-player.tgz and
+ * aula-cloud.tgz. */
+export function packApp(folder: string): void {
+  run("pnpm", ["--dir", "packages/aula-player", "pack", "--out", join(folder, "aula-player.tgz")], ROOT);
+  run("pnpm", ["--filter", "@beff/aula-cloud", "build"], ROOT);
+  run("pnpm", ["--dir", "packages/aula-cloud", "pack", "--out", join(folder, "aula-cloud.tgz")], ROOT);
+}
+
+/** Changes the line `name` of the .env of `app` to `value`, or removes it (null). */
+export async function setEnv(app: string, name: string, value: string | null | undefined): Promise<void> {
+  const lines = (await readFile(join(app, ".env"), "utf8")).split("\n").filter((line) => !line.startsWith(`${name}=`));
+  if (value != null) lines.splice(-1, 0, `${name}=${value}`);
+  await writeFile(join(app, ".env"), lines.join("\n"));
+}
+
+/** Points the install `app` at `cloud` (a packed @beff/aula-cloud) and the player of each version
+ * at its packed `.tgz` (npm `overrides`: no player of these versions is on npm), then runs
+ * `npm install`. */
+export async function install(app: string, cloud: string, players: Readonly<Record<string, string>>): Promise<void> {
+  const project: unknown = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
+  Reflect.set(Object(project), "dependencies", { "@beff/aula-cloud": `file:${cloud}` });
+  Reflect.set(
+    Object(project),
+    "overrides",
+    Object.fromEntries(Object.entries(players).map(([version, file]) => [`aula-player-${version}`, `file:${file}`])),
+  );
+  await writeFile(join(app, "package.json"), JSON.stringify(project, null, 2));
+  run("npm", ["install", "--no-audit", "--no-fund"], app);
+}
+
+/** Puts the hosted files of English of the player (its manifest) into the R2 of `aula-cloud dev`
+ * of `app`, from the site of the fixtures: the copy step of `dev` finds them there, and downloads
+ * nothing. Gives the hosted files. */
+export async function putHosted(app: string, manifest: unknown): Promise<unknown[]> {
+  const hostedFiles: unknown = Reflect.get(Object(Reflect.get(Object(manifest), "hosted")), "en");
+  if (!Array.isArray(hostedFiles) || hostedFiles.length === 0) throw new Error("the player lists no hosted file of en");
+  await mkdir(join(app, ".aula-cloud"), { recursive: true });
+  for (const file of hostedFiles) {
+    const key = `${String(Reflect.get(Object(file), "sha256"))}/${String(Reflect.get(Object(file), "name"))}`;
+    const from = join(FIXTURES_SITE, "aula-assets", key);
+    wrangler(app, ["r2", "object", "put", `aula-cloud-bundles/hosted/${key}`, "--file", from, "--local"]);
+  }
+  return hostedFiles;
+}
+
+/** An access token of Keycloak for the user of the realm, by the client `client`. */
+export async function token(realm: string, client: string): Promise<string> {
+  const answer = await fetch(`${KEYCLOAK}/realms/${realm}/protocol/openid-connect/token`, {
+    method: "POST",
+    body: new URLSearchParams({ grant_type: "password", client_id: client, username: "alice", password: "alice" }),
+  });
+  expect(answer.status).toBe(200);
+  return String(Reflect.get(Object(await answer.json()), "access_token"));
+}
+
+/** A call of the MCP server, with the token `bearer`. */
+export const mcp = (bearer: string | null | undefined, method: string, params: object) =>
+  fetch(`${APP}/mcp`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      ...(bearer == null ? {} : { Authorization: `Bearer ${bearer}` }),
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+
+/** The upload URL that the tool `upload` gives. */
+export async function uploadUrl(bearer: string): Promise<string> {
+  const answer = await mcp(bearer, "tools/call", { name: "upload", arguments: {} });
+  expect(answer.status).toBe(200);
+  const url = new RegExp(`${APP}/upload/[^\\s"\\\\]+`).exec(await answer.text())?.[0];
+  if (url == null) throw new Error("the tool upload gave no upload URL");
+  return url;
+}
+
+/** The answer to the upload of `body` at `url`. */
+export async function upload(url: string, body: BodyInit): Promise<{ status: number; text: string }> {
+  // `duplex` lets a stream be the body; Node's types do not have it.
+  const init: RequestInit & { duplex: "half" } = { method: "POST", body, duplex: "half" };
+  const answer = await fetch(url, init);
+  return { status: answer.status, text: await answer.text() };
+}
+
+/** The bytes of a tar of `folder`. */
+export const tar = (folder: string): Uint8Array<ArrayBuffer> =>
+  new Uint8Array(execFileSync("tar", ["-C", folder, "-c", "."], { maxBuffer: 256 * 1024 * 1024 }));
+
+/** The hosted files that the sites of the tests carry: the voice of two-columns, not the large
+ * files of other voices. */
+const HOSTED_LIMIT = 25 * 1024 * 1024;
+
+/** A site to upload, in `folder`: the list and the root page of the site of the fixtures, the
+ * folder of `video`, and the hosted files of its voice (the site has them: `--copy-assets`). */
+export async function fixtureSite(folder: string, video: string): Promise<string> {
+  const list = (await readdir(FIXTURES_SITE)).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
+  if (list == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
+  const hosted: string[] = [];
+  for (const file of await readdir(join(FIXTURES_SITE, "aula-assets"), { recursive: true })) {
+    const info = await stat(join(FIXTURES_SITE, "aula-assets", file));
+    if (info.isFile() && info.size <= HOSTED_LIMIT) hosted.push(join("aula-assets", file));
+  }
+  for (const file of [list, "index.html", video, ...hosted]) {
+    await cp(join(FIXTURES_SITE, file), join(folder, file), { recursive: true });
+  }
+  return folder;
+}

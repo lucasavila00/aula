@@ -1,5 +1,5 @@
-// The Worker of aula-cloud (`npx @beff/aula-cloud init` writes a project that runs it). See the
-// README of @beff/aula-cloud.
+// The Worker of aula-cloud (`npx aula-cloud deploy` deploys it). See the README of
+// @beff/aula-cloud.
 //
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
 // (`/mcp`), the upload URL, the git URLs of the roots (`/git/<root>.git`), the links of the

@@ -40,10 +40,11 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   breaks the answer for the weight file (#1530); bundles.spec.ts serves the bundle of a video from
 //   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
 //   bundles from the packed @beff/aula-player under another path, as a host of players serves it;
-//   cloud.spec.ts (Chromium only, a CI shard of its own) installs a project of `aula-cloud init`
-//   with the packed player, runs its `npm run dev` (Wrangler) with a Keycloak in Docker, uploads
-//   sites through its MCP tool and plays a link, then pushes a root in git, which the app builds
-//   in Containers, and publishes it; library.spec.ts the page of a series and the link
+//   cloud.spec.ts (Chromium only, a CI shard of its own) installs the packed @beff/aula-cloud as
+//   `aula-cloud init` writes it, runs `aula-cloud dev` (Wrangler) with a Keycloak in Docker,
+//   uploads sites through its MCP tool and plays a link, then pushes a root in git, which the app
+//   builds in Containers, and publishes it; cloud-upgrade.spec.ts (Chromium only, a CI shard of
+//   its own) upgrades such an install to a next version; library.spec.ts the page of a series and the link
 //   "All videos" (#1642).
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.

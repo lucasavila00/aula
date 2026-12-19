@@ -1,123 +1,65 @@
-import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { once } from "node:events";
-import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 
 import { expect, test } from "@playwright/test";
 
+import {
+  APP,
+  aulaCloudDev,
+  install,
+  fixtureSite,
+  ISSUER,
+  keycloak,
+  MEDIA,
+  mcp,
+  packApp,
+  playerVersion,
+  putHosted,
+  ROOT,
+  run,
+  SECRET,
+  setEnv,
+  tar,
+  token,
+  upload,
+  uploadUrl,
+} from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
-import { FIXTURES_SITE } from "../sites.ts";
 
-// aula-cloud end to end, as a company runs it: `aula-cloud init --language en` from the packed
-// @beff/aula-cloud, the player line of its package.json changed to the packed @beff/aula-player of
-// this checkout (no player of this version is on npm), `npm install`, the hosted files of English
-// put into the local R2 from the site of the fixtures (so the copy step of `npm run dev` downloads
-// nothing), and `npm run dev` (Wrangler, on this machine, with its Containers in Docker). The
-// tokens come from a real Keycloak (Docker, the realms of ../keycloak/). Through the MCP tool
-// `upload` the test sends sites of `aula site` (the site of the fixtures, with one video each),
-// checks each refusal, and Playwright plays a link. Then real `git` pushes a root of two videos of
-// the fixtures (with the packed aula and CLI in vendor/) to branches through the git URL of
-// `remote`. Each push is built in a Container: the test plays a preview link of `list`, sees the
-// errors of a broken commit and of a root of another language, the requests that code in the
-// Container can make, and `publish` (the first main, a fast-forward, a merge and a conflict). The
-// web app signs in at Keycloak, plays a video of main in a frame, shows a branch (its check, its
-// code diff, its video beside the video of main), publishes it, creates a repository, deletes a
-// branch and deletes a repository. Only in Chromium: the other browsers play the same player in
+// aula-cloud end to end, as a company runs it (../cloud-setup.ts): `aula-cloud init --language en`
+// from the packed @beff/aula-cloud, the player of its version from the packed @beff/aula-player of
+// this checkout (no player of this version is on npm), `npm install`, its .env, the hosted files
+// of English put into the local R2 from the site of the fixtures (so the copy step of
+// `aula-cloud dev` downloads nothing), and `aula-cloud dev` (Wrangler, on this machine, with its
+// Containers in Docker). The tokens come from a real Keycloak (Docker, the realms of ../keycloak/).
+// Through the MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with
+// one video each), checks each refusal, and Playwright plays a link. Then real `git` pushes a root
+// of two videos of the fixtures (with the packed aula and CLI in vendor/) to branches through the
+// git URL of `remote`. Each push is built in a Container: the test plays a preview link of `list`,
+// sees the errors of a broken commit and of a root of another language, the requests that code in
+// the Container can make, and `publish` (the first main, a fast-forward, a merge and a conflict).
+// The web app signs in at Keycloak, plays a video of main in a frame, shows a branch (its check,
+// its code diff, its video beside the video of main), publishes it, creates a repository, deletes
+// a branch and deletes a repository. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
-//
-// The ports are fixed: the realms put the app's URL in the audience of their tokens.
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const PLAYER = join(ROOT, "packages/aula-player/dist");
-const REALMS = fileURLToPath(new URL("../keycloak", import.meta.url));
-const KEYCLOAK_IMAGE =
-  "quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406";
-const KEYCLOAK = "http://127.0.0.1:8080";
-const ISSUER = `${KEYCLOAK}/realms/aula`;
-/** The app and the media origin: one `wrangler dev`, two host names. */
-const PORT = 8787;
-const APP = `http://localhost:${String(PORT)}`;
-const MEDIA = `http://127.0.0.1:${String(PORT)}`;
-const SECRET = "the upload secret of the test";
-/** The largest upload of the test, so that the test of the limit sends little. */
-const MAX_UPLOAD = 32_000_000;
-/** The hosted files that the sites of the test carry: the voice of two-columns, not the large
- * files of other voices. */
-const HOSTED_LIMIT = 25 * 1024 * 1024;
+/** The largest upload: the constant MAX_UPLOAD_BYTES of the Worker (500 MB). */
+const MAX_UPLOAD = 500_000_000;
 
-/** A child process whose output says when it is ready, until its disposal stops it. */
-async function started(command: string, args: string[], options: SpawnOptions, readyLine: string, stop: () => void) {
-  const child = spawn(command, args, { ...options, detached: true });
-  let output = "";
-  // Empty when the child is ready, else why it stopped.
-  const stopped = await new Promise<string>((resolve) => {
-    const read = (chunk: Buffer) => {
-      output += chunk.toString();
-      if (output.includes(readyLine)) resolve("");
-    };
-    child.stdout?.on("data", read);
-    child.stderr?.on("data", read);
-    child.on("exit", (code) => resolve(`${command} stopped (${String(code)}):\n${output}`));
-  });
-  if (stopped !== "") throw new Error(stopped);
-  return {
-    output,
-    /** All its output so far. */
-    log: () => output,
-    [Symbol.asyncDispose]: async () => {
-      if (child.exitCode != null || child.pid == null) return;
-      const exit = once(child, "exit");
-      stop();
-      if (child.exitCode == null) process.kill(-child.pid, "SIGTERM");
-      await exit;
-    },
-  };
+/** The published link of a video of the root of the test. */
+const published = (video: string) => `${APP}/r/finance/${video}/`;
+
+/** The title of a published video, from its bundle. */
+async function title(video: string): Promise<string> {
+  const moved = await fetch(published(video), { redirect: "manual" });
+  const bundle = await fetch(`${moved.headers.get("location") ?? ""}aula-bundle.json`);
+  return String(Reflect.get(Object(await bundle.json()), "title"));
 }
-
-/** Keycloak in Docker, in dev mode, with the realms of ../keycloak/. */
-function keycloak() {
-  const name = `aula-cloud-keycloak-${String(process.pid)}`;
-  const args = [
-    "run",
-    "--rm",
-    "--name",
-    name,
-    "-p",
-    "127.0.0.1:8080:8080",
-    "-v",
-    `${REALMS}:/opt/keycloak/data/import:ro`,
-  ];
-  return started("docker", [...args, KEYCLOAK_IMAGE, "start-dev", "--import-realm"], {}, "Listening on:", () =>
-    execFileSync("docker", ["rm", "-f", name], { stdio: "ignore" }),
-  );
-}
-
-/** `npm run dev` in `folder` on the test's port. Its output goes to wrangler-dev.log of the
- * test's results (with the logs of the Worker and of the builds). */
-async function wranglerDev(folder: string) {
-  const dev = await started(
-    "npm",
-    ["run", "dev", "--", "--port", String(PORT), "--ip", "127.0.0.1"],
-    { cwd: folder, env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" } },
-    "Ready on",
-    () => undefined,
-  );
-  return {
-    [Symbol.asyncDispose]: async () => {
-      await dev[Symbol.asyncDispose]();
-      await writeFile(test.info().outputPath("wrangler-dev.log"), dev.log());
-    },
-  };
-}
-
-/** Runs `command` in `cwd`, with its output in the test's. */
-const run = (command: string, args: string[], cwd: string) =>
-  execFileSync(command, args, { cwd, stdio: "inherit", timeout: 180_000 });
 
 /** The files of the root in git, in the work tree of a clone. */
 const COLUMNS = "two-columns/index.ts";
@@ -219,28 +161,6 @@ async function http(method, url, hash) {
 })();
 `;
 
-/** An access token of Keycloak for the user of the realm, by the client `client`. */
-async function token(realm: string, client: string): Promise<string> {
-  const answer = await fetch(`${KEYCLOAK}/realms/${realm}/protocol/openid-connect/token`, {
-    method: "POST",
-    body: new URLSearchParams({ grant_type: "password", client_id: client, username: "alice", password: "alice" }),
-  });
-  expect(answer.status).toBe(200);
-  return String(Reflect.get(Object(await answer.json()), "access_token"));
-}
-
-/** A call of the MCP server, with the token `bearer`. */
-const mcp = (bearer: string | null | undefined, method: string, params: object) =>
-  fetch(`${APP}/mcp`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json, text/event-stream",
-      ...(bearer == null ? {} : { Authorization: `Bearer ${bearer}` }),
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-  });
-
 /** The answer of the tool `name`: its text, and whether it refused. */
 async function tool(bearer: string, name: string, args: object): Promise<{ text: string; refused: boolean }> {
   const answer = await mcp(bearer, "tools/call", { name, arguments: args });
@@ -290,33 +210,12 @@ function gitOk(cwd: string, ...args: string[]): string {
   return output.trim();
 }
 
-/** The upload URL that the tool `upload` gives. */
-async function uploadUrl(bearer: string): Promise<string> {
-  const answer = await mcp(bearer, "tools/call", { name: "upload", arguments: {} });
-  expect(answer.status).toBe(200);
-  const url = new RegExp(`${APP}/upload/[^\\s"\\\\]+`).exec(await answer.text())?.[0];
-  if (url == null) throw new Error("the tool upload gave no upload URL");
-  return url;
-}
-
-/** The answer to the upload of `body` at `url`. */
-async function upload(url: string, body: BodyInit): Promise<{ status: number; text: string }> {
-  // `duplex` lets a stream be the body; Node's types do not have it.
-  const init: RequestInit & { duplex: "half" } = { method: "POST", body, duplex: "half" };
-  const answer = await fetch(url, init);
-  return { status: answer.status, text: await answer.text() };
-}
-
-/** The bytes of a tar of `folder`. */
-const tar = (folder: string): Uint8Array<ArrayBuffer> =>
-  new Uint8Array(execFileSync("tar", ["-C", folder, "-c", "."], { maxBuffer: 256 * 1024 * 1024 }));
-
 test("aula-cloud: an upload gives a link that plays, and git keeps a root, with Keycloak's tokens", async ({
   page,
   browserName,
 }) => {
   test.skip(browserName !== "chromium", "one browser runs Wrangler");
-  test.setTimeout(540_000);
+  test.setTimeout(480_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
   // Keycloak starts while the packages are packed and installed. It stops at the end, also when
   // the setup fails.
@@ -326,67 +225,22 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   // The packages at this checkout's version, packed: aula and its CLI for the root in git (its
   // build makes the player too), the player and aula-cloud for the app.
   run("pnpm", ["--filter", "@beff/aula", "--filter", "@beff/aula-cli", "build"], ROOT);
-  for (const name of ["aula", "aula-cli", "aula-player"]) {
+  for (const name of ["aula", "aula-cli"]) {
     run("pnpm", ["--dir", `packages/${name}`, "pack", "--out", join(temp.path, `${name}.tgz`)], ROOT);
   }
   const source = await testRoot(temp.path);
-  run("pnpm", ["--filter", "@beff/aula-cloud", "build"], ROOT);
-  run("pnpm", ["--dir", "packages/aula-cloud", "pack", "--out", join(temp.path, "aula-cloud.tgz")], ROOT);
+  packApp(temp.path);
   run("tar", ["-xzf", "aula-cloud.tgz"], temp.path);
   const app = join(temp.path, "videos-app");
   run("node", ["package/dist/cli.js", "init", app, "--language", "en"], temp.path);
-
-  // The player line of package.json names the packed player.
-  const manifest: unknown = JSON.parse(await readFile(join(PLAYER, "aula-player.json"), "utf8"));
-  const version = String(Reflect.get(Object(manifest), "aula"));
-  const project: unknown = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
-  const dependencies: Record<string, string> = Reflect.get(Object(project), "dependencies");
-  expect(dependencies[`aula-player-${version}`]).toBe(`npm:@beff/aula-player@${version}`);
-  dependencies[`aula-player-${version}`] = `file:${join(temp.path, "aula-player.tgz")}`;
-  await writeFile(join(app, "package.json"), JSON.stringify(project, null, 2));
-  run("npm", ["install", "--no-audit", "--no-fund"], app);
-  await writeFile(
-    join(app, ".dev.vars"),
-    [
-      `APP_URL=${APP}`,
-      `MEDIA_URL=${MEDIA}`,
-      `OIDC_ISSUER=${ISSUER}`,
-      "OIDC_CLIENT_ID=aula-cloud",
-      `UPLOAD_SECRET=${SECRET}`,
-      `MAX_UPLOAD_BYTES=${String(MAX_UPLOAD)}`,
-      "",
-    ].join("\n"),
-  );
-
-  // The hosted files of English in the R2 of `wrangler dev`, from the site of the fixtures: the
-  // copy step of `npm run dev` (copy-hosted.js) finds them there, and downloads nothing.
-  const hostedFiles: unknown = Reflect.get(Object(Reflect.get(Object(manifest), "hosted")), "en");
-  if (!Array.isArray(hostedFiles) || hostedFiles.length === 0) throw new Error("the player lists no hosted file of en");
-  for (const file of hostedFiles) {
-    const key = `${String(Reflect.get(Object(file), "sha256"))}/${String(Reflect.get(Object(file), "name"))}`;
-    const from = join(FIXTURES_SITE, "aula-assets", key);
-    run("npx", ["wrangler", "r2", "object", "put", `aula-cloud-bundles/hosted/${key}`, "--file", from, "--local"], app);
-  }
-
+  const { version, manifest } = await playerVersion();
+  await install(app, join(temp.path, "aula-cloud.tgz"), { [version]: join(temp.path, "aula-player.tgz") });
+  await setEnv(app, "UPLOAD_SECRET", SECRET);
+  const hostedFiles = await putHosted(app, manifest);
   const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
   const hostedSha256 = String(Reflect.get(Object(hostedFiles[0]), "sha256"));
 
-  // The sites to upload: the list and the root page of the site of the fixtures, one video, and
-  // the hosted files of its voice (the site has them: `--copy-assets`).
-  const list = (await readdir(FIXTURES_SITE)).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
-  if (list == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
-  const hosted: string[] = [];
-  for (const file of await readdir(join(FIXTURES_SITE, "aula-assets"), { recursive: true })) {
-    const info = await stat(join(FIXTURES_SITE, "aula-assets", file));
-    if (info.isFile() && info.size <= HOSTED_LIMIT) hosted.push(join("aula-assets", file));
-  }
-  const site = async (name: string, video: string) => {
-    const folder = join(temp.path, name);
-    for (const file of [list, "index.html", video, ...hosted]) {
-      await cp(join(FIXTURES_SITE, file), join(folder, file), { recursive: true });
-    }
-    return folder;
-  };
+  const site = (name: string, video: string) => fixtureSite(join(temp.path, name), video);
   /** The site of two-columns with its manifest changed by `change`, as a tar. */
   const edited = async (name: string, change: (manifest: string) => Promise<void>) => {
     const folder = await site(name, "two-columns");
@@ -399,7 +253,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
   const keycloakServer = await issuer;
   // Keycloak's own start time, for the log of CI.
   console.log(/Keycloak .* started in [\d.]+s/.exec(keycloakServer.output)?.[0]);
-  await using dev = await wranglerDev(app);
+  await using dev = await aulaCloudDev(app, "aula-cloud-dev.log");
 
   await test.step("the app serves the players, isolated", async () => {
     const player = await fetch(`${APP}/players/${version}/`);
@@ -495,23 +349,26 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     const bundle = await readFile(join(first, "two-columns/aula-bundle.json"), "utf8");
     const old = bundle.replace(`"aula":"${version}"`, `"aula":"0.0.1"`);
     expect(old).not.toBe(bundle);
-    // The upload over the limit: a site with a large file, sent in chunks with no length, so the
-    // app counts its bytes.
+    // The upload over the limit: a site with a large file (sparse on disk), its tar streamed in
+    // chunks with no length, so the app counts its bytes.
     const large = await site("large", "two-columns");
-    await writeFile(join(large, "large.bin"), new Uint8Array(MAX_UPLOAD));
-    const largeTar = tar(large);
+    await writeFile(join(large, "large.bin"), "");
+    await truncate(join(large, "large.bin"), MAX_UPLOAD);
+    const chunks = spawn("tar", ["-C", large, "-c", "."], { stdio: ["ignore", "pipe", "inherit"] }).stdout[
+      Symbol.asyncIterator
+    ]();
     const tooLarge = new ReadableStream<Uint8Array>({
-      start(controller) {
-        for (let at = 0; at < largeTar.length; at += 1_000_000)
-          controller.enqueue(largeTar.subarray(at, at + 1_000_000));
-        controller.close();
+      async pull(controller) {
+        const next: IteratorResult<Buffer> = await chunks.next();
+        if (next.done === true) controller.close();
+        else controller.enqueue(next.value);
       },
     });
     const refused: [BodyInit, number, string][] = [
       [await edited("no-manifest", (file) => rm(file)), 400, "no aula-bundle.json"],
       [await edited("bad-manifest", (file) => writeFile(file, '{"format":1}')), 400, "is not the manifest"],
       [await edited("no-player", (file) => writeFile(file, old)), 400, "no player for aula 0.0.1"],
-      [tooLarge, 413, "larger than 32 MB"],
+      [tooLarge, 413, "larger than 500 MB"],
     ];
     for (const [body, status, message] of refused) {
       const answer = await upload(await uploadUrl(bearer), body);
@@ -585,7 +442,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     return [lines[at], ...rest.slice(0, end === -1 ? rest.length : end)].join("\n");
   };
   const preview = (name: string, video: string) => `${APP}/r/finance/@${commits[name] ?? ""}/${video}/`;
-  const published = (video: string) => `${APP}/r/finance/${video}/`;
 
   await test.step("remote makes a root; a branch push goes through, also one over 1 MiB", async () => {
     expect((await tool(bearer, "list", {})).text).toContain("no root yet");
@@ -650,7 +506,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(broken).not.toContain(APP);
     expect((await fetch(preview("broken", "two-columns"), { redirect: "manual" })).status).toBe(404);
     expect(await listed("portuguese")).toContain(
-      "the root is in pt-BR: this app builds roots in en (LANGUAGE of wrangler.jsonc), and R2 has only their hosted files",
+      "the root is in pt-BR: this app builds roots in en (AULA_LANGUAGE=en of .env), and R2 has only their hosted files",
     );
   });
 
@@ -739,13 +595,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a root, with 
     expect(gitOk(work, "ls-remote", "origin", "refs/heads/dave/rates")).toBe("");
     expect(main()).toBe(base);
   });
-
-  /** The title of a published video, from its bundle. */
-  const title = async (video: string) => {
-    const moved = await fetch(published(video), { redirect: "manual" });
-    const bundle = await fetch(`${moved.headers.get("location") ?? ""}aula-bundle.json`);
-    return String(Reflect.get(Object(await bundle.json()), "title"));
-  };
 
   await test.step("a branch shows its check, its code diff, and its video beside the video of main", async () => {
     const bob = commits["bob/columns"] ?? "";
