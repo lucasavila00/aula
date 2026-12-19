@@ -34,6 +34,7 @@ import {
   SECRET,
   setDevVar,
   signIn,
+  webSession,
   tar,
   test,
   appToken,
@@ -93,9 +94,9 @@ const action = (path: string, method: string, body?: object | null | undefined) 
     ...(body == null ? {} : { body: JSON.stringify(body) }),
   });
 
-/** The HTML of a page of the web app, with the session of the token `bearer`. */
-async function writerHtml(bearer: string, path: string): Promise<string> {
-  const answer = await fetch(`${APP}${path}`, { headers: { Cookie: `aula-session=${bearer}` } });
+/** The HTML of a page of the web app, with the session cookie `session`. */
+async function writerHtml(session: string, path: string): Promise<string> {
+  const answer = await fetch(`${APP}${path}`, { headers: { Cookie: `aula-session=${session}` } });
   expect(answer.status, path).toBe(200);
   return await answer.text();
 }
@@ -471,9 +472,11 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const clientBrowser = await browser.newContext();
   await using closeClientBrowser = { [Symbol.asyncDispose]: () => clientBrowser.close() };
   let bearer = "";
+  let session = "";
 
   await test.step("an MCP client registers, signs in, calls a tool, refreshes its token and calls a tool again", async () => {
     const signed = await signIn(clientBrowser);
+    session = await webSession(clientBrowser);
     expect(signed.expiresIn).toBe(3600);
     expect((await tool(signed.access, "list", {})).refused).toBe(false);
     const refreshed = await appToken({
@@ -726,7 +729,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
 
   await test.step("the builds list shows a build while it is building, and then its state", async () => {
     await expect
-      .poll(() => writerHtml(bearer, "/builds"), { timeout: 180_000, intervals: [1000] })
+      .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
       .toContain('"state":"building"');
   });
   await test.step("an upload URL that expired or was changed is refused", async () => {
@@ -843,7 +846,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   await test.step("the builds list has the passed and failed states, and a failed build names its step", async () => {
-    const html = await writerHtml(bearer, "/builds");
+    const html = await writerHtml(session, "/builds");
     expect(html).toContain('"state":"passed"');
     expect(html).toContain('"state":"failed"');
     expect(html).toContain('"step":"aula check"');

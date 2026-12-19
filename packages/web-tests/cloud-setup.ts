@@ -503,6 +503,28 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
   return { client, ...tokens };
 }
 
+/** A session cookie of the web app for `context`, after its sign-in at the issuer as alice: the
+ * issuer access token, which the app keeps in its `aula-session` cookie. The MCP access token is an
+ * opaque token of the OAuth server of the app, not an issuer token, so the web app does not accept
+ * it as a session. */
+export async function webSession(context: BrowserContext): Promise<string> {
+  const page = await context.newPage();
+  try {
+    await page.goto(`${APP}/login?next=%2F`);
+    if (page.url().startsWith(`${ISSUER}/protocol/openid-connect/auth`)) {
+      await page.locator("#username").fill("alice");
+      await page.locator("#password").fill("alice");
+      await page.locator("#kc-login").click();
+    }
+    await page.waitForURL(`${APP}/`);
+  } finally {
+    await page.close();
+  }
+  const session = (await context.cookies(APP)).find((one) => one.name === "aula-session")?.value;
+  if (session == null || session === "") throw new Error("the web app signed in with no aula-session cookie");
+  return session;
+}
+
 /** A call of the MCP server, with the token `bearer`. */
 export const mcp = (bearer: string | null | undefined, method: string, params: object) =>
   fetch(`${APP}/mcp`, {
