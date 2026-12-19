@@ -14,7 +14,7 @@
 
 import { buildSync } from "esbuild-wasm";
 
-import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
+import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 
 import { ASSET_CACHE } from "./src/asset-cache.ts";
 import type { VoiceRequestConfig } from "./src/narrator/voice-request.ts";

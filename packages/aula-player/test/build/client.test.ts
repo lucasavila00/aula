@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { BuildState } from "aula-site";
+import type { BuildState } from "aula-project";
 
 import { type BuildPort, buildClient } from "../../src/build/client.ts";
 import type { ChapterMessage, FromBuild } from "../../src/build/protocol.ts";

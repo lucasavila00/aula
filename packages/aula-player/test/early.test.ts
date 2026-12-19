@@ -7,7 +7,7 @@ import { runInNewContext } from "node:vm";
 
 import { expect, test } from "vitest";
 
-import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
+import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 
 import { voiceScript } from "../early.ts";
 

@@ -4,6 +4,8 @@ The projects of aula: repositories, workspaces, series, the bundler (esbuild, as
 
 The `aula` command and the web app must agree on what a video is, so both load it from the same bundle with this package. Node is the compiler frontend: `./node` has the parts that need Node to write and import the bundle of a repository and the host.
 
+The types of a video's build, its theme and its player settings (`src/video-types.ts`) and the views of a site (`VIEWS` of `src/views.ts`) live here: the page (a shell) and the CLI tests read them from a core package.
+
 ## The worker pool
 
 The CLI and the player each have one pool per process (ADR 02). The core is here; the transports are `src/pool-node.ts` (the CLI) and `packages/aula-player/src/pool/` (the browser).

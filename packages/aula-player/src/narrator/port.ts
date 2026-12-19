@@ -8,7 +8,7 @@
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { TextCue } from "aula-voice";
-import type { VoiceLike } from "aula-site";
+import type { VoiceLike } from "aula-project";
 
 import type { Speech } from "../capabilities.ts";
 import { ForeignError } from "../crash.ts";

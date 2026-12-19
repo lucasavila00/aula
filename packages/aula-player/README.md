@@ -28,6 +28,8 @@ article.
 | Part | Code |
 | --- | --- |
 | The player | `src/view.ts`, a TypeScript island. React renders the side column and the article (`src/pages/`). The routes are in `src/pages/router.tsx` (TanStack Router). |
+| The site list and titles | `src/library.ts`, `src/views.ts`: the order of a site and the title of each video, the view list and the labels of the views. |
+| The slides | `src/slides.ts`: the slides of a video, their text scene and the navigation of the slides view. |
 | The player state | One pure function, `next(state, event)` in `src/playback.ts`. The effects are in `src/player.ts`. |
 | The sound | One audio worklet (`src/worklet.ts`) makes all the sound. The sound is the clock. |
 | The settings | `src/settings.ts`. A viewer's pick keeps a key in `localStorage`, after the path of the site root (`/aula/en/aula.mode`). Read and write them with `siteStore`. |

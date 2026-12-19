@@ -9,7 +9,7 @@
 // the paragraph slides of one video share one text size and line break (`slideLayout` of the
 // engine), computed once from all its paragraphs, so the size does not jump from slide to slide.
 
-import { m, renderScene, type Theme } from "@beff/aula";
+import { type Theme, m, renderScene } from "@beff/aula";
 
 /** One slide of a video: its fragment id, its timeline chapter (0 is the title card), and
  * its paragraph in the chapter (null: the title or chapter card). */

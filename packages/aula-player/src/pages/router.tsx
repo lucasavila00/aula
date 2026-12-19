@@ -33,7 +33,8 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 
-import { type ViewName, VIEWS } from "aula-site";
+import type { ViewName } from "aula-engine";
+import { VIEWS } from "aula-project";
 
 import type { Place, Router } from "../route.ts";
 import type { ReactNode } from "react";

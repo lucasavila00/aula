@@ -18,8 +18,7 @@ import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
 import { fault, importTex, memoryStorage, parseJson } from "aula-engine";
-import { PROVIDED_IMPORTS, type LoadFile, type WorkspaceFiles } from "aula-project";
-import type { VoiceLike } from "aula-site";
+import { PROVIDED_IMPORTS, type LoadFile, type VoiceLike, type WorkspaceFiles } from "aula-project";
 import { voiceNarrator, type PhononCapability } from "aula-voice";
 
 import type { BuildStart, BuildTaskIo } from "../build/build-task.ts";

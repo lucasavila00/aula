@@ -42,7 +42,7 @@ import {
 } from "../ui/state.ts";
 import type { Shell } from "../shell.ts";
 import { useDialog } from "./dom-effects.ts";
-import { type Pauses } from "aula-site";
+import type { Pauses } from "aula-project";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
 
 /** The classes of a row of the settings menu. */

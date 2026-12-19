@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vitest";
 
-import type { Listing } from "aula-site";
+import type { Listing } from "aula-engine";
 import { library, series, video } from "../fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";
 

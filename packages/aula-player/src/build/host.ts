@@ -25,6 +25,8 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import {
+  type BuildState,
+  type BuiltChapter,
   entryVideos,
   fileReader,
   type LocalVideo,
@@ -34,11 +36,12 @@ import {
   type StageCapability,
   thumbnailModule,
   thumbnailScene,
+  type VoiceCapability,
   wordsReady,
   type WorkspaceCapability,
   workspaceHost,
 } from "aula-project";
-import type { BuildState, BuiltChapter, VoiceCapability } from "aula-site";
+import { slideTextScene } from "../slide-text.ts";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import { plainFrames } from "aula-video";
 
@@ -225,8 +228,10 @@ export function buildHost(
     return {
       ...views,
       texts: engine.engine.paragraphTexts(text).map((paragraph) => {
-        const made = project.slideText?.(paragraph);
-        return made == null ? null : new Uint8Array(made);
+        const laid = project.slideText?.(paragraph);
+        return laid == null
+          ? null
+          : new Uint8Array(project.withFonts(() => slideTextScene(laid.lines, project.theme, laid.fontSize)));
       }),
     };
   };
