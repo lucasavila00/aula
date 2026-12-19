@@ -98,7 +98,19 @@ const WRANGLER_ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true
 export async function wranglerDev(app: string, log: string, registry: string) {
   const dev = await started(
     "npx",
-    ["wrangler", "dev", "--port", "8787", "--ip", "127.0.0.1", "--var", `PLAYER_REGISTRY:${registry}`],
+    [
+      "wrangler",
+      "dev",
+      "--port",
+      "8787",
+      "--ip",
+      "127.0.0.1",
+      // The Worker sees the real local origins (the app and the media origin are two host names),
+      // not the host of the first route of wrangler.jsonc.
+      "--no-infer-origin-from-routes",
+      "--var",
+      `PLAYER_REGISTRY:${registry}`,
+    ],
     { cwd: app, env: WRANGLER_ENV },
     "Ready on",
     () => undefined,

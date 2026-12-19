@@ -105,7 +105,7 @@ pnpm --filter web-tests exec playwright test tests/cloud.spec.ts --project cloud
 
 ## The dev loop
 
-Build the package (`pnpm --filter aula-cloud-worker build`), then run `npx wrangler dev --port 8787 --ip 127.0.0.1` in `example/` after `npm install` there, with the `.dev.vars` of [OPERATING.md](OPERATING.md#run-it-on-this-machine). For the package of this checkout, run `npm install --no-save ..` in `example/`. It needs an issuer at `http://127.0.0.1:8080/realms/aula`. The Keycloak of the tests has it: its realm `aula` has the client `aula-cloud` (confidential, with the secret `the client secret of the tests`, and the audience of the local app, `http://localhost:8787`), and a user `alice` (password `alice`).
+Build the package (`pnpm --filter aula-cloud-worker build`), then run `npx wrangler dev --port 8787 --ip 127.0.0.1 --no-infer-origin-from-routes` in `example/` after `npm install` there, with the `.dev.vars` of [OPERATING.md](OPERATING.md#run-it-on-this-machine). For the package of this checkout, run `npm install --no-save ..` in `example/`. It needs an issuer at `http://127.0.0.1:8080/realms/aula`. The Keycloak of the tests has it: its realm `aula` has the client `aula-cloud` (confidential, with the secret `the client secret of the tests`, and the audience of the local app, `http://localhost:8787`), and a user `alice` (password `alice`).
 
 ```bash
 docker run --rm -p 127.0.0.1:8080:8080 \

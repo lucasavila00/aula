@@ -171,7 +171,7 @@ You do not set it: the MCP tool `remote` tells the agent that makes the video to
 
 ## Run it on this machine
 
-Run `npx wrangler dev --port 8787 --ip 127.0.0.1` in the folder of the install, with a `.dev.vars` file that has the local values. They win over the `vars` of `wrangler.jsonc`:
+Run `npx wrangler dev --port 8787 --ip 127.0.0.1 --no-infer-origin-from-routes` in the folder of the install, with a `.dev.vars` file that has the local values. They win over the `vars` of `wrangler.jsonc`. Without `--no-infer-origin-from-routes`, the Worker sees the host of the first route, not the two local origins:
 
 ```
 APP_URL=http://localhost:8787
