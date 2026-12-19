@@ -23,11 +23,6 @@ import { press } from "../controls.ts";
 /** The long fixture video of `fixtures/pages/`, with chapters and captions. */
 const VIDEO = "A Long Music Video";
 
-test.skip(
-  ({ browserName }) => browserName !== "chromium",
-  "the colors are the same in each browser; only Chromium has the metrics",
-);
-
 test.describe.configure({ mode: "serial" });
 
 let page: Page;
@@ -38,7 +33,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  // In the browsers this file skips, the page was never opened.
+  // A failed beforeAll opened no page.
   await page?.close();
 });
 

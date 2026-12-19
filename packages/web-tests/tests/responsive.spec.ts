@@ -16,8 +16,6 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // - 1280 × 800, the wide layout, with a mouse.
 // Firefox has no `isMobile`: there the touch tests set the viewport and `hasTouch` only.
 
-test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
-
 /** A box on the page, in CSS pixels. */
 interface Box {
   x: number;
@@ -333,19 +331,13 @@ async function menus(page: Page, press: (target: Locator) => Promise<void>): Pro
 const tap = (target: Locator): Promise<void> => target.tap();
 
 /** Touch: the phone and the tablet. */
-const touchDevice = {
-  hasTouch: true,
-  isMobile: async ({ browserName }: { browserName: string }, use: (value: boolean) => Promise<void>) => {
-    await use(browserName !== "firefox");
-  },
-};
+const touchDevice = { hasTouch: true, isMobile: true };
 
 test.describe("on a phone, 390 × 844, with touch", () => {
   test.use({ viewport: { width: 390, height: 844 }, ...touchDevice });
 
   test("the narrow layout: one column edge to edge, the controls for touch, the sheet, the full-screen dialog, the safe areas; turned, the short layout", async ({
     page,
-    browserName,
   }) => {
     await open(page);
 
@@ -394,26 +386,25 @@ test.describe("on a phone, 390 × 844, with touch", () => {
       expect(dialog).toEqual({ x: 0, y: 0, width: 390, height: 844 });
     });
 
-    // Only Chromium can set the safe areas of a page (DevTools).
-    if (browserName === "chromium")
-      await test.step("the safe areas: the bar and the lists keep out of them", async () => {
-        const cdp = await page.context().newCDPSession(page);
-        const insets = { top: 0, left: 24, right: 32, bottom: 0 };
-        await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
-        const edges = async (selector: string): Promise<{ left: number; right: number }> => {
-          const found = await box(page.locator(selector).first());
-          return { left: found.x, right: found.x + found.width };
-        };
-        await expect.poll(async () => (await edges(".video-title")).left).toBeGreaterThanOrEqual(insets.left);
-        expect((await edges(".controls .time")).left).toBeGreaterThanOrEqual(insets.left);
-        expect((await edges(".controls .settings-button")).right).toBeLessThanOrEqual(390 - insets.right);
-        expect((await edges(".controls .aula-link")).right).toBeLessThanOrEqual(390 - insets.right);
-        const row = await edges(".chapters .row");
-        expect(row.left).toBeGreaterThanOrEqual(insets.left);
-        expect(row.right).toBeLessThanOrEqual(390 - insets.right);
-        await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, left: 0, right: 0, bottom: 0 } });
-        await cdp.detach();
-      });
+    // The safe areas of a page are set through DevTools.
+    await test.step("the safe areas: the bar and the lists keep out of them", async () => {
+      const cdp = await page.context().newCDPSession(page);
+      const insets = { top: 0, left: 24, right: 32, bottom: 0 };
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
+      const edges = async (selector: string): Promise<{ left: number; right: number }> => {
+        const found = await box(page.locator(selector).first());
+        return { left: found.x, right: found.x + found.width };
+      };
+      await expect.poll(async () => (await edges(".video-title")).left).toBeGreaterThanOrEqual(insets.left);
+      expect((await edges(".controls .time")).left).toBeGreaterThanOrEqual(insets.left);
+      expect((await edges(".controls .settings-button")).right).toBeLessThanOrEqual(390 - insets.right);
+      expect((await edges(".controls .aula-link")).right).toBeLessThanOrEqual(390 - insets.right);
+      const row = await edges(".chapters .row");
+      expect(row.left).toBeGreaterThanOrEqual(insets.left);
+      expect(row.right).toBeLessThanOrEqual(390 - insets.right);
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, left: 0, right: 0, bottom: 0 } });
+      await cdp.detach();
+    });
 
     await test.step("turned to 844 × 390, the player fills the viewport, and the title block, the tab bar and the panel are under it; turned back, the portrait layout returns", async () => {
       await page.setViewportSize({ width: 844, height: 390 });

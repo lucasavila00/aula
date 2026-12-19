@@ -70,11 +70,7 @@ test("a smaller window makes no texture, and a larger one makes the textures tha
   await expect.poll(() => made(page), { timeout: 60_000 }).toBeGreaterThan(first);
 });
 
-test("a change of the device pixel ratio makes the textures again, as a larger window does", async ({
-  page,
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", "only Chromium changes the pixel ratio of an open page (DevTools protocol)");
+test("a change of the device pixel ratio makes the textures again, as a larger window does", async ({ page }) => {
   test.setTimeout(4 * 60_000);
   // Headless Chromium changes the ratio for the DevTools protocol, but it sends no "change" event
   // to the media queries. The page keeps its resolution queries here, and sends them the event when

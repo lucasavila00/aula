@@ -22,7 +22,7 @@ import { serveHarness } from "../pool-harness/serve.ts";
 import { waitForPage } from "../test.ts";
 import { packagedFiles } from "aula-engine/node";
 
-// The browser transport of the worker pool (#939), in each browser, on the origin of `aula web`
+// The browser transport of the worker pool (#939), in Chromium, on the origin of `aula web`
 // (the node group: the server has aula-voice's weight file). The harness (pool-harness/) puts the
 // transport of aula-player in a page; the cue test runs the player's own worker of the pool.
 
@@ -119,10 +119,7 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
 
 test("a sentence of Phonon gives the same bytes in Node, and with the one-thread and the thread build in a Web Worker", async ({
   page,
-  browserName,
 }) => {
-  // The thread build in Chromium (#934, #968): the other browsers run the same code.
-  test.skip(browserName !== "chromium", "Chromium only");
   test.setTimeout(5 * 60_000);
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");

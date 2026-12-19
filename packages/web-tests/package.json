@@ -4,13 +4,11 @@
   "description": "Playwright tests of the aula web player, against this repository's fixtures.",
   "type": "module",
   "scripts": {
-    "prepare": "beff -p beff.json",
     "sites": "node build-sites.ts",
     "test": "pnpm --filter @beff/aula-player build && node build-sites.ts && playwright test",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.38",
     "aula-engine": "workspace:*",
     "aula-project": "workspace:*",

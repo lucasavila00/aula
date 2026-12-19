@@ -1,3 +1,0 @@
-# The spec files of the fourth Chromium shard of CI (.github/workflows/ci.yml): cloud-upgrade.spec.ts
-# alone. It runs `aula-cloud dev` of two versions, with the Containers of Wrangler in Docker.
-cloud-upgrade.spec.ts
