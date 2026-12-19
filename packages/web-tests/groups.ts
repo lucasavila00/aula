@@ -133,3 +133,27 @@ export const CHROMIUM_SHARDS: readonly (readonly string[])[] = [
   ["node", "edit"],
   ["pages", "site", "base", "offline"],
 ];
+
+/** The groups of the `--project=<group>-<browser>` options in `args`, or null for all groups
+ * (no project option, or one that names no known group or has a pattern). The scripts of CI use
+ * it to build only the sites and start only the servers that the selected projects read. */
+export function selectedGroups(args: readonly string[]): Set<string> | null | undefined {
+  const projects: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] ?? "";
+    if (arg.startsWith("--project=")) projects.push(arg.slice("--project=".length));
+    else if (arg === "--project") {
+      const next = args[i + 1];
+      if (next != null) projects.push(next);
+      i++;
+    }
+  }
+  if (projects.length === 0) return null;
+  const groups = new Set<string>();
+  for (const project of projects) {
+    const group = /^(.*)-(?:chromium|firefox|webkit)$/.exec(project)?.[1];
+    if (group == null || !GROUPS.some((one) => one.name === group)) return null;
+    groups.add(group);
+  }
+  return groups;
+}

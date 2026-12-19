@@ -8,7 +8,6 @@
 // player. Two first writers at the same time write the same bytes to the same keys, which is
 // harmless: there is no queue and no lock.
 
-import { type Env } from "./env.ts";
 import { concat } from "./pkt.ts";
 import { readTar, Refusal, type TarMessages } from "./tar.ts";
 
@@ -46,7 +45,7 @@ interface Hosted {
 }
 
 /** The `fetch` of the Worker: a player gets its package and its hosted files from their hosts. */
-export const player = (env: Env, version: string): Promise<string> => ensurePlayer(env, version, fetch);
+export const player = (env: PlayerEnv, version: string): Promise<string> => ensurePlayer(env, version, fetch);
 
 /** Makes sure that R2 has the player of `version`, then gives its key prefix
  * (`players/<version>/`). Gives that prefix directly when R2 has its `aula-player.json`.

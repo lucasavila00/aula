@@ -1,10 +1,15 @@
 // Which hosted files R2 has, without their bytes.
 //
 // - In Cloudflare: the R2 API lists the keys of the bucket, a page of 1,000 at a time.
-// - In the local R2 of `wrangler dev`: `wrangler r2 object get --pipe` exits with 0 when the
-//   bucket has the key, and with 1 when it does not. Its output is no answer: for a missing key it
-//   writes an empty line to stdout too. A local read costs only a read of a file.
+// - In the local R2 of `wrangler dev`: Wrangler keeps the objects in SQLite and their bytes in
+//   files under `.wrangler/state/v3/r2`. `localKeys` reads those keys in one pass, with no
+//   process for each key (a Wrangler process takes about 2 s). When the local state is not one
+//   that it reads, it checks each key with `wrangler r2 object get --pipe --local`, whose exit
+//   code is 0 when the bucket has the key and 1 when it does not.
 import { spawn } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 /** The `fetch` of the R2 API. */
 export type Fetch = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
@@ -59,4 +64,54 @@ export function hasLocal(
     });
     child.on("exit", (code) => resolve(code === 0));
   });
+}
+
+/** The keys of `keys` that the local R2 `bucket` has, in `cwd` (a Wrangler project). */
+export async function localKeys(
+  wrangler: readonly [node: string, script: string],
+  cwd: string,
+  bucket: string,
+  keys: readonly string[],
+  env: NodeJS.ProcessEnv,
+): Promise<Set<string>> {
+  const kept = new Set<string>();
+  if (keys.length === 0) return kept;
+  const state = join(cwd, ".wrangler", "state", "v3", "r2");
+  const blobs = join(state, bucket, "blobs");
+  if (!existsSync(blobs)) return kept;
+  const wanted = new Set(keys);
+  let readable = false;
+  const databases = join(state, "miniflare-R2BucketObject");
+  if (existsSync(databases)) {
+    for (const file of readdirSync(databases)) {
+      if (!file.endsWith(".sqlite")) continue;
+      const db = new DatabaseSync(join(databases, file), { readOnly: true });
+      try {
+        const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '_mf_objects'").get();
+        if (table == null) continue;
+        const rows: unknown = db.prepare("SELECT key, blob_id FROM _mf_objects").all();
+        if (!Array.isArray(rows)) continue;
+        readable = true;
+        for (const row of rows) {
+          const key: unknown = Reflect.get(Object(row), "key");
+          const blob: unknown = Reflect.get(Object(row), "blob_id");
+          // A local Wrangler project can have buckets of its own: the blob of the bucket is the
+          // one in its folder.
+          if (typeof key === "string" && wanted.has(key) && typeof blob === "string" && existsSync(join(blobs, blob))) {
+            kept.add(key);
+          }
+        }
+      } finally {
+        db.close();
+      }
+    }
+  }
+  if (readable) return kept;
+  // Eight Wrangler processes at a time: each is a Node process of its own.
+  for (let start = 0; start < keys.length; start += 8) {
+    const slice = keys.slice(start, start + 8);
+    const found = await Promise.all(slice.map((key) => hasLocal(wrangler, cwd, bucket, key, env)));
+    for (const [index, key] of slice.entries()) if (found[index] === true) kept.add(key);
+  }
+  return kept;
 }

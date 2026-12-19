@@ -7,12 +7,12 @@ import { env as environment, execPath } from "node:process";
 
 import { expect, test } from "vitest";
 
-import { type Fetch, hasLocal, remoteKeys } from "../src/r2.ts";
+import { type Fetch, hasLocal, localKeys, remoteKeys } from "../src/r2.ts";
 
 const require = createRequire(import.meta.url);
 const WRANGLER = [execPath, join(dirname(require.resolve("wrangler/package.json")), "bin/wrangler.js")] as const;
 
-test("hasLocal tells a key that R2 has from one that it does not have", async () => {
+test("hasLocal and localKeys tell the keys that R2 has from the ones that it does not have", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-r2-"));
   await writeFile(
     join(temp.path, "wrangler.jsonc"),
@@ -35,6 +35,9 @@ test("hasLocal tells a key that R2 has from one that it does not have", async ()
   );
   expect(put.status).toBe(0);
   expect(await hasLocal(WRANGLER, temp.path, "bundles", "hosted/there", env)).toBe(true);
+  expect(await localKeys(WRANGLER, temp.path, "bundles", ["hosted/there", "hosted/missing"], env)).toEqual(
+    new Set(["hosted/there"]),
+  );
 }, 60_000);
 
 test("remoteKeys reads each page of the list of the R2 API, with the token", async () => {

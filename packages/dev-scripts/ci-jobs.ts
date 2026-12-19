@@ -33,14 +33,19 @@ function hasProject(group: string, browser: Browser): boolean {
   return GROUPS.some((g) => g.name === group && g.testMatch.some((file) => runsIn(file, browser)));
 }
 
-/** The Playwright options of one job: the projects of `names` in `browser`, and its workers. */
+/** The Playwright options of one job: the projects of `names` in `browser`, and its workers. A
+ * group with one worker runs one test at a time. Chromium's other groups run 4 tests at a time:
+ * most of a test's time waits on builds and playback, so the runner's cores are idle then.
+ * Firefox runs 2 (a 4-core runner with a timing test); WebKit 1 (a timing test flaked at two). */
 function select(browser: Browser, names: readonly string[]): string {
-  return [...names.map((n) => `--project=${n}-${browser}`), `--workers=${browser === "webkit" ? "1" : "2"}`].join(" ");
+  const one = names.some((name) => GROUPS.find((group) => group.name === name)?.workers === 1);
+  const workers = browser === "webkit" || one ? 1 : browser === "chromium" ? 4 : 2;
+  return [...names.map((n) => `--project=${n}-${browser}`), `--workers=${String(workers)}`].join(" ");
 }
 
 /** The jobs of the web matrix for the groups `groups`. Chromium runs its groups in the shards of
  * CHROMIUM_SHARDS, and Firefox and WebKit in 1 job each. A shard or a browser with no group has no
- * job. Chromium and Firefox run two tests at a time; WebKit one. */
+ * job. */
 function webJobs(groups: readonly string[]): WebJob[] {
   return BROWSER_NAMES.flatMap((browser) => {
     const shards = (browser === "chromium" ? CHROMIUM_SHARDS : [GROUPS.map((g) => g.name)])

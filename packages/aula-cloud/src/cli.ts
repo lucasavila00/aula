@@ -29,7 +29,7 @@ import { parseEnv } from "node:util";
 
 import { init, nextSteps } from "./init.ts";
 import { byVersion, count, header, lineDiff, planText, writtenBy } from "./plan.ts";
-import { hasLocal, remoteKeys } from "./r2.ts";
+import { localKeys, remoteKeys } from "./r2.ts";
 import { DEPLOY, DEV, readSettings, type Setting, settingLines } from "./settings.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -226,18 +226,9 @@ function wranglerOk(wranglerArgs: string[], env: NodeJS.ProcessEnv): void {
   if (wrangler(wranglerArgs, env, "inherit").status !== 0) fail(`wrangler ${wranglerArgs.join(" ")} failed`);
 }
 
-/** The hosted files of `files` that the local R2 has. Eight Wrangler processes at a time: each is
- * a Node process of its own. */
-async function localKeys(files: readonly string[]): Promise<Set<string>> {
-  const kept = new Set<string>();
-  for (let start = 0; start < files.length; start += 8) {
-    const slice = files.slice(start, start + 8);
-    const found = await Promise.all(
-      slice.map((key) => hasLocal([process.execPath, wranglerBin()], OUT, BUCKET, key, process.env)),
-    );
-    for (const [index, key] of slice.entries()) if (found[index] === true) kept.add(key);
-  }
-  return kept;
+/** The keys of `files` that the local R2 has. */
+async function keptLocal(files: readonly string[]): Promise<Set<string>> {
+  return await localKeys([process.execPath, wranglerBin()], OUT, BUCKET, files, process.env);
 }
 
 /** Copies the hosted files of `language` of `player` into R2, at hosted/<sha256>/<name>. It
@@ -338,7 +329,7 @@ async function dev(): Promise<void> {
       .map(([name, text]) => `${name}=${text}\n`)
       .join(""),
   );
-  await copyHosted(player, value("AULA_LANGUAGE"), "--local", process.env, localKeys);
+  await copyHosted(player, value("AULA_LANGUAGE"), "--local", process.env, keptLocal);
   wranglerOk(["d1", "migrations", "apply", DATABASE, "--local", "--force"], process.env);
   wranglerOk(["dev", "--port", String(DEV_PORT), "--ip", "127.0.0.1"], process.env);
 }

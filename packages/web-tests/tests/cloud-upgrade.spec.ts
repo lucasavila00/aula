@@ -86,6 +86,13 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
   const n = join(temp.path, "n");
   await mkdir(n);
   run("tar", ["-xzf", packed.cloud, "-C", n], temp.path);
+  // The upgrade uploads sites and plays links; it starts no Container. No Containers in `dev`
+  // stops Wrangler from building its Docker image and pulling the egress image on every start.
+  const wranglerConfig = join(n, "package/template/wrangler.jsonc");
+  const wranglerTemplate = await readFile(wranglerConfig, "utf8");
+  const noContainers = wranglerTemplate.replace('  "assets":', '  "dev": { "enable_containers": false },\n  "assets":');
+  expect(noContainers).not.toBe(wranglerTemplate);
+  await writeFile(wranglerConfig, noContainers);
   await mkdir(join(n, "package/migrations"), { recursive: true });
   await writeFile(join(n, "package/migrations/0002_upgrade_test.sql"), migration);
   run("tar", ["-czf", join(temp.path, "cloud-n.tgz"), "package"], n);

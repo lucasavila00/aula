@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { CHROMIUM_SHARDS, GROUPS } from "../../web-tests/groups.ts";
+import { CHROMIUM_SHARDS, GROUPS, selectedGroups } from "../../web-tests/groups.ts";
 import { ALL_JOBS, ciJobs, type CiJobs } from "../ci-jobs.ts";
 import { edges, FOLDERS, testFolders } from "../workspace-graph.ts";
 
@@ -13,13 +13,18 @@ const NONE: CiJobs = { rust: false, lint: false, pack: false, roots: "", vitest:
 const PLAYER_GROUPS = "node edit pages site base offline";
 /** The player groups in the 3 browsers: all the web jobs but the aula-cloud tests. */
 const PLAYER_JOBS = [
-  { browser: "chromium", shard: 1, shards: 2, select: "--project=node-chromium --project=edit-chromium --workers=2" },
+  {
+    browser: "chromium",
+    shard: 1,
+    shards: 2,
+    select: "--project=node-chromium --project=edit-chromium --workers=4",
+  },
   {
     browser: "chromium",
     shard: 2,
     shards: 2,
     select:
-      "--project=pages-chromium --project=site-chromium --project=base-chromium --project=offline-chromium --workers=2",
+      "--project=pages-chromium --project=site-chromium --project=base-chromium --project=offline-chromium --workers=4",
   },
   {
     browser: "firefox",
@@ -38,14 +43,14 @@ const PLAYER_JOBS = [
 const CLOUD_GROUPS = "cloud cloud-upgrade";
 /** The two cloud groups in Chromium: separate jobs, because they use the same ports. */
 const CLOUD_JOBS = [
-  { browser: "chromium", shard: 1, shards: 2, select: "--project=cloud-chromium --workers=2" },
-  { browser: "chromium", shard: 2, shards: 2, select: "--project=cloud-upgrade-chromium --workers=2" },
+  { browser: "chromium", shard: 1, shards: 2, select: "--project=cloud-chromium --workers=1" },
+  { browser: "chromium", shard: 2, shards: 2, select: "--project=cloud-upgrade-chromium --workers=1" },
 ] as const;
 const CLOUD_JOB = [
-  { browser: "chromium", shard: 1, shards: 1, select: "--project=cloud-chromium --workers=2" },
+  { browser: "chromium", shard: 1, shards: 1, select: "--project=cloud-chromium --workers=1" },
 ] as const;
 const CLOUD_UPGRADE_JOB = [
-  { browser: "chromium", shard: 1, shards: 1, select: "--project=cloud-upgrade-chromium --workers=2" },
+  { browser: "chromium", shard: 1, shards: 1, select: "--project=cloud-upgrade-chromium --workers=1" },
 ] as const;
 const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/ packages/tts-tests/" } as const;
 
@@ -74,7 +79,7 @@ test.each<[string, string[], CiJobs]>([
       vitest: "packages/dev-scripts/ packages/tts-tests/",
       web: "pages",
       webJobs: [
-        { browser: "chromium", shard: 1, shards: 1, select: "--project=pages-chromium --workers=2" },
+        { browser: "chromium", shard: 1, shards: 1, select: "--project=pages-chromium --workers=4" },
         { browser: "firefox", shard: 1, shards: 1, select: "--project=pages-firefox --workers=2" },
         { browser: "webkit", shard: 1, shards: 1, select: "--project=pages-webkit --workers=1" },
       ],
@@ -178,4 +183,14 @@ test("each spec file of web-tests is in one group, and each group in one Chromiu
   const specs = readdirSync(new URL("../../web-tests/tests", import.meta.url)).filter((f) => f.endsWith(".spec.ts"));
   expect(GROUPS.flatMap((g) => g.testMatch).toSorted()).toEqual(specs.toSorted());
   expect(CHROMIUM_SHARDS.flat().toSorted()).toEqual(GROUPS.map((g) => g.name).toSorted());
+});
+
+test("selectedGroups reads the groups of --project, or null for all groups", () => {
+  expect(selectedGroups([])).toBeNull();
+  expect(selectedGroups(["--project=node-chromium", "--project=edit-chromium", "--workers=4"])).toEqual(
+    new Set(["node", "edit"]),
+  );
+  expect(selectedGroups(["--project", "cloud-upgrade-chromium"])).toEqual(new Set(["cloud-upgrade"]));
+  expect(selectedGroups(["--project=*-firefox"])).toBeNull();
+  expect(selectedGroups(["--project=no-group-chromium"])).toBeNull();
 });
