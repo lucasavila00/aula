@@ -16,6 +16,7 @@ import {
   branchChangesWholeAndRemoved,
   branchNoChange,
   branchPublished,
+  branchOlderAula,
   branchPublishRefused,
   branchTypicalWriter,
   branchDeveloperModeOff,
@@ -46,3 +47,4 @@ export const ChangesDeveloperMode: Story = { args: branchChangesDeveloperMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
 export const NoChange: Story = { args: branchNoChange };
 export const Published: Story = { args: branchPublished };
+export const OlderAula: Story = { args: branchOlderAula };

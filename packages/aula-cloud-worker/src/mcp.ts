@@ -5,6 +5,7 @@
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import { cardLine, plural, type StoredDiff, videoLinks } from "aula-cloud-core";
 
+import { behindListOfBuild } from "./behind.ts";
 import { type Built, ERRORS_LENGTH, readBuild, readDiff, readRunning, type Running, stepLine } from "./build.ts";
 import { draftState, refsOf, versionsAt } from "./cache.ts";
 import type { Env, Settings } from "./env.ts";
@@ -47,6 +48,7 @@ A video in a repository:
    If git says that the token expired, call remote again and run the git config command that it gives.
 4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended: list gives its step and the seconds since the push ("building: npm ci, 20 s"). A build usually takes about a minute: call list again after about 15 seconds.
 5. If the build failed, fix the errors, commit, push, and go to step 4.
+   When list says that a commit was made with an older aula, update @beff/aula-cli to the version of the app.
 6. Call show with the links, so that the person sees the videos.
 7. When the person wants the video published, call publish with the draft and its commit. Publish adds one commit to main: a new version, with a title, the draft, the commit, who published it and the commits that it squashed. Only publish moves main: a push to main is refused. The person can also publish or close the draft on its page in the web app.
 
@@ -76,6 +78,7 @@ function branchLine(
   built: Built | null | undefined,
   running: Running | null | undefined,
   diff: StoredDiff | null | undefined,
+  older: string | null | undefined,
 ): string {
   const head = `  ${name} @${commit}`;
   if (built == null) {
@@ -95,8 +98,9 @@ function branchLine(
           "chapters",
         )}`;
   const times = built.steps == null ? "" : `\n    ${stepLine(built.steps)}`;
+  const aula = older == null || older === "" ? "" : `\n    ${older}`;
   if ("errors" in built) return `${head}: the build failed${changes}${times}\n${built.errors.replace(/^/gm, "    ")}`;
-  return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${changes}${times}`;
+  return `${head}: ${videoLinks(app, repository, built.videos, name === "main" ? null : commit).join(" ")}${aula}${changes}${times}`;
 }
 
 export function mcpServer(env: Env, config: Settings, user: string): McpServer {
@@ -104,7 +108,7 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
   server.registerTool(
     "list",
     {
-      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
       const archived = new Set(await archivedRepositories(env.DB));
@@ -130,7 +134,8 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
           const built = await readBuild(env.BUNDLES, repository, commit);
           const running = built == null ? await readRunning(env.BUNDLES, repository, commit) : null;
           const diff = name === "main" ? null : await readDiff(env.BUNDLES, repository, commit);
-          lines.push(branchLine(config.app, repository, name, commit, built, running, diff));
+          const older = await behindListOfBuild(env.BUNDLES, built);
+          lines.push(branchLine(config.app, repository, name, commit, built, running, diff, older));
         }
         if (ended.length > 0) lines.push(`  ${plural(ended.length, "draft", "drafts")} published or closed`);
       }

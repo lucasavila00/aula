@@ -10,6 +10,7 @@ import {
   commitDeveloperModeOff,
   commitFailedWriter,
   commitLongNames,
+  commitOlderAula,
   commitTypicalWriter,
   storyArtifacts,
 } from "./fixtures.ts";
@@ -33,3 +34,4 @@ export const Building: Story = { args: commitBuildingWriter };
 export const LongNames: Story = { args: commitLongNames };
 export const DeveloperModeOff: Story = { args: commitDeveloperModeOff };
 export const Changes: Story = { args: commitChanges };
+export const OlderAula: Story = { args: commitOlderAula };

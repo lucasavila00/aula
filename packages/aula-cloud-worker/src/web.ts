@@ -49,6 +49,7 @@ import {
   type VideosProps,
 } from "aula-cloud-core";
 
+import { behindOfBuild } from "./behind.ts";
 import { type Built, readBuild, readDiff, readRunning, readSnapshot, type Running } from "./build.ts";
 import {
   archiveRef,
@@ -415,7 +416,12 @@ async function commitPage(
     check: check(built, running),
     videos: videos.map(({ video, title, link }): VideoLink => ({ video, title, link })),
   };
-  const props = { repository, commit: detail, changes: await changesFor(env, config, repository, sha) };
+  const props = {
+    repository,
+    commit: detail,
+    changes: await changesFor(env, config, repository, sha),
+    behind: await behindOfBuild(env.BUNDLES, built),
+  };
   return page(
     request,
     env,
@@ -467,6 +473,7 @@ async function branchPage(
     })),
     changes: await changesFor(env, config, repository, commit),
     refused,
+    behind: await behindOfBuild(env.BUNDLES, built),
   };
   return page(
     request,

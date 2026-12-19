@@ -6,6 +6,7 @@
 
 import type { Card } from "aula-cloud-core";
 
+import { behindOfBuild } from "./behind.ts";
 import { readBuild } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { mainOf, refsOf } from "./cache.ts";
@@ -50,7 +51,15 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
   const heads = ((await refsOf(env, named))?.heads ?? [])
     .filter(({ commit: oid, name: branch }) => oid === commit && branch !== "main")
     .map(({ name: branch }) => branch);
-  return { kind: "commit", link, video: name, repository: named, commit, branches: heads.toSorted() };
+  return {
+    kind: "commit",
+    link,
+    video: name,
+    repository: named,
+    commit,
+    branches: heads.toSorted(),
+    behind: await behindOfBuild(env.BUNDLES, build),
+  };
 }
 
 /** The answer of show to its links: the cards, or the refusals. */
