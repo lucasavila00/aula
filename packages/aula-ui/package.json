@@ -2,7 +2,7 @@
   "name": "aula-ui",
   "private": true,
   "version": "0.0.0",
-  "description": "The shared React UI of the aula web apps: components of the aula-cloud web app and the player.",
+  "description": "The shared React UI of aula-cloud: the top bar of its pages.",
   "type": "module",
   "exports": {
     ".": "./src/top-bar.tsx",

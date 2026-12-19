@@ -63,7 +63,7 @@ The settings are the fields of `aula-cloud.jsonc`, and one secret that the Worke
 | Field | Var | What | From |
 | --- | --- | --- | --- |
 | `app` | `APP_URL` | The URL of the app, for example `https://videos.acme.com`. The MCP server is at `<app>/mcp`. | Ask the person. |
-| `media` | `MEDIA_URL` | A second origin that serves the videos, for example `https://media.acme.com`. The code of a video runs there, so that it cannot act as the app. | Ask the person. |
+| `media` | `MEDIA_URL` | A second origin that serves the videos in a frame of the app, for example `https://media.acme.com`. The code of a video runs there, so that it cannot act as the app. A person sees only the domain of the app. | Ask the person. |
 | `issuer` | `OIDC_ISSUER` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. | Ask the person. |
 | `clientId` | `OIDC_CLIENT_ID` | The client of the app at the issuer. | The example has `aula-cloud`. |
 | `language` | `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. | Ask the person. |
@@ -122,7 +122,7 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 | `OIDC_CLIENT_SECRET` | `saas_app.client_secret` of the answer. Access shows it only in this answer. |
 
 - The refresh tokens must be on: the app keeps the refresh token of Access for each MCP client, and refreshes it at each refresh of the client (refer to [The MCP clients](#the-mcp-clients)).
-- The session of the web app lasts as long as its token: `access_token_lifetime`. On a private install, a video link checks the session at the app and gives the media origin a signed grant for one site; the media origin keeps its own cookie for that site for one hour.
+- The session of the web app lasts as long as its token: `access_token_lifetime`. On a private install, a video link is a page of the app: the app checks the session and gives the frame a signed grant for one site that works once. The media origin trades the grant for its own cookie for that site for one hour and drops the grant from the frame's URL.
 - Access has no `end_session_endpoint`. **Sign out** ends the session of the app and shows `/signed-out`. The session at Access stays.
 
 ## The web app
@@ -132,6 +132,8 @@ The app has a page for each repository's videos, code, branches and builds, the 
 A branch page has **Approve** and **Ask for changes**. A verdict belongs to the head commit of the branch and to the signed-in writer who gave it; the last verdict of a commit is its state. **Publish** needs an approval of the head commit and a passed check, and the MCP tool `publish` has the same rule. A new push has no verdict. Only the pages write verdicts: no MCP tool writes one. Publish deletes the verdicts of the branch.
 
 A reader of a public install sees the history of `main` and its commits only. A writer sees the history of every branch and of `main`. The **History** link of a repository page opens `main`; a branch page has its own **History** link.
+
+A video link stays on the app: the address bar keeps `/r/<repository>/<video>/` or `/r/<repository>/@<commit>/<video>/`, the app's top bar shows above the video, and the media domain is only the frame. The top bar works for every video, including videos made with an older aula.
 
 ## The MCP clients
 

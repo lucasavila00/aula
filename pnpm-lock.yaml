@@ -369,9 +369,6 @@ importers:
       aula-site:
         specifier: workspace:*
         version: link:../aula-site
-      aula-ui:
-        specifier: workspace:*
-        version: link:../aula-ui
       aula-video:
         specifier: workspace:*
         version: link:../aula-video

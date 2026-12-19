@@ -131,10 +131,21 @@ function r2Json(app: string, key: string): unknown {
 /** The published link of a video of the repository of the test. */
 const published = (video: string) => `${APP}/r/finance/${video}/`;
 
+/** The frame URL of the video page at `link`, from its Inertia props. */
+async function frameUrlOf(link: string): Promise<string> {
+  const answer = await fetch(link, { headers: { "X-Inertia": "true" } });
+  expect(answer.status, link).toBe(200);
+  const data: unknown = await answer.json();
+  const props = Reflect.get(Object(data), "props");
+  const frame = Reflect.get(Object(props), "frame");
+  if (typeof frame !== "string") throw new Error(`the page ${link} has no frame URL`);
+  return frame;
+}
+
 /** The title of a published video, from its bundle. */
 async function title(video: string): Promise<string> {
-  const moved = await fetch(published(video), { redirect: "manual" });
-  const bundle = await fetch(`${moved.headers.get("location") ?? ""}aula-bundle.json`);
+  const frame = await frameUrlOf(published(video));
+  const bundle = await fetch(new URL("aula-bundle.json", frame));
   return String(Reflect.get(Object(await bundle.json()), "title"));
 }
 
@@ -818,16 +829,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   // After the builds: the first Container start makes Docker change the machine's network, and
   // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load.
-  await test.step("the preview link of a commit plays", async () => {
-    const target = await fetch(preview("maria/two-columns", "two-columns"), { redirect: "manual" });
-    expect(target.status).toBe(302);
-    expect(target.headers.get("location")).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
-    const answer = await page.goto(preview("maria/two-columns", "two-columns"));
+  await test.step("the preview link of a commit stays on the app and plays in its frame", async () => {
+    const link = preview("maria/two-columns", "two-columns");
+    const target = await fetch(link, { redirect: "manual" });
+    expect(target.status).toBe(200);
+    const frame = await frameUrlOf(link);
+    expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    const answer = await page.goto(link);
+    expect(page.url()).toBe(link);
     expect(answer?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
     expect(answer?.headers()["cross-origin-embedder-policy"]).toBe("require-corp");
+    const bar = page.locator(".aula-top-bar");
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
+      "href",
+      "/repositories/finance",
+    );
+    await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns");
+    await expect(page.locator("iframe")).toHaveAttribute("src", frame);
     await plays(page);
     // The built site serves a Range request of a file of its tar and a 404 for a missing path.
-    const id = /\/s\/([a-z2-7]+)\//.exec(target.headers.get("location") ?? "")?.[1] ?? "";
+    const id = /\/s\/([a-z2-7]+)\//.exec(frame)?.[1] ?? "";
     const path = `${MEDIA}/s/${id}/two-columns/aula-bundle.json`;
     const ranged = await fetch(path, { headers: { Range: "bytes=0-99" } });
     expect(ranged.status).toBe(206);
@@ -970,8 +992,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const opened = page.waitForRequest(`${APP}/r/finance/two-columns/`);
     await video.click();
     await opened;
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
+    await page.waitForURL(published("two-columns"));
     await plays(page);
+    const videoBar = page.locator(".aula-top-bar");
+    await expect(videoBar).toBeVisible();
+    await expect(videoBar.locator('[aria-current="page"]')).toHaveText("Two Columns");
 
     // A reader gets 404, not 403, for the writer pages (builds, branches, code, actions, git views).
     for (const path of [
@@ -1004,18 +1029,30 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(link.status).toBe(302);
     expect(link.headers.get("location")).toBe("/repositories/finance");
 
-    // The description of a preview link for a reader has only the domain the reader can open: the
-    // repository, with no branch and no build.
-    const bob = commits["bob/columns"] ?? "";
+    // A reader's preview link is a page of the app: the top bar has only the pages that a reader
+    // can open, and the frame of the public media origin has no grant.
     const previewLink = preview("bob/columns", "two-columns");
-    const moved = await fetch(previewLink, { redirect: "manual" });
-    const siteId = /^http:\/\/127\.0\.0\.1:8787\/s\/([a-z2-7]+)\//.exec(moved.headers.get("location") ?? "")?.[1];
-    expect(siteId).toBeDefined();
-    const description: unknown = await (await fetch(`${MEDIA}/s/${siteId ?? ""}/aula-host.json`)).json();
-    expect(description).toMatchObject({
-      trail: [{ label: "finance", href: `${APP}/repositories/finance` }],
-      signIn: `${APP}/login?next=${encodeURIComponent(`${APP}/builds/finance@${bob}`)}`,
-    });
+    const direct = await fetch(previewLink, { redirect: "manual" });
+    expect(direct.status).toBe(200);
+    const frame = await frameUrlOf(previewLink);
+    expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    expect(frame).not.toContain("grant=");
+    // A page of an older aula has no top bar of its own: the app draws it for every video.
+    const mediaPage = await fetch(frame);
+    expect(await mediaPage.text()).not.toContain("aula-host");
+    await page.goto(previewLink);
+    const bar = page.locator(".aula-top-bar");
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
+      "href",
+      "/repositories/finance",
+    );
+    await expect(bar.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      `/login?next=${encodeURIComponent(new URL(previewLink).pathname)}`,
+    );
+    await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
+    await plays(page);
   });
 
   await test.step("the web app signs in at Keycloak, and a repository shows its series", async () => {
@@ -1214,29 +1251,39 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
   });
 
-  await test.step("a signed-in preview link has the top bar with the repository, branch, build and video", async () => {
+  await test.step("a signed-in preview link stays on the app, has the top bar, and its grant works once", async () => {
     const bob = commits["bob/columns"] ?? "";
     const link = preview("bob/columns", "two-columns");
     await page.goto(link);
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
+    expect(page.url()).toBe(link);
     await plays(page);
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
     await expect(bar.getByText("alice@example.com")).toBeVisible();
-    await expect(bar.getByRole("link", { name: "aula-cloud", exact: true })).toHaveAttribute("href", `${APP}/`);
+    await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
+    await expect(bar.getByRole("link", { name: "aula-cloud", exact: true })).toHaveAttribute("href", "/");
     await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
-      `${APP}/repositories/finance`,
+      "/repositories/finance",
     );
     await expect(bar.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
       "href",
-      `${APP}/repositories/finance/branches/bob/columns`,
+      "/repositories/finance/branches/bob/columns",
     );
     await expect(bar.getByRole("link", { name: bob.slice(0, 7), exact: true })).toHaveAttribute(
       "href",
-      `${APP}/builds/finance@${bob}`,
+      `/builds/finance@${bob}`,
     );
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
+    // The frame's grant is in its URL once; the media origin redirects to the same URL without it.
+    const frame = await page.locator("iframe").getAttribute("src");
+    if (frame == null) throw new Error("the video page has no frame");
+    expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
+    const player = page.frames().find((one) => one.url().includes("/s/"));
+    expect(player?.url()).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    // Opening the frame URL with the same grant a second time is refused.
+    const replay = await fetch(frame, { redirect: "manual" });
+    expect(replay.status).toBe(403);
     await bar.getByRole("link", { name: "finance", exact: true }).click();
     await page.waitForURL(`${APP}/repositories/finance`);
   });
@@ -1261,7 +1308,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const opened = page.waitForRequest(`${APP}/r/finance/two-columns/`);
     await video.click();
     await opened;
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
+    await page.waitForURL(published("two-columns"));
     await plays(page);
 
     // The Code tab shows the files of main, and a file opens at its blob URL.
@@ -1324,7 +1371,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const opened = page.waitForRequest(`${APP}/r/onboarding/two-columns-short/`);
     await firstWeekLink.click();
     await opened;
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns-short/(?:\\?.*)?$`));
+    await page.waitForURL(`${APP}/r/onboarding/two-columns-short/`);
     await plays(page);
   });
 
@@ -1364,11 +1411,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const diff = page.getByRole("region", { name: "Code diff" });
     await expect(diff).toContainText(COLUMNS);
     await expect(diff).toContainText("Two Columns by Bob");
-    await expect(page.locator('iframe[title="two-columns on main"]')).toHaveAttribute("src", published("two-columns"));
-    await expect(page.locator('iframe[title="two-columns on bob/columns"]')).toHaveAttribute(
-      "src",
-      preview("bob/columns", "two-columns"),
-    );
+    const mainFrame = await page.locator('iframe[title="two-columns on main"]').getAttribute("src");
+    const branchFrame = await page.locator('iframe[title="two-columns on bob/columns"]').getAttribute("src");
+    expect(mainFrame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
+    expect(branchFrame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
     const framed = page.frameLocator('iframe[title="two-columns on bob/columns"]');
     await expect(framed.locator(".aula-top-bar")).toHaveCount(0);
     await plays(framed);
@@ -1442,12 +1488,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const deploymentHref = await row.getByRole("link", { name: bob.slice(0, 7), exact: true }).getAttribute("href");
     expect(deploymentHref).toMatch(/^\/deployments\/\d+$/);
     await page.goto(published("two-columns"));
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
+    expect(page.url()).toBe(published("two-columns"));
     await plays(page);
     const bar = page.locator(".aula-top-bar");
     await expect(bar.getByRole("link", { name: "published", exact: true })).toHaveAttribute(
       "href",
-      `${APP}${deploymentHref ?? ""}`,
+      deploymentHref ?? "",
     );
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
     await bar.getByRole("link", { name: "published", exact: true }).click();
@@ -1620,8 +1666,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("a private install sends every link to sign-in, and the media origin refuses a direct request", async () => {
-    const previewLocation = await fetch(preview("maria/two-columns", "two-columns"), { redirect: "manual" });
-    const site = /\/s\/([a-z2-7]+)\//.exec(previewLocation.headers.get("location") ?? "")?.[1] ?? "";
+    const previewFrame = await frameUrlOf(preview("maria/two-columns", "two-columns"));
+    const site = /\/s\/([a-z2-7]+)\//.exec(previewFrame)?.[1] ?? "";
     expect(site).not.toBe("");
     await setDevVar(app, "VISIBILITY", "private");
     // Wrangler dev reads .dev.vars again when the config changes: no second startup and Docker
@@ -1660,10 +1706,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.locator("#username").fill("alice");
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/`));
+    await page.waitForURL(published("two-columns"));
+    expect(page.url()).toBe(published("two-columns"));
+    await expect(page.locator(".aula-top-bar")).toBeVisible();
     await plays(page);
     await page.goto(preview("maria/two-columns", "two-columns"));
-    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/`));
+    expect(page.url()).toBe(preview("maria/two-columns", "two-columns"));
     await plays(page);
     // The branch page frames the media origin from the app origin: the grant's cookie works in
     // that cross-site iframe too.

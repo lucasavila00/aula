@@ -93,7 +93,7 @@ With `"visibility": "public"` in `aula-cloud.jsonc`, the front page, the reposit
 | The history of a branch | Each commit, newest first: its message, author, time, short hash and the state of its build. A row opens the commit's page. |
 | A commit | Its message, the links of its videos when the build passed and, with developer mode on, its code diff against its parent. |
 
-Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video page has the same top bar: the player downloads its description from the media origin, and the breadcrumbs go back to the repository, the branch, the build and the deployment.
+Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video link is a page of the app with the same top bar, and the video in a frame of the media origin. The address bar keeps the link of the app, and the breadcrumbs go back to the repository, the branch, the build and the deployment.
 
 **Developer mode** is off by default. With it off, a repository page has no **Code** tab, a branch page has no **Code diff against main** section and a commit page has no code diff: a person sees only the videos and their descriptions. With it on, the code and the diffs are there. The setting belongs to the person and stays on each device and after a sign-out. Developer mode hides the code; it does not protect it: a reader who opens the URL of the Code tab directly still sees it (ADR 25).
 

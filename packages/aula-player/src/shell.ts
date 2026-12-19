@@ -9,7 +9,6 @@
 // when the current chapter, block or word changes.
 
 import type { Readable } from "@tanstack/store";
-import type { TopBarData } from "aula-ui";
 
 import type { Listing, TimelineChapter } from "aula-site";
 import type { UiStrings } from "./ui-catalog/index.ts";
@@ -80,14 +79,10 @@ export const SIDE_START: SideState = {
  * and the app. Each component takes the parts that it uses (`Pick<Shell, …>`) as its `shell`
  * prop. */
 export interface Shell {
-  /** The parts of the page that React renders into: `top` (before `main`), where the host's top
-   * bar goes, `main`, where the views and the side column go beside the player, and the player box
-   * (`.player`), where the settings menu and its dialogs go with a portal, so they show in full
-   * screen. The bar is outside `main` and the player box, so full screen hides it. */
-  mounts: { top: HTMLElement; main: HTMLElement; player: HTMLElement };
-  /** The top bar that the host gives the page (`page-data.ts`, `readHost` of services.ts), or null
-   * when there is none: no meta element, a framed page, or a page without a host. */
-  host: TopBarData | null | undefined;
+  /** The parts of the page that React renders into: `main`, where the views and the side column go
+   * beside the player, and the player box (`.player`), where the settings menu and its dialogs go
+   * with a portal, so they show in full screen. */
+  mounts: { main: HTMLElement; player: HTMLElement };
   /** The strings of the page in the language of its repository, resolved from its hosts. */
   strings: UiStrings;
   /** What the side column shows: the island writes it. */

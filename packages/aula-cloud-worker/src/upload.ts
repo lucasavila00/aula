@@ -8,7 +8,6 @@ import { concat } from "./pkt.ts";
 import { player } from "./players.ts";
 import { type SiteRecord, type SiteTarFile } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
-import { HOST_BAR_FILE } from "./host-bar.ts";
 
 /** The parts of one multipart upload: the subset of R2MultipartUpload that a site tar uses. */
 export interface StorePartSession {
@@ -94,9 +93,6 @@ export async function storeSite(
     const stream = indexedStream(body, parts, config.maxBytes, tooLarge, time);
     await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset, raw) => {
       if (PLAYER_FILES.test(path)) return;
-      if (path === HOST_BAR_FILE || path.endsWith(`/${HOST_BAR_FILE}`)) {
-        throw new Refusal(400, `the site has a file named ${HOST_BAR_FILE}: the media origin answers that path itself`);
-      }
       const isManifest = path === MANIFEST || path.endsWith(`/${MANIFEST}`);
       const isList = SITE_LIST.test(path);
       let source: string | null | undefined = null;

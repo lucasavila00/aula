@@ -10,9 +10,10 @@
 // and only to a writer (session.ts). Nothing writes through it.
 //
 // The pages of the domains: Repositories (the front page and each repository), Builds (writer
-// only) and Deployments (reader pages). A build link goes to its repository, its branch and, if
-// it was published, its deployment; a deployment link goes to its build for a writer. Every page
-// has the top bar (aula-ui): the name, the breadcrumbs that its visitor can open, and the
+// only), Deployments (reader pages) and Video (the page of a video link: the app's top bar, then
+// the video in a frame of the media origin). A build link goes to its repository, its branch and,
+// if it was published, its deployment; a deployment link goes to its build for a writer. Every
+// page has the top bar (aula-ui): the name, the breadcrumbs that its visitor can open, and the
 // signed-in user.
 
 import { createArtifactsClient } from "@cloudflare/artifacts";
@@ -20,7 +21,9 @@ import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } fr
 import type { TopBarData } from "aula-ui/data";
 import {
   branchUrl,
+  buildUrl,
   COMMITS_PER_PAGE,
+  deploymentUrl,
   repositoryUrl,
   splitCodePath,
   videoLinks,
@@ -47,8 +50,10 @@ import {
 import { type Built, readBuild, readRunning, type Running } from "./build.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
 import { away, page as inertiaPage, redirect } from "./inertia.ts";
+import { mediaUrl } from "./media-auth.ts";
 import {
   buildOf,
+  buildOfSite,
   builds,
   deleteHead,
   deploymentOf,
@@ -66,6 +71,7 @@ import {
 import {
   deleteBranch,
   descends,
+  mainOf,
   makeRepository,
   password,
   REPOSITORY_RULE,
@@ -333,6 +339,59 @@ async function mainPage(
   return page(request, env, level, "Repository", props, [], repository);
 }
 
+/** The page of the published videos of a repository, when a link has no video at its root. */
+const repositoryPage = (repository: string): Response =>
+  new Response(null, { status: 302, headers: { Location: repositoryUrl(repository) } });
+
+/** The trail of the top bar of a video page: the pages that its visitor can open (ADR 25). */
+async function videoTrail(env: Env, site: string, signedIn: boolean): Promise<readonly Crumb[]> {
+  const build = await buildOfSite(env.DB, site);
+  if (build == null) throw new Error(`the site ${site} has no build`);
+  const trail: Crumb[] = [{ label: build.repository, href: repositoryUrl(build.repository) }];
+  const deployment = await deploymentOfBuild(env.DB, build.id);
+  if (deployment != null) trail.push({ label: "published", href: deploymentUrl(deployment.id) });
+  if (signedIn) {
+    if (deployment == null) trail.push({ label: build.branch, href: branchUrl(build.repository, build.branch) });
+    trail.push({ label: shortCommit(build.commit), href: buildUrl(build.id) });
+  }
+  return trail;
+}
+
+/** The page of a video link: /r/<repository>/@<commit>/<video>/ plays the build of a commit,
+ * /r/<repository>/<video>/ the build of main. The page is the app's: the top bar, then the video
+ * in a frame of the media origin (with a single-use grant when the visitor or install needs one). */
+async function videoLinkPage(
+  request: Request,
+  env: Env,
+  config: Settings,
+  level: Level,
+  repository: string,
+  commit: string | null | undefined,
+  path: string,
+): Promise<Response> {
+  const video = path.replace(/\/$/, "");
+  if (path !== "" && !path.endsWith("/")) return text(404, "no video at this link");
+  if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
+  const at = commit ?? (await mainOf(env.DB, repository));
+  if (at == null) return text(404, `${repository} has no published video`);
+  const build = await readBuild(env.BUNDLES, repository, at);
+  if (build == null) return text(404, `${at} has no build yet`);
+  if ("errors" in build || !build.videos.includes(video)) {
+    if (commit == null && path === "") return repositoryPage(repository);
+    return text(404, "no video at this link");
+  }
+  const site = await readSite(env.BUNDLES, build.site);
+  if (site == null) return text(404, "no video at this link");
+  const manifest = await fileJson<{ title: string }>(env.BUNDLES, site, `${video}/${MANIFEST}`);
+  if (manifest == null) throw new Error(`the site ${build.site} has no ${MANIFEST} for ${video}`);
+  const signedIn = level === "writer";
+  const user = signedIn ? sessionUser(request) : null;
+  const frame = await mediaUrl(env.OAUTH_KV, config, build.site, `${video}/`, user);
+  const trail = await videoTrail(env, build.site, signedIn);
+  const props = { repository, video, title: manifest.title, frame };
+  return page(request, env, level, "Video", props, trail, manifest.title);
+}
+
 /** The page of the branches of a repository (not main): the last commit of each, and its check. */
 async function branchesPage(request: Request, env: Env, repository: string): Promise<Response> {
   const refs = await refsOf(env, repository);
@@ -503,8 +562,24 @@ async function branchPage(
             newer: await newerCommits(env, repository, branch, last.commit),
           };
   }
-  const published = main == null ? [] : foldersOf(await readBuild(env.BUNDLES, repository, main));
+  const mainBuilt = main == null ? null : await readBuild(env.BUNDLES, repository, main);
+  const published = foldersOf(mainBuilt);
   const mains = videoLinks(config.app, repository, published, null);
+  const branchSite = built != null && !("errors" in built) ? built.site : null;
+  const mainSite = mainBuilt != null && !("errors" in mainBuilt) ? mainBuilt.site : null;
+  const user = sessionUser(request);
+  const videos = await Promise.all(
+    (await videosOf(env, config, repository, built, commit)).map(async (video) => {
+      const at = published.indexOf(video.video);
+      return {
+        ...video,
+        main: at < 0 ? undefined : mains[at],
+        frame: branchSite == null ? "" : await mediaUrl(env.OAUTH_KV, config, branchSite, `${video.video}/`, user),
+        mainFrame:
+          at < 0 || mainSite == null ? null : await mediaUrl(env.OAUTH_KV, config, mainSite, `${video.video}/`, user),
+      };
+    }),
+  );
   const props = {
     repository,
     branch,
@@ -512,10 +587,7 @@ async function branchPage(
     main,
     check: check(built),
     review,
-    videos: (await videosOf(env, config, repository, built, commit)).map((video) => ({
-      ...video,
-      main: mains[published.indexOf(video.video)],
-    })),
+    videos,
     refused,
   };
   return page(
@@ -749,11 +821,17 @@ export async function web(
     pathname === "/repositories" ||
     pathname.startsWith("/repositories/") ||
     pathname.startsWith("/builds") ||
-    pathname.startsWith("/deployments");
+    pathname.startsWith("/deployments") ||
+    pathname.startsWith("/r/");
   if (!app) return null;
   const level = await levelOf(request, config);
   if (level == null) return away(request, `/login?next=${encodeURIComponent(pathname)}`);
   const method = request.method;
+  const builtRoute = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(pathname);
+  if (builtRoute?.[1] != null) {
+    if (method !== "GET" && method !== "HEAD") return text(405, "get a video with GET");
+    return videoLinkPage(request, env, config, level, builtRoute[1], builtRoute[2], builtRoute[3] ?? "");
+  }
   if (level === "reader") {
     if (method !== "GET") return text(404, "not found");
     if (pathname === "/") return videosPage(request, env, config, level, {});

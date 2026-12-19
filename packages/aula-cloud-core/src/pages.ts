@@ -156,6 +156,10 @@ export type CommitDetail = CommitRow & {
 /** A video of a branch, and the link of the same video on main when main has it. */
 export type BranchVideo = Video & {
   readonly main: string | null | undefined;
+  /** The frame URL of this branch's video, with a grant when the install needs one. */
+  readonly frame: string;
+  /** The frame URL of the same video on main, or null when main does not have it. */
+  readonly mainFrame: string | null | undefined;
 };
 
 /** A place in the code browser of a repository: a folder, a file, or the commits of a ref. */
@@ -266,6 +270,16 @@ export type DeploymentProps = PageProps & {
   readonly deployment: DeploymentRow;
 };
 
+/** The props of the page of a video link: the app's top bar and the video in a frame of the media
+ * origin. */
+export type VideoProps = PageProps & {
+  readonly repository: string;
+  readonly video: string;
+  readonly title: string;
+  /** The URL of the frame, with a single-use grant when the install or the visitor needs one. */
+  readonly frame: string;
+};
+
 /** The name of each Inertia page, and the type of its props. The Worker sends a page by this
  * name, and the web app renders it. A name that is not here, or props of another page, is a
  * type error. */
@@ -284,6 +298,7 @@ export type Pages = {
   Deployments: DeploymentsProps;
   RepositoryDeployments: RepositoryDeploymentsProps;
   Deployment: DeploymentProps;
+  Video: VideoProps;
 };
 
 /** The page of a repository. */

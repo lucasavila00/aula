@@ -67,5 +67,6 @@ export type {
   Verdict,
   VerdictState,
   VideoLink,
+  VideoProps,
   VideosProps,
 } from "./pages.ts";

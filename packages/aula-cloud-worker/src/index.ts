@@ -4,28 +4,22 @@
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
 // (`/mcp`) and its OAuth server (oauth.ts), the git URLs of the repositories (`/git/<repository>.git`),
 // the links of the builds of the repositories (`/r/<repository>/@<commit>/<video>/`,
-// `/r/<repository>/<video>/` for main), and the hosted files of R2 (`/<sha256>/<name>`:
-// a repository whose aula.json has the app as its `cloud` downloads them from here). The media origin (MEDIA_URL) serves each site
-// at `/s/<id>/`: the files of `aula site` from R2, and the files of the player of its aula version
-// (`assets/`, `isolation.js`) from `players/<aula>/` in R2. It adds `<meta name="aula-host"
-// content="/s/<id>/aula-host.json">` to each HTML page, and answers that URL with the description
-// of the top bar of the site (host-bar.ts): the name of the app, the breadcrumbs and the signed-in
-// user. The page that runs the code of a bundle is on the media origin, so that code cannot act
-// as the app.
+// `/r/<repository>/<video>/` for main: pages of the app that frame the video), and the hosted
+// files of R2 (`/<sha256>/<name>`: a repository whose aula.json has the app as its `cloud`
+// downloads them from here). The media origin (MEDIA_URL) serves each site at `/s/<id>/`: the
+// files of `aula site` from R2, and the files of the player of its aula version (`assets/`,
+// `isolation.js`) from `players/<aula>/` in R2. The page that runs the code of a bundle is on the
+// media origin, so that code cannot act as the app.
 
 import { createMcpHandler } from "agents/mcp/server";
 
 import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
-import { away } from "./inertia.ts";
-import { readBuild, readHosted } from "./build.ts";
-import { HOST_BAR_FILE, hostBar, hostBarPath } from "./host-bar.ts";
-import { authorizeMedia, mediaUrl } from "./media-auth.ts";
+import { readHosted } from "./build.ts";
+import { authorizeMedia } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
 import { authorize, grantUser, oauthServer } from "./oauth.ts";
 import { contentType } from "./mime.ts";
-import { mainOf } from "./repos.ts";
-import { levelOf, sessionUser } from "./session.ts";
 import { fileBody, readSite, siteFile } from "./site.ts";
 import { web } from "./web.ts";
 import { PLAYER_FILES } from "./upload.ts";
@@ -55,12 +49,6 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
   if (/^\/[0-9a-f]{64}\/[^/]+$/.test(url.pathname)) return hostedFile(request, env, url.pathname);
   const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
   if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
-  const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
-  if (built?.[1] != null) {
-    const access = await linkAccess(request, url, config);
-    if ("denied" in access) return access.denied;
-    return builtLink(env, config, built[1], built[2], built[3] ?? "", access.user);
-  }
   // The web app: its pages are isolated too, so that the players in their frames are.
   const page = await web(request, url, env, config);
   if (page != null) return isolated(page);
@@ -71,73 +59,25 @@ export default {
   fetch: (request, env, ctx) => oauthServer(settings(env), { mcp, app }).fetch(request, env, ctx),
 } satisfies ExportedHandler<Env>;
 
-/** The user of the session of a link, or the redirect to sign in when the link needs a session
- * and the request has none: on a private install, with no session, levelOf gives null. On a public
- * install a reader has no user; a writer has the session's user. */
-async function linkAccess(
-  request: Request,
-  url: URL,
-  config: Settings,
-): Promise<{ readonly user: string | null | undefined } | { readonly denied: Response }> {
-  const level = await levelOf(request, config);
-  if (level == null) return { denied: away(request, `/login?next=${encodeURIComponent(url.pathname)}`) };
-  return { user: level === "writer" ? sessionUser(request) : null };
-}
-
-/** The page of the published videos of a repository. */
-const repositoryPage = (repository: string): Response =>
-  new Response(null, { status: 302, headers: { Location: `/repositories/${encodeURIComponent(repository)}` } });
-
-/** The link of a video of a repository: /r/<repository>/@<commit>/<video>/ plays the build of a
- * commit, /r/<repository>/<video>/ the build of main (the published video). It sends the viewer
- * to the site of the build on the media origin, or to the page of the published videos when main
- * has no video at the root (a series or a library). */
-async function builtLink(
-  env: Env,
-  config: Settings,
-  repository: string,
-  commit: string | null | undefined,
-  path: string,
-  user: string | null | undefined,
-): Promise<Response> {
-  const video = path.replace(/\/$/, "");
-  if (path !== "" && !path.endsWith("/")) return text(404, "no video at this link");
-  const at = commit ?? (await mainOf(env.DB, repository));
-  if (at == null) return text(404, `${repository} has no published video`);
-  const build = await readBuild(env.BUNDLES, repository, at);
-  if (build == null) return text(404, `${at} has no build yet`);
-  if ("errors" in build || !build.videos.includes(video)) {
-    if (commit == null && path === "") return repositoryPage(repository);
-    return text(404, "no video at this link");
-  }
-  return Response.redirect(await mediaUrl(config, build.site, `${video}/`, user), 302);
-}
-
 /** The media origin: /s/<id>/<path>, the files of a site, and the player of its aula version. */
 async function media(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
   if (id == null) return text(404, "not found");
-  const access = await authorizeMedia(request, url, config, id);
+  const access = await authorizeMedia(env.OAUTH_KV, request, url, config, id);
   if ("denied" in access) return access.denied;
-  const { user, setCookie } = access;
+  const { setCookie, redirect } = access;
+  if (redirect != null) {
+    const headers = new Headers({ Location: redirect });
+    if (setCookie != null) headers.append("Set-Cookie", setCookie);
+    return new Response(null, { status: 302, headers });
+  }
   const open = config.visibility === "public";
   const site = await readSite(env.BUNDLES, id);
   if (site == null) return text(404, "no video at this link");
   const { aula } = site;
   let path = decodePath(match?.[2] ?? "");
   if (path == null) return text(404, "not found");
-  if (path === HOST_BAR_FILE) {
-    const bar = await hostBar(env, config, id, user);
-    const response = Response.json(bar, {
-      headers: {
-        "Cache-Control": "no-store",
-        "Cross-Origin-Resource-Policy": "same-origin",
-      },
-    });
-    if (setCookie != null) response.headers.append("Set-Cookie", setCookie);
-    return response;
-  }
   if (path === "" || path.endsWith("/")) path += "index.html";
   if (PLAYER_FILES.test(path)) {
     // The player of a site is in R2 only (players/<aula>/<path>): this route never gets one from
@@ -173,9 +113,7 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
     await fetched.body?.cancel();
     return new Response(null, { status: fetched.status, headers });
   }
-  const base = new Response(fetched.body, { status: fetched.status, headers });
-  const response = path.endsWith(".html") && fetched.status === 200 ? markHostBar(base, id) : base;
-  return response;
+  return new Response(fetched.body, { status: fetched.status, headers });
 }
 
 /** Whether an If-None-Match header names the ETag `etag`: the tag, a weak tag, or `*`. */
@@ -184,26 +122,6 @@ function etagMatches(header: string | null | undefined, etag: string): boolean {
   return header.split(",").some((one) => {
     const tag = one.trim();
     return tag === "*" || tag === etag || tag === `W/${etag}`;
-  });
-}
-
-/** Adds the `aula-host` meta element to the `<head>` of an HTML page of a site. The mark names
- * the URL of the description of the top bar of the site; it is the same for each request of the
- * site, so the page stays immutable in the cache. */
-function markHostBar(page: Response, site: string): Response {
-  const meta = `<meta name="aula-host" content="${hostBarPath(site)}">`;
-  const rewritten = new HTMLRewriter()
-    .on("head", {
-      element(element) {
-        element.append(meta, { html: true });
-      },
-    })
-    .transform(page);
-  rewritten.headers.delete("Content-Length");
-  return new Response(rewritten.body, {
-    status: rewritten.status,
-    statusText: rewritten.statusText,
-    headers: rewritten.headers,
   });
 }
 

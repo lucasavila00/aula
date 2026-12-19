@@ -10,9 +10,9 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/auth.ts` | The check of the access tokens of the issuer: of the web app, and of each sign-in and refresh of an MCP client. |
 | `src/session.ts` | The sign-in of the web app (`/login`, `/callback`), its session cookie, and the level of a request (reader or writer). Its steps at the issuer serve `oauth.ts` too. |
 | `src/oauth.ts` | The OAuth server of the MCP clients (`@cloudflare/workers-oauth-provider`, ADR 28): the consent page, the sign-in at the issuer, and the refresh at the issuer of each refresh. It checks the token of each call of `/mcp`. |
-| `src/media-auth.ts` | The sign-in of the media origin on a private install: the signed grant in a link, and its cookie for one site. |
+| `src/media-auth.ts` | The sign-in of the media origin on a private install: the single-use signed grant in a frame URL, its KV id, the redirect that drops it, and the cookie for one site. |
 | `src/token.ts` | The signed tokens of the app (media grants and media cookies), kept apart by their `kind`. |
-| `src/web.ts` | The web app: its pages and actions (including the history of a branch and a commit page, with the build state of each commit), and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
+| `src/web.ts` | The web app: its pages and actions (including the video link page, the history of a branch and a commit page, with the build state of each commit), and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
 | `src/inertia.ts` | The Inertia protocol: a page as HTML or JSON, and the redirects. |
 | `src/mcp.ts` | The MCP server and its tools `list` (with branch heads and review states and the diff line of a branch), `remote`, `publish` and `show`. No tool writes a verdict. |
 | `src/show.ts` | The tool `show`: the cards of the links that it reads, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |
@@ -24,7 +24,6 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, which writes the branch head to D1, and the Durable Object `Builder`), the snapshot and branch diff of each build, the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
 | `src/records.ts` | The `builds`, `deployments`, `heads` and `verdicts` tables of D1, made on first use: the lists, the pages and the top bar of a video page. |
 | `src/preferences.ts` | The `preferences` table of D1, made on first use with no migration: the developer mode of each person and `POST /api/preferences`. |
-| `src/host-bar.ts` | The description of the top bar of a video page (`/s/<id>/aula-host.json`): the trail, the signed-in user, the user's email and developer mode. |
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
 | `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of each push that names `main`, and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |

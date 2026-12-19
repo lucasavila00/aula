@@ -27,6 +27,7 @@ import type {
   RepositoryProps,
   Video,
   VideoLink,
+  VideoProps,
   VideosProps,
 } from "aula-cloud-core";
 import { branchUrl, repositoryUrl } from "aula-cloud-core";
@@ -382,6 +383,8 @@ const branchVideos = [
   {
     ...makeVideo("intro", "Introducing the video catalog", 8, "A short tour of the published videos."),
     main: "about:blank",
+    frame: "about:blank",
+    mainFrame: "about:blank",
   },
 ];
 const branchTrail = (repository: string): Crumb[] => [
@@ -466,6 +469,8 @@ export const branchLongNames: BranchProps = {
     {
       ...makeVideo("long-video", longTitle, 24, longTitle),
       main: "about:blank",
+      frame: "about:blank",
+      mainFrame: "about:blank",
     },
   ],
   review: { state: "none" },
@@ -1110,6 +1115,29 @@ export const branchDeveloperModeOff: BranchProps = {
   review: { state: "head", verdict: approvedVerdict },
   videos: branchVideos,
   refused: null,
+};
+
+// The Video page: a video link stays on the app, with the video in a frame.
+export const videoTypicalWriter: VideoProps = {
+  ...page("writer", "Introducing the video catalog", { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  video: "intro",
+  title: "Introducing the video catalog",
+  frame: "about:blank",
+};
+export const videoTypicalReader: VideoProps = {
+  ...page("reader", "Introducing the video catalog", { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  video: "intro",
+  title: "Introducing the video catalog",
+  frame: "about:blank",
+};
+export const videoLongNames: VideoProps = {
+  ...page("writer", longTitle, { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  repository: longRepository,
+  video: "long-video",
+  title: longTitle,
+  frame: "about:blank",
 };
 
 // The MCP card of the tool show.

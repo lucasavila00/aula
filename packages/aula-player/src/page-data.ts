@@ -35,15 +35,6 @@ export function pageData(document: {
   return { ...data, weights: { ...data.weights, url: new URL(data.weights.url, document.baseURI).href } };
 }
 
-/** The URL of the description of the host's top bar, from `<meta name="aula-host" content="…">`, or
- * null when the page has no such element. A page of `aula site` on a static host has none. */
-export function hostUrl(document: {
-  querySelector(selector: string): { getAttribute(name: string): string | null | undefined } | null | undefined;
-}): string | null | undefined {
-  const content = document.querySelector('meta[name="aula-host"]')?.getAttribute("content");
-  return content == null || content.trim() === "" ? null : content;
-}
-
 /** The language of the repository, from the page's data. */
 export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): NarrationLanguage =>
   pageData(capabilities.document).language;

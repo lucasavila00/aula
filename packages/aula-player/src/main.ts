@@ -41,8 +41,6 @@ const files = siteFiles(
 // (`keepRestoredScroll` of aula-player's router.tsx).
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
 const platform = window as unknown as Platform;
-// A framed page (the branch page of the web app) has no top bar and asks for no host description.
-Object.assign(platform, { framed: window.top !== window.self });
 const app = await createApp(
   platform,
   { files: () => files },
