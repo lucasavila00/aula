@@ -138,7 +138,7 @@ cloud=$(mktemp -d)
     require("fs").writeFileSync("package.json", JSON.stringify(p));
   ' "$out/aula-cloud.tgz" "$out/aula-player.tgz" "$version"
   npm install --no-audit --no-fund
-  CLOUDFLARE_ACCOUNT_ID=pack-check CLOUDFLARE_API_TOKEN=pack-check npx aula-cloud deploy --dry-run
+  CLOUDFLARE_ACCOUNT_ID=pack-check CLOUDFLARE_API_TOKEN=pack-check OIDC_CLIENT_SECRET=pack-check npx aula-cloud deploy --dry-run
   for file in wrangler.jsonc src/worker.js container/Dockerfile "public/app/app.js"; do test -f ".aula-cloud/$file"; done
   test -d .aula-cloud/licenses
   test ! -e .aula-cloud/public/players
