@@ -44,11 +44,11 @@ Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
 | Path | Origin | Does |
 | --- | --- | --- |
 | `/`, `/repositories/…` | app | The web app. Each page needs a session. |
-| `/login`, `/callback`, `/logout` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. `/logout` ends the session, and the session at the issuer. |
+| `/login`, `/callback`, `/logout`, `/signed-out` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. `/logout` ends the session, and the session at the issuer. An issuer with no `end_session_endpoint` keeps its session: the browser goes to `/signed-out`. |
 | `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for a session. |
 | `/app/…` | app | The scripts and the style of the web app, from `public/app/`. |
 | `/mcp` | app | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Each call needs a token of the issuer for the app (401 without). |
-| `/.well-known/oauth-protected-resource` | app | Names the issuer, for the connector of Claude. |
+| `/.well-known/oauth-protected-resource` | app | Names the issuer and the scope `openid`, for the connector of Claude. |
 | `/git/<repository>.git` | app | git's smart HTTP to the repository in Artifacts, with the token of `remote`. |
 | `/upload/<token>` | app | Takes a tar of the folder of `aula site` and stores it in R2. It runs no code of the upload. |
 | `/v/<id>/`, `/r/<repository>/@<commit>/<video>/`, `/r/<repository>/<video>/` | app | The links. Each sends the viewer to the media origin. They need no token. |
@@ -104,6 +104,8 @@ The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com
 
 CI runs the two web tests in the first Chromium shard, when a change affects aula-cloud. One worker packs the packages and starts Keycloak one time for both.
 
+CI does not test a real Cloudflare account. To test a release on one, with Cloudflare Access as the issuer, follow [docs/testing-cf.md](docs/testing-cf.md).
+
 To run them locally, you need Docker, Git 2.32 or later, the built player and the site of the fixtures:
 
 ```bash
@@ -114,7 +116,7 @@ pnpm --filter web-tests exec playwright test tests/cloud.spec.ts tests/cloud-upg
 
 ## The dev loop
 
-`aula-cloud dev` needs an issuer at `http://127.0.0.1:8080/realms/aula`. The Keycloak of the tests has it: its realm `aula` has the audience of `dev` (`http://localhost:8787`), a client `claude`, the client `aula-cloud` of the web app and a user `alice` (password `alice`).
+`aula-cloud dev` needs an issuer at `http://127.0.0.1:8080/realms/aula`. The Keycloak of the tests has it: its realm `aula` has the audience of `dev` (`http://localhost:8787`), a client `claude`, the client `aula-cloud` of the web app, a client `web-audience` whose tokens have the audience `aula-cloud`, and a user `alice` (password `alice`).
 
 ```bash
 docker run --rm -p 127.0.0.1:8080:8080 \

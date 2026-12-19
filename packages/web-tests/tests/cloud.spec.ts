@@ -347,8 +347,20 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
       const answer = await fetch(`${APP}${path}`);
       expect(answer.status).toBe(200);
-      expect(await answer.json()).toMatchObject({ resource: APP, authorization_servers: [ISSUER] });
+      expect(await answer.json()).toMatchObject({
+        resource: APP,
+        authorization_servers: [ISSUER],
+        scopes_supported: ["openid"],
+      });
     }
+  });
+
+  await test.step("/signed-out answers with no session, and does not send the browser to the issuer", async () => {
+    // The page after Sign out at an issuer with no end_session_endpoint (test/session.test.ts of
+    // the Worker): a redirect to the sign-in would sign the browser in again at once.
+    const answer = await fetch(`${APP}/signed-out`, { redirect: "manual" });
+    expect(answer.status).toBe(200);
+    expect(await answer.text()).toContain("You signed out of aula-cloud");
   });
 
   await test.step("the MCP server refuses each tool with no token", async () => {
@@ -384,6 +396,11 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   const bearer = await token("aula", "claude");
+
+  await test.step("the MCP server takes a token whose audience is the client of the web app", async () => {
+    // An issuer with no custom audience, as Cloudflare Access for SaaS, gives its client ID.
+    expect((await tool(await token("aula", "web-audience"), "list", {})).refused).toBe(false);
+  });
 
   await test.step("the MCP server says how to use the app: its instructions and the tool descriptions", async () => {
     const started = await rpc(bearer, "initialize", {

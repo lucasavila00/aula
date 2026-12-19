@@ -13,7 +13,7 @@ This file is for the agent that installs, configures, deploys, upgrades and runs
 | The R2 bucket `aula-cloud-bundles` | Cloudflare | You make it one time. `deploy` and the Worker fill it. |
 | The D1 database `aula-cloud` | Cloudflare | You make it one time. `deploy` applies its migrations. |
 | The git repositories of the videos | Cloudflare Artifacts, the namespace `default` | The Worker. |
-| Two clients | The OIDC issuer | You, or the admin of the issuer. |
+| The clients | The OIDC issuer | You, or the admin of the issuer. |
 
 The names on Cloudflare and the largest upload (500 MB) are constants, not settings.
 
@@ -25,7 +25,7 @@ Do the steps in this order.
 | --- | --- | --- |
 | 1 | `npx @beff/aula-cloud@latest init <folder> --language <en\|pt-BR\|es>`, then `npm install` in the folder. | The folder has `package.json`, `.env`, `.gitignore` and `node_modules/`. |
 | 2 | Set each value of `.env`. Refer to [The settings](#the-settings). | Each line has a value. |
-| 3 | Make the two clients. Refer to [The OIDC issuer](#the-oidc-issuer). | An access token of each client has `APP_URL` in `aud`. |
+| 3 | Make the clients. Refer to [The OIDC issuer](#the-oidc-issuer). | An access token of each client has `APP_URL` or `OIDC_CLIENT_ID` in `aud`. |
 | 4 | Make the R2 bucket and the D1 database. Refer to [The Cloudflare account](#the-cloudflare-account). | `npx wrangler r2 bucket list` and `npx wrangler d1 list` show them. |
 | 5 | `npx aula-cloud deploy --dry-run` | It prints the plan and no error. |
 | 6 | `npx aula-cloud deploy` | Its last line is `copied … · applied … · deployed aula-cloud <version> at <APP_URL>`. |
@@ -56,6 +56,10 @@ Node 26 or later is necessary.
 
 ## The OIDC issuer
 
+The app accepts a token when the issuer signed it and its audience (`aud`) is `APP_URL` or `OIDC_CLIENT_ID`. The scope is `openid`. There is no role: each valid token can use each tool and each page. Who can sign in is a decision of the issuer.
+
+### Keycloak
+
 In the realm of `OIDC_ISSUER`, make two clients:
 
 | Client | Settings |
@@ -63,7 +67,39 @@ In the realm of `OIDC_ISSUER`, make two clients:
 | The client of Claude | A mapper of the type _Audience_, with `APP_URL` as its _Included Custom Audience_, added to the access token. |
 | The client of the web app (`OIDC_CLIENT_ID`) | The same mapper. A public client, with the standard flow and PKCE (`S256`). The redirect URI is `<APP_URL>/callback`. The post logout redirect URI is `<APP_URL>/`. |
 
-The app accepts a token when the issuer signed it and its audience (`aud`) is `APP_URL`. There is no role: each valid token can use each tool and each page. Who can sign in is a decision of the issuer.
+### Cloudflare Access
+
+Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access/apps`. Claude's connector uses its client too, because the issuer of Access contains the client ID.
+
+```json
+{
+  "name": "aula-cloud",
+  "type": "saas",
+  "policies": [{ "id": "<a policy that lets the company's people in>", "precedence": 1 }],
+  "saas_app": {
+    "auth_type": "oidc",
+    "redirect_uris": [
+      "<APP_URL>/callback",
+      "https://claude.ai/api/mcp/auth_callback",
+      "https://claude.com/api/mcp/auth_callback"
+    ],
+    "grant_types": ["authorization_code_with_pkce", "refresh_tokens"],
+    "allow_pkce_without_client_secret": true,
+    "scopes": ["openid", "email", "profile"],
+    "access_token_lifetime": "1h",
+    "refresh_token_options": { "lifetime": "30d" }
+  }
+}
+```
+
+| Setting | Value |
+| --- | --- |
+| `OIDC_ISSUER` | `https://<team>.cloudflareaccess.com/cdn-cgi/access/sso/oidc/<client_id>` |
+| `OIDC_CLIENT_ID` | `saas_app.client_id` of the answer. Nothing uses the client secret. |
+
+- The session of the web app lasts as long as its token: `access_token_lifetime`. The default is `5m`.
+- Access has no `end_session_endpoint`. **Sign out** ends the session of the app and shows `/signed-out`. The session at Access stays.
+- In Claude, give `OIDC_CLIENT_ID` as the OAuth Client ID, under **Advanced settings** of the connector. Access has no dynamic client registration.
 
 ## The Cloudflare account
 
@@ -173,7 +209,7 @@ Show the plan to the person before an upgrade of a live install.
 
 ```bash
 curl -s https://videos.acme.com/.well-known/oauth-protected-resource
-# {"resource":"https://videos.acme.com","authorization_servers":["https://keycloak.acme.com/realms/videos"],"bearer_methods_supported":["header"]}
+# {"resource":"https://videos.acme.com","authorization_servers":["https://keycloak.acme.com/realms/videos"],"scopes_supported":["openid"],"bearer_methods_supported":["header"]}
 
 curl -s -i https://videos.acme.com/mcp
 # 401, with the header WWW-Authenticate: Bearer resource_metadata="https://videos.acme.com/.well-known/oauth-protected-resource"
@@ -191,7 +227,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://videos.acme.com/<sha256>/<name>
 | `<NAME> is not set: add it to .env, then run npx aula-cloud deploy` | The Worker does not have that secret. Run `deploy` again. |
 | `APP_URL and MEDIA_URL must be two origins` | The two settings have the same origin. Change one and deploy. |
 | `the issuer <url> gave <status> for its OIDC discovery` | `OIDC_ISSUER` is wrong, or the Worker cannot reach the issuer. |
-| `/mcp` answers 401 to a request with a token | The token is not of `OIDC_ISSUER`, or its `aud` is not `APP_URL`: the client has no audience mapper. |
+| `/mcp` answers 401 to a request with a token | The token is not of `OIDC_ISSUER`, or its `aud` is neither `APP_URL` nor `OIDC_CLIENT_ID`: the client has no audience mapper. |
 | `the sign-in at <issuer> failed: …`, or an error page of the issuer, in the browser | The issuer refused the sign-in. Compare the client of the web app with [The OIDC issuer](#the-oidc-issuer). |
 | **Sign out** stops at a page of the issuer | The client of the web app has no post logout redirect URI `<APP_URL>/`. |
 | A link does not play | The host of `MEDIA_URL` is not a custom domain of the same Worker. |

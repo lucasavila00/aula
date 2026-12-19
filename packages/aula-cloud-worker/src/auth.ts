@@ -1,4 +1,5 @@
-// The token check of the app: an OIDC access token of the issuer, for the app (its audience).
+// The token check of the app: an OIDC access token of the issuer, for the app: its audience is
+// the URL of the app or the client of the web app (an issuer that sets no custom audience).
 // The MCP server reads it from the Authorization header; the web app from its session cookie
 // (session.ts).
 
@@ -43,11 +44,12 @@ export async function discovery(issuer: string): Promise<Issuer> {
   return value;
 }
 
-/** Whether `token` is a valid access token of the issuer for the app. */
+/** Whether `token` is a valid access token of the issuer for the app: its audience is APP_URL or
+ * OIDC_CLIENT_ID. */
 export async function validToken(token: string, config: Settings): Promise<boolean> {
   const { keys } = await discovery(config.issuer);
   try {
-    await jwtVerify(token, keys, { issuer: config.issuer, audience: config.app.origin });
+    await jwtVerify(token, keys, { issuer: config.issuer, audience: [config.app.origin, config.clientId] });
     return true;
   } catch (error) {
     if (error instanceof errors.JOSEError) return false;
