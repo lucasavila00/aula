@@ -1,10 +1,10 @@
 // The tool show and its view: a card of each video in the chat of Claude (MCP Apps). The view is
 // one HTML file (src/card.ts and src/card.html of aula-cloud-client, which its scripts/build.ts
 // puts into dist/card.html). Its CSP lets it load and fetch the files of the media origin. A click
-// on Play of a card plays the video in the card, in a nested sandboxed frame of `card.html` of the
-// player. The link Open in the app is `ui/open-link`. The card does not publish.
+// on Play of a card plays the video in the card, in a nested sandboxed frame of `lite.html` of the
+// player (the player lite). The link Open in the app is `ui/open-link`. The card does not publish.
 // The tool watch, that only the card calls on Play, gives the card URL of the site of a link
-// (media-auth.ts) and the URL of its player (`/public/player/<player id>/card.html`): the result of
+// (media-auth.ts) and the URL of its player (`/public/player/<player id>/lite.html`): the result of
 // show holds no token. The card plays only the cues of `cloud/voice` of the build: watch refuses a
 // site whose build made none.
 
@@ -141,6 +141,6 @@ export async function watch(
   }
   return {
     site: await cardUrl(config, site, built.video === "" ? "" : `${built.video}/`),
-    player: `${config.media.origin}/public/player/${stored.player}/card.html`,
+    player: `${config.media.origin}/public/player/${stored.player}/lite.html`,
   };
 }

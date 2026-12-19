@@ -1,7 +1,8 @@
 // A host of MCP Apps, as Claude is one, for the view of the tool show of aula-cloud
 // (tests/cloud.spec.ts). The page of the host is on one origin; it has a sandboxed frame on
-// another origin (the sandbox proxy), which puts the HTML of `resources/read` into a frame of its
-// own with the CSP that Claude gives for the domains that the view declares (`cspOf`). The host
+// another origin (the sandbox proxy), which puts the HTML of `resources/read` into a `srcdoc`
+// frame of its own. The proxy page has the CSP that Claude gives for the domains that the view
+// declares (`cspOf`) as a header, and its `srcdoc` frame keeps it. The host
 // and the view speak JSON-RPC over postMessage, through the proxy, which passes on only the
 // messages of the view's own frame, as Claude does: the host answers `ui/initialize` with its style
 // variables, sends the input and the result of the tool, keeps each `ui/open-link`, and answers
@@ -13,25 +14,28 @@ import { MEDIA, mcp } from "./cloud-setup.ts";
 const HOST = "https://claude.test";
 const SANDBOX = "https://sandbox.test";
 
-/** The CSP of a view that declares `resourceDomains` and `connectDomains`: the template of the
- * MCP Apps specification, with what the spike of #2142 saw in claude.ai: `worker-src` with the
- * resource domains and `blob:`, WebAssembly, and `frame-src blob: data:` with no `frameDomains`. A
- * `blob:` frame and a `blob:` worker of the view keep this CSP. */
-function cspOf(resources: readonly string[], connects: readonly string[]): string {
-  const resource = resources.join(" ");
-  return [
-    "default-src 'none'",
-    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${resource}`,
-    `style-src 'self' 'unsafe-inline' ${resource}`,
-    `connect-src 'self' ${connects.join(" ")}`,
-    `img-src 'self' data: ${resource}`,
-    `font-src 'self' ${resource}`,
-    `media-src 'self' data: ${resource}`,
-    `worker-src 'self' blob: ${resource}`,
+/** The CSP that claude.ai gives a view that declares `resourceDomains: [media]` and
+ * `connectDomains: [media]`, word for word as the probe of #2142 read it there, with the origins of
+ * the test: `media` for the media origin, SANDBOX for the origin of the view, and HOST for
+ * claude.ai in `frame-ancestors`. The view and each `blob:` frame and worker of it keep it. */
+const cspOf = (media: string): string =>
+  [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: ${media} https://assets.claude.ai`,
+    `style-src 'self' 'unsafe-inline' ${media} https://assets.claude.ai`,
+    `img-src 'self' data: blob: ${media} https://assets.claude.ai`,
+    `connect-src 'self' ${SANDBOX} blob: data: ${media}`,
+    `font-src 'self' data: ${media} https://assets.claude.ai`,
+    `media-src 'self' blob: data: ${media} https://assets.claude.ai`,
+    `worker-src 'self' blob: ${media} https://assets.claude.ai`,
     "frame-src blob: data:",
+    "base-uri 'self'",
     "object-src 'none'",
+    `frame-ancestors ${HOST} https://preview.claude.ai app://localhost`,
+    "form-action 'self'",
+    "upgrade-insecure-requests",
+    "block-all-mixed-content",
   ].join("; ");
-}
 
 /** The result of a JSON-RPC call of the MCP server: a JSON answer, or a stream of server-sent
  * events with one message. */
@@ -92,9 +96,9 @@ frame.src = ${inScript(`${SANDBOX}/proxy.html`)};
 document.body.append(frame);
 </script></body></html>`;
 
-/** The page of the sandbox proxy: it puts the view into its own frame, with `csp`, and passes the
- * other messages on: those of the host to the view, and only those of the view's frame to the host. */
-const proxyPage = (csp: string) => `<!doctype html>
+/** The page of the sandbox proxy: it puts the view into its own frame, and passes the other
+ * messages on: those of the host to the view, and only those of the view's frame to the host. */
+const proxyPage = `<!doctype html>
 <html><body style="margin:0"><script>
 let inner = null;
 window.addEventListener("message", (event) => {
@@ -103,8 +107,7 @@ window.addEventListener("message", (event) => {
       inner = document.createElement("iframe");
       inner.sandbox = "allow-scripts allow-same-origin";
       inner.style.cssText = "border:0;width:100%;height:100vh";
-      const csp = ${inScript(`<meta http-equiv="Content-Security-Policy" content="${csp}">`)};
-      inner.srcdoc = event.data.params.html.replace(/<head[^>]*>/, (head) => head + csp);
+      inner.srcdoc = event.data.params.html;
       document.body.append(inner);
     } else {
       inner?.contentWindow.postMessage(event.data, "*");
@@ -127,7 +130,7 @@ export interface HostLog {
   /** Each request of the view, its nested frame and their workers: each URL but those of the host
    * and of the sandbox proxy, and `blob:` and `data:` URLs. */
   readonly requests: string[];
-  /** Each message of the console of the page about the CSP. */
+  /** Each message of the console of the page about a request or script that the CSP blocked. */
   readonly blocked: string[];
 }
 
@@ -182,7 +185,7 @@ export async function showInHost(
     if (!own) log.requests.push(url);
   });
   page.on("console", (message) => {
-    if (message.text().includes("Content Security Policy")) log.blocked.push(message.text());
+    if (message.text().includes("violates the following Content Security Policy")) log.blocked.push(message.text());
   });
   await page.route(`${HOST}/**`, (route) =>
     route.fulfill({
@@ -192,8 +195,8 @@ export async function showInHost(
   );
   await page.route(`${SANDBOX}/**`, (route) =>
     route.fulfill({
-      contentType: "text/html",
-      body: proxyPage(cspOf(declared.resourceDomains, declared.connectDomains)),
+      headers: { "Content-Type": "text/html", "Content-Security-Policy": cspOf(MEDIA) },
+      body: proxyPage,
     }),
   );
   await page.goto(`${HOST}/`);

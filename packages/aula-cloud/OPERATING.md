@@ -234,7 +234,7 @@ The Worker is a mirror of aula's host (`aula.lucasavila.com`) for the hosted fil
 | Reader of the hosted files                                                         | How                                                                                                  |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | A build                                                                            | Through the Worker. Its Container cannot reach aula's host.                                          |
-| A build, before it passes                                                          | The Worker gets each hosted file that the site names. A file that it cannot get fails the build.     |
+| A build, before it passes                                                          | The Worker gets each hosted file that the site names, or only the files of the voices of `bundle.voices` when `aula.json` lists them. A file that it cannot get fails the build. |
 | The CLI and the pages of a repository whose `aula.json` has `"cloud": "<APP_URL>"` | From the app, at `<APP_URL>` with the path of the file on aula's host. Each person can read them: no token. |
 
 So a viewer never waits for aula's host, and a video plays when aula's host is down.

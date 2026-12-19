@@ -5,9 +5,10 @@
 // normal CLI: `npm ci`, then `aula check` (after a check of the `language` of aula.json), the step
 // `narration` (`aula narrate`: the finished cues of `cloud/voice` that R2 does not have,
 // narration.ts, narration-worker.ts) and `aula site`. Before the build passes, R2 gets each hosted
-// file that the site names (hosted.ts). The Worker stores the player files of the site one time
-// each (player-files.ts) and the rest of the site with `storeSite` (upload.ts), writes the job in
-// R2 at jobs/<job id>.json: the site and its videos, or the errors, and records the job in D1
+// file that the site names for the voices of `bundle.voices` when aula.json lists them, else each
+// one (hosted.ts). The Worker stores the player files of the site one time each (player-files.ts)
+// and the rest of the site with `storeSite` (upload.ts), writes the job in R2 at
+// jobs/<job id>.json: the site and its videos, or the errors, and records the job in D1
 // (records.ts). A commit has a list of `build` jobs; the newest one that passed is its current job,
 // and its site is the link of the commit.
 //
@@ -52,7 +53,7 @@ import { type Env, settings } from "./env.ts";
 import { Parsers } from "../cli/parsers.ts";
 import { archiveRef, gitRefs, refMoved, versionsAt, versionsKept, versionsOfRepository } from "./cache.ts";
 import { cueVoice } from "./narration.ts";
-import { mirrorHosted, readHosted } from "./hosted.ts";
+import { hostedUrls, mirrorHosted, readHosted } from "./hosted.ts";
 import { hasPlayer, PLAYER_ID, storePlayer } from "./player-files.ts";
 import {
   archivedRepository,
@@ -356,27 +357,44 @@ async function repositoryLanguage(container: Container): Promise<string | null |
   }
 }
 
+/** The `bundle.voices` list of the aula.json of the repository, or null when it names every voice
+ * (none, or `"all"`), or undefined when the Worker cannot read it. */
+async function repositoryBundledVoices(container: Container): Promise<readonly string[] | null | undefined> {
+  const file = await run(container, ["cat", "aula.json"], SOURCE, COMMAND_TIMEOUT_MS);
+  if (file.code !== 0) return undefined;
+  try {
+    const bundle: unknown = Reflect.get(Object(JSON.parse(file.output)), "bundle");
+    const voices: unknown = Reflect.get(Object(bundle), "voices");
+    if (!Array.isArray(voices)) return null;
+    return voices.filter((voice: unknown): voice is string => typeof voice === "string");
+  } catch {
+    return undefined;
+  }
+}
+
 /** The URL of each hosted file that the site list `text` (`site-<build>.json` of `aula site`)
- * names, or why it is not a site list. */
-function hostedUrls(text: string): readonly string[] | string {
+ * names for the bundled `voices`, or why it is not a site list. */
+function siteHostedUrls(text: string, bundled: readonly string[] | null | undefined): readonly string[] | string {
   let list: unknown;
   try {
     list = JSON.parse(text);
   } catch {
     return "the site has no site list (site-<build>.json) that the app reads";
   }
-  const paths: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "paths");
+  const right: unknown = Reflect.get(Object(list), "right");
+  const paths: unknown = Reflect.get(Object(right), "paths");
   const hosted: unknown = Reflect.get(Object(paths), "hosted");
   if (!Array.isArray(hosted)) return "the site list (site-<build>.json) has no hosted files";
-  return hosted.flatMap((file: unknown) => {
-    const url: unknown = Reflect.get(Object(file), "url");
-    return typeof url === "string" && /^https?:\/\//.test(url) ? [url] : [];
-  });
+  if (bundled == null) return hostedUrls(hosted, [], bundled);
+  const catalog: unknown = Reflect.get(Object(right), "catalog");
+  const voices: unknown = Reflect.get(Object(catalog), "voices");
+  if (!Array.isArray(voices)) return "the site list (site-<build>.json) has no voices";
+  return hostedUrls(hosted, voices, bundled);
 }
 
 /** The command that gives the player id of the site in OUT: the SHA-256 of the output of
  * `sha256sum` of its player files, sorted by path (`playerId` of player-files.ts). */
-const PLAYER_ID_COMMAND = `cd ${OUT} && test -d assets && test -f isolation.js && test -f card.html && find assets isolation.js card.html -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`;
+const PLAYER_ID_COMMAND = `cd ${OUT} && test -d assets && test -f isolation.js && test -f lite.html && find assets isolation.js lite.html -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`;
 
 /** Writes the result of the job `jobId` in R2: its result JSON, and on a pass its snapshot and
  * diff, each at a key of the job (ADR 33: written once). */
@@ -957,11 +975,12 @@ export class Job extends DurableObject<Env> {
       diff = { base, ...parsed };
     }
     await steps.next("hosted files");
-    // Each hosted file that the site names is in R2 before the build passes: a viewer never waits
-    // for aula's host.
+    // Each hosted file that the site names for the bundled voices is in R2 before the build
+    // passes: a viewer never waits for aula's host.
     const list = await run(container, ["sh", "-c", `cat ${OUT}/site-*.json`], SOURCE, COMMAND_TIMEOUT_MS);
     if (list.code !== 0) return failed("aula site", "the site has no site list (site-<build>.json)");
-    const urls = hostedUrls(list.output);
+    const bundled = await repositoryBundledVoices(container);
+    const urls = siteHostedUrls(list.output, bundled);
     if (typeof urls === "string") return failed("aula site", urls);
     for (const url of urls) {
       const got = await mirrorHosted(this.env, new URL(url).pathname);
@@ -973,10 +992,10 @@ export class Job extends DurableObject<Env> {
     const hashed = await run(container, ["sh", "-c", PLAYER_ID_COMMAND], "/", COMMAND_TIMEOUT_MS);
     const player = /^([0-9a-f]{64})\s/.exec(hashed.output)?.[1];
     if (hashed.code !== 0 || player == null || !PLAYER_ID.test(player)) {
-      return failed("aula site", "the site has no player files (assets/, isolation.js, card.html)");
+      return failed("aula site", "the site has no player files (assets/, isolation.js, lite.html)");
     }
     if (!(await hasPlayer(this.env.BUNDLES, player))) {
-      const files = await container.exec(["tar", "-C", OUT, "-c", "./assets", "./isolation.js", "./card.html"], {
+      const files = await container.exec(["tar", "-C", OUT, "-c", "./assets", "./isolation.js", "./lite.html"], {
         stderr: "ignore",
       });
       if (files.stdout == null) throw new Error("the Container gave no output for the tar of the player files");
@@ -986,7 +1005,7 @@ export class Job extends DurableObject<Env> {
     }
     const execStart = Date.now();
     const tar = await container.exec(
-      ["tar", "-C", OUT, "-c", "--exclude=./assets", "--exclude=./isolation.js", "--exclude=./card.html", "."],
+      ["tar", "-C", OUT, "-c", "--exclude=./assets", "--exclude=./isolation.js", "--exclude=./lite.html", "."],
       { stderr: "ignore" },
     );
     // The time to start tar in the Container; storeSite logs the rest of the store.

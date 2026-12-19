@@ -177,6 +177,7 @@ export function pageShell(
     uiStrings(language),
     language,
     voices ?? pageVoices(language),
+    "full",
   );
   page.catalog(CATALOG);
   page.wire(fakePlayer, () => undefined);

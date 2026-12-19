@@ -568,7 +568,7 @@ describe("aula web in fixtures", () => {
     const videos = right.series.flatMap((series) => series.videos);
     const files = (await fs.readdir(out(), { recursive: true }))
       .map((file) => file.split(path.sep).join("/"))
-      .filter((file) => file.endsWith(".html"))
+      .filter((file) => file === "index.html" || file.endsWith("/index.html"))
       .map((file) => file.slice(0, -"index.html".length));
     expect(files.toSorted()).toEqual(pages.toSorted());
     expect(

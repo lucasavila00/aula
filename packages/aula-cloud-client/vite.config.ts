@@ -1,4 +1,4 @@
-// The Vite configuration of the web app of aula-cloud (ADR 28): the app bundle with the same
+// The Vite configuration of the web app of aula-cloud (ADR 35): the app bundle with the same
 // React Compiler plugin as the player (aula-engine/web), the one Tailwind build of the repository
 // (generated/app.css of aula-ui, #2156), which the build copies, and the license texts of the
 // packages that the app inlines. The build writes app.js and app.css at the root of dist/app/, as

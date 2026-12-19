@@ -325,17 +325,39 @@ function weightsOfFixtures(): { url: string; sha256: string; name: string } {
 /** The keys (`<sha256>/<name>`) of the hosted files of the site of the fixtures: the test
  * repositories name the same files (two of its videos, with `phonon/maeve`). */
 function hostedOfFixtures(): string[] {
-  const name = readdirSync(FIXTURES_SITE).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
-  if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
-  const list: unknown = JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8"));
+  const list = fixtureSiteList();
   const paths: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "paths");
   const hosted: unknown = Reflect.get(Object(paths), "hosted");
   return (Array.isArray(hosted) ? hosted : []).map((file: unknown) => String(Reflect.get(Object(file), "path")));
 }
 
-/** The player id of the card URL of `watch`'s player (`/public/player/<id>/card.html`). */
+/** The site list of the fixtures site. */
+function fixtureSiteList(): unknown {
+  const name = readdirSync(FIXTURES_SITE).find((file) => /^site-[0-9a-f]+\.json$/.test(file));
+  if (name == null) throw new Error(`the site in ${FIXTURES_SITE} has no site list`);
+  return JSON.parse(readFileSync(join(FIXTURES_SITE, name), "utf8"));
+}
+
+/** The path of each hosted file of the voice `id` on aula's host, as the fake host receives it. */
+function hostedPathsOfVoice(id: string): string[] {
+  const list = fixtureSiteList();
+  const catalog: unknown = Reflect.get(Object(Reflect.get(Object(list), "right")), "catalog");
+  const voices: unknown = Reflect.get(Object(catalog), "voices");
+  const voice = (Array.isArray(voices) ? voices : []).find((one: unknown) => Reflect.get(Object(one), "id") === id);
+  const files: unknown = Reflect.get(Object(voice), "files");
+  return (Array.isArray(files) ? files : []).flatMap((file: unknown) => {
+    const host: unknown = Reflect.get(Object(file), "host");
+    const sha256: unknown = Reflect.get(Object(file), "sha256");
+    const name: unknown = Reflect.get(Object(file), "name");
+    return typeof host === "string" && typeof sha256 === "string" && typeof name === "string"
+      ? [`${new URL(host).pathname}${sha256}/${name}`]
+      : [];
+  });
+}
+
+/** The player id of the card URL of `watch`'s player (`/public/player/<id>/lite.html`). */
 const playerIdOf = (player: string): string =>
-  new RegExp(`^${MEDIA}/public/player/([0-9a-f]{64})/card\\.html$`).exec(player)?.[1] ?? "";
+  new RegExp(`^${MEDIA}/public/player/([0-9a-f]{64})/lite\\.html$`).exec(player)?.[1] ?? "";
 
 /** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
  * with the entry `entry`, the example kit, and its package-lock.json, whose aula and CLI are the
@@ -968,6 +990,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
     // The fake host gives other bytes for the files of this voice: the build fails, and R2 keeps
     // none of them.
+    for (const path of hostedPathsOfVoice("phonon/zoey")) cloud.host.corrupt.add(path);
     await branch("zoey", base, () => edit("aula.json", '"phonon/maeve"', '"phonon/zoey"'));
     // The dev AI fails a text with the word xyzzy: the build fails at the step narration.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
@@ -1225,7 +1248,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const frame = page.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    // The page of the site is the player full: it has the Narrator row.
     await press(frame.getByRole("button", { name: "Settings" }), frame);
+    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeVisible();
     await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
     const dialog = frame.getByRole("dialog", { name: "Narrator" });
     const cueRequest = page.waitForRequest(/\/aula-cue\/[0-9a-f]{64}$/, { timeout: 120_000 });
@@ -1320,27 +1345,39 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(refused.text).toContain(`${other} is not a link of this app`);
   });
 
-  await test.step("card.html builds the video of watch in a blob: frame of a page of another origin, with no isolation; an expired token shows the error screen", async () => {
+  await test.step("lite.html (the player lite) builds the video of watch in a blob: frame of a page of another origin, with no isolation; an expired token shows the error screen", async () => {
     const result = await rpc(bearer, "tools/call", {
       name: "watch",
       arguments: { link: preview("maria/two-columns", "two-columns") },
     });
     const card = String(Reflect.get(Object(result["structuredContent"]), "site"));
     const player = String(Reflect.get(Object(result["structuredContent"]), "player"));
-    expect(player).toMatch(new RegExp(`^${MEDIA}/public/player/[0-9a-f]{64}/card\\.html$`));
+    expect(player).toMatch(new RegExp(`^${MEDIA}/public/player/[0-9a-f]{64}/lite\\.html$`));
     const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/`).exec(card)?.[1] ?? "";
     expect(token, "the card URL has a token").not.toBe("");
     // A page of a third origin, with no isolation headers, makes the frame as the card of show
-    // does: a `blob:` document of card.html with its two lines, in a sandbox of scripts only.
+    // does: a `blob:` document of lite.html with each URL absolute (no `<base>`) and the meta of
+    // the video, in a sandbox of scripts only.
     const host = "http://localhost:8790";
     const hostPage = (link: string): string => `<!DOCTYPE html>
 <html><body><script type="module">
-const html = await (await fetch(${JSON.stringify(player)})).text();
-const head = '<base href="${player.replace(/card\.html$/, "")}"><meta name="aula-site" content="${link}">';
+const player = ${JSON.stringify(player)};
+const parsed = new DOMParser().parseFromString(await (await fetch(player)).text(), "text/html");
+for (const node of parsed.querySelectorAll("[src], [href]")) {
+  for (const name of ["src", "href"]) {
+    const value = node.getAttribute(name);
+    if (value != null) node.setAttribute(name, new URL(value, player).href);
+  }
+}
+const meta = parsed.createElement("meta");
+meta.name = "aula-site";
+meta.content = ${JSON.stringify(link)};
+parsed.head.prepend(meta);
 const frame = document.createElement("iframe");
 frame.setAttribute("sandbox", "allow-scripts");
 frame.style.cssText = "width: 960px; height: 600px; border: 0";
-frame.src = URL.createObjectURL(new Blob([html.replace("<head>", "<head>" + head)], { type: "text/html" }));
+const html = "<!doctype html>\\n" + parsed.documentElement.outerHTML;
+frame.src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
 document.body.append(frame);
 </script></body></html>`;
     await using context = await browser.newContext();
@@ -1359,7 +1396,8 @@ document.body.append(frame);
     const frame = viewer.frameLocator("iframe");
     const shown = frame.locator("main");
     await expect(shown).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    // The card has only cloud/voice: no Narrator row in the settings menu.
+    // The player lite has only cloud/voice: no Narrator row in the settings menu (the player full
+    // of the same build has it: the step "Cloud speaks the video").
     await press(frame.getByRole("button", { name: "Settings" }), frame);
     await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
     await viewer.keyboard.press("Escape");
@@ -1375,6 +1413,10 @@ document.body.append(frame);
         !url.startsWith("data:"),
     );
     expect(outside).toEqual([]);
+    // The player lite asked for no voice model file and no chunk of the code that reads it.
+    expect(requests.filter((url) => url.includes(hostedSha256) || /\/assets\/weights-[\w-]+\.js$/.test(url))).toEqual(
+      [],
+    );
     // A card whose token expired shows the error screen, in the frame.
     await viewer.goto(`${host}/expired`);
     await expect(viewer.frameLocator("iframe").getByRole("alert")).toContainText(
@@ -1542,6 +1584,9 @@ document.body.append(frame);
     await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await expect(player).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
     await expect(frame.getByRole("alert")).toBeHidden();
+    // The card plays the player lite: no Narrator row.
+    await press(frame.getByRole("button", { name: "Settings" }), frame);
+    await expect(frame.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
     // The link stays.
     await card.getByRole("link", { name: `Open in the app: ${link}` }).click();
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
@@ -1552,6 +1597,10 @@ document.body.append(frame);
     // The card and its player made requests to the media origin only, with the cues of the build.
     expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
     expect(log.requests.some((url) => /\/aula-cue\/[0-9a-f]{64}$/.test(url))).toBe(true);
+    // No voice model file, and no chunk of the code that reads it.
+    expect(
+      log.requests.filter((url) => url.includes(hostedSha256) || /\/assets\/weights-[\w-]+\.js$/.test(url)),
+    ).toEqual([]);
     expect(log.blocked).toEqual([]);
   });
 

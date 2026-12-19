@@ -405,6 +405,7 @@ function setup() {
       dropUrl: unused,
       userAgent: "test",
       isolated: true,
+      player: "full",
     },
     audio: {
       resume: () => {
