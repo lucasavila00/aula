@@ -16,6 +16,10 @@ const SETTINGS = {
 
 export type Setting = keyof typeof SETTINGS;
 
+/** One line of `aula-cloud help` for each setting: its name and its value. */
+export const settingLines = (): string[] =>
+  Object.entries(SETTINGS).map(([name, value]) => `  ${name.padEnd(22)}${value}`);
+
 /** The settings of `deploy` and `deploy --dry-run`: all. */
 export const DEPLOY: readonly Setting[] = [
   "APP_URL",

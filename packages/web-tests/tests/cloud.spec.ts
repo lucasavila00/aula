@@ -31,7 +31,7 @@ import {
   wrangler,
 } from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
-import { showInHost } from "../mcp-host.ts";
+import { rpc, showInHost } from "../mcp-host.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): `aula-cloud init --language en`
 // from the packed @beff/aula-cloud, the player of its version from the packed @beff/aula-player of
@@ -384,6 +384,63 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   const bearer = await token("aula", "claude");
+
+  await test.step("the MCP server says how to use the app: its instructions and the tool descriptions", async () => {
+    const started = await rpc(bearer, "initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1.0.0" },
+    });
+    const instructions = String(Reflect.get(started, "instructions"));
+    for (const phrase of [
+      // The workflow.
+      "Call remote",
+      "git clone",
+      "git switch -c",
+      "git push origin",
+      "Call list again until",
+      "Call show",
+      "call publish",
+      // What a repository must have.
+      "aula.json at the top",
+      "package.json and package-lock.json",
+      "npm ci",
+      "@beff/aula-cli in the dependencies",
+      'The language of this app, en, as the "language" of aula.json',
+      "no player for aula <version>",
+      // The build has no Internet.
+      "The build has no Internet",
+      "registry.npmjs.org",
+      "aula's hosted files",
+      // The tokens.
+      "each hold a token",
+      "Do not give these URLs to the person",
+      "do not write them into a commit",
+      // The three forms of a link.
+      `${APP}/r/<repository>/@<commit>/<video>/`,
+      `${APP}/r/<repository>/<video>/`,
+      `${APP}/v/<id>/`,
+      "A repository of one video has no <video> part",
+    ]) {
+      expect(instructions).toContain(phrase);
+    }
+    const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
+    const description = (name: string): string => {
+      const found: unknown = Array.isArray(tools)
+        ? tools.find((one) => Reflect.get(Object(one), "name") === name)
+        : null;
+      return String(Reflect.get(Object(found), "description"));
+    };
+    for (const phrase of ["git remote set-url origin", "refused as a whole", "holds the token"]) {
+      expect(description("remote")).toContain(phrase);
+    }
+    for (const phrase of ["the step that failed", "the last 20,000 characters", "no <video> part"]) {
+      expect(description("list")).toContain(phrase);
+    }
+    for (const phrase of ["A refused upload uses the URL too", "holds a token"]) {
+      expect(description("upload")).toContain(phrase);
+    }
+  });
 
   // The upload over the limit: a site with a large file (sparse on disk), its tar streamed in
   // chunks with no length, so the app counts its bytes. Its 500 MB take a while, so curl (a child

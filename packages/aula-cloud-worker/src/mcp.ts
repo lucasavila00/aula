@@ -1,9 +1,10 @@
-// The MCP server of a request: the tools upload, list, remote, publish and show, and the view of
-// show (show.ts). /mcp lets in only a request with a token of the issuer (index.ts).
+// The MCP server of a request: its instructions (how an agent uses the app), the tools upload,
+// list, remote, publish and show, and the view of show (show.ts). /mcp lets in only a request with
+// a token of the issuer (index.ts). An agent learns the use of the app from these texts only.
 
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 
-import { type Built, readBuild, videoLinks } from "./build.ts";
+import { type Built, ERRORS_LENGTH, readBuild, videoLinks } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { list, remote, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, cardLine, MOST_CARDS, show } from "./show.ts";
@@ -28,6 +29,41 @@ function strings<K extends string>(properties: Record<K, string>) {
 
 const REPOSITORY = "The repository: its name, as list gives it, or a new name.";
 
+/** The most characters of the errors of a failed build, as text: "20,000". */
+const ERRORS = ERRORS_LENGTH.toLocaleString("en-US");
+
+/** How an agent uses the app: the `instructions` of the `initialize` result. */
+const instructions = ({ app, language }: Settings): string =>
+  `aula-cloud keeps the videos of aula: the source of each repository in git, the build of each pushed commit, and the links that play the videos.
+
+A video in a repository:
+1. Call remote with the name of the repository. The answer has its git URL.
+2. Clone it (git clone <URL>), or add it to a folder that has the source (git remote add origin <URL>).
+3. Work on a branch (git switch -c <name>), commit, and push the branch (git push origin <name>). The app builds each pushed commit of a branch.
+4. Call list again until the commit shows links (the build passed) or errors (the build failed). While it shows "building", the build has not ended.
+5. If the build failed, fix the errors, commit, push, and go to step 4.
+6. Call show with the links, so that the person sees the videos.
+7. When the person wants the video published, call publish with the commit. Only publish moves main: a push to main is refused.
+
+A video with no repository: call upload, and send the folder of aula site to its URL.
+
+What a repository must have for its build. The build runs npm ci, aula check and aula site at the top of the repository:
+- aula.json at the top of the repository.
+- package.json and package-lock.json at the top: npm ci installs from them.
+- @beff/aula-cli in the dependencies of package.json: the build runs ./node_modules/.bin/aula.
+- The language of this app, ${language}, as the "language" of aula.json. The app has the voice files of ${language} only: the build of another language fails.
+- An aula version that this app has a player for. With another version, the build fails with "no player for aula <version>".
+
+The build has no Internet. It can only read npm's registry (registry.npmjs.org) and get aula's hosted files. A dependency from a different host (a git URL, a different registry) and a script that downloads a file fail the build.
+
+The tokens: the git URL of remote and the upload URL of upload each hold a token. Do not give these URLs to the person, and do not write them into a commit or a file of the repository.
+
+The links. Give the person only links that list, upload or publish gave:
+- ${app.origin}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
+- ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.
+- ${app.origin}/v/<id>/ plays an upload.
+A repository of one video has no <video> part: ${app.origin}/r/<repository>/@<commit>/ and ${app.origin}/r/<repository>/.`;
+
 /** The line of a branch in list: its commit, and its links or the errors of its build. */
 function branchLine(
   app: URL,
@@ -43,12 +79,11 @@ function branchLine(
 }
 
 export function mcpServer(env: Env, config: Settings): McpServer {
-  const server = new McpServer({ name: "aula-cloud", version: "1.0.0" });
+  const server = new McpServer({ name: "aula-cloud", version: "1.0.0" }, { instructions: instructions(config) });
   server.registerTool(
     "upload",
     {
-      description:
-        "Gives a URL that takes one video site of aula and answers with its link. Build the site first (npx aula site out/), then send the folder as a tar with the command of the answer.",
+      description: `Gives a URL that takes one video site of aula and answers with its link (${config.app.origin}/v/<id>/). Build the site first (npx aula site out/), then send the folder as a tar with the command of the answer. The URL works one time, for one hour. A refused upload uses the URL too: call upload again for a new URL. The URL holds a token: do not give it to the person, and do not write it into a commit.`,
     },
     async () => {
       const url = await uploadUrl(config);
@@ -57,7 +92,7 @@ export function mcpServer(env: Env, config: Settings): McpServer {
           `Upload URL (it works one time, for one hour): ${url}`,
           "Send the folder that aula site wrote; its player files (assets/) can stay out:",
           `tar -C out -c --exclude=./assets . | curl --fail-with-body --data-binary @- ${url}`,
-          "The answer is the link of the video.",
+          "The answer is the link of the video. If the upload is refused, the URL is used: call upload again.",
         ].join("\n"),
         false,
       );
@@ -66,8 +101,7 @@ export function mcpServer(env: Env, config: Settings): McpServer {
   server.registerTool(
     "list",
     {
-      description:
-        "Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, or building. The links of main are the published links.",
+      description: `Lists the repositories (the folders with aula.json) that the app keeps in git, and the last commit of each branch: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, or building. A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. The links of main are the published links (/r/<repository>/<video>/); the links of each other branch are of its commit (/r/<repository>/@<commit>/<video>/). A repository of one video has no <video> part.`,
     },
     async () => {
       const repositories = await list(env.ARTIFACTS);
@@ -89,7 +123,7 @@ export function mcpServer(env: Env, config: Settings): McpServer {
     "remote",
     {
       description:
-        "Gives the git URL of a repository, with a write token of one hour; call it again for a new token. The first call makes it. Push branches: main is the saved version, and only publish moves it.",
+        "Gives the git URL of a repository, with a write token of one hour. The first call makes the repository. Push branches: main is the saved version, and only publish moves it. A push that names main is refused as a whole: if it names main and other branches, no branch moves; push each branch alone. When the token expires in a clone, call remote again, then run git remote set-url origin <the new URL>. The URL holds the token: do not give it to the person, and do not write it into a commit.",
       inputSchema: strings({ repository: REPOSITORY }),
     },
     async ({ repository }) => {
@@ -100,6 +134,7 @@ export function mcpServer(env: Env, config: Settings): McpServer {
           `Git URL (its token works for one hour): ${url}`,
           `git clone ${url}`,
           "Work on a branch (git switch -c <name>) and push it. A push to main is refused: call publish with the commit.",
+          "When the token expires: call remote again, then git remote set-url origin <the new URL>.",
           `In aula.json of the repository, set "cloud": "${config.app.origin}": aula then downloads its files from this app.`,
         ].join("\n"),
         false,
