@@ -18,7 +18,7 @@ An install is a small Wrangler project in a git repository of the company. It im
 | On Cloudflare | Who makes it |
 | --- | --- |
 | The Worker `aula-cloud`, its Durable Object, its Workflow and the image of its Container | `wrangler deploy`. |
-| The R2 bucket, the D1 database and the KV namespace of `OAUTH_KV` | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: KV keeps the MCP clients, their grants and their tokens. It makes the tables of D1 on first use. |
+| The R2 bucket, the D1 database and the KV namespace of `OAUTH_KV` | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: KV keeps the MCP clients, their grants and their tokens. It makes the tables of D1 on first use, including the `preferences` table of each person. |
 | The two custom domains | `wrangler deploy`, from `routes`. |
 | The git repositories of the videos | The Worker, in Cloudflare Artifacts, the namespace `default`. |
 | The players and the hosted files of the language, in R2 | The Worker, from npm and from aula's host, the first time it needs them. |

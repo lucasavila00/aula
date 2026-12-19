@@ -18,6 +18,10 @@ export interface TopBarData {
   readonly trail: readonly TopBarCrumb[];
   /** The signed-in user, or null. */
   readonly user: string | null | undefined;
+  /** The email of the signed-in user, or null. */
+  readonly email: string | null | undefined;
+  /** Whether the signed-in person sees the code of the videos: off by default. */
+  readonly developerMode: boolean;
   /** The link to sign in, when there is no user and the host has a sign-in. */
   readonly signIn: string | null | undefined;
 }

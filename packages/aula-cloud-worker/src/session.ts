@@ -50,12 +50,19 @@ export async function levelOf(
   return config.visibility === "public" ? "reader" : null;
 }
 
-/** The name of the signed-in user, from the token of the session that levelOf checked: its
- * email, its user name or its subject. */
+/** The user of the session that levelOf checked: the email of the token of the issuer, else its
+ * subject. It is the key of the person's preferences. */
 export function sessionUser(request: Request): string {
   const claims = decodeJwt(cookie(request, SESSION) ?? "");
-  const name = [claims["email"], claims["preferred_username"], claims.sub].find((one) => typeof one === "string");
+  const name = [claims["email"], claims.sub].find((one) => typeof one === "string" && one !== "");
   return typeof name === "string" ? name : "";
+}
+
+/** The email of the signed-in user, from the token of the session that levelOf checked, or null. */
+export function sessionEmail(request: Request): string | null | undefined {
+  const claims = decodeJwt(cookie(request, SESSION) ?? "");
+  const email = claims["email"];
+  return typeof email === "string" && email !== "" ? email : null;
 }
 
 /** Sign out: ends the session, and sends the browser to the sign-out of the issuer, which comes

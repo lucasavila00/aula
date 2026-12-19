@@ -23,7 +23,8 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/repos.ts` | The repositories in Artifacts: `list`, `remote` (a plain git URL and a write token), and the git of `publish`. |
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, the Durable Object `Builder`), the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
 | `src/records.ts` | The `builds` and `deployments` tables of D1, made on first use: the lists, the pages and the top bar of a video page. |
-| `src/host-bar.ts` | The description of the top bar of a video page (`/s/<id>/aula-host.json`). |
+| `src/preferences.ts` | The `preferences` table of D1, made on first use with no migration: the developer mode of each person and `POST /api/preferences`. |
+| `src/host-bar.ts` | The description of the top bar of a video page (`/s/<id>/aula-host.json`): the trail, the signed-in user, the user's email and developer mode. |
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
 | `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of each push that names `main`, and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
