@@ -15,8 +15,10 @@
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
+import { printErrors } from "@beff/client";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
+import { type CloudVoiceJson, Parsers } from "aula-cloud-core";
 import { fault, importTex, memoryStorage, parseJson } from "aula-engine";
 import { PROVIDED_IMPORTS, type LoadFile, type WorkspaceFiles } from "aula-project";
 import type { VoiceLike } from "aula-site";
@@ -167,14 +169,14 @@ async function readCloudCues(): Promise<CloudCues> {
   }
   const json = parseJson(await response.text());
   if (json._tag === "Left") throw json.left;
-  const voice: unknown = Reflect.get(Object(json.right), "voice");
-  const build: unknown = Reflect.get(Object(json.right), "build");
-  if (typeof voice !== "string" || typeof build !== "string") {
-    throw new Error(`${CLOUD_VOICE_FILE} of aula-cloud has no voice and build`);
+  const parsed = Parsers.CloudVoiceJson.safeParse(json.right);
+  if (!parsed.success) {
+    throw new Error(`${CLOUD_VOICE_FILE} of aula-cloud: ${printErrors(parsed.errors)}`);
   }
+  const data: CloudVoiceJson = parsed.data;
   return {
-    voice,
-    build,
+    voice: data.voice,
+    build: data.build,
     read: async (hash) => {
       const cue = await fetch(new URL(`aula-cue/${hash}`, siteRoot));
       if (!cue.ok) throw new Error(`aula-cloud has no cue ${hash} of cloud/voice (HTTP ${String(cue.status)})`);
