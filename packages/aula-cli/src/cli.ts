@@ -119,13 +119,13 @@ const cache = assetCache(process.env, os.homedir());
 const here = fileURLToPath(import.meta.url);
 const install = here.indexOf(`${sep}node_modules${sep}`);
 const { cliVersion } = await import("./package.ts");
-// The downloads of the asset cache connect to one address of the host, in the order of the
-// system's resolver (which puts IPv4 first on a host with no global IPv6 address). Node's default
-// tries each address of the host for 250 ms (happy eyeballs), on a timer of this event loop: while
-// `check` keeps the loop busy for more than 250 ms at a time, each attempt "times out" though its
-// connection is made, and the download fails with ETIMEDOUT (the cold web caches of CI, where IPv6
-// is unreachable).
-net.setDefaultAutoSelectFamily(false);
+// The downloads of the asset cache try each address of the host, in the order of the system's
+// resolver, as a browser does (happy eyeballs): `localhost` of an aula-cloud dev install is ::1
+// first, where it may not listen. Node gives each attempt 250 ms by default, on a timer of this
+// event loop: while `check` keeps the loop busy for more than 250 ms at a time, each attempt "times
+// out" though its connection is made, and the download fails with ETIMEDOUT (the cold web caches of
+// CI, where IPv6 is unreachable). So each attempt has 5 s; a refused address moves on at once.
+net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 /** The narrators of each voice on the worker pool, one cue for each task of the pool. Each worker
  * loads a voice on its first cue of that voice. */

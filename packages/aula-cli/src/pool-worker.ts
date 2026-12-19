@@ -21,6 +21,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import * as fs from "node:fs/promises";
+import net from "node:net";
 import os from "node:os";
 import { parentPort, workerData } from "node:worker_threads";
 
@@ -45,6 +46,9 @@ import type { SpawnCapability } from "aula-project/node";
 import { LOW_PRIORITY } from "./pool-node.ts";
 
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
+// Each address of a host of a download has 5 s, as in the main thread (cli.ts): a task keeps this
+// event loop busy for longer than Node's 250 ms.
+net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 /** The `workerData` that `nodePool` starts this worker with, written by the main thread of
  * this process in the same run: read as its type, with no check. Its `engine` is the
