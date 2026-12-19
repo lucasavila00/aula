@@ -1,5 +1,37 @@
 # @beff/aula-cloud
 
+## 0.42.0
+
+### Minor Changes
+
+- 08e2525: The menu of a repository now has **Archive** instead of **Delete**. Archive asks for the name of the repository, then hides and closes it: its pages and video links give 404, `remote`, push, publish and a new repository of that name are refused with `the repository <name> is archived`, and the MCP tools `list` and `show` omit it. Its git repository in Cloudflare Artifacts and its sites in R2 stay. The operator restores an archived repository by deleting its row in D1, as `OPERATING.md` says, and deletes one for good with `npx wrangler` on Artifacts and R2.
+- fc09f4a: Every passed build keeps its `aula check --snapshot` file and its `aula diff` against its base; the MCP tool `list` adds the line of a draft's changes.
+- 45ab69f: aula-cloud now refuses a push that has a commit whose committer email is not the email of the signed-in person whose write token made the push. The refusal names the commit and gives the command to fix it: `git config user.email <the person's email>, then amend the commit and push again.` The author is not checked: it can be another person or the agent. The clone command of the MCP tool `remote` now sets `user.name` and `user.email` to that person.
+- b745bc7: The history of a project is `main` in git (ADR 31). Each **Publish** adds one squash commit to `main`, with the previous `main` as its only parent. Its message is a version: a title, then the trailers `Draft`, `Source`, `Published-by`, `Aula` and one `Squashed` line for each commit of the draft. A later publish of the same draft adds only what is new since its last publish.
+
+  - A project has a **History** tab: each version, who published it, and what it changed from the version before it (the videos, the chapters and the script lines; the code diff in developer mode). A draft page shows the same changes against the newest version that it has.
+  - **Publish** is the accept: the separate **Approve** and **Ask for changes** are gone. The MCP tool `publish` takes the draft, its commit and an optional title.
+  - Git is append-only. A force push, a push that deletes a ref, and a push of other history to a taken draft name are refused. **Close** replaces the delete of a draft. Publish and Close keep a copy of the draft in `refs/archive/<draft>/`. The **Drafts** tab filters the drafts: Open, Published, Closed, All.
+  - Name a draft with your name, what it changes and the date: `lucas-video-01-edit-1219`.
+
+  An install gets a second KV namespace, `CACHE`: the cache of git. The first deploy makes it. The D1 tables `deployments`, `verdicts` and `heads` are no longer used; delete and deploy an install again (ADR 27).
+
+- e9856cc: aula-cloud has the voice **Cloud** (`cloud/voice`): Cloudflare AI speaks it, with the model and the speaker of the language of the install from one table in the Worker (`@cf/deepgram/aura-2-en` / `pandora` for `en`, `@cf/deepgram/aura-2-es` / `aquila` for `es`, `google/gemini-3.8-flash-tts` / `Kore` for `pt-BR`). The build of a commit has a new step, `narration`, after `aula check`: it makes each cue that R2 does not have, at `cues/<sha256 of the cue key>`, and `list` shows its progress (`building: narration, 12/40 cues`). The player of a narrated site lists Cloud and reads its cues; a play calls no model. A failed call of Cloudflare AI fails the build at `narration`. An `en` or `es` install uses Workers AI and needs no credits; a `pt-BR` install loads AI Gateway credits. `npx aula-cloud wrangler --dev` binds `AI` to a fake model of the Worker, for `wrangler dev`.
+
+  The CLI has the command `aula narrate <url>`, which only the build of aula-cloud runs. `aula site`, `aula web` and `aula export` do not have `cloud/voice`: `aula export --voice cloud/voice` is the error "only aula-cloud speaks cloud/voice".
+
+- 9b28742: aula-cloud now warns when a video was made with an older aula than the app. The draft page, the commit page and the card of `show` show: "Made with aula 0.38.0. This app is on 0.41.0, so this video misses newer player features. Update @beff/aula-cli to 0.41.0." Publish stays enabled. The MCP tool `list` says `aula 0.38.0 (the app is on 0.41.0)`. A published video plays on the player of its version and has no warning.
+- b8b537c: The web app of aula-cloud says project and draft. The front page has the Projects tab. A project has the Videos tab and the Drafts tab. The Deployments pages are gone. Who published a version shows in the history of the published versions of the project. The Builds tabs show only when Developer mode is on. The page URLs are `/projects/<name>` and `/projects/<name>/drafts/<draft>`. The MCP tools still use git words. The video links and the git URLs do not change.
+- 0ef982f: A video link is now a page of the app. The address bar keeps `/r/<repository>/<video>/` or `/r/<repository>/@<commit>/<video>/`, the app's top bar shows above the video, and the video plays in a frame of the media origin. The media origin's signed grant works once: its id is kept in KV for 60 seconds, the media origin deletes it when it trades the grant for its cookie (`SameSite=None; Secure; Partitioned`) and redirects to the same URL without `?grant=`. Opening a frame URL with a used grant again gets 403.
+- 06c4a18: `cloud/voice` picks the model and the speaker of the language of the install from one table in the Worker: `@cf/deepgram/aura-2-en` with `pandora` for `en`, `@cf/deepgram/aura-2-es` with `aquila` for `es`, and `google/gemini-3.8-flash-tts` with `Kore` for `pt-BR`. An `en` or `es` install uses Workers AI and needs no AI credits; a `pt-BR` install uses AI Gateway credits. A new model or speaker changes the cue key, so the next build makes new cues.
+- c12209c: An aula-cloud install is always private. The `visibility` field is gone from `aula-cloud.jsonc` and its schema, and every page, video link and file of the media origin needs a sign-in. A `visibility` field in `aula-cloud.jsonc` is refused as an unknown field: remove it, run `npx aula-cloud wrangler`, and deploy again.
+
+### Patch Changes
+
+- ee7cbd9: A build ends when a Container command or its git fetch stalls instead of staying "building" forever. The build retries a stalled git checkout or npm ci once, records a failed build when a Container error is thrown, and bounds the git and npm requests that the Worker makes for a Container.
+- ab516ef: Publish and the guard read the history of a repository through the Artifacts binding, so a repository whose default branch has no commit no longer fails with "Could not find HEAD." The redirect that trades a video frame's grant for its cookie allows the frame across origins, so a page isolated with COEP loads the video frame.
+- 707d565: The card of the MCP tool `show` now shows only the video: its title, its project and draft (or `published`), and its link as `Watch: <link>`, which opens the video in a new tab. The card has no buttons and does not publish; the MCP tool `publish` stays for the agent.
+
 ## 0.41.0
 
 ### Minor Changes

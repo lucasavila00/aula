@@ -1,5 +1,15 @@
 # @beff/aula
 
+## 0.42.0
+
+### Minor Changes
+
+- 0ef982f: The player no longer draws a top bar or reads the `<meta name="aula-host">` element. A host that shows a bar draws it in its own page, as `@beff/aula-cloud` does above the frame of the video. Every video gets the host's bar, including videos made with an older aula.
+
+### Patch Changes
+
+- 8e1c6bc: The player shows a caption at the same size on the screen, whatever the size of the player: Small about 18.8, Medium 22.6 and Large 30.1 CSS pixels (the size of a 1080 px tall player before). On a small player the words break into more lines. An MP4 export keeps its caption size.
+
 ## 0.41.0
 
 ## 0.40.0
