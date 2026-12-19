@@ -44,9 +44,9 @@ Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
 
 | Path | Origin | Does |
 | --- | --- | --- |
-| `/`, `/repositories/…` | app | The web app. Each page needs a session. |
+| `/`, `/repositories/…` | app | The web app. A visitor with no session sees the published videos on a public install (`VISIBILITY=public`); every other page needs a session. |
 | `/login`, `/callback`, `/logout`, `/signed-out` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. `/logout` ends the session, and the session at the issuer. An issuer with no `end_session_endpoint` keeps its session: the browser goes to `/signed-out`. |
-| `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for a session. |
+| `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for an editor. A reader gets 404. |
 | `/app/…` | app | The scripts and the style of the web app, from `public/app/`. |
 | `/mcp` | app | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Each call needs a token of the issuer for the app (401 without). |
 | `/.well-known/oauth-protected-resource` | app | Names the issuer and the scope `openid`, for the connector of Claude. |

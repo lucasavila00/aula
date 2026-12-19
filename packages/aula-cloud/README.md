@@ -79,6 +79,8 @@ Then ask Claude for a video. Claude shows a card for each video:
 
 ### See and publish the videos
 
+With `VISIBILITY=public` in `.env`, the front page and the repository pages show the published videos to anyone; only people who sign in see the branches and the buttons to publish.
+
 | Page | Shows |
 | --- | --- |
 | The front page | Each repository with its published videos. A repository is one video, one series or a library of series. |

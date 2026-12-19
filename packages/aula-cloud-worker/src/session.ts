@@ -37,9 +37,21 @@ const setCookie = (config: Settings, name: string, value: string, path: string, 
   `${name}=${value}; Path=${path}; Max-Age=${String(seconds)}; HttpOnly; SameSite=Lax${config.app.protocol === "https:" ? "; Secure" : ""}`;
 
 /** Whether the browser has a session: a valid token of the issuer for the app. */
-export async function hasSession(request: Request, config: Settings): Promise<boolean> {
+async function hasSession(request: Request, config: Settings): Promise<boolean> {
   const token = cookie(request, SESSION);
   return token != null && token !== "" && validToken(token, config);
+}
+
+/** What a person of the web app may do: an editor sees the unpublished branches and the actions,
+ * and a reader sees only the published videos. */
+export type Level = "editor" | "reader";
+
+/** The level of a request: a session is an editor; with no session, a public install gives a
+ * reader, and a private install gives null (which sends the browser to /login). This is the one
+ * rule that tells the two installs and their roles apart. */
+export async function levelOf(request: Request, config: Settings): Promise<Level | null | undefined> {
+  if (await hasSession(request, config)) return "editor";
+  return config.visibility === "public" ? "reader" : null;
 }
 
 /** The name of the signed-in user, from the token of the session that hasSession checked: its

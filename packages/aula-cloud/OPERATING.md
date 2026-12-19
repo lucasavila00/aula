@@ -45,13 +45,14 @@ Node 26 or later is necessary.
 | `OIDC_ISSUER` | The issuer of the tokens, for example `https://keycloak.acme.com/realms/videos`. The app reads its keys from its OIDC discovery. | Ask the person. |
 | `OIDC_CLIENT_ID` | The client of the web app at the issuer. | `init` writes `aula-cloud`. |
 | `AULA_LANGUAGE` | The language of the videos that the app builds: `en`, `pt-BR` or `es`. | `init --language` writes it. Ask the person. |
+| `VISIBILITY` | `public` shows the published videos to anyone, without a sign-in; `private` needs a sign-in. The default is `private`. | `init` writes `private`. Ask the person. |
 | `UPLOAD_SECRET` | A long random value that signs the upload URLs. | `init` writes one. |
 | `CLOUDFLARE_ACCOUNT_ID` | The account to deploy to. | Ask the person. |
 | `CLOUDFLARE_API_TOKEN` | An API token of that account, with the permissions of [The Cloudflare account](#the-cloudflare-account). | Ask the person. |
 
 - Do not guess a value that the person must give.
 - A variable of the environment wins over its line of `.env`. CI uses this: in the workflow, give `UPLOAD_SECRET` and `CLOUDFLARE_API_TOKEN` as secrets, and the other settings as plain values. GitHub hides each value of a secret in the logs, so a short value such as `en` as a secret makes the logs hard to read.
-- A setting with no value stops the command before it writes or deploys anything.
+- A setting with no value stops the command before it writes or deploys anything, except `VISIBILITY`, which defaults to `private`.
 - `APP_URL` and `MEDIA_URL` must be two origins.
 
 ## The OIDC issuer

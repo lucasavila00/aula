@@ -77,9 +77,14 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/** The page of the published videos of a repository. */
+const repositoryPage = (repository: string): Response =>
+  new Response(null, { status: 302, headers: { Location: `/repositories/${encodeURIComponent(repository)}` } });
+
 /** The link of a video of a repository: /r/<repository>/@<commit>/<video>/ plays the build of a
  * commit, /r/<repository>/<video>/ the build of main (the published video). It sends the viewer
- * to the site of the build on the media origin. */
+ * to the site of the build on the media origin, or to the page of the published videos when main
+ * has no video at the root (a series or a library). */
 async function builtLink(
   env: Env,
   config: Settings,
@@ -93,7 +98,10 @@ async function builtLink(
   if (at == null) return text(404, `${repository} has no published video`);
   const build = await readBuild(env.BUNDLES, repository, at);
   if (build == null) return text(404, `${at} has no build yet`);
-  if ("errors" in build || !build.videos.includes(video)) return text(404, "no video at this link");
+  if ("errors" in build || !build.videos.includes(video)) {
+    if (commit == null && path === "") return repositoryPage(repository);
+    return text(404, "no video at this link");
+  }
   return Response.redirect(`${config.media.origin}/s/${build.site}/${video === "" ? "" : `${video}/`}`, 302);
 }
 

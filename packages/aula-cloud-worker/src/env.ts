@@ -22,6 +22,7 @@ export interface Env {
   readonly UPLOAD_SECRET?: string | null | undefined;
   readonly MAX_UPLOAD_BYTES?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
+  readonly VISIBILITY?: string | null | undefined;
   /** The players: public/ of the project. */
   readonly ASSETS: Fetcher;
   /** The uploads. */
@@ -43,6 +44,8 @@ export interface Settings {
   readonly maxBytes: number;
   /** The language of the repositories that the app builds: R2 has its hosted files. */
   readonly language: string;
+  /** Who is a reader of the published videos: anyone on a public install, only a signed-in member on a private one. */
+  readonly visibility: "public" | "private";
 }
 
 function setting(
@@ -63,6 +66,14 @@ function setting(
   return value;
 }
 
+/** The visibility of the app: public or private, or private when unset. */
+function visibility(env: Env): "public" | "private" {
+  const value = env.VISIBILITY;
+  if (value == null || value === "") return "private";
+  if (value === "public" || value === "private") return value;
+  throw new Error(`VISIBILITY is ${value}: use public or private`);
+}
+
 export function settings(env: Env): Settings {
   const app = new URL(setting(env, "APP_URL"));
   const media = new URL(setting(env, "MEDIA_URL"));
@@ -75,6 +86,7 @@ export function settings(env: Env): Settings {
     secret: setting(env, "UPLOAD_SECRET"),
     maxBytes: Number(setting(env, "MAX_UPLOAD_BYTES")),
     language: setting(env, "AULA_LANGUAGE"),
+    visibility: visibility(env),
   };
 }
 
