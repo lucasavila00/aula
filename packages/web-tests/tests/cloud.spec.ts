@@ -1132,9 +1132,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const aula = new RegExp(`^${MEDIA}/public/player/([^/]+)/card\\.html$`).exec(player)?.[1] ?? "";
     expect(aula, player).not.toBe("");
     const html = await (await openFile(card)).text();
+    // The page of a video sets its base at the site root (`../` from `<video>/`): the player
+    // files it names relative to that base are served at /card/<token>/s/<id>/assets/.
+    const baseHref = /<base href="([^"]*)" \/>/.exec(html)?.[1];
+    expect(baseHref, "the page of the video names the site root as its base").toBe("../");
     const asset = /(?:src|href)="([^"]*assets\/[^"]+\.js)"/.exec(html)?.[1] ?? "";
     expect(asset, "the page of the video loads a player file").not.toBe("");
-    const assetUrl = new URL(asset, card).href;
+    const assetUrl = new URL(asset, new URL(baseHref ?? "", card)).href;
     expect(assetUrl.startsWith(`${MEDIA}/card/${token}/s/${site}/assets/`), assetUrl).toBe(true);
     const assetBytes = Buffer.from(await (await openFile(assetUrl)).arrayBuffer());
     const bundle: unknown = await (await openFile(`${card}aula-bundle.json`)).json();
