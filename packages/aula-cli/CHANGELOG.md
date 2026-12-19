@@ -1,5 +1,23 @@
 # @beff/aula-cli
 
+## 0.36.0
+
+### Minor Changes
+
+- 7527f7e: `aula.json` takes an optional `cloud` field, the URL of an aula-cloud install: `"cloud": "https://videos.example.com"`. With it, the CLI downloads the hosted files (the voice weights, the taggers) from `<cloud>/<sha256>/<name>`, not from `aula.lucasavila.com`, with the same SHA-256 check and cache, and the pages of `aula site` load them from there. The aula-cloud Worker serves the hosted files of R2 at `/<sha256>/<name>` on the app's origin (404 when R2 does not have one), and its build Container gets them from the app too. `hosted` of `aula-player.json` lists every hosted file of each language (aula-voice, the tagger, the voices and the music stems), so `aula-cloud deploy` copies all of them into R2, in one bulk put. The `remote` tool tells Claude to set `cloud` in `aula.json`. So behind a firewall, only the domain of the install must be allowed.
+- 893bc21: A site and a video bundle have no `index.md` file. The article view makes the Markdown of a video in the browser, from the running video: the MD segment of the view switch opens `<video>/article/#markdown`. No page has a `text/markdown` link, and `llms.txt` links the article page of each video.
+- 27782bf: The player owns all its UI text. The `index.html` of the player has only three slots: `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`. It has the splash text of each language, and shows the text of the page's `lang` with CSS, also with JavaScript off. `player-page` and `site-files` of the engine take no splash strings and no view labels. A host writes the title of the video in `<title>` and `og:title`; the player adds the label of the view when it starts.
+- 28b6e6d: Breaking: the folder with an `aula.json` is a repository. `VideoInputs.rootTheme` is now `repositoryTheme`, and each `aula` command takes `--repository <folder>` in place of `--root <folder>`. The documentation of the method, the help text of the CLI and the text of aula-cloud use the word "repository".
+
+### Patch Changes
+
+- ae191da: `aula check`, `aula preview` and `aula export` take the rest of their flow rules from the engine: the check-run's thumbnail rule and result, the JSON of an error, the thumbnail path, the order and stop rule of a preview, the scene files, stop rules and clip ffmpeg arguments of an export, and the narration progress line. The output is the same.
+- 587d99a: Live edits in `aula web` no longer stop the app when it asks the narrator for a cue that it spoke before. The narrator now copies the word-time arrays of a kept speech as well as its samples, so transferring a speech to the page does not detach the copy that the worker keeps.
+- 285817c: The engine now owns the remaining rules of the repository load and of the CLI arguments: the plan of a repository, the theme error of its bundle, the lazy part findings, the package paths and file names of the Node host, the source line of a diagnostic, the language rules of `aula tokens`, the version check and the command plan. The CLI uses one host and one `run-videos` call for each repository load. The output is the same.
+- 89c780e: Short command output: each finding prints on one line with its place and code, each fix once below the first finding that has it, and a note is a finding with the severity `note`. A clean video prints no line in a repository check, and a clean pass is one line. A video prints at most 5 lines of each code, then one line that names `--json` for the rest. Progress prints as one line that replaces itself only when stderr is a terminal. The pool, download, done and summary lines are gone. `preview` prints one line per chapter folder, `export` prints one result line with the duration and music, a video of one chapter prints no `Pace of the video` line, and a run that is not clean ends with one `next:` line.
+- 0243eab: The engine now owns the remaining rules and text of sites, `aula web`, install results and voice downloads: it takes the raw videos of a site, builds its listing and pages, counts its copied files, compares video lists after a change, maps URL paths and the listen host, gives the lines and errors of a real install, and gives the union of a voice's files and the download failure text. The output is the same.
+- f8a27b2: The web apps of aula are styled with Tailwind CSS classes: the aula-cloud web app, the player and the homepage and docs pages. They share one Tailwind setup and the page tokens of aula-engine, and keep only a small base layer of theme values and resets. The pages look the same.
+
 ## 0.35.0
 
 ### Minor Changes
@@ -372,7 +390,7 @@
   - `aula <command> --help` and `aula help <command>` print the usage of that command: its line, its arguments, its options and its description. `aula help` and `aula --help` print the list of the commands.
   - `aula --version` (or `-V`) prints the version of `@beff/aula-cli`.
   - Breaking: `aula` with no command prints the list of the commands on stderr and exits with code 1.
-  - Each argument error has one form, with the hint ``run `aula <command> --help` ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
+  - Each argument error has one form, with the hint `` run `aula <command> --help`  ``: `missing <out>`, `unexpected argument <x>`, `unknown option -j` (also a short option), `--json is given two times`, `aula check takes no --video`.
   - `--port N` and `--host H` are now written `--port <port>` and `--host <host>`.
   - METHOD.md links to the command list of the CLI and does not copy it.
 
@@ -1019,7 +1037,7 @@
 ### Minor Changes
 
 - f811187: New command `aula site <playlist-folder> <out-folder> [--title <text>] [--base <path>]`: a website of a folder of projects, as plain files for any static host. It copies the folder with the packages that its projects import, and writes the web app set to open that tree, with the narrator's weight file beside the page. The order, the titles and the sections are those of `aula web`. The public website is made with it.
-- 40229d8: New row ``embed`note`("clips/demo.mp4")``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
+- 40229d8: New row `` embed`note`("clips/demo.mp4") ``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
 
 ### Patch Changes
 
@@ -1100,7 +1118,7 @@
 
 - 386f408: The project lexicon (`defineProject({ lexicon })`) now applies to the title of the project and to the heading of each chapter, as it applies to each `say`. Before, the narrator read a word of the lexicon in one way in a `say` and in another way in a heading. The title card and the chapter cards show the written words, and the word times stay on the written words. The title and the headings take no `pronounce`: a word that needs a reading there goes in the project lexicon. `narrationScript` of `@beff/aula/text` now takes the project (or `{ title, lexicon }`) in place of the title: `narrationScript(project, texts)`.
 - 5eecd91: `defineProject` has a new field, `lexicon`. It is a plain object: each key is a written word, and each value is a reading, the same object that `pronounce` takes (`{ say: "…" }` or `{ phonemes: "…" }`). The narrator speaks the reading at each use of the word in a `say`, in every chapter. The screen, the word times and `aula script` show the written word. The match is the whole word, with marks around it and a possessive (`(aula)`, `aula's`). The case must be the same, but a key that starts with a lowercase letter also matches the word with a capital first letter. For each word, the first that has it gives the reading: `pronounce`, then the project lexicon, then aula's own lexicon, then misaki and eSpeak NG. A kit can export a `lexicon` object, and a project spreads it into its own. `phonemize` of `@beff/aula/text` takes an optional lexicon. `aula check` gives an error at the `defineProject` call when a key is not one word, when a `say` reading is empty, or when a phoneme is not in Kokoro's token table.
-- c9d2958: A `say` can tell the narrator how to read one word. Write `pronounce(written, reading)` inside the template: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``. The screen, the word times and `aula script` show the written word. The narrator speaks the reading: `{ say: "…" }` is plain text, and `{ phonemes: "…" }` is phonemes from Kokoro's token table. `aula check` gives an error when a phoneme is not in the token table, or when the written part is not one word. Every other `${…}` in a row text is still an error. Use `pronounce` only for a word whose reading changes with the context.
+- c9d2958: A `say` can tell the narrator how to read one word. Write `pronounce(written, reading)` inside the template: `` say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`  ``. The screen, the word times and `aula script` show the written word. The narrator speaks the reading: `{ say: "…" }` is plain text, and `{ phonemes: "…" }` is phonemes from Kokoro's token table. `aula check` gives an error when a phoneme is not in the token table, or when the written part is not one word. Every other `${…}` in a row text is still an error. Use `pronounce` only for a word whose reading changes with the context.
 
 ### Patch Changes
 
