@@ -148,7 +148,7 @@ Run each command in the folder of the install.
 | 1 | Checks the settings. |
 | 2 | Writes `.aula-cloud/`: `wrangler.jsonc`, the Worker and its web app, the Container of the builds and the D1 migrations. |
 | 3 | Copies the hosted files of `AULA_LANGUAGE` of the player of this version from aula's host into R2. |
-| 4 | Applies the D1 migrations. This version has none: the D1 database stays empty, and the last line says `applied 0 migrations`. |
+| 4 | Applies the D1 migrations: on a new install, `0001_schema.sql` makes the tables of the builds and the deployments. The last line says how many migrations it applied. |
 | 5 | Runs `wrangler deploy`, with the settings as the secrets of the Worker. |
 
 The first deploy and each upgrade are the same command. Each step is safe to run again.

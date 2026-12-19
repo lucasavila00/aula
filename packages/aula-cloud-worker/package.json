@@ -17,6 +17,7 @@
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "0.37.1",
     "aula-cloud-core": "workspace:*",
+    "aula-ui": "workspace:*",
     "isomorphic-git": "1.45.14",
     "jose": "6.3.1"
   },

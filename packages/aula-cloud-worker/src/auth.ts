@@ -5,7 +5,7 @@
 // The MCP server reads it from the Authorization header; the web app from its session cookie
 // (session.ts).
 
-import { createRemoteJWKSet, errors, jwtVerify } from "jose";
+import { createRemoteJWKSet, decodeJwt, errors, jwtVerify } from "jose";
 
 import type { Settings } from "./env.ts";
 
@@ -63,10 +63,23 @@ export async function validToken(token: string, config: Settings): Promise<boole
   }
 }
 
+/** The bearer token of a request, or null. */
+const bearerOf = (request: Request): string | null | undefined =>
+  /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+
 /** Whether the request has a valid token of the issuer for the app. */
 export async function signedIn(request: Request, config: Settings): Promise<boolean> {
-  const bearer = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+  const bearer = bearerOf(request);
   return bearer != null && validToken(bearer, config);
+}
+
+/** The name of the user of an MCP token: its email, else its subject. Call it after signedIn. */
+export function tokenUser(request: Request): string {
+  const claims = decodeJwt(bearerOf(request) ?? "");
+  const email = claims["email"];
+  if (typeof email === "string" && email !== "") return email;
+  const subject = claims.sub;
+  return typeof subject === "string" ? subject : "";
 }
 
 export function unauthorized(config: Settings): Response {

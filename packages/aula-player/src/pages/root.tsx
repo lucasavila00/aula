@@ -5,31 +5,48 @@
 // (settings.tsx) are the one React part in the player box, in their own portal into it.
 
 import { type ErrorComponentProps, Outlet } from "@tanstack/react-router";
+import { useSelector } from "@tanstack/react-store";
+import { TopBar } from "aula-ui";
 import { createPortal } from "react-dom";
+
+import { shownAt } from "aula-site";
 
 import type { Shell } from "../shell.ts";
 import { ListPage, type ListPageShell, useListPage } from "./library.tsx";
 import { type DialogsShell, PlayerDialogs } from "./settings.tsx";
 import { Side, type SideColumnShell } from "./side.tsx";
 
-/** What the root route uses: the mounts and the side state, and what its views use. */
-export type RootShell = "mounts" | "side" | ListPageShell | SideColumnShell | DialogsShell;
+/** What the root route uses: the mounts, the host bar, the side state, and what its views use. */
+export type RootShell = "mounts" | "host" | "side" | ListPageShell | SideColumnShell | DialogsShell;
 
 export function Root({ shell }: { shell: Pick<Shell, RootShell> }) {
   const list = useListPage(shell);
-  return createPortal(
+  const listing = useSelector(shell.side, (side) => side.listing);
+  const chosen = useSelector(shell.side, (side) => side.chosen);
+  const site = useSelector(shell.side, (side) => side.site);
+  const shown = listing == null ? null : shownAt(listing, chosen);
+  // On a video (in any of its views) the last breadcrumb is the title of the video; on a page of
+  // the list it is the title of the site.
+  const current =
+    list != null ? site || listing?.title || undefined : shown?.kind === "video" ? shown.video.title : undefined;
+  return (
     <>
-      {list == null ? (
+      {shell.host != null ? createPortal(<TopBar data={shell.host} current={current} />, shell.mounts.top) : null}
+      {createPortal(
         <>
-          <Outlet />
-          <Side shell={shell} />
-        </>
-      ) : (
-        <ListPage shell={shell} listing={list.listing} shown={list.shown} />
+          {list == null ? (
+            <>
+              <Outlet />
+              <Side shell={shell} />
+            </>
+          ) : (
+            <ListPage shell={shell} listing={list.listing} shown={list.shown} />
+          )}
+          <PlayerDialogs shell={shell} />
+        </>,
+        shell.mounts.main,
       )}
-      <PlayerDialogs shell={shell} />
-    </>,
-    shell.mounts.main,
+    </>
   );
 }
 

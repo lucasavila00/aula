@@ -21,6 +21,7 @@
 // to the page (src/build/).
 
 import type { Capabilities } from "@beff/diy";
+import type { TopBarData } from "aula-ui";
 
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import type { PageIo, Site } from "./capabilities.ts";
@@ -68,7 +69,12 @@ const NO_VIDEOS: Listing = { root: "series", title: "", description: null, serie
  * the video and the view of its URL, a click on a video puts the URL of its player in the history,
  * and a link, back and forward choose the video of the URL (the first video for the list) and show
  * its view. */
-export function pageApp(capabilities: PageCapabilities, site: Site): App {
+export function pageApp(
+  capabilities: PageCapabilities,
+  site: Site,
+  host: TopBarData | null | undefined,
+  hostFailure: Crash | null | undefined,
+): App {
   const strings: UiStrings = uiStrings(site.language);
   const splash = getSplashMemoized(capabilities);
   // The splash stays: the app's markup goes beside it.
@@ -251,6 +257,9 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   if (site.isolationFailed) {
     send({ type: "crashed", crash: { message: strings.app.isolationError, place: null, stack: [] } });
   }
+  // The description of the host's top bar failed to download or to parse: the error screen, with
+  // no fallback.
+  if (hostFailure != null) send({ type: "crashed", crash: hostFailure });
   page.wire(player, (level) => {
     capabilities.audio.volume(level);
   });
@@ -333,6 +342,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
       },
     },
     { tag, commit },
+    host,
   );
   return {
     shell,
@@ -355,7 +365,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
       getSlidesMemoized(capabilities).moved((video, id) => {
         router.slide(video, id);
       });
-      if (!site.isolationFailed) {
+      if (!site.isolationFailed && hostFailure == null) {
         page.listing(true);
         void list();
       }

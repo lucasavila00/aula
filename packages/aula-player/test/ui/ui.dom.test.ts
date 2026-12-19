@@ -203,10 +203,11 @@ const open = (fake: Fake, full: Element | null | undefined, voices?: readonly st
   };
   listen(dom, send, () => fake.clock.now);
   const main = document.body.querySelector<HTMLElement>("main") ?? document.body;
+  const top = document.body.querySelector<HTMLElement>(".top-bar-mount") ?? document.body;
   // Only the shell that the dialogs declare.
   mountDialogs({
     shell: {
-      mounts: { main, player: dom.player },
+      mounts: { top, main, player: dom.player },
       strings: uiStrings("en"),
       build: { tag: "test-tag", commit: "", voice: createStore<string | null | undefined>(null) },
       ui: { state: ui.store, send },

@@ -287,7 +287,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       AULA_ISOLATION_HEADERS: JSON.stringify(isolationHeaders),
     },
     plugins: [
-      babel({ include: /\/src\/pages\/[^?]*\.tsx?$/, plugins: [reactCompiler] }),
+      babel({ include: /(?:\/src\/pages\/|\/aula-ui\/src\/)[^?]*\.tsx?$/, plugins: [reactCompiler] }),
       tailwindcss(),
       splash(),
       polyfills(),

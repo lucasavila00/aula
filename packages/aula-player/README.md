@@ -17,6 +17,15 @@ Each version of aula publishes its player as `@beff/aula-player`, with the same 
 
 A host copies the files, fills `index.html` with `player-page` of the engine (the language, the title of the video, the list of the videos and the base), and serves a bundle of the same version of aula. `@beff/aula-cloud` is such a host. `scripts/package.ts` makes the package in `dist/` (`publishConfig.directory`).
 
+## A host can give a top bar
+
+A host may put `<meta name="aula-host" content="/s/<id>/aula-host.json">` in the `<head>` of an HTML
+page. The player downloads that URL once, parses its JSON with `Parsers.TopBarData` of `aula-ui`
+and draws `TopBar` above the page, with the current video (or the title of the site on a list page)
+as the last breadcrumb. A page with no such element has no bar and makes no request. A framed page
+(a player inside another page) skips the download and has no bar. A failed download or parse is an
+error of the page. The bar is outside the player box, so full screen hides it.
+
 ## How it works
 
 | Part | Code |

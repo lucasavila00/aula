@@ -39,9 +39,12 @@ const files = siteFiles(
 // part (`shell`). The router of the site is made from them, and the app starts on it. The router reads the URL of the page; each view
 // reads the loaded video (#1283). It keeps a restored scroll in full on this window
 // (`keepRestoredScroll` of aula-player's router.tsx).
-const app = createApp(
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
-  window as Platform,
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
+const platform = window as unknown as Platform;
+// A framed page (the branch page of the web app) has no top bar and asks for no host description.
+Object.assign(platform, { framed: window.top !== window.self });
+const app = await createApp(
+  platform,
   { files: () => files },
   // A worker of the pool: the entry chunk `assets/<id>/pool-worker.js`, beside this file's chunk.
   new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),

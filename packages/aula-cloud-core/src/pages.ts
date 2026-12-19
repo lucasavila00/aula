@@ -2,9 +2,18 @@
 // (aula-cloud-worker) builds these props and sends them with Inertia, and the web app
 // (aula-cloud-client) renders them. No I/O, no React and no Worker API.
 
+import type { TopBarData } from "aula-ui/data";
+
 /** What the visitor of a page may do: a writer sees the branches and the actions, and a reader
  * sees only the published videos. */
 export type Level = "writer" | "reader";
+
+/** What every page gets: its level, the top bar and the current breadcrumb. */
+export type PageProps = {
+  readonly level: Level;
+  readonly bar: TopBarData;
+  readonly current: string;
+};
 
 /** The result of the check of a commit: its build (npm ci, aula check, aula site). */
 export type Check =
@@ -42,6 +51,63 @@ export type Published = {
   readonly series: readonly Series[];
 };
 
+/** A video link in a list or a detail page of a build or a deployment. */
+export type VideoLink = {
+  readonly video: string;
+  readonly title: string;
+  readonly link: string;
+};
+
+/** The state of a build. */
+export type BuildState = "building" | "passed" | "failed";
+
+/** A build row of the lists. */
+export type BuildRow = {
+  readonly id: string;
+  readonly repository: string;
+  readonly branch: string;
+  readonly commit: string;
+  readonly site: string | null | undefined;
+  readonly state: BuildState;
+  readonly step: string | null | undefined;
+  readonly started_at: string;
+  readonly ended_at: string | null | undefined;
+  readonly time: string;
+  readonly deployment: number | null | undefined;
+};
+
+/** One build: its record and what its build JSON in R2 gives. */
+export type BuildDetail = Omit<BuildRow, "deployment"> & {
+  readonly endedTime: string | null | undefined;
+  readonly errors: string | null | undefined;
+  readonly videos: readonly VideoLink[];
+  readonly deployment:
+    | {
+        readonly id: number;
+        readonly user: string;
+        readonly via: "mcp" | "web";
+        readonly at: string;
+      }
+    | null
+    | undefined;
+};
+
+/** Where a publish came from. */
+export type DeploymentVia = "mcp" | "web";
+
+/** A deployment row of the lists and its page. */
+export type DeploymentRow = {
+  readonly id: number;
+  readonly repository: string;
+  readonly commit: string;
+  readonly build: string;
+  readonly user: string;
+  readonly via: DeploymentVia;
+  readonly at: string;
+  readonly time: string;
+  readonly videos: readonly VideoLink[];
+};
+
 /** A branch of a repository, with its last commit and its check. */
 export type BranchRow = {
   readonly name: string;
@@ -68,34 +134,26 @@ export type CodeLocation = {
 };
 
 /** The props of the page of the published videos of each repository. */
-export type VideosProps = {
-  readonly level: Level;
-  readonly user?: string | null | undefined;
+export type VideosProps = PageProps & {
   readonly repositories: readonly RepositoryRow[];
   readonly errors: { readonly name?: string | null | undefined };
 };
 
 /** The props of the page of a repository. */
-export type RepositoryProps = {
-  readonly level: Level;
-  readonly user?: string | null | undefined;
+export type RepositoryProps = PageProps & {
   readonly repository: string;
   readonly kind: Published["kind"];
   readonly series: readonly Series[];
 };
 
 /** The props of the page of the branches of a repository. */
-export type BranchesProps = {
-  readonly level: Level;
-  readonly user?: string | null | undefined;
+export type BranchesProps = PageProps & {
   readonly repository: string;
   readonly branches: readonly BranchRow[];
 };
 
 /** The props of the page of a branch. */
-export type BranchProps = {
-  readonly level: Level;
-  readonly user?: string | null | undefined;
+export type BranchProps = PageProps & {
   readonly repository: string;
   readonly branch: string;
   readonly commit: string;
@@ -106,11 +164,43 @@ export type BranchProps = {
 };
 
 /** The props of the page of the code browser of a repository. */
-export type CodeProps = {
-  readonly level: Level;
-  readonly user?: string | null | undefined;
+export type CodeProps = PageProps & {
   readonly repository: string;
   readonly location: CodeLocation;
+};
+
+/** The props of the page of all the builds. */
+export type BuildsProps = PageProps & {
+  readonly repository: string | null | undefined;
+  readonly builds: readonly BuildRow[];
+};
+
+/** The props of the page of the builds of one repository. */
+export type RepositoryBuildsProps = PageProps & {
+  readonly repository: string;
+  readonly builds: readonly BuildRow[];
+};
+
+/** The props of the page of one build. */
+export type BuildProps = PageProps & {
+  readonly build: BuildDetail;
+};
+
+/** The props of the page of all the deployments. */
+export type DeploymentsProps = PageProps & {
+  readonly repository: string | null | undefined;
+  readonly deployments: readonly DeploymentRow[];
+};
+
+/** The props of the page of the deployments of one repository. */
+export type RepositoryDeploymentsProps = PageProps & {
+  readonly repository: string;
+  readonly deployments: readonly DeploymentRow[];
+};
+
+/** The props of the page of one deployment. */
+export type DeploymentProps = PageProps & {
+  readonly deployment: DeploymentRow;
 };
 
 /** The page of a repository. */
@@ -122,6 +212,12 @@ const encodedPath = (path: string): string => path.split("/").map(encodeURICompo
 /** The page of a branch of a repository. */
 export const branchUrl = (repository: string, branch: string): string =>
   `/repositories/${repository}/branches/${encodedPath(branch)}`;
+
+/** The page of a build: its id, `<repository>@<commit>`. */
+export const buildUrl = (id: string): string => `/builds/${id}`;
+
+/** The page of a deployment. */
+export const deploymentUrl = (id: number): string => `/deployments/${String(id)}`;
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {

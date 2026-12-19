@@ -79,16 +79,20 @@ Then ask Claude for a video. Claude shows a card for each video:
 
 ### See and publish the videos
 
-The web app shows each repository's videos, code and branches.
+The web app shows each repository's videos, code and branches, and the lists of all builds and deployments.
 
-With `VISIBILITY=public` in `.env`, the front page, the repository pages and every video link show the published videos to anyone; only people who sign in see the branches and the buttons to publish. With the default `VISIBILITY=private`, every page, video link and file of the media origin needs a sign-in.
+With `VISIBILITY=public` in `.env`, the front page, the repository pages, the deployments pages and every video link show the published videos to anyone; only people who sign in see the builds, the branches and the buttons to publish. With the default `VISIBILITY=private`, every page, video link and file of the media origin needs a sign-in.
 
 | Page | Shows |
 | --- | --- |
-| The front page | Each repository with its published videos. A repository is one video, one series or a library of series. |
-| A repository | Its published videos, by series. |
+| The front page | Each repository with its published videos, with tabs for the repositories, the builds and the deployments. A repository is one video, one series or a library of series. |
+| A repository | Its published videos, by series, with tabs for its runs, its code and its branches. |
+| The builds | Every build of every repository, newest first: its repository, branch, commit, state, time and whether it was published. A build shows its errors, its videos and its deployment. |
+| The deployments | Every publish, newest first: the repository, the commit that became `main`, who published it, how and when, with its published links and its build. |
 | The branches of a repository | Each change that is not published, with the result of its check. |
 | A branch | The new video beside the published video, the code diff, and **Publish**. |
+
+Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user. A video page has it too: the player downloads its description from the media origin, and the breadcrumbs go back to the repository, the branch, the build and the deployment.
 
 **Publish** works when the check of the branch passed. If it cannot publish, the page shows why. The published link of a video does not change: after a publish it plays the new video.
 
