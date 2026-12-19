@@ -22,12 +22,29 @@ import {
 } from "@cloudflare/kumo";
 import { ArtifactsProvider, useArtifactsLoaders, useCompareBranches } from "@cloudflare/artifacts/react";
 import { Link, type ResolvedComponent, router, usePage } from "@inertiajs/react";
+import {
+  branchUrl,
+  codeUrl,
+  countLine,
+  plural,
+  repositoryUrl,
+  shortTime,
+  videoName,
+  type BranchProps,
+  type BranchesProps,
+  type Check,
+  type CodeLocation,
+  type CodeProps,
+  type Level,
+  type RepositoryProps,
+  type Video,
+  type VideosProps,
+} from "aula-cloud-core";
 import type { FormEvent, ReactNode } from "react";
 
 import {
   ArtifactsLayout,
   ArtifactsDiffBrowser,
-  type ArtifactsLocation,
   type ArtifactsProps,
   type ArtifactsRepoLocation,
 } from "./kumo/artifacts/artifacts.tsx";
@@ -36,72 +53,6 @@ import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.ts
 
 /** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
 const NAMESPACE = "default";
-
-/** What the visitor of a page may do: a writer sees the branches and the actions, and a reader
- * sees only the published videos. */
-type Level = "writer" | "reader";
-
-type Check =
-  | { readonly state: "building" }
-  | { readonly state: "passed" }
-  | { readonly state: "failed"; readonly errors: string };
-
-/** A video of a build: its folder, the title, the description and the chapter count of its
- * bundle, and its link. */
-interface Video {
-  readonly video: string;
-  readonly title: string;
-  readonly description: string | null | undefined;
-  readonly chapters: number;
-  readonly link: string;
-}
-
-/** A repository on the front page: its series count (of a library), and its published videos. */
-interface RepositoryRow {
-  readonly repository: string;
-  readonly series: number | null | undefined;
-  readonly videos: readonly Video[];
-}
-
-/** A series of a repository, and its published videos. */
-interface Series {
-  readonly title: string;
-  readonly videos: readonly Video[];
-}
-
-const repositoryUrl = (repository: string): string => `/repositories/${repository}`;
-const encodedPath = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
-const branchUrl = (repository: string, branch: string): string =>
-  `/repositories/${repository}/branches/${encodedPath(branch)}`;
-
-/** The URL of the code browser at a place: the tree and blob paths of GitHub, with the ref before
- * the path. The commits tab of the block is the tree of the ref with `?tab=commits`. */
-const codeUrl = (repository: string, location: ArtifactsLocation): string => {
-  if (location.view === "create") return repositoryUrl(repository);
-  const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
-  const tree = `${repositoryUrl(repository)}/tree/${encodedPath(ref)}`;
-  const tab = location.tab ?? "files";
-  if (tab === "commits") {
-    const query = new URLSearchParams({ tab: "commits" });
-    if (location.commit != null && location.commit !== "") query.set("commit", location.commit);
-    return `${tree}?${query.toString()}`;
-  }
-  if (tab !== "files") return tree;
-  if (location.file != null && location.file !== "") {
-    return `${repositoryUrl(repository)}/blob/${encodedPath(ref)}/${encodedPath(location.file)}`;
-  }
-  const path = location.path ?? "";
-  return path === "" ? tree : `${tree}/${encodedPath(path)}`;
-};
-
-/** The name of a video: its folder, or the repository's name for a repository of one video. */
-const videoName = (repository: string, video: string): string => (video === "" ? repository : video);
-
-const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
-
-/** What a banner says under the name: "2 series · 4 videos", "1 video". */
-const countLine = (series: number | null | undefined, videos: number): string =>
-  [...(series == null ? [] : [plural(series, "series", "series")]), plural(videos, "video", "videos")].join(" · ");
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-app-default";
@@ -342,17 +293,7 @@ function create(event: FormEvent<HTMLFormElement>) {
   router.post("/repositories", { name: typeof name === "string" ? name : "" });
 }
 
-function Videos({
-  level,
-  user,
-  repositories,
-  errors,
-}: {
-  level: Level;
-  user?: string | null | undefined;
-  repositories: readonly RepositoryRow[];
-  errors: { name?: string | null | undefined };
-}) {
+function Videos({ level, user, repositories, errors }: VideosProps) {
   return (
     <Shell trail={[["Videos", "/"]]} level={level} user={user}>
       <div className="flex items-center gap-3">
@@ -432,19 +373,7 @@ function Videos({
 
 /** The page of a repository: its banner, then its series, each with the cards of its videos. A
  * repository of one video has no series heading. */
-function Repository({
-  level,
-  user,
-  repository,
-  kind,
-  series,
-}: {
-  level: Level;
-  user?: string | null | undefined;
-  repository: string;
-  kind: "video" | "series" | "library";
-  series: readonly Series[];
-}) {
+function Repository({ level, user, repository, kind, series }: RepositoryProps) {
   const videos = series.flatMap((one) => one.videos);
   return (
     <main className={`app-page ${PAGE}`}>
@@ -502,29 +431,7 @@ function Repository({
   );
 }
 
-interface BranchRow {
-  readonly name: string;
-  readonly commit: string;
-  readonly message: string;
-  readonly author: string;
-  readonly time: string;
-  readonly check: Check;
-}
-
-/** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
-const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
-
-function Branches({
-  level,
-  user,
-  repository,
-  branches,
-}: {
-  level: Level;
-  user?: string | null | undefined;
-  repository: string;
-  branches: readonly BranchRow[];
-}) {
+function Branches({ level, user, repository, branches }: BranchesProps) {
   return (
     <Shell
       level={level}
@@ -604,32 +511,7 @@ function BranchDiff({ repository, head }: { repository: string; head: string }) 
   );
 }
 
-interface BranchVideo extends Video {
-  /** The link of the same video on main, when main has it. */
-  readonly main: string | null | undefined;
-}
-
-function Branch({
-  level,
-  user,
-  repository,
-  branch,
-  commit,
-  main,
-  check,
-  videos,
-  refused,
-}: {
-  level: Level;
-  user?: string | null | undefined;
-  repository: string;
-  branch: string;
-  commit: string;
-  main: string | null | undefined;
-  check: Check;
-  videos: readonly BranchVideo[];
-  refused: string | null | undefined;
-}) {
+function Branch({ level, user, repository, branch, commit, main, check, videos, refused }: BranchProps) {
   return (
     <Shell
       level={level}
@@ -698,6 +580,18 @@ function Branch({
   );
 }
 
+/** A code location of a page as the Kumo Artifacts block takes it: a missing field is left out. */
+function artifactsLocation(location: CodeLocation): ArtifactsRepoLocation {
+  return {
+    repo: location.repo,
+    ref: location.ref,
+    tab: location.tab,
+    ...(location.path == null ? {} : { path: location.path }),
+    ...(location.file == null ? {} : { file: location.file }),
+    ...(location.commit == null ? {} : { commit: location.commit }),
+  };
+}
+
 /** The code browser of a repository: the Kumo Artifacts block, at a ref and a path, controlled by
  * the URL of the page. */
 function CodeBrowser({ repository, location }: { repository: string; location: ArtifactsRepoLocation }) {
@@ -732,17 +626,7 @@ function CodeBlock({ repository, location }: { repository: string; location: Art
 }
 
 /** The page of the code of a repository: its files, a file, its README, and its commits. */
-function Code({
-  level,
-  user,
-  repository,
-  location,
-}: {
-  level: Level;
-  user?: string | null | undefined;
-  repository: string;
-  location: ArtifactsRepoLocation;
-}) {
+function Code({ level, user, repository, location }: CodeProps) {
   return (
     <Shell
       level={level}
@@ -754,7 +638,7 @@ function Code({
         ["Code", `${repositoryUrl(repository)}/tree`],
       ]}
     >
-      <CodeBrowser repository={repository} location={location} />
+      <CodeBrowser repository={repository} location={artifactsLocation(location)} />
     </Shell>
   );
 }

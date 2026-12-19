@@ -33,6 +33,8 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-player": "shell",
   "packages/aula-cloud": "shell",
   "packages/aula-cloud-worker": "shell",
+  "packages/aula-cloud-client": "shell",
+  "packages/aula-cloud-core": "core",
   "packages/aula-homepage": "shell",
   "packages/aula": "core",
   "packages/aula-engine": "core",
@@ -102,7 +104,16 @@ test("the check sees the imports of the packages", () => {
   expect(all).toContain("packages/aula-cli -> packages/aula-voice");
   expect(all).toContain("packages/aula-cli -> packages/aula-video");
   expect(all).toContain("packages/aula-player -> packages/aula-project");
+  expect(all).toContain("packages/aula-cloud-client -> packages/aula-cloud-core");
+  expect(all).toContain("packages/aula-cloud-worker -> packages/aula-cloud-core");
   expect(all).toContain("fixtures -> examples/example-kit");
+});
+
+test("aula-cloud-client imports no file of aula-cloud-worker", () => {
+  const bad = edges().filter(
+    ({ from, to }) => from === "packages/aula-cloud-client" && to === "packages/aula-cloud-worker",
+  );
+  expect(bad.map(({ where }) => where)).toEqual([]);
 });
 
 /** The spec of an import line of `where` (`<file>: <spec>`), or null for a package.json. */

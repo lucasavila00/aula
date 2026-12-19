@@ -5,6 +5,7 @@
 
 import { decodeJwt } from "jose";
 
+import { type Level } from "aula-cloud-core";
 import { discovery, validToken } from "./auth.ts";
 import { type Settings, text } from "./env.ts";
 import { away } from "./inertia.ts";
@@ -36,10 +37,6 @@ async function hasSession(request: Request, config: Settings): Promise<boolean> 
   const token = cookie(request, SESSION);
   return token != null && token !== "" && validToken(token, config);
 }
-
-/** What a person of the app may do: a writer sees the unpublished branches and the actions, and
- * a reader sees only the published videos (ADR 25). */
-export type Level = "writer" | "reader";
 
 /** The level of a request: a session is a writer; with no session, a public install gives a
  * reader, and a private install gives null (which sends the browser to /login). Pass null for a

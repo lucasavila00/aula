@@ -1,0 +1,30 @@
+{
+  "name": "aula-cloud-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/pages.tsx"
+  },
+  "description": "The web app and the MCP card of aula-cloud, bundled into dist/app/ and dist/card.html for aula-cloud-worker.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json"
+  },
+  "dependencies": {
+    "@cloudflare/artifacts": "0.1.0",
+    "@cloudflare/kumo": "2.22.0",
+    "@inertiajs/react": "3.12.0",
+    "@phosphor-icons/react": "2.1.10",
+    "aula-cloud-core": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "aula-engine": "workspace:*",
+    "esbuild-wasm": "^0.28.2"
+  }
+}

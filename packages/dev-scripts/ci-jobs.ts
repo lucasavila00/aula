@@ -18,8 +18,9 @@ const USES_BY_PATH: readonly Omit<Edge, "where">[] = [
   { from: "projects/es", to: "packages/aula-cli" },
   // The CLI bundles the page of the player.
   { from: "packages/aula-cli", to: "packages/aula-player" },
-  // aula-cloud ships the build of its Worker.
+  // aula-cloud ships the build of its Worker, which copies the build of its client.
   { from: "packages/aula-cloud", to: "packages/aula-cloud-worker" },
+  { from: "packages/aula-cloud-worker", to: "packages/aula-cloud-client" },
 ];
 
 const WEB_TESTS = "packages/web-tests";

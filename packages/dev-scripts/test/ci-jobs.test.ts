@@ -88,6 +88,30 @@ test.each<[string, string[], CiJobs]>([
     },
   ],
   [
+    "the client of aula-cloud",
+    ["packages/aula-cloud-client/src/x.ts"],
+    {
+      ...NONE,
+      lint: true,
+      pack: true,
+      vitest: "packages/aula-cloud/ packages/aula-cloud-worker/",
+      web: "cloud",
+      webJobs: [...CLOUD_ONLY],
+    },
+  ],
+  [
+    "the core of aula-cloud",
+    ["packages/aula-cloud-core/src/x.ts"],
+    {
+      ...NONE,
+      lint: true,
+      pack: true,
+      vitest: "packages/aula-cloud/ packages/aula-cloud-worker/",
+      web: "cloud",
+      webJobs: [...CLOUD_ONLY],
+    },
+  ],
+  [
     "a test of aula-cloud",
     ["packages/web-tests/tests/cloud.spec.ts"],
     {
