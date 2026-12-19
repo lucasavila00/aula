@@ -10,6 +10,7 @@ import { expect } from "@playwright/test";
 
 import {
   APP,
+  endIssuerSession,
   install,
   ISSUER,
   MEDIA,
@@ -53,7 +54,7 @@ import { rpc, showInHost } from "../mcp-host.ts";
 // published videos of each repository and plays one, plays a video of main in a frame, shows a
 // branch (its history with its builds, a commit's diff and videos, its check, its code diff, its
 // video beside the video of main), publishes it (the home page shows its new title), deletes a
-// branch and deletes a repository. Only in Chromium: the other browsers play the same player in
+// branch and archives a repository. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
 
 /** The CLI of this checkout. */
@@ -103,9 +104,23 @@ async function verdictAs(
   expect(answer.status).toBe(303);
 }
 
-/** Runs SQL on the local D1 database of `app` and gives its rows. */
+/** Runs SQL on the local D1 database of `app` and gives its rows. `wrangler d1 execute` does not
+ * read the redirected config of `.wrangler/deploy/config.json`, unlike `wrangler dev`, so name
+ * the generated config and the local state that `wrangler dev` uses. */
 function d1Rows(app: string, sql: string): Record<string, unknown>[] {
-  const output = wrangler(app, ["d1", "execute", "DB", "--local", "--json", "--command", sql]);
+  const output = wrangler(app, [
+    "d1",
+    "execute",
+    "DB",
+    "--local",
+    "--json",
+    "--config",
+    GENERATED_CONFIG,
+    "--persist-to",
+    ".wrangler/state",
+    "--command",
+    sql,
+  ]);
   const parsed: unknown = JSON.parse(output);
   const first: unknown = Array.isArray(parsed) ? parsed[0] : parsed;
   const results: unknown = Reflect.get(Object(first), "results");
@@ -468,14 +483,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   await test.step("a refresh fails once the session at Keycloak ended, and the client must sign in again", async () => {
-    // A second client, in its own context: the sign-out at Keycloak ends only its session.
+    // A second client, in its own context. The app's sign-in asks for offline_access, whose
+    // offline tokens survive a browser sign-out: revoke alice's consent and offline tokens for
+    // the app's client at Keycloak, which makes the refresh fail.
     const other = await browser.newContext();
     await using closeOther = { [Symbol.asyncDispose]: () => other.close() };
     const signed = await signIn(other);
-    const keycloak = await other.newPage();
-    await keycloak.goto(`${ISSUER}/protocol/openid-connect/logout`);
-    await keycloak.locator("#kc-logout").click();
-    await keycloak.waitForURL((url) => !url.pathname.endsWith("/logout"));
+    await endIssuerSession();
     const grant = { grant_type: "refresh_token", refresh_token: signed.refresh, client_id: signed.client };
     const refused = await appToken(grant);
     expect(refused.status).toBe(400);
@@ -1576,7 +1590,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(secondChanges).toBe("    changes 1 video, 1 chapter");
   });
 
-  await test.step("the web app deletes a branch and deletes a repository", async () => {
+  await test.step("the web app deletes a branch and archives a repository", async () => {
     const brokenVerdicts = d1Rows(
       app,
       "SELECT COUNT(*) AS count FROM verdicts WHERE repository = 'finance' AND branch = 'broken'",
@@ -1600,10 +1614,77 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(Number(brokenGone[0]?.["count"])).toBe(0);
 
     await page.goto(`${APP}/`);
+    // Archive then Cancel keeps the repository.
     await page.getByRole("button", { name: "More about onboarding" }).click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("menuitem", { name: "Archive" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByRole("heading", { name: "Archive onboarding?" })).toBeVisible();
+    await expect(dialog).toContainText(
+      "Its videos stop playing, and nobody can push to it. Type the name of the repository to confirm.",
+    );
+    const archiveButton = dialog.getByRole("button", { name: "Archive repository" });
+    await expect(archiveButton).toBeDisabled();
+    await dialog.getByRole("textbox").fill("onboardin");
+    await expect(archiveButton).toBeDisabled();
+    await dialog.getByRole("textbox").fill("onboarding");
+    await expect(archiveButton).toBeEnabled();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(section("onboarding")).toBeVisible();
+    expect((await tool(bearer, "list", {})).text).toContain("onboarding");
+
+    // Archive with the name hides the repository from the pages and the MCP tools, refuses its
+    // links, pushes and publishes, and refuses a new repository with its name.
+    await page.getByRole("button", { name: "More about onboarding" }).click();
+    await page.getByRole("menuitem", { name: "Archive" }).click();
+    const archiveDialog = page.getByRole("alertdialog");
+    await archiveDialog.getByRole("textbox").fill("onboarding");
+    await archiveDialog.getByRole("button", { name: "Archive repository" }).click();
+    await page.waitForURL(`${APP}/`);
     await expect(section("onboarding")).toBeHidden();
     await expect(section("finance")).toBeVisible();
+    expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
+    const archived = d1Rows(
+      app,
+      "SELECT repository, archived_by, archived FROM archived_repositories WHERE repository = 'onboarding'",
+    );
+    expect(archived).toHaveLength(1);
+    expect(archived[0]?.["archived_by"]).toBe("alice@example.com");
+    expect(String(archived[0]?.["archived"])).not.toBe("");
+
+    // Its pages and links give 404, and the MCP tools show, remote and publish refuse it.
+    const archivedPage = await fetch(`${APP}/repositories/onboarding`, {
+      headers: { Cookie: `aula-session=${session}` },
+    });
+    expect(archivedPage.status).toBe(404);
+    for (const link of [
+      `${APP}/r/onboarding/two-columns-short/`,
+      `${APP}/r/onboarding/@${firstWeek}/two-columns-short/`,
+    ]) {
+      const answer = await fetch(link, { redirect: "manual" });
+      expect(answer.status, link).toBe(404);
+    }
+    const shown = await tool(bearer, "show", { links: [`${APP}/r/onboarding/two-columns-short/`] });
+    expect(shown.refused).toBe(true);
+    expect(shown.text).toContain("the repository onboarding is archived");
+    const refusedRemote = await tool(bearer, "remote", { repository: "onboarding" });
+    expect(refusedRemote.refused).toBe(true);
+    expect(refusedRemote.text).toContain("the repository onboarding is archived");
+    const refusedPublish = await tool(bearer, "publish", { repository: "onboarding", commit: firstWeek });
+    expect(refusedPublish.refused).toBe(true);
+    expect(refusedPublish.text).toContain("the repository onboarding is archived");
+
+    // A push is refused with the same message, and a new repository of the name is refused too.
+    gitOk(onboarding, "switch", "first-week");
+    await writeFile(join(onboarding, "archived.txt"), "after archive\n");
+    gitOk(onboarding, "add", ".");
+    gitOk(onboarding, "commit", "-m", "after archive");
+    const push = git(onboarding, "push", "origin", "first-week");
+    expect(push.status).not.toBe(0);
+    expect(push.output).toContain("the repository onboarding is archived");
+    const duplicate = await actionAs(session, "/repositories", "POST", { name: "onboarding" });
+    expect(duplicate.status).toBe(200);
+    expect(await duplicate.text()).toContain("the repository onboarding is archived");
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
   });
 

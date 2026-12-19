@@ -8,7 +8,7 @@ import http from "isomorphic-git/http/web";
 
 import { memoryFs } from "./memory-fs.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
-import { headsOf } from "./records.ts";
+import { archivedRepositories, headsOf } from "./records.ts";
 
 /** The branch that only publish moves. */
 export const MAIN = "refs/heads/main";
@@ -82,6 +82,7 @@ export async function list(artifacts: Artifacts, db: D1Database): Promise<Reposi
     names.push(...page.repos.map(({ name }) => name));
     cursor = page.cursor;
   } while (cursor != null);
+  const archived = new Set(await archivedRepositories(db));
   const heads = new Map<string, { name: string; commit: string }[]>();
   for (const { repository: repoName, branch, commit } of await headsOf(db)) {
     const listed = heads.get(repoName) ?? [];
@@ -89,6 +90,7 @@ export async function list(artifacts: Artifacts, db: D1Database): Promise<Reposi
     heads.set(repoName, listed);
   }
   return names
+    .filter((name) => !archived.has(name))
     .toSorted((a, b) => a.localeCompare(b))
     .map((repoName) => ({
       repository: repoName,

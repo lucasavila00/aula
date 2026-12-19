@@ -1,9 +1,41 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { relative } from "node:path";
 
 import { defineConfig, type Plugin, type TestProjectInlineConfiguration, type ViteUserConfig } from "vitest/config";
+import { BaseSequencer, type TestSpecification } from "vitest/node";
 
 import { aulaFiles } from "./packages/aula/src/node.ts";
+
+/** In CI the runner has 4 cores and the main process does no test work: Vitest's default leaves
+ * one core idle (`availableParallelism() - 1`), which makes the CPU-bound files a quarter slower.
+ * Local runs keep one core for the editor. */
+const CI_WORKERS = process.env["CI"] ? { maxWorkers: 4 } : {};
+
+/** Starts the files with the largest declared timeout first, across every project: the default
+ * sequencer sorts by project name first, so all long narration files ran before the long node
+ * files, leaving workers idle at the end. The timeout says how slow a file is allowed to be; ties
+ * go to the larger file. */
+class SlowestFirstSequencer extends BaseSequencer {
+  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+    const cost = new Map(
+      files.map((file) => {
+        const text = readFileSync(file.moduleId, "utf8");
+        let timeout = 5_000;
+        for (const match of text.matchAll(/timeout:\s*([\d_]+)/gu)) {
+          timeout = Math.max(timeout, Number((match[1] ?? "").replaceAll("_", "")));
+        }
+        return [file, timeout * 1_000_000 + statSync(file.moduleId).size] as const;
+      }),
+    );
+    return [...files].sort((a, b) => {
+      const groupOrder = a.project.config.sequence.groupOrder - b.project.config.sequence.groupOrder;
+      if (groupOrder !== 0) return groupOrder;
+      const slower = (cost.get(b) ?? 0) - (cost.get(a) ?? 0);
+      if (slower !== 0) return slower;
+      return a.project.name.localeCompare(b.project.name) || a.moduleId.localeCompare(b.moduleId);
+    });
+  }
+}
 
 // One Vitest run from the workspace root over every aula package. Mocks are forbidden
 // (oxlint.config.ts): tests pass plain fake DIY capabilities.
@@ -54,6 +86,7 @@ export function testsIn(folder?: string): ViteUserConfig {
     {
       extends: true,
       test: {
+        ...CI_WORKERS,
         name: "node",
         include:
           only == null
@@ -65,6 +98,7 @@ export function testsIn(folder?: string): ViteUserConfig {
     {
       extends: true,
       test: {
+        ...CI_WORKERS,
         name: "dom",
         include: [only == null ? DOM_TESTS : `${only}/**/*.dom.test.ts`],
         environment: "happy-dom",
@@ -73,13 +107,13 @@ export function testsIn(folder?: string): ViteUserConfig {
   ];
   const narration = NARRATION_TESTS.filter((file) => only == null || file.startsWith(`${only}/`));
   if (narration.length > 0) {
-    projects.push({ extends: true, test: { name: "narration", include: narration } });
+    projects.push({ extends: true, test: { ...CI_WORKERS, name: "narration", include: narration } });
   }
   if (only == null) {
     // The example kit, with its own config: the one of a user's kit (reference/kits.md of aula-method, "Tests").
     projects.push({
       extends: "examples/example-kit/vitest.config.ts",
-      test: { name: "kit", root: "examples/example-kit", isolate: false },
+      test: { ...CI_WORKERS, name: "kit", root: "examples/example-kit", isolate: false },
     });
   }
   return defineConfig({
@@ -99,6 +133,7 @@ export function testsIn(folder?: string): ViteUserConfig {
       // the engine, the G2P data and MathJax load one time for each worker, not for each file
       // (`nodeEngine()` of `@beff/aula/node`; the first formula loads MathJax).
       isolate: false,
+      sequence: { sequencer: SlowestFirstSequencer },
       projects,
     },
   });

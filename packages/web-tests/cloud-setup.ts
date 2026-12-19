@@ -80,8 +80,15 @@ function keycloak() {
     "-v",
     `${REALMS}:/opt/keycloak/data/import:ro`,
   ];
-  return started("docker", [...args, KEYCLOAK_IMAGE, "start-dev", "--import-realm"], {}, "Listening on:", () =>
-    execFileSync("docker", ["rm", "-f", name], { stdio: "ignore" }),
+  // The admin user of the tests uses the admin REST API to revoke the client's offline tokens:
+  // the sign-in asks for offline_access, whose tokens survive a browser sign-out.
+  const admin = ["-e", "KC_BOOTSTRAP_ADMIN_USERNAME=admin", "-e", "KC_BOOTSTRAP_ADMIN_PASSWORD=admin"];
+  return started(
+    "docker",
+    [...args, ...admin, KEYCLOAK_IMAGE, "start-dev", "--import-realm"],
+    {},
+    "Listening on:",
+    () => execFileSync("docker", ["rm", "-f", name], { stdio: "ignore" }),
   );
 }
 
@@ -427,11 +434,17 @@ export interface Tokens {
   readonly expiresIn: number;
 }
 
+const fetchTimeout = (seconds: number): AbortSignal => AbortSignal.timeout(seconds * 1000);
+
 /** The answer of /token of the app to `grant`: its status, and the tokens or the error. */
 export async function appToken(
   grant: Record<string, string>,
 ): Promise<{ status: number; tokens: Tokens | null | undefined; error: string | null | undefined }> {
-  const answer = await fetch(`${APP}/token`, { method: "POST", body: new URLSearchParams(grant) });
+  const answer = await fetch(`${APP}/token`, {
+    method: "POST",
+    body: new URLSearchParams(grant),
+    signal: fetchTimeout(120),
+  });
   const json: unknown = await answer.json();
   const field = (name: string): unknown => Reflect.get(Object(json), name);
   const access = field("access_token");
@@ -479,17 +492,19 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
     authorize.searchParams.set(name, value);
   }
   const page = await context.newPage();
-  await page.goto(authorize.href);
+  await page.goto(authorize.href, { timeout: 60_000 });
   await expect(page.getByText("Allow the MCP client of the tests to use aula-cloud?")).toBeVisible();
   await expect(page.getByText("An app on your computer")).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   const back = (url: URL) => url.href.startsWith(`${callback.url}?`);
-  await page.waitForURL((url) => back(url) || url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
+  await page.waitForURL((url) => back(url) || url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`), {
+    timeout: 60_000,
+  });
   if (!back(new URL(page.url()))) {
     await page.locator("#username").fill("alice");
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
-    await page.waitForURL(back);
+    await page.waitForURL(back, { timeout: 60_000 });
   }
   const returned = new URL(page.url()).searchParams;
   await page.close();
@@ -513,19 +528,52 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
 export async function webSession(context: BrowserContext): Promise<string> {
   const page = await context.newPage();
   try {
-    await page.goto(`${APP}/login?next=%2F`);
+    await page.goto(`${APP}/login?next=%2F`, { timeout: 60_000 });
     if (page.url().startsWith(`${ISSUER}/protocol/openid-connect/auth`)) {
       await page.locator("#username").fill("alice");
       await page.locator("#password").fill("alice");
       await page.locator("#kc-login").click();
     }
-    await page.waitForURL(`${APP}/`);
+    await page.waitForURL(`${APP}/`, { timeout: 60_000 });
   } finally {
     await page.close();
   }
   const session = (await context.cookies(APP)).find((one) => one.name === "aula-session")?.value;
   if (session == null || session === "") throw new Error("the web app signed in with no aula-session cookie");
   return session;
+}
+
+/** Ends the sessions of alice at the issuer for the app's client: revokes her consent and offline
+ * tokens through the admin API of Keycloak. A browser sign-out keeps offline tokens alive. */
+export async function endIssuerSession(): Promise<void> {
+  const token = await fetch(`${KEYCLOAK}/realms/master/protocol/openid-connect/token`, {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "password",
+      client_id: "admin-cli",
+      username: "admin",
+      password: "admin",
+    }),
+    signal: fetchTimeout(30),
+  });
+  expect(token.status).toBe(200);
+  const admin = String(Reflect.get(Object(await token.json()), "access_token"));
+  const headers = { Authorization: `Bearer ${admin}` };
+  const answer = await fetch(`${KEYCLOAK}/admin/realms/aula/users?username=alice&exact=true`, {
+    headers,
+    signal: fetchTimeout(30),
+  });
+  expect(answer.status).toBe(200);
+  const listed: unknown = await answer.json();
+  const first: unknown = Array.isArray(listed) ? listed[0] : null;
+  const id = Reflect.get(Object(first), "id");
+  if (typeof id !== "string" || id === "") throw new Error("Keycloak has no user alice");
+  const revoked = await fetch(`${KEYCLOAK}/admin/realms/aula/users/${encodeURIComponent(id)}/consents/aula-cloud`, {
+    method: "DELETE",
+    headers,
+    signal: fetchTimeout(30),
+  });
+  expect(revoked.status).toBe(204);
 }
 
 /** A call of the MCP server, with the token `bearer`. */
