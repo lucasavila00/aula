@@ -1,7 +1,7 @@
 import { PAGE_DATA_ID } from "aula-site";
 import { expect, test } from "vitest";
 
-import { pageData } from "../src/page-data.ts";
+import { hostVoices, pageData } from "../src/page-data.ts";
 
 /** A page at `baseURI` whose data element has the text `text` (null: the page has no such element). */
 const page = (baseURI: string, text: string | null | undefined) => {
@@ -67,4 +67,17 @@ test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field
   expect(() => pageData(page(at, "[]"))).toThrow(
     `the page's data (#${PAGE_DATA_ID}): expected object, received: Array`,
   );
+});
+
+test("hostVoices reads the aula-voice meta elements, trimming and ignoring empty ones", () => {
+  const metas = [
+    { getAttribute: (name: string) => (name === "content" ? " cloud/voice " : null) },
+    { getAttribute: () => null },
+    { getAttribute: (name: string) => (name === "content" ? "  " : null) },
+    { getAttribute: (name: string) => (name === "content" ? "phonon/zoey" : null) },
+  ];
+  const document = {
+    querySelectorAll: (selector: string) => (selector === 'meta[name="aula-voice"]' ? metas : []),
+  };
+  expect(hostVoices(document)).toEqual(["cloud/voice", "phonon/zoey"]);
 });

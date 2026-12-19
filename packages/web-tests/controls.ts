@@ -1,14 +1,12 @@
 // A click on a control of the player, as a viewer with a mouse does it. During play the controls
 // over the picture hide, and a hidden control takes no click (#1039): the viewer moves the mouse
 // over the player first, which shows them.
-import type { Locator, Page } from "@playwright/test";
+import type { FrameLocator, Locator, Page } from "@playwright/test";
 
-/** Moves the mouse over the player of `target`'s page, then clicks `target`. */
-export async function press(target: Locator): Promise<void> {
-  await target
-    .page()
-    .locator("main .player .stage")
-    .hover({ position: { x: 8, y: 8 } });
+/** Moves the mouse over the player of `target`'s page, then clicks `target`. `frame` is the
+ * iframe of `target` when the player is in one (the app's video page): its stage is there. */
+export async function press(target: Locator, frame?: FrameLocator | null | undefined): Promise<void> {
+  await (frame ?? target.page()).locator("main .player .stage").hover({ position: { x: 8, y: 8 } });
   await target.click();
 }
 
