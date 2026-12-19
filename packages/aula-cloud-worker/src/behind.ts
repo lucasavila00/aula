@@ -10,7 +10,7 @@ import { readSite } from "./site.ts";
 declare const AULA_VERSION: string;
 
 /** The numbers of a version `x.y.z`, or null when it is not one. */
-function triple(version: string): readonly [number, number, number] | null {
+function triple(version: string): readonly [number, number, number] | null | undefined {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
   if (match?.[1] == null || match[2] == null || match[3] == null) return null;
   return [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -18,7 +18,7 @@ function triple(version: string): readonly [number, number, number] | null {
 
 /** Whether `site` was made with an older aula than this app, by semver of `x.y.z`. A version that
  * is not `x.y.z` is not older. The same version, or a newer one, is not older. */
-export function behind(site: { readonly aula: string }): boolean {
+function behind(site: { readonly aula: string }): boolean {
   const made = triple(site.aula);
   const app = triple(AULA_VERSION);
   if (made == null || app == null) return false;
@@ -28,19 +28,25 @@ export function behind(site: { readonly aula: string }): boolean {
 }
 
 /** The warning of a passed build whose site is older than this app, or null. */
-export async function behindOfBuild(bucket: R2Bucket, built: Built | null | undefined): Promise<string | null> {
+export async function behindOfBuild(
+  bucket: R2Bucket,
+  built: Built | null | undefined,
+): Promise<string | null | undefined> {
   const aula = await aulaOfBuild(bucket, built);
   return aula == null ? null : behindWarning(aula, AULA_VERSION);
 }
 
 /** The list line of a passed build whose site is older than this app, or null. */
-export async function behindListOfBuild(bucket: R2Bucket, built: Built | null | undefined): Promise<string | null> {
+export async function behindListOfBuild(
+  bucket: R2Bucket,
+  built: Built | null | undefined,
+): Promise<string | null | undefined> {
   const aula = await aulaOfBuild(bucket, built);
   return aula == null ? null : behindListLine(aula, AULA_VERSION);
 }
 
 /** The aula of a passed build whose site is older than this app, or null. */
-async function aulaOfBuild(bucket: R2Bucket, built: Built | null | undefined): Promise<string | null> {
+async function aulaOfBuild(bucket: R2Bucket, built: Built | null | undefined): Promise<string | null | undefined> {
   if (built == null || "errors" in built) return null;
   const site = await readSite(bucket, built.site);
   if (site == null || !behind(site)) return null;
