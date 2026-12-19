@@ -104,6 +104,18 @@ impl Guest for Component {
     ) -> Result<(), Diagnostic> {
         run(|| crate::cues::keep(&cues, &build, &key, &timing))
     }
+    fn cue_hash(build: String, key: CueKey) -> String {
+        crate::cues::hash(&build, &key)
+    }
+    fn finished_cue(speech: CueSpeech) -> Vec<u8> {
+        crate::cues::finished(&speech)
+    }
+    fn read_finished_cue(bytes: Vec<u8>) -> Result<CueSpeech, Diagnostic> {
+        run(|| crate::cues::read_finished(&bytes))
+    }
+    fn speech_wav(wav: Vec<u8>) -> Result<Vec<f32>, Diagnostic> {
+        run(|| crate::cues::speech_wav(&wav))
+    }
 }
 
 impl GuestTtsModel for TtsModelRes {

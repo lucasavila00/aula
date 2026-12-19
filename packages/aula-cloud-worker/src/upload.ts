@@ -6,7 +6,7 @@ import type { Settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { player } from "./players.ts";
-import { type SiteRecord, type SiteTarFile } from "./site.ts";
+import { CLOUD_VOICE_FILE, CUE_FOLDER, type SiteRecord, type SiteTarFile, type SiteVoice } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 
 /** The parts of one multipart upload: the subset of R2MultipartUpload that a site tar uses. */
@@ -77,6 +77,7 @@ export async function storeSite(
   env: StoreEnv,
   config: Settings,
   id: string,
+  cloud: SiteVoice | null | undefined,
 ): Promise<StoredSite | { readonly refused: Refusal }> {
   const files = new Map<string, SiteTarFile>();
   const manifests = new Map<string, string>();
@@ -93,6 +94,9 @@ export async function storeSite(
     const stream = indexedStream(body, parts, config.maxBytes, tooLarge, time);
     await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset, raw) => {
       if (PLAYER_FILES.test(path)) return;
+      if (path === CLOUD_VOICE_FILE || path.startsWith(`${CUE_FOLDER}/`)) {
+        throw new Refusal(400, `the site has ${path}: the media origin answers that path itself`);
+      }
       const isManifest = path === MANIFEST || path.endsWith(`/${MANIFEST}`);
       const isList = SITE_LIST.test(path);
       let source: string | null | undefined = null;
@@ -123,7 +127,7 @@ export async function storeSite(
       }),
     );
     const recordStart = Date.now();
-    await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site));
+    await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify({ ...site, cloud }));
     console.log(
       JSON.stringify({
         message: "aula-cloud store",

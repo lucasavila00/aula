@@ -26,6 +26,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/squash.ts` | The squash commit of a publish: its bytes, its one-object pack, its base version and the commits that it squashes. |
 | `src/changes.ts` | What a build changes, for the pages: its stored diff joined with the two snapshots. |
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, which writes the new head to the ref cache, and the Durable Object `Builder`), the snapshot and branch diff of each build, the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
+| `src/narration.ts` | The voice `cloud/voice` (ADR 32): the requests of the step `narration` of the Container (`Narration`: the missing cues, the speech of Cloudflare AI, the store of each finished cue at `cues/<sha256>`), and `DevAI`, the `AI` binding of `aula-cloud wrangler --dev`. |
 | `src/records.ts` | The `builds` and `archived_repositories` tables of D1, made on first use: the lists, the pages and the top bar of a video page. |
 | `src/preferences.ts` | The `preferences` table of D1, made on first use with no migration: the developer mode of each person and `POST /api/preferences`. |
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |

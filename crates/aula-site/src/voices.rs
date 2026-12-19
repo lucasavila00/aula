@@ -133,11 +133,12 @@ const PHONON_40M_ES: [Pin; 3] = [
 
 /// The voices, by id `<provider>/<voice>`: `aula/aula` (aula's own voice, which learns from
 /// Kokoro's British voice bf_emma; its files are the aula-voice weight file of each language),
-/// then the English voices of Phonon, its Brazilian Portuguese voices and its Spanish voices. The
+/// `cloud/voice` (Cloudflare AI on aula-cloud: it speaks every language, and has no files), then
+/// the English voices of Phonon, its Brazilian Portuguese voices and its Spanish voices. The
 /// license of each is the license of its model: a `CC-BY-NC-4.0` voice (Phonon 40M) is
 /// non-commercial. A Phonon voice's files are the weights, the tokenizer and the config of its
 /// model, then its own file.
-pub(crate) const VOICES: [Voice; 63] = [
+pub(crate) const VOICES: [Voice; 64] = [
     Voice {
         id: "aula/aula",
         provider: Provider::Aula,
@@ -146,6 +147,16 @@ pub(crate) const VOICES: [Voice; 63] = [
         gender: Gender::Female,
         description: "Fast, and loaded by default. aula's own voice.",
         license: "Apache-2.0",
+        files: &[],
+    },
+    Voice {
+        id: "cloud/voice",
+        provider: Provider::Cloud,
+        locale: "mul",
+        name: "Cloud",
+        gender: Gender::Female,
+        description: "Cloudflare AI speaks it. Only aula-cloud has it.",
+        license: "Cloudflare AI",
         files: &[],
     },
     Voice {

@@ -23,6 +23,13 @@ export interface Env {
   readonly OIDC_CLIENT_ID?: string | null | undefined;
   readonly OIDC_CLIENT_SECRET?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
+  /** The voice of the model of `cloud/voice` (narration.ts): `.env` of the install, else `Kore`. */
+  readonly CLOUD_VOICE?: string | null | undefined;
+  /** Cloudflare AI, which speaks `cloud/voice` (narration.ts): the `AI` binding, or the entrypoint
+   * `DevAI` with `aula-cloud wrangler --dev`. */
+  readonly AI: {
+    run(model: string, input: { readonly text: string; readonly voice: string }): unknown;
+  };
   /** The registry of a player package: npm, or the fake registry of the cloud tests. */
   readonly PLAYER_REGISTRY?: string | null | undefined;
   /** The D1 database: the records of the builds (records.ts makes its table) and the preferences. */

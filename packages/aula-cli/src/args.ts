@@ -167,6 +167,13 @@ export const COMMANDS = {
     description:
       "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module.",
   },
+  narrate: {
+    arguments: [{ name: "<url>", about: "the narration service of the build of aula-cloud" }],
+    options: [],
+    summary: "The narration of cloud/voice, for the build of aula-cloud only.",
+    description:
+      "The narration of cloud/voice: only the build of a commit on aula-cloud runs it. For each cue of each video (drafts too), it asks <url> whether aula-cloud has its finished cue. For each cue that it does not have, Cloudflare AI speaks each sentence through <url>, aula-voice speaks the same cue, and the command sends the finished cue (its audio and the time of each word) to <url>. A failed request stops it with the error.",
+  },
   diff: {
     arguments: [
       {

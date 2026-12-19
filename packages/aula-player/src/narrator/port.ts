@@ -61,7 +61,7 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       port.postMessage({ id, words, voice, language, text } satisfies SpeakRequest);
     });
   return {
-    workers: (provider) => (provider === "aula" ? workers.aulaVoice : workers.phonon),
+    workers: (provider) => (provider === "phonon" ? workers.phonon : workers.aulaVoice),
     speak: async (cue, voice): Promise<Speech | null | undefined> => {
       const answer = await ask(cue, voice);
       if (answer.kind === "dropped") return null;

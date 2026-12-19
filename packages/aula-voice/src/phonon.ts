@@ -6,10 +6,8 @@
 // - One call of the runtime for each sentence of the cue (the `sentences` of the script cue), with
 //   its `plain` words joined with one space (`sentenceTexts` of the engine). The inputs of the
 //   runtime are constants, so a cue gives the same samples on each run.
-// - Phonon gives no word times. aula-voice speaks the same cue (the reference), and the engine
-//   (`warpedSpeech`) paces the sounds as for every voice and maps the start of each word of the
-//   reference to the Phonon speech. The start of each sentence is an anchor: it is exact in both
-//   sounds.
+// - Phonon gives no word times: its speech is warped against aula-voice's speech of the same cue
+//   (warped.ts).
 // - `time` is `speak` with no samples, as for each voice (`speechNarrator`).
 // - The predicted clock (`predict`, #1362) is the clock of the reference, aula-voice: Phonon does
 //   not run for it.
@@ -20,7 +18,6 @@ import {
   type AssetsCapability,
   catalogVoice,
   getCatalogMemoized,
-  getEngineMemoized,
   fault,
   inStep,
   type RunStorageCapability,
@@ -29,8 +26,9 @@ import {
 } from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
-import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
+import type { Narrator } from "./narrator.ts";
 import { getAulaVoiceNarratorMemoized, speechNarrator } from "./speech-narrator.ts";
+import { warpedSpeech } from "./warped.ts";
 
 /** The runtime: the raw module of `phonon-tts`, loaded. */
 export type PhononRuntime = Pick<typeof Raw, "Model">;
@@ -181,7 +179,7 @@ export function getPhononNarratorMemoized(
     const base = speechNarrator(
       async (words, text) => ({
         _tag: "Right" as const,
-        right: await speech(capabilities, words, text, sound, reference),
+        right: await warpedSpeech(capabilities, words, text, sound, reference),
       }),
       // The predicted clock is aula-voice's, whatever the voice: Phonon does not run.
       (words, text) => reference.predict(words, text),
@@ -208,37 +206,4 @@ function join(frames: readonly Float32Array[]): Float32Array {
     at += frame.length;
   }
   return out;
-}
-
-/** The speech of a cue: each sentence by `sound`, paced, and the start of each word from the
- * speech of the reference by the warp (`warpedSpeech` of the engine). */
-async function speech(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  words: readonly string[],
-  text: TextCue,
-  sound: (text: string) => Promise<Float32Array>,
-  reference: Narrator,
-): Promise<Speech> {
-  // The engine has the sentences and paces the speech.
-  const { tts } = await getEngineMemoized(capabilities);
-  const { sampleRate } = await getCatalogMemoized(capabilities);
-  const cue = cueText(text.plain, text);
-  const sounds = await Promise.all(tts.sentenceTexts(cue).map((sentence) => sound(sentence)));
-  const said = await reference.speak(words, text);
-  const { samples, clock } = tts.warpedSpeech(sounds, cue, {
-    samples: said.samples,
-    clock: {
-      samples: said.samples.length,
-      words: said.words,
-      ...(said.sentences == null ? {} : { sentences: said.sentences }),
-      ...(said.sounds == null ? {} : { sounds: said.sounds }),
-    },
-  });
-  return {
-    samples,
-    sampleRate,
-    words: clock.words,
-    sentences: clock.sentences,
-    sounds: clock.sounds,
-  };
 }

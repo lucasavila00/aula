@@ -35,6 +35,17 @@ export function pageData(document: {
   return { ...data, weights: { ...data.weights, url: new URL(data.weights.url, document.baseURI).href } };
 }
 
+/** The voices that the host of the page adds to the voices of the site: the content of each
+ * `<meta name="aula-voice" content="<voice>">`. aula-cloud adds `cloud/voice` to the pages whose
+ * build made its cues; `aula site` and `aula web` add none. */
+export function hostVoices(document: {
+  querySelectorAll(selector: string): Iterable<{ getAttribute(name: string): string | null | undefined }>;
+}): string[] {
+  return [...document.querySelectorAll('meta[name="aula-voice"]')]
+    .map((meta) => meta.getAttribute("content")?.trim() ?? "")
+    .filter((voice) => voice !== "");
+}
+
 /** The language of the repository, from the page's data. */
 export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): NarrationLanguage =>
   pageData(capabilities.document).language;
@@ -48,7 +59,7 @@ export function readSite(capabilities: Capabilities<DocumentCapability | PageCap
   const data = pageData(capabilities.document);
   return {
     language: data.language,
-    voices: data.voices,
+    voices: [...data.voices, ...hostVoices(capabilities.document)],
     weights: data.weights,
     isolationFailed:
       !capabilities.page.isolated && capabilities.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),

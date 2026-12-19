@@ -38,6 +38,8 @@ const tested = await nodeEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes/index.ts";
 
+const cloudVoice = () => planned(tested, () => getEngine(tested).site.runVoice("cloud/voice", "aula/aula", "en"));
+
 const unknownVoice = () => planned(tested, () => getEngine(tested).site.runVoice("nope", "aula/aula", "en"));
 
 test("--voice with a name that is not a voice is voice-unknown, and lists the voices", async () => {
@@ -53,6 +55,16 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
   expect(unknownVoice).toThrow(
     expect.objectContaining({
       diagnostics: [expect.objectContaining({ code: "voice-unknown", hint: expect.stringContaining("phonon/maeve") })],
+    }),
+  );
+});
+
+test("--voice cloud/voice is voice-cloud: only aula-cloud speaks it", async () => {
+  await using run = await videoRun(await nodeEngine());
+  expect(cloudVoice).toThrow("only aula-cloud speaks cloud/voice");
+  expect(cloudVoice).toThrow(
+    expect.objectContaining({
+      diagnostics: [expect.objectContaining({ code: "voice-cloud", hint: expect.not.stringContaining("cloud/voice") })],
     }),
   );
 });

@@ -59,7 +59,7 @@ test("a site over the limit is refused with 413", async () => {
       controller.close();
     },
   });
-  const stored = await storeSite(body, env, config, "abcdefghijkl");
+  const stored = await storeSite(body, env, config, "abcdefghijkl", null);
   expect("refused" in stored && stored.refused.status).toBe(413);
   if (!("refused" in stored)) throw new Error("no refusal");
   expect(stored.refused.message).toBe("the site is larger than 2 MB");

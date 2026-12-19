@@ -36,6 +36,7 @@ fn voice(voice: &catalog::Voice) -> Voice {
         provider: match voice.provider {
             catalog::Provider::Aula => Provider::Aula,
             catalog::Provider::Phonon => Provider::Phonon,
+            catalog::Provider::Cloud => Provider::Cloud,
         },
         locale: voice.locale.to_string(),
         name: voice.name.to_string(),
