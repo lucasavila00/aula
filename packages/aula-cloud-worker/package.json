@@ -23,7 +23,8 @@
     "aula-cloud-core": "workspace:*",
     "aula-ui": "workspace:*",
     "isomorphic-git": "1.45.14",
-    "jose": "6.3.1"
+    "jose": "6.3.1",
+    "jsonc-parser": "3.3.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261216.1",

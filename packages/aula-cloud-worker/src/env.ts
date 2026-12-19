@@ -1,5 +1,5 @@
-// The bindings and the settings of the Worker. The wrangler.jsonc of an install (example/ of
-// @beff/aula-cloud) has the bindings, and the settings as vars; OIDC_CLIENT_SECRET is a secret
+// The bindings and the settings of the Worker. The Wrangler config that `npx aula-cloud wrangler`
+// writes has the bindings, and the settings of aula-cloud.jsonc as vars; OIDC_CLIENT_SECRET is a secret
 // of the Worker. `wrangler dev` reads it from .dev.vars too.
 
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
@@ -62,6 +62,15 @@ export interface Settings {
   readonly visibility: "public" | "private";
 }
 
+/** The field of aula-cloud.jsonc that gives each var. */
+const FIELDS = {
+  APP_URL: "app",
+  MEDIA_URL: "media",
+  OIDC_ISSUER: "issuer",
+  OIDC_CLIENT_ID: "clientId",
+  AULA_LANGUAGE: "language",
+} as const;
+
 function setting(
   env: Env,
   name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "OIDC_CLIENT_ID" | "OIDC_CLIENT_SECRET" | "AULA_LANGUAGE",
@@ -71,7 +80,7 @@ function setting(
     throw new Error(
       name === "OIDC_CLIENT_SECRET"
         ? `${name} is not set: run npx wrangler secret put ${name}`
-        : `${name} is not set: add it to the vars of wrangler.jsonc, then run npx wrangler deploy`,
+        : `${name} is not set: set ${FIELDS[name]} in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy`,
     );
   }
   return value;

@@ -1,5 +1,5 @@
 // The Worker of aula-cloud: @beff/aula-cloud exports it, and an install (example/ of that package)
-// deploys it with `npx wrangler deploy`. See the README of @beff/aula-cloud.
+// deploys it with `npx aula-cloud wrangler` and `npx wrangler deploy`. See the README of @beff/aula-cloud.
 //
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
 // (`/mcp`) and its OAuth server (oauth.ts), the git URLs of the repositories (`/git/<repository>.git`),

@@ -1,0 +1,14 @@
+// The settings of the install. `npx aula-cloud wrangler` writes the Wrangler config from them.
+{
+  "$schema": "./node_modules/@beff/aula-cloud/install-schema.json",
+  // The app and the media origin: two custom domains of the Worker.
+  "app": "https://videos.example.com",
+  "media": "https://media.example.com",
+  "issuer": "https://keycloak.example.com/realms/videos",
+  // The client of the app at the issuer. Its secret is the secret OIDC_CLIENT_SECRET.
+  "clientId": "aula-cloud",
+  // The language of the repositories that the app builds: en, pt-BR or es.
+  "language": "en",
+  // public shows the published videos to anyone; private needs a sign-in.
+  "visibility": "private",
+}

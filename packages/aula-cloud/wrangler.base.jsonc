@@ -1,35 +1,21 @@
-// An install of aula-cloud. A company changes `routes` and `vars`; the rest comes from the
-// release of @beff/aula-cloud (its changelog says when a line here changes).
+// The Wrangler config of this release of aula-cloud. `npx aula-cloud wrangler` adds the routes and
+// the vars of the install's aula-cloud.jsonc, and writes the result to .aula-cloud/wrangler.jsonc
+// of the install. The paths are from that folder.
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
+  "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "aula-cloud",
-  // The Worker, its Durable Object, its Workflow and its entrypoints: src/index.js exports them
-  // from @beff/aula-cloud.
-  "main": "src/index.js",
+  // The Worker, its Durable Object, its Workflow and its entrypoints.
+  "main": "../node_modules/@beff/aula-cloud/dist/worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  // Workers Logs: the logs of the Worker, its Durable Objects and its Workflows.
+  // Workers Logs: the logs of the Worker, its Durable Objects and its Workflows. With "traces": true
+  // in aula-cloud.jsonc, the command adds the traces.
   "observability": { "enabled": true },
-  // The app and the media origin: two custom domains of the Worker.
-  "routes": [
-    { "pattern": "videos.example.com", "custom_domain": true },
-    { "pattern": "media.example.com", "custom_domain": true },
-  ],
-  "vars": {
-    "APP_URL": "https://videos.example.com",
-    "MEDIA_URL": "https://media.example.com",
-    "OIDC_ISSUER": "https://keycloak.example.com/realms/videos",
-    "OIDC_CLIENT_ID": "aula-cloud",
-    // The language of the repositories that the app builds: en, pt-BR or es.
-    "AULA_LANGUAGE": "en",
-    // public shows the published videos to anyone; private needs a sign-in.
-    "VISIBILITY": "private",
-  },
   // A deploy stops when the Worker does not have this secret.
   "secrets": { "required": ["OIDC_CLIENT_SECRET"] },
   // The web app.
   "assets": {
-    "directory": "./node_modules/@beff/aula-cloud/dist/public",
+    "directory": "../node_modules/@beff/aula-cloud/dist/public",
     "binding": "ASSETS",
     "run_worker_first": true,
   },
@@ -46,7 +32,7 @@
     {
       "class_name": "Builder",
       "scheduling_policy": "durable_object",
-      "images": { "base": { "dockerfile": "./node_modules/@beff/aula-cloud/container/Dockerfile" } },
+      "images": { "base": { "dockerfile": "../node_modules/@beff/aula-cloud/container/Dockerfile" } },
     },
   ],
   "durable_objects": { "bindings": [{ "name": "BUILDER", "class_name": "Builder" }] },

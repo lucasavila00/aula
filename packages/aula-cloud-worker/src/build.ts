@@ -29,7 +29,7 @@ import type { Diff, Snapshot, StoredDiff } from "aula-cloud-core";
 
 import { stopContainer } from "./container.ts";
 import { type Env, settings } from "./env.ts";
-import { Parsers } from "./parsers.ts";
+import { Parsers } from "../cli/parsers.ts";
 import { concat } from "./pkt.ts";
 import { ownPlayer, PLAYER_MANIFEST, player, playerOrRefusal } from "./players.ts";
 import {
@@ -669,7 +669,7 @@ export class Builder extends DurableObject<Env> {
   private async otherLanguage(container: Container): Promise<string> {
     if (this.missing.length === 0) return "";
     const { language } = settings(this.env);
-    const own = `this app builds repositories in ${language} (AULA_LANGUAGE=${language} of wrangler.jsonc), and R2 has only their hosted files`;
+    const own = `this app builds repositories in ${language} (language ${language} of aula-cloud.jsonc), and R2 has only their hosted files`;
     const version = await cliVersion(container);
     let hosted: unknown = null;
     if (version != null) {
@@ -690,7 +690,10 @@ export class Builder extends DurableObject<Env> {
    * (with a read token that only the Worker holds), and reads of npm and of aula's hosted files. */
   private async box(repository: string): Promise<Box> {
     const container = this.ctx.container;
-    if (container == null) throw new Error("the Builder has no Container: wrangler.jsonc must give it one");
+    if (container == null)
+      throw new Error(
+        "the Builder has no Container: the Wrangler config must give it one (run npx aula-cloud wrangler)",
+      );
     await stopContainer(container);
     const repo = await openRepository(this.env.ARTIFACTS, repository);
     if (repo == null) throw new Error(`there is no repository ${repository}`);
@@ -707,7 +710,10 @@ export class Builder extends DurableObject<Env> {
     const { app } = settings(this.env);
     if (app.protocol === "https:") await container.interceptOutboundHttps(app.host, hosted);
     const image = container.images["base"];
-    if (image == null) throw new Error("the Builder has no image base: wrangler.jsonc must give it one");
+    if (image == null)
+      throw new Error(
+        "the Builder has no image base: the Wrangler config must give it one (run npx aula-cloud wrangler)",
+      );
     container.start({ image, enableInternet: false, instance: "standard-2", env: ENV });
     return {
       container,
@@ -854,8 +860,8 @@ function pushed(event: unknown): PushEvent | null | undefined {
   return { repository, branch, commit: after };
 }
 
-/** The Workflow of each push event of Artifacts (triggers.events of wrangler.jsonc): it writes the
- * head of the branch in D1, and builds the commit of a branch that is not main. */
+/** The Workflow of each push event of Artifacts (triggers.events of wrangler.base.jsonc): it writes
+ * the head of the branch in D1, and builds the commit of a branch that is not main. */
 export class Build extends WorkflowEntrypoint<Env> {
   override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<null> {
     const push = pushed(event.payload);

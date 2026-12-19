@@ -1,6 +1,6 @@
 // What the test of aula-cloud (tests/cloud.spec.ts) uses: a real Keycloak in Docker (the realm of
 // keycloak/), an install of the packed @beff/aula-cloud as a company has it (a copy of example/
-// of the package, `npm install`), `wrangler dev` with the local URLs in .dev.vars (Wrangler, with
+// of the package, `npm install`, `npx aula-cloud wrangler`), `wrangler dev` with the local URLs in .dev.vars (Wrangler, with
 // its Containers in Docker), the sign-in of an MCP client at the OAuth server of the app, and the
 // calls of the MCP server.
 //
@@ -105,7 +105,7 @@ export async function wranglerDev(app: string, log: string, registry: string) {
       "--ip",
       "127.0.0.1",
       // The Worker sees the real local origins (the app and the media origin are two host names),
-      // not the host of the first route of wrangler.jsonc.
+      // not the host of the first route of the generated config.
       "--no-infer-origin-from-routes",
       "--var",
       `PLAYER_REGISTRY:${registry}`,
@@ -320,8 +320,11 @@ export const test = base.extend<
   ],
 });
 
+/** The Wrangler config that `npx aula-cloud wrangler` writes in an install. */
+export const GENERATED_CONFIG = ".aula-cloud/wrangler.jsonc";
+
 /** The settings of `wrangler dev` (.dev.vars of the install): the local URLs and issuer, and the
- * secret of the client. They win over the vars of wrangler.jsonc. The client of the Keycloak of
+ * secret of the client. They win over the vars of the generated config. The client of the Keycloak of
  * the tests is a test client: its secret is not secret. */
 const DEV_VARS: Readonly<Record<string, string>> = {
   APP_URL: APP,
@@ -341,21 +344,15 @@ export async function setDevVar(app: string, name: string, value: string): Promi
 }
 
 /** An install in `app`, as a company makes it: a copy of example/ of @beff/aula-cloud, with
- * `cloud` (the packed @beff/aula-cloud) in place of the one on npm, after `npm install`, and the
- * .dev.vars of `wrangler dev`. Its R2 bucket gets a name: the r2 commands of Wrangler
- * (`wrangler()`, `r2Has`) name a bucket, and a local bucket with no name has none. */
+ * `cloud` (the packed @beff/aula-cloud) in place of the one on npm, after `npm install` and `npx
+ * aula-cloud wrangler`, and the .dev.vars of `wrangler dev`. The R2 bucket of the generated config
+ * gets a name: the r2 commands of Wrangler (`wrangler()`, `r2Has`) name a bucket, and a local bucket
+ * with no name has none. */
 export async function install(app: string, cloud: string): Promise<void> {
   await cp(join(ROOT, "packages/aula-cloud/example"), app, { recursive: true });
   const project: unknown = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
   Reflect.set(Object(Reflect.get(Object(project), "dependencies")), "@beff/aula-cloud", `file:${cloud}`);
   await writeFile(join(app, "package.json"), JSON.stringify(project, null, 2));
-  const config = await readFile(join(app, "wrangler.jsonc"), "utf8");
-  const named = config.replace(
-    '{ "binding": "BUNDLES" }',
-    '{ "binding": "BUNDLES", "bucket_name": "aula-cloud-bundles" }',
-  );
-  if (named === config) throw new Error("the wrangler.jsonc of example/ has no R2 binding BUNDLES");
-  await writeFile(join(app, "wrangler.jsonc"), named);
   await writeFile(
     join(app, ".dev.vars"),
     Object.entries(DEV_VARS)
@@ -363,6 +360,14 @@ export async function install(app: string, cloud: string): Promise<void> {
       .join(""),
   );
   run("npm", ["install", "--no-audit", "--no-fund"], app);
+  run("npx", ["aula-cloud", "wrangler"], app);
+  const config = await readFile(join(app, GENERATED_CONFIG), "utf8");
+  const named = config.replace(
+    '{ "binding": "BUNDLES" }',
+    '{ "binding": "BUNDLES", "bucket_name": "aula-cloud-bundles" }',
+  );
+  if (named === config) throw new Error("the generated Wrangler config has no R2 binding BUNDLES");
+  await writeFile(join(app, GENERATED_CONFIG), named);
 }
 
 /** aula's asset cache (`AULA_CACHE`, or ~/.cache/aula/assets): CI keeps it between runs. */

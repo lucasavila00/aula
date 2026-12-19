@@ -297,6 +297,8 @@ export default defineConfig({
           "packages/aula-player/src/webaudio.ts",
           "packages/aula-player/src/isolation/register.ts",
           "packages/aula-cli/src/cli.ts",
+          // The command of aula-cloud: its one top-level handler.
+          "packages/aula-cloud-worker/cli/main.ts",
           "packages/aula-cli/src/commands.ts",
           "packages/aula-cli/src/pool-node.ts",
           "packages/aula-cli/src/problems.ts",
@@ -607,6 +609,8 @@ export default defineConfig({
         // The Worker of aula-cloud runs in workerd, which gives each request the globals: every
         // file of it is its entry.
         "packages/aula-cloud-worker/src/*.ts",
+        // The command of aula-cloud: its entry.
+        "packages/aula-cloud-worker/cli/main.ts",
         "packages/aula-homepage/build.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-player/src/pool/pool-worker-main.ts",
@@ -719,12 +723,6 @@ export default defineConfig({
       },
     },
     VIDEO_CODE,
-    // The example install of aula-cloud re-exports the Worker of @beff/aula-cloud: that is its whole
-    // code.
-    {
-      files: ["packages/aula-cloud/example/**"],
-      rules: { "aula/no-re-export": "off" },
-    },
   ],
   settings: {
     react: {

@@ -8,24 +8,27 @@ Until aula v1, an install is disposable (ADR 27): no migration of data of an old
 
 | Package | Is |
 | --- | --- |
-| `@beff/aula-cloud` (this folder) | The published package: a library, the Worker of aula-cloud. It has no command and no build of its own. |
+| `@beff/aula-cloud` (this folder) | The published package: the Worker of aula-cloud, the Wrangler config of the release and the command `aula-cloud wrangler`. It has no build of its own. |
 | [`aula-cloud-core`](../aula-cloud-core/README.md) | The data of the pages and cards, and the link formats. It is private: the client and the Worker use it. |
 | [`aula-cloud-client`](../aula-cloud-client/README.md) | The web app and the MCP card. It is private: the Worker embeds its build. Its README has its files. |
-| [`aula-cloud-worker`](../aula-cloud-worker/README.md) | The Worker only. It is private: its build writes `dist/` of this package. Its README has its files. |
+| [`aula-cloud-worker`](../aula-cloud-worker/README.md) | The Worker and the command `aula-cloud wrangler` (`cli/`). It is private: its build writes `dist/` of this package. Its README has its files. |
 
 | File | Is |
 | --- | --- |
 | `dist/worker.js` | The Worker: one ES module with `node:*` and `cloudflare:*` external, the `exports` of the package. Wrangler bundles it again in an install. |
 | `dist/public/app/` | The web app: the static assets of an install. |
 | `dist/licenses/` | The licenses of the packages that the Worker and the web app inline. |
+| `dist/cli.js` | The command `aula-cloud wrangler` (`cli/` of aula-cloud-worker), for Node. |
+| `wrangler.base.jsonc` | The Wrangler config of the release, with its paths from `.aula-cloud/` of an install. The command adds `routes` and `vars` from `aula-cloud.jsonc`. |
+| `install-schema.json` | The JSON schema of `aula-cloud.jsonc`, from its Beff parser (`cli/parsers.ts` of aula-cloud-worker). The build writes it. |
 | `container/Dockerfile` | The image of the Container of the builds. |
-| `example/` | The whole install: `package.json`, `src/index.js`, `wrangler.jsonc`, `.env.example`, `.gitignore` and `.github/workflows/deploy.yml`. It is the one source: the tests run it, and [aula-cloud-consumer-example](https://github.com/lucasavila00/aula-cloud-consumer-example) is a copy of it. |
+| `example/` | The whole install: `package.json`, `aula-cloud.jsonc`, `.env.example`, `.gitignore` and `.github/workflows/deploy.yml`. It is the one source: the tests run it, and [aula-cloud-consumer-example](https://github.com/lucasavila00/aula-cloud-consumer-example) is a copy of it. |
 
 - `pnpm --filter aula-cloud-worker build` builds the client and the Worker into `dist/`.
-- `package.json` has no dependency. Wrangler is a peer dependency: an install lists it, so that `npx wrangler` runs.
+- `package.json` has no dependency: the Worker and the command inline theirs. Wrangler is a peer dependency: an install lists it, so that `npx wrangler` runs.
 - The Worker gets the player of any aula version from npm the first time a site, a build or a hosted file needs it, stores it in R2 at `players/<version>/` with the hosted files of `AULA_LANGUAGE`, and serves it from R2. No step before the deploy fills R2.
 - The Worker makes the tables of D1 on first use (`records.ts` and `preferences.ts`), with no migration (ADR 27). `records.ts` keeps the builds, deployments, branch heads (`heads`) and verdicts (`verdicts`).
-- A release that changes `example/wrangler.jsonc` says in its changeset which lines an install copies.
+- A release that changes the fields of `aula-cloud.jsonc` says in its changeset what an install changes.
 
 ## What the Worker does
 
@@ -93,8 +96,9 @@ The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com
 
 | Test | Checks |
 | --- | --- |
-| `packages/web-tests/tests/cloud.spec.ts` | The app, in a copy of `example/` that installs the packed package, with `wrangler dev`, a local fake npm registry for players and a real Keycloak in Docker: the first build gets the player from npm, the tokens, the pushes and their builds in Containers, the stored snapshots and branch diffs, the guard of `main`, the requests that the Container can make, the card of `show`, `publish` (approval, a fast-forward, a merge, a conflict), the OAuth server of the MCP clients (registration, consent, sign-in, a refresh, and a refresh that the issuer refuses after a sign-out there), and the web app from the sign-in to the sign-out, including the branch heads in D1, the verdicts and their state, the history of a branch, its build states and the page of a commit. |
-| `packages/dev-scripts/pack-check.sh` | `wrangler deploy --dry-run` of a copy of `example/` that installs the tarball: Wrangler bundles the Worker with its classes, reads the web app and builds the image of the Container. |
+| `packages/web-tests/tests/cloud.spec.ts` | The app, in a copy of `example/` that installs the packed package, with `aula-cloud wrangler` and `wrangler dev`, a local fake npm registry for players and a real Keycloak in Docker: the first build gets the player from npm, the tokens, the pushes and their builds in Containers, the stored snapshots and branch diffs, the guard of `main`, the requests that the Container can make, the card of `show`, `publish` (approval, a fast-forward, a merge, a conflict), the OAuth server of the MCP clients (registration, consent, sign-in, a refresh, and a refresh that the issuer refuses after a sign-out there), and the web app from the sign-in to the sign-out, including the branch heads in D1, the verdicts and their state, the history of a branch, its build states and the page of a commit. |
+| `packages/aula-cloud-worker/test/cli/config.test.ts` | The routes and vars that `aula-cloud wrangler` adds, and the error of a missing or wrong field of `aula-cloud.jsonc`. |
+| `packages/dev-scripts/pack-check.sh` | `aula-cloud wrangler` and `wrangler deploy --dry-run` of a copy of `example/` that installs the tarball: Wrangler bundles the Worker with its classes, reads the web app and builds the image of the Container. |
 
 CI runs the web test (the `cloud` group of `packages/web-tests/groups.ts`) in one Chromium job, when a change affects aula-cloud. The job packs the packages and starts Keycloak one time.
 
@@ -110,7 +114,7 @@ pnpm --filter web-tests exec playwright test tests/cloud.spec.ts --project cloud
 
 ## The dev loop
 
-Build the package (`pnpm --filter aula-cloud-worker build`), then run `npx wrangler dev --port 8787 --ip 127.0.0.1 --no-infer-origin-from-routes` in `example/` after `npm install` there, with the `.dev.vars` of [OPERATING.md](OPERATING.md#run-it-on-this-machine). For the package of this checkout, run `npm install --no-save ..` in `example/`. It needs an issuer at `http://127.0.0.1:8080/realms/aula`. The Keycloak of the tests has it: its realm `aula` has the client `aula-cloud` (confidential, with the secret `the client secret of the tests`, and the audience of the local app, `http://localhost:8787`), and a user `alice` (password `alice`).
+Build the package (`pnpm --filter aula-cloud-worker build`), then run `npx wrangler dev --port 8787 --ip 127.0.0.1 --no-infer-origin-from-routes` in `example/` after `npm install` and `npx aula-cloud wrangler` there, with the `.dev.vars` of [OPERATING.md](OPERATING.md#run-it-on-this-machine). For the package of this checkout, run `npm install --no-save ..` in `example/`. It needs an issuer at `http://127.0.0.1:8080/realms/aula`. The Keycloak of the tests has it: its realm `aula` has the client `aula-cloud` (confidential, with the secret `the client secret of the tests`, and the audience of the local app, `http://localhost:8787`), and a user `alice` (password `alice`).
 
 ```bash
 docker run --rm -p 127.0.0.1:8080:8080 \

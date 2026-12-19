@@ -80,7 +80,9 @@ export async function ensurePlayer(env: PlayerEnv, version: string, get: Fetch):
   if (!VERSION.test(version)) throw new Refusal(400, `no player for aula ${version}`);
   const language = env.AULA_LANGUAGE;
   if (language == null || language === "") {
-    throw new Error("AULA_LANGUAGE is not set: add it to the vars of wrangler.jsonc, then run npx wrangler deploy");
+    throw new Error(
+      "AULA_LANGUAGE is not set: set language in aula-cloud.jsonc, then run npx aula-cloud wrangler and npx wrangler deploy",
+    );
   }
   const registry =
     env.PLAYER_REGISTRY == null || env.PLAYER_REGISTRY === "" ? REGISTRY : env.PLAYER_REGISTRY.replace(/\/+$/, "");

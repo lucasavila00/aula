@@ -45,7 +45,7 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 // - "cloud": aula-cloud, with the site of the fixtures, one test at a time (it uses the ports of
 //   `wrangler dev` and Keycloak) in one worker, which packs the packages and starts Keycloak one
 //   time (cloud-setup.ts). cloud.spec.ts makes an install of the packed @beff/aula-cloud from its
-//   example/, runs `wrangler dev` with a Keycloak in Docker, pushes a repository in git, which the
+//   example/ and `aula-cloud wrangler`, runs `wrangler dev` with a Keycloak in Docker, pushes a repository in git, which the
 //   app builds in Containers, plays the links and publishes it. It is one of the first groups: the
 //   slowest.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
