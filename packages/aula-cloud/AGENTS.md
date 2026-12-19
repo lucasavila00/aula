@@ -24,7 +24,7 @@ Until aula v1, an install is disposable (ADR 27): no migration of data of an old
 - `pnpm --filter aula-cloud-worker build` builds the client and the Worker into `dist/`.
 - `package.json` has no dependency. Wrangler is a peer dependency: an install lists it, so that `npx wrangler` runs.
 - The Worker gets the player of any aula version from npm the first time a site, a build or a hosted file needs it, stores it in R2 at `players/<version>/` with the hosted files of `AULA_LANGUAGE`, and serves it from R2. No step before the deploy fills R2.
-- The Worker makes the tables of D1 on first use (`records.ts`). There is no schema step.
+- The Worker makes the tables of D1 on first use (`records.ts` and `preferences.ts`). There is no schema step.
 - A release that changes `example/wrangler.jsonc` says in its changeset which lines an install copies.
 
 ## What the Worker does
@@ -41,7 +41,8 @@ Until aula v1, an install is disposable (ADR 27): no migration of data of an old
 | `/upload/<token>` | app | Takes a tar of the folder of `aula site` and stores it in R2. It runs no code of the upload. |
 | `/v/<id>/`, `/r/<repository>/@<commit>/<video>/`, `/r/<repository>/<video>/` | app | The links. Each sends the viewer to the media origin. On a public install they need no session. On a private install they need a session (else `/login?next=…`), then send a short-lived signed grant for the site to the media origin. |
 | `/s/<id>/` | media | The files of a site from R2, and the player files of its aula version (`assets/`, `isolation.js`) from `players/<aula>/` in R2. Each HTML page gets the `<meta name="aula-host">` element of its top bar. On a public install they are open; on a private install they need the grant or the site's cookie, else 403. The page that runs the code of a video is here. |
-| `/s/<id>/aula-host.json` | media | The description of the top bar of the site, after the media sign-in check, with `Cache-Control: no-store`: the repository, the branch and the build (or the repository and the deployment, for a reader), and the user of the session. |
+| `/s/<id>/aula-host.json` | media | The description of the top bar of the site, after the media sign-in check, with `Cache-Control: no-store`: the repository, the branch and the build (or the repository and the deployment, for a reader), the user of the session, the user's email and whether developer mode is on. |
+| `/api/preferences` | app | `POST` saves the signed-in person's developer mode (`{ "developerMode": true \| false }`) in the D1 table `preferences`, keyed by the user that the session gives (the email, else the subject). A connection with no session gets 401. The Worker makes the table on its first use, with no migration (ADR 27). |
 | `/<sha256>/<name>` | app | A hosted file of R2, for anyone, with CORS. 404 when R2 does not have it. The CLI and the players of a repository whose `cloud` is the app read it. |
 
 ### The upload
@@ -77,7 +78,8 @@ The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com
 | Part | How |
 | --- | --- |
 | The git views | `useCompareBranches` of `@cloudflare/artifacts/react` gives the diff of a branch against `main`, and the diff browser of the Kumo `Artifacts` block shows it. On the Code page (`/repositories/<repository>/tree/...` and `/blob/...`), the block with `useArtifactsLoaders` shows the files, a file and the README at a ref and path; a change of place is an Inertia visit to the new URL. They read `/api/artifacts/`, which lets only a writer read and nothing write. |
-| The session | The session cookie holds the access token. Each request checks it with the code of the MCP server. `levelOf` (session.ts) is the one rule that gives a request its level: writer, reader or none. |
+| The session | The session cookie holds the access token. Each request checks it with the code of the MCP server. `levelOf` (session.ts) is the one rule that gives a request its level: writer, reader or none. `sessionUser` (session.ts) is the email of the token, else its subject: the key of the person's preferences. |
+| The profile menu | The top bar (aula-ui) shows the signed-in user as a profile button on every page. Its menu shows the name and the email, the **Developer mode** switch and **Sign out**. Turning the switch sends `POST /api/preferences` and loads the page again. Developer mode hides the **Code** tab and the **Code diff against main** section; it does not protect the code (ADR 25). A direct URL of the Code tab still works. |
 | The media sign-in | On a private install, the app sends the browser to the media origin with a signed grant for one site. The media origin checks it and sets its own cookie for `/s/<site>/` (media-auth.ts). |
 | A video on a page | It plays in a frame, at its link. The page is cross-origin isolated, and the media origin lets the pages of the app frame the page of a video, so the player in the frame is isolated too. |
 | The Storybook | `packages/aula-storybook` renders each page and state of the web app and the MCP card with fixture props and a fake Artifacts fetch. A UI change is checked there before it is merged, with no release or deploy. |

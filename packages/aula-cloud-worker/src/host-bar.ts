@@ -10,6 +10,7 @@
 import type { TopBarData } from "aula-ui/data";
 
 import type { Env, Settings } from "./env.ts";
+import { developerModeOf } from "./preferences.ts";
 import { buildOfSite, deploymentOfBuild } from "./records.ts";
 
 /** The file name of the description on the media origin: the site cannot have a file of this name. */
@@ -37,7 +38,9 @@ export async function hostBar(
 ): Promise<TopBarData> {
   const app = config.app.origin;
   const signedIn = user != null && user !== "";
-  const name = user != null && user !== "" ? user : null;
+  const name = signedIn ? user : null;
+  const email = user != null && user !== "" && user.includes("@") ? user : null;
+  const developerMode = user != null && user !== "" ? await developerModeOf(env.DB, user) : false;
   const build = await buildOfSite(env.DB, site);
   if (build == null) {
     return {
@@ -45,6 +48,8 @@ export async function hostBar(
       home: `${app}/`,
       trail: [],
       user: name,
+      email,
+      developerMode,
       signIn: signedIn ? null : `${app}/login?next=${encodeURIComponent(`${app}/v/${site}/`)}`,
     };
   }
@@ -69,6 +74,8 @@ export async function hostBar(
     home: `${app}/`,
     trail,
     user: name,
+    email,
+    developerMode,
     signIn: signedIn ? null : `${app}/login?next=${encodeURIComponent(`${app}/builds/${build.id}`)}`,
   };
 }

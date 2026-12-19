@@ -14,6 +14,7 @@ import {
   branchPublishRefused,
   branchTypicalReader,
   branchTypicalWriter,
+  branchDeveloperModeOff,
 } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
 
@@ -37,3 +38,4 @@ export const LongNames: Story = { args: branchLongNames };
 export const FailedBuild: Story = { args: branchFailedBuild };
 export const Building: Story = { args: branchBuilding };
 export const PublishRefused: Story = { args: branchPublishRefused };
+export const DeveloperModeOff: Story = { args: branchDeveloperModeOff };
