@@ -580,7 +580,8 @@ test.skipIf(!media && process.env["CI"] == null)(
       );
       expect(ok).toBe(true);
       const file = path.join(temp, "out", name);
-      expect(await streams(capabilities, file)).toMatchObject({
+      const info = await streams(capabilities, file);
+      expect(info).toMatchObject({
         streams: [
           {
             codec_type: "video",
@@ -591,10 +592,11 @@ test.skipIf(!media && process.env["CI"] == null)(
             pix_fmt: "yuv420p",
           },
           { codec_type: "audio", codec_name: "aac", sample_rate: "48000", channels: 1 },
+          SUBTITLES,
         ],
       });
-      // The captions are in the picture: no subtitle track.
-      expect(await streams(capabilities, file)).toHaveProperty("streams.length", 2);
+      // The default captions are a subtitle track in the MP4.
+      expect(info).toHaveProperty("streams.length", 3);
       // The result line names the MP4 file and its length.
       expect(out.some((line) => line.startsWith(`${file}: `))).toBe(true);
     }
@@ -632,7 +634,7 @@ async function greyFrame(
 }
 
 test.skipIf(!media && process.env["CI"] == null)(
-  "export --captions: picture (the default) draws them in the caption band, srt writes the SRT file next to the MP4, off writes none; none has a track",
+  "export --captions: track (the default) writes a clean picture and a subtitle track in the MP4, picture draws them in the caption band, srt writes the SRT file next to the MP4, off writes none",
   { timeout: 240_000 },
   async () => {
     await using opened = await videoRun(await nodeEngine());
@@ -659,15 +661,25 @@ test.skipIf(!media && process.env["CI"] == null)(
       narrator: oneNarrator(narrator),
       ...threads(),
     });
-    const exported = async (mode: "picture" | "srt" | "off"): Promise<string> => {
+    const exported = async (mode: "picture" | "srt" | "off" | "default"): Promise<string> => {
       const file = path.join(temp, mode, "video.mp4");
-      const values = new Map([["--captions", mode]]);
+      const values: Map<string, number | string> = mode === "default" ? new Map() : new Map([["--captions", mode]]);
       expect(await runCommand(capabilities, temp, temp, "export", shortProject, [file], new Set(), values)).toBe(true);
       return file;
     };
+    const defaulted = await exported("default");
     const drawn = await exported("picture");
     const clean = await exported("srt");
     const off = await exported("off");
+    // track (the default): a mov_text subtitle track in the language of the video, on by
+    // default, and the MP4 alone.
+    const defaultInfo = await streams(capabilities, defaulted);
+    expect(defaultInfo).toMatchObject({
+      streams: [{ codec_type: "video" }, { codec_type: "audio" }, SUBTITLES],
+    });
+    expect(defaultInfo).toHaveProperty("streams.length", 3);
+    expect(await fs.readdir(path.join(temp, "default"))).toEqual(["video.mp4"]);
+    expect(await track(capabilities, defaulted)).toContain("Go.");
     // picture and off: the MP4 alone, with a video and an audio stream and no subtitle track.
     // srt: a clean picture, and the SRT file next to the MP4, with its name.
     expect(await streams(capabilities, drawn)).toHaveProperty("streams.length", 2);
@@ -679,16 +691,21 @@ test.skipIf(!media && process.env["CI"] == null)(
     const text = await fs.readFile(path.join(temp, "srt", "video.srt"), "utf8");
     expect(text.charCodeAt(0)).not.toBe(0xfeff);
     expect(text).toMatch(/^\d+\n\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}\nGo\.\n/m);
-    // The middle of the first caption: the drawn and the clean pictures differ only in the
-    // caption band (the bottom quarter), around its middle; off is the clean picture.
+    // The middle of the first caption: the drawn picture differs from the clean ones only in
+    // the caption band (the bottom quarter), around its middle; off and the default track are
+    // the clean picture.
     const [first] = cues(text);
     const at = ((first?.start ?? 0) + (first?.end ?? 0)) / 2000;
-    const [a, b, c] = await Promise.all([drawn, clean, off].map((file) => greyFrame(capabilities, file, at)));
+    const [a, b, c, d] = await Promise.all(
+      [drawn, clean, off, defaulted].map((file) => greyFrame(capabilities, file, at)),
+    );
     expect(changed(a, b, 0, 540)).toBe(0);
     expect(changed(b, c, 0, 720)).toBe(0);
+    // The default track has no caption pixels in the picture.
+    expect(changed(d, c, 0, 720)).toBe(0);
     // The glyphs of "Go." at the medium size, 18 pixels of a picture 860 high: more than 500
     // pixels at 18 of 480, so more than 500 × (480 / 860)² of the smaller text.
-    expect(changed(a, b, 540, 720)).toBeGreaterThan(500 * (480 / 860) ** 2);
+    expect(changed(a, d, 540, 720)).toBeGreaterThan(500 * (480 / 860) ** 2);
   },
 );
 

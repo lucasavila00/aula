@@ -1652,7 +1652,7 @@ interface engine {
   /// and the file of its picture on the disk, and whether ffmpeg finds sound in it.
   record export-clip { file: string, picture: option<string>, heard: bool }
   /// What `aula export` writes: the work folder, the MP4 file, the names of the chapters, the
-  /// captions (`none`: `picture`; `captions-on` is `theme.captions.on`), the caption size and
+  /// captions (`none`: `track`; `captions-on` is `theme.captions.on`), the caption size and
   /// colours (`theme.captions`), the background of the picture (`#RRGGBB`), the notice of the
   /// file, the language of the narration and the clips.
   record export-options {
