@@ -10,7 +10,7 @@
 // Nothing of the page is a committed copy (#1533). Each form is derived here from its one source,
 // and shell.html holds a comment in the place of each:
 // - the favicon and the mark of the header, from aula's mark (`aula-engine/mark.svg`, #1532);
-// - the colours, from the page tokens of the app (`aula-engine`);
+// - the styles, from app.css (Tailwind) with the page tokens of the app (`aula-engine`, #1969);
 // - the picture, from a real video: the second argument is the folder where
 //   `aula preview <posters>/<lang> <number> --video <video> --no-guides` in projects/<lang> wrote
 //   its stills in the folder of the chapter id. A picture is the still of one move of its chapter, by the number of the move in
@@ -20,6 +20,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { faviconLink, inlineMark, PAGE_STYLE_MEDIA } from "aula-engine";
+import { compileWebCss } from "aula-engine/web";
 
 /** The video that the pictures come from: the first video of each language. */
 const VIDEO = "from-request-to-video";
@@ -55,10 +56,13 @@ const postersFolder = resolve(base, posters);
 
 const read = (file: string): string => readFileSync(new URL(file, import.meta.url), "utf8");
 const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8");
+const css = await compileWebCss(fileURLToPath(new URL("./app.css", import.meta.url)), {
+  root: fileURLToPath(new URL(".", import.meta.url)),
+});
 const forms: [place: string, form: string][] = [
   ["<!-- aula:favicon -->", faviconLink(mark)],
-  ["<!-- aula:mark -->", inlineMark(mark, "mark")],
-  ["/* aula:tokens */", PAGE_STYLE_MEDIA],
+  ["<!-- aula:mark -->", inlineMark(mark, "mark size-[1.5em] flex-none")],
+  ["<!-- aula:styles -->", `<style>${PAGE_STYLE_MEDIA}\n${css}</style>`],
 ];
 const shell = forms.reduce((text, [place, form]) => {
   if (!text.includes(place)) throw new Error(`shell.html has no ${place}`);
@@ -79,7 +83,7 @@ function page(path: string, slots: { title: string; description: string; nav: st
 
 const docs = DOCS.map((doc) => {
   const main = read(`./${doc.file}`).trim();
-  const name = /<h1>(.+?)<\/h1>/.exec(main)?.[1];
+  const name = /<h1[^>]*>(.+?)<\/h1>/.exec(main)?.[1];
   if (name == null) throw new Error(`${doc.file} has no <h1>`);
   return { ...doc, main, name };
 });
@@ -92,12 +96,19 @@ const home = read(`./${HOME.file}`).trim();
 write("", page("", { title: HOME.title, description: HOME.description, nav: "", main: home }));
 docs.forEach((doc, i) => {
   const links = docs.map(
-    (other) => `<a href="{{root}}${other.path}"${other === doc ? ' aria-current="page"' : ""}>${other.name}</a>`,
+    (other) =>
+      `<a href="{{root}}${other.path}"${other === doc ? ' aria-current="page"' : ""} class="${
+        other === doc
+          ? "text-page-fg font-semibold no-underline underline-offset-[0.18em] hover:underline"
+          : "text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline"
+      }">${other.name}</a>`,
   );
   const next = docs[i + 1];
   const main =
-    next == null ? doc.main : `${doc.main}\n<p class="next"><a href="{{root}}${next.path}">Next: ${next.name}</a></p>`;
-  const nav = `<nav class="docs" aria-label="Docs">${links.join("")}</nav>`;
+    next == null
+      ? doc.main
+      : `${doc.main}\n<p class="mt-10 mb-4 font-semibold"><a class="text-accent underline underline-offset-[0.18em]" href="{{root}}${next.path}">Next: ${next.name}</a></p>`;
+  const nav = `<nav class="docs flex flex-wrap gap-x-5 gap-y-1 border-b border-b-page-line pb-3 text-[0.95rem]" aria-label="Docs">${links.join("")}</nav>`;
   write(doc.path, page(doc.path, { title: `${doc.name} · aula docs`, description: doc.description, nav, main }));
 });
 

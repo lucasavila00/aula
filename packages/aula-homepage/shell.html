@@ -12,226 +12,30 @@
     <meta property="og:url" content="https://lucasavila00.github.io/aula/{{path}}" />
     <meta property="og:image" content="https://lucasavila00.github.io/aula/hero.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <style>
-      /* aula:tokens */
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: var(--aula-page-bg);
-        color: var(--aula-page-fg);
-        font:
-          17px/1.6 -apple-system,
-          BlinkMacSystemFont,
-          "Segoe UI",
-          system-ui,
-          sans-serif;
-        -webkit-font-smoothing: antialiased;
-      }
-      /* The one column: header, text and footer, aligned left. */
-      .column {
-        max-width: calc(40rem + 2 * 1.25rem);
-        margin-left: clamp(0rem, 12vw - 3rem, 10rem);
-        padding-inline: 1.25rem;
-      }
-      a {
-        color: var(--aula-accent);
-        text-underline-offset: 0.18em;
-      }
-      :focus-visible {
-        outline: 2px solid var(--aula-accent);
-        outline-offset: 3px;
-        border-radius: 4px;
-      }
-
-      header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem 1.25rem;
-        padding-block: 1.25rem;
-      }
-      .name {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        margin-right: auto;
-        color: var(--aula-page-fg);
-        font-size: 1.2rem;
-        font-weight: 700;
-        text-decoration: none;
-      }
-      .name .mark {
-        width: 1.5em;
-        height: 1.5em;
-        flex: none;
-      }
-      header a:not(.name),
-      footer a,
-      .docs a {
-        color: var(--aula-page-fg-2);
-        text-decoration: none;
-      }
-      header a:not(.name):hover,
-      footer a:hover,
-      .docs a:hover {
-        color: var(--aula-page-fg);
-        text-decoration: underline;
-      }
-
-      /* The four docs pages, in one row. */
-      .docs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem 1.25rem;
-        padding-bottom: 0.75rem;
-        border-bottom: 1px solid var(--aula-page-line);
-        font-size: 0.95rem;
-      }
-      .docs a[aria-current="page"] {
-        color: var(--aula-page-fg);
-        font-weight: 600;
-      }
-
-      main {
-        padding-top: 2rem;
-      }
-      h1 {
-        margin: 0 0 1rem;
-        font-size: 2rem;
-        line-height: 1.2;
-        letter-spacing: -0.01em;
-      }
-      h2 {
-        margin: 2rem 0 0.5rem;
-        font-size: 1.2rem;
-        line-height: 1.3;
-      }
-      p,
-      ul {
-        margin: 0 0 1rem;
-      }
-      ul {
-        padding-left: 1.25rem;
-      }
-      li + li {
-        margin-top: 0.25rem;
-      }
-      code {
-        font:
-          0.9em ui-monospace,
-          SFMono-Regular,
-          Menlo,
-          monospace;
-      }
-
-      /* A prompt: a box with a Copy button. */
-      .prompt {
-        position: relative;
-        margin: 0 0 1rem;
-      }
-      .prompt pre {
-        margin: 0;
-        padding: 0.9rem 4.5rem 0.9rem 1rem;
-        border: 1px solid var(--aula-page-line);
-        border-radius: 8px;
-        background: var(--aula-page-hover);
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-        user-select: all;
-        font: inherit;
-        font-size: 0.95rem;
-      }
-      .prompt button {
-        position: absolute;
-        top: 0.5rem;
-        right: 0.5rem;
-        padding: 0.2rem 0.6rem;
-        border: 1px solid var(--aula-page-line);
-        border-radius: 6px;
-        background: var(--aula-page-bg);
-        color: var(--aula-page-fg-2);
-        font: inherit;
-        font-size: 0.8rem;
-        cursor: pointer;
-      }
-      .prompt button:hover {
-        color: var(--aula-page-fg);
-      }
-
-      .buttons {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        margin: 1.5rem 0 2rem;
-      }
-      .button {
-        padding: 0.55rem 1.1rem;
-        border: 1px solid var(--aula-page-line);
-        border-radius: 8px;
-        color: var(--aula-page-fg);
-        font-weight: 600;
-        text-decoration: none;
-      }
-      .button:hover {
-        background: var(--aula-page-hover);
-      }
-      .button.primary {
-        border-color: var(--aula-page-fg);
-        background: var(--aula-page-fg);
-        color: var(--aula-page-bg);
-      }
-      .picture {
-        display: block;
-        margin-bottom: 1rem;
-        overflow: hidden;
-        border: 1px solid var(--aula-page-line);
-        border-radius: 8px;
-      }
-      .picture img {
-        display: block;
-        width: 100%;
-        height: auto;
-      }
-
-      .next {
-        margin-top: 2.5rem;
-        font-weight: 600;
-      }
-
-      footer {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem 1.5rem;
-        margin-top: 4rem;
-        padding-block: 1.5rem 3rem;
-        border-top: 1px solid var(--aula-page-line);
-        font-size: 0.95rem;
-      }
-    </style>
+    <!-- aula:styles -->
   </head>
-  <body>
-    <div class="column">
-      <header>
-        <a class="name" href="{{root}}"><!-- aula:mark -->aula</a>
-        <a href="{{root}}docs/">Docs</a>
-        <a href="https://github.com/lucasavila00/aula">GitHub</a>
+  <body class="bg-page-bg font-site text-[17px] leading-[1.6] text-page-fg [-webkit-font-smoothing:antialiased]">
+    <div class="column ml-[clamp(0rem,12vw-3rem,10rem)] max-w-[calc(40rem+2*1.25rem)] px-5">
+      <header class="flex flex-wrap items-center gap-x-5 gap-y-2 py-5">
+        <a class="name mr-auto flex items-center gap-2 text-[1.2rem] font-bold text-page-fg no-underline underline-offset-[0.18em]" href="{{root}}"><!-- aula:mark -->aula</a>
+        <a class="text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline" href="{{root}}docs/">Docs</a>
+        <a class="text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline" href="https://github.com/lucasavila00/aula">GitHub</a>
       </header>
       {{nav}}
-      <main>
+      <main class="pt-8">
         {{main}}
       </main>
-      <footer>
-        <a href="https://github.com/lucasavila00/aula">GitHub</a>
-        <a href="https://www.npmjs.com/package/@beff/aula">npm</a>
-        <a href="https://github.com/lucasavila00/aula/blob/main/LICENSE">MIT license</a>
+      <footer class="mt-16 flex flex-wrap gap-x-6 gap-y-2 border-t border-t-page-line pt-6 pb-12 text-[0.95rem]">
+        <a class="text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline" href="https://github.com/lucasavila00/aula">GitHub</a>
+        <a class="text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline" href="https://www.npmjs.com/package/@beff/aula">npm</a>
+        <a class="text-page-fg-2 no-underline underline-offset-[0.18em] hover:text-page-fg hover:underline" href="https://github.com/lucasavila00/aula/blob/main/LICENSE">MIT license</a>
       </footer>
     </div>
     <script>
       for (const box of document.querySelectorAll(".prompt")) {
         const button = document.createElement("button");
         button.type = "button";
+        button.className = "absolute top-2 right-2 cursor-pointer rounded-md border border-page-line bg-page-bg px-[0.6rem] py-[0.2rem] text-[0.8rem] text-page-fg-2 hover:text-page-fg";
         button.textContent = "Copy";
         button.addEventListener("click", async () => {
           await navigator.clipboard.writeText(box.querySelector("pre").textContent.trim());

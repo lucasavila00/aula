@@ -5,10 +5,11 @@
 // dist/licenses/. A package with no license file gets a
 // note of its license field; a package with neither stops the build.
 // `@beff/aula-cloud` ships both (its scripts/build.ts copies them).
-import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { compileWebCss } from "aula-engine/web";
 import * as esbuild from "esbuild-wasm";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -47,6 +48,11 @@ const app = await esbuild.build({
   metafile: true,
 });
 await esbuild.stop();
+
+// The one stylesheet of the web app: Tailwind from web/app.css, with Kumo's components and the
+// pages' classes.
+mkdirSync(join(DIST, "app"), { recursive: true });
+writeFileSync(join(DIST, "app", "app.css"), await compileWebCss(join(PACKAGE, "web/app.css"), { root: PACKAGE }));
 
 // The packages that the bundles inline, from their inputs.
 const inlined = new Map<string, string>();

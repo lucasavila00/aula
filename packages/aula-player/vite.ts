@@ -78,7 +78,7 @@ function splash(): Plugin {
         injectTo: "head-prepend",
       },
       // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
-      // SPLASH_STYLE (and, later, app.css, which does not declare them again) uses them.
+      // SPLASH_STYLE (and, later, app.css, which maps them to Tailwind theme values) uses them.
       { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },

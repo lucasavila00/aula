@@ -111,14 +111,25 @@ export function showStale(document: Document, actions: { reload(): void }, strin
     made.textContent = text;
     return made;
   };
-  const screen = element("div", "crash stale", "");
+  const screen = element("div", "crash stale m-auto max-w-[48rem] overflow-y-auto p-8", "");
   screen.setAttribute("role", "alert");
-  screen.append(element("h1", "", strings.crash.staleTitle), element("p", "message", strings.crash.staleMessage));
-  const reload = element("button", "reload", strings.crash.reload);
+  screen.append(
+    element("h1", "mb-aula-4 text-[1.25rem] font-semibold", strings.crash.staleTitle),
+    element("p", "message whitespace-pre-wrap text-error", strings.crash.staleMessage),
+  );
+  const reload = element(
+    "button",
+    "reload rounded-m border-0 bg-accent px-[calc(var(--aula-space-4)_+_var(--aula-space-1))] py-aula-2 text-page-bg",
+    strings.crash.reload,
+  );
   reload.addEventListener("click", () => {
     actions.reload();
   });
-  const buttons = element("div", "buttons", "");
+  const buttons = element(
+    "div",
+    "buttons mt-[calc(var(--aula-space-4)_+_var(--aula-space-2))] flex items-center gap-aula-3",
+    "",
+  );
   buttons.append(reload);
   screen.append(buttons);
   document.body.replaceChildren(screen);
@@ -142,26 +153,52 @@ export function showCrash(document: Document, crash: Crash, actions: CrashAction
     made.textContent = text;
     return made;
   };
-  const screen = element("div", "crash", "");
+  const screen = element("div", "crash m-auto max-w-[48rem] overflow-y-auto p-8", "");
   screen.setAttribute("role", "alert");
-  screen.append(element("h1", "", strings.crash.stopped), element("p", "message", crash.message));
-  if (crash.place != null) screen.append(element("p", "place", fill(strings.crash.atPlace, { place: crash.place })));
-  if (crash.stack.length > 0) screen.append(element("pre", "stack", crash.stack.join("\n")));
-  const report = element("details", "report", "");
-  const reportText = element("pre", "", actions.report());
-  report.append(element("summary", "", strings.crash.bugReport), reportText);
-  const reload = element("button", "reload", strings.crash.reload);
+  screen.append(
+    element("h1", "mb-aula-4 text-[1.25rem] font-semibold", strings.crash.stopped),
+    element("p", "message whitespace-pre-wrap text-error", crash.message),
+  );
+  if (crash.place != null)
+    screen.append(
+      element(
+        "p",
+        "place mt-aula-2 font-[ui-monospace,monospace] text-[0.9rem]",
+        fill(strings.crash.atPlace, { place: crash.place }),
+      ),
+    );
+  if (crash.stack.length > 0)
+    screen.append(
+      element(
+        "pre",
+        "stack mt-aula-4 whitespace-pre-wrap rounded-m bg-page-hover p-aula-3 text-[0.8rem] text-error",
+        crash.stack.join("\n"),
+      ),
+    );
+  const report = element("details", "report mt-aula-4 text-[0.9rem]", "");
+  const reportText = element(
+    "pre",
+    "mt-aula-2 whitespace-pre-wrap rounded-m bg-page-hover p-aula-3 text-[0.8rem]",
+    actions.report(),
+  );
+  report.append(element("summary", "cursor-pointer", strings.crash.bugReport), reportText);
+  const buttonClass = "rounded-m px-[calc(var(--aula-space-4)_+_var(--aula-space-1))] py-aula-2";
+  const reload = element("button", `reload border-0 bg-accent text-page-bg ${buttonClass}`, strings.crash.reload);
   reload.addEventListener("click", () => {
     actions.reload();
   });
-  const copy = element("button", "copy", strings.crash.copyBugReport);
+  const copy = element("button", `copy border border-accent text-accent ${buttonClass}`, strings.crash.copyBugReport);
   copy.addEventListener("click", () => {
     // A refused clipboard goes up as an error: it is in the report of the block.
     void actions.copy(actions.report()).then(() => {
       copy.textContent = strings.crash.copied;
     });
   });
-  const buttons = element("div", "buttons", "");
+  const buttons = element(
+    "div",
+    "buttons mt-[calc(var(--aula-space-4)_+_var(--aula-space-2))] flex items-center gap-aula-3",
+    "",
+  );
   buttons.append(reload, copy);
   screen.append(report, buttons);
   document.body.replaceChildren(screen);
