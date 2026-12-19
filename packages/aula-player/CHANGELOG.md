@@ -1,5 +1,11 @@
 # @beff/aula-player
 
+## 0.36.2
+
+### Patch Changes
+
+- @beff/aula@0.36.2
+
 ## 0.36.1
 
 ### Patch Changes
