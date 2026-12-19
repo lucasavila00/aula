@@ -1,5 +1,22 @@
 # @beff/aula-player
 
+## 0.39.0
+
+### Patch Changes
+
+- f9e7b35: Every page of aula-cloud and every video page has a profile menu in the top bar. It shows the
+  signed-in person's name and email, **Developer mode** and **Sign out**. Developer mode is off by
+  default: a repository page has no **Code** tab and a branch page has no **Code diff against main**
+  section until the person turns it on. The setting belongs to the person and stays after a sign-out.
+
+  Developer mode hides the code; it does not protect it (ADR 25): the URL of the Code tab still
+  works. The Worker keeps the preference in the D1 table `preferences`, made on first use with no
+  migration.
+
+- 211e4a7: All of aula's React code follows one rule set and one build with the React Compiler. The aula-cloud web app builds with Vite and the same compiler as the player, and its pages and MCP card are in Storybook for UI work without a release or deploy.
+- Updated dependencies [ab40102]
+  - @beff/aula@0.39.0
+
 ## 0.38.0
 
 ### Minor Changes

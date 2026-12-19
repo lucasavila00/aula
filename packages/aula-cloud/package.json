@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-cloud",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "type": "module",
   "description": "The Cloudflare Worker of aula-cloud, as a library: it plays the video bundles of aula and keeps the source of each repository in git. An install is a small Wrangler project that imports it (example/), and `npx wrangler deploy` deploys it.",
   "license": "MIT",

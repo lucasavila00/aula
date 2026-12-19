@@ -1,5 +1,29 @@
 # @beff/aula-cloud
 
+## 0.39.0
+
+### Minor Changes
+
+- f935aa0: `@beff/aula-cloud` is now a library, with no command. The commands `aula-cloud init`, `deploy` and `dev`, and the `.aula-cloud/` folder, are removed. An install is a small Wrangler project that imports the Worker of the package: copy the files of `example/` of the package, set `routes` and `vars` in its `wrangler.jsonc`, and run `npx wrangler deploy --secrets-file .env` one time. Each later deploy is `npx wrangler deploy`. The first deploy makes the R2 bucket, the D1 database, the KV namespace and the two custom domains. The Worker makes the tables of D1 on first use, and gets the players and the hosted files the first time it needs them. A build has a new step `player`, after `npm ci`. An install of an older release cannot upgrade: delete it and deploy it again. OPERATING.md has the steps.
+
+### Patch Changes
+
+- 7db30e8: aula-cloud is the OAuth server of its MCP clients (ADR 28), and the OIDC issuer is only the sign-in. A person connects with the URL only (`claude mcp add --transport http aula-cloud <APP_URL>/mcp`, or a custom connector in claude.ai), with no client ID or callback port. A client gets an access token of 1 hour and a refresh token for 30 days. Each refresh first refreshes at the issuer: when the issuer refuses, the client must sign in again.
+
+  To upgrade an install: give the client of the app at the issuer a secret, and set it as `OIDC_CLIENT_SECRET` in `.env`. Its only redirect URI is `<APP_URL>/callback`; remove the redirect URIs of claude.ai, claude.com and localhost. The API token needs Workers KV Storage Write: `deploy` makes the KV namespace of the tokens. Then connect each MCP client again.
+
+- f9e7b35: Every page of aula-cloud and every video page has a profile menu in the top bar. It shows the
+  signed-in person's name and email, **Developer mode** and **Sign out**. Developer mode is off by
+  default: a repository page has no **Code** tab and a branch page has no **Code diff against main**
+  section until the person turns it on. The setting belongs to the person and stays after a sign-out.
+
+  Developer mode hides the code; it does not protect it (ADR 25): the URL of the Code tab still
+  works. The Worker keeps the preference in the D1 table `preferences`, made on first use with no
+  migration.
+
+- c8c9b49: aula-cloud stores each site as one tar object in R2 (`sites/<id>.tar`) with its file index in `sites/<id>.json`, instead of one object for each file. An upload or build stores the site with one multipart upload, and a file of a site is a ranged read of its tar. The first fetch of a player from npm is its own step, `player`, of a build. The R2 layout changes: until v1 an install is disposable, so deploy a fresh install instead of upgrading an old one.
+- 211e4a7: All of aula's React code follows one rule set and one build with the React Compiler. The aula-cloud web app builds with Vite and the same compiler as the player, and its pages and MCP card are in Storybook for UI work without a release or deploy.
+
 ## 0.38.0
 
 ### Minor Changes
