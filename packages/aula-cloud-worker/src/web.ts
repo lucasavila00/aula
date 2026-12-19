@@ -207,6 +207,8 @@ const page = async <Name extends keyof Pages>(
     developerMode,
     signIn: signedIn ? null : `/login?next=${encodeURIComponent(url.pathname + url.search)}`,
   };
+  // TypeScript cannot prove that the shared fields plus the route props are Pages[Name].
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrapper adds PageProps, and the route already typed the rest as Omit<Pages[Name], keyof PageProps>
   return inertiaPage(request, component, { level, bar, current, ...props } as Pages[Name]);
 };
 

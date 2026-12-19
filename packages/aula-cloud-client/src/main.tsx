@@ -9,7 +9,7 @@ import { pages } from "./pages.tsx";
 
 void createInertiaApp({
   resolve: (name) => {
-    const component = (pages as Readonly<Record<string, ResolvedComponent | undefined>>)[name];
+    const component = (pages as Readonly<Record<string, ResolvedComponent | null | undefined>>)[name];
     if (component == null) throw new Error(`the web app has no page ${name}`);
     return component;
   },
