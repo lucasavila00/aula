@@ -34,7 +34,7 @@ Watch it, and tell the agent what to change. [The docs](https://lucasavila00.git
 
 ## For a team
 
-[aula-cloud](./packages/aula-cloud/README.md) puts the videos of a team or a company on its own Cloudflare account, with sign-in, preview links and publishing.
+[aula-cloud](./packages/aula-cloud/README.md) is a video library for a team. Claude makes the videos, the team watches each new version, and publishes it when it is ready. It is free, open source and self-hosted.
 
 ## Languages and licenses
 
