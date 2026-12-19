@@ -93,7 +93,9 @@ export async function storeSite(
   id: string,
 ): Promise<StoredSite | { readonly refused: Refusal }> {
   const stored: string[] = [];
+  const time: StoreTime = { read: 0, put: 0, player: 0, bytes: 0 };
   try {
+    const started = Date.now();
     const upload = await store(
       body,
       env.BUNDLES,
@@ -101,9 +103,27 @@ export async function storeSite(
       config.maxBytes,
       tooLargeRefusal(config.maxBytes),
       stored,
+      time,
     );
-    const site = await check(upload, env);
+    const tarEnd = Date.now();
+    const site = await check(upload, env, time);
+    const checked = Date.now();
     await env.BUNDLES.put(`sites/${id}.json`, JSON.stringify(site));
+    // Where the time of a store goes (`wrangler tail`, the Workers logs, the output of `dev`).
+    console.log(
+      JSON.stringify({
+        message: "aula-cloud store",
+        site: id,
+        files: upload.files.size,
+        bytes: time.bytes,
+        tarMs: tarEnd - started,
+        readMs: time.read,
+        putMs: time.put,
+        checkMs: checked - tarEnd - time.player,
+        playerMs: time.player,
+        siteJsonMs: Date.now() - checked,
+      }),
+    );
     const videos = [...upload.manifests.keys()].map((path) => path.slice(0, -MANIFEST.length).replace(/\/$/, ""));
     return { id, videos: videos.toSorted() };
   } catch (error) {
@@ -114,6 +134,26 @@ export async function storeSite(
 }
 
 const megabytes = (bytes: number): string => String(Math.round(bytes / 1e6));
+
+/** The time of a store, in milliseconds: waiting for the bytes of the tar (read), the R2 puts of
+ * its files (put), and the player of its aula version; and the bytes of its files. */
+interface StoreTime {
+  read: number;
+  put: number;
+  player: number;
+  bytes: number;
+}
+
+/** The chunks of `data`, adding the time spent waiting for each to `time.read`. */
+async function* timed(data: AsyncGenerator<Uint8Array>, time: StoreTime): AsyncGenerator<Uint8Array> {
+  for (;;) {
+    const start = Date.now();
+    const next = await data.next();
+    time.read += Date.now() - start;
+    if (next.done === true) return;
+    yield next.value;
+  }
+}
 
 interface Upload {
   /** The size of each file. */
@@ -132,12 +172,22 @@ async function store(
   limit: number,
   tooLarge: Refusal,
   stored: string[],
+  time: StoreTime,
 ): Promise<Upload> {
   const files = new Map<string, number>();
   const manifests = new Map<string, string>();
   const lists: string[] = [];
-  await readTar(body, limit, tooLarge, async (path, size, data) => {
+  await readTar(body, limit, tooLarge, async (path, size, raw) => {
     if (PLAYER_FILES.test(path)) return;
+    const before = { read: time.read, put: time.put };
+    const data = timed(raw, time);
+    // One line for each file: the time of its bytes from the tar (read) and of its R2 put.
+    const logFile = (): void => {
+      time.bytes += size;
+      const read = time.read - before.read;
+      const put = time.put - before.put;
+      console.log(JSON.stringify({ message: "aula-cloud store file", path, bytes: size, readMs: read, putMs: put }));
+    };
     const key = prefix + path;
     stored.push(key);
     files.set(path, size);
@@ -148,7 +198,10 @@ async function store(
       const bytes = concat(parts);
       if (path.endsWith(MANIFEST)) manifests.set(path, new TextDecoder().decode(bytes));
       if (SITE_LIST.test(path)) lists.push(new TextDecoder().decode(bytes));
+      const start = Date.now();
       await bucket.put(key, bytes, options);
+      time.put += Date.now() - start;
+      logFile();
       return;
     }
     const stream = new FixedLengthStream(size);
@@ -158,15 +211,24 @@ async function store(
       (error: unknown) => error,
     );
     try {
-      for await (const chunk of data) await writer.write(chunk);
+      for await (const chunk of data) {
+        const start = Date.now();
+        await writer.write(chunk);
+        time.put += Date.now() - start;
+      }
+      const start = Date.now();
       await writer.close();
+      time.put += Date.now() - start;
     } catch (error) {
       await writer.abort(error);
       await put;
       throw error;
     }
+    const start = Date.now();
     const failed = await put;
+    time.put += Date.now() - start;
     if (failed != null) throw failed;
+    logFile();
   });
   return { files, manifests, lists };
 }
@@ -231,7 +293,7 @@ function isSiteList(source: string): boolean {
   });
 }
 
-async function check({ files, manifests, lists }: Upload, env: Env): Promise<Site> {
+async function check({ files, manifests, lists }: Upload, env: Env, time: StoreTime): Promise<Site> {
   if (manifests.size === 0) {
     throw new Refusal(400, `the upload has no ${MANIFEST}: send the folder that aula site wrote (tar -C out -c .)`);
   }
@@ -269,7 +331,9 @@ async function check({ files, manifests, lists }: Upload, env: Env): Promise<Sit
     aula = manifest.aula;
   }
   if (aula == null) throw new Refusal(400, `the upload has no ${MANIFEST}`);
+  const start = Date.now();
   await player(env, aula);
+  time.player += Date.now() - start;
   const only = manifests.size === 1 ? [...manifests.keys()][0] : undefined;
   return { aula, open: only == null ? "" : only.slice(0, -MANIFEST.length) };
 }

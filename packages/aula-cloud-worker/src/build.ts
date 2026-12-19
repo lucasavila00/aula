@@ -381,7 +381,10 @@ export class Builder extends DurableObject<Env> {
       }
     }
     await steps.next("store");
+    const execStart = Date.now();
     const tar = await container.exec(["tar", "-C", OUT, "-c", "--exclude=./assets", "."], { stderr: "ignore" });
+    // The time to start tar in the Container; storeSite logs the rest of the store.
+    console.log(JSON.stringify({ message: "aula-cloud store exec", repository, commit, ms: Date.now() - execStart }));
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
     // The output of the Container is user input: the checks of an upload.
     const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId());
