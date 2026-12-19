@@ -22,6 +22,8 @@ const HOST_BAR = {
     { label: "two-columns", href: "https://app.example/repositories/finance/branches/two-columns" },
   ],
   user: "alice@example.com",
+  email: "alice@example.com",
+  developerMode: false,
   signIn: null,
 };
 

@@ -1122,6 +1122,30 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(404);
   });
 
+  await test.step("a new person sees no Code tab or code diff until they turn on developer mode", async () => {
+    const tabs = page.getByRole("navigation", { name: "Repository tabs" });
+    await expect(tabs.getByRole("link", { name: "Code", exact: true })).toHaveCount(0);
+    await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
+    await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
+
+    // The profile menu shows who is signed in, with developer mode off.
+    await page.getByRole("button", { name: "alice@example.com" }).click();
+    const menu = page.getByRole("menu", { name: "Profile" });
+    await expect(menu).toContainText("alice@example.com");
+    const developer = menu.getByRole("switch", { name: "Developer mode" });
+    await expect(developer).toHaveAttribute("aria-checked", "false");
+
+    // Turning it on saves the preference and loads the page again: the code diff is there.
+    const reloaded = page.waitForEvent("load");
+    await developer.click();
+    await reloaded;
+    await expect(page.getByRole("region", { name: "Code diff" })).toBeVisible();
+
+    // The repository page now has the Code tab too.
+    await page.goto(`${APP}/repositories/finance`);
+    await expect(tabs.getByRole("link", { name: "Code", exact: true })).toBeVisible();
+  });
+
   await test.step("builds and deployments list the builds and publishes, and link to each other and to the repository", async () => {
     const broken = commits["broken"] ?? "";
     const onboardBuild = `onboarding@${firstWeek}`;
@@ -1452,13 +1476,14 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   await test.step("Sign out ends the session at Keycloak too", async () => {
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("button", { name: "alice@example.com" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
     // Keycloak asks to confirm a sign-out that has no ID token, then comes back to the app, which
     // has no session: it shows the published videos as a reader.
     await page.locator("#kc-logout").click();
     await page.waitForURL(`${APP}/`);
     await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "Sign out" })).toHaveCount(0);
     await expect(page.getByText("alice@example.com")).toHaveCount(0);
   });
 

@@ -205,6 +205,7 @@ type Crumb = { readonly label: string; readonly href: string };
 type PageOptions = {
   readonly trail?: readonly Crumb[] | null | undefined;
   readonly user?: string | null | undefined;
+  readonly developerMode?: boolean | null | undefined;
 };
 
 const page = (level: Level, current: string, options?: PageOptions | null | undefined): PageBase => ({
@@ -215,6 +216,8 @@ const page = (level: Level, current: string, options?: PageOptions | null | unde
     home: "/",
     trail: options?.trail ?? [],
     user: level === "writer" ? (options?.user ?? AUTHOR) : null,
+    email: level === "writer" ? (options?.user ?? AUTHOR) : null,
+    developerMode: level === "writer" ? (options?.developerMode ?? true) : false,
     signIn: level === "writer" ? null : `/login?next=${encodeURIComponent(current)}`,
   },
 });
@@ -849,6 +852,28 @@ export const deploymentLongNames: DeploymentProps = {
     "1 h ago",
     [videoLink("long-video", longTitle)],
   ),
+};
+
+// The profile menu's developer mode off: the repository tabs leave out Code and the branch page
+// leaves out the code diff.
+export const repositoryDeveloperModeOff: RepositoryProps = {
+  ...page("writer", "demo-videos", { developerMode: false }),
+  repository: "demo-videos",
+  kind: "library",
+  series: [
+    { title: "Getting started", videos: typicalVideos.slice(0, 2) },
+    { title: "Publishing", videos: typicalVideos.slice(2) },
+  ],
+};
+export const branchDeveloperModeOff: BranchProps = {
+  ...page("writer", "feature/add-docs", { trail: branchTrail("demo-videos"), developerMode: false }),
+  repository: "demo-videos",
+  branch: "feature/add-docs",
+  commit: DEMO_FEATURE,
+  main: DEMO_MAIN,
+  check: passed,
+  videos: branchVideos,
+  refused: null,
 };
 
 // The MCP card of the tool show.

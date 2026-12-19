@@ -91,6 +91,22 @@ const signOut = (): void => {
   router.post("/logout");
 };
 
+/** Saves the developer mode of the signed-in person, then loads the page again. */
+async function saveDeveloperMode(developerMode: boolean): Promise<void> {
+  const answer = await window.fetch("/api/preferences", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ developerMode }),
+  });
+  if (!answer.ok) throw new Error(`the preference was not saved: HTTP ${String(answer.status)}`);
+  window.location.reload();
+}
+
+/** Turns developer mode on or off for the signed-in person. */
+const changeDeveloperMode = (developerMode: boolean): void => {
+  void saveDeveloperMode(developerMode);
+};
+
 /** The look of a tab of the page: the selected tab has the line of the accent. */
 const TAB =
   "-mb-px inline-flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-3 pt-2 pb-2.5 text-[14px] leading-5 font-medium";
@@ -138,16 +154,16 @@ function HomeTabs({ current }: { current: "repositories" | "builds" | "deploymen
 
 type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments";
 
-/** The tabs of a repository, as GitHub shows them: Videos, Code, Branches and Builds for a writer,
- * and Deployments for a writer and for a reader. */
+/** The tabs of a repository, as GitHub shows them: Videos, Code (with developer mode on),
+ * Branches and Builds for a writer, and Deployments for a writer and for a reader. */
 function RepositoryTabs({ repository, current }: { repository: string; current: RepositoryTab }) {
-  const { level } = usePage<{ level: Level }>().props;
+  const { level, bar } = usePage<{ level: Level; bar: TopBarData }>().props;
   const tabs: { id: RepositoryTab; href: string; label: ReactNode }[] = [
     { id: "videos", href: repositoryUrl(repository), label: "Videos" },
   ];
   if (level === "writer") {
-    tabs.push(
-      {
+    if (bar.developerMode) {
+      tabs.push({
         id: "code",
         href: `${repositoryUrl(repository)}/tree`,
         label: (
@@ -158,7 +174,9 @@ function RepositoryTabs({ repository, current }: { repository: string; current: 
             Code
           </>
         ),
-      },
+      });
+    }
+    tabs.push(
       { id: "branches", href: `${repositoryUrl(repository)}/branches`, label: "Branches" },
       { id: "builds", href: `${repositoryUrl(repository)}/builds`, label: "Builds" },
     );
@@ -182,7 +200,12 @@ function Shell({
 }) {
   return (
     <>
-      <TopBar data={bar} current={current} onSignOut={level === "writer" ? signOut : null} />
+      <TopBar
+        data={bar}
+        current={current}
+        onSignOut={level === "writer" ? signOut : null}
+        onDeveloperModeChange={level === "writer" ? changeDeveloperMode : null}
+      />
       <main className={`app-page ${PAGE} ${SHELL}`}>
         {tabs != null && <div className="-mb-4">{tabs}</div>}
         {children}
@@ -380,7 +403,12 @@ export function Repository({ level, bar, current, repository, kind, series }: Re
   const videos = series.flatMap((one) => one.videos);
   return (
     <>
-      <TopBar data={bar} current={current} onSignOut={level === "writer" ? signOut : null} />
+      <TopBar
+        data={bar}
+        current={current}
+        onSignOut={level === "writer" ? signOut : null}
+        onDeveloperModeChange={level === "writer" ? changeDeveloperMode : null}
+      />
       <main className={`app-page ${PAGE}`}>
         <div className={SHELL}>
           <RepositoryTabs repository={repository} current="videos" />
@@ -563,16 +591,18 @@ export function Branch({
           </div>
         </section>
       ))}
-      <section aria-label="Code diff" className="flex flex-col gap-2">
-        <Text variant="heading">Code diff against main</Text>
-        {main == null ? (
-          <Empty title="main has no commit yet" description="Publish makes main." />
-        ) : (
-          <ArtifactsScope artifacts={artifacts}>
-            <BranchDiff repository={repository} head={commit} />
-          </ArtifactsScope>
-        )}
-      </section>
+      {bar.developerMode && (
+        <section aria-label="Code diff" className="flex flex-col gap-2">
+          <Text variant="heading">Code diff against main</Text>
+          {main == null ? (
+            <Empty title="main has no commit yet" description="Publish makes main." />
+          ) : (
+            <ArtifactsScope artifacts={artifacts}>
+              <BranchDiff repository={repository} head={commit} />
+            </ArtifactsScope>
+          )}
+        </section>
+      )}
     </Shell>
   );
 }
