@@ -1,6 +1,7 @@
 // The DOM of the MCP card view (aula-cloud-client/src/card.ts) and of the Storybook card stories:
-// one card per video, with its title, project and draft (or published), and its Watch link. The
-// view has the actions that a host gives it; it does no JSON-RPC itself.
+// one card per video, with its title, project and draft (or published), its Watch link, and the
+// warning of an older aula. The view has the actions that a host gives it; it does no JSON-RPC
+// itself.
 import type { Card } from "aula-cloud-core";
 
 /** What a card's link does: open the link. */
@@ -24,16 +25,17 @@ export function element<K extends keyof HTMLElementTagNameMap>(
 function lineOf(card: Card): string {
   if (card.kind === "main") return `${card.repository} · published`;
   const state =
-    card.branches.length === 0
-      ? "not published"
-      : card.branches.map((branch) => `draft ${branch}`).join(" · ");
+    card.branches.length === 0 ? "not published" : card.branches.map((branch) => `draft ${branch}`).join(" · ");
   return `${card.repository} · ${state}`;
 }
 
-/** The article of one card, with its link. */
+/** The article of one card, with its link and its warning of an older aula. */
 export function cardView(card: Card, actions: CardActions): HTMLElement {
   const root = element("article", "card", "");
   root.append(element("h2", "title", card.title), element("p", "line", lineOf(card)));
+  if (card.kind === "commit" && card.behind != null && card.behind !== "") {
+    root.append(element("p", "behind", card.behind));
+  }
   const link = element("a", "link", `Watch: ${card.link}`);
   link.href = card.link;
   link.addEventListener("click", (event) => {
