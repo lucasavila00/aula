@@ -1,20 +1,18 @@
-// What the tests of aula-cloud share (tests/cloud.spec.ts, tests/cloud-upgrade.spec.ts): a real
-// Keycloak in Docker (the realms of keycloak/), an install of the packed @beff/aula-cloud as a
-// company has it (`aula-cloud init`, its .env, `npm install`) with the packed player of this
-// checkout in place of the one on npm, `aula-cloud dev` (Wrangler, with its Containers in Docker),
-// the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and
-// of the upload URL.
+// What the test of aula-cloud (tests/cloud.spec.ts) uses: a real Keycloak in Docker (the realm of
+// keycloak/), an install of the packed @beff/aula-cloud as a company has it (a copy of example/
+// of the package, `npm install`), `wrangler dev` with the local URLs in .dev.vars (Wrangler, with
+// its Containers in Docker), the sign-in of an MCP client at the OAuth server of the app, and the
+// calls of the MCP server and of the upload URL.
 //
 // The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
-// `aula-cloud dev` serves the app at http://localhost:8787. So each cloud project of
-// playwright.config.ts runs one test at a time, in one worker, and the two cloud groups run in
-// different CI jobs (separate runners): the fixture `cloud` packs the packages and starts Keycloak
-// one time for each job.
+// `wrangler dev` serves the app at http://localhost:8787. So the cloud project of
+// playwright.config.ts runs one test at a time, in one worker: the fixture `cloud` packs the
+// packages and starts Keycloak one time.
 import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtempDisposable, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { cp, mkdtempDisposable, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,7 +30,7 @@ const KEYCLOAK_IMAGE =
   "quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406";
 const KEYCLOAK = "http://127.0.0.1:8080";
 export const ISSUER = `${KEYCLOAK}/realms/aula`;
-/** The app and the media origin of `aula-cloud dev`: one `wrangler dev`, two host names. */
+/** The app and the media origin of the install: one `wrangler dev`, two host names. */
 export const APP = "http://localhost:8787";
 export const MEDIA = "http://127.0.0.1:8787";
 export const SECRET = "the upload secret of the test";
@@ -94,11 +92,29 @@ export const run = (command: string, args: string[], cwd: string) =>
 
 const WRANGLER_ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" };
 
-/** Runs `npx aula-cloud dev` in the install `app`, with `env` added. Its output goes to `log` of
- * the test's results (with the logs of the Worker and of the builds). */
-export async function aulaCloudDev(app: string, log: string, env?: NodeJS.ProcessEnv | null | undefined) {
-  const childEnv = env == null ? WRANGLER_ENV : { ...WRANGLER_ENV, ...env };
-  const dev = await started("npx", ["aula-cloud", "dev"], { cwd: app, env: childEnv }, "Ready on", () => undefined);
+/** Runs `npx wrangler dev` in the install `app`, with the players of `registry` (the fake npm
+ * registry). Its output goes to `log` of the test's results (with the logs of the Worker and of the
+ * builds). */
+export async function wranglerDev(app: string, log: string, registry: string) {
+  const dev = await started(
+    "npx",
+    [
+      "wrangler",
+      "dev",
+      "--port",
+      "8787",
+      "--ip",
+      "127.0.0.1",
+      // The Worker sees the real local origins (the app and the media origin are two host names),
+      // not the host of the first route of wrangler.jsonc.
+      "--no-infer-origin-from-routes",
+      "--var",
+      `PLAYER_REGISTRY:${registry}`,
+    ],
+    { cwd: app, env: WRANGLER_ENV },
+    "Ready on",
+    () => undefined,
+  );
   return {
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
@@ -107,10 +123,10 @@ export async function aulaCloudDev(app: string, log: string, env?: NodeJS.Proces
   };
 }
 
-/** Runs the Wrangler of the install `app` in its project (.aula-cloud/). */
+/** Runs the Wrangler of the install `app`. */
 export const wrangler = (app: string, args: string[]) =>
   execFileSync("node", [join(app, "node_modules/wrangler/bin/wrangler.js"), ...args], {
-    cwd: join(app, ".aula-cloud"),
+    cwd: app,
     env: WRANGLER_ENV,
     encoding: "utf8",
     timeout: 180_000,
@@ -129,7 +145,7 @@ export function r2Has(app: string, key: string): boolean {
       "--pipe",
       "--local",
     ],
-    { cwd: join(app, ".aula-cloud"), env: WRANGLER_ENV, stdio: "ignore", timeout: 60_000 },
+    { cwd: app, env: WRANGLER_ENV, stdio: "ignore", timeout: 60_000 },
   );
   return done.status === 0;
 }
@@ -190,15 +206,6 @@ export async function playerVersion(): Promise<{ version: string; manifest: unkn
   return { version: String(Reflect.get(Object(manifest), "aula")), manifest };
 }
 
-/** The packages of this checkout, packed: the player and aula-cloud for an install, and a
- * function that builds and packs aula and its CLI for a root in git when the test needs them. */
-export interface Packed {
-  player: string;
-  cloud: string;
-  /** Builds and packs @beff/aula and @beff/aula-cli when the test needs a root in git. */
-  aulaCli(): Promise<{ aula: string; cli: string }>;
-}
-
 /** Runs `command` in `cwd` to its end, with its output in the test's. */
 function runAsync(command: string, args: string[], cwd: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -214,6 +221,15 @@ function runAsync(command: string, args: string[], cwd: string): Promise<void> {
         );
     });
   });
+}
+
+/** The packages of this checkout, packed: the player and aula-cloud for an install, and a
+ * function that builds and packs aula and its CLI for a root in git when the test needs them. */
+export interface Packed {
+  player: string;
+  cloud: string;
+  /** Builds and packs @beff/aula and @beff/aula-cli when the test needs a root in git. */
+  aulaCli(): Promise<{ aula: string; cli: string }>;
 }
 
 /** Packs `files` of the folder `from` into `out` with npm, from a copy: `from` does not change.
@@ -238,32 +254,37 @@ async function packCopy(
   await rename(join(folder, name.trim().split("\n").at(-1) ?? ""), out);
 }
 
-/** Packs the published package `name` of packages/ (built) into `out`, as `pnpm pack` with its
- * prepack does: the published manifest (package.publish.json, that its build wrote), its files and
- * the repository's LICENSE. prepack would swap the package.json of the workspace for a moment, and
- * a test next to this one would then load the package from its dist/. */
+/** Packs the published package `name` of packages/ (built) into `out`, as `pnpm pack` does: the
+ * published manifest (package.publish.json, that its build wrote, or else package.json), its files
+ * and the repository's LICENSE. The prepack of a package would swap the package.json of the
+ * workspace for a moment, and a test next to this one would then load the package from its dist/. */
 async function packPublished(name: string, folder: string, out: string): Promise<void> {
   const from = join(ROOT, "packages", name);
-  const manifest = await readFile(join(from, "package.publish.json"), "utf8");
+  const publish = join(from, "package.publish.json");
+  const manifest = await readFile(existsSync(publish) ? publish : join(from, "package.json"), "utf8");
   const files: unknown = Reflect.get(Object(JSON.parse(manifest)), "files");
   if (!Array.isArray(files)) throw new Error(`the package.publish.json of ${name} has no files`);
   await packCopy(from, files.map(String), manifest, folder, out);
 }
 
-/** Builds and packs the packages that an install needs into `folder`: the player that
- * `pnpm install` built (its dist/, which the CLI bundles too) and aula-cloud. The aula package
- * and its CLI are built and packed only when a test needs a root in git (aulaCli). No step
- * changes a package.json of the workspace: the node group runs next to the cloud tests. */
 /** Builds and packs aula-cloud into `out`. */
 async function packCloud(folder: string, out: string): Promise<void> {
-  await runAsync("pnpm", ["--filter", "@beff/aula-cloud", "build"], ROOT);
+  await runAsync("pnpm", ["--filter", "aula-cloud-worker", "build"], ROOT);
   await packPublished("aula-cloud", folder, out);
 }
 
+/** Builds and packs the packages that an install needs into `folder`: the player that
+ * `pnpm install` built (its dist/, which the CLI bundles too) and aula-cloud. The aula package
+ * and its CLI are built and packed only when a test needs a root in git (aulaCli), while the app
+ * installs. No step changes a package.json of the workspace: the node group runs next to the
+ * cloud tests. */
 async function pack(folder: string): Promise<Packed> {
   const player = join(folder, "aula-player.tgz");
   const cloud = join(folder, "aula-cloud.tgz");
-  await Promise.all([packCloud(folder, cloud), packCopy(PLAYER, await readdir(PLAYER), null, folder, player)]);
+  await Promise.all([
+    packCloud(folder, cloud),
+    packCopy(PLAYER, await readdir(PLAYER), null, folder, player),
+  ]);
   return {
     player,
     cloud,
@@ -303,25 +324,49 @@ export const test = base.extend<
   ],
 });
 
-/** Changes the line `name` of the .env of `app` to `value`, or removes it (null). */
-export async function setEnv(app: string, name: string, value: string | null | undefined): Promise<void> {
-  const lines = (await readFile(join(app, ".env"), "utf8")).split("\n").filter((line) => !line.startsWith(`${name}=`));
-  if (value != null) lines.splice(-1, 0, `${name}=${value}`);
-  await writeFile(join(app, ".env"), lines.join("\n"));
+/** The settings of `wrangler dev` (.dev.vars of the install): the local URLs and issuer, and the
+ * two secrets. They win over the vars of wrangler.jsonc. The client of the Keycloak of the tests is
+ * a test client: its secret is not secret. */
+const DEV_VARS: Readonly<Record<string, string>> = {
+  APP_URL: APP,
+  MEDIA_URL: MEDIA,
+  OIDC_ISSUER: ISSUER,
+  VISIBILITY: "public",
+  UPLOAD_SECRET: SECRET,
+  OIDC_CLIENT_SECRET: "the client secret of the tests",
+};
+
+/** Changes the line `name` of the .dev.vars of `app` to `value`. */
+export async function setDevVar(app: string, name: string, value: string): Promise<void> {
+  const lines = (await readFile(join(app, ".dev.vars"), "utf8"))
+    .split("\n")
+    .filter((line) => !line.startsWith(`${name}=`));
+  lines.splice(-1, 0, `${name}=${value}`);
+  await writeFile(join(app, ".dev.vars"), lines.join("\n"));
 }
 
-/** Points the install `app` at `cloud` (a packed @beff/aula-cloud) and the player of each version
- * at its packed `.tgz` (npm `overrides`: no player of these versions is on npm), then runs
- * `npm install`. */
-export async function install(app: string, cloud: string, players: Readonly<Record<string, string>>): Promise<void> {
+/** An install in `app`, as a company makes it: a copy of example/ of @beff/aula-cloud, with
+ * `cloud` (the packed @beff/aula-cloud) in place of the one on npm, after `npm install`, and the
+ * .dev.vars of `wrangler dev`. Its R2 bucket gets a name: the r2 commands of Wrangler
+ * (`wrangler()`, `r2Has`) name a bucket, and a local bucket with no name has none. */
+export async function install(app: string, cloud: string): Promise<void> {
+  await cp(join(ROOT, "packages/aula-cloud/example"), app, { recursive: true });
   const project: unknown = JSON.parse(await readFile(join(app, "package.json"), "utf8"));
-  Reflect.set(Object(project), "dependencies", { "@beff/aula-cloud": `file:${cloud}` });
-  Reflect.set(
-    Object(project),
-    "overrides",
-    Object.fromEntries(Object.entries(players).map(([version, file]) => [`aula-player-${version}`, `file:${file}`])),
-  );
+  Reflect.set(Object(Reflect.get(Object(project), "dependencies")), "@beff/aula-cloud", `file:${cloud}`);
   await writeFile(join(app, "package.json"), JSON.stringify(project, null, 2));
+  const config = await readFile(join(app, "wrangler.jsonc"), "utf8");
+  const named = config.replace(
+    '{ "binding": "BUNDLES" }',
+    '{ "binding": "BUNDLES", "bucket_name": "aula-cloud-bundles" }',
+  );
+  if (named === config) throw new Error("the wrangler.jsonc of example/ has no R2 binding BUNDLES");
+  await writeFile(join(app, "wrangler.jsonc"), named);
+  await writeFile(
+    join(app, ".dev.vars"),
+    Object.entries(DEV_VARS)
+      .map(([name, value]) => `${name}=${value}\n`)
+      .join(""),
+  );
   run("npm", ["install", "--no-audit", "--no-fund"], app);
 }
 
@@ -338,19 +383,18 @@ function hostedPath(key: string): string {
   throw new Error(`the hosted file ${key} is not in ${ASSETS}: run pnpm --filter web-tests sites`);
 }
 
-/** Puts the hosted files of English of the player (its manifest) into the R2 of `aula-cloud dev`
- * of `app`, with one bulk put: the copy step of `dev` finds them there, and downloads nothing.
+/** Puts the hosted files of English of the player (its manifest) into the local R2 of `app`, with
+ * one bulk put: the first player of the Worker finds them there, and downloads none of them.
  * Gives the hosted files; the first is aula-voice's weight file. */
 export async function putHosted(app: string, manifest: unknown): Promise<unknown[]> {
   const hostedFiles: unknown = Reflect.get(Object(Reflect.get(Object(manifest), "hosted")), "en");
   if (!Array.isArray(hostedFiles) || hostedFiles.length === 0) throw new Error("the player lists no hosted file of en");
-  await mkdir(join(app, ".aula-cloud"), { recursive: true });
   const puts: { key: string; file: string }[] = [];
   for (const file of hostedFiles) {
     const key = `${String(Reflect.get(Object(file), "sha256"))}/${String(Reflect.get(Object(file), "name"))}`;
     puts.push({ key: `hosted/${key}`, file: hostedPath(key) });
   }
-  const list = join(app, ".aula-cloud", "hosted-puts.json");
+  const list = join(app, "hosted-puts.json");
   await writeFile(list, JSON.stringify(puts));
   wrangler(app, ["r2", "bulk", "put", "aula-cloud-bundles", "--filename", list, "--local"]);
   return hostedFiles;

@@ -1,6 +1,6 @@
 # aula-cloud-worker
 
-The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is private: `@beff/aula-cloud` ships its build, and `aula-cloud deploy` and `dev` write it into the Wrangler project of each install. What the Worker does is in the [AGENTS.md](../aula-cloud/AGENTS.md) of `@beff/aula-cloud`. The web app and the card view are in [`aula-cloud-client`](../aula-cloud-client/README.md).
+The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is private: its build is the `dist/` of `@beff/aula-cloud`, which an install imports. What the Worker does is in the [AGENTS.md](../aula-cloud/AGENTS.md) of `@beff/aula-cloud`. The web app and the card view are in [`aula-cloud-client`](../aula-cloud-client/README.md).
 
 ## Work on it
 
@@ -17,15 +17,15 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/mcp.ts` | The MCP server and its tools `upload`, `list`, `remote`, `publish` and `show`. |
 | `src/show.ts` | The tool `show`: the cards of the links that it reads, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |
 | `src/upload.ts`, `src/tar.ts` | The upload URL and the upload of a site. |
-| `src/players.ts`, `src/mime.ts` | The player of an aula version from npm into R2, and the content type of each stored file. |
+| `src/players.ts`, `src/mime.ts` | The player of an aula version from npm into R2, with the hosted files of `AULA_LANGUAGE`, and the content type of each stored file. |
 | `src/repos.ts` | The repositories in Artifacts: `list`, `remote` (a plain git URL and a write token), and the git of `publish`. |
 | `src/build.ts` | The builds in Containers (the Workflow `Build`, the Durable Object `Builder`), the merge of `publish`, and the requests of the Container (`Source`, `Registry`, `Hosted`). |
-| `src/records.ts` | The `builds` and `deployments` rows of D1: the lists, the pages and the top bar of a video page. |
+| `src/records.ts` | The `builds` and `deployments` tables of D1, made on first use: the lists, the pages and the top bar of a video page. |
 | `src/host-bar.ts` | The description of the top bar of a video page (`/s/<id>/aula-host.json`). |
 | `src/container.ts` | Stops a build Container: SIGTERM, waits up to 5 s for its exit, and destroys it only if it still runs. |
 | `src/guard.ts`, `src/pkt.ts` | `/git/<repository>.git`: git's smart HTTP to Artifacts with the `Authorization` header of git, a refusal of each push that names `main`, and a git `ERR` reply that tells how to refresh an expired token when Artifacts answers 401. |
 | `src/memory-fs.ts` | The file system in memory of isomorphic-git, for `publish`. |
 
-- `pnpm build` builds `aula-cloud-client` first, then bundles `src/index.ts` with esbuild into `dist/worker.js` and embeds the client's `dist/card.html` as the constant `CARD_HTML`. It copies the client's `dist/app/` into `dist/app/` (with the standalone style of Kumo) and its licenses into `dist/licenses/`, then adds the license file of each package that the Worker inlines. `pnpm --filter @beff/aula-cloud build` runs it first.
+- `pnpm build` builds `aula-cloud-client` first, then writes the `dist/` of `@beff/aula-cloud`. It bundles `src/index.ts` with esbuild into `dist/worker.js`, embeds the client's `dist/card.html` as the constant `CARD_HTML` and the version of `@beff/aula-cloud` as `AULA_CLOUD_VERSION`. It copies the client's `dist/app/` into `dist/public/app/` (with the standalone style of Kumo) and its licenses into `dist/licenses/`, then adds the license file of each package that the Worker inlines.
 - The dependencies are pinned. `@modelcontextprotocol/server` is the version that `agents` needs.
-- The tests are `packages/web-tests/tests/cloud.spec.ts` and `cloud-upgrade.spec.ts`: they run the Worker with `aula-cloud dev`, in an install of the packed `@beff/aula-cloud`, with a local fake npm registry for players. The unit tests of `src/` are in `test/`.
+- The test is `packages/web-tests/tests/cloud.spec.ts`: it runs the Worker with `wrangler dev`, in a copy of the `example/` of `@beff/aula-cloud` that installs the packed package, with a local fake npm registry for players. The unit tests of `src/` are in `test/`.

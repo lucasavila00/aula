@@ -52,12 +52,10 @@ export type Group = {
   testMatch: readonly string[];
 };
 
-// The groups in the order of playwright.config.ts (it says what each one tests). The two cloud
-// groups are the slowest: they run first and in separate Chromium shards (separate jobs), because
-// both use the same ports of `aula-cloud dev` and Keycloak.
+// The groups in the order of playwright.config.ts (it says what each one tests). The cloud group is
+// the slowest: it runs first.
 export const GROUPS: readonly Group[] = [
   { name: "cloud", packages: CLOUD, workers: 1, testMatch: ["cloud.spec.ts"] },
-  { name: "cloud-upgrade", packages: CLOUD, workers: 1, testMatch: ["cloud-upgrade.spec.ts"] },
   {
     name: "node",
     packages: PLAYER,
@@ -112,24 +110,22 @@ export const GROUPS: readonly Group[] = [
 ];
 
 /** The groups that a change of `file` (a path in packages/web-tests) runs: a spec file (and its
- * snapshots) runs its own group, and cloud-setup.ts and keycloak/ run both cloud groups, the only
- * groups that use them. Every other file runs all the groups. */
+ * snapshots) runs its own group, and cloud-setup.ts and keycloak/ run the cloud group, the only
+ * group that uses them. Every other file runs all the groups. */
 export function groupsOfFile(file: string): readonly string[] {
-  if (/^(cloud-setup\.ts|keycloak\/)/u.test(file)) return ["cloud", "cloud-upgrade"];
+  if (/^(cloud-setup\.ts|keycloak\/)/u.test(file)) return ["cloud"];
   const spec = /^tests\/([^/]+\.spec\.ts)(?:-snapshots\/|$)/u.exec(file)?.[1];
   const own = GROUPS.filter((group) => spec != null && group.testMatch.includes(spec)).map((group) => group.name);
   return own.length > 0 ? own : GROUPS.map((group) => group.name);
 }
 
-/** The CI jobs of the web tests in Chromium: 4 shards of these groups. The `cloud` and
- * `cloud-upgrade` groups use the same ports, so they run in different shards (different jobs). The
- * `cloud` group also runs in a shard of its own: its Container starts change the machine's network,
- * and Chromium fails requests in flight with `ERR_NETWORK_CHANGED` (cloud.spec.ts), so the other
- * groups cannot run next to it. The `node` group and `edit`, which depends on it, share a shard:
- * in another shard, `node` would run again as that dependency. */
+/** The CI jobs of the web tests in Chromium: 3 shards of these groups. The `cloud` group runs in a
+ * shard of its own: its Container starts change the machine's network, and Chromium fails requests
+ * in flight with `ERR_NETWORK_CHANGED` (cloud.spec.ts), so the other groups cannot run next to it.
+ * The `node` group and `edit`, which depends on it, share a shard: in another shard, `node` would
+ * run again as that dependency. */
 export const CHROMIUM_SHARDS: readonly (readonly string[])[] = [
   ["cloud"],
-  ["cloud-upgrade"],
   ["node", "edit"],
   ["pages", "site", "base", "offline"],
 ];

@@ -42,7 +42,6 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   base: ["base"],
   offline: ["offline"],
   cloud: ["fixtures"],
-  "cloud-upgrade": ["fixtures"],
 };
 
 /** Runs `aula site <args>` in the repository `repository`; resolves to null when it succeeds, else to

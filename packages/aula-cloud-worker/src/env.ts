@@ -1,6 +1,6 @@
-// The bindings and the settings of the Worker. `aula-cloud deploy` writes the bindings into
-// wrangler.jsonc and sends the settings of the company's .env as secrets; `aula-cloud dev` writes
-// them into .dev.vars. MAX_UPLOAD_BYTES is a constant of wrangler.jsonc.
+// The bindings and the settings of the Worker. The wrangler.jsonc of an install (example/ of
+// @beff/aula-cloud) has the bindings, and the settings as vars; UPLOAD_SECRET and OIDC_CLIENT_SECRET are
+// secrets of the Worker. `wrangler dev` reads both from .dev.vars too.
 
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 
@@ -23,14 +23,13 @@ export interface Env {
   readonly OIDC_CLIENT_ID?: string | null | undefined;
   readonly OIDC_CLIENT_SECRET?: string | null | undefined;
   readonly UPLOAD_SECRET?: string | null | undefined;
-  readonly MAX_UPLOAD_BYTES?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
   readonly VISIBILITY?: string | null | undefined;
   /** The registry of a player package: npm, or the fake registry of the cloud tests. */
   readonly PLAYER_REGISTRY?: string | null | undefined;
-  /** The D1 database: the builds and deployments records (records.ts). */
+  /** The D1 database: the builds and deployments records (records.ts makes its tables). */
   readonly DB: D1Database;
-  /** The web app's files: public/ of the project. */
+  /** The web app's files: dist/public/ of @beff/aula-cloud. */
   readonly ASSETS: Fetcher;
   /** The uploads. */
   readonly BUNDLES: R2Bucket;
@@ -43,6 +42,9 @@ export interface Env {
   /** The helpers of that server, which it gives each request that it passes on to the app. */
   readonly OAUTH_PROVIDER?: OAuthHelpers | null | undefined;
 }
+
+/** The largest upload: 500 MB. */
+const MAX_UPLOAD_BYTES = 500_000_000;
 
 /** The settings that the Worker reads. */
 export interface Settings {
@@ -71,12 +73,15 @@ function setting(
     | "OIDC_CLIENT_ID"
     | "OIDC_CLIENT_SECRET"
     | "UPLOAD_SECRET"
-    | "MAX_UPLOAD_BYTES"
     | "AULA_LANGUAGE",
 ): string {
   const value = env[name];
   if (value == null || value === "") {
-    throw new Error(`${name} is not set: add it to .env, then run npx aula-cloud deploy`);
+    throw new Error(
+      name === "UPLOAD_SECRET" || name === "OIDC_CLIENT_SECRET"
+        ? `${name} is not set: run npx wrangler secret put ${name}`
+        : `${name} is not set: add it to the vars of wrangler.jsonc, then run npx wrangler deploy`,
+    );
   }
   return value;
 }
@@ -100,7 +105,7 @@ export function settings(env: Env): Settings {
     clientId: setting(env, "OIDC_CLIENT_ID"),
     clientSecret: setting(env, "OIDC_CLIENT_SECRET"),
     secret: setting(env, "UPLOAD_SECRET"),
-    maxBytes: Number(setting(env, "MAX_UPLOAD_BYTES")),
+    maxBytes: MAX_UPLOAD_BYTES,
     language: setting(env, "AULA_LANGUAGE"),
     visibility: visibility(env),
   };

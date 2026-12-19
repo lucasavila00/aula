@@ -11,7 +11,7 @@ The web app and the MCP card of aula-cloud. It is private: `aula-cloud-worker` e
 | `vite.config.ts`                                                   | The Vite build of the web app: the shared React Compiler plugin (ADR 28) for `src/` but not `kumo/`, Tailwind CSS, the fixed `app.js`/`app.css` names, and the licenses of the inlined packages in `dist/licenses/`. |
 | `scripts/build.ts`                                                 | Builds the web app with Vite into `dist/app/`, and the card view into `dist/card.html`.                                                                                                                              |
 
-- `pnpm build` writes `dist/app/`, `dist/card.html` and `dist/licenses/`. `aula-cloud-worker`'s build runs it first and copies the output into its own `dist/`, embeds `dist/card.html` in the Worker, and ships both through `@beff/aula-cloud`.
+- `pnpm build` writes `dist/app/`, `dist/card.html` and `dist/licenses/`. `aula-cloud-worker`'s build runs it first, copies the output into the `dist/` of `@beff/aula-cloud`, and embeds `dist/card.html` in the Worker.
 - It imports `aula-cloud-core` and never `aula-cloud-worker`. The boundary test checks that the client has no import of the Worker.
 - Its pages and card are in `packages/aula-storybook`: `pnpm storybook` shows each page and state without a server or a release.
-- The tests are `packages/web-tests/tests/cloud.spec.ts` and `cloud-upgrade.spec.ts`: they run the packed `@beff/aula-cloud` with `aula-cloud dev`.
+- The test is `packages/web-tests/tests/cloud.spec.ts`: it runs the packed `@beff/aula-cloud` in a copy of its `example/` with `wrangler dev`.

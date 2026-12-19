@@ -10,7 +10,6 @@ import { expect } from "@playwright/test";
 
 import {
   APP,
-  aulaCloudDev,
   install,
   fixtureSite,
   ISSUER,
@@ -22,7 +21,7 @@ import {
   ROOT,
   run,
   SECRET,
-  setEnv,
+  setDevVar,
   signIn,
   tar,
   test,
@@ -30,15 +29,16 @@ import {
   upload,
   uploadUrl,
   wrangler,
+  wranglerDev,
 } from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
 
-// aula-cloud end to end, as a company runs it (../cloud-setup.ts): `aula-cloud init --language en`
-// from the packed @beff/aula-cloud, its .env, the hosted files of English put into the local R2
-// from the site of the fixtures (so the copy step of `aula-cloud dev` downloads nothing), the
-// packed player served by a local fake npm registry, and `aula-cloud dev` (Wrangler, on this
-// machine, with its Containers in Docker). The Worker starts with no player in R2: the first
+// aula-cloud end to end, as a company runs it (../cloud-setup.ts): a copy of example/ of
+// @beff/aula-cloud with the packed package, the hosted files of English put into the local R2
+// from the site of the fixtures (so the first player downloads none of them), the packed player
+// served by a local fake npm registry, and `wrangler dev` with the local URLs (on this machine,
+// with its Containers in Docker). The Worker starts with no player in R2: the first
 // upload gets the player of this checkout from the fake registry and stores it in R2, and the
 // site plays from R2. The app is the OAuth server of the MCP clients, and a real Keycloak (Docker,
 // the realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
@@ -117,8 +117,8 @@ const FINANCE = [
 /** The entry of the repository "onboarding": one video, two-columns-short with another title. */
 const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
 
-/** The packed aula and CLI of this checkout (no version of them is on npm), put into the R2 of
- * `aula-cloud dev` of `app` as hosted files: the Worker serves them to the Container at `origin`,
+/** The packed aula and CLI of this checkout (no version of them is on npm), put into the local R2 of
+ * the install `app` as hosted files: the Worker serves them to the Container at `origin`,
  * as it serves npm's registry. Gives the path and the URL of each. */
 async function hostPacked(app: string, origin: string, packed: { aula: string; cli: string }) {
   const hosted: Record<string, { path: string; url: string }> = {};
@@ -353,13 +353,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   // repositories in git (built while the app installs), the player and aula-cloud for the app.
   const { packed } = cloud;
   const aulaCli = packed.aulaCli();
-  run("tar", ["-xzf", packed.cloud], temp.path);
   const app = join(temp.path, "videos-app");
-  run("node", ["package/dist/cli.js", "init", app, "--language", "en"], temp.path);
+  await install(app, packed.cloud);
   const { version, manifest } = await playerVersion();
-  await install(app, packed.cloud, { [version]: packed.player });
-  await setEnv(app, "UPLOAD_SECRET", SECRET);
-  await setEnv(app, "VISIBILITY", "public");
   const hostedFiles = await putHosted(app, manifest);
   const hostedUrl = String(Reflect.get(Object(hostedFiles[0]), "url"));
   const hostedSha256 = String(Reflect.get(Object(hostedFiles[0]), "sha256"));
@@ -387,7 +383,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(r2Has(app, `players/${version}/aula-player.json`)).toBe(false);
     expect(cloud.registry.requests).toEqual([]);
   });
-  const dev = await aulaCloudDev(app, "aula-cloud-dev.log", { PLAYER_REGISTRY: cloud.registry.url });
+  const dev = await wranglerDev(app, "wrangler-dev.log", cloud.registry.url);
   await using stopped = {
     [Symbol.asyncDispose]: async () => {
       await dev[Symbol.asyncDispose]();
@@ -780,7 +776,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times =
-      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · aula check \d+ s · aula site \d+ s · store \d+ s \(total \d+ s\)$/;
+      /^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · npm ci \d+ s · player \d+ s · aula check \d+ s · aula site \d+ s · store \d+ s \(total \d+ s\)$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns", "alice/short"]) {
       const [line, steps] = (await listed("finance", name)).split("\n");
       expect(line).toBe(
@@ -798,7 +794,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(broken).not.toContain(APP);
     expect((await fetch(preview("broken", "two-columns"), { redirect: "manual" })).status).toBe(404);
     expect(await listed("finance", "portuguese")).toContain(
-      "the repository is in pt-BR: this app builds repositories in en (AULA_LANGUAGE=en of .env), and R2 has only their hosted files",
+      "the repository is in pt-BR: this app builds repositories in en (AULA_LANGUAGE=en of wrangler.jsonc), and R2 has only their hosted files",
     );
   });
 
@@ -1436,14 +1432,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   await test.step("a private install sends every link to sign-in, and the media origin refuses a direct request", async () => {
-    await setEnv(app, "VISIBILITY", "private");
-    // Wrangler dev reads `.dev.vars` again when the config changes: no restart of dev and Docker.
-    const devVars = join(app, ".aula-cloud", ".dev.vars");
-    const vars = await readFile(devVars, "utf8");
-    const privateVars = vars.replace("\nVISIBILITY=public\n", "\nVISIBILITY=private\n");
-    expect(privateVars).not.toBe(vars);
-    await writeFile(devVars, privateVars);
-    const config = join(app, ".aula-cloud", "wrangler.jsonc");
+    await setDevVar(app, "VISIBILITY", "private");
+    // Wrangler dev reads .dev.vars again when the config changes: no second startup and Docker
+    // pull of a Container image.
+    const config = join(app, "wrangler.jsonc");
     await utimes(config, new Date(), new Date());
     await expect
       .poll(

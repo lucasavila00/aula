@@ -1,13 +1,16 @@
 // The players of each aula version, in R2 at players/<version>/.
 //
-// The Worker's static assets hold no player. The first time an upload or a build meets an aula
-// version that R2 does not have (`players/<version>/aula-player.json` is absent), `player()` gets
-// `@beff/aula-player@<version>` from npm, unpacks its `package/` into `players/<version>/`, and
-// copies the hosted files of `AULA_LANGUAGE` that R2 does not have into `hosted/<sha256>/<name>`.
+// The Worker's static assets hold no player, and no step before the deploy fills R2. The first
+// time an upload or a build meets an aula version that R2 does not have
+// (`players/<version>/aula-player.json` is absent), `player()` gets `@beff/aula-player@<version>`
+// from npm, unpacks its `package/` into `players/<version>/`, and copies the hosted files of
+// `AULA_LANGUAGE` that R2 does not have into `hosted/<sha256>/<name>`. A request of a hosted file
+// that R2 does not have gets the player of the Worker's own version first (`ownPlayer`).
 // It writes `aula-player.json` last, so a run that stops halfway leaves no complete-looking
 // player. Two first writers at the same time write the same bytes to the same keys, which is
 // harmless: there is no queue and no lock.
 
+import { type Env } from "./env.ts";
 import { concat } from "./pkt.ts";
 import { readTar, Refusal, type TarMessages } from "./tar.ts";
 
@@ -44,8 +47,29 @@ interface Hosted {
   readonly sha256: string;
 }
 
+/** The version of @beff/aula-cloud, which the build of the Worker writes in (scripts/build.ts). */
+declare const AULA_CLOUD_VERSION: string;
+
 /** The `fetch` of the Worker: a player gets its package and its hosted files from their hosts. */
 export const player = (env: PlayerEnv, version: string): Promise<string> => ensurePlayer(env, version, fetch);
+
+/** The player of the Worker's own aula version: its hosted files are those that a new install
+ * serves first. */
+export const ownPlayer = (env: Env): Promise<string> => player(env, AULA_CLOUD_VERSION);
+
+/** `player()`, or its refusal (an aula version that npm does not have): the step `player` of a
+ * build reports it as the build's error. */
+export async function playerOrRefusal(
+  env: Env,
+  version: string,
+): Promise<{ readonly prefix: string } | { readonly refused: Refusal }> {
+  try {
+    return { prefix: await player(env, version) };
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    return { refused: error };
+  }
+}
 
 /** Makes sure that R2 has the player of `version`, then gives its key prefix
  * (`players/<version>/`). Gives that prefix directly when R2 has its `aula-player.json`.
@@ -56,7 +80,7 @@ export async function ensurePlayer(env: PlayerEnv, version: string, get: Fetch):
   if (!VERSION.test(version)) throw new Refusal(400, `no player for aula ${version}`);
   const language = env.AULA_LANGUAGE;
   if (language == null || language === "") {
-    throw new Error("AULA_LANGUAGE is not set: add it to .env, then run npx aula-cloud deploy");
+    throw new Error("AULA_LANGUAGE is not set: add it to the vars of wrangler.jsonc, then run npx wrangler deploy");
   }
   const registry =
     env.PLAYER_REGISTRY == null || env.PLAYER_REGISTRY === "" ? REGISTRY : env.PLAYER_REGISTRY.replace(/\/+$/, "");

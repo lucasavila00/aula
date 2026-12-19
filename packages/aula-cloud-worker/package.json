@@ -6,7 +6,7 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "description": "The Cloudflare Worker of aula-cloud, bundled into dist/worker.js with the web app and cards that aula-cloud-client builds: @beff/aula-cloud ships it.",
+  "description": "The Cloudflare Worker of aula-cloud. Its build writes the dist/ of @beff/aula-cloud: the Worker bundled into worker.js, and the web app and cards that aula-cloud-client builds.",
   "license": "MIT",
   "scripts": {
     "build": "pnpm --filter aula-cloud-client build && node scripts/build.ts",
