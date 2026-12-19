@@ -224,7 +224,6 @@ impl Guest for Component {
         videos: Vec<SiteSourceVideo>,
         source: Option<SiteSource>,
         page: String,
-        player: String,
         page_files: Vec<String>,
         options: SiteFilesOptions,
     ) -> Result<SiteFilesResult, Diagnostic> {
@@ -235,7 +234,6 @@ impl Guest for Component {
             &videos,
             source.as_ref(),
             &page,
-            &player,
             &page_files,
             &files_options(options),
         )
@@ -254,11 +252,7 @@ impl Guest for Component {
         })
     }
 
-    fn player_page(
-        player: String,
-        template: String,
-        options: PlayerPageOptions,
-    ) -> Result<String, Diagnostic> {
+    fn player_page(template: String, options: PlayerPageOptions) -> Result<String, Diagnostic> {
         let PlayerPageData { list, weights_url, weights, language, voices } = options.data;
         let page = aula_site::PlayerPage {
             title: options.title,
@@ -273,12 +267,7 @@ impl Guest for Component {
                 voices,
             },
         };
-        aula_site::player_page(&player, &template, &page)
-            .map_err(|error| crate::convert::diagnostic(&error))
-    }
-
-    fn player_manifest(aula: String) -> String {
-        aula_site::player_manifest(&aula)
+        aula_site::player_page(&template, &page).map_err(|error| crate::convert::diagnostic(&error))
     }
 
     fn bundle_manifest(head: String, files: Vec<BundleBytes>) -> String {

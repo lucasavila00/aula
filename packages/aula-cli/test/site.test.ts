@@ -1382,8 +1382,7 @@ test("each file of the built page, and each kind of media file, has a content ty
   };
   const media = [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"];
   const index = await fs.readFile(path.join(page, "index.html"), "utf8");
-  const player = await fs.readFile(path.join(page, "aula-player.json"), "utf8");
-  const listed = getEngine(tested).site.siteFiles([video], source, index, player, files, {
+  const listed = getEngine(tested).site.siteFiles([video], source, index, files, {
     code: { entry: "a.js", files: [{ path: "a.js", imports: [], inputs: media }], lazy: [], provided: [] },
     aula: "0.34.0",
     localAssets: false,

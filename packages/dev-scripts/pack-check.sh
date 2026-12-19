@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# `bash packages/dev-scripts/pack-check.sh <folder>`: builds and packs the five npm packages
-# into <folder> (aula.tgz, aula-cli.tgz, aula-method.tgz, aula-player.tgz, aula-cloud.tgz), then
+# `bash packages/dev-scripts/pack-check.sh <folder>`: builds and packs the four npm packages
+# into <folder> (aula.tgz, aula-cli.tgz, aula-method.tgz, aula-cloud.tgz), then
 # checks the tarballs as a user gets them. CI runs it on each pull request (the job `pack` of ci.yml), and publish.yml runs it
 # before `npm publish`, so a defect in a package shows on its pull request.
 # The checks:
@@ -14,7 +14,6 @@
 #   LICENSE, and each manifest has keywords;
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
-# - the player has `aula-player.json`, an `index.html` with its slots unfilled and no dependency;
 # - a copy of the example/ of aula-cloud, with aula-cloud from its tarball, passes
 #   `wrangler deploy --dry-run`;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
@@ -43,9 +42,7 @@ pnpm --filter @beff/aula-cli build
 pnpm --filter @beff/aula-method build
 # The build of the Worker of aula-cloud writes the dist/ of @beff/aula-cloud.
 pnpm --filter aula-cloud-worker build
-# @beff/aula-player is the build of the page (packages/aula-player/dist, its
-# `publishConfig.directory`), which the CLI's build made.
-packages="aula aula-cli aula-method aula-player aula-cloud"
+packages="aula aula-cli aula-method aula-cloud"
 for package in $packages; do
   pnpm --dir "packages/$package" pack --out "$out/$package.tgz"
 done
@@ -68,7 +65,7 @@ done
 # No model, voice or music file: the CLI and the page load the hosted files from their hosts,
 # or from the asset cache (pack-sizes.ts).
 node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" \
-  "$out/aula-player.tgz" "$out/aula-cloud.tgz"
+  "$out/aula-cloud.tgz"
 # The packages that ship the engine have the license file of eSpeak NG and the license field
 # "MIT AND GPL-3.0-or-later".
 license() { tar -xOzf "$out/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
@@ -79,11 +76,6 @@ for package in aula aula-cli; do
 done
 [ "$(license aula-method)" = "MIT" ]
 [ "$(license aula-cloud)" = "MIT" ]
-# The player ships the engine: its notices are in third-party-licenses/, as in each site.
-[ "$(license aula-player)" = "MIT AND GPL-3.0-or-later" ]
-for file in espeak-ng-COPYING.txt skia-pathops-NOTICE.txt rust-crates-LICENSES.txt misaki-LICENSE.txt; do
-  tar -tzf "$out/aula-player.tgz" | grep -x "package/third-party-licenses/$file" > /dev/null
-done
 # Both have the license texts of every Rust crate compiled into the engine wasm (#1609).
 node packages/aula-engine/scripts/rust-licenses.ts --check "$out/aula.tgz" "$out/aula-cli.tgz"
 tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/third-party-licenses.md' > /dev/null
@@ -107,14 +99,6 @@ for package in $packages; do
   tar -xOzf "$out/$package.tgz" package/package.json |
     node -e 'const k = JSON.parse(require("fs").readFileSync(0, "utf8")).keywords; if (!Array.isArray(k) || k.length === 0) process.exit(1)'
 done
-
-# The player: its manifest, its page with every slot unfilled (no video in it), and no dependency.
-tar -xOzf "$out/aula-player.tgz" package/aula-player.json |
-  node -e 'const m = JSON.parse(require("fs").readFileSync(0, "utf8")); if (m.format !== 1 || m.aula !== process.argv[1]) process.exit(1)' \
-    "$(tar -xOzf "$out/aula.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
-grep -F '{{aula:data}}' <(tar -xOzf "$out/aula-player.tgz" package/index.html) > /dev/null
-grep -F '<title>{{aula:title}}</title>' <(tar -xOzf "$out/aula-player.tgz" package/index.html) > /dev/null
-if tar -xOzf "$out/aula-player.tgz" package/package.json | grep -F '"dependencies"'; then exit 1; fi
 
 # aula-cloud from its tarball: its manifest has no dependency, only Wrangler as a peer. A copy of
 # its example/ that installs the tarball writes its Wrangler config (`aula-cloud wrangler`) and

@@ -8,8 +8,7 @@
 // which hosted files the site has. This file reads the
 // built page and what the repository gives, calls the engine once, and reads the bytes of each file of
 // the list:
-// - a page: its HTML, from the engine (`player-page`: the built page with its slots filled, for
-//   the player's `aula-player.json`);
+// - a page: its HTML, from the engine (`player-page`: the built page with its slots filled);
 // - a copy: a file of the web app (packages/aula-player, built into web/site/, with the license
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
 //   an imported file of a scene (`media/`: clips, pictures and fonts, `import logo from
@@ -188,7 +187,6 @@ export async function siteFiles(
   const engine = await getEngineMemoized(capabilities);
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  const player = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "aula-player.json"), "utf8");
   const common = {
     ...(options.base == null ? {} : { base: options.base }),
     localAssets: options.hosts === "site",
@@ -200,7 +198,7 @@ export async function siteFiles(
     given: Omit<SiteFilesOptions, keyof typeof common>,
   ) =>
     planned(capabilities, () =>
-      engine.site.siteFiles(videos, source, index, player, [...page.keys()], { ...common, ...given }),
+      engine.site.siteFiles(videos, source, index, [...page.keys()], { ...common, ...given }),
     );
   if (resolved._tag === "Left") {
     const listed = list([], undefined, { diagnostics: resolved.left });

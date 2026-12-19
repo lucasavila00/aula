@@ -57,7 +57,6 @@ What a repository must have for its build. The build runs npm ci, aula check and
 - package.json and package-lock.json at the top: npm ci installs from them.
 - @beff/aula-cli in the dependencies of package.json: the build runs ./node_modules/.bin/aula.
 - The language of this app, ${language}, as the "language" of aula.json. The app has the voice files of ${language} only: the build of another language fails.
-- An aula version that this app has a player for. With another version, the build fails with "no player for aula <version>".
 
 The build has no Internet. It can only read npm's registry (registry.npmjs.org) and get aula's hosted files. A dependency from a different host (a git URL, a different registry) and a script that downloads a file fail the build.
 

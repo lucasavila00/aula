@@ -1,13 +1,13 @@
 // Stores a site of `aula site` from a build: one multipart upload of its tar into R2 at
 // sites/<id>.tar, checks each aula-bundle.json and the site list, and writes the index of its
-// files at sites/<id>.json last. The app runs none of the code of the site.
+// files at sites/<id>.json last, with the id of its player (player-files.ts). The app runs none
+// of the code of the site.
 
 import type { CloudVoiceJson } from "aula-cloud-core";
 
 import type { Settings } from "./env.ts";
 import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
-import { player } from "./players.ts";
 import { CLOUD_VOICE_FILE, CUE_FOLDER, type SiteRecord, type SiteTarFile } from "./site.ts";
 import { readTar, Refusal } from "./tar.ts";
 
@@ -42,14 +42,12 @@ interface StoreBucket {
   ): Promise<StorePartSession>;
 }
 
-/** The bindings and settings that the site store needs. */
+/** The bindings that the site store needs. */
 export interface StoreEnv {
   readonly BUNDLES: StoreBucket;
-  readonly AULA_LANGUAGE?: string | null | undefined;
-  readonly PLAYER_REGISTRY?: string | null | undefined;
 }
-/** The files of the player in a folder of aula site: the app serves its own copy of them from
- * R2 (`players/<aula>/`), not from the site. */
+/** The files of the player in a folder of aula site: the app keeps one copy of each in R2
+ * (player-files.ts), not in the tar of the site. */
 export const PLAYER_FILES = /^(assets\/|isolation\.js$)/;
 export const MANIFEST = "aula-bundle.json";
 /** The site list of aula site: what the root is, and its series. */
@@ -80,11 +78,12 @@ export async function storeSite(
   config: Settings,
   id: string,
   cloud: CloudVoiceJson | null | undefined,
+  player: string,
 ): Promise<StoredSite | { readonly refused: Refusal }> {
   const files = new Map<string, SiteTarFile>();
   const manifests = new Map<string, string>();
   const lists: string[] = [];
-  const time: StoreTime = { read: 0, upload: 0, player: 0, bytes: 0 };
+  const time: StoreTime = { read: 0, upload: 0, bytes: 0 };
   const started = Date.now();
   const multipart = await env.BUNDLES.createMultipartUpload(`sites/${id}.tar`, {
     httpMetadata: { contentType: "application/x-tar" },
@@ -113,7 +112,7 @@ export async function storeSite(
       if (isList && source != null) lists.push(source);
     });
     const tarEnd = Date.now();
-    const site = await check({ files, manifests, lists }, env, time);
+    const site = check({ files, manifests, lists }, player);
     const checked = Date.now();
     const completeStart = Date.now();
     await multipart.complete(parts.uploaded);
@@ -139,8 +138,7 @@ export async function storeSite(
         tarMs: tarEnd - started,
         readMs: time.read,
         uploadMs: time.upload,
-        checkMs: checked - tarEnd - time.player,
-        playerMs: time.player,
+        checkMs: checked - tarEnd,
         siteJsonMs: Date.now() - recordStart,
       }),
     );
@@ -155,13 +153,11 @@ export async function storeSite(
 
 const megabytes = (bytes: number): string => String(Math.round(bytes / 1e6));
 
-/** The time of a store, in milliseconds: waiting for the bytes of the tar (read), the multipart
- * upload of `sites/<id>.tar` (upload), and the player of its aula version; and the bytes of its
- * files. */
+/** The time of a store, in milliseconds: waiting for the bytes of the tar (read) and the
+ * multipart upload of `sites/<id>.tar` (upload); and the bytes of its files. */
 interface StoreTime {
   read: number;
   upload: number;
-  player: number;
   bytes: number;
 }
 
@@ -338,8 +334,9 @@ function isSiteList(source: string): boolean {
   });
 }
 
-/** The checks of a site: the site record of sites/<id>.json, or a refusal. */
-async function check({ files, manifests, lists }: SiteInput, env: StoreEnv, time: StoreTime): Promise<SiteRecord> {
+/** The checks of a site: the site record of sites/<id>.json, with the id of its player, or a
+ * refusal. */
+function check({ files, manifests, lists }: SiteInput, player: string): SiteRecord {
   if (manifests.size === 0) {
     throw new Refusal(400, `the site has no ${MANIFEST}: run aula site in the folder of the repository`);
   }
@@ -371,12 +368,10 @@ async function check({ files, manifests, lists }: SiteInput, env: StoreEnv, time
     aula = manifest.aula;
   }
   if (aula == null) throw new Refusal(400, `the site has no ${MANIFEST}`);
-  const start = Date.now();
-  await player(env, aula);
-  time.player += Date.now() - start;
   const only = manifests.size === 1 ? [...manifests.keys()][0] : undefined;
   return {
     aula,
+    player,
     open: only == null ? "" : only.slice(0, -MANIFEST.length),
     files: Object.fromEntries(files),
   };

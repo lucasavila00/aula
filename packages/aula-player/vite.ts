@@ -202,19 +202,6 @@ function providedModules(): Plugin {
   };
 }
 
-/** Writes `aula-player.json` next to `index.html` (`manifest`, from the engine's
- * `player-manifest`): the format of the player and its version of aula. A host of players reads it
- * (`player-page` of the engine). */
-function playerManifest(manifest: string): Plugin {
-  return {
-    name: "aula-player-manifest",
-    apply: "build",
-    generateBundle() {
-      this.emitFile({ type: "asset", fileName: "aula-player.json", source: manifest });
-    },
-  };
-}
-
 /** The notices of the third-party code and data in the wasm and data files that the page copies
  * (#1603), next to `third-party-licenses.md` (the packages that the build inlines), in
  * `third-party-licenses/`: the engine component (Skia PathOps, eSpeak NG and its data, the fonts),
@@ -270,7 +257,6 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
   const bag = await nodeEngine();
   await using run = await videoRun(bag);
   const isolationHeaders = getEngine(bag).site.isolationHeaders();
-  const manifest = getEngine(bag).site.playerManifest(aulaPackageVersion());
   return {
     root: options.root,
     base: "./",
@@ -294,7 +280,6 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       providedModules(),
       buildFolder(),
       thirdPartyNotices(),
-      playerManifest(manifest),
     ],
     oxc: { jsx: { runtime: "automatic", importSource: "react" } },
     // The thread build's helper workers (rayon's `workerHelpers.js`) import the runtime again.
