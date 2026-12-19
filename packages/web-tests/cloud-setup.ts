@@ -123,8 +123,27 @@ interface Packed {
   cloud: string;
 }
 
-/** Builds and packs the packages of this checkout into `folder`. The build of the CLI builds the
- * player, so the player is packed from its dist/ as it is, with no second build. */
+/** Packs the built package `packages/<name>` into `out`, from a copy in `folder` with what its
+ * `prepack` puts in place: the published manifest (package.publish.json) and the LICENSE. The
+ * `prepack` of the checkout swaps its package.json, and the tests of the other worker read it at
+ * the same time: a Node worker that starts then loads `@beff/aula` from dist/, not src/. */
+async function packCopy(name: string, folder: string, out: string): Promise<void> {
+  const from = join(ROOT, "packages", name);
+  const copy = join(folder, name);
+  await cp(from, copy, { recursive: true, filter: (path) => path !== join(from, "node_modules") });
+  await rename(join(copy, "package.publish.json"), join(copy, "package.json"));
+  await cp(join(ROOT, "LICENSE"), join(copy, "LICENSE"));
+  const file = execFileSync("npm", ["pack", "--ignore-scripts", "--pack-destination", folder], {
+    cwd: copy,
+    encoding: "utf8",
+  }).trim();
+  await rename(join(folder, file.split("\n").at(-1) ?? ""), out);
+}
+
+/** Builds and packs the packages of this checkout into `folder`. The tests of the other worker
+ * read the checkout at the same time, so this writes only the dist/ of each package, which they
+ * do not read. It does not build the player again (the CLI's `build` does): `aula web` serves its
+ * build, and the web tests build it before they start. The player is packed from its dist/. */
 async function pack(folder: string): Promise<Packed> {
   const packed = {
     aula: join(folder, "aula.tgz"),
@@ -132,10 +151,11 @@ async function pack(folder: string): Promise<Packed> {
     player: join(folder, "aula-player.tgz"),
     cloud: join(folder, "aula-cloud.tgz"),
   };
-  run("pnpm", ["--filter", "@beff/aula", "--filter", "@beff/aula-cli", "--filter", "@beff/aula-cloud", "build"], ROOT);
-  run("pnpm", ["--dir", "packages/aula", "pack", "--out", packed.aula], ROOT);
-  run("pnpm", ["--dir", "packages/aula-cli", "pack", "--out", packed.cli], ROOT);
-  run("pnpm", ["--dir", "packages/aula-cloud", "pack", "--out", packed.cloud], ROOT);
+  run("pnpm", ["--filter", "@beff/aula", "--filter", "@beff/aula-cloud", "build"], ROOT);
+  run("node", ["scripts/bundle.ts"], join(ROOT, "packages/aula-cli"));
+  await packCopy("aula", folder, packed.aula);
+  await packCopy("aula-cli", folder, packed.cli);
+  await packCopy("aula-cloud", folder, packed.cloud);
   const player = execFileSync("npm", ["pack", PLAYER, "--pack-destination", folder], { encoding: "utf8" }).trim();
   await rename(join(folder, player.split("\n").at(-1) ?? ""), packed.player);
   return packed;
