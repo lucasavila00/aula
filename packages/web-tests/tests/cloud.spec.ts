@@ -20,6 +20,7 @@ import {
   r2Has,
   ROOT,
   run,
+  GENERATED_CONFIG,
   signIn,
   webSession,
   test,
@@ -99,9 +100,23 @@ async function verdictAs(
   expect(answer.status).toBe(303);
 }
 
-/** Runs SQL on the local D1 database of `app` and gives its rows. */
+/** Runs SQL on the local D1 database of `app` and gives its rows. `wrangler d1 execute` does not
+ * read the redirected config of `.wrangler/deploy/config.json`, unlike `wrangler dev`, so name
+ * the generated config and the local state that `wrangler dev` uses. */
 function d1Rows(app: string, sql: string): Record<string, unknown>[] {
-  const output = wrangler(app, ["d1", "execute", "DB", "--local", "--json", "--command", sql]);
+  const output = wrangler(app, [
+    "d1",
+    "execute",
+    "DB",
+    "--local",
+    "--json",
+    "--config",
+    GENERATED_CONFIG,
+    "--persist-to",
+    ".wrangler/state",
+    "--command",
+    sql,
+  ]);
   const parsed: unknown = JSON.parse(output);
   const first: unknown = Array.isArray(parsed) ? parsed[0] : parsed;
   const results: unknown = Reflect.get(Object(first), "results");

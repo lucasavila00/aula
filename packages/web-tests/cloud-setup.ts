@@ -328,7 +328,7 @@ export const test = base.extend<
 });
 
 /** The Wrangler config that `npx aula-cloud wrangler` writes in an install. */
-const GENERATED_CONFIG = ".aula-cloud/wrangler.jsonc";
+export const GENERATED_CONFIG = ".aula-cloud/wrangler.jsonc";
 
 /** The settings of `wrangler dev` (.dev.vars of the install): the local URLs and issuer, and the
  * secret of the client. They win over the vars of the generated config. The client of the Keycloak of
