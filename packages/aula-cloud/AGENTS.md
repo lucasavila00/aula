@@ -91,7 +91,7 @@ The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com
 
 | Part | How |
 | --- | --- |
-| The git view | `useCompareBranches` of `@cloudflare/artifacts/react` gives the diff of a branch against `main`, and the diff browser of the Kumo `Artifacts` block shows it. It reads `/api/artifacts/`, which lets only a writer read and nothing write. |
+| The git views | `useCompareBranches` of `@cloudflare/artifacts/react` gives the diff of a branch against `main`, and the diff browser of the Kumo `Artifacts` block shows it. On the Code page (`/repositories/<repository>/tree/...` and `/blob/...`), the block with `useArtifactsLoaders` shows the files, a file and the README at a ref and path; a change of place is an Inertia visit to the new URL. They read `/api/artifacts/`, which lets only a writer read and nothing write. |
 | The session | The session cookie holds the access token. Each request checks it with the code of the MCP server. `levelOf` (session.ts) is the one rule that gives a request its level: writer, reader or none. |
 | The media sign-in | On a private install, the app sends the browser to the media origin with a signed grant for one site. The media origin checks it and sets its own cookie for `/s/<site>/` (media-auth.ts). |
 | A video on a page | It plays in a frame, at its link. The page is cross-origin isolated, and the media origin lets the pages of the app frame the page of a video, so the player in the frame is isolated too. |
