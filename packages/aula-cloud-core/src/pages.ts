@@ -57,30 +57,44 @@ export type VideoLink = {
   readonly link: string;
 };
 
-/** The state of a build. */
-export type BuildState = "building" | "passed" | "failed" | "refused";
+/** The kind of work of a job. */
+export type JobKind = "build";
 
-/** A build row of the lists. */
-export type BuildRow = {
+/** The state of a job, the same for every kind. */
+export type JobState = "waiting" | "running" | "passed" | "failed" | "stopped" | "refused";
+
+/** The time of one step of a job. */
+export type JobStep = {
+  readonly step: string;
+  readonly ms: number;
+};
+
+/** A job row of the lists. */
+export type JobRow = {
   readonly id: string;
-  readonly repository: string;
+  readonly kind: JobKind;
+  readonly project: string;
   readonly branch: string;
   readonly commit: string;
-  readonly site: string | null | undefined;
-  readonly state: BuildState;
+  readonly video: string | null | undefined;
+  readonly n: number;
+  readonly state: JobState;
   readonly step: string | null | undefined;
+  readonly site: string | null | undefined;
+  readonly error: string | null | undefined;
   readonly started_at: string;
   readonly ended_at: string | null | undefined;
   readonly time: string;
-  /** The number of the version of main that this build is, or null. */
+  /** The number of the version of main that this job is, or null. */
   readonly version: number | null | undefined;
 };
 
-/** One build: its record and what its build JSON in R2 gives. */
-export type BuildDetail = BuildRow & {
+/** One job: its record and what its job JSON in R2 gives. */
+export type JobDetail = JobRow & {
   readonly endedTime: string | null | undefined;
   readonly errors: string | null | undefined;
   readonly videos: readonly VideoLink[];
+  readonly steps: readonly JobStep[] | null | undefined;
 };
 
 /** The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens it
@@ -157,9 +171,11 @@ export type CommitRow = {
   readonly check: Check;
 };
 
-/** One commit and the links of its videos when its build passed. */
+/** One commit and the links of its videos when its build passed: the jobs of the commit, newest
+ * first, and the newest job that passed. */
 export type CommitDetail = CommitRow & {
   readonly videos: readonly VideoLink[];
+  readonly jobs: readonly JobRow[];
 };
 
 /** A version in the History tab: its changes in one line ("1 of 3 videos changed: 1 chapter
@@ -287,18 +303,18 @@ export type CodeProps = PageProps & {
 /** The props of the page of all the builds. */
 export type BuildsProps = PageProps & {
   readonly repository: string | null | undefined;
-  readonly builds: readonly BuildRow[];
+  readonly builds: readonly JobRow[];
 };
 
 /** The props of the page of the builds of one repository. */
 export type RepositoryBuildsProps = PageProps & {
   readonly repository: string;
-  readonly builds: readonly BuildRow[];
+  readonly builds: readonly JobRow[];
 };
 
-/** The props of the page of one build. */
-export type BuildProps = PageProps & {
-  readonly build: BuildDetail;
+/** The props of the page of one job. */
+export type JobProps = PageProps & {
+  readonly job: JobDetail;
 };
 
 /** The props of the page of a video link: the app's top bar and the video in a frame of the media
@@ -325,7 +341,7 @@ export type Pages = {
   Commit: CommitProps;
   Builds: BuildsProps;
   RepositoryBuilds: RepositoryBuildsProps;
-  Build: BuildProps;
+  Job: JobProps;
   History: HistoryProps;
   Version: VersionProps;
   Video: VideoProps;
@@ -364,8 +380,9 @@ export const commitsUrl = (repository: string, branch: string, offset?: number |
 /** The page of one commit of a repository. */
 export const commitUrl = (repository: string, commit: string): string => `/projects/${repository}/commit/${commit}`;
 
-/** The page of a build: its id, `<repository>@<commit>`. */
-export const buildUrl = (id: string): string => `/builds/${id}`;
+/** The page of one job: its project, commit, kind and number. */
+export const jobUrl = (project: string, commit: string, kind: JobKind, n: number): string =>
+  `/repositories/${project}/jobs/${commit}/${kind}/${String(n)}`;
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {

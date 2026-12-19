@@ -15,7 +15,7 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 | `tokensPerPersonPerHour` | The write tokens that `remote` gives one person in one hour |
 | `toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour |
 
-- **Builds.** The Workflow `Build` takes the email of the pusher from the committer of the pushed commit. The D1 row of each build keeps that email (`pushed_by`) and the time of the start, the push time for a push build (`started_at`): a push over `buildsPerPersonPerHour` is refused before it starts a Container. Its row and its R2 build have the state `refused` and the message with the time to push a new commit. A refused build is not built later by itself; a new push starts a new build. The message goes through the same pages and `list` line as a failed build.
+- **Builds.** The Workflow `Build` takes the email of the pusher from the committer of the pushed commit. The D1 row of each build job keeps that email (`pushed_by`) and the time of the start, the push time for a push build (`started_at`): a push over `buildsPerPersonPerHour` is refused before it starts a Container. Its row and its R2 job have the state `refused` and the message with the time to push a new commit. A refused build is not built later by itself; a new push starts a new build. The message goes through the same pages and `list` line as a failed build.
 - **Builds at once.** The Durable Object `BuildGate` holds the active build keys of the install, in its storage. A build asks it for a slot and waits in FIFO order when `buildsAtOnce` builds run; it releases the slot when the build ends. A base build that a running build starts uses its parent's slot. There is no separate queue of refused builds and no retry of one.
 - **Write tokens and tool calls.** The Workers Rate Limiting bindings `TOKEN_LIMIT` and `TOOL_CALL_LIMIT` take their numbers from `tokensPerPersonPerHour` and `toolCallsPerPersonPerHour` (`ratelimits` of `wrangler.base.jsonc`, set by `npx aula-cloud wrangler`), keyed by the email of the person. A call over a limit gets HTTP 429 with the message and the time to try again.
 
@@ -27,4 +27,4 @@ The limits are a decision of each company, so they are settings of the install, 
 
 `aula-cloud.jsonc` has a new required field `limits`. An install of an older release is deleted and deployed again (ADR 27); to upgrade, add `limits`, run `npx aula-cloud wrangler`, then deploy.
 
-A refused build has the state `refused` in the D1 table `builds`, and the pages show it through the check state of a failed build. The example `aula-cloud.jsonc` shows the limits.
+A refused build job has the state `refused` in the D1 table `jobs`, and the pages show it through the check state of a refused build. The example `aula-cloud.jsonc` shows the limits.

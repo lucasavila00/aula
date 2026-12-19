@@ -925,6 +925,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const [first, ...more] = storedPlayers();
     expect(more).toEqual([]);
     expect(first?.blobs).toBeGreaterThan(0);
+    // The result of a build is at its job id, and no route writes a running/ object.
+    expect(r2Has(app, `jobs/finance@${base}/build/1.json`)).toBe(true);
+    expect(r2Has(app, `jobs/finance@${base}/build/1.snapshot.json`)).toBe(true);
+    expect(r2Has(app, `running/finance/${base}.json`)).toBe(false);
+  });
+
+  await test.step("the same push event twice makes one job", async () => {
+    // Push the same commit to another branch: Artifacts sends a second push event for the same
+    // commit, and newJobOnce keeps its one job.
+    gitOk(work, "push", "origin", `${base}:refs/heads/same-commit-base`);
+    await expect
+      .poll(() => listed("finance", "same-commit-base"), { timeout: 60_000, intervals: [500] })
+      .toContain(`@${base}: `);
+    expect(d1Rows(app, `SELECT id, kind, n FROM jobs WHERE project = 'finance' AND "commit" = '${base}'`)).toEqual([
+      { id: `finance@${base}/build/1`, kind: "build", n: 1 },
+    ]);
   });
 
   await test.step("each push starts a build", async () => {
@@ -990,7 +1006,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await test.step("the builds list shows a build while it is building, and then its state", async () => {
     await expect
       .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
-      .toContain('"state":"building"');
+      .toMatch(/"state":"(?:waiting|running)"/);
   });
   await test.step("the upload route and the old upload links are gone", async () => {
     expect((await fetch(`${APP}/v/nosuchlinkxx/`, { redirect: "manual" })).status).toBe(404);
@@ -1022,7 +1038,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         },
       )
       .toEqual([]);
-    // A build that runs gives its step and the seconds since the push; before its Builder
+    // A build that runs gives its step and the seconds since the push; before its Job
     // starts, only "building".
     for (const line of building) expect(line).toMatch(/: building(: [a-zA-Z ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
@@ -1428,6 +1444,27 @@ document.body.append(frame);
     // The draft keeps its ref, and the archive keeps the published head.
     expect(refOf(onboarding, "refs/heads/first-week")).toBe(firstWeek);
     expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
+    // The squash commit has a build job copied from the draft's current job: same site, no Container.
+    const sourceJob = d1Rows(
+      app,
+      `SELECT id, site FROM jobs WHERE project = 'onboarding' AND "commit" = '${firstWeek}'`,
+    )[0];
+    expect(sourceJob?.["id"]).toBe(`onboarding@${firstWeek}/build/1`);
+    const copied = d1Rows(
+      app,
+      `SELECT id, state, site, branch FROM jobs WHERE project = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
+    );
+    expect(copied).toEqual([
+      {
+        id: `onboarding@${onboardingMain.commit}/build/1`,
+        state: "passed",
+        site: sourceJob?.["site"],
+        branch: "main",
+      },
+    ]);
+    expect(r2Has(app, `jobs/onboarding@${onboardingMain.commit}/build/1.json`)).toBe(true);
+    expect(r2Has(app, `jobs/onboarding@${onboardingMain.commit}/build/1.snapshot.json`)).toBe(true);
+    expect(r2Has(app, `jobs/onboarding@${onboardingMain.commit}/build/1.diff.json`)).toBe(true);
 
     // The first version of finance.
     const financeFirst = await tool(bearer, "publish", {
@@ -1522,7 +1559,7 @@ document.body.append(frame);
     // A copy of the build of Carol's commit at another commit, whose site has no cue of
     // cloud/voice: every build of the app narrates, so the test writes it in R2.
     const carol = commits["carol/columns"] ?? "";
-    const built = Object(r2Json(app, `builds/finance/${carol}.json`));
+    const built = Object(r2Json(app, `jobs/finance@${carol}/build/1.json`));
     const carolSite = String(Reflect.get(built, "site"));
     const quiet = "nocuesxxxxxx";
     const record = Object(r2Json(app, `sites/${carolSite}.json`));
@@ -1534,7 +1571,12 @@ document.body.append(frame);
       wrangler(app, ["r2", "object", "put", `aula-cloud-bundles/${key}`, "--file", file, "--local"]);
     };
     await put(`sites/${quiet}.json`, record);
-    await put(`builds/finance/${commit}.json`, { ...built, site: quiet });
+    await put(`jobs/finance@${commit}/build/1.json`, { ...built, site: quiet });
+    const at = new Date().toISOString();
+    d1Execute(
+      app,
+      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at) VALUES ('finance@${commit}/build/1', 'build', 'finance', 'carol/columns', '${commit}', NULL, 1, 'passed', NULL, '${quiet}', NULL, NULL, '${at}', '${at}')`,
+    );
     const link = `${APP}/r/finance/@${commit}/two-columns/`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [link]);
@@ -1690,7 +1732,7 @@ document.body.append(frame);
     );
     await expect(passedRow.getByRole("link", { name: base.slice(0, 7) })).toHaveAttribute(
       "href",
-      `/builds/finance@${base}`,
+      `/repositories/finance/jobs/${base}/build/1`,
     );
     // A build of main is a version: it links to the version, in its repository's row (onboarding
     // has a version 1 too).
@@ -1708,8 +1750,8 @@ document.body.append(frame);
 
     // The page of a failing build shows its step and its errors from R2.
     await failedRow.getByRole("link", { name: broken.slice(0, 7) }).click();
-    await page.waitForURL(`${APP}/builds/finance@${broken}`);
-    await expect(page.getByText("check failed").first()).toBeVisible();
+    await page.waitForURL(`${APP}/repositories/finance/jobs/${broken}/build/1`);
+    await expect(page.getByText("failed", { exact: true }).first()).toBeVisible();
     await expect(page.locator("dl").getByText("aula check", { exact: true })).toBeVisible();
     await expect(page.locator("pre")).toContainText("a broken chapter");
     await expect(page.locator("dl").getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
@@ -1718,7 +1760,7 @@ document.body.append(frame);
     );
 
     // A passed build links to its videos.
-    await page.goto(`${APP}/builds/finance@${base}`);
+    await page.goto(`${APP}/repositories/finance/jobs/${base}/build/1`);
     await expect(page.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
       "href",
       preview("maria/two-columns", "two-columns"),
@@ -1732,6 +1774,63 @@ document.body.append(frame);
     await expect(versions).toHaveCount(1);
     await expect(versions.first()).toContainText("Version 1 · your first week");
     await expect(versions.first()).toContainText("alice@example.com published it");
+  });
+
+  await test.step("a second job of a commit gets n = 2, a new site, and the links follow it; a failed n = 3 leaves them", async () => {
+    const carol = commits["carol/columns"] ?? "";
+    const before = d1Rows(
+      app,
+      `SELECT id, state, site FROM jobs WHERE project = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+    );
+    expect(before).toEqual([{ id: `finance@${carol}/build/1`, state: "passed", site: expect.any(String) }]);
+    const frameBefore = await frameUrlOf(preview("carol/columns", "two-columns"), session);
+    const siteBefore = /\/s\/([a-z2-7]+)\//.exec(frameBefore)?.[1] ?? "";
+    expect(siteBefore).toBe(String(before[0]?.site));
+    const requestsBefore = cloud.host.requests.length;
+    const playersBefore = storedPlayers().length;
+    const callsBefore = aiCalls().length;
+    const answer = await actionAs(session, "/api/jobs/start", "POST", { project: "finance", commit: carol });
+    expect(answer.status).toBe(200);
+    const body: unknown = await answer.json();
+    const started = Object(Reflect.get(Object(body), "job"));
+    expect(Reflect.get(started, "id")).toBe(`finance@${carol}/build/2`);
+    expect(Reflect.get(started, "state")).toBe("passed");
+    const after = d1Rows(
+      app,
+      `SELECT id, n, state, site FROM jobs WHERE project = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+    );
+    expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
+      { id: `finance@${carol}/build/1`, n: 1, state: "passed" },
+      { id: `finance@${carol}/build/2`, n: 2, state: "passed" },
+    ]);
+    expect(after[1]?.site).not.toBe(siteBefore);
+    expect(r2Has(app, `jobs/finance@${carol}/build/2.json`)).toBe(true);
+    expect(r2Has(app, `jobs/finance@${carol}/build/2.snapshot.json`)).toBe(true);
+    expect(r2Has(app, `jobs/finance@${carol}/build/2.diff.json`)).toBe(true);
+    // The content keys were not written again.
+    expect(cloud.host.requests.length).toBe(requestsBefore);
+    expect(storedPlayers().length).toBe(playersBefore);
+    expect(aiCalls().length).toBe(callsBefore);
+    const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
+    expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
+    // The list line shows the links of the current job and the other job one line.
+    const listLine = await listed("finance", "carol/columns");
+    expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
+    expect(listLine).toContain("build 1 passed");
+    // A failed build 3 leaves the links on the passed job 2.
+    const failedAt = new Date().toISOString();
+    d1Execute(
+      app,
+      `INSERT INTO jobs (id, kind, project, branch, "commit", video, n, state, step, site, error, pushed_by, started_at, ended_at) VALUES ('finance@${carol}/build/3', 'build', 'finance', 'carol/columns', '${carol}', NULL, 3, 'failed', 'aula check', NULL, 'aula check failed:', NULL, '${failedAt}', '${failedAt}')`,
+    );
+    const frameFailed = await frameUrlOf(preview("carol/columns", "two-columns"), session);
+    expect(/\/s\/([a-z2-7]+)\//.exec(frameFailed)?.[1]).toBe(String(after[1]?.site));
+    const afterFailure = await listed("finance", "carol/columns");
+    expect(afterFailure.split("\n")[0]).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
+    expect(afterFailure).toContain("build 3 failed: aula check failed:");
+    const commitHtml = await writerHtml(session, `/projects/finance/commit/${carol}`);
+    expect(commitHtml).toContain(`finance@${carol}/build/3`);
+    expect(commitHtml).toContain('"state":"failed"');
   });
 
   await test.step("a signed-in preview link stays on the app, has the top bar, and its grant works once", async () => {
@@ -1752,7 +1851,7 @@ document.body.append(frame);
     );
     await expect(bar.getByRole("link", { name: bob.slice(0, 7), exact: true })).toHaveAttribute(
       "href",
-      `/builds/finance@${bob}`,
+      `/repositories/finance/jobs/${bob}/build/1`,
     );
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
     // The frame's grant is in its URL once; the media origin redirects to the same URL without it.
@@ -1973,6 +2072,22 @@ document.body.append(frame);
     await expect(page.getByRole("heading", { name: /Version 3/ })).toBeVisible();
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
     const third = mainVersion(work);
+    const mergedJobs = d1Rows(
+      app,
+      `SELECT id, state, site, branch FROM jobs WHERE project = 'finance' AND "commit" = '${third.commit}'`,
+    );
+    expect(mergedJobs).toHaveLength(1);
+    expect(mergedJobs[0]).toMatchObject({
+      id: `finance@${third.commit}/build/1`,
+      state: "passed",
+      branch: "main",
+    });
+    const bobJob = d1Rows(
+      app,
+      `SELECT site FROM jobs WHERE project = 'finance' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
+    )[0];
+    expect(mergedJobs[0]?.["site"]).not.toBe(bobJob?.["site"]);
+    expect(r2Has(app, `jobs/finance@${third.commit}/build/1.snapshot.json`)).toBe(true);
     expect(third.parents).toEqual([previous]);
     const lines = third.message.split("\n");
     expect(lines[0]).toBe("Bob's title");
@@ -2068,9 +2183,9 @@ document.body.append(frame);
         { timeout: 180_000, intervals: [2000] },
       )
       .toContain(`@${first} `);
-    const snapshot = r2Json(app, `builds/finance/${first}.snapshot.json`);
+    const snapshot = r2Json(app, `jobs/finance@${first}/build/1.snapshot.json`);
     expect(Reflect.get(Object(snapshot), "aula")).toEqual(expect.any(String));
-    const diff = r2Json(app, `builds/finance/${first}.diff.json`);
+    const diff = r2Json(app, `jobs/finance@${first}/build/1.diff.json`);
     expect(Reflect.get(Object(diff), "base")).toBe(previousMain);
     const videos = Reflect.get(Object(diff), "videos");
     expect(Array.isArray(videos)).toBe(true);
@@ -2115,7 +2230,7 @@ document.body.append(frame);
         { timeout: 180_000, intervals: [2000] },
       )
       .toContain(`@${second} `);
-    const secondDiff = r2Json(app, `builds/finance/${second}.diff.json`);
+    const secondDiff = r2Json(app, `jobs/finance@${second}/build/1.diff.json`);
     expect(Reflect.get(Object(secondDiff), "base")).toBe(first);
     const secondVideos = Reflect.get(Object(secondDiff), "videos");
     const secondList = Array.isArray(secondVideos) ? secondVideos.map((video) => Object(video)) : [];
@@ -2355,15 +2470,18 @@ document.body.append(frame);
     expect(refused).toMatch(/The commit [0-9a-f]{7} was not built\. After \d\d:\d\d, push a new commit to build it:/);
     expect(refused).toContain('git commit --allow-empty -m "Build again" && git push');
     expect(refused).not.toContain("/r/finance/@");
-    expect(r2Has(app, `builds/finance/${refusedCommit}.json`)).toBe(true);
+    expect(r2Has(app, `jobs/finance@${refusedCommit}/build/1.json`)).toBe(true);
     expect(r2Has(app, `running/finance/${refusedCommit}.json`)).toBe(false);
     expect(
-      d1Rows(app, `SELECT state FROM builds WHERE repository = 'finance' AND "commit" = '${refusedCommit}'`)[0]?.[
-        "state"
-      ],
+      d1Rows(
+        app,
+        `SELECT state FROM jobs WHERE project = 'finance' AND "commit" = '${refusedCommit}' AND id = 'finance@${refusedCommit}/build/1'`,
+      )[0]?.["state"],
     ).toBe("refused");
-    // The build page, the draft page and the commit page show the state and the message.
-    expect(await writerHtml(session, `/builds/finance@${refusedCommit}`)).toContain('"state":"refused"');
+    // The job page, the draft page and the commit page show the state and the message.
+    expect(await writerHtml(session, `/repositories/finance/jobs/${refusedCommit}/build/1`)).toContain(
+      '"state":"refused"',
+    );
     await page.goto(`${APP}/projects/finance/drafts/limits/refused`);
     await expect(page.getByText("refused", { exact: true }).first()).toBeVisible();
     await expect(
@@ -2382,7 +2500,7 @@ document.body.append(frame);
 
     // An empty commit after the hour (age the rows of D1 instead of waiting an hour) builds.
     const old = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-    d1Execute(app, `UPDATE builds SET started_at = '${old}' WHERE pushed_by = '${email}' AND state <> 'refused'`);
+    d1Execute(app, `UPDATE jobs SET started_at = '${old}' WHERE pushed_by = '${email}' AND state <> 'refused'`);
     gitOk(work, "commit", "--allow-empty", "-m", "Build again");
     gitOk(work, "push", "origin", "limits/refused");
     const afterHour = gitOk(work, "rev-parse", "HEAD");

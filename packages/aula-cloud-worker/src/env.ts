@@ -4,7 +4,7 @@
 
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 
-import type { Builder } from "./build.ts";
+import type { Job, Publisher } from "./build.ts";
 import type { BuildGate } from "./gate.ts";
 import type { Limits } from "./limits.ts";
 
@@ -13,7 +13,7 @@ declare global {
     // The exports of the Worker, for ctx.exports (the entrypoints that the Container's requests go to).
     interface GlobalProps {
       mainModule: typeof import("./index.ts");
-      durableNamespaces: "Builder" | "BuildGate";
+      durableNamespaces: "Job" | "Publisher" | "BuildGate";
     }
   }
 }
@@ -49,16 +49,18 @@ export interface Env {
   /** The origin of aula's hosted files: https://aula.lucasavila.com, or the fake host of the cloud
    * tests. */
   readonly HOSTED_ORIGIN?: string | null | undefined;
-  /** The D1 database: the records of the builds (records.ts makes its table) and the preferences. */
+  /** The D1 database: the records of the jobs (records.ts makes its table) and the preferences. */
   readonly DB: D1Database;
   /** The web app's files: dist/public/ of @beff/aula-cloud. */
   readonly ASSETS: Fetcher;
-  /** The sites, builds, player files (`blobs/`, `players/`) and hosted files. */
+  /** The sites, jobs, player files (`blobs/`, `players/`) and hosted files. */
   readonly BUNDLES: R2Bucket;
   /** The source of the repositories: one git repository for each. */
   readonly ARTIFACTS: Artifacts;
-  /** The builds: a Durable Object with a Container for each (build.ts). */
-  readonly BUILDER: DurableObjectNamespace<Builder>;
+  /** The jobs: a Durable Object with a Container for each (build.ts). */
+  readonly JOB: DurableObjectNamespace<Job>;
+  /** The publish lock of each repository (build.ts). */
+  readonly PUBLISHER: DurableObjectNamespace<Publisher>;
   /** The cache of git: the refs and the versions of each repository (cache.ts). */
   readonly CACHE: KVNamespace;
   /** The clients, grants and tokens of the OAuth server of the MCP clients (oauth.ts). */

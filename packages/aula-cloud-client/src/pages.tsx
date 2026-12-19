@@ -14,7 +14,6 @@ import { Link, router, usePage } from "@inertiajs/react";
 import {
   type AuthorizeProps,
   branchUrl,
-  buildUrl,
   codeUrl,
   COMMITS_PER_PAGE,
   commitUrl,
@@ -22,14 +21,13 @@ import {
   countLine,
   draftsUrl,
   historyUrl,
+  jobUrl,
   plural,
   repositoryUrl,
   shortTime,
   versionUrl,
   type BranchProps,
   type BranchesProps,
-  type BuildProps,
-  type BuildRow,
   type BuildsProps,
   type Check,
   type CodeLocation,
@@ -39,6 +37,9 @@ import {
   type DraftFilter,
   type DraftState,
   type HistoryProps,
+  type JobProps,
+  type JobRow,
+  type JobState,
   type Pages,
   type RepositoryBuildsProps,
   type RepositoryProps,
@@ -238,6 +239,27 @@ function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?:
       <Badge variant="warning">building</Badge>
     </span>
   );
+}
+
+/** The state of a job as a badge: its own word, as the job page and its list show it. */
+function JobStateBadge({ state }: { state: JobState }) {
+  const variant =
+    state === "passed"
+      ? "success"
+      : state === "failed" || state === "stopped" || state === "refused"
+        ? "error"
+        : "warning";
+  return <Badge variant={variant}>{state}</Badge>;
+}
+
+/** The check of a job row for the lists that show the check of a commit. */
+function checkOfJobState(
+  job: Pick<JobRow, "state" | "step">,
+): Pick<Check, "state"> & { step?: string | null | undefined } {
+  if (job.state === "passed") return { state: "passed" };
+  if (job.state === "failed" || job.state === "stopped") return { state: "failed" };
+  if (job.state === "refused") return { state: "refused" };
+  return { state: "building", step: job.step };
 }
 
 /** A video in the player of its aula version, in a frame of the media origin. */
@@ -873,6 +895,23 @@ export function Commit({ bar, current, repository, commit, changes, behind, arti
         <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{commit.check.errors}</pre>
       )}
       <VideoChanges changes={changes} check={commit.check} developerMode={bar.developerMode} />
+      {commit.jobs.length > 0 && (
+        <section aria-label="Jobs" className="flex flex-col gap-2">
+          <Text variant="heading">Jobs</Text>
+          <ul className="flex flex-col gap-1">
+            {commit.jobs.map((job) => (
+              <li key={job.id} className="flex flex-wrap items-center gap-2">
+                <Link className="underline" href={jobUrl(job.project, job.commit, job.kind, job.n)}>
+                  {job.kind} {String(job.n)}
+                </Link>
+                <JobStateBadge state={job.state} />
+                <Text variant="mono-secondary">{job.id}</Text>
+                {job.error != null && job.error !== "" && <span className="text-app-subtle">{job.error}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {commit.videos.length > 0 && (
         <section aria-label="Videos" className="flex flex-col gap-2">
           <Text variant="heading">Videos</Text>
@@ -899,9 +938,9 @@ export function Commit({ bar, current, repository, commit, changes, behind, arti
   );
 }
 
-/** The table of the builds: each row links to its project, its draft, its build and, when it is
- * a version of main, the version. */
-function BuildsTable({ builds }: { builds: readonly BuildRow[] }) {
+/** The table of the jobs: each row links to its project, its draft, its job and, when it is a
+ * version of main, the version. */
+function BuildsTable({ builds }: { builds: readonly JobRow[] }) {
   if (builds.length === 0) {
     return <Empty title="No build yet" description="A push to a draft starts a build." />;
   }
@@ -918,31 +957,31 @@ function BuildsTable({ builds }: { builds: readonly BuildRow[] }) {
         </Table.Row>
       </Table.Header>
       <Table.Body>
-        {builds.map((build) => (
-          <Table.Row key={build.id}>
+        {builds.map((job) => (
+          <Table.Row key={job.id}>
             <Table.Cell>
-              <Link href={repositoryUrl(build.repository)}>{build.repository}</Link>
+              <Link href={repositoryUrl(job.project)}>{job.project}</Link>
             </Table.Cell>
             <Table.Cell>
-              <Link href={branchUrl(build.repository, build.branch)}>{build.branch}</Link>
+              <Link href={branchUrl(job.project, job.branch)}>{job.branch}</Link>
             </Table.Cell>
             <Table.Cell>
-              <Link href={buildUrl(build.id)}>
-                <Text variant="mono-secondary">{build.commit.slice(0, 7)}</Text>
+              <Link href={jobUrl(job.project, job.commit, job.kind, job.n)}>
+                <Text variant="mono-secondary">{job.commit.slice(0, 7)}</Text>
               </Link>
             </Table.Cell>
             <Table.Cell>
-              <CheckBadge check={{ state: build.state }} />
-              {build.state === "failed" && build.step != null && (
-                <span className="ml-2 text-[14px] leading-5 text-app-subtle">{build.step}</span>
+              <CheckBadge check={checkOfJobState(job)} />
+              {(job.state === "failed" || job.state === "stopped") && job.step != null && (
+                <span className="ml-2 text-[14px] leading-5 text-app-subtle">{job.step}</span>
               )}
             </Table.Cell>
-            <Table.Cell>{build.time}</Table.Cell>
+            <Table.Cell>{job.time}</Table.Cell>
             <Table.Cell>
-              {build.version == null ? (
+              {job.version == null ? (
                 "—"
               ) : (
-                <Link href={versionUrl(build.repository, build.version)}>version {String(build.version)}</Link>
+                <Link href={versionUrl(job.project, job.version)}>version {String(job.version)}</Link>
               )}
             </Table.Cell>
           </Table.Row>
@@ -976,61 +1015,79 @@ export function RepositoryBuilds({ bar, current, repository, builds }: Repositor
   );
 }
 
-/** The page of one build: its state, the failed step and its errors, its video links and its
- * version. */
-export function Build({ bar, current, build }: BuildProps) {
+/** The page of one job: its kind, state, steps and times, the failed step and its errors, its
+ * video links and its version. */
+export function Job({ bar, current, job }: JobProps) {
   return (
     <Shell bar={bar} current={current} tabs={<HomeTabs current="builds" />}>
       <div className="flex items-center gap-3">
         <Text variant="heading" size="lg">
-          Build <span className="font-mono text-[16px]">{build.commit.slice(0, 7)}</span>
+          {job.kind} <span className="font-mono text-[16px]">{job.commit.slice(0, 7)}</span>{" "}
+          <span className="font-mono text-[16px]">#{String(job.n)}</span>
         </Text>
-        <CheckBadge check={{ state: build.state }} />
+        <JobStateBadge state={job.state} />
       </div>
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
         <dt className="text-app-subtle">Project</dt>
         <dd>
-          <Link href={repositoryUrl(build.repository)}>{build.repository}</Link>
+          <Link href={repositoryUrl(job.project)}>{job.project}</Link>
         </dd>
         <dt className="text-app-subtle">Draft</dt>
         <dd>
-          <Link href={branchUrl(build.repository, build.branch)}>{build.branch}</Link>
+          <Link href={branchUrl(job.project, job.branch)}>{job.branch}</Link>
         </dd>
         <dt className="text-app-subtle">Commit</dt>
         <dd>
-          <Text variant="mono-secondary">{build.commit}</Text>
+          <Text variant="mono-secondary">{job.commit}</Text>
+        </dd>
+        <dt className="text-app-subtle">Job</dt>
+        <dd>
+          <Text variant="mono-secondary">{job.id}</Text>
         </dd>
         <dt className="text-app-subtle">Started</dt>
-        <dd>{build.time}</dd>
-        {build.endedTime != null && (
+        <dd>{job.time}</dd>
+        {job.endedTime != null && (
           <>
             <dt className="text-app-subtle">Ended</dt>
-            <dd>{build.endedTime}</dd>
+            <dd>{job.endedTime}</dd>
           </>
         )}
-        {build.step != null && (
+        {job.step != null && (
           <>
             <dt className="text-app-subtle">Failed step</dt>
-            <dd>{build.step}</dd>
+            <dd>{job.step}</dd>
           </>
         )}
-        {build.version != null && (
+        {job.version != null && (
           <>
             <dt className="text-app-subtle">Version</dt>
             <dd>
-              <Link href={versionUrl(build.repository, build.version)}>Version {String(build.version)}</Link>
+              <Link href={versionUrl(job.project, job.version)}>Version {String(job.version)}</Link>
             </dd>
           </>
         )}
       </dl>
-      {build.errors != null && (
-        <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{build.errors}</pre>
+      {job.steps != null && job.steps.length > 0 && (
+        <section aria-label="Steps" className="flex flex-col gap-2">
+          <Text variant="heading">Steps</Text>
+          <ul className="flex flex-col gap-1">
+            {job.steps.map((step, at) => (
+              <li key={`${step.step}-${String(at)}`} className="flex gap-2">
+                <span>{step.step}</span>
+                <span className="text-app-subtle">{String(Math.round(step.ms / 1000))} s</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-      {build.videos.length > 0 && (
+      {job.errors != null && (
+        <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{job.errors}</pre>
+      )}
+      {job.videos.length > 0 && (
         <section aria-label="Videos" className="flex flex-col gap-2">
           <Text variant="heading">Videos</Text>
           <ul className="flex flex-col gap-1">
-            {build.videos.map((video) => (
+            {job.videos.map((video) => (
               <li key={video.video}>
                 <a className="underline" href={video.link}>
                   {video.title}
@@ -1040,7 +1097,9 @@ export function Build({ bar, current, build }: BuildProps) {
           </ul>
         </section>
       )}
-      {build.state === "building" && <p className="text-app-subtle">The build is still running.</p>}
+      {(job.state === "waiting" || job.state === "running") && (
+        <p className="text-app-subtle">The job is still running.</p>
+      )}
     </Shell>
   );
 }
@@ -1237,7 +1296,7 @@ export const pages: { readonly [Name in keyof Pages]: (props: Pages[Name]) => Re
   Commit,
   Builds,
   RepositoryBuilds,
-  Build,
+  Job,
   History,
   Version,
   Video,
