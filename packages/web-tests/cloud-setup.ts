@@ -208,9 +208,11 @@ export async function token(realm: string, client: string): Promise<string> {
 export const mcp = (bearer: string | null | undefined, method: string, params: object) =>
   fetch(`${APP}/mcp`, {
     method: "POST",
+    // A fresh connection for each call: a long git clone can outlive the idle keep-alive socket.
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
+      Connection: "close",
       ...(bearer == null ? {} : { Authorization: `Bearer ${bearer}` }),
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
@@ -228,7 +230,12 @@ export async function uploadUrl(bearer: string): Promise<string> {
 /** The answer to the upload of `body` at `url`. */
 export async function upload(url: string, body: BodyInit): Promise<{ status: number; text: string }> {
   // `duplex` lets a stream be the body; Node's types do not have it.
-  const init: RequestInit & { duplex: "half" } = { method: "POST", body, duplex: "half" };
+  const init: RequestInit & { duplex: "half" } = {
+    method: "POST",
+    body,
+    duplex: "half",
+    headers: { Connection: "close" },
+  };
   const answer = await fetch(url, init);
   return { status: answer.status, text: await answer.text() };
 }
