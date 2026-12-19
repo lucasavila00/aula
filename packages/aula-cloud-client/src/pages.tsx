@@ -23,6 +23,7 @@ import {
 import { ArtifactsProvider, useArtifactsLoaders, useCompareBranches } from "@cloudflare/artifacts/react";
 import { Link, type ResolvedComponent, router, usePage } from "@inertiajs/react";
 import {
+  type AuthorizeProps,
   branchUrl,
   codeUrl,
   countLine,
@@ -638,8 +639,42 @@ function Code({ level, user, repository, location }: CodeProps) {
   );
 }
 
+/** The consent page of a sign-in of an MCP client: Allow sends the browser to sign in at the
+ * issuer, then back to the client. The form is a plain post, not an Inertia visit: the answer is
+ * a redirect out of the app. */
+function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
+  return (
+    <main className={`${PAGE} mx-auto flex max-w-[560px] flex-col gap-4 px-10 py-16 upto640:p-4`}>
+      <Text variant="heading" size="lg">
+        Allow {client} to use aula-cloud?
+      </Text>
+      <Text DANGEROUS_className={SMALL}>
+        The app registered this name itself: aula-cloud did not check it. Your access goes to{" "}
+        <strong>{redirectHost}</strong>.
+      </Text>
+      {local && (
+        <Banner
+          variant="alert"
+          title="An app on your computer"
+          description="Allow it only if you started this sign-in from that app just now."
+        />
+      )}
+      <form method="post" action="/authorize" className="flex gap-2">
+        <input type="hidden" name="handle" value={handle} />
+        <Button type="submit" variant="primary" name="decision" value="allow">
+          Allow
+        </Button>
+        <Button type="submit" variant="secondary" name="decision" value="deny">
+          Deny
+        </Button>
+      </form>
+    </main>
+  );
+}
+
 /** The component of each page, by the name that the Worker gives. */
 export const pages: Readonly<Record<string, ResolvedComponent>> = {
+  Authorize,
   Videos,
   Repository,
   Code,

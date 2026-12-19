@@ -22,6 +22,7 @@ test("help and --help print the commands, the settings of .env and where OPERATI
     "MEDIA_URL",
     "OIDC_ISSUER",
     "OIDC_CLIENT_ID",
+    "OIDC_CLIENT_SECRET",
     "AULA_LANGUAGE",
     "VISIBILITY",
     "UPLOAD_SECRET",

@@ -2,6 +2,8 @@
 // wrangler.jsonc and sends the settings of the company's .env as secrets; `aula-cloud dev` writes
 // them into .dev.vars. MAX_UPLOAD_BYTES is a constant of wrangler.jsonc.
 
+import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
+
 import type { Builder } from "./build.ts";
 
 declare global {
@@ -19,6 +21,7 @@ export interface Env {
   readonly MEDIA_URL?: string | null | undefined;
   readonly OIDC_ISSUER?: string | null | undefined;
   readonly OIDC_CLIENT_ID?: string | null | undefined;
+  readonly OIDC_CLIENT_SECRET?: string | null | undefined;
   readonly UPLOAD_SECRET?: string | null | undefined;
   readonly MAX_UPLOAD_BYTES?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
@@ -33,6 +36,10 @@ export interface Env {
   readonly ARTIFACTS: Artifacts;
   /** The builds: a Durable Object with a Container for each (build.ts). */
   readonly BUILDER: DurableObjectNamespace<Builder>;
+  /** The clients, grants and tokens of the OAuth server of the MCP clients (oauth.ts). */
+  readonly OAUTH_KV: KVNamespace;
+  /** The helpers of that server, which it gives each request that it passes on to the app. */
+  readonly OAUTH_PROVIDER?: OAuthHelpers | null | undefined;
 }
 
 /** The settings that the Worker reads. */
@@ -40,8 +47,11 @@ export interface Settings {
   readonly app: URL;
   readonly media: URL;
   readonly issuer: string;
-  /** The client of the web app at the issuer: the browser signs in with it (session.ts). */
+  /** The client of the app at the issuer: the web app and the OAuth server of the MCP clients
+   * sign in with it (session.ts, oauth.ts). */
   readonly clientId: string;
+  /** The secret of that client. */
+  readonly clientSecret: string;
   readonly secret: string;
   readonly maxBytes: number;
   /** The language of the repositories that the app builds: R2 has its hosted files. */
@@ -57,6 +67,7 @@ function setting(
     | "MEDIA_URL"
     | "OIDC_ISSUER"
     | "OIDC_CLIENT_ID"
+    | "OIDC_CLIENT_SECRET"
     | "UPLOAD_SECRET"
     | "MAX_UPLOAD_BYTES"
     | "AULA_LANGUAGE",
@@ -85,6 +96,7 @@ export function settings(env: Env): Settings {
     media,
     issuer: setting(env, "OIDC_ISSUER"),
     clientId: setting(env, "OIDC_CLIENT_ID"),
+    clientSecret: setting(env, "OIDC_CLIENT_SECRET"),
     secret: setting(env, "UPLOAD_SECRET"),
     maxBytes: Number(setting(env, "MAX_UPLOAD_BYTES")),
     language: setting(env, "AULA_LANGUAGE"),

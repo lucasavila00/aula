@@ -21,6 +21,9 @@
       "images": { "base": { "dockerfile": "./container/Dockerfile" } },
     },
   ],
+  // The clients, grants and tokens of the OAuth server of the MCP clients. `wrangler deploy` makes
+  // the namespace the first time.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   "durable_objects": { "bindings": [{ "name": "BUILDER", "class_name": "Builder" }] },
   // The Durable Objects and the Workflows of each release. A release only adds to them: a class
   // that goes away stays here with "state": "deleted".

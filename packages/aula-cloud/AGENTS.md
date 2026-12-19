@@ -1,6 +1,6 @@
 # Work on aula-cloud
 
-This file is for the contributor to aula-cloud. The [README](README.md) is for the people who install and use it. [OPERATING.md](OPERATING.md) is for the agent that installs and runs it. The agent that makes videos has no doc: it reads the descriptions of the MCP tools (`src/mcp.ts` of the Worker). The [repository instructions](../../AGENTS.md) apply here too. The decisions are [ADR 23](../../docs/adr/23-cloud-builds-ahead.md), [ADR 24](../../docs/adr/24-one-unit-a-repository.md) [ADR 25](../../docs/adr/25-cloud-visibility.md), [ADR 26](../../docs/adr/26-only-people-delete.md) and [ADR 27](../../docs/adr/27-cloud-reset-before-v1.md).
+This file is for the contributor to aula-cloud. The [README](README.md) is for the people who install and use it. [OPERATING.md](OPERATING.md) is for the agent that installs and runs it. The agent that makes videos has no doc: it reads the descriptions of the MCP tools (`src/mcp.ts` of the Worker). The [repository instructions](../../AGENTS.md) apply here too. The decisions are [ADR 23](../../docs/adr/23-cloud-builds-ahead.md), [ADR 24](../../docs/adr/24-one-unit-a-repository.md) [ADR 25](../../docs/adr/25-cloud-visibility.md), [ADR 26](../../docs/adr/26-only-people-delete.md), [ADR 27](../../docs/adr/27-cloud-reset-before-v1.md) and [ADR 28](../../docs/adr/28-cloud-own-oauth-for-mcp.md).
 
 Until aula v1, an install is disposable (ADR 27): no migrations, no upgrade code, no support for data of an older release. Change any stored format in place.
 
@@ -47,11 +47,11 @@ Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
 | Path | Origin | Does |
 | --- | --- | --- |
 | `/`, `/repositories/…` | app | The web app. A visitor with no session is a reader on a public install (`VISIBILITY=public`) and gets only the front page and the published repository pages. A writer (a session) sees every page and action. On a private install a visitor with no session goes to `/login`. |
-| `/login`, `/callback`, `/logout`, `/signed-out` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. `/logout` ends the session, and the session at the issuer. An issuer with no `end_session_endpoint` keeps its session: the browser goes to `/signed-out`. |
+| `/login`, `/callback`, `/logout`, `/signed-out` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE, with the client secret. `/logout` ends the session, and the session at the issuer. An issuer with no `end_session_endpoint` keeps its session: the browser goes to `/signed-out`. `/callback` ends the sign-in of an MCP client too, when the cookie of the web app does not have its state. |
+| `/authorize`, `/token`, `/register`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/mcp` | app | The OAuth server of the MCP clients (`oauth.ts`, `@cloudflare/workers-oauth-provider`, ADR 28): discovery, dynamic client registration and the tokens of the app, in the KV namespace `OAUTH_KV`. GET `/authorize` shows the consent page (`Authorize`); Allow sends the browser to the issuer, which comes back to `/callback`. Each refresh first refreshes the token of the issuer that the grant keeps; a refusal there refuses the refresh and deletes the grant. |
 | `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for a writer. A reader gets 404. |
 | `/app/…` | app | The scripts and the style of the web app, from `public/app/`. |
-| `/mcp` | app | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Each call needs a token of the issuer for the app (401 without). |
-| `/.well-known/oauth-protected-resource` | app | Names the issuer and the scope `openid`, for the connector of Claude. |
+| `/mcp` | app | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Each call needs an access token of the app (401 without). |
 | `/git/<repository>.git` | app | git's smart HTTP to the repository in Artifacts, with the write token of `remote` in the `Authorization` header. The URL holds no token: `remote` gives a plain URL and a `git clone -c http.<APP_URL>/git/.extraHeader="Authorization: Bearer <token>" <URL>` command, so the path `/git/` is the only one that gets the header. |
 | `/upload/<token>` | app | Takes a tar of the folder of `aula site` and stores it in R2. It runs no code of the upload. |
 | `/v/<id>/`, `/r/<repository>/@<commit>/<video>/`, `/r/<repository>/<video>/` | app | The links. Each sends the viewer to the media origin. On a public install they need no session. On a private install they need a session (else `/login?next=…`), then send a short-lived signed grant for the site to the media origin. |
@@ -103,7 +103,7 @@ The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com
 | --- | --- |
 | `test/init.test.ts` | The files of `init`. |
 | `test/r2.test.ts` | The local check with Wrangler's local R2, and the list of the R2 API with a fake API. |
-| `packages/web-tests/tests/cloud.spec.ts` | The app, in an install of the packed package with `aula-cloud dev`, a local fake npm registry for players and a real Keycloak in Docker: the first upload gets the player from npm, a second upload of the same version does not, the tokens, the uploads and each refusal, the pushes and their builds in Containers, the guard of `main`, the requests that the Container can make, the card of `show`, `publish` (a fast-forward, a merge, a conflict), and the web app from the sign-in to the sign-out. |
+| `packages/web-tests/tests/cloud.spec.ts` | The app, in an install of the packed package with `aula-cloud dev`, a local fake npm registry for players and a real Keycloak in Docker: the first upload gets the player from npm, a second upload of the same version does not, the tokens, the uploads and each refusal, the pushes and their builds in Containers, the guard of `main`, the requests that the Container can make, the card of `show`, `publish` (a fast-forward, a merge, a conflict), the OAuth server of the MCP clients (registration, consent, sign-in, a refresh, and a refresh that the issuer refuses after a sign-out there), and the web app from the sign-in to the sign-out. |
 | `packages/web-tests/tests/cloud-upgrade.spec.ts` | An upgrade: an install of the version N, then the same checkout packed as N+1 with one more D1 migration, Durable Object and player. `deploy --dry-run` prints the plan and changes no state. `dev` of N+1 plays the link of N, an upload of N+1 gets the player of N+1 from npm, and D1 keeps the data of N. A setting with no value stops `dev` and `deploy --dry-run`. |
 
 CI runs the two web tests (the `cloud` and `cloud-upgrade` groups of `packages/web-tests/groups.ts`) in two Chromium jobs, when a change affects aula-cloud. Each job packs the packages and starts Keycloak one time for its one test.
@@ -120,7 +120,7 @@ pnpm --filter web-tests exec playwright test tests/cloud.spec.ts tests/cloud-upg
 
 ## The dev loop
 
-`aula-cloud dev` needs an issuer at `http://127.0.0.1:8080/realms/aula`. The Keycloak of the tests has it: its realm `aula` has the audience of `dev` (`http://localhost:8787`), a client `claude`, the client `aula-cloud` of the web app, a client `web-audience` whose tokens have the audience `aula-cloud`, and a user `alice` (password `alice`).
+`aula-cloud dev` needs an issuer at `http://127.0.0.1:8080/realms/aula`. The Keycloak of the tests has it: its realm `aula` has the client `aula-cloud` (confidential, with the secret that `dev` sets, and the audience of `dev`, `http://localhost:8787`), and a user `alice` (password `alice`).
 
 ```bash
 docker run --rm -p 127.0.0.1:8080:8080 \
@@ -129,9 +129,4 @@ docker run --rm -p 127.0.0.1:8080:8080 \
   start-dev --import-realm
 ```
 
-A token for a call of `/mcp`:
-
-```bash
-curl -d grant_type=password -d client_id=claude -d username=alice -d password=alice \
-  http://127.0.0.1:8080/realms/aula/protocol/openid-connect/token
-```
+To call `/mcp`, connect a client as a person does (`claude mcp add --transport http aula-cloud http://localhost:8787/mcp`), or as `signIn` of `packages/web-tests/cloud-setup.ts` does.

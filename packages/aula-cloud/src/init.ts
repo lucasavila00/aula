@@ -24,11 +24,12 @@ const manifest = (name: string, version: string): string =>
   ) + "\n";
 
 /** The settings, with the example values of the README and `secret` (random) as the upload
- * secret. The Cloudflare lines are empty: `deploy` stops until they have values. */
+ * secret. The client secret and the Cloudflare lines are empty: `deploy` stops until they have values. */
 const dotenv = (language: string, secret: string): string => `APP_URL=https://videos.example.com
 MEDIA_URL=https://media.example.com
 OIDC_ISSUER=https://keycloak.example.com/realms/videos
 OIDC_CLIENT_ID=aula-cloud
+OIDC_CLIENT_SECRET=
 AULA_LANGUAGE=${language}
 VISIBILITY=private
 UPLOAD_SECRET=${secret}

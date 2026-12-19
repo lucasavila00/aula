@@ -4,6 +4,7 @@ export { cardLine } from "./card.ts";
 export type { Card } from "./card.ts";
 export { branchUrl, codeUrl, countLine, plural, repositoryUrl, shortTime, splitCodePath, videoLinks } from "./pages.ts";
 export type {
+  AuthorizeProps,
   BranchProps,
   BranchesProps,
   BranchRow,

@@ -26,7 +26,7 @@ Install aula-cloud for us on our Cloudflare account. Follow OPERATING.md.
 Keep the folder of the install in a GitHub repository. Then an upgrade is one merge:
 
 - The dependency bot of the company (Dependabot or Renovate) opens a pull request for each release of `@beff/aula-cloud`.
-- This workflow deploys each push to `main`. Add `UPLOAD_SECRET` and `CLOUDFLARE_API_TOKEN` as secrets of the repository.
+- This workflow deploys each push to `main`. Add `UPLOAD_SECRET`, `OIDC_CLIENT_SECRET` and `CLOUDFLARE_API_TOKEN` as secrets of the repository.
 
 ```yaml
 name: deploy
@@ -55,6 +55,7 @@ jobs:
           AULA_LANGUAGE: en
           CLOUDFLARE_ACCOUNT_ID: 0123456789abcdef0123456789abcdef
           UPLOAD_SECRET: ${{ secrets.UPLOAD_SECRET }}
+          OIDC_CLIENT_SECRET: ${{ secrets.OIDC_CLIENT_SECRET }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
 
@@ -68,7 +69,13 @@ There are no separate roles: each person who signs in is a writer and can see ea
 
 ### Add the connector in Claude
 
-In Claude, add a custom connector with the URL of the app and `/mcp` after it, for example `https://videos.acme.com/mcp`. Claude sends you to the sign-in page of your company one time.
+In Claude, add a custom connector with the URL of the app and `/mcp` after it, for example `https://videos.acme.com/mcp`. In Claude Code:
+
+```bash
+claude mcp add --transport http aula-cloud https://videos.acme.com/mcp
+```
+
+The first time, the app asks you to allow Claude, then sends you to the sign-in page of your company. The connection then lasts 30 days. If your company removes your access, it stops within one hour.
 
 Then ask Claude for a video. Claude shows a card for each video:
 

@@ -67,6 +67,16 @@ export type CodeLocation = {
   readonly commit?: string | null | undefined;
 };
 
+/** The props of the consent page of the OAuth server of the MCP clients: the name that the
+ * client registered (not verified), the host that gets the tokens, whether that host is this
+ * computer, and the handle that the form sends back. */
+export type AuthorizeProps = {
+  readonly client: string;
+  readonly redirectHost: string;
+  readonly local: boolean;
+  readonly handle: string;
+};
+
 /** The props of the page of the published videos of each repository. */
 export type VideosProps = {
   readonly level: Level;

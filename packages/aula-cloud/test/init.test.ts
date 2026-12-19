@@ -22,6 +22,7 @@ test("init writes only package.json with one exact version, .env and .gitignore"
     MEDIA_URL: "https://media.example.com",
     OIDC_ISSUER: "https://keycloak.example.com/realms/videos",
     OIDC_CLIENT_ID: "aula-cloud",
+    OIDC_CLIENT_SECRET: "",
     AULA_LANGUAGE: "pt-BR",
     VISIBILITY: "private",
     UPLOAD_SECRET: "s3cret",

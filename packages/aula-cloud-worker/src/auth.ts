@@ -2,8 +2,8 @@
 // the URL of the app or the client of the web app, or its `client_id` claim (RFC 9068) is the
 // client of the web app. Cloudflare Access for SaaS sets `aud` to the redirect URI of the sign-in
 // and gives the client in `client_id`.
-// The MCP server reads it from the Authorization header; the web app from its session cookie
-// (session.ts).
+// The web app reads it from its session cookie (session.ts). The OAuth server of the MCP clients
+// (oauth.ts) checks the token of each sign-in and of each refresh at the issuer with it.
 
 import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 
@@ -61,19 +61,4 @@ export async function validToken(token: string, config: Settings): Promise<boole
     if (error instanceof errors.JOSEError) return false;
     throw error;
   }
-}
-
-/** Whether the request has a valid token of the issuer for the app. */
-export async function signedIn(request: Request, config: Settings): Promise<boolean> {
-  const bearer = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
-  return bearer != null && validToken(bearer, config);
-}
-
-export function unauthorized(config: Settings): Response {
-  return new Response(`the MCP server needs a token of ${config.issuer} for ${config.app.origin}\n`, {
-    status: 401,
-    headers: {
-      "WWW-Authenticate": `Bearer resource_metadata="${config.app.origin}/.well-known/oauth-protected-resource"`,
-    },
-  });
 }

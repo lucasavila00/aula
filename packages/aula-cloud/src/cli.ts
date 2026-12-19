@@ -46,6 +46,8 @@ const DEV_URLS = {
   MEDIA_URL: `http://127.0.0.1:${String(DEV_PORT)}`,
   OIDC_ISSUER: "http://127.0.0.1:8080/realms/aula",
   OIDC_CLIENT_ID: "aula-cloud",
+  // The client of the Keycloak of the README is a test client: its secret is not secret.
+  OIDC_CLIENT_SECRET: "the client secret of the tests",
 };
 /** The settings that the Worker reads (env.ts of aula-cloud-worker). */
 const WORKER_SETTINGS = [
@@ -53,6 +55,7 @@ const WORKER_SETTINGS = [
   "MEDIA_URL",
   "OIDC_ISSUER",
   "OIDC_CLIENT_ID",
+  "OIDC_CLIENT_SECRET",
   "AULA_LANGUAGE",
   "VISIBILITY",
   "UPLOAD_SECRET",

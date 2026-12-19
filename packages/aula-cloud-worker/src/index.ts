@@ -2,7 +2,7 @@
 // @beff/aula-cloud.
 //
 // The Worker has two origins. The app (APP_URL) serves the web app (web.ts), the MCP server
-// (`/mcp`), the upload URL, the git URLs of the repositories (`/git/<repository>.git`), the links of
+// (`/mcp`) and its OAuth server (oauth.ts), the upload URL, the git URLs of the repositories (`/git/<repository>.git`), the links of
 // the uploads (`/v/<id>/`) and of the builds of the repositories (`/r/<repository>/@<commit>/<video>/`,
 // `/r/<repository>/<video>/` for main), and the hosted files of R2 (`/<sha256>/<name>`:
 // a repository whose aula.json has the app as its `cloud` downloads them from here). The media origin (MEDIA_URL) serves each site
@@ -12,13 +12,13 @@
 
 import { createMcpHandler } from "agents/mcp/server";
 
-import { signedIn, unauthorized } from "./auth.ts";
 import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { away } from "./inertia.ts";
 import { readBuild, readHosted } from "./build.ts";
 import { authorizeMedia, mediaUrl } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
+import { authorize, oauthServer } from "./oauth.ts";
 import { contentType } from "./mime.ts";
 import { mainOf } from "./repos.ts";
 import { levelOf } from "./session.ts";
@@ -36,55 +36,47 @@ const ISOLATION = [
   ["Cross-Origin-Resource-Policy", "same-origin"],
 ] as const;
 
+/** The MCP server: the OAuth server (oauth.ts) lets in only a call with a token of the app. */
+const mcp: ExportedHandlerFetchHandler<Env> = (request, env, ctx) =>
+  createMcpHandler(() => mcpServer(env, settings(env)), { route: "/mcp" })(request, env, ctx);
+
+/** Each request but the OAuth server's own and /mcp. */
+const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
+  const config = settings(env);
+  const url = new URL(request.url);
+  if (url.host === config.media.host) return media(request, url, env, config);
+  if (url.pathname === "/authorize") return authorize(request, env, config);
+  if (/^\/[0-9a-f]{64}\/[^/]+$/.test(url.pathname)) return hostedFile(request, env, url.pathname);
+  const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
+  if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
+  const upload = /^\/upload\/([^/]+)$/.exec(url.pathname)?.[1];
+  if (upload != null) {
+    if (request.method !== "POST") return text(405, "send the folder of aula site with POST");
+    return receive(request, env, config, upload);
+  }
+  const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
+  if (built?.[1] != null) {
+    const denied = await linkAway(request, url, config);
+    if (denied != null) return denied;
+    return builtLink(env, config, built[1], built[2], built[3] ?? "");
+  }
+  const link = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
+  if (link != null) {
+    const denied = await linkAway(request, url, config);
+    if (denied != null) return denied;
+    const site = await env.BUNDLES.get(`sites/${link}.json`);
+    if (site == null) return text(404, "no video at this link");
+    const { open } = await site.json<Site>();
+    return Response.redirect(await mediaUrl(config, link, open), 302);
+  }
+  // The web app: its pages are isolated too, so that the players in their frames are.
+  const page = await web(request, url, env, config);
+  if (page != null) return isolated(page);
+  return isolated(await env.ASSETS.fetch(request));
+};
+
 export default {
-  async fetch(request, env, ctx) {
-    const config = settings(env);
-    const url = new URL(request.url);
-    if (url.host === config.media.host) return media(request, url, env, config);
-    if (
-      url.pathname === "/.well-known/oauth-protected-resource" ||
-      url.pathname === "/.well-known/oauth-protected-resource/mcp"
-    ) {
-      return Response.json({
-        resource: config.app.origin,
-        authorization_servers: [config.issuer],
-        // An OIDC issuer gives a token only for the scope openid.
-        scopes_supported: ["openid"],
-        bearer_methods_supported: ["header"],
-      });
-    }
-    if (url.pathname === "/mcp") {
-      if (!(await signedIn(request, config))) return unauthorized(config);
-      return createMcpHandler(() => mcpServer(env, config), { route: "/mcp" })(request, env, ctx);
-    }
-    if (/^\/[0-9a-f]{64}\/[^/]+$/.test(url.pathname)) return hostedFile(request, env, url.pathname);
-    const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
-    if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
-    const upload = /^\/upload\/([^/]+)$/.exec(url.pathname)?.[1];
-    if (upload != null) {
-      if (request.method !== "POST") return text(405, "send the folder of aula site with POST");
-      return receive(request, env, config, upload);
-    }
-    const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
-    if (built?.[1] != null) {
-      const denied = await linkAway(request, url, config);
-      if (denied != null) return denied;
-      return builtLink(env, config, built[1], built[2], built[3] ?? "");
-    }
-    const link = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
-    if (link != null) {
-      const denied = await linkAway(request, url, config);
-      if (denied != null) return denied;
-      const site = await env.BUNDLES.get(`sites/${link}.json`);
-      if (site == null) return text(404, "no video at this link");
-      const { open } = await site.json<Site>();
-      return Response.redirect(await mediaUrl(config, link, open), 302);
-    }
-    // The web app: its pages are isolated too, so that the players in their frames are.
-    const page = await web(request, url, env, config);
-    if (page != null) return isolated(page);
-    return isolated(await env.ASSETS.fetch(request));
-  },
+  fetch: (request, env, ctx) => oauthServer(settings(env), { mcp, app }).fetch(request, env, ctx),
 } satisfies ExportedHandler<Env>;
 
 /** Sends the browser to sign in when a link needs a session and the request has none: on a

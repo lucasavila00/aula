@@ -5,7 +5,6 @@ import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, truncate,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
-import { setTimeout as sleep } from "node:timers/promises";
 
 import { expect } from "@playwright/test";
 
@@ -24,9 +23,10 @@ import {
   run,
   SECRET,
   setEnv,
+  signIn,
   tar,
   test,
-  token,
+  appToken,
   upload,
   uploadUrl,
   wrangler,
@@ -40,7 +40,9 @@ import { rpc, showInHost } from "../mcp-host.ts";
 // packed player served by a local fake npm registry, and `aula-cloud dev` (Wrangler, on this
 // machine, with its Containers in Docker). The Worker starts with no player in R2: the first
 // upload gets the player of this checkout from the fake registry and stores it in R2, and the
-// site plays from R2. The tokens come from a real Keycloak (Docker, the realms of ../keycloak/).
+// site plays from R2. The app is the OAuth server of the MCP clients, and a real Keycloak (Docker,
+// the realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
+// its token and calls again, and a refresh fails once the session at Keycloak ended.
 // Through the MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with
 // one video each), checks each refusal, and Playwright plays a link. With no route to
 // aula.lucasavila.com, the CLI of this checkout checks a repository whose aula.json has the app as
@@ -353,7 +355,8 @@ function gitShellOk(cwd: string, script: string): string {
 /** A string for the shell, in single quotes. */
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
-test("aula-cloud: an upload gives a link that plays, and git keeps a repository, with Keycloak's tokens", async ({
+test("aula-cloud: an upload gives a link that plays, and git keeps a repository, with the tokens of the app", async ({
+  browser,
   page,
   cloud,
 }) => {
@@ -404,16 +407,18 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     },
   };
 
-  await test.step("the discovery names Keycloak", async () => {
-    for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
-      const answer = await fetch(`${APP}${path}`);
-      expect(answer.status).toBe(200);
-      expect(await answer.json()).toMatchObject({
-        resource: APP,
-        authorization_servers: [ISSUER],
-        scopes_supported: ["openid"],
-      });
-    }
+  await test.step("the discovery names the app as the authorization server of /mcp", async () => {
+    const resource = await fetch(`${APP}/.well-known/oauth-protected-resource/mcp`);
+    expect(resource.status).toBe(200);
+    expect(await resource.json()).toMatchObject({ resource: `${APP}/mcp`, authorization_servers: [APP] });
+    const server = await fetch(`${APP}/.well-known/oauth-authorization-server`);
+    expect(server.status).toBe(200);
+    expect(await server.json()).toMatchObject({
+      issuer: APP,
+      authorization_endpoint: `${APP}/authorize`,
+      token_endpoint: `${APP}/token`,
+      registration_endpoint: `${APP}/register`,
+    });
   });
 
   await test.step("/signed-out answers with no session, and does not send the browser to the issuer", async () => {
@@ -437,30 +442,52 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   await test.step("the MCP server refuses a call with no token or a wrong token", async () => {
-    const expiring = await token("aula", "claude-short");
-    const wrong = {
-      none: null,
-      "not a token": "abc",
-      "wrong audience": await token("aula", "other-app"),
-      "wrong issuer": await token("elsewhere", "claude"),
-    };
-    for (const [what, bearer] of Object.entries(wrong)) {
+    for (const [what, bearer] of Object.entries({ none: null, "not a token": "abc" })) {
       const answer = await mcp(bearer, "tools/call", { name: "upload", arguments: {} });
       expect(answer.status, what).toBe(401);
       expect(answer.headers.get("www-authenticate"), what).toContain(
-        `resource_metadata="${APP}/.well-known/oauth-protected-resource"`,
+        `resource_metadata="${APP}/.well-known/oauth-protected-resource/mcp"`,
       );
     }
-    // The token of claude-short lasts 1 s.
-    await sleep(2500);
-    expect((await mcp(expiring, "tools/call", { name: "upload", arguments: {} })).status).toBe(401);
   });
 
-  const bearer = await token("aula", "claude");
+  // An MCP client of its own browser context: the web app signs in later in `page`.
+  const clientBrowser = await browser.newContext();
+  await using closeClientBrowser = { [Symbol.asyncDispose]: () => clientBrowser.close() };
+  let bearer = "";
 
-  await test.step("the MCP server takes a token whose audience is the client of the web app", async () => {
-    // An issuer with no custom audience gives its client ID.
-    expect((await tool(await token("aula", "web-audience"), "list", {})).refused).toBe(false);
+  await test.step("an MCP client registers, signs in, calls a tool, refreshes its token and calls a tool again", async () => {
+    const signed = await signIn(clientBrowser);
+    expect(signed.expiresIn).toBe(3600);
+    expect((await tool(signed.access, "list", {})).refused).toBe(false);
+    const refreshed = await appToken({
+      grant_type: "refresh_token",
+      refresh_token: signed.refresh,
+      client_id: signed.client,
+    });
+    expect(refreshed.status).toBe(200);
+    if (refreshed.tokens == null) throw new Error("the refresh gave no tokens");
+    expect(refreshed.tokens.access).not.toBe(signed.access);
+    expect((await tool(refreshed.tokens.access, "list", {})).refused).toBe(false);
+    bearer = refreshed.tokens.access;
+  });
+
+  await test.step("a refresh fails once the session at Keycloak ended, and the client must sign in again", async () => {
+    // A second client, in its own context: the sign-out at Keycloak ends only its session.
+    const other = await browser.newContext();
+    await using closeOther = { [Symbol.asyncDispose]: () => other.close() };
+    const signed = await signIn(other);
+    const keycloak = await other.newPage();
+    await keycloak.goto(`${ISSUER}/protocol/openid-connect/logout`);
+    await keycloak.locator("#kc-logout").click();
+    await keycloak.waitForURL((url) => !url.pathname.endsWith("/logout"));
+    const grant = { grant_type: "refresh_token", refresh_token: signed.refresh, client_id: signed.client };
+    const refused = await appToken(grant);
+    expect(refused.status).toBe(400);
+    expect(refused.error).toBe("invalid_grant");
+    // The refusal deleted the grant: its tokens are gone too.
+    expect((await appToken(grant)).error).toBe("invalid_grant");
+    expect((await mcp(signed.access, "tools/call", { name: "list", arguments: {} })).status).toBe(401);
   });
 
   await test.step("the MCP server says how to use the app: its instructions and the tool descriptions", async () => {

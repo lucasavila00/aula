@@ -302,6 +302,7 @@ export default defineConfig({
           // refusal of an upload, which becomes its answer.
           "packages/aula-cloud-worker/src/auth.ts#validToken",
           "packages/aula-cloud-worker/src/env.ts#decodePath",
+          "packages/aula-cloud-worker/src/oauth.ts#shown",
           "packages/aula-cloud-worker/src/repos.ts#repository",
           "packages/aula-cloud-worker/src/repos.ts#makeRepository",
           "packages/aula-cloud-worker/src/upload.ts#storeSite",

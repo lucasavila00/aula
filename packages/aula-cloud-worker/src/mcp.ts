@@ -1,6 +1,6 @@
 // The MCP server of a request: its instructions (how an agent uses the app), the tools upload,
 // list, remote, publish and show, and the view of show (show.ts). /mcp lets in only a request with
-// a token of the issuer (index.ts). An agent learns the use of the app from these texts only.
+// a token of the app (oauth.ts). An agent learns the use of the app from these texts only.
 
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import { cardLine, videoLinks } from "aula-cloud-core";

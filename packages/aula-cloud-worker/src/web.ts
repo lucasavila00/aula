@@ -39,7 +39,8 @@ import {
   repository as openRepository,
   validRepository,
 } from "./repos.ts";
-import { callback, levelOf, login, logout, sessionUser, signedOut } from "./session.ts";
+import { clientCallback } from "./oauth.ts";
+import { callback, levelOf, login, logout, sessionUser, signedOut, webSignIn } from "./session.ts";
 import { MANIFEST, SITE_LIST } from "./upload.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
@@ -316,7 +317,9 @@ export async function web(
 ): Promise<Response | null | undefined> {
   const { pathname } = url;
   if (pathname === "/login") return login(url, config);
-  if (pathname === "/callback") return callback(request, url, config);
+  if (pathname === "/callback") {
+    return webSignIn(request, url) ? callback(request, url, config) : clientCallback(request, url, env, config);
+  }
   if (pathname === "/signed-out") return signedOut(config);
   if (pathname.startsWith(`${API}/`)) {
     // A reader gets the answer of no route, not 403, so branch names do not leak.
