@@ -29,7 +29,8 @@ export type ToRender =
    * and `colors`, with the word of index `mark` as the spoken word (none: no mark). The worker
    * makes its picture (`captionPicture` of the engine) from the lines that came with the scene,
    * and paints it after each frame of that chapter, higher by `lift` (a share of the height of
-   * the canvas) while the controls cover the bottom. */
+   * the canvas) while the controls cover the bottom. `height` is the CSS height of the stage: the
+   * caption has the same CSS size at each size of the player. */
   | {
       kind: "caption";
       index: number;
@@ -38,6 +39,7 @@ export type ToRender =
       colors: CaptionColors;
       mark: number | null | undefined;
       lift: number;
+      height: number;
     }
   /** Makes the next texture that a loaded chapter needs, if there is one. */
   | { kind: "texture" }

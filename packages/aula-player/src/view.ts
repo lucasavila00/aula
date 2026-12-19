@@ -504,8 +504,10 @@ export class Page implements View {
       this.paintBar(this.share);
     }).observe(this.seekBar);
     // The height of the picture: the settings menu is not higher than the picture less the bar.
+    // And the caption keeps its CSS size: a resize, full screen or a rotation asks for it again.
     new ResizeObserver(([entry]) => {
       this.writes.style(this.box, "--aula-player-height", `${String(entry?.contentRect.height ?? 0)}px`);
+      this.paintCaption();
     }).observe(this.stage);
     this.nextButton.addEventListener("click", () => {
       const name = this.nextButton.dataset["id"];
@@ -946,17 +948,20 @@ export class Page implements View {
     const shown = controlsShown(this.ui.state);
     const index = at?.chapter ?? -1;
     const block = lines == null ? null : at?.block;
-    const key = JSON.stringify([index, this.loaded.get(index), block, size, colors, mark, shown]);
+    const stage = this.stage.getBoundingClientRect();
+    // A hidden stage has no size: the caption waits until it shows.
+    if (stage.height <= 0) return;
+    const key = JSON.stringify([index, this.loaded.get(index), block, size, colors, mark, shown, stage.height]);
     if (key === this.drawnCaption) return;
     this.drawnCaption = key;
     let lift = 0;
     if (shown && block != null) {
-      const stage = this.stage.getBoundingClientRect();
       const seek = this.seekBar.getBoundingClientRect();
-      if (stage.height > 0) lift = Math.max(0, stage.bottom - seek.top) / stage.height;
+      lift = Math.max(0, stage.bottom - seek.top) / stage.height;
     }
-    // The worker makes the picture of the block from the lines that came with its scene.
-    this.post({ kind: "caption", index, block, size, colors, mark, lift });
+    // The worker makes the picture of the block from the lines that came with its scene, at the
+    // CSS height of the stage, so the caption has the same CSS size at each size of the player.
+    this.post({ kind: "caption", index, block, size, colors, mark, lift, height: stage.height });
   }
 
   /** The caption of this frame (`captionAt`), or null. */

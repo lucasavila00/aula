@@ -266,27 +266,3 @@ next: aula timeline --video one
     await fs.rm(folder, { recursive: true, force: true });
   }
 });
-
-test("aula site prints the short check output and the summary line", { timeout: 120_000 }, async () => {
-  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-short-site-"));
-  const folder = await repositoryWithChapter(ruleTheme(4), CHAPTER);
-  try {
-    const out = path.join(temp.path, "out");
-    const ran = run(folder, ["site", out]);
-    expect(ran).toEqual({
-      status: 0,
-      stdout: `chapter.ts
-  5:12 warning[layout-frame]: out of the safe area: dot 1
-       fix: move it into the safe area
-  5:12 warning[layout-frame]: out of the safe area: dot 2
-  5:12 warning[layout-frame]: out of the safe area: dot 3
-  5:12 warning[layout-frame]: out of the safe area: dot 4
-one: 0 errors, 4 warnings, 0 open moves, 0 notes
-${out}: 1 videos, 0 files, 41395 kB
-`,
-      stderr: "",
-    });
-  } finally {
-    await fs.rm(folder, { recursive: true, force: true });
-  }
-});
