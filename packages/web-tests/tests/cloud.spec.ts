@@ -1327,7 +1327,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // The repository of finance is a series of two videos, and its main is published.
     const series = page.getByRole("region", { name: "Finance", exact: true });
     await expect(series.getByRole("heading", { name: "Finance" })).toBeVisible();
-    await expect(series.getByRole("link", { name: /^Two Columns(?! Short)/ })).toHaveAttribute(
+    await expect(series.getByRole("link", { name: /Two Columns(?! Short)/ })).toHaveAttribute(
       "href",
       published("two-columns"),
     );

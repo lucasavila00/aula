@@ -2,10 +2,11 @@
   "name": "aula-ui",
   "private": true,
   "version": "0.0.0",
-  "description": "The shared React UI of aula-cloud: the top bar of its pages.",
+  "description": "The shared React UI of aula's web apps: the top bar of aula-cloud and the playlist of videos.",
   "type": "module",
   "exports": {
     ".": "./src/top-bar.tsx",
+    "./playlist": "./src/playlist.tsx",
     "./data": "./src/parsers.ts"
   },
   "scripts": {
@@ -24,6 +25,8 @@
     "@tailwindcss/oxide": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5"
   }
 }

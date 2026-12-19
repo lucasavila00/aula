@@ -5,6 +5,7 @@
 // (the sign-in) with 409 and X-Inertia-Location.
 
 import type { Pages } from "aula-cloud-core";
+import { PAGE_STYLE } from "aula-engine/page-tokens";
 
 /** The scripts and the style of the web app: dist/public/app/ of @beff/aula-cloud, the static
  * assets of an install. */
@@ -34,6 +35,7 @@ export function page<Name extends keyof Pages>(request: Request, component: Name
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aula-cloud</title>
+<style id="aula-page-style">${PAGE_STYLE}</style>
 <link rel="stylesheet" href="${APP}/app.css">
 <script type="module" src="${APP}/app.js"></script>
 </head>
