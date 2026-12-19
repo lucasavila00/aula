@@ -1,7 +1,8 @@
 // `pnpm build`: bundles the Worker (src/index.ts and its dependencies) into one file,
 // dist/worker.js, that `wrangler dev` and `wrangler deploy` run as it is, and the web app
 // (web/main.tsx) into dist/app/: app.js, its chunks and app.css, which the project serves as static
-// assets at /app/. The license file of each package that the bundles inline goes into
+// assets at /app/, and the view of the tool show (web/card.html with web/card.ts inside), which
+// the Worker gets as the constant CARD_HTML (src/show.ts). The license file of each package that the bundles inline goes into
 // dist/licenses/. A package with no license file gets a
 // note of its license field; a package with neither stops the build.
 // `@beff/aula-cloud` ships both (its scripts/build.ts copies them).
@@ -15,6 +16,21 @@ const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(PACKAGE, "dist");
 
 rmSync(DIST, { recursive: true, force: true });
+// The view of show: one HTML file with its script inside, since it can load nothing.
+const card = await esbuild.build({
+  absWorkingDir: PACKAGE,
+  entryPoints: ["web/card.ts"],
+  bundle: true,
+  write: false,
+  format: "esm",
+  platform: "browser",
+  target: "es2024",
+  minify: true,
+  logLevel: "warning",
+});
+const script = card.outputFiles[0]?.text.replaceAll("</script", "<\\/script") ?? "";
+const page = readFileSync(join(PACKAGE, "web/card.html"), "utf8");
+if (!page.includes("/* CARD_SCRIPT */")) throw new Error("web/card.html has no /* CARD_SCRIPT */");
 const worker = await esbuild.build({
   absWorkingDir: PACKAGE,
   entryPoints: ["src/index.ts"],
@@ -27,6 +43,7 @@ const worker = await esbuild.build({
   conditions: ["workerd", "worker", "browser"],
   // The modules of workerd: nodejs_compat (wrangler.jsonc of the project) gives node:*.
   external: ["node:*", "cloudflare:*"],
+  define: { CARD_HTML: JSON.stringify(page.replace("/* CARD_SCRIPT */", () => script)) },
   logLevel: "warning",
   metafile: true,
 });

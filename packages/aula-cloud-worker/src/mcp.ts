@@ -1,11 +1,12 @@
-// The MCP server of a request: the tools upload, list, remote and publish. /mcp lets in only a
-// request with a token of the issuer (index.ts).
+// The MCP server of a request: the tools upload, list, remote, publish and show, and the view of
+// show (show.ts). /mcp lets in only a request with a token of the issuer (index.ts).
 
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 
 import { type Built, readBuild, videoLinks } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { list, remote, ROOT_RULE, validRoot } from "./repos.ts";
+import { CARD_TYPE, CARD_URI, cardHtml, cardLine, MOST_CARDS, show } from "./show.ts";
 import { uploadUrl } from "./upload.ts";
 
 /** The answer of a tool: its text, an error when refused. */
@@ -123,5 +124,36 @@ export function mcpServer(env: Env, config: Settings): McpServer {
       );
     },
   );
+  server.registerTool(
+    "show",
+    {
+      description: `Shows a card of each video in the chat: its name, its root, branch and commit, and whether it is published, with Open the video (the link plays in a new tab) and Publish (for the link of a commit). Call it when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list, upload or publish gave.`,
+      inputSchema: fromJsonSchema<{ links: string[] }>({
+        type: "object",
+        properties: {
+          links: {
+            type: "array",
+            items: { type: "string" },
+            minItems: 1,
+            maxItems: MOST_CARDS,
+            description: "The links of the videos, as list, upload or publish gave them.",
+          },
+        },
+        required: ["links"],
+      }),
+      _meta: { ui: { resourceUri: CARD_URI } },
+    },
+    async ({ links }) => {
+      const shown = await show(env, config, links);
+      if ("refused" in shown) return answer(`show refused:\n${shown.refused}`, true);
+      return {
+        content: [{ type: "text", text: shown.cards.map(cardLine).join("\n") }],
+        structuredContent: { cards: shown.cards },
+      };
+    },
+  );
+  server.registerResource("videos", CARD_URI, { title: "The videos", mimeType: CARD_TYPE }, (uri) => ({
+    contents: [{ uri: uri.href, mimeType: CARD_TYPE, text: cardHtml() }],
+  }));
   return server;
 }
