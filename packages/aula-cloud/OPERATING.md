@@ -31,7 +31,7 @@ Do not edit `.aula-cloud/wrangler.jsonc`: the next `npx aula-cloud wrangler` wri
 | On Cloudflare | Who makes it |
 | --- | --- |
 | The Worker `aula-cloud`, its Durable Object, its Workflow and the image of its Container | `wrangler deploy`. |
-| The R2 bucket, the D1 database and the KV namespace of `OAUTH_KV` | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: KV keeps the MCP clients, their grants and their tokens. It makes the tables of D1 on first use (`builds`, `deployments`, `preferences`, `heads` and `verdicts`). |
+| The R2 bucket, the D1 database and the KV namespace of `OAUTH_KV` | The first `wrangler deploy` makes them: their bindings have no name and no ID. The Worker fills them: KV keeps the MCP clients, their grants and their tokens. It makes the tables of D1 on first use (`builds`, `deployments`, `preferences`, `heads`, `verdicts` and `archived_repositories`). |
 | The two custom domains | `wrangler deploy`, from the hosts of `app` and `media`. |
 | The git repositories of the videos | The Worker, in Cloudflare Artifacts, the namespace `default`. |
 | The players and the hosted files of the language, in R2 | The Worker, from npm and from aula's host, the first time it needs them. |
@@ -134,6 +134,26 @@ A branch page has **Approve** and **Ask for changes**. A verdict belongs to the 
 A reader of a public install sees the history of `main` and its commits only. A writer sees the history of every branch and of `main`. The **History** link of a repository page opens `main`; a branch page has its own **History** link.
 
 A video link stays on the app: the address bar keeps `/r/<repository>/<video>/` or `/r/<repository>/@<commit>/<video>/`, the app's top bar shows above the video, and the media domain is only the frame. The top bar works for every video, including videos made with an older aula.
+
+## Archive a repository
+
+A person archives a repository in the web app: the menu of a repository has **Archive**, which asks for the name of the repository before it acts. The Worker writes its row in the D1 table `archived_repositories`; it does not delete the repository. An archived repository is hidden from the pages and from the MCP tools `list` and `show`, its pages and video links give 404, `remote`, push and publish are refused with `the repository <name> is archived`, and a new repository of that name is refused with the same message. Its git repository in Cloudflare Artifacts and its sites in R2 stay.
+
+To restore an archived repository, delete its row in D1:
+
+```bash
+npx wrangler d1 execute DB --remote --command "DELETE FROM archived_repositories WHERE repository = '<name>'"
+```
+
+To delete an archived repository for good, delete its git repository in Artifacts, its objects in R2 and its row in D1. `npx wrangler r2 bucket list` names the bucket of the Worker; the keys are `builds/<name>/…`, `running/<name>/…`, and the `sites/<id>.tar` and `sites/<id>.json` of its builds:
+
+```bash
+npx wrangler artifacts repos delete <name> --namespace default -y
+npx wrangler r2 object delete <bucket>/builds/<name>/<commit>.json
+npx wrangler r2 object delete <bucket>/sites/<id>.tar
+npx wrangler r2 object delete <bucket>/sites/<id>.json
+npx wrangler d1 execute DB --remote --command "DELETE FROM archived_repositories WHERE repository = '<name>'"
+```
 
 ## The MCP clients
 
@@ -320,7 +340,7 @@ A build has 30 minutes, and the app does not start it again. The Worker logs a J
 | Commit `.env` or `.dev.vars`, or remove them from `.gitignore` | They have `OIDC_CLIENT_SECRET`. |
 | Write a value of a secret in the chat, in a log, in an issue, in a pull request or in `aula-cloud.jsonc` | Give the name of the setting, not its value. |
 | Edit `.aula-cloud/wrangler.jsonc`, or add a `wrangler.jsonc` to the install | The Worker needs the bindings and classes of its release. `npx aula-cloud wrangler` writes the config again. |
-| Delete or change an object of R2, a row of D1 or a repository of Artifacts by hand | Links stop and builds fail. A person deletes a repository or a branch in the web app. |
+| Delete or change an object of R2, a row of D1 or a repository of Artifacts by hand, except as [Archive a repository](#archive-a-repository) says | Links stop and builds fail. A person archives a repository or deletes a branch in the web app. |
 | Delete the R2 bucket or the D1 database | They have the videos of the company. |
 | Change the Worker in the Cloudflare dashboard | The next deploy undoes it. |
 | Change `app`, `media` or `language` of a live install without the person | Each link that people have starts with `app`, the tokens name it, and the repositories of the old language stop to build. |

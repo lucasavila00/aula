@@ -49,9 +49,12 @@ import {
 
 import { type Built, readBuild, readRunning, type Running } from "./build.ts";
 import { decodePath, type Env, type Settings, text } from "./env.ts";
-import { away, page as inertiaPage, redirect } from "./inertia.ts";
+import { actionFields, away, page as inertiaPage, redirect } from "./inertia.ts";
 import { mediaUrl } from "./media-auth.ts";
 import {
+  archiveRepository,
+  archivedRepositories,
+  archivedRepository,
   buildOf,
   buildOfSite,
   builds,
@@ -283,7 +286,7 @@ const verdictProps = ({ commit, author, verdict, created }: VerdictRecord) => ({
   created,
 });
 
-/** The repositories. */
+/** The repositories, with no archived repository. */
 async function repositories(env: Env): Promise<string[]> {
   const names: string[] = [];
   let cursor: string | null | undefined;
@@ -292,7 +295,8 @@ async function repositories(env: Env): Promise<string[]> {
     names.push(...listed.repos.map(({ name }) => name));
     cursor = listed.cursor;
   } while (cursor != null);
-  return names.toSorted((a, b) => a.localeCompare(b));
+  const archived = new Set(await archivedRepositories(env.DB));
+  return names.filter((name) => !archived.has(name)).toSorted((a, b) => a.localeCompare(b));
 }
 
 /** The page of the published videos of each repository: the videos of the build of its main. */
@@ -617,10 +621,13 @@ async function buildsPage(
     return text(404, `there is no repository ${repository}`);
   }
   const before = url.searchParams.get("before");
-  const rows = await builds(env.DB, {
-    repository,
-    before: before == null || before === "" ? null : before,
-  });
+  const archived = repository == null ? new Set(await archivedRepositories(env.DB)) : new Set<string>();
+  const rows = (
+    await builds(env.DB, {
+      repository,
+      before: before == null || before === "" ? null : before,
+    })
+  ).filter((build) => !archived.has(build.repository));
   const listed: BuildRow[] = await Promise.all(
     rows.map(async (build) => {
       const deployment = await deploymentOfBuild(env.DB, build.id);
@@ -649,6 +656,7 @@ async function buildsPage(
 async function buildPage(request: Request, env: Env, config: Settings, id: string): Promise<Response> {
   const build = await buildOf(env.DB, id);
   if (build == null) return text(404, "not found");
+  if ((await archivedRepository(env.DB, build.repository)) != null) return text(404, "not found");
   const built = await readBuild(env.BUNDLES, build.repository, build.commit);
   const errors = built != null && "errors" in built ? built.errors : null;
   const videos = await videosOf(env, config, build.repository, built, build.commit);
@@ -692,7 +700,10 @@ async function deploymentsPage(
   }
   const beforeText = url.searchParams.get("before");
   const before = beforeText != null && /^\d+$/.test(beforeText) ? Number(beforeText) : null;
-  const rows = await deployments(env.DB, { repository, before });
+  const archived = repository == null ? new Set(await archivedRepositories(env.DB)) : new Set<string>();
+  const rows = (await deployments(env.DB, { repository, before })).filter(
+    (deployment) => !archived.has(deployment.repository),
+  );
   const listed: DeploymentRow[] = await Promise.all(
     rows.map(async (deployment) => {
       const built = await readBuild(env.BUNDLES, deployment.repository, deployment.commit);
@@ -731,6 +742,7 @@ async function deploymentPage(
   if (!/^\d+$/.test(idText)) return text(404, "not found");
   const deployment: DeploymentRecord | null | undefined = await deploymentOf(env.DB, Number(idText));
   if (deployment == null) return text(404, "not found");
+  if ((await archivedRepository(env.DB, deployment.repository)) != null) return text(404, "not found");
   const built = await readBuild(env.BUNDLES, deployment.repository, deployment.commit);
   const videos = await videosOf(env, config, deployment.repository, built, null);
   const row: DeploymentRow = {
@@ -781,12 +793,6 @@ async function codePage(
   return page(request, env, level, "Code", props, [{ label: repository, href: repositoryUrl(repository) }], "Code");
 }
 
-/** The body of an action: a JSON object of the web app. */
-async function field(request: Request, name: string): Promise<string> {
-  const value: unknown = Reflect.get(Object(await request.json()), name);
-  return typeof value === "string" ? value : "";
-}
-
 /** The routes of the web app, or null when the path is none of them. */
 export async function web(
   request: Request,
@@ -807,6 +813,9 @@ export async function web(
   if (pathname.startsWith(`${API}/`)) {
     // A reader gets the answer of no route, not 403, so branch names do not leak.
     if ((await levelOf(request, config)) === "reader") return text(404, "not found");
+    const named = /^\/api\/artifacts\/namespaces\/[^/]+\/repos\/([^/]+)/.exec(pathname)?.[1];
+    const name = named == null ? null : decodePath(named);
+    if (name != null && (await archivedRepository(env.DB, name)) != null) return text(404, "not found");
     return artifactsHandler(env, config)(request);
   }
   const buildRoute = /^\/builds(?:\/([^/]+))?$/.exec(pathname);
@@ -824,10 +833,13 @@ export async function web(
     pathname.startsWith("/deployments") ||
     pathname.startsWith("/r/");
   if (!app) return null;
-  const level = await levelOf(request, config);
-  if (level == null) return away(request, `/login?next=${encodeURIComponent(pathname)}`);
   const method = request.method;
   const builtRoute = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(pathname);
+  if (builtRoute?.[1] != null && (await archivedRepository(env.DB, builtRoute[1])) != null) {
+    return text(404, `the repository ${builtRoute[1]} is archived`);
+  }
+  const level = await levelOf(request, config);
+  if (level == null) return away(request, `/login?next=${encodeURIComponent(pathname)}`);
   if (builtRoute?.[1] != null) {
     if (method !== "GET" && method !== "HEAD") return text(405, "get a video with GET");
     return videoLinkPage(request, env, config, level, builtRoute[1], builtRoute[2], builtRoute[3] ?? "");
@@ -845,6 +857,9 @@ export async function web(
     const repository = repositoryRoute?.[1];
     if (repository != null) {
       if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
+      if ((await archivedRepository(env.DB, repository)) != null) {
+        return text(404, `there is no repository ${repository}`);
+      }
       if (repositoryRoute?.[2] == null) return mainPage(request, env, config, level, repository);
       if (repositoryRoute[2] === "deployments" && repositoryRoute?.[3] == null) {
         return deploymentsPage(request, url, env, config, level, repository);
@@ -878,8 +893,12 @@ export async function web(
   }
   if (pathname === "/repositories") {
     if (method === "POST") {
-      const name = await field(request, "name");
+      const fields = await actionFields(request, ["name"]);
+      const name = fields.get("name") ?? "";
       if (!validRepository(name)) return videosPage(request, env, config, level, { name: REPOSITORY_RULE });
+      if ((await archivedRepository(env.DB, name)) != null) {
+        return videosPage(request, env, config, level, { name: `the repository ${name} is archived` });
+      }
       using existing = await openRepository(env.ARTIFACTS, name);
       if (existing == null) {
         using repo = await makeRepository(env.ARTIFACTS, name);
@@ -911,12 +930,16 @@ export async function web(
   if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
   const section = repositoryRoute?.[2];
   const tail = repositoryRoute?.[3];
+  if ((await archivedRepository(env.DB, repository)) != null) {
+    if (method === "POST" && section === "branches" && tail != null) {
+      return text(403, `the repository ${repository} is archived`);
+    }
+    return text(404, `there is no repository ${repository}`);
+  }
   if (section == null) {
     if (method === "GET") return mainPage(request, env, config, level, repository);
     if (method === "DELETE") {
-      await env.ARTIFACTS.delete(repository);
-      await deleteHead(env.DB, repository);
-      await verdictsOfRepositoryDeleted(env.DB, repository);
+      await archiveRepository(env.DB, repository, sessionUser(request));
       return redirect("/");
     }
     return text(405, "not an action of the web app");
@@ -938,9 +961,10 @@ export async function web(
   if (section === "verdict") {
     if (tail != null) return text(404, "not found");
     if (method !== "POST") return text(405, "save a verdict with POST");
-    const branch = await field(request, "branch");
-    const commit = await field(request, "commit");
-    const verdict = await field(request, "verdict");
+    const fields = await actionFields(request, ["branch", "commit", "verdict"]);
+    const branch = fields.get("branch") ?? "";
+    const commit = fields.get("commit") ?? "";
+    const verdict = fields.get("verdict") ?? "";
     if (branch === "" || branch === "main") return text(400, "a verdict is for a branch that is not main");
     if (verdict !== "approved" && verdict !== "changes") {
       return text(400, 'the verdict must be "approved" or "changes"');
@@ -985,7 +1009,8 @@ export async function web(
   }
   if (method === "POST") {
     // Publish: the commit that the page showed. Only Publish moves main (the MCP tool publish).
-    const commit = await field(request, "commit");
+    const fields = await actionFields(request, ["commit"]);
+    const commit = fields.get("commit") ?? "";
     if (!/^[0-9a-f]{40}$/.test(commit)) return text(400, "Publish needs the whole commit id");
     const result = await env.BUILDER.getByName(`publish:${repository}`).publish(
       repository,

@@ -59,9 +59,10 @@ import {
   type VideoProps,
   type VideosProps,
 } from "aula-cloud-core";
-import type { FormEvent, ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { TopBar, type TopBarData } from "aula-ui";
 
+import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import {
   ArtifactsLayout,
   ArtifactsDiffBrowser,
@@ -249,8 +250,9 @@ function VideoFrame({ title, src, full }: { title: string; src: string; full?: b
   );
 }
 
-/** The menu of a repository: Delete. */
+/** The menu of a repository: Archive. */
 function RepositoryMenu({ repository }: { repository: string }) {
+  const [archiveOpen, setArchiveOpen] = useState(false);
   return (
     <div className="absolute top-4 right-4 flex-none">
       <DropdownMenu>
@@ -276,15 +278,19 @@ function RepositoryMenu({ repository }: { repository: string }) {
           sideOffset={4}
           className="absolute top-[calc(100%_+_4px)] right-0 z-5 flex min-w-[140px] flex-col rounded-lg bg-app-base p-1 text-kumo-default ring-0 [box-shadow:0_0_0_1px_var(--color-app-line),0_8px_24px_oklch(0%_0_0/0.12)]!"
         >
-          <DropdownMenu.Item
-            variant="danger"
-            className="min-h-0 leading-5"
-            onClick={() => router.delete(repositoryUrl(repository))}
-          >
-            Delete
+          <DropdownMenu.Item variant="danger" className="min-h-0 leading-5" onClick={() => setArchiveOpen(true)}>
+            Archive
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu>
+      <DeleteDialog
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+        repo={repository}
+        onDelete={async () => {
+          router.delete(repositoryUrl(repository));
+        }}
+      />
     </div>
   );
 }

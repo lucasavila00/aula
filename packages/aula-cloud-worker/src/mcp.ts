@@ -7,7 +7,7 @@ import { cardLine, plural, type StoredDiff, videoLinks } from "aula-cloud-core";
 
 import { type Built, ERRORS_LENGTH, readBuild, readDiff, readRunning, type Running, stepLine } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
-import { type VerdictRecord, verdictOf } from "./records.ts";
+import { archivedRepository, type VerdictRecord, verdictOf } from "./records.ts";
 import { cloneCommand, headerKey, list, remote, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show } from "./show.ts";
 
@@ -134,6 +134,9 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
     },
     async ({ repository }) => {
       if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
+      if ((await archivedRepository(env.DB, repository)) != null) {
+        return answer(`the repository ${repository} is archived`, true);
+      }
       const git = await remote(env.ARTIFACTS, config.app, repository);
       return answer(
         [
@@ -160,6 +163,9 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
     },
     async ({ repository, commit }) => {
       if (!validRepository(repository)) return answer(REPOSITORY_RULE, true);
+      if ((await archivedRepository(env.DB, repository)) != null) {
+        return answer(`publish refused: the repository ${repository} is archived`, true);
+      }
       if (!/^[0-9a-f]{40}$/.test(commit)) {
         return answer(
           `publish refused: give the whole commit id (git rev-parse HEAD), not ${JSON.stringify(commit)}`,

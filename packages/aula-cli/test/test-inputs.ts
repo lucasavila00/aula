@@ -18,10 +18,11 @@ export const EN: VideoInputs = {
   warningsAreErrors: false,
 };
 
-/** `video` alone, resolved for `EN` in an aula run, with its chapters. */
-export async function resolvedVideo(video: AulaVideo): Promise<ResolvedVideo> {
+/** `video` alone, resolved for `inputs` (the English inputs by default) in an aula run, with its
+ * chapters. */
+export async function resolvedVideo(video: AulaVideo, inputs?: VideoInputs | null | undefined): Promise<ResolvedVideo> {
   await using run = await videoRun(await nodeEngine());
-  return await resolveChapters(resolveVideo(video, EN));
+  return await resolveChapters(resolveVideo(video, inputs ?? EN));
 }
 
 /** `chapter` as a lazy part, for a video that a test makes in code. */
