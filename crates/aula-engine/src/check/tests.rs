@@ -1,7 +1,9 @@
 use super::*;
 use crate::bindings::aula::engine::types::Note;
 use crate::bindings::exports::aula::engine::engine::ChapterFindings;
-use crate::bindings::exports::aula::engine::engine::{ItemClip, PaceParagraph};
+use crate::bindings::exports::aula::engine::engine::{
+    ItemClip, PaceParagraph, SnapshotChapter, SnapshotMusic, SnapshotVideo,
+};
 
 fn at(file: &str, line: u32, col: u32) -> Location {
     Location { file: file.into(), line, col }
@@ -362,4 +364,160 @@ fn each_use_of_a_file_takes_its_kinds() {
         check_file("embed", "a.png", false).unwrap_err().code.as_deref(),
         Some("asset-kind")
     );
+}
+
+/// A small video for the snapshot tests: one chapter with one item and a cue.
+fn snapshot_video() -> SnapshotVideo {
+    let mut video = model();
+    video.chapters[0].items.truncate(1);
+    video.chapters[0].items[0].kind = ItemKind::Say;
+    video.chapters[0].items[0].seconds = Some(1.25);
+    video.chapters[0].items[0].text = "Interest is the price of money.".into();
+    let cue = ScriptCue {
+        text: "Interest is the price of money.".into(),
+        words: vec![
+            "Interest".into(),
+            "is".into(),
+            "the".into(),
+            "price".into(),
+            "of".into(),
+            "money.".into(),
+        ],
+        kind: CueKind::Paragraph,
+        place: Some("a.ts:5".into()),
+        pause: 0.5,
+        plain: vec![
+            "Interest".into(),
+            "is".into(),
+            "the".into(),
+            "price".into(),
+            "of".into(),
+            "money.".into(),
+        ],
+        readers: vec![],
+        sentences: vec![0],
+        sentence_pause: 0.25,
+    };
+    SnapshotVideo {
+        checked: video,
+        description: Some("A square doubles.".into()),
+        narrator: "aula/aula".into(),
+        music: None,
+        title_card: vec![1, 2, 3],
+        thumbnail: vec![4, 5, 6],
+        chapters: vec![SnapshotChapter {
+            scene: vec![7, 8, 9],
+            script: vec![cue],
+            files: vec![vec![10, 11], vec![12, 13]],
+        }],
+    }
+}
+
+/// The JSON of a snapshot string, for tests.
+fn snapshot_json(aula: &str, videos: &[SnapshotVideo]) -> serde_json::Value {
+    serde_json::from_str(&snapshot(aula, videos)).expect("the snapshot is JSON")
+}
+
+/// The head hash of the first video, the fingerprint of its first chapter and its items.
+fn hashes(value: &serde_json::Value) -> (String, String, serde_json::Value) {
+    let video = &value["videos"][0];
+    let head = video["head"].as_str().expect("a head").to_string();
+    let chapter = &video["chapters"][0];
+    (
+        head,
+        chapter["fingerprint"].as_str().expect("a fingerprint").to_string(),
+        chapter["items"].clone(),
+    )
+}
+
+#[test]
+fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
+    let base = snapshot_video();
+    let text = snapshot("0.38.0", std::slice::from_ref(&base));
+    assert_eq!(text, snapshot("0.38.0", std::slice::from_ref(&base)));
+    let first = snapshot_json("0.38.0", std::slice::from_ref(&base));
+    assert_eq!(first["aula"], "0.38.0");
+    let video = &first["videos"][0];
+    assert_eq!(video["id"], "v");
+    assert_eq!(video["title"], "Squares");
+    assert_eq!(video["chapters"][0]["id"], "01-a");
+    assert_eq!(video["chapters"][0]["heading"], "Double the side");
+    assert_eq!(video["chapters"][0]["items"][0]["kind"], "say");
+    assert_eq!(video["chapters"][0]["items"][0]["seconds"], 1.25);
+    assert_eq!(video["chapters"][0]["items"][0]["text"], "Interest is the price of money.");
+    assert!(video["chapters"][0]["items"][0].get("line").is_none());
+    assert!(video["chapters"][0]["items"][0].get("col").is_none());
+    assert!(video["chapters"][0]["items"][0].get("findings").is_none());
+    assert!(video["chapters"][0]["items"][0].get("unclear").is_none());
+
+    let (head, fingerprint, items) = hashes(&first);
+
+    // A source line is not what a chapter shows or says.
+    let mut same = base.clone();
+    same.chapters[0].script[0].place = Some("b.ts:40".into());
+    let next = snapshot_json("0.38.0", &[same]);
+    assert_eq!(hashes(&next), (head.clone(), fingerprint.clone(), items.clone()));
+
+    // A scene byte changes the fingerprint, and no head nor item.
+    let mut scene = base.clone();
+    scene.chapters[0].scene.push(9);
+    let next = snapshot_json("0.38.0", &[scene]);
+    let (next_head, next_fingerprint, next_items) = hashes(&next);
+    assert_eq!(next_head, head);
+    assert_eq!(next_items, items);
+    assert_ne!(next_fingerprint, fingerprint);
+
+    // A file byte changes the fingerprint, and no head nor item.
+    let mut file = base.clone();
+    file.chapters[0].files[0].push(9);
+    let (next_head, next_fingerprint, next_items) = hashes(&snapshot_json("0.38.0", &[file]));
+    assert_eq!((next_head, next_items), (head.clone(), items.clone()));
+    assert_ne!(next_fingerprint, fingerprint);
+
+    // The script changes the fingerprint, and no head nor item.
+    let mut script = base.clone();
+    script.chapters[0].script[0].text = "Interest is a fee.".into();
+    let (next_head, next_fingerprint, next_items) = hashes(&snapshot_json("0.38.0", &[script]));
+    assert_eq!((next_head, next_items), (head.clone(), items.clone()));
+    assert_ne!(next_fingerprint, fingerprint);
+
+    // The title, description, narrator, music, title card and thumbnail change only the head.
+    let cases: Vec<SnapshotVideo> = vec![
+        {
+            let mut v = base.clone();
+            v.checked.title = "Other".into();
+            v
+        },
+        {
+            let mut v = base.clone();
+            v.description = None;
+            v
+        },
+        {
+            let mut v = base.clone();
+            v.narrator = "phonon/maeve".into();
+            v
+        },
+        {
+            let mut v = base.clone();
+            v.music = Some(SnapshotMusic { track: "major-125".into(), seed: "seed".into() });
+            v
+        },
+        {
+            let mut v = base.clone();
+            v.title_card.push(9);
+            v
+        },
+        {
+            let mut v = base.clone();
+            v.thumbnail.push(9);
+            v
+        },
+    ];
+    for changed in cases {
+        let next = snapshot_json("0.38.0", &[changed]);
+        let (next_head, next_fingerprint, next_items) = hashes(&next);
+        assert_ne!(next_head, head);
+        assert_eq!((next_fingerprint, next_items), (fingerprint.clone(), items.clone()));
+    }
 }

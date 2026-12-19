@@ -318,6 +318,8 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
       options.json,
       options.includeDrafts,
       options.video,
+      undefined,
+      options.snapshot,
     ))
       ? 0
       : 1;

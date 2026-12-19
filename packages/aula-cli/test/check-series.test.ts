@@ -335,15 +335,23 @@ async function gatedCheck(
 
 const checkArgs = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
-test("check options: the repository, chapters, --video, --json, --include-drafts, --repository", async () => {
+test("check options: the repository, chapters, --video, --json, --include-drafts, --repository, --snapshot", async () => {
   await using run = await videoRun(await nodeEngine());
-  expect(checkArgs([])).toEqual({ repository: "/work", only: [], json: false, includeDrafts: false, video: undefined });
-  expect(checkArgs(["--repository", "fixtures", "--json", "--include-drafts"])).toEqual({
+  expect(checkArgs([])).toEqual({
+    repository: "/work",
+    only: [],
+    json: false,
+    includeDrafts: false,
+    video: undefined,
+    snapshot: undefined,
+  });
+  expect(checkArgs(["--repository", "fixtures", "--json", "--include-drafts", "--snapshot", "out.json"])).toEqual({
     repository: "/work/fixtures",
     only: [],
     json: true,
     includeDrafts: true,
     video: undefined,
+    snapshot: "/work/out.json",
   });
   expect(checkArgs(["1", "--video", "intro"])).toEqual({
     repository: "/work",
@@ -351,9 +359,12 @@ test("check options: the repository, chapters, --video, --json, --include-drafts
     json: false,
     includeDrafts: false,
     video: "intro",
+    snapshot: undefined,
   });
-  // The help shows --video, in the usage of #1426.
-  expect(usageLine("check")).toBe("aula check [<chapter> ...] [--video <id>] [--include-drafts] [--json]");
+  // The help shows --video and --snapshot, in the usage of #1426.
+  expect(usageLine("check")).toBe(
+    "aula check [<chapter> ...] [--video <id>] [--include-drafts] [--json] [--snapshot <file>]",
+  );
   expect(commandHelp("check").split("\n")[0]).toBe(usageLine("check"));
 });
 

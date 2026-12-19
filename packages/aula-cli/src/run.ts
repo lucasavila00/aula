@@ -38,19 +38,28 @@ export function voiceOption(values: ReadonlyMap<string, number | string>): strin
 
 /** The options of `check`: the repository (absolute), the chapter numbers (only when the repository gives one
  * video, or with `--video`), `--json`,
- * `--include-drafts` and `--video <id>` (the one video of a series that it checks).
+ * `--include-drafts`, `--video <id>` (the one video of a series that it checks) and `--snapshot <file>`.
  * `check` has no voice (#1384): it times the cues with aula-voice's durations only. */
 export function checkOptions(
   cwd: string,
   args: Args,
-): { repository: string; only: string[]; json: boolean; includeDrafts: boolean; video: string | undefined | null } {
+): {
+  repository: string;
+  only: string[];
+  json: boolean;
+  includeDrafts: boolean;
+  video: string | undefined | null;
+  snapshot: string | undefined | null;
+} {
   const video = args.values.get("--video");
+  const snapshot = args.values.get("--snapshot");
   return {
     repository: repositoryOf(cwd, args),
     only: args.positional,
     json: args.flags.has("--json"),
     includeDrafts: args.flags.has("--include-drafts"),
     video: video == null ? undefined : String(video),
+    snapshot: snapshot == null ? undefined : path.resolve(cwd, String(snapshot)),
   };
 }
 

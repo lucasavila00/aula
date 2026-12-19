@@ -12,9 +12,11 @@ import { renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
   chapterNames,
+  estimateNarration,
   getEngine,
   getEngineMemoized,
   type Host,
+  type MediaSource,
   type CheckedChapter,
   type CheckedVideo,
   type CheckTarget,
@@ -45,12 +47,44 @@ type TimelineCapabilities = Capabilities<AssetsCapability | NarratorCapability |
 /** The model of a video: what `aula timeline --json` prints. */
 export type VideoTimeline = CheckedVideo;
 
+/** One chapter of a snapshot: its scene bytes, its narration script and the bytes of the files
+ * that it shows (the pictures and the clips). */
+export interface SnapshotChapterData {
+  scene: Uint8Array;
+  script: ScriptCue[];
+  files: Uint8Array[];
+}
+
+/** What `aula check --snapshot` needs of a video besides its closed model. */
+export interface SnapshotVideoData {
+  /** The text of its first paragraph, or none. */
+  description: string | null | undefined;
+  /** The narrator that its theme recommends. */
+  narrator: string;
+  /** The track of its music bed and its seed, or none. */
+  music: { track: string; seed: string } | null | undefined;
+  /** The bytes of the scene of its title card. */
+  titleCard: Uint8Array;
+  /** The data of each chapter, in the order of the chapters of its model. */
+  chapters: SnapshotChapterData[];
+}
+
+/** The model of a check and, when asked, the snapshot data of the same run. */
+export interface SnapshotCheck {
+  model: VideoTimeline;
+  snapshot: SnapshotVideoData | null | undefined;
+}
+
 /** One chapter run on the predicted clock, with no frames. */
 interface ClockRun {
   /** The timeline of the run, or undefined when the run failed. */
   timeline: DrawnTimeline | undefined | null;
   pace: Pace | undefined | null;
   diagnostics: Diagnostic[];
+  /** The bytes of its scene, when the snapshot is captured. */
+  scene?: Uint8Array | null | undefined;
+  /** The bytes of the files that it shows, when the snapshot is captured. */
+  files?: Uint8Array[] | null | undefined;
 }
 
 /** The runs of the chapters on one clock, the unclear words of each cue (null when the clock
@@ -84,6 +118,23 @@ async function predictedClock(
   return clockPredicted(capabilities, project.language, narrator, cues, only);
 }
 
+/** The extensions of the files that a chapter shows: its pictures and its clips (not its fonts). */
+const SNAPSHOT_FILE = /\.(?:png|jpe?g|webp|gif|svg|mp4|webm|wav|mp3)$/iu;
+
+/** `host` with its `media` wrapped to keep the source of each picture and clip that it reads. */
+function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
+  const media = host.media;
+  if (media == null) return host;
+  return {
+    ...host,
+    media: (path) => {
+      const source = media(path);
+      if (source != null && SNAPSHOT_FILE.test(path)) files.set(path, source);
+      return source;
+    },
+  };
+}
+
 /** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */
 function clockRuns(
   capabilities: Capabilities<RunStorageCapability>,
@@ -92,6 +143,7 @@ function clockRuns(
   cues: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
   clocked: Clocked | null | undefined,
+  snapshot: boolean,
 ): Clock {
   const runs = new Map<number, ClockRun>();
   if (clocked == null) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
@@ -99,12 +151,24 @@ function clockRuns(
   if (unspoken.size > 0) return { runs, unclear: null, unspoken };
   const voice = getEngine(capabilities).site.catalog().defaultVoice;
   for (const index of timedChapters(project, only)) {
-    const run = renderChapter(project, index, { host, narration: narrationAt(narrations, index), lint: true, voice });
+    const media = new Map<string, MediaSource>();
+    const run = renderChapter(project, index, {
+      host: snapshot ? recordingHost(host, media) : host,
+      narration: narrationAt(narrations, index),
+      lint: true,
+      voice,
+    });
     const value = run.ok ? run.value : undefined;
     runs.set(index, {
       timeline: value?.timeline,
       pace: value?.pace,
       diagnostics: run.diagnostics,
+      ...(snapshot
+        ? {
+            scene: value == null ? undefined : new Uint8Array(value.scene),
+            files: [...media.values()].map((source) => new Uint8Array(source.read())),
+          }
+        : {}),
     });
   }
   return { runs, unclear, unspoken };
@@ -128,6 +192,33 @@ export async function videoTimeline(
   warningsAreErrors: boolean,
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
+  return (
+    await checkTimelineOf(
+      capabilities,
+      project,
+      host,
+      given,
+      pause,
+      parts,
+      warningsAreErrors,
+      openMovesAreErrors,
+      false,
+    )
+  ).model;
+}
+
+/** The check of `project` with the snapshot data of the same run (`checkModelSnapshot`). */
+async function checkTimelineOf(
+  capabilities: TimelineCapabilities,
+  project: ResolvedVideo,
+  host: Host,
+  given: readonly string[],
+  pause: Pause,
+  parts: readonly Diagnostic[],
+  warningsAreErrors: boolean,
+  openMovesAreErrors: boolean,
+  snapshot: boolean,
+): Promise<SnapshotCheck> {
   const engine = await getEngineMemoized(capabilities);
   const { targets, chapters: wanted } = planned(capabilities, () =>
     engine.engine.runTargets(chapterNames(project), [...given]),
@@ -146,7 +237,7 @@ export async function videoTimeline(
     (script) => predictedClock(capabilities, project, host, script, only),
     parts,
   );
-  const timed = clocked == null ? null : clockRuns(capabilities, project, host, cues, only, clocked);
+  const timed = clocked == null ? null : clockRuns(capabilities, project, host, cues, only, clocked, snapshot);
   // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
   if (timed != null) await getTaggerMemoized(capabilities, project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
@@ -169,7 +260,7 @@ export async function videoTimeline(
     return [{ chapter, line, cue: planned(capabilities, () => engine.engine.paragraphCue(text, target.name, line)) }];
   });
   const unclear = timed?.unclear;
-  return engine.engine.videoCheck(chapters, {
+  const model = engine.engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
     storyboard: project.storyboard ?? "",
@@ -184,6 +275,28 @@ export async function videoTimeline(
     warningsAreErrors,
     openMovesAreErrors,
   });
+  if (!snapshot || model.errors > 0) return { model, snapshot: null };
+  const snapshotChapters: SnapshotChapterData[] = [];
+  for (const index of indexes) {
+    const run = timed?.runs.get(index);
+    if (run?.scene == null || run.files == null) return { model, snapshot: null };
+    snapshotChapters.push({ scene: run.scene, script: cues[index] ?? [], files: run.files });
+  }
+  const voice = engine.site.catalog().defaultVoice;
+  const titleNarration = clocked?.narrations.get(0) ?? estimateNarration(capabilities, cues[0] ?? [], project.language);
+  const titleCard = renderChapter(project, 0, { host, narration: titleNarration, lint: true, voice });
+  if (!titleCard.ok || titleCard.value == null) return { model, snapshot: null };
+  const description = cues.flat().find((cue) => cue.kind === "paragraph")?.text;
+  return {
+    model,
+    snapshot: {
+      description,
+      narrator: project.theme.narration.narrator,
+      music: project.music === false ? null : { track: project.music.track, seed: project.music.seed },
+      titleCard: new Uint8Array(titleCard.value.scene),
+      chapters: snapshotChapters,
+    },
+  };
 }
 
 /** The model of `aula check` of `project` for the targets `given` (every chapter when none):
@@ -200,4 +313,29 @@ export function checkModel(
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
   return videoTimeline(capabilities, project, host, given, pause, parts, project.warningsAreErrors, openMovesAreErrors);
+}
+
+/** The model of `check` of `project` and the snapshot data of the same run (`aula check
+ * --snapshot`): each chapter's scene, script and files come from its timed run, and no chapter
+ * runs a second time. */
+export function checkModelSnapshot(
+  capabilities: TimelineCapabilities,
+  project: ResolvedVideo,
+  host: Host,
+  given: readonly string[],
+  pause: Pause,
+  parts: readonly Diagnostic[],
+  openMovesAreErrors: boolean,
+): Promise<SnapshotCheck> {
+  return checkTimelineOf(
+    capabilities,
+    project,
+    host,
+    given,
+    pause,
+    parts,
+    project.warningsAreErrors,
+    openMovesAreErrors,
+    true,
+  );
 }
