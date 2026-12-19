@@ -91,7 +91,7 @@ test("every finding of aula check --json has a code", async () => {
   }
 });
 
-test("the text of aula check shows the code of each finding: the first line is severity[code]: message (#1141)", async () => {
+test("the text of aula check shows the code of each finding: one finding per line (#1141)", async () => {
   await using run = await videoRun(await nodeEngine());
   for (const project of [errors, unloaded, notes]) {
     const fromJson = findingsOf(await checkJson(await resolvedVideo(project), [])).map(
@@ -100,7 +100,7 @@ test("the text of aula check shows the code of each finding: the first line is s
     const checked: string[] = [];
     await check(capabilities(checked), ROOT, ROOT, await resolvedVideo(project), [], false, []);
     const fromText = checked.flatMap((text) => {
-      const first = /^(?:error|warning)\[([a-z0-9-]+)\]: (.*)$/.exec(text.split("\n")[0] ?? "");
+      const first = /^(?: {2}\d+(?::\d+)? )?(?:error|warning)\[([a-z0-9-]+)\]: (.*)$/.exec(text);
       return first == null ? [] : [`${first[1] ?? ""}: ${first[2] ?? ""}`];
     });
     expect(fromText.toSorted()).toEqual(fromJson.toSorted());
@@ -146,23 +146,28 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
   expect(text.join("\n")).toContain(`error[test-missing-glyph]: ${message}`);
 });
 
-test("check and timeline give the same findings: the first line of each is the same, in the same order", async () => {
+test("check and timeline give the same findings and count line in the same order", async () => {
   await using run = await videoRun(await nodeEngine());
   for (const project of [errors, unloaded, notes]) {
     const checked: string[] = [];
     await check(capabilities(checked), ROOT, ROOT, await resolvedVideo(project), [], false, []);
     const fromCheck = checked.flatMap((text) => {
-      const first = text.split("\n")[0] ?? "";
-      return /^(error|warning)\[[a-z0-9-]+\]: /.test(first) ? [first] : [];
+      const found = /^(?: {2}\d+(?::\d+)? )?(?:error|warning)\[([a-z0-9-]+)\]: (.*)$/.exec(text);
+      return found == null ? [] : [`${found[1] ?? ""}: ${found[2] ?? ""}`];
     });
     const timed: string[] = [];
     await timeline(capabilities(timed), ROOT, ROOT, await resolvedVideo(project), [], false);
     const fromTimeline = timed
       .join("")
       .split("\n")
-      .flatMap((line) => (/^ {14}(error|warning)\[[a-z0-9-]+\]: /.test(line) ? [line.trim()] : []));
+      .flatMap((line) => {
+        const found = /^ +(?:\d+(?::\d+)? )?(?:error|warning)\[([a-z0-9-]+)\]: (.*)$/.exec(line);
+        return found == null ? [] : [`${found[1] ?? ""}: ${found[2] ?? ""}`];
+      });
     expect(fromTimeline).toEqual(fromCheck);
-    // The same count line ends the two.
-    expect(timed.join("").trimEnd().split("\n").at(-1)).toBe(checked.at(-1));
+    // The same count line is in the two.
+    const count = checked.find((line) => /: \d+ errors, \d+ warnings, \d+ open moves, \d+ notes$/.test(line)) ?? "";
+    expect(count).not.toBe("");
+    expect(timed.join("")).toContain(count);
   }
 });

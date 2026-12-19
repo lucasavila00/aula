@@ -9,7 +9,6 @@
 // files of the tree through the source map of the bundle. One resolver turns a repository folder into
 // the list of videos; the engine's `run-videos` filters drafts.
 
-import type { LogCapability } from "aula-engine/capability";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -346,7 +345,7 @@ export async function withRepository<T>(
     ),
   );
   const listed = run
-    .filter((video) => video.skip == null)
+    .filter((video) => !video.skip)
     .map(({ id }) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
   await using lazies = Lazy.scope();
   const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
@@ -373,7 +372,7 @@ export async function withRepository<T>(
 /** The one video of a run of an open repository, as the engine's `run-videos` picked it when the
  * repository loaded (`BuiltRepository.run`). Its chapters are not loaded. */
 export function selectVideo(built: Pick<BuiltRepository, "workspace" | "run">): LazyVideo {
-  const picked = built.run.filter((video) => video.skip == null);
+  const picked = built.run.filter((video) => !video.skip);
   const first = picked[0];
   if (picked.length !== 1 || first == null) throw new Error("aula: the engine picked no one video");
   const found = built.workspace.videos.find((video) => video.id === first.id);
@@ -497,12 +496,11 @@ interface ResolvedRepository {
 }
 
 /** The videos of the entry module of `repository` after draft filtering, with their chapters: one shared
- * path for web and site. Prints a skip line for each draft left out. Left with the diagnostics of
- * a repository that does not load, and the `chapter-static-import` errors (ADR 16). An empty `projects`
- * with skip lines means every video was a draft. The bundle keeps the drafts, and the page leaves
- * them out unless `includeDrafts`. */
+ * path for web and site. Left with the diagnostics of a repository that does not load, and the
+ * `chapter-static-import` errors (ADR 16). An empty `projects` means every video was a draft. The
+ * bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRepositoryProjects(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   repository: string,
   includeDrafts: boolean,
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {
@@ -526,8 +524,7 @@ export async function resolveRepositoryProjects(
     },
   );
   if (resolved._tag === "Left") return resolved;
-  const { declared, bundle, inputs, workspace, projects, run } = resolved.right;
-  for (const { skip } of run) if (skip != null) capabilities.log.out(skip);
+  const { declared, bundle, inputs, workspace, projects } = resolved.right;
   // The voices that `--copy-assets` bundles besides the aula voice (#1560): `bundle.voices` of the
   // repository's aula.json.
   const bundledVoices = declared.bundle?.voices ?? [];

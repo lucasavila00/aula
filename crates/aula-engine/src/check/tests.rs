@@ -128,7 +128,8 @@ fn the_text_of_a_timeline() {
         "# Squares
 
 A square doubles.
-              note: \"pt-BR\": aula has no ambiguous list and no dictionary to miss for pt-BR, so a word whose reading the context decides gets no note here (3 uses, the first at the title)
+              note[missing-data]: \"pt-BR\": aula has no ambiguous list and no dictionary to miss for pt-BR, so a word whose reading the context decides gets no note here
+              fix: give the word its reading with pronounce or in the video lexicon
 
 ## 01-a
 Metaphor: a square
@@ -136,12 +137,11 @@ Camera: off
 Double the side (75.3 s)  a.ts
     4    0.0s paragraph
         sources: a, b
-              note: \"GB\": no dictionary has it, and eSpeak NG says /ɡˈɪb/ (2 uses, the first at a.ts:4)
+              note[unknown]: \"GB\": no dictionary has it, and eSpeak NG says /ɡˈɪb/
     5    0.3s   say  The side doubles.
               warning[narration-waits]: the narration waits
     6    2.0s   show the square grows (25%)
-              error[show-x]: a move fails
-               --> a.ts:8:5
+              8:5 error[show-x]: a move fails
     9    4.5s   embed the demo (clips/demo.mp4, 1.5 s)
 
 Pace: 120 words a minute (150 words in 1 min 15 s)
@@ -152,17 +152,7 @@ Pace: 120 words a minute (150 words in 1 min 15 s)
   Mean shot length: 7.5 s (4 shots)
   Waits: 1 (0.4 s)
 
-## Pace of the video
-Pace: 120 words a minute (150 words in 1 min 15 s)
-  Longest paragraph: 60 words, 24.1 s  a.ts:4
-  Silence: 17% (12.3 s)
-  Longest silence: 2.5 s at 10.0 s
-  Longest still picture: none
-  Mean shot length: 7.5 s (4 shots)
-  Waits: 1 (0.4 s)
-
-2 notes: a note is not an error. Give each word its reading with pronounce or in the video lexicon
-v: 1 errors, 1 warnings, 0 open moves
+v: 1 errors, 1 warnings, 0 open moves, 2 notes
 "
     );
 }

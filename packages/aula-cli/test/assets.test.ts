@@ -343,7 +343,8 @@ describe("aula check of a card on the title card", () => {
       const { status, out } = withKit("kit-missing", (folder) => checkText(folder));
       expect(status).toBe(1);
       expect(out).toContain('error[import-missing]: no file "./brand/missing.svg"');
-      expect(out).toContain("--> node_modules/asset-error-kit/missing.js:3:");
+      expect(out).toContain("node_modules/asset-error-kit/missing.js");
+      expect(out).toMatch(/3:\d+ error\[import-missing\]/);
     },
   );
 
@@ -388,8 +389,8 @@ describe("the import of a file in Node", () => {
       const { status, out } = await checkFolder({ "video/index.ts": importing("./pictures/gone.png") });
       expect(status).toBe(1);
       expect(out).toContain('error[import-missing]: no file "./pictures/gone.png"');
-      expect(out).toContain("--> index.ts:2:18");
-      expect(out).toContain("hint: add the file, or correct the path");
+      expect(out).toContain("2:18 error[import-missing]");
+      expect(out).toContain("fix: add the file, or correct the path");
     },
   );
 
@@ -404,7 +405,7 @@ describe("the import of a file in Node", () => {
       });
       expect(status).toBe(1);
       expect(out).toContain('error[import-kind]: "./notes.txt" is not a module or a file that aula loads');
-      expect(out).toContain("--> index.ts:2:18");
+      expect(out).toContain("2:18 error[import-kind]");
       expect(out).toContain("png, jpg");
     },
   );

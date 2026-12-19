@@ -1,6 +1,6 @@
 [package]
 name = "aula-diagnostic"
-description = "The one diagnostic format of the aula tools: severity, message, location, source line, hint."
+description = "The one diagnostic format of the aula tools: place, severity, message and hint."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -35,7 +35,7 @@ import {
   type AssetsCapability,
   once,
 } from "aula-engine";
-import { CORE, type HttpCapability, type LogCapability } from "aula-engine/capability";
+import { CORE, type HttpCapability } from "aula-engine/capability";
 
 import type { SpeechTiming } from "./aula-voice.ts";
 import type { TextCue, VoiceDownload } from "./narrator.ts";
@@ -66,12 +66,10 @@ type FsLike = Pick<
 } & Partial<Omit<EngineFs, "readFileSync">>;
 export type FsCapability = Capability<"fs", FsLike>;
 
-/** What a download into the asset cache uses: the files, the network and the log. */
-type DownloadCapabilities = Capabilities<FsCapability | HttpCapability | LogCapability>;
+/** What a download into the asset cache uses: the files and the network. */
+type DownloadCapabilities = Capabilities<FsCapability | HttpCapability>;
 /** What a download that reports its failure from the engine uses: the above and the engine. */
-type EngineDownloadCapabilities = Capabilities<
-  AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability
->;
+type EngineDownloadCapabilities = Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>;
 /** Why a download failed in transport: the code of its cause (`ECONNRESET`), or the message of
  * the cause, or the message of the error. A rejected `fetch` arrives as `fetch failed`, whose
  * cause alone says what failed; without the cause the reason would name nothing. */
@@ -114,8 +112,7 @@ export async function writeAtomic(
 }
 
 /** The bytes of the file at `url`, kept at `destination`: downloaded on first use. A kept file is
- * read with no check: it got its place only after its SHA-256 `hash` was checked. A download logs
- * one line with the file name first.
+ * read with no check: it got its place only after its SHA-256 `hash` was checked.
  *
  * One try, with no retry and no fallback (#1530): a download that fails in transport, with an
  * HTTP error, short or with another SHA-256 is a Left that names the URL and the reason. Only a
@@ -133,7 +130,6 @@ async function download(
     // the main thread of `check` gives few turns while its order pass runs (#1167).
     return { _tag: "Right", right: new Uint8Array(capabilities.fs.readFileSync(destination)) };
   }
-  capabilities.log.err(`Downloading ${path.basename(destination)}`);
   let body: Uint8Array<ArrayBuffer>;
   let plain: boolean;
   let expected: number | null | undefined;
@@ -223,7 +219,7 @@ export async function placed(
  * from its host and checked by its SHA-256. A file that cannot be had is a Left that names the
  * URL and the reason. Each Node entry gives it as `assets.hosted`. */
 export async function hostedBytes(
-  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>,
   cache: string,
   file: PinnedFile,
 ): Promise<Either<string, Uint8Array>> {
@@ -264,7 +260,7 @@ export async function requirePhonon(): Promise<PhononRuntime> {
  * is there with no read (it got its place only after its SHA-256 was checked), and a missing file
  * is downloaded. A Left is the file that could not be had. */
 function getVoiceFileMemoized(
-  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>,
   cache: string,
   pinned: PinnedFile,
 ): Promise<Either<VoiceDownload, void>> {
@@ -282,7 +278,7 @@ function getVoiceFileMemoized(
  * aula-voice's weight file and the files that voices share are checked and downloaded once. A call
  * starts every check of its voice, and gives the first `Left` in file order. */
 export async function checkVoiceFiles(
-  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>,
   cache: string,
   voice: string,
   language: NarrationLanguage,

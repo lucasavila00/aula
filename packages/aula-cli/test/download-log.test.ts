@@ -1,5 +1,5 @@
-// The lines of a download (`hostedFiles` of aula-voice/node): one `Downloading …` line, and no retry (#1530). A
-// failed download is the error that names the file and its URL. The fake fetch answers at once:
+// A download (`hostedFiles` of aula-voice/node): no line, and no retry (#1530). A failed
+// download is the error that names the file and its URL. The fake fetch answers at once:
 // no network.
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
@@ -37,7 +37,7 @@ function stemOfRun(): { stem: StemFile; url: string } {
   return { stem, url: `${host}${stem.sha256}/${NAME}` };
 }
 
-test("an HTTP 404 logs the start line, asks once, and fails with the file and its URL", async () => {
+test("an HTTP 404 writes no line, asks once, and fails with the file and its URL", async () => {
   await using run = await videoRun(await nodeEngine());
   const { stem, url } = stemOfRun();
   const [file] = getEngine(tested).site.hostedFiles([stem]);
@@ -60,10 +60,10 @@ test("an HTTP 404 logs the start line, asks once, and fails with the file and it
     `cannot download pulse-0.wav from ${url}: HTTP 404`,
   );
   expect(calls).toBe(1);
-  expect(errLines).toEqual(["Downloading pulse-0.wav"]);
+  expect(errLines).toEqual([]);
 });
 
-test("a download that succeeds logs only the start line", async () => {
+test("a download that succeeds writes no line", async () => {
   await using run = await videoRun(await nodeEngine());
   const { stem } = stemOfRun();
   const [file] = getEngine(tested).site.hostedFiles([stem]);
@@ -79,5 +79,5 @@ test("a download that succeeds logs only the start line", async () => {
     log: collectingLog([], errLines),
   });
   expect(await hostedFiles(capabilities, cacheFolder.path, [file])).toEqual([BYTES]);
-  expect(errLines).toEqual(["Downloading pulse-0.wav"]);
+  expect(errLines).toEqual([]);
 });

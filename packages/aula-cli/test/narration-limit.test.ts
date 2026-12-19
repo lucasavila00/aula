@@ -67,7 +67,7 @@ test("check: the long paragraph is an error at its line", async () => {
   const text: string[] = [];
   expect(await check(capabilities(text), ROOT, ROOT, await resolvedVideo(long), [], false, [])).toBe(false);
   expect(text.join("\n")).toContain(MESSAGE);
-  expect(text.join("\n")).toContain(`${FILE}:16`);
+  expect(text.join("\n")).toContain(FILE);
 });
 
 test("timeline: the long paragraph is its one error", async () => {

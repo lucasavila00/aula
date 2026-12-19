@@ -5,8 +5,8 @@ use aula_diagnostic as d;
 use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{
     CaptionColors, CaptionSize, CaptionsMode, CheckEnd, CheckLines, ExportCaption, ExportChapter,
-    ExportClip, ExportDrawn, ExportEvent, ExportMusic, ExportNarrating, ExportOptions, ExportSteps,
-    Overlay, TimedVideo, VideoClip, VideoFormat,
+    ExportClip, ExportDrawn, ExportEvent, ExportNarrating, ExportOptions, ExportSteps, Overlay,
+    TimedVideo, VideoClip, VideoFormat,
 };
 
 /// The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). A
@@ -210,13 +210,14 @@ pub(crate) fn export_plan(
     Ok(ExportSteps { chapters, audio, concat, captions, ffmpeg: args, srt })
 }
 
-/// The sync line (`export-sync`): the video must be as long as the narration, within one frame.
+/// The sync check of `aula export` (`export-sync`): the video must be as long as the narration,
+/// within one frame.
 pub(crate) fn export_sync(
     out: String,
     video: f64,
     narration: f64,
     fps: u32,
-) -> Result<String, Diagnostic> {
+) -> Result<(), Diagnostic> {
     let diff = video - narration;
     let sign = if diff >= 0.0 { "+" } else { "" };
     let line = format!(
@@ -230,7 +231,7 @@ pub(crate) fn export_sync(
             format!("Out of sync: video and narration differ by more than one frame ({out})");
         return Err(crate::convert::diagnostic(&d::Diagnostic::error(message).hint(line)));
     }
-    Ok(line)
+    Ok(())
 }
 
 /// The result of the check of `aula export` (`export-check`): when `ok` is false the export
@@ -281,17 +282,13 @@ pub(crate) fn export_line(event: ExportEvent) -> String {
         ExportEvent::Drawn(ExportDrawn { done, total, name, ok }) => {
             format!("[{done}/{total}] {name}: {}", if ok { "drawn" } else { "FAILED" })
         }
-        ExportEvent::Narrated(seconds) => {
-            let minutes = seconds / 60.0;
-            let text = if minutes.is_finite() {
-                fixed(minutes, 1)
-            } else {
-                crate::check::js_number(minutes)
-            };
-            format!("Narrated {text} minutes")
-        }
-        ExportEvent::Music(ExportMusic { bed, seed }) => {
-            format!("Music: {bed} (seed {})", crate::check::quoted(&seed))
+        ExportEvent::ResultLine(result) => {
+            let mut line =
+                format!("{}: {}", result.file, crate::check::duration_text(result.seconds));
+            if let Some(music) = &result.music {
+                line.push_str(&format!(", music {music}"));
+            }
+            line
         }
     }
 }
@@ -442,13 +439,17 @@ mod tests {
         let drawn = |ok| ExportDrawn { done: 2, total: 5, name: "intro".into(), ok };
         assert_eq!(export_line(ExportEvent::Drawn(drawn(true))), "[2/5] intro: drawn");
         assert_eq!(export_line(ExportEvent::Drawn(drawn(false))), "[2/5] intro: FAILED");
-        assert_eq!(export_line(ExportEvent::Narrated(192.0)), "Narrated 3.2 minutes");
-        assert_eq!(export_line(ExportEvent::Narrated(f64::NAN)), "Narrated NaN minutes");
-        let music = ExportMusic { bed: "major-125: pulse-2".into(), seed: "a\"b".into() };
-        assert_eq!(
-            export_line(ExportEvent::Music(music)),
-            "Music: major-125: pulse-2 (seed \"a\\\"b\")"
-        );
+        let result = |seconds, music: Option<&str>| {
+            export_line(ExportEvent::ResultLine(
+                crate::bindings::exports::aula::engine::engine::ExportResult {
+                    file: "out.mp4".into(),
+                    seconds,
+                    music: music.map(str::to_string),
+                },
+            ))
+        };
+        assert_eq!(result(252.0, Some("major-125")), "out.mp4: 4 min 12 s, music major-125");
+        assert_eq!(result(12.44, None), "out.mp4: 12.4 s");
     }
 
     #[test]
@@ -581,10 +582,7 @@ mod tests {
 
     #[test]
     fn sync_is_within_one_frame() {
-        assert_eq!(
-            export_sync("v.mp4".into(), 10.004, 10.0, 60).unwrap(),
-            "video 10.00s  narration 10.00s  diff +0.00s"
-        );
+        assert!(export_sync("v.mp4".into(), 10.004, 10.0, 60).is_ok());
         let late = export_sync("v.mp4".into(), 10.1, 10.0, 60).unwrap_err();
         assert_eq!(
             late.message,
