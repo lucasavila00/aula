@@ -1,5 +1,5 @@
 // The Node-side bundler capability (`Bundler`) and workspace tree (`nodeTree`) shared by
-// `aula site`, `aula web` and `aula check` (series roots).
+// `aula site`, `aula web` and `aula check` (series repositories).
 //
 // `getBundlerMemoized` is the bundler of the run, kept in its `runStorage`: it loads esbuild on the
 // first build, and the close of the run stops it, also after an error.
@@ -48,8 +48,8 @@ export interface NodeTree extends Tree {
 /** Reads workspace files relative to `folder`. `real` gives the real path of a linked package
  * folder that is in `folder` (#1072). */
 export function nodeTree(capabilities: Capabilities<FsCapability>, folder: string): NodeTree {
-  const root = path.resolve(folder);
-  const resolve = (virtualPath: string): string => diskPath(capabilities, root, virtualPath);
+  const repository = path.resolve(folder);
+  const resolve = (virtualPath: string): string => diskPath(capabilities, repository, virtualPath);
 
   const kind = async (full: string): Promise<"file" | "folder" | null | undefined> => {
     if (!capabilities.fs.existsSync(full)) return null;
@@ -59,7 +59,7 @@ export function nodeTree(capabilities: Capabilities<FsCapability>, folder: strin
 
   /** The names of the subfolders of `sub`. */
   const folders = async (sub: string): Promise<string[]> => {
-    const full = sub === "" ? root : resolve(sub);
+    const full = sub === "" ? repository : resolve(sub);
     if ((await kind(full)) !== "folder") return [];
     const found: string[] = [];
     for (const name of await capabilities.fs.readdir(full)) {
@@ -68,11 +68,11 @@ export function nodeTree(capabilities: Capabilities<FsCapability>, folder: strin
     return found.toSorted();
   };
 
-  /** The path of `sub` from the real folder of the root, after links. */
+  /** The path of `sub` from the real folder of the repository, after links. */
   const real = async (sub: string): Promise<string | null | undefined> => {
     const full = resolve(sub);
     if ((await kind(full)) !== "folder") return null;
-    const relative = path.relative(await capabilities.fs.realpath(root), await capabilities.fs.realpath(full));
+    const relative = path.relative(await capabilities.fs.realpath(repository), await capabilities.fs.realpath(full));
     const parts = relative.split(path.sep);
     if (path.isAbsolute(relative) || parts[0] === ".." || parts.includes("node_modules")) return null;
     return parts.join("/");

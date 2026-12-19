@@ -1,10 +1,11 @@
-// The guard of /git/<root>.git: git's smart HTTP to the repository of the root in Artifacts, with
-// the token of the user. A push starts with its reference update requests, one pkt-line for each
-// branch that it changes ("<old> <new> refs/heads/<branch>"). The guard reads only these lines,
-// and refuses the whole push when one names main. Else it streams the push to Artifacts as it is.
+// The guard of /git/<repository>.git: git's smart HTTP to the git repository of an aula repository
+// in Artifacts, with the token of the user. A push starts with its reference update requests, one
+// pkt-line for each branch that it changes ("<old> <new> refs/heads/<branch>"). The guard reads
+// only these lines, and refuses the whole push when one names main. Else it streams the push to
+// Artifacts as it is.
 
 import { type Env, text } from "./env.ts";
-import { MAIN, repository, validRoot } from "./repos.ts";
+import { MAIN, repository as openRepository, validRepository } from "./repos.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
 const PROTECTED = "main is protected: push a branch, then publish";
@@ -32,12 +33,12 @@ interface PushStart {
   readonly read: Uint8Array;
 }
 
-export async function guard(request: Request, env: Env, root: string, path: string): Promise<Response> {
-  if (!validRoot(root) || !SERVICES.has(path)) return text(404, "not a git URL of aula-cloud");
+export async function guard(request: Request, env: Env, repository: string, path: string): Promise<Response> {
+  if (!validRepository(repository) || !SERVICES.has(path)) return text(404, "not a git URL of aula-cloud");
   let upstream: string;
   {
-    using repo = await repository(env.ARTIFACTS, root);
-    if (repo == null) return text(404, `there is no root ${root}: call the tool remote`);
+    using repo = await openRepository(env.ARTIFACTS, repository);
+    if (repo == null) return text(404, `there is no repository ${repository}: call the tool remote`);
     upstream = (await repo.info()).remote;
   }
   const headers = new Headers();

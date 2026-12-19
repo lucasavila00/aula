@@ -25,7 +25,7 @@ import { narrationScript, type AssetsCapability, type RunStorageCapability } fro
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import { fixtureVideo } from "./root-video.ts";
+import { fixtureVideo } from "./repository-video.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 

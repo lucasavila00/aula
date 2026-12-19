@@ -1,4 +1,4 @@
-// The theme of the root: none of its own.
+// The theme of the repository: none of its own.
 import type { ThemePart } from "@beff/aula";
 
 const theme: ThemePart = {};

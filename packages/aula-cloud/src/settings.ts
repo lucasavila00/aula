@@ -8,7 +8,7 @@ const SETTINGS = {
   MEDIA_URL: "a second origin that serves the videos, as https://media.example.com",
   OIDC_ISSUER: "the OIDC issuer of the tokens, as https://keycloak.example.com/realms/videos",
   OIDC_CLIENT_ID: "the client of the web app at the issuer, as aula-cloud",
-  AULA_LANGUAGE: "the language of the roots that the app builds: en, pt-BR or es",
+  AULA_LANGUAGE: "the language of the repositories that the app builds: en, pt-BR or es",
   UPLOAD_SECRET: "a long random value",
   CLOUDFLARE_ACCOUNT_ID: "the ID of your Cloudflare account",
   CLOUDFLARE_API_TOKEN: "an API token of your Cloudflare account",

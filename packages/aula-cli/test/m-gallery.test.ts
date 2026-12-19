@@ -22,7 +22,7 @@ import { expect, test } from "vitest";
 import { render } from "../src/generated/aula-render.js";
 import { testFs } from "./fixtures/capabilities.ts";
 import { decodePng } from "./png.ts";
-import { fixtureVideo } from "./root-video.ts";
+import { fixtureVideo } from "./repository-video.ts";
 
 const tested = await nodeEngine();
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({

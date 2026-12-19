@@ -9,7 +9,7 @@
   "r2_buckets": [{ "binding": "BUNDLES", "bucket_name": "aula-cloud-bundles" }],
   // The migrations of each release: a release only adds to them.
   "d1_databases": [{ "binding": "DB", "database_name": "aula-cloud", "migrations_dir": "migrations" }],
-  // The source of the roots: one git repository for each.
+  // The source of the repositories: one git repository for each.
   "artifacts": [{ "binding": "ARTIFACTS", "namespace": "default" }],
   // The builds: each push to a branch starts the Workflow Build, which builds the commit in a
   // Container of the Durable Object Builder (container/Dockerfile). The Container has no Internet:

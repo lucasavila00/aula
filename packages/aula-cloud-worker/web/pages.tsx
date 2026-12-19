@@ -45,7 +45,7 @@ interface Video {
 
 /** A repository on the front page: its series count (of a library), and its published videos. */
 interface RepositoryRow {
-  readonly root: string;
+  readonly repository: string;
   readonly series: number | null | undefined;
   readonly videos: readonly Video[];
 }
@@ -56,12 +56,12 @@ interface Series {
   readonly videos: readonly Video[];
 }
 
-const repositoryUrl = (root: string): string => `/repositories/${root}`;
-const branchUrl = (root: string, branch: string): string =>
-  `/repositories/${root}/branches/${branch.split("/").map(encodeURIComponent).join("/")}`;
+const repositoryUrl = (repository: string): string => `/repositories/${repository}`;
+const branchUrl = (repository: string, branch: string): string =>
+  `/repositories/${repository}/branches/${branch.split("/").map(encodeURIComponent).join("/")}`;
 
-/** The name of a video: its folder, or the root's name for a root of one video. */
-const videoName = (root: string, video: string): string => (video === "" ? root : video);
+/** The name of a video: its folder, or the repository's name for a repository of one video. */
+const videoName = (repository: string, video: string): string => (video === "" ? repository : video);
 
 const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
 
@@ -141,7 +141,7 @@ function Player({ title, link }: { title: string; link: string }) {
 }
 
 /** The menu of a repository: its branches, and Delete. */
-function RepositoryMenu({ root }: { root: string }) {
+function RepositoryMenu({ repository }: { repository: string }) {
   return (
     <div className="app-menu">
       <DropdownMenu>
@@ -152,7 +152,7 @@ function RepositoryMenu({ root }: { root: string }) {
               shape="square"
               size="sm"
               className="app-btn app-btn-sm app-btn-ghost app-btn-square"
-              aria-label={`More about ${root}`}
+              aria-label={`More about ${repository}`}
             />
           }
         >
@@ -163,10 +163,10 @@ function RepositoryMenu({ root }: { root: string }) {
           </svg>
         </DropdownMenu.Trigger>
         <DropdownMenu.Content align="end" sideOffset={4} className="app-sheet">
-          <DropdownMenu.Item onClick={() => router.visit(`${repositoryUrl(root)}/branches`)}>
+          <DropdownMenu.Item onClick={() => router.visit(`${repositoryUrl(repository)}/branches`)}>
             Branches
           </DropdownMenu.Item>
-          <DropdownMenu.Item variant="danger" onClick={() => router.delete(repositoryUrl(root))}>
+          <DropdownMenu.Item variant="danger" onClick={() => router.delete(repositoryUrl(repository))}>
             Delete
           </DropdownMenu.Item>
         </DropdownMenu.Content>
@@ -244,13 +244,13 @@ function Videos({
         />
       ) : (
         <ul className="app-banners">
-          {repositories.map(({ root, series, videos }) => (
-            <li key={root} aria-label={`Repository ${root}`}>
-              <Link className="app-banner" href={repositoryUrl(root)}>
-                <span className="app-banner-name">{root}</span>
+          {repositories.map(({ repository, series, videos }) => (
+            <li key={repository} aria-label={`Repository ${repository}`}>
+              <Link className="app-banner" href={repositoryUrl(repository)}>
+                <span className="app-banner-name">{repository}</span>
                 <span className="app-banner-count">{countLine(series, videos.length)}</span>
               </Link>
-              <RepositoryMenu root={root} />
+              <RepositoryMenu repository={repository} />
               {videos.length === 0 ? (
                 <p className="app-none">No videos yet</p>
               ) : (
@@ -269,15 +269,15 @@ function Videos({
 }
 
 /** The page of a repository: its banner, then its series, each with the cards of its videos. A
- * root of one video has no series heading. */
+ * repository of one video has no series heading. */
 function Repository({
   user,
-  root,
+  repository,
   kind,
   series,
 }: {
   user: string;
-  root: string;
+  repository: string;
   kind: "video" | "series" | "library";
   series: readonly Series[];
 }) {
@@ -289,25 +289,25 @@ function Repository({
           user={user}
           trail={[
             ["Videos", "/"],
-            [root, repositoryUrl(root)],
+            [repository, repositoryUrl(repository)],
           ]}
         />
       </div>
       <section className="app-banner app-wide" aria-labelledby="repository">
         <div className="app-in">
           <h1 id="repository" className="app-banner-name">
-            {root}
+            {repository}
           </h1>
           <span className="app-banner-count">
             {countLine(kind === "library" ? series.length : null, videos.length)}
           </span>
         </div>
-        <RepositoryMenu root={root} />
+        <RepositoryMenu repository={repository} />
       </section>
       <div className="app-shell app-body">
         {videos.length === 0 && <p className="app-none">No videos yet</p>}
         {series.map((one) => (
-          <section key={one.title} className="app-series" aria-label={kind === "video" ? root : one.title}>
+          <section key={one.title} className="app-series" aria-label={kind === "video" ? repository : one.title}>
             {kind !== "video" && (
               <div className="app-series-head">
                 <h2 className="app-subtitle">{one.title}</h2>
@@ -338,18 +338,26 @@ interface BranchRow {
 /** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
 
-function Branches({ user, root, branches }: { user: string; root: string; branches: readonly BranchRow[] }) {
+function Branches({
+  user,
+  repository,
+  branches,
+}: {
+  user: string;
+  repository: string;
+  branches: readonly BranchRow[];
+}) {
   return (
     <Shell
       user={user}
       trail={[
         ["Videos", "/"],
-        [root, repositoryUrl(root)],
-        ["Branches", `${repositoryUrl(root)}/branches`],
+        [repository, repositoryUrl(repository)],
+        ["Branches", `${repositoryUrl(repository)}/branches`],
       ]}
     >
       <Text variant="heading" size="lg">
-        Branches of {root}
+        Branches of {repository}
       </Text>
       {branches.length === 0 ? (
         <Empty title="No open branch" description="An agent pushes its work to a branch." />
@@ -369,7 +377,7 @@ function Branches({ user, root, branches }: { user: string; root: string; branch
             {branches.map((branch) => (
               <Table.Row key={branch.name}>
                 <Table.Cell>
-                  <Link href={branchUrl(root, branch.name)}>{branch.name}</Link>
+                  <Link href={branchUrl(repository, branch.name)}>{branch.name}</Link>
                 </Table.Cell>
                 <Table.Cell>
                   <Text variant="mono-secondary">{branch.commit.slice(0, 7)}</Text> {branch.message}
@@ -384,7 +392,7 @@ function Branches({ user, root, branches }: { user: string; root: string; branch
                     variant="secondary-destructive"
                     size="sm"
                     aria-label={`Delete ${branch.name}`}
-                    onClick={() => router.delete(branchUrl(root, branch.name))}
+                    onClick={() => router.delete(branchUrl(repository, branch.name))}
                   >
                     Delete
                   </Button>
@@ -399,8 +407,8 @@ function Branches({ user, root, branches }: { user: string; root: string; branch
 }
 
 /** The code diff of a branch against main, from the merge base, as a pull request shows it. */
-function BranchDiff({ root, head }: { root: string; head: string }) {
-  const compare = useCompareBranches({ repo: root, base: "main", head });
+function BranchDiff({ repository, head }: { repository: string; head: string }) {
+  const compare = useCompareBranches({ repo: repository, base: "main", head });
   if (compare.data == null) {
     return compare.error == null ? <Loader /> : <Banner variant="error" description={compare.error.message} />;
   }
@@ -423,7 +431,7 @@ interface BranchVideo extends Video {
 
 function Branch({
   user,
-  root,
+  repository,
   branch,
   commit,
   main,
@@ -432,7 +440,7 @@ function Branch({
   refused,
 }: {
   user: string;
-  root: string;
+  repository: string;
   branch: string;
   commit: string;
   main: string | null | undefined;
@@ -445,9 +453,9 @@ function Branch({
       user={user}
       trail={[
         ["Videos", "/"],
-        [root, repositoryUrl(root)],
-        ["Branches", `${repositoryUrl(root)}/branches`],
-        [branch, branchUrl(root, branch)],
+        [repository, repositoryUrl(repository)],
+        ["Branches", `${repositoryUrl(repository)}/branches`],
+        [branch, branchUrl(repository, branch)],
       ]}
     >
       <div className="flex items-center gap-3">
@@ -460,7 +468,7 @@ function Branch({
           variant="primary"
           className="ml-auto"
           disabled={check.state !== "passed"}
-          onClick={() => router.post(branchUrl(root, branch), { commit })}
+          onClick={() => router.post(branchUrl(repository, branch), { commit })}
         >
           Publish
         </Button>
@@ -470,19 +478,23 @@ function Branch({
         <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{check.errors}</pre>
       )}
       {videos.map((video) => (
-        <section key={video.video} aria-label={`Video ${videoName(root, video.video)}`} className="flex flex-col gap-2">
+        <section
+          key={video.video}
+          aria-label={`Video ${videoName(repository, video.video)}`}
+          className="flex flex-col gap-2"
+        >
           <Text variant="heading">{video.title}</Text>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1">
               <Text variant="secondary">This branch</Text>
-              <Player title={`${videoName(root, video.video)} on ${branch}`} link={video.link} />
+              <Player title={`${videoName(repository, video.video)} on ${branch}`} link={video.link} />
             </div>
             <div className="flex flex-col gap-1">
               <Text variant="secondary">main</Text>
               {video.main == null ? (
                 <Empty title="Not on main" description="Publish adds this video to main." />
               ) : (
-                <Player title={`${videoName(root, video.video)} on main`} link={video.main} />
+                <Player title={`${videoName(repository, video.video)} on main`} link={video.main} />
               )}
             </div>
           </div>
@@ -494,7 +506,7 @@ function Branch({
           <Empty title="main has no commit yet" description="Publish makes main." />
         ) : (
           <ArtifactsProvider baseUrl="/api/artifacts" namespace={NAMESPACE}>
-            <BranchDiff root={root} head={commit} />
+            <BranchDiff repository={repository} head={commit} />
           </ArtifactsProvider>
         )}
       </section>

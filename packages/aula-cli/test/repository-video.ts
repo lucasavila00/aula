@@ -1,4 +1,4 @@
-// The video `id` of a loaded root, loaded through its bundle as `aula check` loads it, never a
+// The video `id` of a loaded repository, loaded through its bundle as `aula check` loads it, never a
 // video folder.
 import path from "node:path";
 
@@ -7,9 +7,9 @@ import { resolveChapters, type ResolvedVideo } from "@beff/aula";
 import { type AssetsCapability, type Host, Problems, type RunStorageCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
-import { selectVideo, withRoot } from "../src/workspace-load.ts";
+import { selectVideo, withRepository } from "../src/workspace-load.ts";
 
-/** The video `id` (or the one video) of the root `folder`, with its chapters, and the host of its
+/** The video `id` (or the one video) of the repository `folder`, with its chapters, and the host of its
  * files. */
 export async function fixtureVideo(
   capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
@@ -17,7 +17,7 @@ export async function fixtureVideo(
   folder: string,
   id?: string | null | undefined,
 ): Promise<{ video: ResolvedVideo; host: Host }> {
-  const found = await withRoot(
+  const found = await withRepository(
     capabilities,
     cwd,
     folder,

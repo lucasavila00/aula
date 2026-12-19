@@ -44,16 +44,16 @@ const timeline = (): [] => [];
 const series = (id: string, title: string): AulaSeries =>
   AulaSeries({ id, title, videos: [video(title.toLowerCase(), {})] });
 
-/** The project of the video `id` of `root`. */
-const of = (root: AulaVideo | AulaSeries | AulaLibrary, id: string, inputs: VideoInputs): LazyVideo => {
-  const found = resolveVideos(root, inputs).videos.find((each) => each.id === id);
+/** The project of the video `id` of `entry`. */
+const of = (entry: AulaVideo | AulaSeries | AulaLibrary, id: string, inputs: VideoInputs): LazyVideo => {
+  const found = resolveVideos(entry, inputs).videos.find((each) => each.id === id);
   if (found == null) throw new Error(`no video ${id}`);
   return found;
 };
 
 test("a library has its series in order, and each video has the id of its series", async () => {
   await using run = await videoRun(await nodeEngine());
-  const root = AulaLibrary({
+  const entry = AulaLibrary({
     id: "root",
     title: "Root",
     description: "All of it.",
@@ -62,7 +62,7 @@ test("a library has its series in order, and each video has the id of its series
       AulaSeries({ id: "second", title: "Second", videos: [video("c", {})] }),
     ],
   });
-  const resolved = resolveVideos(root, EN);
+  const resolved = resolveVideos(entry, EN);
   expect(resolved).toMatchObject({ kind: "library", title: "Root", description: "All of it." });
   expect(resolved.series).toEqual([
     { id: "first", title: "First", description: "One.", videos: ["b", "a"] },
@@ -73,7 +73,7 @@ test("a library has its series in order, and each video has the id of its series
     ["a", "first"],
     ["c", "second"],
   ]);
-  // A root series is a list of one series; a root video is a series of one video.
+  // A series exported alone is a list of one series; a video exported alone is a series of one video.
   const one = resolveVideos(AulaSeries({ id: "s", title: "S", videos: [video("v", {})] }), EN);
   expect(one).toMatchObject({ kind: "series", series: [{ id: "s", videos: ["v"] }] });
   const alone = resolveVideos(video("v", {}), EN);
@@ -83,7 +83,7 @@ test("a library has its series in order, and each video has the id of its series
 
 test("each field comes from the video, else its series, else the library, else m.theme", async () => {
   await using run = await videoRun(await nodeEngine());
-  const root = AulaLibrary({
+  const entry = AulaLibrary({
     id: "root",
     title: "Root",
     theme: {
@@ -107,7 +107,7 @@ test("each field comes from the video, else its series, else the library, else m
       }),
     ],
   });
-  const plain = of(root, "plain", EN).theme;
+  const plain = of(entry, "plain", EN).theme;
   expect(plain.picture).toEqual({ ...m.theme.picture, background: "#101010", card });
   expect(plain.narration).toEqual({
     ...m.theme.narration,
@@ -117,14 +117,14 @@ test("each field comes from the video, else its series, else the library, else m
   });
   expect(plain.captions).toEqual(m.theme.captions);
   expect(plain.page).toEqual(m.theme.page);
-  const ownTheme = of(root, "own", EN).theme;
+  const ownTheme = of(entry, "own", EN).theme;
   expect(ownTheme.narration).toMatchObject({
     narrator: "phonon/hugh",
     paragraphPauseSeconds: 0,
     sentencePauseSeconds: 0.5,
   });
   expect(ownTheme.picture.card).toBe(card);
-  const nested = of(root, "nested", EN).theme;
+  const nested = of(entry, "nested", EN).theme;
   expect(nested.picture).toMatchObject({ background: "#101010", card: own });
   expect(nested.narration).toMatchObject({
     narrator: "aula/aula",
@@ -133,9 +133,9 @@ test("each field comes from the video, else its series, else the library, else m
   });
 });
 
-test("the font files and the words of the lexicon add up from the root down; the nearest wins for one face or one word", async () => {
+test("the font files and the words of the lexicon add up from the repository down; the nearest wins for one face or one word", async () => {
   await using run = await videoRun(await nodeEngine());
-  const root = AulaSeries({
+  const entry = AulaSeries({
     id: "root",
     title: "Root",
     theme: {
@@ -156,15 +156,15 @@ test("the font files and the words of the lexicon add up from the root down; the
       }),
     ],
   });
-  const { picture, narration } = of(root, "v", EN).theme;
+  const { picture, narration } = of(entry, "v", EN).theme;
   expect(picture.fonts.map((font) => font.file.file)).toEqual(["fonts/a.ttf", "fonts/b-video.ttf"]);
   expect(narration.lexicon).toEqual({ Phonon: { say: "foe non" }, Aula: { say: "ow la" } });
 });
 
 test("the theme of aula.json applies under the theme parts: series parts and the video's own win per field (#1433)", async () => {
   await using run = await videoRun(await nodeEngine());
-  const rootTheme: m.ThemePart = { picture: { background: "#101010", ink: "#111111" } };
-  const root = AulaLibrary({
+  const repositoryTheme: m.ThemePart = { picture: { background: "#101010", ink: "#111111" } };
+  const entry = AulaLibrary({
     id: "root",
     title: "Root",
     theme: { picture: { accent: "#FF0000" } },
@@ -182,38 +182,38 @@ test("the theme of aula.json applies under the theme parts: series parts and the
       }),
     ],
   });
-  const applied = { ...EN, rootTheme };
-  expect(of(root, "plain", applied).theme.picture).toMatchObject({
+  const applied = { ...EN, repositoryTheme };
+  expect(of(entry, "plain", applied).theme.picture).toMatchObject({
     background: "#101010",
     ink: "#111111",
     accent: "#FF0000",
   });
-  // The video's own theme part wins over the root theme; the series part over both under it.
-  expect(of(root, "own", applied).theme.picture).toMatchObject({
+  // The video's own theme part wins over the repository theme; the series part over both under it.
+  expect(of(entry, "own", applied).theme.picture).toMatchObject({
     background: "#101010",
     ink: "#333333",
     accent: "#FF0000",
   });
-  // The theme part of the series wins over the library and the root theme, field by field.
-  expect(of(root, "nested", applied).theme.picture).toMatchObject({ background: "#202020", accent: "#FF0000" });
-  // A video alone with the root theme applied: m.theme, then the root theme, then its own part.
+  // The theme part of the series wins over the library and the repository theme, field by field.
+  expect(of(entry, "nested", applied).theme.picture).toMatchObject({ background: "#202020", accent: "#FF0000" });
+  // A video alone with the repository theme applied: m.theme, then the repository theme, then its own part.
   const alone = resolveVideo(video("alone", { theme: { picture: { ink: "#333333" } } }), applied);
   expect(alone.theme.picture).toMatchObject({ background: "#101010", ink: "#333333" });
-  // With no root theme, a video has only m.theme and its own part.
+  // With no repository theme, a video has only m.theme and its own part.
   expect((await resolvedVideo(video("plain-alone", {}))).theme.picture.background).not.toBe("#101010");
 });
 
-test("the rules add up from the root theme, the series and the video; the nearest part wins for one id", async () => {
+test("the rules add up from the repository theme, the series and the video; the nearest part wins for one id", async () => {
   await using run = await videoRun(await nodeEngine());
   const [a, b, c] = [rule(), rule(), rule()];
   const aAgain = { ...a, options: { again: true } };
-  const root = AulaSeries({
+  const entry = AulaSeries({
     id: "root",
     title: "Root",
     theme: { rules: { b } },
     videos: [video("v", { theme: { rules: { c, a: aAgain } } })],
   });
-  const { rules } = of(root, "v", { ...EN, rootTheme: { rules: { a } } }).theme;
+  const { rules } = of(entry, "v", { ...EN, repositoryTheme: { rules: { a } } }).theme;
   expect(Object.keys(rules)).toEqual(["a", "b", "c"]);
   expect(rules["a"]).toBe(aAgain);
 });
@@ -250,11 +250,11 @@ test("warningsAreErrors is a field of aula.json, not of a video or a series (#16
       { id: "l", title: "L", warningsAreErrors: true, series: [series("s", "V")] },
     ]),
   ).toThrow("AulaLibrary: a library has no field warningsAreErrors");
-  // The value of the inputs (the root's aula.json) applies to every video.
-  const root = AulaSeries({ id: "s", title: "S", videos: [video("a", {}), video("b", {})] });
+  // The value of the inputs (the repository's aula.json) applies to every video.
+  const entry = AulaSeries({ id: "s", title: "S", videos: [video("a", {}), video("b", {})] });
   const strict = { ...EN, warningsAreErrors: true };
-  expect(resolveVideos(root, strict).videos.map((each) => each.warningsAreErrors)).toEqual([true, true]);
-  expect(resolveVideos(root, EN).videos.map((each) => each.warningsAreErrors)).toEqual([false, false]);
+  expect(resolveVideos(entry, strict).videos.map((each) => each.warningsAreErrors)).toEqual([true, true]);
+  expect(resolveVideos(entry, EN).videos.map((each) => each.warningsAreErrors)).toEqual([false, false]);
 });
 
 test("a video has no other field than its own", async () => {

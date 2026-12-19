@@ -108,7 +108,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
    * the HTML, in parallel with the engine. The page reads that request here (and starts it on
    * another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
    * (src/asset-cache.ts), and gives them to the workers of the cues. The splash shows the
-   * download. The weights of the language of the root: the page's data has their URL, their
+   * download. The weights of the language of the repository: the page's data has their URL, their
    * length and their SHA-256. */
   const pageWeights = data.weights;
   const readWeights = async (): Promise<Uint8Array<ArrayBuffer>> => {

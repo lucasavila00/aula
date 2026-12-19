@@ -1,4 +1,4 @@
-// The three aula packages have one version (#1651): a temporary root with written
+// The three aula packages have one version (#1651): a temporary repository with written
 // `node_modules/@beff/*/package.json` files.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -26,18 +26,18 @@ async function installed(versions: Readonly<Record<string, string>>) {
 }
 
 /** The diagnostics that `oneVersion` throws, or nothing. */
-async function mismatch(root: string, cli: string) {
-  const ran = await settled(oneVersion(files, root, cli));
+async function mismatch(repository: string, cli: string) {
+  const ran = await settled(oneVersion(files, repository, cli));
   if (ran._tag === "Right") return undefined;
   if (ran.left instanceof Problems) return ran.left.diagnostics;
   throw ran.left;
 }
 
-test("the packages in a parent folder of the root are found", async () => {
+test("the packages in a parent folder of the repository are found", async () => {
   await using temp = await installed({ "@beff/aula": "0.32.0" });
-  const root = path.join(temp.path, "videos", "en");
-  await fs.mkdir(root, { recursive: true });
-  expect((await mismatch(root, "0.33.0"))?.[0]?.code).toBe("version-mismatch");
+  const repository = path.join(temp.path, "videos", "en");
+  await fs.mkdir(repository, { recursive: true });
+  expect((await mismatch(repository, "0.33.0"))?.[0]?.code).toBe("version-mismatch");
 });
 
 test("a package that is not there is not compared", async () => {

@@ -199,7 +199,7 @@ export type ThemePart = {
 
 /** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
  * the house font, the default card, the default voice of the catalog, and the captions on, white on dark.
- * It gives no music track: each root gives its own (`theme.music.track`). */
+ * It gives no music track: each repository gives its own (`theme.music.track`). */
 export const theme: Theme = {
   mode: "viewer",
   rules: {},
@@ -391,7 +391,7 @@ export function trackOf(complete: Theme, call: Error): Track {
       severity: "error",
       code: "track-missing",
       message: "AulaVideo: the video has music, and its theme gives no music track (theme.music.track)",
-      hint: `give music: { track } in the theme of the root, a series or the video, one of the tracks: ${trackList}`,
+      hint: `give music: { track } in the theme of the repository, a series or the video, one of the tracks: ${trackList}`,
       stack: [],
       related: [],
     },

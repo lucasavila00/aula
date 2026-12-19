@@ -17,7 +17,7 @@ pub struct ChangeVideo {
 /// `after` it, and the `paths` that changed. A path belongs to the video with the deepest folder
 /// that holds it; a video that was added or removed has no line for its files.
 pub fn change_lines(
-    root: &str,
+    repository: &str,
     before: &[ChangeVideo],
     after: &[ChangeVideo],
     paths: &[String],
@@ -62,7 +62,9 @@ pub fn change_lines(
             }
         }
         match owner {
-            None => unused.push(crate::out::within(root, path).unwrap_or_else(|| path.clone())),
+            None => {
+                unused.push(crate::out::within(repository, path).unwrap_or_else(|| path.clone()))
+            }
             Some((video, file)) => {
                 if !added.iter().any(|one| one.id == video.id)
                     && !removed.iter().any(|one| one.id == video.id)

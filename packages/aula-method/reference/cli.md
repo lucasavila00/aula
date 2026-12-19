@@ -4,8 +4,8 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 
 ## Arguments
 
-- The root is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`site`](#site). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). A missing or unknown field is `bad-aula-json`. The theme can be a package specifier, such as `"my-kit/theme"` ([Kits](./kits.md#the-theme-of-the-root-and-the-two-contracts)).
-- `--root <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
+- The repository is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`site`](#site). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). A missing or unknown field is `bad-aula-json`. The theme can be a package specifier, such as `"my-kit/theme"` ([Kits](./kits.md#the-theme-of-the-repository-and-the-two-contracts)).
+- `--repository <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
 - On a series, `timeline`, `preview` and `export` need `--video <id>`.
 
@@ -31,7 +31,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - A warning does not change the exit code.
 - Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `site` report each warning as an error.
 - A note (a word with an unclear reading) is not a finding. It does not change the exit code.
-- A root where each video is a draft exits with 0.
+- A repository where each video is a draft exits with 0.
 
 ## install
 
@@ -42,7 +42,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 
 ## check
 
-- It checks each video of the root, or the one that `--video` names.
+- It checks each video of the repository, or the one that `--video` names.
 - With chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
 - It ends with the count line: `<name>: N errors, M warnings, T open moves`.
 - An open move (a `show` with no function) is a hold. It is not a finding.
@@ -82,7 +82,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 ## site
 
 - It runs `check` first. An error writes no file and exits with 1.
-- The output folder must be outside the root.
+- The output folder must be outside the repository.
 - A draft has no row and no page, but its code stays in the files. To keep a video out, remove its import from the entry module ([Draft videos](./site.md#draft-videos)).
 - With `--copy-assets`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`). A voice that a theme names must be in `bundle.voices`.
 - It writes one bundle folder for each video: its manifest `aula-bundle.json`, its code and its media files.

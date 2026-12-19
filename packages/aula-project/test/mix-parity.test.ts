@@ -32,7 +32,7 @@ import { expect, test } from "vitest";
 
 import { texts, exportAudio } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import { loadFixture } from "./bundled-root.ts";
+import { loadFixture } from "./bundled-repository.ts";
 import type { BuildState, VoiceCapability } from "aula-site";
 import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";

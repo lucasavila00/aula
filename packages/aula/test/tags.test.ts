@@ -106,8 +106,8 @@ test("a hand-made object with the tag and the fields is accepted", async () => {
   expect(isAulaVideo(handVideo)).toBe(true);
   expect(isAulaSeries(handSeries)).toBe(true);
   const made = AulaSeries({ id: "outer", title: "Outer", videos: [madeVideo] });
-  const root = AulaLibrary({ id: "root", title: "Root", series: [made, handSeries] });
-  expect(resolveVideos(root, EN).videos.map((each) => [each.id, each.series])).toEqual([
+  const entry = AulaLibrary({ id: "root", title: "Root", series: [made, handSeries] });
+  expect(resolveVideos(entry, EN).videos.map((each) => [each.id, each.series])).toEqual([
     ["made", "outer"],
     ["hand", "inner"],
   ]);

@@ -44,7 +44,7 @@ const memory = (entries: Record<string, string>): SettingStore & { entries: Map<
   };
 };
 
-/** The setting `name` read on a root in `language` from a store with `text` at its key, and
+/** The setting `name` read on a repository in `language` from a store with `text` at its key, and
  * whether the key stays. */
 const readIn = <T>(
   setting: Setting<T>,
@@ -56,10 +56,10 @@ const readIn = <T>(
   return { value, kept: store.entries.has(setting.key) };
 };
 
-/** `readIn` on an English root. */
+/** `readIn` on an English repository. */
 const read = <T>(setting: Setting<T>, text: string): { value: Choice<T>; kept: boolean } => readIn(setting, text, "en");
 
-test("the narrator parser takes each voice of the site in the language of the root (PageData.voices), and ignores the fields that it does not know; 'recommended' is the video's value", () => {
+test("the narrator parser takes each voice of the site in the language of the repository (PageData.voices), and ignores the fields that it does not know; 'recommended' is the video's value", () => {
   expect(read(SETTINGS.narrator, '{"_tag":"recommended"}')).toEqual({ value: VIDEO, kept: true });
   for (const language of LANGUAGES)
     for (const narrator of pageVoices(language))
@@ -91,8 +91,8 @@ test("a narrator value that does not parse here, or an id that is not a voice of
     expect({ text, ...read(SETTINGS.narrator, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
-test("a kept voice that does not speak the language of the root is the video's value, and its key stays (#1528)", () => {
-  // Another root that `aula web` served at the same origin and path kept it.
+test("a kept voice that does not speak the language of the repository is the video's value, and its key stays (#1528)", () => {
+  // Another repository that `aula web` served at the same origin and path kept it.
   for (const language of LANGUAGES)
     for (const narrator of CATALOG.voices.map((voice) => voice.id).filter((id) => !pageVoices(language).includes(id))) {
       const text = JSON.stringify({ _tag: "picked", narrator });
