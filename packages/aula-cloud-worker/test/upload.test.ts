@@ -14,7 +14,6 @@ const config: Settings = {
   clientSecret: "client secret",
   maxBytes: 2_000_000,
   language: "en",
-  visibility: "public",
 };
 
 class FakeBucket {

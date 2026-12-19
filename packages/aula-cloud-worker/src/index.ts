@@ -75,17 +75,17 @@ export default {
   fetch: (request, env, ctx) => oauthServer(settings(env), { mcp, app }).fetch(request, env, ctx),
 } satisfies ExportedHandler<Env>;
 
-/** The user of the session of a link, or the redirect to sign in when the link needs a session
- * and the request has none: on a private install, with no session, levelOf gives null. On a public
- * install a reader has no user; a writer has the session's user. */
+/** The user of the session of a link, or the redirect to sign in when the request has no
+ * session. */
 async function linkAccess(
   request: Request,
   url: URL,
   config: Settings,
-): Promise<{ readonly user: string | null | undefined } | { readonly denied: Response }> {
-  const level = await levelOf(request, config);
-  if (level == null) return { denied: away(request, `/login?next=${encodeURIComponent(url.pathname)}`) };
-  return { user: level === "writer" ? sessionUser(request) : null };
+): Promise<{ readonly user: string } | { readonly denied: Response }> {
+  if ((await levelOf(request, config)) == null) {
+    return { denied: away(request, `/login?next=${encodeURIComponent(url.pathname)}`) };
+  }
+  return { user: sessionUser(request) };
 }
 
 /** The page of the published videos of a repository. */
@@ -125,7 +125,6 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   const access = await authorizeMedia(request, url, config, id);
   if ("denied" in access) return access.denied;
   const { user, setCookie } = access;
-  const open = config.visibility === "public";
   const site = await readSite(env.BUNDLES, id);
   if (site == null) return text(404, "no video at this link");
   const { aula } = site;
@@ -151,8 +150,8 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
     const headers = new Headers();
     headers.set("Content-Type", contentType(path));
     headers.set("ETag", object.httpEtag);
-    // A player version never changes. A private install keeps it out of shared caches.
-    headers.set("Cache-Control", `${open ? "public" : "private"}, max-age=31536000, immutable`);
+    // A player version never changes. An install is private: keep it out of shared caches.
+    headers.set("Cache-Control", "private, max-age=31536000, immutable");
     for (const [name, value] of ISOLATION) headers.set(name, value);
     if (setCookie != null) headers.append("Set-Cookie", setCookie);
     return new Response(request.method === "HEAD" ? null : object.body, { headers });
@@ -161,8 +160,8 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   const etag = JSON.stringify(`${id}:${path}`);
   const headers = new Headers();
   headers.set("ETag", etag);
-  // A link never changes what it plays.
-  headers.set("Cache-Control", `${open ? "public" : "private"}, max-age=31536000, immutable`);
+  // A link never changes what it plays. An install is private: keep it out of shared caches.
+  headers.set("Cache-Control", "private, max-age=31536000, immutable");
   for (const [name, value] of ISOLATION) headers.set(name, value);
   // The page of a video plays in a frame of the web app, on the app's origin.
   if (path.endsWith(".html")) headers.set("Cross-Origin-Resource-Policy", "cross-origin");

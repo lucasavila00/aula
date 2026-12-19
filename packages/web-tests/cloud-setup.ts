@@ -337,18 +337,8 @@ const DEV_VARS: Readonly<Record<string, string>> = {
   APP_URL: APP,
   MEDIA_URL: MEDIA,
   OIDC_ISSUER: ISSUER,
-  VISIBILITY: "public",
   OIDC_CLIENT_SECRET: "the client secret of the tests",
 };
-
-/** Changes the line `name` of the .dev.vars of `app` to `value`. */
-export async function setDevVar(app: string, name: string, value: string): Promise<void> {
-  const lines = (await readFile(join(app, ".dev.vars"), "utf8"))
-    .split("\n")
-    .filter((line) => !line.startsWith(`${name}=`));
-  lines.splice(-1, 0, `${name}=${value}`);
-  await writeFile(join(app, ".dev.vars"), lines.join("\n"));
-}
 
 /** An install in `app`, as a company makes it: a copy of example/ of @beff/aula-cloud, with
  * `cloud` (the packed @beff/aula-cloud) in place of the one on npm, after `npm install` and `npx

@@ -23,7 +23,6 @@ export interface Env {
   readonly OIDC_CLIENT_ID?: string | null | undefined;
   readonly OIDC_CLIENT_SECRET?: string | null | undefined;
   readonly AULA_LANGUAGE?: string | null | undefined;
-  readonly VISIBILITY?: string | null | undefined;
   /** The registry of a player package: npm, or the fake registry of the cloud tests. */
   readonly PLAYER_REGISTRY?: string | null | undefined;
   /** The D1 database: the builds and deployments records (records.ts makes its tables). */
@@ -58,8 +57,6 @@ export interface Settings {
   readonly maxBytes: number;
   /** The language of the repositories that the app builds: R2 has its hosted files. */
   readonly language: string;
-  /** Who is a reader of the published videos: anyone on a public install, only a signed-in member on a private one. */
-  readonly visibility: "public" | "private";
 }
 
 /** The field of aula-cloud.jsonc that gives each var. */
@@ -86,14 +83,6 @@ function setting(
   return value;
 }
 
-/** The visibility of the app: public or private, or private when unset. */
-function visibility(env: Env): "public" | "private" {
-  const value = env.VISIBILITY;
-  if (value == null || value === "") return "private";
-  if (value === "public" || value === "private") return value;
-  throw new Error(`VISIBILITY is ${value}: use public or private`);
-}
-
 export function settings(env: Env): Settings {
   const app = new URL(setting(env, "APP_URL"));
   const media = new URL(setting(env, "MEDIA_URL"));
@@ -106,7 +95,6 @@ export function settings(env: Env): Settings {
     clientSecret: setting(env, "OIDC_CLIENT_SECRET"),
     maxBytes: MAX_SITE_BYTES,
     language: setting(env, "AULA_LANGUAGE"),
-    visibility: visibility(env),
   };
 }
 

@@ -9,7 +9,6 @@ import {
   commitDeveloperModeOff,
   commitFailedWriter,
   commitLongNames,
-  commitTypicalReader,
   commitTypicalWriter,
   storyArtifacts,
 } from "./fixtures.ts";
@@ -27,7 +26,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Typical: Story = { args: commitTypicalWriter };
-export const Reader: Story = { args: commitTypicalReader };
 export const Writer: Story = { args: commitTypicalWriter };
 export const FailedBuild: Story = { args: commitFailedWriter };
 export const Building: Story = { args: commitBuildingWriter };
