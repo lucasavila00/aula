@@ -1,8 +1,19 @@
-# ADR 31: The history of an aula-cloud project is `main` in git
+# ADR 31: Git is the only ledger of what happens in an aula-cloud project
 
 ## Decision
 
-The history of a project is the first-parent history of its `main` branch in git. Nothing else records it: no D1 table, no other file.
+Git is the only record of what people and agents did in a project: each draft, each push, each publish, each close. The app keeps no other history of git work: no table of deployments, of publishes, of closed drafts or of branch moves.
+
+| Activity | Where git records it |
+| --- | --- |
+| Work on a draft | The commits of `refs/heads/<draft>` |
+| A publish | One squash commit on `main`, and `refs/archive/<draft>/published-<version>` |
+| A close | `refs/archive/<draft>/closed-<unix seconds>` |
+| Who did it | The trailers of the squash commit, the committer of each commit |
+
+The history of a project is the first-parent history of `main`.
+
+What is not git work can live elsewhere: the builds of a commit (derived from it, and rebuilt from it), the preferences of a person, comments on a draft. A cache may keep what the app reads of git, so a page does not query git. It is only a cache: a miss reads git, and git wins.
 
 - Only **Publish** writes `main`. A push to `main` is refused.
 - Git is append-only. No ref is ever deleted, and a ref moves only forward. A force push or a push that deletes a ref is refused on every branch.
@@ -22,11 +33,12 @@ Squashed: 1a2b3c4 Narration: the example
 ```
 
 - One parser (in `aula-cloud-core`) reads each commit of `main` into a typed `Version`, and one writer makes the message from a `Version`. Every reader of the history reads `Version`s: the History tab, the merge base of a publish, `list`, the review pages.
-- A cache may keep what the app reads of git (the heads, the parsed `Version`s), so that a page does not query git. It is only a cache: a miss reads git, and git wins.
 
 ## Why
 
-The history already lives in git: each published version is a commit, and git keeps it, moves it and copies it with the repository. A second record (a table of deployments) can disagree with git, and then the app must decide which one is true. With one record, there is nothing to reconcile.
+The work already lives in git: each published version is a commit, each draft a ref, and git keeps them and copies them with the repository. A second record (a table of deployments, a log of publishes) can disagree with git, and then the app must decide which one is true. With one ledger, there is nothing to reconcile, and a clone holds the whole story.
+
+The ledger is append-only, like any ledger: nothing is deleted or rewritten, so what happened stays what happened.
 
 A plain git log is not enough to read: a merge commit or a run of small commits says nothing about who published (and so accepted) it, or which draft it came from. One squash commit with fixed trailers holds that, in git, in a shape the app parses. The parser makes the shape a contract: a commit of `main` that it refuses is a defect of the app, never data to work around.
 
