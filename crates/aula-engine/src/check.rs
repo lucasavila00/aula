@@ -7,13 +7,15 @@
 //! pass gives (`chapter-findings`); the engine joins them, counts them and the open moves, and
 //! writes the findings that no pass makes (`cue-no-spoken`, `show-open-move`).
 
+use sha2::{Digest, Sha256};
+
 use crate::bindings::aula::engine::types::{ChapterText, Move};
 use crate::bindings::aula::engine::types::{Diagnostic, Location, Severity};
 use crate::bindings::exports::aula::engine::engine::{
     ChapterCheck, ChapterFindings, ChapterSource, CheckEnd, CheckLines, CheckOptions,
     CheckedChapter, CheckedItem, CheckedVideo, CueKind, DrawnTimeline, GuestCheckRun, ItemKind,
-    NoteKind, OrderChecked, Pace, PaceStretch, RunVideo, ScriptCue, TimelineEntry, UnclearKind,
-    UnclearWord, WordNote,
+    NoteKind, OrderChecked, Pace, PaceStretch, RunVideo, ScriptCue, SnapshotChapter, SnapshotVideo,
+    TimelineEntry, UnclearKind, UnclearWord, WordNote,
 };
 use aula_diagnostic as d;
 
@@ -1609,6 +1611,185 @@ pub(crate) fn timeline_json(v: &CheckedVideo) -> String {
 /// `s` as a JSON string (`JSON.stringify`).
 pub(crate) fn quoted(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_default()
+}
+
+// --- the snapshot ---------------------------------------------------------------------------
+
+/// `bytes` in lowercase hexadecimal.
+fn digest_hex(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &byte in bytes {
+        out.push(char::from(DIGITS[usize::from(byte >> 4)]));
+        out.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
+    }
+    out
+}
+
+/// Adds `bytes` to `hash`, with their length so that two lists of parts cannot collide.
+fn hash_bytes(hash: &mut Sha256, bytes: &[u8]) {
+    hash.update((bytes.len() as u64).to_le_bytes());
+    hash.update(bytes);
+}
+
+fn hash_str(hash: &mut Sha256, text: &str) {
+    hash_bytes(hash, text.as_bytes());
+}
+
+fn hash_opt_str(hash: &mut Sha256, text: Option<&str>) {
+    match text {
+        Some(text) => {
+            hash.update([1]);
+            hash_str(hash, text);
+        }
+        None => hash.update([0]),
+    }
+}
+
+fn hash_u32(hash: &mut Sha256, n: u32) {
+    hash.update(n.to_le_bytes());
+}
+
+fn hash_f64(hash: &mut Sha256, x: f64) {
+    hash.update(x.to_bits().to_le_bytes());
+}
+
+fn hash_bool(hash: &mut Sha256, value: bool) {
+    hash.update([u8::from(value)]);
+}
+
+/// Adds the narration script of a chapter to `hash`: each cue's words and timing, without its
+/// source line (`place`).
+fn hash_script(hash: &mut Sha256, cues: &[ScriptCue]) {
+    hash_u32(hash, cues.len() as u32);
+    for cue in cues {
+        hash.update([match cue.kind {
+            CueKind::Title => 0,
+            CueKind::Heading => 1,
+            CueKind::Paragraph => 2,
+        }]);
+        hash_str(hash, &cue.text);
+        hash_u32(hash, cue.words.len() as u32);
+        for word in &cue.words {
+            hash_str(hash, word);
+        }
+        hash_f64(hash, cue.pause);
+        hash_u32(hash, cue.plain.len() as u32);
+        for word in &cue.plain {
+            hash_str(hash, word);
+        }
+        hash_u32(hash, cue.readers.len() as u32);
+        for readers in &cue.readers {
+            hash_bool(
+                hash,
+                readers.contains(crate::bindings::aula::engine::types::Readers::PHONEMES),
+            );
+            hash_bool(hash, readers.contains(crate::bindings::aula::engine::types::Readers::TEXT));
+        }
+        hash_u32(hash, cue.sentences.len() as u32);
+        for sentence in &cue.sentences {
+            hash_u32(hash, *sentence);
+        }
+        hash_f64(hash, cue.sentence_pause);
+    }
+}
+
+/// The fingerprint of a chapter: the SHA-256 of its scene, its narration script and the SHA-256 of
+/// each file that it shows (the pictures and the clips).
+fn chapter_fingerprint(scene: &[u8], cues: &[ScriptCue], files: &[Vec<u8>]) -> String {
+    let mut hash = Sha256::new();
+    hash_bytes(&mut hash, b"chapter");
+    hash_bytes(&mut hash, scene);
+    hash_script(&mut hash, cues);
+    let mut digests: Vec<[u8; 32]> =
+        files.iter().map(|bytes| Sha256::digest(bytes).into()).collect();
+    digests.sort_unstable();
+    digests.dedup();
+    hash_u32(&mut hash, digests.len() as u32);
+    for digest in digests {
+        hash.update(digest);
+    }
+    digest_hex(&hash.finalize())
+}
+
+/// The head of a video: the SHA-256 of its manifest data (its title, description, narrator and
+/// music), the scene of its title card and the scene of its thumbnail.
+fn head_fingerprint(v: &SnapshotVideo) -> String {
+    let mut hash = Sha256::new();
+    hash_bytes(&mut hash, b"head");
+    hash_str(&mut hash, &v.checked.title);
+    hash_opt_str(&mut hash, v.description.as_deref());
+    hash_str(&mut hash, &v.narrator);
+    match &v.music {
+        Some(music) => {
+            hash.update([1]);
+            hash_str(&mut hash, &music.track);
+            hash_str(&mut hash, &music.seed);
+        }
+        None => hash.update([0]),
+    }
+    hash_bytes(&mut hash, &v.title_card);
+    hash_bytes(&mut hash, &v.thumbnail);
+    digest_hex(&hash.finalize())
+}
+
+/// One item of a snapshot: its kind, second, text and, for a move, its timing. No source line, no
+/// finding and no note.
+fn snapshot_item_json(item: &CheckedItem) -> J {
+    let kind = match item.kind {
+        ItemKind::Paragraph => "paragraph",
+        ItemKind::Say => "say",
+        ItemKind::Show => "show",
+        ItemKind::Open => "open",
+        ItemKind::Embed => "embed",
+    };
+    obj(vec![
+        ("kind", Some(s(kind))),
+        ("seconds", Some(item.seconds.map_or(J::Null, n))),
+        ("text", Some(s(&item.text))),
+        ("timing", item.timing.as_deref().filter(|timing| !timing.is_empty()).map(s)),
+    ])
+}
+
+/// One chapter of a snapshot: its id (`name` of the checked chapter), heading, fingerprint and
+/// items.
+fn snapshot_chapter_json(c: &ChapterCheck, extra: Option<&SnapshotChapter>) -> J {
+    let fingerprint = extra.map_or_else(
+        || chapter_fingerprint(&[], &[], &[]),
+        |extra| chapter_fingerprint(&extra.scene, &extra.script, &extra.files),
+    );
+    obj(vec![
+        ("id", Some(s(&c.name))),
+        ("heading", Some(s(&c.heading))),
+        ("fingerprint", Some(s(&fingerprint))),
+        ("items", Some(J::Arr(c.items.iter().map(snapshot_item_json).collect()))),
+    ])
+}
+
+/// One video of a snapshot: its id, title, head and chapters.
+fn snapshot_video_json(v: &SnapshotVideo) -> J {
+    let chapters: Vec<J> = v
+        .checked
+        .chapters
+        .iter()
+        .enumerate()
+        .map(|(i, c)| snapshot_chapter_json(c, v.chapters.get(i)))
+        .collect();
+    obj(vec![
+        ("id", Some(s(&v.checked.name))),
+        ("title", Some(s(&v.checked.title))),
+        ("head", Some(s(&head_fingerprint(v)))),
+        ("chapters", Some(J::Arr(chapters))),
+    ])
+}
+
+/// `aula check --snapshot`: the JSON of `videos`, made by aula version `aula`.
+pub(crate) fn snapshot(aula: &str, videos: &[SnapshotVideo]) -> String {
+    obj(vec![
+        ("aula", Some(s(aula))),
+        ("videos", Some(J::Arr(videos.iter().map(snapshot_video_json).collect()))),
+    ])
+    .text()
 }
 
 #[cfg(test)]

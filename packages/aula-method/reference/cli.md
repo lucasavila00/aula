@@ -49,6 +49,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. Assert on `code`, never on `message`.
+- `--snapshot <file>` writes one JSON file with each checked video's `id`, `title`, `head` hash and `chapters`, and each chapter's `id`, `heading`, `fingerprint` and timeline `items`; an error writes no snapshot, and a draft video is not in it.
 - The cue clocks are kept in the `cues/` folder of the asset cache. If an entry does not parse, delete that folder.
 
 ## timeline
