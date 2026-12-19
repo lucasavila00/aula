@@ -14,6 +14,9 @@ import type {
   Card,
   Check,
   CodeProps,
+  CommitProps,
+  CommitRow,
+  CommitsProps,
   DeploymentProps,
   DeploymentRow,
   DeploymentsProps,
@@ -470,6 +473,188 @@ export const branchPublishRefused: BranchProps = {
   check: passed,
   videos: branchVideos,
   refused: "main has a newer commit: merge main and push again",
+};
+
+// The Commits page.
+const commitRow = (hash: string, message: string, author: string, time: string, check: Check): CommitRow => ({
+  hash,
+  message,
+  author,
+  time,
+  check,
+});
+
+const typicalCommits: CommitRow[] = [
+  commitRow(DEMO_FEATURE, "Add the docs page and its screenshots", "Maya Chen", "2026-12-18T14:05:00Z", passed),
+  commitRow(
+    "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
+    "Retitle the first video",
+    "alice@acme.test",
+    "2026-12-17T09:30:00Z",
+    { state: "building", step: "npm ci" },
+  ),
+  commitRow(
+    "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+    "Try an older chapter cut",
+    "Maya Chen",
+    "2026-12-16T11:20:00Z",
+    failed,
+  ),
+];
+
+const mainCommits: CommitRow[] = [
+  commitRow(DEMO_MAIN, "Add the page of a video", "Maya Chen", "2026-12-18T14:05:00Z", passed),
+  commitRow(
+    "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
+    "Initial commit",
+    "Avery Author",
+    "2026-12-17T09:30:00Z",
+    passed,
+  ),
+];
+
+const commitsTrail = (repository: string, branch: string): Crumb[] =>
+  branch === "main"
+    ? repoTrail(repository)
+    : [...repoTrail(repository), { label: branch, href: `${repositoryUrl(repository)}/branches/${branch}` }];
+
+export const commitsTypicalWriter: CommitsProps = {
+  ...page("writer", "Commits", { trail: commitsTrail("demo-videos", "feature/add-docs") }),
+  repository: "demo-videos",
+  branch: "feature/add-docs",
+  commits: typicalCommits,
+  offset: 0,
+  hasMore: false,
+};
+export const commitsTypicalReader: CommitsProps = {
+  ...page("reader", "Commits", { trail: commitsTrail("demo-videos", "main") }),
+  repository: "demo-videos",
+  branch: "main",
+  commits: mainCommits,
+  offset: 0,
+  hasMore: false,
+};
+export const commitsEmptyWriter: CommitsProps = {
+  ...page("writer", "Commits", { trail: commitsTrail("demo-videos", "feature/add-docs") }),
+  repository: "demo-videos",
+  branch: "feature/add-docs",
+  commits: [],
+  offset: 0,
+  hasMore: false,
+};
+export const commitsMoreWriter: CommitsProps = {
+  ...page("writer", "Commits", { trail: commitsTrail("demo-videos", "main") }),
+  repository: "demo-videos",
+  branch: "main",
+  commits: mainCommits,
+  offset: 0,
+  hasMore: true,
+};
+export const commitsLaterPageWriter: CommitsProps = {
+  ...page("writer", "Commits", { trail: commitsTrail("demo-videos", "main") }),
+  repository: "demo-videos",
+  branch: "main",
+  commits: mainCommits.slice(1),
+  offset: 30,
+  hasMore: false,
+};
+export const commitsLongNames: CommitsProps = {
+  ...page("writer", "Commits", { trail: commitsTrail(longRepository, longBranchName), user: LONG_AUTHOR }),
+  repository: longRepository,
+  branch: longBranchName,
+  commits: [
+    commitRow(
+      LONG_FEATURE,
+      "Add the very long branch's documentation change with an equally long commit message that keeps going",
+      "Alexandra Long-Name Author",
+      "2026-12-18T14:05:00Z",
+      passed,
+    ),
+  ],
+  offset: 0,
+  hasMore: false,
+};
+
+// The Commit page.
+const commitVideos = [
+  videoLink("intro", "Introducing the video catalog"),
+  videoLink("publishing", "Upload and publish a video"),
+];
+
+export const commitTypicalWriter: CommitProps = {
+  ...page("writer", DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  commit: {
+    hash: DEMO_FEATURE,
+    message: "Add the docs page and its screenshots",
+    author: "Maya Chen",
+    time: "2026-12-18T14:05:00Z",
+    check: passed,
+    videos: commitVideos,
+  },
+};
+export const commitTypicalReader: CommitProps = {
+  ...page("reader", DEMO_MAIN.slice(0, 7), { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  commit: {
+    hash: DEMO_MAIN,
+    message: "Add the page of a video",
+    author: "Maya Chen",
+    time: "2026-12-18T14:05:00Z",
+    check: passed,
+    videos: [videoLink("intro", "Introducing the video catalog")],
+  },
+};
+export const commitFailedWriter: CommitProps = {
+  ...page("writer", DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  commit: {
+    hash: DEMO_FEATURE,
+    message: "Add the docs page and its screenshots",
+    author: "Maya Chen",
+    time: "2026-12-18T14:05:00Z",
+    check: failed,
+    videos: [],
+  },
+};
+export const commitBuildingWriter: CommitProps = {
+  ...page("writer", DEMO_FEATURE.slice(0, 7), { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  commit: {
+    hash: DEMO_FEATURE,
+    message: "Add the docs page and its screenshots",
+    author: "Maya Chen",
+    time: "2026-12-18T14:05:00Z",
+    check: { state: "building", step: "npm ci" },
+    videos: [],
+  },
+};
+export const commitDeveloperModeOff: CommitProps = {
+  ...page("writer", DEMO_FEATURE.slice(0, 7), {
+    trail: repoTrail("demo-videos"),
+    developerMode: false,
+  }),
+  repository: "demo-videos",
+  commit: {
+    hash: DEMO_FEATURE,
+    message: "Add the docs page and its screenshots",
+    author: "Maya Chen",
+    time: "2026-12-18T14:05:00Z",
+    check: passed,
+    videos: commitVideos,
+  },
+};
+export const commitLongNames: CommitProps = {
+  ...page("writer", LONG_FEATURE.slice(0, 7), { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  repository: longRepository,
+  commit: {
+    hash: LONG_FEATURE,
+    message: "Add the very long branch's documentation change with an equally long commit message that keeps going",
+    author: "Alexandra Long-Name Author",
+    time: "2026-12-18T14:05:00Z",
+    check: passed,
+    videos: [videoLink("long-video", longTitle)],
+  },
 };
 
 // The Code page.

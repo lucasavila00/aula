@@ -19,13 +19,16 @@ import {
   Table,
   Text,
 } from "@cloudflare/kumo";
-import { ArtifactsProvider, useArtifactsLoaders, useCompareBranches } from "@cloudflare/artifacts/react";
+import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareBranches } from "@cloudflare/artifacts/react";
 import { Link, router, usePage } from "@inertiajs/react";
 import {
   type AuthorizeProps,
   branchUrl,
   buildUrl,
   codeUrl,
+  COMMITS_PER_PAGE,
+  commitUrl,
+  commitsUrl,
   countLine,
   deploymentUrl,
   plural,
@@ -39,6 +42,8 @@ import {
   type Check,
   type CodeLocation,
   type CodeProps,
+  type CommitProps,
+  type CommitsProps,
   type DeploymentProps,
   type DeploymentRow,
   type DeploymentsProps,
@@ -215,10 +220,15 @@ function Shell({
   );
 }
 
-function CheckBadge({ check }: { check: Pick<Check, "state"> }) {
+function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?: string | null | undefined } }) {
   if (check.state === "passed") return <Badge variant="success">check passed</Badge>;
   if (check.state === "failed") return <Badge variant="error">check failed</Badge>;
-  return <Badge variant="warning">building</Badge>;
+  const step = check.step;
+  return (
+    <span {...(step == null || step === "" ? {} : { title: step })}>
+      <Badge variant="warning">building</Badge>
+    </span>
+  );
 }
 
 /** A video in the player of its aula version, at its link. */
@@ -425,7 +435,15 @@ export function Repository({ level, bar, current, repository, kind, series }: Re
             >
               {repository}
             </h1>
-            <span className={BANNER_TEXT}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className={BANNER_TEXT}>{countLine(kind === "library" ? series.length : null, videos.length)}</span>
+              <Link
+                href={commitsUrl(repository, "main")}
+                className="ml-auto inline-flex min-h-8 items-center rounded-md border border-app-line bg-app-base px-3 text-sm font-medium text-app-strong hover:underline"
+              >
+                History
+              </Link>
+            </div>
           </div>
           {level === "writer" && <RepositoryMenu repository={repository} />}
         </section>
@@ -560,9 +578,14 @@ export function Branch({
         </Text>
         <Text variant="mono-secondary">{commit.slice(0, 7)}</Text>
         <CheckBadge check={check} />
+        <Link
+          href={commitsUrl(repository, branch)}
+          className="ml-auto inline-flex min-h-8 items-center rounded-md border border-app-line bg-app-base px-3 text-sm font-medium text-app-strong hover:underline"
+        >
+          History
+        </Link>
         <Button
           variant="primary"
-          className="ml-auto"
           disabled={check.state !== "passed"}
           onClick={() => router.post(branchUrl(repository, branch), { commit })}
         >
@@ -676,6 +699,155 @@ export function Code({ level, bar, current, repository, location, artifacts }: C
   return (
     <Shell bar={bar} current={current} level={level} tabs={<RepositoryTabs repository={repository} current="code" />}>
       <CodeBrowser repository={repository} location={artifactsLocation(location)} artifacts={artifacts} />
+    </Shell>
+  );
+}
+
+/** The first line of a commit message, or a placeholder. */
+const commitSubject = (message: string): string => message.split("\n")[0]?.trim() || "(no message)";
+
+/** The rest of a commit message after its first line. */
+const commitBody = (message: string): string => {
+  const at = message.indexOf("\n");
+  return at < 0 ? "" : message.slice(at + 1).trim();
+};
+
+/** The history of a branch, newest first: each commit with its author, time, short hash and the
+ * state of its build. A page has 30 commits. */
+export function Commits({ level, bar, current, repository, branch, commits, offset, hasMore }: CommitsProps) {
+  const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
+  const older = hasMore ? offset + COMMITS_PER_PAGE : null;
+  return (
+    <Shell
+      bar={bar}
+      current={current}
+      level={level}
+      tabs={<RepositoryTabs repository={repository} current="branches" />}
+    >
+      <Text variant="heading" size="lg" as="h1">
+        Commits of {branch}
+      </Text>
+      {commits.length === 0 ? (
+        <Empty title="No commits" description="This branch has no commits." />
+      ) : (
+        <ul aria-label="Commits" className="flex flex-col overflow-hidden rounded-lg border border-kumo-hairline">
+          {commits.map((commit) => (
+            <li key={commit.hash} className="border-b border-kumo-hairline last:border-b-0">
+              <Link
+                href={commitUrl(repository, commit.hash)}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-app-tint"
+              >
+                <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+                  <span className="font-medium text-app-strong">{commitSubject(commit.message)}</span>
+                  <span className="text-sm text-app-subtle">
+                    {commit.author} · <time dateTime={commit.time}>{shortTime(commit.time)}</time>
+                  </span>
+                </span>
+                <span className="shrink-0 font-mono text-sm text-app-subtle" title={commit.hash}>
+                  {commit.hash.slice(0, 7)}
+                </span>
+                <CheckBadge check={commit.check} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(newer != null || older != null) && (
+        <nav aria-label="Commit pages" className="flex items-center gap-2">
+          {newer != null && (
+            <Link
+              href={commitsUrl(repository, branch, newer)}
+              className="inline-flex min-h-8 items-center rounded-md border border-app-line px-3 text-sm font-medium text-app-strong hover:underline"
+            >
+              Newer
+            </Link>
+          )}
+          {older != null && (
+            <Link
+              href={commitsUrl(repository, branch, older)}
+              className="inline-flex min-h-8 items-center rounded-md border border-app-line px-3 text-sm font-medium text-app-strong hover:underline"
+            >
+              Older
+            </Link>
+          )}
+        </nav>
+      )}
+    </Shell>
+  );
+}
+
+/** The code diff of one commit against its parent, from the Kumo Artifacts block. */
+function CommitDiff({ repository, hash }: { repository: string; hash: string }) {
+  const diff = useCommitDiff({ repo: repository, hash });
+  if (diff.data == null) {
+    return diff.error == null ? <Loader /> : <Banner variant="error" description={diff.error.message} />;
+  }
+  return (
+    <div className="@container/artifacts flex flex-col">
+      <ArtifactsDiffBrowser
+        files={diff.data.files}
+        stats={diff.data.stats}
+        truncated={diff.data.truncated}
+        omittedFiles={diff.data.omittedFiles}
+      />
+    </div>
+  );
+}
+
+/** One commit: its message, author and time, the state of its build, its videos when the build
+ * passed, and, with developer mode on, the code diff against its parent. */
+export function Commit({ level, bar, current, repository, commit, artifacts }: CommitProps & StoryArtifacts) {
+  const body = commitBody(commit.message);
+  return (
+    <Shell
+      bar={bar}
+      current={current}
+      level={level}
+      tabs={<RepositoryTabs repository={repository} current="branches" />}
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <Text variant="heading" size="lg" as="h1">
+          {commitSubject(commit.message)}
+        </Text>
+        <CheckBadge check={commit.check} />
+      </div>
+      {body !== "" && (
+        <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-app-subtle">{body}</pre>
+      )}
+      <div className="flex flex-wrap items-center gap-2 text-sm text-app-subtle">
+        <span>{commit.author}</span>
+        <span aria-hidden="true">·</span>
+        <time dateTime={commit.time}>{shortTime(commit.time)}</time>
+        <span aria-hidden="true">·</span>
+        <span className="font-mono" title={commit.hash}>
+          {commit.hash.slice(0, 7)}
+        </span>
+      </div>
+      {commit.check.state === "failed" && (
+        <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{commit.check.errors}</pre>
+      )}
+      {commit.videos.length > 0 && (
+        <section aria-label="Videos" className="flex flex-col gap-2">
+          <Text variant="heading">Videos</Text>
+          <ul className="flex flex-col gap-1">
+            {commit.videos.map((video) => (
+              <li key={video.video}>
+                <a className="underline" href={video.link}>
+                  {video.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {bar.developerMode && (
+        <section aria-label="Code diff" className="flex flex-col gap-2">
+          <Text variant="heading">Code diff against parent</Text>
+          <ArtifactsScope artifacts={artifacts}>
+            <CommitDiff repository={repository} hash={commit.hash} />
+          </ArtifactsScope>
+        </section>
+      )}
     </Shell>
   );
 }
@@ -1003,6 +1175,8 @@ export const pages: { readonly [Name in keyof Pages]: (props: Pages[Name]) => Re
   Code,
   Branches,
   Branch,
+  Commits,
+  Commit,
   Builds,
   RepositoryBuilds,
   Build,

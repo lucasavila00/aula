@@ -202,7 +202,7 @@ const capabilities = Capabilities.create<CliCapability>({
 const { host } = await import("./video.ts");
 const { selectVideo, withRepository } = await import("./workspace-load.ts");
 const { commandLine } = await import("./args.ts");
-const { checkOptions, repositoryOf, run, siteOptions, webOptions } = await import("./run.ts");
+const { checkOptions, diffOptions, repositoryOf, run, siteOptions, webOptions } = await import("./run.ts");
 
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
@@ -323,6 +323,11 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     ))
       ? 0
       : 1;
+  }
+  if (command === "diff") {
+    const { diffSnapshots } = await import("./commands.ts");
+    const options = diffOptions(cwd, args);
+    return (await diffSnapshots(capabilities, options.base, options.head)) ? 0 : 1;
   }
   if (command === "tokens") {
     const { tokens } = await import("./commands.ts");

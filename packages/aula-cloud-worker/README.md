@@ -12,7 +12,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/oauth.ts` | The OAuth server of the MCP clients (`@cloudflare/workers-oauth-provider`, ADR 28): the consent page, the sign-in at the issuer, and the refresh at the issuer of each refresh. It checks the token of each call of `/mcp`. |
 | `src/media-auth.ts` | The sign-in of the media origin on a private install: the signed grant in a link, and its cookie for one site. |
 | `src/token.ts` | The signed tokens of the app (media grants and media cookies), kept apart by their `kind`. |
-| `src/web.ts` | The web app: its pages and actions, and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
+| `src/web.ts` | The web app: its pages and actions (including the history of a branch and a commit page, with the build state of each commit), and the handler of the git views at `/api/artifacts/`. Its page props come from `aula-cloud-core`. |
 | `src/inertia.ts` | The Inertia protocol: a page as HTML or JSON, and the redirects. |
 | `src/mcp.ts` | The MCP server and its tools `list`, `remote`, `publish` and `show`. |
 | `src/show.ts` | The tool `show`: the cards of the links that it reads, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |

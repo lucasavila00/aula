@@ -74,6 +74,14 @@ finance/
 - `--snapshot <file>` writes one JSON file with each checked video's `id`, `title`, `head` hash and `chapters`, and each chapter's `id`, `heading`, `fingerprint` and timeline `items`; an error writes no snapshot, and a draft video is not in it.
 - The cue clocks are kept in the `cues/` folder of the asset cache. If an entry does not parse, delete that folder.
 
+## diff
+
+- `aula diff <base.json> <head.json>` compares two snapshots made by `aula check --snapshot`, matches videos by `id` and chapters by `id`, and prints one JSON object. It reads only the snapshots: it needs no `aula.json`, no source file and no git.
+- With no base snapshot (`aula diff <head.json>`), every video is `new`.
+- Each chapter is `same`, `changed`, `new` or `removed`. A `changed` chapter has a `timeline` line diff of its items (kind, text and the timing of a move, without seconds), or `null` when the items are equal and only the picture or the timing changed.
+- Each video has a `head` (`same` or `changed`). A changed video has `whole` true when none of its chapters is `same`.
+- When the two snapshots are of different aula versions, `aula` is `{ "from": "<base>", "to": "<head>" }`; every chapter is `changed` and every video is `whole`.
+
 ## timeline
 
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
