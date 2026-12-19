@@ -15,7 +15,8 @@
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
 # - the player has `aula-player.json`, an `index.html` with its slots unfilled and no dependency;
-# - aula-cloud from its tarball runs `init`, and an install of it `deploy --dry-run`;
+# - a copy of the example/ of aula-cloud, with aula-cloud from its tarball, passes
+#   `wrangler deploy --dry-run`;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball match its JS, and their comments have no issue
@@ -40,7 +41,8 @@ cd "$root"
 pnpm --filter @beff/aula build
 pnpm --filter @beff/aula-cli build
 pnpm --filter @beff/aula-method build
-pnpm --filter @beff/aula-cloud build
+# The build of the Worker of aula-cloud writes the dist/ of @beff/aula-cloud.
+pnpm --filter aula-cloud-worker build
 # @beff/aula-player is the build of the page (packages/aula-player/dist, its
 # `publishConfig.directory`), which the CLI's build made.
 packages="aula aula-cli aula-method aula-player aula-cloud"
@@ -114,38 +116,28 @@ grep -F '{{aula:data}}' <(tar -xOzf "$out/aula-player.tgz" package/index.html) >
 grep -F '<title>{{aula:title}}</title>' <(tar -xOzf "$out/aula-player.tgz" package/index.html) > /dev/null
 if tar -xOzf "$out/aula-player.tgz" package/package.json | grep -F '"dependencies"'; then exit 1; fi
 
-# aula-cloud from its tarball: its manifest depends on Wrangler and only on the player of its own
-# version (no player of a past release); `init` writes package.json (one exact version), .env and
-# .gitignore; an install of it, with the packed player in place of the one on npm, writes
-# .aula-cloud/ with `deploy --dry-run`, which copies no player into the Worker's assets.
-# cloud.spec.ts and cloud-upgrade.spec.ts of the web tests run such an install.
+# aula-cloud from its tarball: its manifest has no dependency, only Wrangler as a peer. A copy of
+# its example/ that installs the tarball passes `wrangler deploy --dry-run`: Wrangler bundles the
+# Worker with its classes, reads the web app and builds the image of the Container (Docker).
+# cloud.spec.ts of the web tests runs such an install with `wrangler dev`.
 cloud=$(mktemp -d)
 (
   cd "$cloud"
   tar -xzf "$out/aula-cloud.tgz"
-  version=$(node -p 'require("./package/package.json").version')
-  [ "$(node -p 'Object.keys(require("./package/package.json").dependencies).filter((name) => name.startsWith("aula-player-")).join(",")')" = "aula-player-$version" ]
-  [ "$(node -p 'require("./package/package.json").dependencies["aula-player-" + process.argv[1]]' "$version")" = "npm:@beff/aula-player@$version" ]
-  node -e 'process.exit(require("./package/package.json").dependencies.wrangler ? 0 : 1)'
-  node package/dist/cli.js init videos-app --language en
-  [ "$(node -p 'require("./videos-app/package.json").dependencies["@beff/aula-cloud"]')" = "$version" ]
-  [ "$(ls -A videos-app | sort | tr '\n' ' ')" = ".env .gitignore package.json " ]
-  cd videos-app
+  if node -e 'process.exit(require("./package/package.json").dependencies ? 0 : 1)'; then exit 1; fi
+  node -e 'process.exit(require("./package/package.json").peerDependencies.wrangler ? 0 : 1)'
+  cp -r package/example install
+  cd install
   node -e '
     const p = require("./package.json");
     p.dependencies["@beff/aula-cloud"] = "file:" + process.argv[1];
-    p.overrides = { ["aula-player-" + process.argv[3]]: "file:" + process.argv[2] };
     require("fs").writeFileSync("package.json", JSON.stringify(p));
-  ' "$out/aula-cloud.tgz" "$out/aula-player.tgz" "$version"
+  ' "$out/aula-cloud.tgz"
   npm install --no-audit --no-fund
-  CLOUDFLARE_ACCOUNT_ID=pack-check CLOUDFLARE_API_TOKEN=pack-check OIDC_CLIENT_SECRET=pack-check npx aula-cloud deploy --dry-run
-  for file in wrangler.jsonc src/worker.js container/Dockerfile "public/app/app.js"; do test -f ".aula-cloud/$file"; done
-  test -d .aula-cloud/licenses
-  test ! -e .aula-cloud/public/players
+  WRANGLER_SEND_METRICS=false npx wrangler deploy --dry-run --outdir out
+  for name in Build Builder Hosted Registry Source; do grep -x "  $name," out/index.js > /dev/null; done
 )
 rm -rf "$cloud"
-# The workspace manifest of aula-cloud depends on Wrangler only, not on a released player.
-[ "$(node -p 'Object.keys(require("./packages/aula-cloud/package.json").dependencies).join(",")')" = "wrangler" ]
 
 # The CLI from its tarball, in an empty folder: an example with its kit. The kit is a plain
 # folder here: its workspace dependency comes from the install.

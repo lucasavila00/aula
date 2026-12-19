@@ -35,7 +35,7 @@ Set these once. Each later step uses them.
 The test uses only the included amounts.
 
 1. On this machine: Node 26, Git 2.32 or later, and a running Docker (`wrangler deploy` builds the image of the Container).
-2. Make an account API token for `aula-cloud deploy` (`POST /accounts/<ACCOUNT_ID>/tokens`). Give it these permission groups (`GET /accounts/<ACCOUNT_ID>/tokens/permission_groups` gives their IDs): Workers Scripts Write, Workers R2 Storage Write, Workers KV Storage Write, D1 Write, Workers Containers Write, Cloudchamber Write, Artifacts Write, Account Settings Read. This is `CLOUDFLARE_API_TOKEN`.
+2. Make an account API token for `wrangler deploy` (`POST /accounts/<ACCOUNT_ID>/tokens`). Give it these permission groups (`GET /accounts/<ACCOUNT_ID>/tokens/permission_groups` gives their IDs): Workers Scripts Write, Workers R2 Storage Write, Workers KV Storage Write, D1 Write, Workers Containers Write, Cloudchamber Write, Artifacts Write, Account Settings Read, and on `ZONE_ID`: Workers Routes Write, Zone Read. This is `CLOUDFLARE_API_TOKEN`.
 
 ## 1. The Access for SaaS application
 
@@ -46,11 +46,11 @@ The test uses only the included amounts.
 
 ## 2. The install
 
-Do steps 1, 2 and 4 to 7 of [The first install](../OPERATING.md#the-first-install) of OPERATING.md, in a folder `videos-app`, with `@beff/aula-cloud@<V>` in place of `@latest`, the values above, `AULA_LANGUAGE=en` and the token of [Before you start](#before-you-start).
+Do steps 1, 2 and 4 to 6 of [The first install](../OPERATING.md#the-first-install) of OPERATING.md, in a folder `videos-app`, with `@beff/aula-cloud@<V>` in place of `@latest`, the values above, `"AULA_LANGUAGE": "en"` and the token of [Before you start](#before-you-start).
 
 | Check | Expected |
 | --- | --- |
-| The last line of `deploy` | `deployed aula-cloud <V> at <APP_URL>` |
+| The output of `wrangler deploy` | It made the R2 bucket and the D1 database, and lists the hosts of `APP_URL` and `MEDIA_URL` as custom domains. |
 | `curl -s -o /dev/null -w "%{http_code}\n" <APP_URL>/players/<V>/` | `404`. The certificate of a new custom domain can take some minutes. |
 | [Check a deploy](../OPERATING.md#check-a-deploy) of OPERATING.md | Each result as it shows. |
 
@@ -161,8 +161,8 @@ npx aula check && npx aula site out
 | The Custom Domains | `GET /accounts/<ACCOUNT_ID>/workers/domains`, then `DELETE` each of the Worker. |
 | The Worker, its Durable Objects and Container | `npx wrangler delete --name aula-cloud` |
 | The images of the Container | `npx wrangler containers images list`, then `npx wrangler containers images delete` for each of aula-cloud. |
-| D1 | `npx wrangler d1 delete aula-cloud -y` |
-| R2 | Delete each object of `aula-cloud-bundles` (`GET`, then `DELETE /accounts/<ACCOUNT_ID>/r2/buckets/aula-cloud-bundles/objects/<key>`), then `npx wrangler r2 bucket delete aula-cloud-bundles`. |
+| D1 | `npx wrangler d1 list` names the database that the first deploy made. `npx wrangler d1 delete <name> -y` |
+| R2 | `npx wrangler r2 bucket list` names the bucket that the first deploy made. Delete each of its objects (`GET`, then `DELETE /accounts/<ACCOUNT_ID>/r2/buckets/<name>/objects/<key>`), then `npx wrangler r2 bucket delete <name>`. |
 | Access | `DELETE` the application, then the policy. |
 | The API token | `DELETE /accounts/<ACCOUNT_ID>/tokens/<id>` |
 
