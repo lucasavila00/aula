@@ -64,9 +64,7 @@ async function codeOf(page: Page, id: string): Promise<string> {
 // one bitmap of the render task, painted on one canvas, with no PNG.
 test("the landing page draws its thumbnails from the entry and the thumbnail files, together, with no chapter file", async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== "chromium", "the times are of Chromium");
   /** The requests of the page and the first show of each thumbnail, in their order. */
   const events: ({ request: string } | { shown: string })[] = [];
   page.context().on("request", (request) => {
@@ -174,9 +172,7 @@ const isG2pFile = (path: string): boolean =>
 // data file.
 test("the landing page and the page of a series draw every thumbnail with no chapter file and no G2P data", async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== "chromium", "the requests of the page are the same in each browser");
   const requests: string[] = [];
   page.context().on("request", (request) => {
     requests.push(new URL(request.url()).pathname);
@@ -319,9 +315,7 @@ function weightRequests(page: Page): string[] {
 // one download, and the video plays.
 test("the landing page and the page of a series do not download the voice; a move to a video downloads it one time", async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== "chromium", "the requests of the page are the same in each browser");
   const weights = weightRequests(page);
   await page.goto("basics/");
   await expect(page.locator(".series-page .mosaic .thumbnail canvas").first()).toBeVisible({ timeout: 30_000 });
@@ -335,8 +329,7 @@ test("the landing page and the page of a series do not download the voice; a mov
   await expect.poll(() => weights.length).toBe(1);
 });
 
-test("the page of a video downloads the voice one time", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "the requests of the page are the same in each browser");
+test("the page of a video downloads the voice one time", async ({ page }) => {
   const weights = weightRequests(page);
   await page.goto("equity-formula/");
   const main = page.locator("main");

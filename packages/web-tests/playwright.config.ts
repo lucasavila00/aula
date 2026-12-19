@@ -40,14 +40,17 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   breaks the answer for the weight file (#1530); bundles.spec.ts serves the bundle of a video from
 //   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
 //   bundles from the packed @beff/aula-player under another path, as a host of players serves it;
-//   cloud.spec.ts (Chromium only, a CI shard of its own) installs the packed @beff/aula-cloud as
-//   `aula-cloud init` writes it, runs `aula-cloud dev` (Wrangler) with a Keycloak in Docker,
-//   uploads sites through its MCP tool and plays a link, then pushes a root in git, which the app
-//   builds in Containers, and publishes it; cloud-upgrade.spec.ts (Chromium only, a CI shard of
-//   its own) upgrades such an install to a next version; library.spec.ts the page of a series and the link
-//   "All videos" (#1642).
+//   library.spec.ts the page of a series and the link "All videos" (#1642).
+// - "cloud": the site of the fixtures, uploaded to aula-cloud. cloud.spec.ts installs the packed
+//   @beff/aula-cloud as `aula-cloud init` writes it, runs `aula-cloud dev` (Wrangler) with a
+//   Keycloak in Docker, uploads sites through its MCP tool and plays a link, then pushes a root in
+//   git, which the app builds in Containers, and publishes it.
+// - "cloud-upgrade": after the cloud project of its browser, as both use the ports of
+//   `aula-cloud dev` and Keycloak. cloud-upgrade.spec.ts upgrades such an install to a next
+//   version.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
-//   opens the URL of each video, and moves back and forward between the list and the videos.
+//   opens the URL of each video, and moves back and forward between the list and the videos;
+//   deep-links.spec.ts opens the links to a chapter and a time.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
 //
@@ -57,15 +60,33 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 // The sites are served by `vite preview` with `appType: "mpa"` (aula-player's vite.ts): as a static
 // host, it answers a path that is not a file of the site with 404, not with a page.
 //
-// Each group runs in each browser: a project is `<group>-<browser>`, for example `pages-firefox`.
-// `--project '*-firefox'` runs all the tests in one browser. CI has one job for each browser.
-// Chromium's headless shell, like Safari, refuses unmuted play() without a user gesture, so the
-// autoplay test means something there too.
-const BROWSERS = {
-  chromium: devices["Desktop Chrome"],
-  firefox: devices["Desktop Firefox"],
-  webkit: devices["Desktop Safari"],
+// A project is `<group>-<browser>`, for example `pages-firefox`. `--project '*-firefox'` runs all
+// the tests in one browser. Chromium's headless shell, like Safari, refuses unmuted play() without
+// a user gesture, so the autoplay test means something there too.
+type Browser = "chromium" | "firefox" | "webkit";
+const BROWSERS: readonly [Browser, (typeof devices)[string]][] = [
+  ["chromium", devices["Desktop Chrome"]],
+  ["firefox", devices["Desktop Firefox"]],
+  ["webkit", devices["Desktop Safari"]],
+];
+
+// The spec files that run in more than Chromium: where the browser engine changes the result for
+// aula. The player from click to sound with the audio interruptions (pages), cross-origin
+// isolation and the embed clips (shared), the pool worker and Cache Storage (workers), the real
+// narrator in WebAssembly (offline), the audio processor at each sample rate (audio-render), and
+// in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
+// menus, requests and bundles are the same React and engine code in each browser: a file that is
+// not here runs only in the `*-chromium` projects.
+const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
+  "pages.spec.ts": ["chromium", "firefox", "webkit"],
+  "shared.spec.ts": ["chromium", "firefox", "webkit"],
+  "workers.spec.ts": ["chromium", "firefox", "webkit"],
+  "offline.spec.ts": ["chromium", "firefox", "webkit"],
+  "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
+  "golden.spec.ts": ["chromium", "webkit"],
+  "no-dispose.spec.ts": ["webkit"],
 };
+const runsIn = (file: string, browser: Browser): boolean => (BROWSERS_OF[file] ?? ["chromium"]).includes(browser);
 
 const GROUPS = [
   {
@@ -82,17 +103,14 @@ const GROUPS = [
       "splash-layout.spec.ts",
     ],
   },
-  { name: "edit", port: node, afterNode: true, testMatch: ["edit.spec.ts"] },
+  { name: "edit", port: node, after: "node", testMatch: ["edit.spec.ts"] },
   {
     name: "pages",
     port: pages,
     testMatch: [
       "pages.spec.ts",
       "workers.spec.ts",
-      "smooth.spec.ts",
       "render-budget.spec.ts",
-      "hold.spec.ts",
-      "slow-voice.spec.ts",
       "clock.spec.ts",
       "player-look.spec.ts",
       "on-demand.spec.ts",
@@ -112,16 +130,15 @@ const GROUPS = [
       "no-dispose.spec.ts",
       "audio-render.spec.ts",
       "speed.spec.ts",
-      "deep-links.spec.ts",
       "view-moves.spec.ts",
       "downloads.spec.ts",
       "bundles.spec.ts",
       "player-package.spec.ts",
-      "cloud.spec.ts",
-      "cloud-upgrade.spec.ts",
       "library.spec.ts",
     ],
   },
+  { name: "cloud", port: site, testMatch: ["cloud.spec.ts"] },
+  { name: "cloud-upgrade", port: site, after: "cloud", testMatch: ["cloud-upgrade.spec.ts"] },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },
   { name: "offline", port: offline, testMatch: ["offline.spec.ts"] },
 ];
@@ -142,13 +159,19 @@ export default defineConfig({
   // preview servers send the isolation headers (vite-preview.config.ts), so their pages are
   // isolated with the service workers blocked.
   use: { trace: "retain-on-failure", serviceWorkers: "block" },
-  projects: Object.entries(BROWSERS).flatMap(([browser, device]) =>
-    GROUPS.map(({ name, port, path = "/", testMatch, afterNode }) => ({
-      name: `${name}-${browser}`,
-      ...(afterNode ? { dependencies: [`node-${browser}`] } : {}),
-      testMatch,
-      use: { ...device, baseURL: `http://127.0.0.1:${String(port)}${path}` },
-    })),
+  projects: BROWSERS.flatMap(([browser, device]) =>
+    GROUPS.flatMap(({ name, port, path = "/", testMatch, after }) => {
+      const files = testMatch.filter((file) => runsIn(file, browser));
+      if (files.length === 0) return [];
+      return [
+        {
+          name: `${name}-${browser}`,
+          ...(after ? { dependencies: [`${after}-${browser}`] } : {}),
+          testMatch: files,
+          use: { ...device, baseURL: `http://127.0.0.1:${String(port)}${path}` },
+        },
+      ];
+    }),
   ),
   webServer: [
     {

@@ -35,7 +35,7 @@ import { plays } from "../host-page.ts";
 // player of N+1, goes in with `npm install`. `deploy --dry-run` prints the plan and writes nothing
 // to the state; `dev` again plays the link of version N and keeps its data. A setting that .env
 // does not have stops `dev` and `deploy --dry-run` before they write anything. Only in Chromium,
-// in a CI shard of its own.
+// after cloud.spec.ts (playwright.config.ts).
 
 /** The output of `npx aula-cloud <args>` in `app`: its exit code, and its output. */
 function aulaCloud(app: string, ...args: string[]): { status: number | null | undefined; output: string } {

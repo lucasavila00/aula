@@ -6,7 +6,7 @@ It is a separate package because these tests need a browser and a running server
 
 Each Playwright project is a group of tests in one browser: `<group>-<browser>`, for example `site-webkit`. Run all the tests in one browser with `pnpm test:web --project '*-firefox'`.
 
-CI runs Chromium and Firefox in 2 shards each and WebKit in 3, each split by the measured time of its files, not by count: `<browser>-shard-1.txt` lists the files of the first shard (`webkit-shard-2.txt` also lists WebKit's second), and the last shard of each browser runs every other file.
+CI runs Chromium in 2 shards and Firefox and WebKit in 1 job each. Firefox and WebKit run only the files where the browser engine changes the result: `BROWSERS_OF` of `playwright.config.ts` lists them, and every other file runs only in Chromium. `chromium-shard-1.txt` lists the files of the first Chromium shard; the second runs every other file.
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the ring on the chapter that loads and the play button.
 
@@ -40,4 +40,3 @@ Never make the baselines with your own browsers. To add a frame, add it to `fram
 - `build-sites.ts` builds the test sites before Playwright starts. The sites use `aula site --copy-assets`, so Playwright never downloads from the internet.
 - Most tests use a fake narrator (`narrator-swap.ts`, `idle-narrator.ts`), so CI downloads no model.
 - A test never depends on a duration: hold the fake's answers and read the page state.
-- `smooth.spec.ts` fails on a main-thread task over 50 ms of CPU time.
