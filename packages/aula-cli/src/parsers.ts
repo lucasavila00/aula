@@ -21,6 +21,36 @@ export interface CliPackageJson {
   version: string;
 }
 
+/** One item of a snapshot, as `aula check --snapshot` writes it. */
+interface SnapshotItem {
+  kind: string;
+  seconds?: number | null | undefined;
+  text: string;
+  timing?: string | null | undefined;
+}
+
+/** One chapter of a snapshot. */
+interface SnapshotChapter {
+  id: string;
+  heading: string;
+  fingerprint: string;
+  items: SnapshotItem[];
+}
+
+/** One video of a snapshot. */
+interface SnapshotVideo {
+  id: string;
+  title: string;
+  head: string;
+  chapters: SnapshotChapter[];
+}
+
+/** The snapshot that `aula check --snapshot` writes. */
+export interface Snapshot {
+  aula: string;
+  videos: SnapshotVideo[];
+}
+
 /** `assets/<build>/provided.json` of the page (written by its Vite build): for each package that
  * the player provides, its module in the build's folder and the names that it exports. */
 export type ProvidedModules = Record<string, { file: string; exports: string[] }>;
@@ -30,4 +60,5 @@ export const Parsers = parse.buildParsers<{
   TokensLine: TokensLine;
   SharedFiles: SharedFiles;
   CliPackageJson: CliPackageJson;
+  Snapshot: Snapshot;
 }>();

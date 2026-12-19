@@ -167,6 +167,20 @@ export const COMMANDS = {
     description:
       "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module.",
   },
+  diff: {
+    arguments: [
+      {
+        name: "<base.json>",
+        kind: "optional",
+        about: "the snapshot before the change (default: no base, so each video is new)",
+      },
+      { name: "<head.json>", about: "the snapshot after the change" },
+    ],
+    options: [],
+    summary: "What changed between two snapshots: each video and chapter, and the timeline diff.",
+    description:
+      "Compares two snapshots made by `aula check --snapshot`: the base and the head, or only the head when no base is given (then each video is new). It reads only the snapshots: no repository, no aula.json, no source file and no git. It prints one JSON object with the aula versions, each video's state, head and chapters, and the line diff of the timeline of each changed chapter. Chapters whose items are equal have a null timeline. A new aula version changes every chapter and makes every video whole.",
+  },
   tokens: {
     arguments: [],
     options: ["--video", "--include-drafts", "--language"],
