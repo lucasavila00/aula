@@ -200,6 +200,45 @@ describe("buildHost", () => {
     narrator.port2.close();
   });
 
+  test("the thumbnail modules of a wave are all asked for before the build draws any of them", async () => {
+    await using run = await videoRun(await nodeEngine());
+    const modules: ReturnType<typeof Promise.withResolvers<{ default: AulaThumbnail }>>[] = [];
+    const project = AulaVideo({
+      thumbnail: () => {
+        const module = Promise.withResolvers<{ default: AulaThumbnail }>();
+        modules.push(module);
+        return module.promise;
+      },
+      id: "demo",
+      music: false,
+      title: say`Demo`,
+      chapters: [],
+    });
+    const drawn: number[] = [];
+    const send = buildHost(
+      buildBag(
+        () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        nothingAsked(),
+        new MessageChannel().port1,
+        ONE_WORKER,
+      ),
+      (message) => {
+        if (message.kind === "thumbnailed") drawn.push(message.id);
+      },
+      () => undefined,
+      { picked: null },
+    );
+    send({ kind: "thumbnail", id: 1, name: "demo" });
+    send({ kind: "thumbnail", id: 2, name: "demo" });
+    await expect.poll(() => modules.length).toBe(2);
+    // The first module is ready, but the build waits for the second module before drawing either.
+    modules[0]?.resolve({ default: AulaThumbnail(() => m.Circle()) });
+    await Promise.resolve();
+    expect(drawn).toEqual([]);
+    modules[1]?.resolve({ default: AulaThumbnail(() => m.Circle()) });
+    await expect.poll(() => drawn.toSorted((a, b) => a - b)).toEqual([1, 2]);
+  });
+
   test("the stills of a chapter (#1265): its scene on the estimated clock, the frame of each paragraph's still in it, and the notes of its show rows; a chapter that the video does not have has none", async () => {
     await using run = await videoRun(await nodeEngine());
     const chapter = AulaChapter({
