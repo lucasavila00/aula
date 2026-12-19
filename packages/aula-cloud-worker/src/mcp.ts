@@ -11,7 +11,7 @@ import { draftState, refsOf, versionsAt } from "./cache.ts";
 import type { Env, Settings } from "./env.ts";
 import { archivedRepositories, archivedRepository } from "./records.ts";
 import { cloneCommand, headerKey, remote, repositoryNames, REPOSITORY_RULE, validRepository } from "./repos.ts";
-import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show } from "./show.ts";
+import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, probeFiles, show } from "./show.ts";
 
 /** The answer of a tool: its text, an error when refused. */
 const answer = (message: string, refused: boolean): CallToolResult => ({
@@ -111,6 +111,8 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
       description: `Lists the repositories (the folders with aula.json) that the app keeps in git: the latest version of each (its number and title), main, and the last commit of each open draft: the links of its videos when its build (npm ci, aula check, aula site) passed, its errors when it failed, then the time of each step of the build; or, while it runs, "building: <step>, <seconds since the push> s". A failed build shows the step that failed ("npm ci failed:", "aula check failed:" or "aula site failed:") and the last ${ERRORS} characters of the output of that step. When a passed build used an older aula than this app, the line of the commit says aula <version> (the app is on <version>). The links of main are the published links (/r/<repository>/<video>/); the links of each draft are of its commit (/r/<repository>/@<commit>/<video>/). A published or closed draft is not listed; a push of new commits opens it again.`,
     },
     async () => {
+      // Spike #2142: step 7 of the probe checks that the nested frame of the card cannot call list.
+      console.log(JSON.stringify({ message: "aula-cloud mcp tool call", tool: "list" }));
       const archived = new Set(await archivedRepositories(env.DB));
       const names = (await repositoryNames(env.ARTIFACTS)).filter((name) => !archived.has(name));
       if (names.length === 0)
@@ -252,14 +254,33 @@ export function mcpServer(env: Env, config: Settings, user: string, personName: 
     async ({ links }) => {
       const shown = await show(env, config, links);
       if ("refused" in shown) return answer(`show refused:\n${shown.refused}`, true);
+      const first = shown.cards[0];
+      const probe = first == null ? null : await probeFiles(env, config, first.link);
       return {
         content: [{ type: "text", text: shown.cards.map(cardLine).join("\n") }],
-        structuredContent: { cards: shown.cards },
+        structuredContent: { cards: shown.cards, probe },
       };
     },
   );
+  // Spike #2142: a tool that only the card can call (step 8 of the probe).
+  server.registerTool(
+    "probe",
+    {
+      description: "Answers ok. Only the card of show calls it.",
+      _meta: { ui: { resourceUri: CARD_URI, visibility: ["app"] } },
+    },
+    () => answer("ok", false),
+  );
   server.registerResource("videos", CARD_URI, { title: "The videos", mimeType: CARD_TYPE }, (uri) => ({
-    contents: [{ uri: uri.href, mimeType: CARD_TYPE, text: cardHtml() }],
+    contents: [
+      {
+        uri: uri.href,
+        mimeType: CARD_TYPE,
+        text: cardHtml(),
+        // Spike #2142: the card may load and fetch the files of the media origin.
+        _meta: { ui: { csp: { resourceDomains: [config.media.origin], connectDomains: [config.media.origin] } } },
+      },
+    ],
   }));
   return server;
 }

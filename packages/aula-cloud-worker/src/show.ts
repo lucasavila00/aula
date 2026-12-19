@@ -86,3 +86,39 @@ export async function show(
   if (refused.length > 0) return { refused: refused.join("\n") };
   return { cards: answers.flatMap((answer) => ("refused" in answer ? [] : [answer])) };
 }
+
+/** Spike #2142: the URLs of the media origin that the probe of the card loads: one module, the
+ * engine `.wasm` (the largest `aula.core*.wasm`) and the audio worklet of the player of the site
+ * of the first link. */
+export interface ProbeFiles {
+  readonly aula: string;
+  readonly site: string;
+  readonly module: string;
+  readonly engine: string;
+  readonly worklet: string;
+}
+
+export async function probeFiles(env: Env, config: Settings, link: string): Promise<ProbeFiles | null | undefined> {
+  const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?/.exec(new URL(link).pathname);
+  const repository = built?.[1];
+  if (repository == null) return null;
+  const at = built?.[2] ?? (await mainOf(env, repository));
+  if (at == null) return null;
+  const build = await readBuild(env.BUNDLES, repository, at);
+  if (build == null || "errors" in build) return null;
+  const site = await readSite(env.BUNDLES, build.site);
+  if (site == null) return null;
+  const prefix = `players/${site.aula}/`;
+  const { objects } = await env.BUNDLES.list({ prefix: `${prefix}assets/` });
+  const named = (pattern: RegExp) =>
+    objects
+      .filter(({ key }) => pattern.test(key))
+      .toSorted((a, b) => b.size - a.size)[0]
+      ?.key.slice(prefix.length);
+  const module = named(/\/rolldown-runtime-[^/]+\.js$/);
+  const engine = named(/\/aula\.core[^/]*\.wasm$/);
+  const worklet = named(/\/player-worklet-[^/]+\.js$/);
+  if (module == null || engine == null || worklet == null) return null;
+  const url = (path: string) => new URL(`/s/${build.site}/${path}`, config.media).href;
+  return { aula: site.aula, site: build.site, module: url(module), engine: url(engine), worklet: url(worklet) };
+}

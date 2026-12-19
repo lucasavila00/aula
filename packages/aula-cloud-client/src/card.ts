@@ -7,11 +7,18 @@
 import type { Card } from "aula-cloud-core";
 
 import { cardView, element, type CardActions } from "./card-view.ts";
+import { probePanel, type ProbeFiles } from "./probe.ts";
 
 /** What a tool call answers: its text, and whether it refused. */
 interface ToolResult {
   readonly content?: readonly { readonly type: string; readonly text?: string | null | undefined }[] | null | undefined;
-  readonly structuredContent?: { readonly cards?: readonly Card[] | null | undefined } | null | undefined;
+  readonly structuredContent?:
+    | {
+        readonly cards?: readonly Card[] | null | undefined;
+        readonly probe?: ProbeFiles | null | undefined;
+      }
+    | null
+    | undefined;
   readonly isError?: boolean | null | undefined;
 }
 
@@ -67,6 +74,13 @@ function render(result: ToolResult): void {
     return;
   }
   for (const card of result.structuredContent?.cards ?? []) list.append(cardView(card, actions));
+  // Spike #2142: the probe of the nested frame.
+  const probe = result.structuredContent?.probe;
+  if (probe == null) {
+    list.append(element("p", "result refused", "Probe: show gave no player files for this video."));
+  } else {
+    list.append(probePanel(probe, (name) => request("tools/call", { name, arguments: {} })));
+  }
 }
 
 window.addEventListener("message", (event) => {

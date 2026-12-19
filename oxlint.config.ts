@@ -299,6 +299,8 @@ export default defineConfig({
           "packages/aula-cli/src/cli.ts",
           // The command of aula-cloud: its one top-level handler.
           "packages/aula-cloud-worker/cli/main.ts",
+          // Spike #2142, not merged: the probe of the card.
+          "packages/aula-cloud-client/src/probe.ts",
           "packages/aula-cli/src/commands.ts",
           "packages/aula-cli/src/pool-node.ts",
           "packages/aula-cli/src/problems.ts",
@@ -618,6 +620,8 @@ export default defineConfig({
         "packages/aula-cloud-worker/src/*.ts",
         // The command of aula-cloud: its entry.
         "packages/aula-cloud-worker/cli/main.ts",
+        // Spike #2142, not merged: the probe of the card.
+        "packages/aula-cloud-client/src/probe.ts",
         "packages/aula-homepage/build.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-player/src/pool/pool-worker-main.ts",

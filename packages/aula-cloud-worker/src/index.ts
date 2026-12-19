@@ -75,13 +75,16 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
   if (id == null) return text(404, "not found");
+  // Spike #2142: the player files of a site, for anyone, with CORS, so that the card of show in
+  // the chat (an opaque origin, no cookie) can load them.
+  const playerPath = decodePath(match?.[2] ?? "");
+  if (playerPath != null && PLAYER_FILES.test(playerPath)) return openPlayerFile(request, env, id, playerPath);
   const access = await authorizeMedia(env.OAUTH_KV, request, url, config, id);
   if ("denied" in access) return access.denied;
   const { setCookie, redirect } = access;
   if (redirect != null) return mediaRedirect(redirect, setCookie);
   const site = await readSite(env.BUNDLES, id);
   if (site == null) return text(404, "no video at this link");
-  const { aula } = site;
   let path = decodePath(match?.[2] ?? "");
   if (path == null) return text(404, "not found");
   if (path === CLOUD_VOICE_FILE) {
@@ -111,20 +114,6 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
     return new Response(request.method === "HEAD" ? null : object.body, { headers });
   }
   if (path === "" || path.endsWith("/")) path += "index.html";
-  if (PLAYER_FILES.test(path)) {
-    // The player of a site is in R2 only (players/<aula>/<path>): this route never gets one from
-    // npm. `player()` (players.ts, build.ts) stored it before the link existed.
-    const object = await env.BUNDLES.get(`players/${aula}/${path}`);
-    if (object == null) return text(404, "not found");
-    const headers = new Headers();
-    headers.set("Content-Type", contentType(path));
-    headers.set("ETag", object.httpEtag);
-    // A player version never changes. An install is private: keep it out of shared caches.
-    headers.set("Cache-Control", "private, max-age=31536000, immutable");
-    for (const [name, value] of ISOLATION) headers.set(name, value);
-    if (setCookie != null) headers.append("Set-Cookie", setCookie);
-    return new Response(request.method === "HEAD" ? null : object.body, { headers });
-  }
   if (siteFile(site, path) == null) return text(404, "not found");
   const etag = JSON.stringify(`${id}:${path}`);
   const headers = new Headers();
@@ -147,6 +136,25 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   }
   const base = new Response(fetched.body, { status: fetched.status, headers });
   return path.endsWith(".html") && fetched.status === 200 && site.cloud != null ? markCloudVoice(base) : base;
+}
+
+/** Spike #2142: a player file of a site with no grant check, `Access-Control-Allow-Origin: *` and
+ * `Cross-Origin-Resource-Policy: cross-origin`. */
+async function openPlayerFile(request: Request, env: Env, id: string, path: string): Promise<Response> {
+  const site = await readSite(env.BUNDLES, id);
+  if (site == null) return text(404, "no video at this link");
+  const object = await env.BUNDLES.get(`players/${site.aula}/${path}`);
+  if (object == null) return text(404, "not found");
+  const headers = new Headers({
+    "Content-Type": contentType(path),
+    ETag: object.httpEtag,
+    "Cache-Control": "private, max-age=31536000, immutable",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+    "Access-Control-Allow-Origin": "*",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+  });
+  return new Response(request.method === "HEAD" ? null : object.body, { headers });
 }
 
 /** Whether an If-None-Match header names the ETag `etag`: the tag, a weak tag, or `*`. */
