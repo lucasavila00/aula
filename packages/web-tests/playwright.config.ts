@@ -159,7 +159,8 @@ export default defineConfig({
   // takes longer: no limit there.
   globalTimeout: process.env.CI ? 8.5 * 60_000 : 0,
   workers: 1,
-  reporter: [["list"]],
+  // Each step with its time: the log of CI shows where a slow test spends it.
+  reporter: [["list", { printSteps: true }]],
   // A service worker (the cross-origin isolation of #933) hides the page's requests from
   // `page.route`, and loads the page again one time. Only isolation.spec.ts allows it. The
   // preview servers send the isolation headers (vite-preview.config.ts), so their pages are

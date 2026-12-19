@@ -54,6 +54,11 @@ class Input {
     return true;
   }
 
+  /** Reads the stream to its end, and drops what it reads. */
+  async drain(): Promise<void> {
+    while (await this.fill(this.ready + 1)) this.offset = this.buffer.length;
+  }
+
   /** The next n bytes, or null at the end of the stream. */
   async take(n: number): Promise<Uint8Array | null | undefined> {
     if (!(await this.fill(n))) return null;
@@ -122,7 +127,12 @@ export async function readTar(
   for (;;) {
     const header = await input.take(512);
     if (header == null) throw notTar("it has no end block");
-    if (header.every((byte) => byte === 0)) return;
+    if (header.every((byte) => byte === 0)) {
+      // tar pads its end to a whole record. The rest is read too: a process in the Container
+      // ends only when all its output is read, and the job waits for its exit code.
+      await input.drain();
+      return;
+    }
     if (field(header.subarray(257, 262)) !== "ustar") throw notTar("a header is not ustar");
     const size = octal(header.subarray(124, 136));
     const type = String.fromCharCode(header[156] ?? 0);
