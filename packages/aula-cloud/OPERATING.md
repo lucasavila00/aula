@@ -12,7 +12,7 @@ This file is for the agent that installs, configures, deploys, upgrades and runs
 | The Worker `aula-cloud` | Cloudflare | `deploy`. |
 | The R2 bucket `aula-cloud-bundles` | Cloudflare | You make it one time. `deploy` and the Worker fill it. |
 | The KV namespace of the binding `OAUTH_KV` | Cloudflare | The first `deploy` makes it. The Worker keeps the MCP clients, their grants and their tokens in it. |
-| The D1 database `aula-cloud` | Cloudflare | You make it one time. `deploy` applies its migrations. |
+| The D1 database `aula-cloud` | Cloudflare | You make it one time. `deploy` applies its migrations. The Worker makes the `preferences` table on its first use. |
 | The git repositories of the videos | Cloudflare Artifacts, the namespace `default` | The Worker. |
 | The client of the app | The OIDC issuer | You, or the admin of the issuer. |
 
@@ -289,7 +289,7 @@ npx aula-cloud deploy
 
 - An install goes from each version to each later version in one `deploy`.
 - An old video continues to play on the player of its aula version. The Worker keeps the players of the aula versions that sites used in R2.
-- An upgrade copies the hosted files of the new version and adds its D1 migrations. It copies no player.
+- An upgrade copies the hosted files of the new version and adds its D1 migrations. It copies no player. The `preferences` table of each person is kept.
 - There is no downgrade: `deploy` and `dev` stop when `.aula-cloud/` is of a later version.
 - With [Deploy from CI](README.md#deploy-from-ci), an upgrade is the merge of the pull request of the dependency bot. Then do not deploy from your machine too.
 

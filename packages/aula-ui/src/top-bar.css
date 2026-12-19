@@ -106,3 +106,107 @@
     padding: 0 16px;
   }
 }
+.aula-top-bar-profile {
+  position: relative;
+}
+.aula-top-bar-profile-button {
+  gap: 4px;
+  padding: 0 8px;
+}
+.aula-top-bar-chevron {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: oklch(48% 0 0);
+}
+.aula-top-bar-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  display: flex;
+  min-width: 220px;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 8px;
+  background: #fff;
+  color: oklch(21% 0.006 285.885);
+  box-shadow:
+    0 0 0 1px oklch(14.5% 0 0 / 0.1),
+    0 8px 24px oklch(0% 0 0 / 0.12);
+}
+.aula-top-bar-menu-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+}
+.aula-top-bar-menu-name {
+  font-weight: 600;
+  color: oklch(14.5% 0 0);
+  overflow-wrap: anywhere;
+}
+.aula-top-bar-menu-email {
+  color: oklch(48% 0 0);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.aula-top-bar-menu-separator {
+  height: 1px;
+  margin: 4px -6px;
+  background: oklch(14.5% 0 0 / 0.1);
+}
+.aula-top-bar-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 32px;
+  padding: 0 8px;
+}
+.aula-top-bar-switch {
+  position: relative;
+  display: inline-flex;
+  width: 32px;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  padding: 0;
+  border: 1px solid oklch(48% 0 0 / 0.4);
+  border-radius: 999px;
+  background: oklch(92.2% 0 0);
+  cursor: pointer;
+}
+.aula-top-bar-switch[aria-checked="true"] {
+  border-color: oklch(0.5772 0.2324 260);
+  background: oklch(0.5772 0.2324 260);
+}
+.aula-top-bar-switch-thumb {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+.aula-top-bar-switch[aria-checked="true"] .aula-top-bar-switch-thumb {
+  transform: translateX(14px);
+}
+.aula-top-bar-menu-item {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  align-items: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: oklch(21% 0.006 285.885);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.aula-top-bar-menu-item:hover {
+  background: oklch(97% 0 0);
+}

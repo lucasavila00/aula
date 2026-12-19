@@ -93,13 +93,15 @@ With `VISIBILITY=public` in `.env`, the front page, the repository pages, the de
 | Page | Shows |
 | --- | --- |
 | The front page | Each repository with its published videos, with tabs for the repositories, the builds and the deployments. A repository is one video, one series or a library of series. |
-| A repository | Its published videos, by series, with tabs for its runs, its code and its branches. |
+| A repository | Its published videos, by series, with tabs for its runs, its branches and, with developer mode on, its code. |
 | The builds | Every build of every repository, newest first: its repository, branch, commit, state, time and whether it was published. A build shows its errors, its videos and its deployment. |
 | The deployments | Every publish, newest first: the repository, the commit that became `main`, who published it, how and when, with its published links and its build. |
 | The branches of a repository | Each change that is not published, with the result of its check. |
-| A branch | The new video beside the published video, the code diff, and **Publish**. |
+| A branch | The new video beside the published video, **Publish** and, with developer mode on, the code diff. |
 
-Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user. A video page has it too: the player downloads its description from the media origin, and the breadcrumbs go back to the repository, the branch, the build and the deployment.
+Every page has the same top bar: the name of the app, the breadcrumbs of the page and the signed-in user's profile menu. The menu shows the name and the email, **Developer mode** and **Sign out**. A video page has the same top bar: the player downloads its description from the media origin, and the breadcrumbs go back to the repository, the branch, the build and the deployment.
+
+**Developer mode** is off by default. With it off, a repository page has no **Code** tab and a branch page has no **Code diff against main** section: a person sees only the videos. With it on, the code and the diff are there. The setting belongs to the person and stays on each device and after a sign-out. Developer mode hides the code; it does not protect it: a reader who opens the URL of the Code tab directly still sees it (ADR 25).
 
 **Publish** works when the check of the branch passed. If it cannot publish, the page shows why. The published link of a video does not change: after a publish it plays the new video.
 

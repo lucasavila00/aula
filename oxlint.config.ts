@@ -335,6 +335,8 @@ export default defineConfig({
           "packages/aula-cloud-worker/src/upload.ts#store",
           "packages/aula-cloud-worker/src/upload.ts#parseManifest",
           "packages/aula-cloud-worker/src/upload.ts#isSiteList",
+          // A body of POST /api/preferences that is not JSON is a 400, not a crash of the Worker.
+          "packages/aula-cloud-worker/src/preferences.ts#preferenceBody",
         ],
       },
     ],
