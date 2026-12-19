@@ -6,7 +6,7 @@ The data of aula-cloud's web pages and chat cards, and the link formats that the
 | --- | --- |
 | `src/pages.ts` | `Check`, `Video`, `Series`, `RepositoryRow`, `Published`, `BranchRow`, `Verdict`, `BranchReview`, `PublishRefusal`, `CommitRow`, `CommitDetail`, `BranchVideo`, `CodeLocation`, the props of each page, the older-aula warning (`behindWarning`, `behindListLine`), and the link formats (`repositoryUrl`, `branchUrl`, `verdictUrl`, `commitsUrl`, `commitUrl`, `buildUrl`, `codeUrl`, `splitCodePath`, `videoLinks`). The web app URLs use `/projects/` and `/drafts/`. |
 | `src/diff.ts` | `Snapshot` and its items, chapters and videos, `Diff` and its videos and chapters, and `StoredDiff` with its base commit. |
-| `src/card.ts` | `Card`, the data of one card of the tool `show`, and `cardLine`. |
+| `src/card.ts` | `Card`, the data of one card of the tool `show` (the title, project, draft or published, and link), and `cardLine`. |
 | `src/index.ts` | The package entry: every type and helper above. |
 
 `aula-cloud-worker` uses it for the props that it sends and the cards that it returns; `aula-cloud-client` uses it for the pages and the card view. The shared types make a wrong prop a type error in both.

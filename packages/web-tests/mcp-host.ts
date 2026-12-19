@@ -3,8 +3,8 @@
 // another origin (the sandbox proxy), which puts the HTML of `resources/read` into a frame of its
 // own with the default CSP of the MCP Apps specification. The host and the view speak JSON-RPC
 // over postMessage, through the proxy: the host answers `ui/initialize` with its style variables,
-// sends the input and the result of the tool, calls the MCP server for `tools/call` (with the token
-// of the connector), and keeps each `ui/open-link` and `ui/update-model-context`.
+// sends the input and the result of the tool, and keeps each `ui/open-link`. It also logs each
+// `tools/call` and `ui/update-model-context`, which the card does not make.
 import { expect, type FrameLocator, type Page, type Request } from "@playwright/test";
 
 import { mcp } from "./cloud-setup.ts";
