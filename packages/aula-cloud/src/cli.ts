@@ -54,6 +54,7 @@ const WORKER_SETTINGS = [
   "OIDC_ISSUER",
   "OIDC_CLIENT_ID",
   "AULA_LANGUAGE",
+  "VISIBILITY",
   "UPLOAD_SECRET",
 ] as const;
 
@@ -67,7 +68,7 @@ Commands. Run deploy and dev in the folder of the install (the folder that init 
   aula-cloud help                                     print this text (--help too)
 
 Settings. Each is a line of .env in the folder of the install, or a variable of the environment,
-which wins. deploy needs each one; dev needs only AULA_LANGUAGE and UPLOAD_SECRET:
+which wins. deploy needs each one; dev needs only AULA_LANGUAGE and UPLOAD_SECRET (VISIBILITY defaults to private):
 ${settingLines().join("\n")}
 
 For the operator of an install, OPERATING.md has the first install, the OIDC issuer, the
@@ -322,6 +323,7 @@ async function dev(): Promise<void> {
   const vars: Record<string, string> = {
     ...DEV_URLS,
     AULA_LANGUAGE: value("AULA_LANGUAGE"),
+    VISIBILITY: value("VISIBILITY"),
     UPLOAD_SECRET: value("UPLOAD_SECRET"),
   };
   // The tests point the Worker at a local fake registry of players.

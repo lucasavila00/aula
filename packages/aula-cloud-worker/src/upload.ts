@@ -10,6 +10,7 @@ import { contentType } from "./mime.ts";
 import { concat } from "./pkt.ts";
 import { player } from "./players.ts";
 import { readTar, Refusal } from "./tar.ts";
+import { readToken, signToken } from "./token.ts";
 
 /** How long an upload URL works. */
 const UPLOAD_SECONDS = 3600;
@@ -19,28 +20,12 @@ export const PLAYER_FILES = /^(assets\/|isolation\.js$)/;
 export const MANIFEST = "aula-bundle.json";
 /** The site list of aula site: what the root is, and its series. */
 export const SITE_LIST = /^site-[0-9a-f]+\.json$/;
-const encoder = new TextEncoder();
 
 /** What sites/<id>.json keeps: the aula version, and the path that the link opens. */
 export interface Site {
   readonly aula: string;
   readonly open: string;
 }
-
-function base64url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function fromBase64url(value: string): Uint8Array | null | undefined {
-  if (!/^[A-Za-z0-9_-]*$/.test(value)) return null;
-  const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-}
-
-const hmacKey = (secret: string): Promise<CryptoKey> =>
-  crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 
 /** 12 random letters and digits of base32: the id of a link. */
 export function randomId(): string {
@@ -51,27 +36,28 @@ export function randomId(): string {
 /** A new upload URL of the app. */
 export async function uploadUrl(config: Settings): Promise<string> {
   const claims = { id: randomId(), exp: Math.floor(Date.now() / 1000) + UPLOAD_SECONDS };
-  const payload = base64url(encoder.encode(JSON.stringify(claims)));
-  const signature = await crypto.subtle.sign("HMAC", await hmacKey(config.secret), encoder.encode(payload));
-  return `${config.app.origin}/upload/${payload}.${base64url(new Uint8Array(signature))}`;
+  const token = await signToken(config.secret, claims);
+  return `${config.app.origin}/upload/${token}`;
 }
 
-/** The claims of an upload token, or null when this app did not sign it. */
-async function readToken(token: string, secret: string): Promise<{ id: string; exp: number } | null | undefined> {
-  const [payload, signature, ...rest] = token.split(".");
-  const bytes = fromBase64url(signature ?? "");
-  const json = fromBase64url(payload ?? "");
-  if (payload == null || payload === "" || bytes == null || json == null || rest.length > 0) return null;
-  const valid = await crypto.subtle.verify("HMAC", await hmacKey(secret), bytes, encoder.encode(payload));
-  if (!valid) return null;
-  // The app signed it, so it is the JSON that uploadUrl wrote.
-  const claims: unknown = JSON.parse(new TextDecoder().decode(json));
-  return { id: String(Reflect.get(Object(claims), "id")), exp: Number(Reflect.get(Object(claims), "exp")) };
+/** The claims of an upload token, or null when this app did not sign it or it is a token of
+ * another use (a media grant or cookie). */
+export async function uploadClaims(
+  token: string,
+  secret: string,
+): Promise<{ id: string; exp: number } | null | undefined> {
+  const claims = await readToken(secret, token);
+  if (claims == null) return null;
+  const id = Reflect.get(claims, "id");
+  const exp = Reflect.get(claims, "exp");
+  if (Reflect.get(claims, "kind") != null) return null;
+  if (typeof id !== "string" || id === "" || typeof exp !== "number" || !Number.isFinite(exp)) return null;
+  return { id, exp };
 }
 
 /** The upload at /upload/<token>. */
 export async function receive(request: Request, env: Env, config: Settings, token: string): Promise<Response> {
-  const claims = await readToken(token, config.secret);
+  const claims = await uploadClaims(token, config.secret);
   if (claims == null) return text(401, "this is not an upload URL of this app: call the tool upload for one");
   if (claims.exp * 1000 < Date.now()) return text(401, "this upload URL expired: call the tool upload for a new one");
   const used = `used/${claims.id}`;

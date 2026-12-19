@@ -8,7 +8,9 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | --- | --- |
 | `src/index.ts` | The entry: the routes of the app and of the media origin. |
 | `src/auth.ts` | The check of the OIDC tokens, of `/mcp` and of the web app. |
-| `src/session.ts` | The sign-in of the web app (`/login`, `/callback`) and its session cookie. |
+| `src/session.ts` | The sign-in of the web app (`/login`, `/callback`), its session cookie, and the level of a request (reader or writer). |
+| `src/media-auth.ts` | The sign-in of the media origin on a private install: the signed grant in a link, and its cookie for one site. |
+| `src/token.ts` | The signed tokens of the app (upload URLs, media grants and media cookies), kept apart by their `kind`. |
 | `src/web.ts` | The web app: its pages and actions, and the handler of the git views at `/api/artifacts/`. |
 | `src/inertia.ts` | The Inertia protocol: a page as HTML or JSON, and the redirects. |
 | `web/main.tsx`, `web/pages.tsx` | The web app in the browser: Inertia renders the component of each page. |

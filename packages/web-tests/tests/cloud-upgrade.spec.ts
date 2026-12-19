@@ -126,6 +126,9 @@ test("aula-cloud: an upgrade keeps the links and the data, and a missing setting
   const app = join(temp.path, "videos-app");
   run("node", [join(n, "package/dist/cli.js"), "init", app, "--language", "en"], temp.path);
   await install(app, join(temp.path, "cloud-n.tgz"), players);
+  // This test checks the upgrade of the links and the data, not the sign-in of a private install:
+  // a public install keeps the uploaded link open without a session.
+  await setEnv(app, "VISIBILITY", "public");
 
   await test.step("a setting that .env does not have stops dev and deploy --dry-run before they write", async () => {
     await setEnv(app, "UPLOAD_SECRET", null);

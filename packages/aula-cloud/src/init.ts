@@ -30,6 +30,7 @@ MEDIA_URL=https://media.example.com
 OIDC_ISSUER=https://keycloak.example.com/realms/videos
 OIDC_CLIENT_ID=aula-cloud
 AULA_LANGUAGE=${language}
+VISIBILITY=private
 UPLOAD_SECRET=${secret}
 CLOUDFLARE_ACCOUNT_ID=
 CLOUDFLARE_API_TOKEN=

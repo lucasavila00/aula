@@ -15,10 +15,13 @@ import { createMcpHandler } from "agents/mcp/server";
 import { signedIn, unauthorized } from "./auth.ts";
 import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
+import { away } from "./inertia.ts";
 import { readBuild, readHosted } from "./build.ts";
+import { authorizeMedia, mediaUrl } from "./media-auth.ts";
 import { mcpServer } from "./mcp.ts";
 import { contentType } from "./mime.ts";
 import { mainOf } from "./repos.ts";
+import { levelOf } from "./session.ts";
 import { web } from "./web.ts";
 import { PLAYER_FILES, receive, type Site } from "./upload.ts";
 
@@ -37,7 +40,7 @@ export default {
   async fetch(request, env, ctx) {
     const config = settings(env);
     const url = new URL(request.url);
-    if (url.host === config.media.host) return media(request, url, env);
+    if (url.host === config.media.host) return media(request, url, env, config);
     if (
       url.pathname === "/.well-known/oauth-protected-resource" ||
       url.pathname === "/.well-known/oauth-protected-resource/mcp"
@@ -63,13 +66,19 @@ export default {
       return receive(request, env, config, upload);
     }
     const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(.*)$/.exec(url.pathname);
-    if (built?.[1] != null) return builtLink(env, config, built[1], built[2], built[3] ?? "");
+    if (built?.[1] != null) {
+      const denied = await linkAway(request, url, config);
+      if (denied != null) return denied;
+      return builtLink(env, config, built[1], built[2], built[3] ?? "");
+    }
     const link = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
     if (link != null) {
+      const denied = await linkAway(request, url, config);
+      if (denied != null) return denied;
       const site = await env.BUNDLES.get(`sites/${link}.json`);
       if (site == null) return text(404, "no video at this link");
       const { open } = await site.json<Site>();
-      return Response.redirect(`${config.media.origin}/s/${link}/${open}`, 302);
+      return Response.redirect(await mediaUrl(config, link, open), 302);
     }
     // The web app: its pages are isolated too, so that the players in their frames are.
     const page = await web(request, url, env, config);
@@ -78,9 +87,21 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/** Sends the browser to sign in when a link needs a session and the request has none: on a
+ * private install, with no session, levelOf gives null. */
+async function linkAway(request: Request, url: URL, config: Settings): Promise<Response | null | undefined> {
+  if ((await levelOf(request, config)) != null) return null;
+  return away(request, `/login?next=${encodeURIComponent(url.pathname)}`);
+}
+
+/** The page of the published videos of a repository. */
+const repositoryPage = (repository: string): Response =>
+  new Response(null, { status: 302, headers: { Location: `/repositories/${encodeURIComponent(repository)}` } });
+
 /** The link of a video of a repository: /r/<repository>/@<commit>/<video>/ plays the build of a
  * commit, /r/<repository>/<video>/ the build of main (the published video). It sends the viewer
- * to the site of the build on the media origin. */
+ * to the site of the build on the media origin, or to the page of the published videos when main
+ * has no video at the root (a series or a library). */
 async function builtLink(
   env: Env,
   config: Settings,
@@ -94,15 +115,25 @@ async function builtLink(
   if (at == null) return text(404, `${repository} has no published video`);
   const build = await readBuild(env.BUNDLES, repository, at);
   if (build == null) return text(404, `${at} has no build yet`);
-  if ("errors" in build || !build.videos.includes(video)) return text(404, "no video at this link");
-  return Response.redirect(`${config.media.origin}/s/${build.site}/${video === "" ? "" : `${video}/`}`, 302);
+  if ("errors" in build || !build.videos.includes(video)) {
+    if (commit == null && path === "") return repositoryPage(repository);
+    return text(404, "no video at this link");
+  }
+  return Response.redirect(await mediaUrl(config, build.site, video === "" ? "" : `${video}/`), 302);
 }
 
 /** The media origin: /s/<id>/<path>, the files of an upload, and the player of its aula version. */
-async function media(request: Request, url: URL, env: Env): Promise<Response> {
+async function media(request: Request, url: URL, env: Env, config: Settings): Promise<Response> {
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
   if (id == null) return text(404, "not found");
+  const open = (await levelOf(null, config)) != null;
+  let setCookie: string | null | undefined;
+  if (!open) {
+    const access = await authorizeMedia(request, url, config, id);
+    if ("denied" in access) return access.denied;
+    setCookie = access.setCookie;
+  }
   const site = await env.BUNDLES.get(`sites/${id}.json`);
   if (site == null) return text(404, "no video at this link");
   const { aula } = await site.json<Site>();
@@ -117,9 +148,10 @@ async function media(request: Request, url: URL, env: Env): Promise<Response> {
     const headers = new Headers();
     headers.set("Content-Type", contentType(path));
     headers.set("ETag", object.httpEtag);
-    // A player version never changes.
-    headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    // A player version never changes. A private install keeps it out of shared caches.
+    headers.set("Cache-Control", `${open ? "public" : "private"}, max-age=31536000, immutable`);
     for (const [name, value] of ISOLATION) headers.set(name, value);
+    if (setCookie != null) headers.append("Set-Cookie", setCookie);
     return new Response(request.method === "HEAD" ? null : object.body, { headers });
   }
   const object = await env.BUNDLES.get(`sites/${id}/${path}`);
@@ -128,10 +160,11 @@ async function media(request: Request, url: URL, env: Env): Promise<Response> {
   object.writeHttpMetadata(headers);
   headers.set("ETag", object.httpEtag);
   // A link never changes what it plays.
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  headers.set("Cache-Control", `${open ? "public" : "private"}, max-age=31536000, immutable`);
   for (const [name, value] of ISOLATION) headers.set(name, value);
   // The page of a video plays in a frame of the web app, on the app's origin.
   if (path.endsWith(".html")) headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+  if (setCookie != null) headers.append("Set-Cookie", setCookie);
   return new Response(request.method === "HEAD" ? null : object.body, { headers });
 }
 

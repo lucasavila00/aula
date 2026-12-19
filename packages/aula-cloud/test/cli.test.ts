@@ -23,6 +23,7 @@ test("help and --help print the commands, the settings of .env and where OPERATI
     "OIDC_ISSUER",
     "OIDC_CLIENT_ID",
     "AULA_LANGUAGE",
+    "VISIBILITY",
     "UPLOAD_SECRET",
     "CLOUDFLARE_ACCOUNT_ID",
     "CLOUDFLARE_API_TOKEN",

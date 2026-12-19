@@ -1,13 +1,13 @@
-// The web app of the app's origin: a person sees the published videos of every repository
-// and of each of its series, the branches of each, what a branch changes, in the
+// The web app of the app's origin: a reader sees the published videos of every repository and
+// of each of its series; a writer also sees the branches of each, what a branch changes, in the
 // code and in the player, and publishes it. The agent writes every change; the web app writes no
-// video.
+// video. Only levelOf (session.ts) tells a reader from a writer.
 //
 // Each page is a route here that reads its data and answers an Inertia page (inertia.ts): the
 // React component of web/pages.tsx and its props. Each action (create, delete, Publish) is a
 // route that does the work and redirects. The git views are Cloudflare's: the handler of
 // @cloudflare/artifacts at /api/artifacts/ serves the reads of the Kumo block and of its hooks,
-// and only to a person who signed in (session.ts). Nothing writes through it.
+// and only to a writer (session.ts). Nothing writes through it.
 
 import { createArtifactsClient } from "@cloudflare/artifacts";
 import { type AuthorizeRule, createArtifactsHandler, createBindingTransport } from "@cloudflare/artifacts/server";
@@ -23,7 +23,7 @@ import {
   repository as openRepository,
   validRepository,
 } from "./repos.ts";
-import { callback, hasSession, login, logout, sessionUser, signedOut } from "./session.ts";
+import { callback, levelOf, login, logout, sessionUser, signedOut, type Level } from "./session.ts";
 import { MANIFEST, SITE_LIST } from "./upload.ts";
 
 /** The namespace of the binding ARTIFACTS, as the handler and the block name it. */
@@ -38,7 +38,7 @@ function artifactsHandler(env: Env, config: Settings): (request: Request) => Pro
   const found = handlers.get(env.ARTIFACTS);
   if (found != null) return found;
   const reads: AuthorizeRule = async (request) =>
-    (await hasSession(request, config)) ? true : { allowed: false, status: 401, message: "sign in again" };
+    (await levelOf(request, config)) === "writer" ? true : { allowed: false, status: 401, message: "sign in again" };
   const handler = createArtifactsHandler({
     namespaces: { [NAMESPACE]: env.ARTIFACTS },
     basePath: API,
@@ -152,9 +152,14 @@ async function publishedOf(env: Env, config: Settings, repository: string): Prom
   };
 }
 
-/** A page, with the signed-in user that each page shows. */
-const page = (request: Request, component: string, props: Props): Response =>
-  inertiaPage(request, component, { user: sessionUser(request), ...props });
+/** A page, with the level of the visitor and the signed-in user that a writer page shows. A
+ * reader has no user. */
+const page = (request: Request, level: Level, component: string, props: Props): Response =>
+  inertiaPage(request, component, {
+    level,
+    ...(level === "writer" ? { user: sessionUser(request) } : {}),
+    ...props,
+  });
 
 /** The commit of each branch of a repository (main too), or null when there is no repository. */
 async function refsOf(env: Env, repository: string): Promise<{ name: string; commit: string }[] | null | undefined> {
@@ -177,7 +182,13 @@ async function repositories(env: Env): Promise<string[]> {
 }
 
 /** The page of the published videos of each repository: the videos of the build of its main. */
-async function videosPage(request: Request, env: Env, config: Settings, errors: Props): Promise<Response> {
+async function videosPage(
+  request: Request,
+  env: Env,
+  config: Settings,
+  level: Level,
+  errors: Props,
+): Promise<Response> {
   const rows = await Promise.all(
     (await repositories(env)).map(async (repository) => {
       const { kind, series } = await publishedOf(env, config, repository);
@@ -188,14 +199,20 @@ async function videosPage(request: Request, env: Env, config: Settings, errors: 
       };
     }),
   );
-  return page(request, "Videos", { repositories: rows, errors });
+  return page(request, level, "Videos", { repositories: rows, errors });
 }
 
 /** The page of a repository: the published videos of its main, by series. */
-async function mainPage(request: Request, env: Env, config: Settings, repository: string): Promise<Response> {
+async function mainPage(
+  request: Request,
+  env: Env,
+  config: Settings,
+  level: Level,
+  repository: string,
+): Promise<Response> {
   if ((await refsOf(env, repository)) == null) return text(404, `there is no repository ${repository}`);
   const { kind, series } = await publishedOf(env, config, repository);
-  return page(request, "Repository", { repository, kind, series });
+  return page(request, level, "Repository", { repository, kind, series });
 }
 
 /** The page of the branches of a repository (not main): the last commit of each, and its check. */
@@ -217,7 +234,10 @@ async function branchesPage(request: Request, env: Env, repository: string): Pro
       check: check(await readBuild(env.BUNDLES, repository, commit)),
     });
   }
-  return page(request, "Branches", { repository, branches: rows.toSorted((a, b) => a.name.localeCompare(b.name)) });
+  return page(request, "writer", "Branches", {
+    repository,
+    branches: rows.toSorted((a, b) => a.name.localeCompare(b.name)),
+  });
 }
 
 /** The page of a branch: its diff against main (the hooks of the Artifacts SDK), its check, and
@@ -238,7 +258,7 @@ async function branchPage(
   const built = await readBuild(env.BUNDLES, repository, commit);
   const published = main == null ? [] : foldersOf(await readBuild(env.BUNDLES, repository, main));
   const mains = videoLinks(config.app, repository, published, null);
-  return page(request, "Branch", {
+  return page(request, "writer", "Branch", {
     repository,
     branch,
     commit,
@@ -269,22 +289,39 @@ export async function web(
   if (pathname === "/login") return login(url, config);
   if (pathname === "/callback") return callback(request, url, config);
   if (pathname === "/signed-out") return signedOut(config);
-  if (pathname.startsWith(`${API}/`)) return artifactsHandler(env, config)(request);
+  if (pathname.startsWith(`${API}/`)) {
+    // A reader gets the answer of no route, not 403, so branch names do not leak.
+    if ((await levelOf(request, config)) === "reader") return text(404, "not found");
+    return artifactsHandler(env, config)(request);
+  }
   const route = /^\/(?:logout|repositories(?:\/([^/]+)(\/branches(?:\/(.+))?)?)?)?$/.exec(pathname);
   if (route == null) return null;
-  if (!(await hasSession(request, config))) return away(request, `/login?next=${encodeURIComponent(pathname)}`);
+  const level = await levelOf(request, config);
+  if (level == null) return away(request, `/login?next=${encodeURIComponent(pathname)}`);
   const method = request.method;
+  const [, repository, rest, branch] = route;
+  if (level === "reader") {
+    if (method !== "GET") return text(404, "not found");
+    if (repository == null) {
+      if (pathname === "/") return videosPage(request, env, config, level, {});
+      return text(404, "not found");
+    }
+    if (rest == null) {
+      if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
+      return mainPage(request, env, config, level, repository);
+    }
+    return text(404, "not found");
+  }
   // An action comes from a page of the app: a cookie of another site's request does nothing.
   if (method !== "GET" && method !== "HEAD" && request.headers.get("Origin") !== config.app.origin) {
     return text(403, "an action of the web app comes from its own pages");
   }
   if (pathname === "/logout") return method === "POST" ? logout(request, config) : text(405, "sign out with POST");
-  const [, repository, rest, branch] = route;
   if (repository == null) {
-    if (method === "GET" && pathname === "/") return videosPage(request, env, config, {});
+    if (method === "GET" && pathname === "/") return videosPage(request, env, config, level, {});
     if (method === "POST" && pathname === "/repositories") {
       const name = await field(request, "name");
-      if (!validRepository(name)) return videosPage(request, env, config, { name: REPOSITORY_RULE });
+      if (!validRepository(name)) return videosPage(request, env, config, level, { name: REPOSITORY_RULE });
       using repo = await makeRepository(env.ARTIFACTS, name);
       return redirect(`/repositories/${name}`);
     }
@@ -292,7 +329,7 @@ export async function web(
   }
   if (!validRepository(repository)) return text(404, REPOSITORY_RULE);
   if (rest == null) {
-    if (method === "GET") return mainPage(request, env, config, repository);
+    if (method === "GET") return mainPage(request, env, config, level, repository);
     if (method === "DELETE") {
       await env.ARTIFACTS.delete(repository);
       return redirect("/");
