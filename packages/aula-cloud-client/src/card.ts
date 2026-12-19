@@ -3,9 +3,10 @@
 // (`ui/open-link`). The card does not publish.
 //
 // A click on Play calls the tool watch through the host, gets `card.html` of the player from the
-// media origin with `fetch`, adds `<base href>` (the folder of the player) and
-// `<meta name="aula-site">` (the URL of the video), and plays it in a nested frame of a `blob:`
-// document with `sandbox="allow-scripts"`. The code of the video runs there, in an opaque origin:
+// media origin with `fetch`, makes each URL of it absolute (no `<base>`: Claude's CSP has
+// `base-uri 'self'`), adds `<meta name="aula-site">` (the URL of the video), and plays it in a
+// nested frame of a `blob:` document with `sandbox="allow-scripts"`. The code of the video runs
+// there, in an opaque origin:
 // the card handles only the messages of the host (`window.parent`), so that frame cannot call a
 // tool. The card itself loads no script of the media origin and puts none of its HTML in its own
 // document.
@@ -64,10 +65,6 @@ function applyContext(context: unknown): void {
   }
 }
 
-/** A value in a double-quoted attribute of HTML. */
-const attribute = (value: string): string =>
-  value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
-
 /** The `blob:` document of the player of the video of `link`, or why it does not play. */
 async function playerFrame(link: string): Promise<{ readonly frame: string } | { readonly refused: string }> {
   const answer = await request("tools/call", { name: "watch", arguments: { link } });
@@ -79,8 +76,20 @@ async function playerFrame(link: string): Promise<{ readonly frame: string } | {
   if (site == null || player == null) return { refused: "watch gave no URL of the video" };
   const page = await fetch(player);
   if (!page.ok) return { refused: `${player}: HTTP ${String(page.status)}` };
-  const head = `<base href="${attribute(new URL("./", player).href)}"><meta name="aula-site" content="${attribute(site)}">`;
-  const html = (await page.text()).replace(/<head[^>]*>/i, (open) => open + head);
+  // An inert copy of the page: no script of it runs here, and it loads nothing. Claude's CSP has
+  // `base-uri 'self'`, so the frame has no `<base>`: each URL of the page is made absolute.
+  const parsed = new DOMParser().parseFromString(await page.text(), "text/html");
+  for (const node of parsed.querySelectorAll("[src], [href]")) {
+    for (const name of ["src", "href"]) {
+      const value = node.getAttribute(name);
+      if (value != null) node.setAttribute(name, new URL(value, player).href);
+    }
+  }
+  const meta = parsed.createElement("meta");
+  meta.name = "aula-site";
+  meta.content = site;
+  parsed.head.prepend(meta);
+  const html = `<!doctype html>\n${parsed.documentElement.outerHTML}`;
   return { frame: URL.createObjectURL(new Blob([html], { type: "text/html" })) };
 }
 

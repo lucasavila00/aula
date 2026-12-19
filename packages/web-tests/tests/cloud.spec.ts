@@ -1315,16 +1315,28 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/`).exec(card)?.[1] ?? "";
     expect(token, "the card URL has a token").not.toBe("");
     // A page of a third origin, with no isolation headers, makes the frame as the card of show
-    // does: a `blob:` document of card.html with its two lines, in a sandbox of scripts only.
+    // does: a `blob:` document of card.html with each URL absolute (no `<base>`) and the meta of
+    // the video, in a sandbox of scripts only.
     const host = "http://localhost:8790";
     const hostPage = (link: string): string => `<!DOCTYPE html>
 <html><body><script type="module">
-const html = await (await fetch(${JSON.stringify(player)})).text();
-const head = '<base href="${player.replace(/card\.html$/, "")}"><meta name="aula-site" content="${link}">';
+const player = ${JSON.stringify(player)};
+const parsed = new DOMParser().parseFromString(await (await fetch(player)).text(), "text/html");
+for (const node of parsed.querySelectorAll("[src], [href]")) {
+  for (const name of ["src", "href"]) {
+    const value = node.getAttribute(name);
+    if (value != null) node.setAttribute(name, new URL(value, player).href);
+  }
+}
+const meta = parsed.createElement("meta");
+meta.name = "aula-site";
+meta.content = ${JSON.stringify(link)};
+parsed.head.prepend(meta);
 const frame = document.createElement("iframe");
 frame.setAttribute("sandbox", "allow-scripts");
 frame.style.cssText = "width: 960px; height: 600px; border: 0";
-frame.src = URL.createObjectURL(new Blob([html.replace("<head>", "<head>" + head)], { type: "text/html" }));
+const html = "<!doctype html>\\n" + parsed.documentElement.outerHTML;
+frame.src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
 document.body.append(frame);
 </script></body></html>`;
     await using context = await browser.newContext();

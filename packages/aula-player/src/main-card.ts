@@ -1,8 +1,10 @@
 // The entry file of the card page, `card.html` (#2144): the player of one video of aula-cloud, in a
-// sandboxed frame that a page of any origin makes from a `blob:` document. The host adds two lines
-// to `card.html`: a `<base href>` at the folder of the player (`/public/player/<player id>/`: the
-// player files are relative to the page) and `<meta name="aula-site" content="…">`, the URL of the
-// page of the video on its site (`/card/<token>/s/<id>/<video>/`, which the tool `watch` gives).
+// sandboxed frame that a page of any origin makes from a `blob:` document. The host makes each URL
+// of `card.html` absolute at the folder of the player (`/public/player/<player id>/`), with no
+// `<base>` (the CSP of Claude has `base-uri 'self'`), and adds `<meta name="aula-site" content="…">`,
+// the URL of the page of the video on its site (`/card/<token>/s/<id>/<video>/`, which the tool
+// `watch` gives). The page reads no base URL of its own: the files of the player resolve from the
+// URL of each module, and those of the site from the site root of that page.
 //
 // It is the app of src/main.ts with other capabilities. The page has an opaque origin and is not
 // cross-origin isolated: it registers no service worker, reads no `localStorage`, no
