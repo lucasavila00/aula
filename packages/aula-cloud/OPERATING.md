@@ -127,17 +127,17 @@ Make one Access for SaaS application with OIDC: `POST /accounts/<account>/access
 
 ## The web app
 
-The app has a page for each repository's videos, code, branches and builds, the history of each branch at `/repositories/<repository>/commits/<branch>`, and one commit at `/repositories/<repository>/commit/<sha>`. The history is the first-parent log of the branch, newest first, 30 commits a page (`?offset=`); each row shows the message, author, time, short hash and the state of the build of that commit (passed, failed or building). A commit page shows its message, the links of its videos when the build passed, and, with developer mode on, its code diff against its parent.
+The web app says project and draft. The page of a project is `/projects/<repository>`. The page of a draft is `/projects/<repository>/drafts/<branch>`. The history of a draft is `/projects/<repository>/commits/<branch>`. One change is `/projects/<repository>/commit/<sha>`. The history is the first-parent log, newest first, 30 commits a page (`?offset=`). Each row shows the message, author and time. The history of `main` also shows who published that version. With developer mode on, a row also shows the short hash and the state of the build. A commit page shows its message, the links of its videos when the build passed, and, with developer mode on, its code diff against its parent.
 
-A branch page has **Approve** and **Ask for changes**. A verdict belongs to the head commit of the branch and to the signed-in writer who gave it; the last verdict of a commit is its state. **Publish** needs an approval of the head commit and a passed check, and the MCP tool `publish` has the same rule. A new push has no verdict. Only the pages write verdicts: no MCP tool writes one. Publish deletes the verdicts of the branch.
+A draft page has **Approve** and **Ask for changes**. A verdict belongs to the head commit of the draft and to the signed-in writer who gave it; the last verdict of a commit is its state. **Publish** needs an approval of the head commit and a passed check, and the MCP tool `publish` has the same rule. A new push has no verdict. Only the pages write verdicts: no MCP tool writes one. Publish deletes the verdicts of the draft.
 
-A reader of a public install sees the history of `main` and its commits only. A writer sees the history of every branch and of `main`. The **History** link of a repository page opens `main`; a branch page has its own **History** link.
+A reader of a public install sees the history of `main` and its commits only. A writer sees the history of every draft and of `main`. The **History** link of a project page opens `main`; a draft page has its own **History** link.
 
 A video link stays on the app: the address bar keeps `/r/<repository>/<video>/` or `/r/<repository>/@<commit>/<video>/`, the app's top bar shows above the video, and the media domain is only the frame. The top bar works for every video, including videos made with an older aula.
 
 ## Archive a repository
 
-A person archives a repository in the web app: the menu of a repository has **Archive**, which asks for the name of the repository before it acts. The Worker writes its row in the D1 table `archived_repositories`; it does not delete the repository. An archived repository is hidden from the pages and from the MCP tools `list` and `show`, its pages and video links give 404, `remote`, push and publish are refused with `the repository <name> is archived`, and a new repository of that name is refused with the same message. Its git repository in Cloudflare Artifacts and its sites in R2 stay.
+A person archives a project in the web app: the menu of a project has **Archive**, which asks for the name of the project before it acts. The Worker writes its row in the D1 table `archived_repositories`; it does not delete the repository. An archived repository is hidden from the pages and from the MCP tools `list` and `show`, its pages and video links give 404, `remote`, push and publish are refused with `the repository <name> is archived`, and a new repository of that name is refused with the same message. Its git repository in Cloudflare Artifacts and its sites in R2 stay.
 
 To restore an archived repository, delete its row in D1:
 

@@ -1,7 +1,7 @@
 // The pages of the web app: each shows the props that its route of the Worker gives
-// (src/web.ts). The front page shows the published videos of each repository under its banner;
-// the page of a repository has tabs for its published videos, its code and its branches. A video
-// opens at its published link, in the player of its aula version. The git views of a branch and
+// (src/web.ts). The front page shows the published videos of each project under its banner;
+// the page of a project has tabs for its published videos and its drafts. A video
+// opens at its published link, in the player of its aula version. The git views of a draft and
 // of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
 // `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
 // handler of the Worker at /api/artifacts/. The pictures are placeholders: what fills them comes
@@ -30,7 +30,6 @@ import {
   commitUrl,
   commitsUrl,
   countLine,
-  deploymentUrl,
   plural,
   repositoryUrl,
   shortTime,
@@ -46,14 +45,10 @@ import {
   type CodeProps,
   type CommitProps,
   type CommitsProps,
-  type DeploymentProps,
-  type DeploymentRow,
-  type DeploymentsProps,
   type Level,
   type Pages,
   type RepositoryBuildsProps,
   type PublishRefusal,
-  type RepositoryDeploymentsProps,
   type RepositoryProps,
   type Video as VideoData,
   type VideoProps,
@@ -152,48 +147,45 @@ function Tabs({
   );
 }
 
-/** The tabs of the home pages: Repositories, Builds (a writer only) and Deployments. */
-function HomeTabs({ current }: { current: "repositories" | "builds" | "deployments" }) {
-  const { level } = usePage<{ level: Level }>().props;
-  const tabs: { id: "repositories" | "builds" | "deployments"; href: string; label: string }[] = [
-    { id: "repositories", href: "/", label: "Repositories" },
+/** The tabs of the home pages: Projects, and Builds with developer mode on. */
+function HomeTabs({ current }: { current: "repositories" | "builds" }) {
+  const { level, bar } = usePage<{ level: Level; bar: TopBarData }>().props;
+  const tabs: { id: "repositories" | "builds"; href: string; label: string }[] = [
+    { id: "repositories", href: "/", label: "Projects" },
   ];
-  if (level === "writer") tabs.push({ id: "builds", href: "/builds", label: "Builds" });
-  tabs.push({ id: "deployments", href: "/deployments", label: "Deployments" });
+  if (level === "writer" && bar.developerMode) tabs.push({ id: "builds", href: "/builds", label: "Builds" });
   return <Tabs label="Home tabs" current={current} tabs={tabs} />;
 }
 
-type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments";
+type RepositoryTab = "videos" | "code" | "branches" | "builds";
 
-/** The tabs of a repository, as GitHub shows them: Videos, Code (with developer mode on),
- * Branches and Builds for a writer, and Deployments for a writer and for a reader. */
+/** The tabs of a project: Videos, Drafts for a writer, and Code and Builds with developer mode on. */
 function RepositoryTabs({ repository, current }: { repository: string; current: RepositoryTab }) {
   const { level, bar } = usePage<{ level: Level; bar: TopBarData }>().props;
   const tabs: { id: RepositoryTab; href: string; label: ReactNode }[] = [
     { id: "videos", href: repositoryUrl(repository), label: "Videos" },
   ];
   if (level === "writer") {
+    tabs.push({ id: "branches", href: `${repositoryUrl(repository)}/drafts`, label: "Drafts" });
     if (bar.developerMode) {
-      tabs.push({
-        id: "code",
-        href: `${repositoryUrl(repository)}/tree`,
-        label: (
-          <>
-            <span aria-hidden="true" className="font-mono text-[13px] text-app-subtle">
-              &lt;&gt;
-            </span>{" "}
-            Code
-          </>
-        ),
-      });
+      tabs.push(
+        {
+          id: "code",
+          href: `${repositoryUrl(repository)}/tree`,
+          label: (
+            <>
+              <span aria-hidden="true" className="font-mono text-[13px] text-app-subtle">
+                &lt;&gt;
+              </span>{" "}
+              Code
+            </>
+          ),
+        },
+        { id: "builds", href: `${repositoryUrl(repository)}/builds`, label: "Builds" },
+      );
     }
-    tabs.push(
-      { id: "branches", href: `${repositoryUrl(repository)}/branches`, label: "Branches" },
-      { id: "builds", href: `${repositoryUrl(repository)}/builds`, label: "Builds" },
-    );
   }
-  tabs.push({ id: "deployments", href: `${repositoryUrl(repository)}/deployments`, label: "Deployments" });
-  return <Tabs label="Repository tabs" current={current} tabs={tabs} />;
+  return <Tabs label="Project tabs" current={current} tabs={tabs} />;
 }
 
 function Shell({
@@ -250,7 +242,7 @@ function VideoFrame({ title, src, full }: { title: string; src: string; full?: b
   );
 }
 
-/** The menu of a repository: Archive. */
+/** The menu of a project: Archive. */
 function RepositoryMenu({ repository }: { repository: string }) {
   const [archiveOpen, setArchiveOpen] = useState(false);
   return (
@@ -332,11 +324,11 @@ function VideoCard({ video, large }: { video: VideoData; large: boolean }) {
   );
 }
 
-/** Creates the repository of the name in the form. */
+/** Creates the project of the name in the form. */
 function create(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
   const name = new FormData(event.currentTarget).get("name");
-  router.post("/repositories", { name: typeof name === "string" ? name : "" });
+  router.post("/projects", { name: typeof name === "string" ? name : "" });
 }
 
 export function Videos({ level, bar, current, repositories, errors }: VideosProps) {
@@ -349,7 +341,7 @@ export function Videos({ level, bar, current, repositories, errors }: VideosProp
           as="h1"
           DANGEROUS_className="text-[28px] leading-9 font-semibold text-app-strong"
         >
-          Repositories
+          Projects
         </Text>
         {level === "writer" && (
           <div className="ml-auto flex items-center gap-2">
@@ -367,9 +359,9 @@ export function Videos({ level, bar, current, repositories, errors }: VideosProp
               </Popover.Trigger>
               <Popover.Content align="end">
                 <form onSubmit={create}>
-                  <Input name="name" label="New repository" {...(errors.name == null ? {} : { error: errors.name })} />
+                  <Input name="name" label="New project" {...(errors.name == null ? {} : { error: errors.name })} />
                   <Button type="submit" variant="primary">
-                    Create repository
+                    Create project
                   </Button>
                 </form>
               </Popover.Content>
@@ -379,7 +371,7 @@ export function Videos({ level, bar, current, repositories, errors }: VideosProp
       </div>
       {repositories.length === 0 ? (
         <Empty
-          title="No repository yet"
+          title="No project yet"
           description={
             level === "writer"
               ? "An agent makes one with the MCP tool remote, or create one here."
@@ -389,7 +381,7 @@ export function Videos({ level, bar, current, repositories, errors }: VideosProp
       ) : (
         <ul className="flex flex-col gap-12 pb-12 upto640:gap-8">
           {repositories.map(({ repository, series, videos }) => (
-            <li key={repository} className="relative flex flex-col gap-4" aria-label={`Repository ${repository}`}>
+            <li key={repository} className="relative flex flex-col gap-4" aria-label={`Project ${repository}`}>
               <Link
                 className={`group/banner flex min-h-32 flex-col justify-end gap-1 rounded-xl px-8 py-6 ${PICTURE_FILL} ${CARD_SHADOW} upto640:min-h-24 upto640:px-5 upto640:py-4`}
                 href={repositoryUrl(repository)}
@@ -417,8 +409,8 @@ export function Videos({ level, bar, current, repositories, errors }: VideosProp
   );
 }
 
-/** The page of a repository: its banner, then its series, each with the cards of its videos. A
- * repository of one video has no series heading. */
+/** The page of a project: its banner, then its series, each with the cards of its videos. A
+ * project of one video has no series heading. */
 export function Repository({ level, bar, current, repository, kind, series }: RepositoryProps) {
   const videos = series.flatMap((one) => one.videos);
   return (
@@ -457,7 +449,19 @@ export function Repository({ level, bar, current, repository, kind, series }: Re
           {level === "writer" && <RepositoryMenu repository={repository} />}
         </section>
         <div className={SHELL_BODY}>
-          {videos.length === 0 && <p className="text-lg leading-6 text-app-subtle">No videos yet</p>}
+          {videos.length === 0 && (
+            <p className="text-lg leading-6 text-app-subtle">
+              Nothing is published yet. A draft becomes the published version when you publish it.
+              {level === "writer" && (
+                <>
+                  {" "}
+                  <Link href={`${repositoryUrl(repository)}/drafts`} className="underline">
+                    Drafts
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
           {series.map((one) => (
             <section
               key={one.title}
@@ -494,19 +498,19 @@ export function Branches({ level, bar, current, repository, branches }: Branches
       tabs={<RepositoryTabs repository={repository} current="branches" />}
     >
       <Text variant="heading" size="lg">
-        Branches of {repository}
+        Drafts of {repository}
       </Text>
       {branches.length === 0 ? (
-        <Empty title="No open branch" description="An agent pushes its work to a branch." />
+        <Empty title="No open draft" description="An agent pushes its work to a draft." />
       ) : (
         <Table>
           <Table.Header>
             <Table.Row>
-              <Table.Head>Branch</Table.Head>
-              <Table.Head>Last commit</Table.Head>
+              <Table.Head>Draft</Table.Head>
+              <Table.Head>{bar.developerMode ? "Last commit" : "Last change"}</Table.Head>
               <Table.Head>Author</Table.Head>
               <Table.Head>Time</Table.Head>
-              <Table.Head>Check</Table.Head>
+              {bar.developerMode && <Table.Head>Check</Table.Head>}
               <Table.Head />
             </Table.Row>
           </Table.Header>
@@ -517,21 +521,24 @@ export function Branches({ level, bar, current, repository, branches }: Branches
                   <Link href={branchUrl(repository, branch.name)}>{branch.name}</Link>
                 </Table.Cell>
                 <Table.Cell>
-                  <Text variant="mono-secondary">{branch.commit.slice(0, 7)}</Text> {branch.message}
+                  {bar.developerMode && <Text variant="mono-secondary">{branch.commit.slice(0, 7)}</Text>}{" "}
+                  {branch.message}
                 </Table.Cell>
                 <Table.Cell>{branch.author}</Table.Cell>
                 <Table.Cell>{shortTime(branch.time)}</Table.Cell>
-                <Table.Cell>
-                  <CheckBadge check={branch.check} />
-                </Table.Cell>
+                {bar.developerMode && (
+                  <Table.Cell>
+                    <CheckBadge check={branch.check} />
+                  </Table.Cell>
+                )}
                 <Table.Cell className="text-right">
                   <Button
                     variant="secondary-destructive"
                     size="sm"
-                    aria-label={`Delete ${branch.name}`}
+                    aria-label={`Delete draft ${branch.name}`}
                     onClick={() => router.delete(branchUrl(repository, branch.name))}
                   >
-                    Delete
+                    Delete draft
                   </Button>
                 </Table.Cell>
               </Table.Row>
@@ -619,8 +626,8 @@ export function Branch({
         <Text variant="heading" size="lg">
           {branch}
         </Text>
-        <Text variant="mono-secondary">{commit.slice(0, 7)}</Text>
-        <CheckBadge check={check} />
+        {bar.developerMode && <Text variant="mono-secondary">{commit.slice(0, 7)}</Text>}
+        {bar.developerMode && <CheckBadge check={check} />}
         <Link
           href={commitsUrl(repository, branch)}
           className="ml-auto inline-flex min-h-8 items-center rounded-md border border-app-line bg-app-base px-3 text-sm font-medium text-app-strong hover:underline"
@@ -661,7 +668,7 @@ export function Branch({
           <Text variant="heading">{video.title}</Text>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1">
-              <Text variant="secondary">This branch</Text>
+              <Text variant="secondary">This draft</Text>
               <VideoFrame title={`${video.video} on ${branch}`} src={video.frame} />
             </div>
             <div className="flex flex-col gap-1">
@@ -717,7 +724,7 @@ function ArtifactsScope({ artifacts, children }: StoryArtifacts & { readonly chi
   );
 }
 
-/** The code browser of a repository: the Kumo Artifacts block, at a ref and a path, controlled by
+/** The code browser of a project: the Kumo Artifacts block, at a ref and a path, controlled by
  * the URL of the page. */
 function CodeBrowser({
   repository,
@@ -754,7 +761,7 @@ function CodeBlock({ repository, location }: { repository: string; location: Art
   );
 }
 
-/** The page of the code of a repository: its files, a file, its README, and its commits. */
+/** The page of the code of a project: its files, a file, its README, and its commits. */
 export function Code({ level, bar, current, repository, location, artifacts }: CodeProps & StoryArtifacts) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<RepositoryTabs repository={repository} current="code" />}>
@@ -772,11 +779,13 @@ const commitBody = (message: string): string => {
   return at < 0 ? "" : message.slice(at + 1).trim();
 };
 
-/** The history of a branch, newest first: each commit with its author, time, short hash and the
- * state of its build. A page has 30 commits. */
+/** The history of a draft, newest first: each change with its author and time. Developer mode
+ * also shows the short hash and the state of the build. The history of main also shows who
+ * published each version. A page has 30 commits. */
 export function Commits({ level, bar, current, repository, branch, commits, offset, hasMore }: CommitsProps) {
   const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
   const older = hasMore ? offset + COMMITS_PER_PAGE : null;
+  const published = branch === "main";
   return (
     <Shell
       bar={bar}
@@ -785,12 +794,20 @@ export function Commits({ level, bar, current, repository, branch, commits, offs
       tabs={<RepositoryTabs repository={repository} current="branches" />}
     >
       <Text variant="heading" size="lg" as="h1">
-        Commits of {branch}
+        {published ? `Published versions of ${repository}` : `History of ${branch}`}
       </Text>
       {commits.length === 0 ? (
-        <Empty title="No commits" description="This branch has no commits." />
+        <Empty
+          title={published ? "Nothing is published yet" : "No change yet"}
+          description={
+            published ? "A draft becomes the published version when you publish it." : "This draft has no change yet."
+          }
+        />
       ) : (
-        <ul aria-label="Commits" className="flex flex-col overflow-hidden rounded-lg border border-kumo-hairline">
+        <ul
+          aria-label={published ? "Published versions" : "History"}
+          className="flex flex-col overflow-hidden rounded-lg border border-kumo-hairline"
+        >
           {commits.map((commit) => (
             <li key={commit.hash} className="border-b border-kumo-hairline last:border-b-0">
               <Link
@@ -801,12 +818,15 @@ export function Commits({ level, bar, current, repository, branch, commits, offs
                   <span className="font-medium text-app-strong">{commitSubject(commit.message)}</span>
                   <span className="text-sm text-app-subtle">
                     {commit.author} · <time dateTime={commit.time}>{shortTime(commit.time)}</time>
+                    {commit.published != null && <> · Published by {commit.published.user}</>}
                   </span>
                 </span>
-                <span className="shrink-0 font-mono text-sm text-app-subtle" title={commit.hash}>
-                  {commit.hash.slice(0, 7)}
-                </span>
-                <CheckBadge check={commit.check} />
+                {bar.developerMode && (
+                  <span className="shrink-0 font-mono text-sm text-app-subtle" title={commit.hash}>
+                    {commit.hash.slice(0, 7)}
+                  </span>
+                )}
+                {bar.developerMode && <CheckBadge check={commit.check} />}
               </Link>
             </li>
           ))}
@@ -869,7 +889,7 @@ export function Commit({ level, bar, current, repository, commit, artifacts }: C
         <Text variant="heading" size="lg" as="h1">
           {commitSubject(commit.message)}
         </Text>
-        <CheckBadge check={commit.check} />
+        {bar.developerMode && <CheckBadge check={commit.check} />}
       </div>
       {body !== "" && (
         <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-app-subtle">{body}</pre>
@@ -878,12 +898,16 @@ export function Commit({ level, bar, current, repository, commit, artifacts }: C
         <span>{commit.author}</span>
         <span aria-hidden="true">·</span>
         <time dateTime={commit.time}>{shortTime(commit.time)}</time>
-        <span aria-hidden="true">·</span>
-        <span className="font-mono" title={commit.hash}>
-          {commit.hash.slice(0, 7)}
-        </span>
+        {bar.developerMode && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono" title={commit.hash}>
+              {commit.hash.slice(0, 7)}
+            </span>
+          </>
+        )}
       </div>
-      {commit.check.state === "failed" && (
+      {bar.developerMode && commit.check.state === "failed" && (
         <pre className="overflow-x-auto rounded-lg border border-kumo-hairline p-4 text-xs">{commit.check.errors}</pre>
       )}
       {commit.videos.length > 0 && (
@@ -912,22 +936,21 @@ export function Commit({ level, bar, current, repository, commit, artifacts }: C
   );
 }
 
-/** The table of the builds: each row links to its repository, its branch, its build and, when it
- * was published, its deployment. */
+/** The table of the builds: each row links to its project, its draft and its build. */
 function BuildsTable({ builds }: { builds: readonly BuildRow[] }) {
   if (builds.length === 0) {
-    return <Empty title="No build yet" description="A push to a branch starts a build." />;
+    return <Empty title="No build yet" description="A push to a draft starts a build." />;
   }
   return (
     <Table>
       <Table.Header>
         <Table.Row>
-          <Table.Head>Repository</Table.Head>
-          <Table.Head>Branch</Table.Head>
+          <Table.Head>Project</Table.Head>
+          <Table.Head>Draft</Table.Head>
           <Table.Head>Commit</Table.Head>
           <Table.Head>State</Table.Head>
           <Table.Head>Time</Table.Head>
-          <Table.Head>Deployment</Table.Head>
+          <Table.Head>Published</Table.Head>
         </Table.Row>
       </Table.Header>
       <Table.Body>
@@ -952,7 +975,7 @@ function BuildsTable({ builds }: { builds: readonly BuildRow[] }) {
             </Table.Cell>
             <Table.Cell>{build.time}</Table.Cell>
             <Table.Cell>
-              {build.deployment == null ? "—" : <Link href={deploymentUrl(build.deployment)}>published</Link>}
+              {build.deployment == null ? "—" : <Link href={commitsUrl(build.repository, "main")}>published</Link>}
             </Table.Cell>
           </Table.Row>
         ))}
@@ -985,8 +1008,7 @@ export function RepositoryBuilds({ level, bar, current, repository, builds }: Re
   );
 }
 
-/** The page of one build: its state, the failed step and its errors, its video links and its
- * deployment. */
+/** The page of one build: its state, the failed step and its errors, and its video links. */
 export function Build({ level, bar, current, build }: BuildProps) {
   return (
     <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="builds" />}>
@@ -997,11 +1019,11 @@ export function Build({ level, bar, current, build }: BuildProps) {
         <CheckBadge check={{ state: build.state }} />
       </div>
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
-        <dt className="text-app-subtle">Repository</dt>
+        <dt className="text-app-subtle">Project</dt>
         <dd>
           <Link href={repositoryUrl(build.repository)}>{build.repository}</Link>
         </dd>
-        <dt className="text-app-subtle">Branch</dt>
+        <dt className="text-app-subtle">Draft</dt>
         <dd>
           <Link href={branchUrl(build.repository, build.branch)}>{build.branch}</Link>
         </dd>
@@ -1025,11 +1047,9 @@ export function Build({ level, bar, current, build }: BuildProps) {
         )}
         {build.deployment != null && (
           <>
-            <dt className="text-app-subtle">Deployment</dt>
+            <dt className="text-app-subtle">Published</dt>
             <dd>
-              <Link href={deploymentUrl(build.deployment.id)}>
-                Deployment #{String(build.deployment.id)} (published)
-              </Link>
+              <Link href={commitsUrl(build.repository, "main")}>Published by {build.deployment.user}</Link>
             </dd>
           </>
         )}
@@ -1052,144 +1072,6 @@ export function Build({ level, bar, current, build }: BuildProps) {
         </section>
       )}
       {build.state === "building" && <p className="text-app-subtle">The build is still running.</p>}
-    </Shell>
-  );
-}
-
-/** The table of the deployments: each row links to its deployment and its repository, and a writer
- * also sees the link to its build. */
-function DeploymentsTable({ deployments, level }: { deployments: readonly DeploymentRow[]; level: Level }) {
-  if (deployments.length === 0) {
-    return <Empty title="No deployment yet" description="Publish a branch to make a deployment." />;
-  }
-  return (
-    <Table>
-      <Table.Header>
-        <Table.Row>
-          <Table.Head>Repository</Table.Head>
-          <Table.Head>Commit</Table.Head>
-          <Table.Head>User</Table.Head>
-          <Table.Head>Via</Table.Head>
-          <Table.Head>Time</Table.Head>
-          <Table.Head>Published</Table.Head>
-          {level === "writer" && <Table.Head>Build</Table.Head>}
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {deployments.map((deployment) => (
-          <Table.Row key={deployment.id}>
-            <Table.Cell>
-              <Link href={repositoryUrl(deployment.repository)}>{deployment.repository}</Link>
-            </Table.Cell>
-            <Table.Cell>
-              <Link href={deploymentUrl(deployment.id)}>
-                <Text variant="mono-secondary">{deployment.commit.slice(0, 7)}</Text>
-              </Link>
-            </Table.Cell>
-            <Table.Cell>{deployment.user}</Table.Cell>
-            <Table.Cell>{deployment.via}</Table.Cell>
-            <Table.Cell>{deployment.time}</Table.Cell>
-            <Table.Cell>
-              {deployment.videos.length === 0
-                ? "—"
-                : deployment.videos.map((video, at) => (
-                    <span key={video.video}>
-                      {at > 0 && " "}
-                      <a className="underline" href={video.link}>
-                        {video.title}
-                      </a>
-                    </span>
-                  ))}
-            </Table.Cell>
-            {level === "writer" && (
-              <Table.Cell>
-                <Link href={buildUrl(deployment.build)}>build</Link>
-              </Table.Cell>
-            )}
-          </Table.Row>
-        ))}
-      </Table.Body>
-    </Table>
-  );
-}
-
-/** The global page of the deployments: every publish, newest first. */
-export function Deployments({ level, bar, current, deployments }: DeploymentsProps) {
-  return (
-    <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="deployments" />}>
-      <Text variant="heading" size="lg">
-        Deployments
-      </Text>
-      <DeploymentsTable deployments={deployments} level={level} />
-    </Shell>
-  );
-}
-
-/** The page of the deployments of one repository. */
-export function RepositoryDeployments({ level, bar, current, repository, deployments }: RepositoryDeploymentsProps) {
-  return (
-    <Shell
-      bar={bar}
-      current={current}
-      level={level}
-      tabs={<RepositoryTabs repository={repository} current="deployments" />}
-    >
-      <Text variant="heading" size="lg">
-        Deployments of {repository}
-      </Text>
-      <DeploymentsTable deployments={deployments} level={level} />
-    </Shell>
-  );
-}
-
-/** The page of one deployment: its repository, commit, user, time and published videos, and its
- * build for a writer. */
-export function Deployment({ level, bar, current, deployment }: DeploymentProps) {
-  return (
-    <Shell bar={bar} current={current} level={level} tabs={<HomeTabs current="deployments" />}>
-      <Text variant="heading" size="lg">
-        Deployment #{String(deployment.id)}
-      </Text>
-      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5">
-        <dt className="text-app-subtle">Repository</dt>
-        <dd>
-          <Link href={repositoryUrl(deployment.repository)}>{deployment.repository}</Link>
-        </dd>
-        <dt className="text-app-subtle">Commit</dt>
-        <dd>
-          <Text variant="mono-secondary">{deployment.commit}</Text>
-        </dd>
-        <dt className="text-app-subtle">User</dt>
-        <dd>{deployment.user}</dd>
-        <dt className="text-app-subtle">Via</dt>
-        <dd>{deployment.via}</dd>
-        <dt className="text-app-subtle">Time</dt>
-        <dd>{deployment.time}</dd>
-        {level === "writer" && (
-          <>
-            <dt className="text-app-subtle">Build</dt>
-            <dd>
-              <Link href={buildUrl(deployment.build)}>build</Link>
-            </dd>
-          </>
-        )}
-      </dl>
-      <section aria-label="Published videos" className="flex flex-col gap-2">
-        <Text variant="heading">Published videos</Text>
-        {deployment.videos.length === 0 ? (
-          <p className="text-app-subtle">No videos.</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {deployment.videos.map((video) => (
-              <li key={video.video}>
-                <a className="underline" href={video.link}>
-                  {video.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </Shell>
   );
 }
@@ -1258,8 +1140,5 @@ export const pages: { readonly [Name in keyof Pages]: (props: Pages[Name]) => Re
   Builds,
   RepositoryBuilds,
   Build,
-  Deployments,
-  RepositoryDeployments,
-  Deployment,
   Video,
 };

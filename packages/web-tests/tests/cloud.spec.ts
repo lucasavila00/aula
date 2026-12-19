@@ -96,7 +96,7 @@ async function verdictAs(
   commit: string,
   verdict: "approved" | "changes",
 ): Promise<void> {
-  const answer = await actionAs(session, `/repositories/${repository}/verdict`, "POST", {
+  const answer = await actionAs(session, `/projects/${repository}/verdict`, "POST", {
     branch,
     commit,
     verdict,
@@ -104,9 +104,23 @@ async function verdictAs(
   expect(answer.status).toBe(303);
 }
 
-/** Runs SQL on the local D1 database of `app` and gives its rows. */
+/** Runs SQL on the local D1 database of `app` and gives its rows. `wrangler d1 execute` does not
+ * read the redirected config of `.wrangler/deploy/config.json`, unlike `wrangler dev`, so name
+ * the generated config and the local state that `wrangler dev` uses. */
 function d1Rows(app: string, sql: string): Record<string, unknown>[] {
-  const output = wrangler(app, ["d1", "execute", "DB", "--local", "--json", "--command", sql]);
+  const output = wrangler(app, [
+    "d1",
+    "execute",
+    "DB",
+    "--local",
+    "--json",
+    "--config",
+    GENERATED_CONFIG,
+    "--persist-to",
+    ".wrangler/state",
+    "--command",
+    sql,
+  ]);
   const parsed: unknown = JSON.parse(output);
   const first: unknown = Array.isArray(parsed) ? parsed[0] : parsed;
   const results: unknown = Reflect.get(Object(first), "results");
@@ -843,7 +857,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
-      "/repositories/finance",
+      "/projects/finance",
     );
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns");
     await expect(page.locator("iframe")).toHaveAttribute("src", frame);
@@ -931,7 +945,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   });
 
   /** The banner and the videos of a repository on the front page. */
-  const section = (repository: string) => page.getByRole("listitem", { name: `Repository ${repository}`, exact: true });
+  const section = (repository: string) => page.getByRole("listitem", { name: `Project ${repository}`, exact: true });
 
   await test.step("with no session, a public install shows the published videos and no writer controls", async () => {
     await page.goto(`${APP}/`);
@@ -942,15 +956,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
     await expect(page.getByText("alice@example.com")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Create", exact: true })).toHaveCount(0);
-    await expect(page.getByLabel("New repository")).toHaveCount(0);
+    await expect(page.getByLabel("New project")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "More about finance" })).toHaveCount(0);
     const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
-    await expect(homeTabs.getByRole("link", { name: "Repositories", exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
-    await expect(homeTabs.getByRole("link", { name: "Deployments", exact: true })).toBeVisible();
+    await expect(homeTabs.getByRole("link", { name: "Deployments", exact: true })).toHaveCount(0);
     const finance = section("finance");
     await expect(finance.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
       "href",
@@ -966,22 +977,22 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       `${APP}/r/onboarding/two-columns-short/`,
     );
     await finance.getByRole("link", { name: /^finance/ }).click();
-    await page.waitForURL(`${APP}/repositories/finance`);
+    await page.waitForURL(`${APP}/projects/finance`);
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
-      `/login?next=${encodeURIComponent("/repositories/finance")}`,
+      `/login?next=${encodeURIComponent("/projects/finance")}`,
     );
     await expect(page.getByRole("button", { name: "More about finance" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
-    const tabs = page.getByRole("navigation", { name: "Repository tabs" });
+    const tabs = page.getByRole("navigation", { name: "Project tabs" });
     await expect(tabs.getByRole("link", { name: "Videos", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(tabs.getByRole("link", { name: "Code", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("link", { name: "Branches", exact: true })).toHaveCount(0);
+    await expect(tabs.getByRole("link", { name: "Drafts", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "History", exact: true })).toHaveAttribute(
       "href",
-      "/repositories/finance/commits/main",
+      "/projects/finance/commits/main",
     );
     const series = page.getByRole("region", { name: "Finance", exact: true });
     await expect(series.getByRole("heading", { name: "Finance" })).toBeVisible();
@@ -1002,32 +1013,33 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     for (const path of [
       "/builds",
       `/builds/finance@${base}`,
-      "/repositories/finance/builds",
-      "/repositories/finance/branches",
-      "/repositories/finance/branches/bob/columns",
-      "/repositories/finance/tree",
-      "/repositories/finance/tree/main",
-      "/repositories/finance/blob/main/aula.json",
-      "/repositories/finance/commits/bob/columns",
-      `/repositories/finance/commit/${commits["bob/columns"] ?? ""}`,
+      "/projects/finance/builds",
+      "/projects/finance/drafts",
+      "/projects/finance/drafts/bob/columns",
+      "/projects/finance/tree",
+      "/projects/finance/tree/main",
+      "/projects/finance/blob/main/aula.json",
+      "/projects/finance/commits/bob/columns",
+      `/projects/finance/commit/${commits["bob/columns"] ?? ""}`,
     ]) {
       const answer = await fetch(`${APP}${path}`, { redirect: "manual" });
       expect(answer.status, path).toBe(404);
     }
-    // The reader pages of the deployments, and the history of main and its commits, are open.
-    expect((await fetch(`${APP}/deployments`)).status).toBe(200);
-    expect((await fetch(`${APP}/repositories/finance/deployments`)).status).toBe(200);
-    expect((await fetch(`${APP}/repositories/finance/commits/main`)).status).toBe(200);
-    expect((await fetch(`${APP}/repositories/finance/commit/${base}`)).status).toBe(200);
-    expect((await action("/repositories", "POST", { name: "reader" })).status).toBe(404);
-    expect((await action("/repositories/finance", "DELETE")).status).toBe(404);
-    expect((await action("/repositories/finance/branches/bob/columns", "POST", { commit: base })).status).toBe(404);
+    // The old deployments pages are gone. The history of main and its commits stay open.
+    expect((await fetch(`${APP}/deployments`)).status).toBe(404);
+    expect((await fetch(`${APP}/projects/finance/deployments`)).status).toBe(404);
+    expect((await fetch(`${APP}/repositories/finance`)).status).toBe(404);
+    expect((await fetch(`${APP}/projects/finance/commits/main`)).status).toBe(200);
+    expect((await fetch(`${APP}/projects/finance/commit/${base}`)).status).toBe(200);
+    expect((await action("/projects", "POST", { name: "reader" })).status).toBe(404);
+    expect((await action("/projects/finance", "DELETE")).status).toBe(404);
+    expect((await action("/projects/finance/drafts/bob/columns", "POST", { commit: base })).status).toBe(404);
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(404);
 
     // The link of a series with no video opens the page of its published videos.
     const link = await fetch(`${APP}/r/finance/`, { redirect: "manual" });
     expect(link.status).toBe(302);
-    expect(link.headers.get("location")).toBe("/repositories/finance");
+    expect(link.headers.get("location")).toBe("/projects/finance");
 
     // A reader's preview link is a page of the app: the top bar has only the pages that a reader
     // can open, and the frame of the public media origin has no grant.
@@ -1045,7 +1057,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
-      "/repositories/finance",
+      "/projects/finance",
     );
     await expect(bar.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
@@ -1066,16 +1078,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.waitForURL(`${APP}/`);
     await expect(page.getByText("alice@example.com")).toBeVisible();
     const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
-    await expect(homeTabs.getByRole("link", { name: "Repositories", exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toBeVisible();
-    await expect(homeTabs.getByRole("link", { name: "Deployments", exact: true })).toBeVisible();
+    await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
+    await expect(homeTabs.getByRole("link", { name: "Deployments", exact: true })).toHaveCount(0);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
       .click();
-    await page.waitForURL(`${APP}/repositories/finance`);
+    await page.waitForURL(`${APP}/projects/finance`);
     // The repository of finance is a series of two videos, and its main is published.
     const series = page.getByRole("region", { name: "Finance", exact: true });
     await expect(series.getByRole("heading", { name: "Finance" })).toBeVisible();
@@ -1089,17 +1098,20 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(404);
   });
 
-  await test.step("a new person sees no Code tab or code diff until they turn on developer mode", async () => {
-    const tabs = page.getByRole("navigation", { name: "Repository tabs" });
+  await test.step("a new person sees no Code tab, Builds tab or code diff until they turn on developer mode", async () => {
+    const tabs = page.getByRole("navigation", { name: "Project tabs" });
     await expect(tabs.getByRole("link", { name: "Code", exact: true })).toHaveCount(0);
-    await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
+    await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
+    await expect(tabs.getByRole("link", { name: "Drafts", exact: true })).toBeVisible();
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
+    await expect(page.getByText("check passed")).toHaveCount(0);
     const bob = commits["bob/columns"] ?? "";
     // With developer mode off, a refused Publish names no commit.
     await expect(page.getByLabel("Review state")).toHaveText("No review yet");
     await page.getByRole("button", { name: "Publish" }).click();
     await expect(page.getByText("Approve the latest version first.", { exact: true })).toBeVisible();
-    await page.goto(`${APP}/repositories/finance/commit/${bob}`);
+    await page.goto(`${APP}/projects/finance/commit/${bob}`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
 
     // The profile menu shows who is signed in, with developer mode off.
@@ -1115,14 +1127,19 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await reloaded;
     await expect(page.getByRole("region", { name: "Code diff" })).toBeVisible();
 
-    // The repository page now has the Code tab too.
-    await page.goto(`${APP}/repositories/finance`);
+    // The project page now has the Code tab and the Builds tab too.
+    await page.goto(`${APP}/projects/finance`);
     await expect(tabs.getByRole("link", { name: "Code", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toBeVisible();
+    await page.goto(`${APP}/`);
+    await expect(
+      page.getByRole("navigation", { name: "Home tabs" }).getByRole("link", { name: "Builds", exact: true }),
+    ).toBeVisible();
   });
 
   await test.step("a person asks for changes, approves, and a new push is not approved", async () => {
     const carol = commits["carol/columns"] ?? "";
-    await page.goto(`${APP}/repositories/finance/branches/carol/columns`);
+    await page.goto(`${APP}/projects/finance/drafts/carol/columns`);
     await page.getByRole("button", { name: "Ask for changes" }).click();
     await expect(page.getByLabel("Review state")).toHaveText(
       `Changes asked by alice@example.com at ${carol.slice(0, 4)}`,
@@ -1135,7 +1152,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
     // Approve the published branch, then push a newer commit: developer mode shows its sha, and
     // without developer mode the page speaks of versions.
-    await page.goto(`${APP}/repositories/finance/branches/maria/two-columns`);
+    await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
     await page.getByRole("button", { name: "Approve" }).click();
     await expect(page.getByLabel("Review state")).toHaveText(`Approved by alice@example.com at ${base.slice(0, 4)}`);
     gitOk(work, "switch", "maria/two-columns");
@@ -1147,7 +1164,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect
       .poll(async () => (await listed("finance", "maria/two-columns")).split("\n")[0])
       .toContain(`@${newer} `);
-    await page.goto(`${APP}/repositories/finance/branches/maria/two-columns`);
+    await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
     await expect(page.getByLabel("Review state")).toHaveText(
       `Approved at ${base.slice(0, 4)}. 1 newer commit is not approved.`,
     );
@@ -1171,9 +1188,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
   });
 
-  await test.step("builds and deployments list the builds and publishes, and link to each other and to the repository", async () => {
+  await test.step("builds list the builds, and the history of published versions shows who published", async () => {
     const broken = commits["broken"] ?? "";
-    const onboardBuild = `onboarding@${firstWeek}`;
     await page.goto(`${APP}/builds`);
     const passedRow = page
       .getByRole("row")
@@ -1182,18 +1198,20 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(passedRow).toContainText("check passed");
     await expect(passedRow.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
-      "/repositories/finance",
+      "/projects/finance",
     );
     await expect(passedRow.getByRole("link", { name: "maria/two-columns", exact: true })).toHaveAttribute(
       "href",
-      "/repositories/finance/branches/maria/two-columns",
+      "/projects/finance/drafts/maria/two-columns",
     );
     await expect(passedRow.getByRole("link", { name: base.slice(0, 7) })).toHaveAttribute(
       "href",
       `/builds/finance@${base}`,
     );
-    const passedDeploymentHref = await passedRow.getByRole("link", { name: "published" }).getAttribute("href");
-    expect(passedDeploymentHref).toMatch(/^\/deployments\/\d+$/);
+    await expect(passedRow.getByRole("link", { name: "published" })).toHaveAttribute(
+      "href",
+      "/projects/finance/commits/main",
+    );
     const failedRow = page.getByRole("row").filter({ hasText: broken.slice(0, 7) });
     await expect(failedRow).toContainText("check failed");
     await expect(failedRow).toContainText("aula check");
@@ -1206,48 +1224,24 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.locator("pre")).toContainText("a broken chapter");
     await expect(page.locator("dl").getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
-      "/repositories/finance",
+      "/projects/finance",
     );
 
-    // A passed build links to its videos and to its deployment.
+    // A passed build links to its videos and to the history of the published versions.
     await page.goto(`${APP}/builds/finance@${base}`);
     await expect(page.getByRole("link", { name: "Two Columns", exact: true })).toHaveAttribute(
       "href",
       preview("maria/two-columns", "two-columns"),
     );
-    await expect(page.getByRole("link", { name: /Deployment #\d+ \(published\)/ })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: /Published by / })).toHaveAttribute(
       "href",
-      passedDeploymentHref ?? "",
+      "/projects/finance/commits/main",
     );
 
-    // The deployments list shows who published, how and when, with links to the repository, the
-    // deployment and the build.
-    await page.goto(`${APP}/deployments`);
-    const onboard = page.getByRole("row").filter({ hasText: "onboarding" });
-    await expect(onboard).toContainText("alice@example.com");
-    await expect(onboard).toContainText("mcp");
-    await expect(onboard.getByRole("link", { name: "onboarding", exact: true })).toHaveAttribute(
-      "href",
-      "/repositories/onboarding",
-    );
-    await expect(onboard.getByRole("link", { name: "build", exact: true })).toHaveAttribute(
-      "href",
-      `/builds/${onboardBuild}`,
-    );
-    const deploymentLink = onboard.getByRole("link", { name: firstWeek.slice(0, 7), exact: true });
-    const deploymentHref = await deploymentLink.getAttribute("href");
-    expect(deploymentHref).toMatch(/^\/deployments\/\d+$/);
-    await deploymentLink.click();
-    await page.waitForURL(`${APP}${deploymentHref ?? ""}`);
-    await expect(page.locator("dl").getByText("alice@example.com", { exact: true })).toBeVisible();
-    await expect(page.locator("dl").getByText("mcp", { exact: true })).toBeVisible();
-    const publishedLink = page.getByRole("link", { name: "Your First Week", exact: true });
-    await expect(publishedLink).toHaveAttribute("href", `${APP}/r/onboarding/two-columns-short/`);
-    await page.getByRole("link", { name: "build", exact: true }).click();
-    await page.waitForURL(`${APP}/builds/${onboardBuild}`);
-    await expect(page.getByRole("link", { name: /Deployment #\d+ \(published\)/ })).toHaveAttribute(
-      "href",
-      deploymentHref ?? "",
+    await page.goto(`${APP}/projects/onboarding/commits/main`);
+    await expect(page.getByRole("heading", { name: "Published versions of onboarding" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Published versions" })).toContainText(
+      "Published by alice@example.com",
     );
   });
 
@@ -1264,11 +1258,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(bar.getByRole("link", { name: "aula-cloud", exact: true })).toHaveAttribute("href", "/");
     await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
-      "/repositories/finance",
+      "/projects/finance",
     );
     await expect(bar.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
       "href",
-      "/repositories/finance/branches/bob/columns",
+      "/projects/finance/drafts/bob/columns",
     );
     await expect(bar.getByRole("link", { name: bob.slice(0, 7), exact: true })).toHaveAttribute(
       "href",
@@ -1285,22 +1279,19 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const replay = await fetch(frame, { redirect: "manual" });
     expect(replay.status).toBe(403);
     await bar.getByRole("link", { name: "finance", exact: true }).click();
-    await page.waitForURL(`${APP}/repositories/finance`);
+    await page.waitForURL(`${APP}/projects/finance`);
   });
 
   await test.step("a repository has Videos, Code and Branches tabs: its video plays, its files open and a branch is listed", async () => {
-    const tabs = page.getByRole("navigation", { name: "Repository tabs" });
+    const tabs = page.getByRole("navigation", { name: "Project tabs" });
     await expect(tabs.getByRole("link", { name: "Videos", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(tabs.getByRole("link", { name: "Code", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("link", { name: "Branches", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "Drafts", exact: true })).toBeVisible();
     await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toHaveAttribute(
       "href",
-      "/repositories/finance/builds",
+      "/projects/finance/builds",
     );
-    await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toHaveAttribute(
-      "href",
-      "/repositories/finance/deployments",
-    );
+    await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toHaveCount(0);
 
     // A video of the Videos tab plays at its published link.
     const series = page.getByRole("region", { name: "Finance", exact: true });
@@ -1312,32 +1303,39 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await plays(page);
 
     // The Code tab shows the files of main, and a file opens at its blob URL.
-    await page.goto(`${APP}/repositories/finance`);
+    await page.goto(`${APP}/projects/finance`);
     await tabs.getByRole("link", { name: "Code", exact: true }).click();
-    await page.waitForURL(`${APP}/repositories/finance/tree`);
+    await page.waitForURL(`${APP}/projects/finance/tree`);
     await expect(page.getByRole("tab", { name: /Compare/ })).toHaveCount(0);
     const file = page.getByRole("treeitem", { name: "aula.json", exact: true });
     await expect(file).toBeVisible();
     await file.click();
-    await page.waitForURL(`${APP}/repositories/finance/blob/main/aula.json`);
+    await page.waitForURL(`${APP}/projects/finance/blob/main/aula.json`);
     await expect(page.getByRole("region", { name: "Contents of aula.json" })).toContainText('"entry": "./index.ts"');
     await page.reload();
-    await expect(page).toHaveURL(`${APP}/repositories/finance/blob/main/aula.json`);
+    await expect(page).toHaveURL(`${APP}/projects/finance/blob/main/aula.json`);
     await expect(page.getByRole("region", { name: "Contents of aula.json" })).toContainText('"entry": "./index.ts"');
 
     // The Branches tab lists the branches of the test, with their check.
-    await tabs.getByRole("link", { name: "Branches", exact: true }).click();
-    await page.waitForURL(`${APP}/repositories/finance/branches`);
+    await tabs.getByRole("link", { name: "Drafts", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/drafts`);
     await expect(page.getByRole("row").filter({ hasText: "bob/columns" })).toBeVisible();
   });
 
   await test.step("the front page lists the published videos of each repository, and one plays", async () => {
     await page.goto(`${APP}/`);
     await page.getByRole("button", { name: "Create", exact: true }).click();
-    await page.getByLabel("New repository").fill("safety");
-    await page.getByRole("button", { name: "Create repository" }).click();
-    await page.waitForURL(`${APP}/repositories/safety`);
-    await expect(page.getByText("No videos yet")).toBeVisible();
+    await page.getByLabel("New project").fill("safety");
+    await page.getByRole("button", { name: "Create project" }).click();
+    await page.waitForURL(`${APP}/projects/safety`);
+    const empty = page.getByText(
+      "Nothing is published yet. A draft becomes the published version when you publish it.",
+    );
+    await expect(empty).toBeVisible();
+    await expect(empty.getByRole("link", { name: "Drafts", exact: true })).toHaveAttribute(
+      "href",
+      "/projects/safety/drafts",
+    );
     expect((await tool(bearer, "list", {})).text).toContain("safety: no branch");
 
     await page.goto(`${APP}/`);
@@ -1398,14 +1396,14 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   await test.step("a branch shows its check, its code diff, and its video beside the video of main", async () => {
     const bob = commits["bob/columns"] ?? "";
-    await page.goto(`${APP}/repositories/finance/branches`);
+    await page.goto(`${APP}/projects/finance/drafts`);
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
     await expect(row).toContainText("Alice");
     await expect(row).toContainText(bob.slice(0, 7));
     await expect(row).toContainText("check passed");
     await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("check failed");
     await row.getByRole("link", { name: "bob/columns" }).click();
-    await page.waitForURL(`${APP}/repositories/finance/branches/bob/columns`);
+    await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByText(bob.slice(0, 7))).toBeVisible();
     await expect(page.getByText("check passed")).toBeVisible();
     const diff = page.getByRole("region", { name: "Code diff" });
@@ -1422,10 +1420,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
 
   await test.step("a branch history shows two commits with their builds, and a commit shows its diff and videos", async () => {
     const bob = commits["bob/columns"] ?? "";
-    await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await page.getByRole("link", { name: "History", exact: true }).click();
-    await page.waitForURL(`${APP}/repositories/finance/commits/bob/columns`);
-    const rows = page.getByRole("list", { name: "Commits" }).getByRole("listitem");
+    await page.waitForURL(`${APP}/projects/finance/commits/bob/columns`);
+    const rows = page.getByRole("list", { name: "History" }).getByRole("listitem");
     await expect(rows).toHaveCount(2);
     const latest = rows.filter({ hasText: "bob/columns" });
     await expect(latest).toContainText("Alice");
@@ -1435,7 +1433,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(parent).toContainText(base.slice(0, 7));
     await expect(parent).toContainText("check passed");
     await latest.getByRole("link").click();
-    await page.waitForURL(`${APP}/repositories/finance/commit/${bob}`);
+    await page.waitForURL(`${APP}/projects/finance/commit/${bob}`);
     await expect(page.getByRole("heading", { name: "bob/columns", exact: true })).toBeVisible();
     await expect(page.getByText("check passed")).toBeVisible();
     const diff = page.getByRole("region", { name: "Code diff" });
@@ -1445,7 +1443,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "href",
       preview("bob/columns", "two-columns"),
     );
-    await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
   });
 
   await test.step("Publish in the web app needs approval, moves main to the branch, and deletes its verdicts", async () => {
@@ -1455,7 +1453,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.getByRole("button", { name: "Approve" }).click();
     await expect(page.getByLabel("Review state")).toHaveText(`Approved by alice@example.com at ${bob.slice(0, 4)}`);
     await page.getByRole("button", { name: "Publish" }).click();
-    await page.waitForURL(`${APP}/repositories/finance`);
+    await page.waitForURL(`${APP}/projects/finance`);
     expect(main()).toBe(bob);
     // Publish deletes the verdicts of the branch, and writes the new head of main to D1.
     const gone = d1Rows(
@@ -1476,29 +1474,21 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       published("two-columns"),
     );
 
-    // The publish from the web app is a deployment with the user and via web; the published link
-    // shows "published", which links to that deployment.
-    await page.goto(`${APP}/deployments`);
-    const row = page
-      .getByRole("row")
-      .filter({ hasText: bob.slice(0, 7) })
-      .filter({ hasText: "finance" });
-    await expect(row).toContainText("alice@example.com");
-    await expect(row).toContainText("web");
-    const deploymentHref = await row.getByRole("link", { name: bob.slice(0, 7), exact: true }).getAttribute("href");
-    expect(deploymentHref).toMatch(/^\/deployments\/\d+$/);
+    // The history of the published versions shows who published.
+    await page.goto(`${APP}/projects/finance/commits/main`);
+    await expect(page.getByRole("list", { name: "Published versions" })).toContainText(
+      "Published by alice@example.com",
+    );
     await page.goto(published("two-columns"));
     expect(page.url()).toBe(published("two-columns"));
     await plays(page);
     const bar = page.locator(".aula-top-bar");
-    await expect(bar.getByRole("link", { name: "published", exact: true })).toHaveAttribute(
+    await expect(bar.getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
-      deploymentHref ?? "",
+      "/projects/finance",
     );
+    await expect(bar.getByRole("link", { name: "published", exact: true })).toHaveCount(0);
     await expect(bar.locator('[aria-current="page"]')).toHaveText("Two Columns by Bob");
-    await bar.getByRole("link", { name: "published", exact: true }).click();
-    await page.waitForURL(`${APP}${deploymentHref ?? ""}`);
-    await expect(page.getByText(/^Deployment #\d+$/).first()).toBeVisible();
   });
 
   await test.step("two branches that changed different videos both publish: the second merges", async () => {
@@ -1628,8 +1618,8 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "SELECT COUNT(*) AS count FROM verdicts WHERE repository = 'finance' AND branch = 'broken'",
     );
     expect(Number(brokenVerdicts[0]?.["count"])).toBeGreaterThan(0);
-    await page.goto(`${APP}/repositories/finance/branches`);
-    await page.getByRole("button", { name: "Delete broken" }).click();
+    await page.goto(`${APP}/projects/finance/drafts`);
+    await page.getByRole("button", { name: "Delete draft broken" }).click();
     await expect(page.getByRole("link", { name: "broken" })).toBeHidden();
     expect(gitOk(work, "ls-remote", "origin", "refs/heads/broken")).toBe("");
     expect(gitOk(work, "ls-remote", "origin", "refs/heads/egress")).not.toBe("");
@@ -1652,9 +1642,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const dialog = page.getByRole("alertdialog");
     await expect(dialog.getByRole("heading", { name: "Archive onboarding?" })).toBeVisible();
     await expect(dialog).toContainText(
-      "Its videos stop playing, and nobody can push to it. Type the name of the repository to confirm.",
+      "Its videos stop playing, and nobody can push to it. Type the name of the project to confirm.",
     );
-    const archiveButton = dialog.getByRole("button", { name: "Archive repository" });
+    const archiveButton = dialog.getByRole("button", { name: "Archive project" });
     await expect(archiveButton).toBeDisabled();
     await dialog.getByRole("textbox").fill("onboardin");
     await expect(archiveButton).toBeDisabled();
@@ -1671,7 +1661,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.getByRole("menuitem", { name: "Archive" }).click();
     const archiveDialog = page.getByRole("alertdialog");
     await archiveDialog.getByRole("textbox").fill("onboarding");
-    await archiveDialog.getByRole("button", { name: "Archive repository" }).click();
+    await archiveDialog.getByRole("button", { name: "Archive project" }).click();
     await page.waitForURL(`${APP}/`);
     await expect(section("onboarding")).toBeHidden();
     await expect(section("finance")).toBeVisible();
@@ -1685,7 +1675,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(String(archived[0]?.["archived"])).not.toBe("");
 
     // Its pages and links give 404, and the MCP tools show, remote and publish refuse it.
-    const archivedPage = await fetch(`${APP}/repositories/onboarding`, {
+    const archivedPage = await fetch(`${APP}/projects/onboarding`, {
       headers: { Cookie: `aula-session=${session}` },
     });
     expect(archivedPage.status).toBe(404);
@@ -1714,7 +1704,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const push = git(onboarding, "push", "origin", "first-week");
     expect(push.status).not.toBe(0);
     expect(push.output).toContain("the repository onboarding is archived");
-    const duplicate = await actionAs(session, "/repositories", "POST", { name: "onboarding" });
+    const duplicate = await actionAs(session, "/projects", "POST", { name: "onboarding" });
     expect(duplicate.status).toBe(200);
     expect(await duplicate.text()).toContain("the repository onboarding is archived");
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
@@ -1782,7 +1772,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await plays(page);
     // The branch page frames the media origin from the app origin: the grant's cookie works in
     // that cross-site iframe too.
-    await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await plays(page.frameLocator('iframe[title="two-columns on bob/columns"]'));
   });
 });
