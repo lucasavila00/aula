@@ -1,0 +1,131 @@
+# Work on aula-cloud
+
+This file is for the contributor to aula-cloud. The [README](README.md) is for the people who install and use it. [OPERATING.md](OPERATING.md) is for the agent that installs and runs it. The agent that makes videos has no doc: it reads the descriptions of the MCP tools (`src/mcp.ts` of the Worker). The [repository instructions](../../AGENTS.md) apply here too. The decisions are [ADR 23](../../docs/adr/23-cloud-builds-ahead.md) and [ADR 24](../../docs/adr/24-one-unit-a-repository.md).
+
+## The packages
+
+| Package | Is |
+| --- | --- |
+| `@beff/aula-cloud` (this folder) | The published package: the command `aula-cloud`, and the Wrangler project that it writes. |
+| [`aula-cloud-worker`](../aula-cloud-worker/README.md) | The Worker and its web app. It is private: this package ships its build. Its README has its files. |
+
+| File | Does |
+| --- | --- |
+| `src/cli.ts` | The command: `init`, `deploy`, `deploy --dry-run` and `dev`. |
+| `src/init.ts` | Writes the three files of `init`. |
+| `src/settings.ts` | Checks the settings. |
+| `src/plan.ts` | The text of `--dry-run`. |
+| `template/` | `wrangler.jsonc` and the Container of the builds. |
+| `migrations/` | The D1 migrations. There is none yet, and npm packs no empty folder. |
+| `scripts/build.ts` | The published manifest: it adds the player of its own version. |
+| `scripts/players.ts` | `pnpm version-packages` adds the player of the version that it releases. |
+
+- `pnpm build` builds the Worker and copies `dist/worker.js`, `dist/app/` and `dist/licenses/` into `dist/`.
+- `package.json` depends on Wrangler and on each released player (`"aula-player-<version>": "npm:@beff/aula-player@<version>"`). Thus an install goes from any version to any later version in one `deploy`.
+- A release only adds D1 migrations and Durable Objects.
+
+## What `deploy` and `dev` write
+
+Each run writes `.aula-cloud/` again, but its state (`.wrangler/`):
+
+| In `.aula-cloud/` | From |
+| --- | --- |
+| `wrangler.jsonc` | `template/wrangler.jsonc`, with a first line that names the version. A run of an earlier version than that line stops. |
+| `src/worker.js`, `licenses/`, `public/app/` | `dist/` |
+| `container/` | `template/container/` |
+| `migrations/` | `migrations/` |
+| `public/players/<version>/` | Each player dependency |
+
+- The hosted files that `deploy` copies are those that the `aula-player.json` of each player lists (`hosted`). The D1 step is `wrangler d1 migrations apply --remote`.
+- [OPERATING.md](OPERATING.md) has the steps of `deploy` and the local URLs of `dev`.
+
+## What the Worker does
+
+| Path | Origin | Does |
+| --- | --- | --- |
+| `/`, `/repositories/…` | app | The web app. Each page needs a session. |
+| `/login`, `/callback`, `/logout` | app | The sign-in of the web app at the issuer: the authorization code flow with PKCE. `/logout` ends the session, and the session at the issuer. |
+| `/api/artifacts/…` | app | The reads of the git views (`createArtifactsHandler` of `@cloudflare/artifacts/server`), for a session. |
+| `/app/…` | app | The scripts and the style of the web app, from `public/app/`. |
+| `/mcp` | app | The MCP server (Cloudflare's stateless `createMcpHandler` of `agents`). Each call needs a token of the issuer for the app (401 without). |
+| `/.well-known/oauth-protected-resource` | app | Names the issuer, for the connector of Claude. |
+| `/git/<repository>.git` | app | git's smart HTTP to the repository in Artifacts, with the token of `remote`. |
+| `/upload/<token>` | app | Takes a tar of the folder of `aula site` and stores it in R2. It runs no code of the upload. |
+| `/v/<id>/`, `/r/<repository>/@<commit>/<video>/`, `/r/<repository>/<video>/` | app | The links. Each sends the viewer to the media origin. They need no token. |
+| `/s/<id>/` | media | The files of a site, and the player files of its aula version (`assets/`, `isolation.js`). The page that runs the code of a video is here. |
+| `/players/<version>/` | app | Each player, from `public/players/`. |
+| `/<sha256>/<name>` | app | A hosted file of R2, for anyone, with CORS. 404 when R2 does not have it. The CLI and the players of a repository whose `cloud` is the app read it. |
+
+### The upload
+
+The upload is the whole folder of `aula site`. The Worker cannot run the engine, so it cannot fill the page of a player or make a site list. `aula site` made both: the page of each video (`<video>/index.html`) and the site list (`site-<build>.json`). The media origin serves them as they are, with the player files of the same aula version. The link opens the page of the video when the upload has one bundle, else the root of the site.
+
+The upload URL is `<payload>.<HMAC>`, signed with `UPLOAD_SECRET`. R2 keeps `sites/<id>/` (the files), `sites/<id>.json` (the aula version and the path that the link opens) and `used/<id>`.
+
+### The source in git
+
+Each repository is one git repository of Cloudflare Artifacts.
+
+| Part | How |
+| --- | --- |
+| The guard | A push starts with one pkt-line for each branch that it changes (`<old> <new> refs/heads/<branch>`). The Worker reads only these lines. If one names `main`, it refuses the whole push with a report of receive-pack, so that git shows the reason. Else it streams the push to Artifacts as it is, with the token of the user. The probe request of a large push (its body is only `0000`) goes through. |
+| The builds | Artifacts sends an event for each push to the Workflow `Build`. The Durable Object `Builder` of the commit starts a new Container that gets the commit with git and runs `npm ci`, `aula check` and `aula site`. The Worker stores the site with the checks of an upload, and writes the build to R2 (`builds/<repository>/<commit>.json`): the site and its videos, or the errors. |
+| The Container | It runs code of a chat. It has no Internet (`enableInternet: false`) and holds no token. The Worker answers its requests: a read of the commit at `http://source/<repository>.git` (with a read token that only the Worker holds), GET and HEAD requests to `registry.npmjs.org`, and GET requests of aula's hosted files (`/<sha256>/<name>` on `aula.lucasavila.com`, or on the app when it has HTTPS), from R2 only. Each other host fails. At run time nothing calls `aula.lucasavila.com`. |
+| `publish` | One publish at a time for each repository (the Durable Object `publish:<repository>`). If `main` is in the history of the commit, one push of receive-pack moves `main` to it. isomorphic-git fetches only the commit and its history: a Worker has 128 MB. Else the Container merges the commit into `main` with git, before any code of the repository runs, and builds the merge. The Worker checks that the merge commit has the SHA-1 of its bytes, and `main` and the commit as its parents. Then it pushes its objects to `main` with no force. |
+
+### The cards in the chat
+
+The tool `show` has a view (`ui://aula-cloud/videos.html`), an [MCP App](https://github.com/modelcontextprotocol/ext-apps).
+
+- **Open the video** asks the host to open the link (`ui/open-link`).
+- **Publish** calls the tool `publish` through the host, with the token of the connector. The card tells the model the result (`ui/update-model-context`).
+- The view makes no request: it declares no CSP, so the host blocks each one. It holds no token, and it runs and loads no file of a bundle.
+- The player does not run in the chat. In a view, Claude loads another site only in a frame (`frameDomains`), and it permits that for a custom connector only in some organizations. aula-cloud is always a custom connector.
+
+### The web app
+
+The web app is a thin client of the Worker, with [Inertia](https://inertiajs.com). Each page is a route of the Worker that reads its data and answers with an Inertia page: the name of a React component and its props. Each action (create, delete, **Publish**) is a route that does the work and redirects. The Worker speaks the Inertia protocol itself. In the browser, `@inertiajs/react` only renders the component: the client has no routes and no data of its own.
+
+| Part | How |
+| --- | --- |
+| The git view | `useCompareBranches` of `@cloudflare/artifacts/react` gives the diff of a branch against `main`, and the diff browser of the Kumo `Artifacts` block shows it. It reads `/api/artifacts/`, which lets only a session read and nothing write. |
+| The session | The session cookie holds the access token. Each request checks it with the code of the MCP server. |
+| A video on a page | It plays in a frame, at its link. The page is cross-origin isolated, and the media origin lets the pages of the app frame the page of a video, so the player in the frame is isolated too. |
+| The data of a video | Its title, its description and its chapter count are those of its `aula-bundle.json`. Its series are those of the site list. The check of the site requires them. |
+| The pictures | The pictures of the repositories and of the videos are placeholders. |
+
+## The tests
+
+| Test | Checks |
+| --- | --- |
+| `test/init.test.ts` | The files of `init`. |
+| `packages/web-tests/tests/cloud.spec.ts` | The app, in an install of the packed package with `aula-cloud dev` and a real Keycloak in Docker: the tokens, the uploads and each refusal, the pushes and their builds in Containers, the guard of `main`, the requests that the Container can make, the card of `show`, `publish` (a fast-forward, a merge, a conflict), and the web app from the sign-in to the sign-out. |
+| `packages/web-tests/tests/cloud-upgrade.spec.ts` | An upgrade: an install of the version N, then the same checkout packed as N+1 with one more D1 migration, Durable Object and player. `deploy --dry-run` prints the plan and changes no state. `dev` of N+1 plays the link of N and keeps the data of N in D1. A setting with no value stops `dev` and `deploy --dry-run`. |
+
+CI runs the two web tests in the first Chromium shard, when a change affects aula-cloud. One worker packs the packages and starts Keycloak one time for both.
+
+To run them locally, you need Docker, Git 2.32 or later, the built player and the site of the fixtures:
+
+```bash
+pnpm --filter @beff/aula-player build
+pnpm --filter web-tests sites
+pnpm --filter web-tests exec playwright test tests/cloud.spec.ts tests/cloud-upgrade.spec.ts --project cloud-chromium
+```
+
+## The dev loop
+
+`aula-cloud dev` needs an issuer at `http://127.0.0.1:8080/realms/aula`. The Keycloak of the tests has it: its realm `aula` has the audience of `dev` (`http://localhost:8787`), a client `claude`, the client `aula-cloud` of the web app and a user `alice` (password `alice`).
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -v "$PWD/packages/web-tests/keycloak:/opt/keycloak/data/import:ro" \
+  quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406 \
+  start-dev --import-realm
+```
+
+A token for a call of `/mcp`:
+
+```bash
+curl -d grant_type=password -d client_id=claude -d username=alice -d password=alice \
+  http://127.0.0.1:8080/realms/aula/protocol/openid-connect/token
+```

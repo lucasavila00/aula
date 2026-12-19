@@ -25,6 +25,7 @@
     "template",
     "migrations",
     "README.md",
+    "OPERATING.md",
     "CHANGELOG.md"
   ],
   "publishConfig": {
