@@ -66,7 +66,7 @@ The settings are the `vars` of `wrangler.jsonc`, and one secret that the Worker 
 
 The issuer is only the sign-in. The app has one client at the issuer, `OIDC_CLIENT_ID` with its secret `OIDC_CLIENT_SECRET`, and one redirect URI, `<APP_URL>/callback`. The web app and the MCP clients sign in with it.
 
-The app accepts a sign-in when the issuer signed the access token and its audience (`aud`) is `APP_URL` or `OIDC_CLIENT_ID`, or its `client_id` claim is `OIDC_CLIENT_ID`. Cloudflare Access sets `aud` to the redirect URI of the sign-in and `client_id` to its client ID. The scope is `openid`. There are no separate roles: each person who signs in is a writer and can use each tool and each page. Who can sign in is a decision of the issuer.
+The app accepts a sign-in when the issuer signed the access token and its audience (`aud`) is `APP_URL` or `OIDC_CLIENT_ID`, or its `client_id` claim is `OIDC_CLIENT_ID`. Cloudflare Access sets `aud` to the redirect URI of the sign-in and `client_id` to its client ID. The scopes are `openid` and `offline_access`: Cloudflare Access gives a refresh token only for `offline_access`. There are no separate roles: each person who signs in is a writer and can use each tool and each page. Who can sign in is a decision of the issuer.
 
 ### Keycloak
 
