@@ -37,7 +37,6 @@ export function element<K extends keyof HTMLElementTagNameMap>(
 
 /** The line under the title of a card: its repository, branches and commit, or published. */
 function lineOf(card: Card): string {
-  if (card.kind === "upload") return "upload";
   if (card.kind === "main") return `${card.repository} · published`;
   return [card.repository, ...card.branches].join(" · ") + ` @${card.commit.slice(0, 7)} · not published`;
 }

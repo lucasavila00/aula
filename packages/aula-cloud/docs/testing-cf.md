@@ -28,7 +28,7 @@ Set these once. Each later step uses them.
 | --- | --- | --- |
 | Containers (the builds) | Workers Paid | Included: 25 GiB-hours of memory and 375 vCPU-minutes a month ([pricing](https://developers.cloudflare.com/containers/platform/pricing/)) |
 | Workers, Durable Objects, Workflows, D1 | Workers Paid | Included ([pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workflows](https://developers.cloudflare.com/workflows/reference/pricing/)) |
-| R2 (the uploads and the hosted files) | R2 | Included: 10 GB-month ([pricing](https://developers.cloudflare.com/r2/pricing/)) |
+| R2 (the sites and the hosted files) | R2 | Included: 10 GB-month ([pricing](https://developers.cloudflare.com/r2/pricing/)) |
 | Artifacts (the git repositories) | All plans | Included: 10,000 operations and 1 GB on Workers Paid ([pricing](https://developers.cloudflare.com/artifacts/platform/pricing/)) |
 | Access for SaaS | Zero Trust Free | Free for up to 50 users ([changelog](https://developers.cloudflare.com/changelog/product/cf/)) |
 
@@ -103,7 +103,7 @@ curl -s -X POST <APP_URL>/mcp -H "Authorization: Bearer $TOKEN" \
 
 Sign in again as above for the next steps.
 
-## 5. Test an upload, a push, a build and a publish
+## 5. Test a push, a build and a publish
 
 The video of the test is the fixture `two-columns` of the release `v<V>` of this repository, with the example kit:
 
@@ -126,12 +126,11 @@ Then write the root, as `testRepository` of `packages/web-tests/tests/cloud.spec
 
 ```bash
 npm install --no-audit --no-fund
-npx aula check && npx aula site out
+npx aula check
 ```
 
 | Step | Command or MCP call | Expected |
 | --- | --- | --- |
-| Upload | `tools/call` `upload` with `TOKEN`, then the `tar … \| curl …` line of its answer | A link `<APP_URL>/v/<id>/`. In the browser, the link plays the video. |
 | Remote | `tools/call` `remote` with `{ "repository": "smoke" }` | The plain git URL `<APP_URL>/git/smoke.git`, and a `git clone` command with `-c http.<APP_URL>/git/.extraHeader="Authorization: Bearer <token>"` |
 | Push a branch | `git init -b first && git add -A && git commit -m smoke && git -c http.<APP_URL>/git/.extraHeader="Authorization: Bearer <token>" push <APP_URL>/git/smoke.git first` | The push passes. |
 | `main` is protected | `git -c http.<APP_URL>/git/.extraHeader="Authorization: Bearer <token>" push <APP_URL>/git/smoke.git first:main` | `! [remote rejected] … (main is protected: push a branch, then publish)` |

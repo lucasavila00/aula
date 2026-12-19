@@ -58,7 +58,7 @@ const failed: Check = {
 
 const typicalVideos: Video[] = [
   makeVideo("intro", "Introducing the video catalog", 8, "A short tour of the published videos."),
-  makeVideo("publishing", "Upload and publish a video", 12, "From upload to the published link."),
+  makeVideo("publishing", "Publish a video", 12, "From a pushed branch to the published link."),
   makeVideo("branch-review", "Review a branch before publishing", 6),
 ];
 
@@ -877,11 +877,6 @@ export const branchDeveloperModeOff: BranchProps = {
 };
 
 // The MCP card of the tool show.
-export const cardUpload: Card = {
-  kind: "upload",
-  link: `${APP}/v/upload123/`,
-  video: "Uploaded video",
-};
 export const cardCommit: Card = {
   kind: "commit",
   link: `${APP}/r/demo-videos/@7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2/intro/`,

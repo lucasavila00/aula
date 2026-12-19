@@ -3,8 +3,8 @@
 // asks the Durable Object `Builder` of the commit to build it. The Builder starts a Container
 // (container/Dockerfile of @beff/aula-cloud) that runs the normal CLI: `npm ci`, then the step
 // `player` gets the player of the CLI's aula version into R2 (`player()`), then `aula check` and
-// `aula site`. The Worker stores the site as an upload (storeSite), writes the build of the commit
-// in R2: the site and its videos, or the errors, and records the build in D1 (records.ts).
+// `aula site`. The Worker stores the site with `storeSite` (upload.ts), writes the build of the
+// commit in R2: the site and its videos, or the errors, and records the build in D1 (records.ts).
 //
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
@@ -14,8 +14,8 @@
 //   only (`readHosted`; the first `player()` of an aula version fills it);
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
 //   the repository: the Container holds no token, and a push there is refused;
-// - its output is user input: the site goes through the checks of an upload, and the merge commit of
-//   publish must have main and the commit as its parents, and the bytes of its id.
+// - its output is user input: the site goes through the checks of `storeSite`, and the merge commit
+//   of publish must have main and the commit as its parents, and the bytes of its id.
 
 import {
   DurableObject,
@@ -449,7 +449,7 @@ export class Builder extends DurableObject<Env> {
     // The time to start tar in the Container; storeSite logs the rest of the store.
     console.log(JSON.stringify({ message: "aula-cloud store exec", repository, commit, ms: Date.now() - execStart }));
     if (tar.stdout == null) throw new Error("the Container gave no output for the tar of the site");
-    // The output of the Container is user input: the checks of an upload.
+    // The output of the Container is user input: the checks of storeSite.
     const stored = await storeSite(tar.stdout, this.env, settings(this.env), randomId());
     // A refusal can stop reading the tar early: its Container then goes with the job.
     if ("refused" in stored) {

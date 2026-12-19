@@ -7,7 +7,6 @@ import { expect, test } from "vitest";
 import type { Settings } from "../src/env.ts";
 import { authorizeMedia, mediaUrl } from "../src/media-auth.ts";
 import { signToken } from "../src/token.ts";
-import { uploadClaims } from "../src/upload.ts";
 
 const discovery = {
   issuer: "https://issuer.example.com",
@@ -22,7 +21,6 @@ const config: Settings = {
   issuer: `data:application/json,${encodeURIComponent(JSON.stringify(discovery))}#`,
   clientId: "aula-cloud",
   clientSecret: "client secret",
-  secret: "secret",
   maxBytes: 1000,
   language: "en",
   visibility: "private",
@@ -110,12 +108,12 @@ test("authorizeMedia: the cookie is SameSite=None; Secure also on an http media 
   );
 });
 
-test("authorizeMedia: a grant of another site, an expired grant, and an upload token are refused", async () => {
+test("authorizeMedia: a grant of another site, an expired grant, and a token of another kind are refused", async () => {
   const url = new URL(`https://media.example.com/s/${SITE}/two-columns/`);
   const tokens = [
-    await signToken(config.secret, { kind: "media-grant", site: OTHER, exp: FUTURE }),
-    await signToken(config.secret, { kind: "media-grant", site: SITE, exp: 1 }),
-    await signToken(config.secret, { id: SITE, exp: FUTURE }),
+    await signToken(config.clientSecret, { kind: "media-grant", site: OTHER, exp: FUTURE }),
+    await signToken(config.clientSecret, { kind: "media-grant", site: SITE, exp: 1 }),
+    await signToken(config.clientSecret, { id: SITE, exp: FUTURE }),
   ];
   for (const token of tokens) {
     const withGrant = new URL(url);
@@ -123,11 +121,4 @@ test("authorizeMedia: a grant of another site, an expired grant, and an upload t
     const access = await authorizeMedia(new Request(withGrant), withGrant, config, SITE);
     expect("denied" in access && access.denied.status).toBe(403);
   }
-});
-
-test("uploadClaims: a media grant is not an upload token", async () => {
-  const grant = await signToken(config.secret, { kind: "media-grant", site: SITE, exp: FUTURE });
-  expect(await uploadClaims(grant, config.secret)).toBeNull();
-  const upload = await signToken(config.secret, { id: SITE, exp: FUTURE });
-  expect(await uploadClaims(upload, config.secret)).toEqual({ id: SITE, exp: FUTURE });
 });

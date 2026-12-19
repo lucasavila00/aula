@@ -1,5 +1,5 @@
-// The MCP server of a request: its instructions (how an agent uses the app), the tools upload,
-// list, remote, publish and show, and the view of show (show.ts). /mcp lets in only a request with
+// The MCP server of a request: its instructions (how an agent uses the app), the tools list,
+// remote, publish and show, and the view of show (show.ts). /mcp lets in only a request with
 // a token of the app (oauth.ts). An agent learns the use of the app from these texts only.
 
 import { type CallToolResult, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
@@ -9,7 +9,6 @@ import { type Built, ERRORS_LENGTH, readBuild, readRunning, type Running, stepLi
 import type { Env, Settings } from "./env.ts";
 import { cloneCommand, headerKey, list, remote, REPOSITORY_RULE, validRepository } from "./repos.ts";
 import { CARD_TYPE, CARD_URI, cardHtml, MOST_CARDS, show } from "./show.ts";
-import { uploadUrl } from "./upload.ts";
 
 /** The answer of a tool: its text, an error when refused. */
 const answer = (message: string, refused: boolean): CallToolResult => ({
@@ -47,8 +46,6 @@ A video in a repository:
 6. Call show with the links, so that the person sees the videos.
 7. When the person wants the video published, call publish with the commit. Only publish moves main: a push to main is refused.
 
-A video with no repository: call upload, and send the folder of aula site to its URL.
-
 What a repository must have for its build. The build runs npm ci, aula check and aula site at the top of the repository:
 - aula.json at the top of the repository.
 - package.json and package-lock.json at the top: npm ci installs from them.
@@ -58,12 +55,11 @@ What a repository must have for its build. The build runs npm ci, aula check and
 
 The build has no Internet. It can only read npm's registry (registry.npmjs.org) and get aula's hosted files. A dependency from a different host (a git URL, a different registry) and a script that downloads a file fail the build.
 
-The tokens: remote gives a write token in its clone command (the git URL holds no token), and upload gives a URL with a token. Do not give a token or the upload URL to the person, and do not write it into a commit or a file of the repository.
+The tokens: remote gives a write token in its clone command (the git URL holds no token). Do not give a token to the person, and do not write it into a commit or a file of the repository.
 
-The links. Give the person only links that list, upload or publish gave:
+The links. Give the person only links that list or publish gave:
 - ${app.origin}/r/<repository>/@<commit>/<video>/ plays the build of one commit. It is not published.
-- ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.
-- ${app.origin}/v/<id>/ plays an upload.`;
+- ${app.origin}/r/<repository>/<video>/ plays the build of main: the published video.`;
 
 /** The lines of a branch in list: its commit, and its links or the errors of its build, then the
  * time of each step; or the step of the build that runs, and the seconds since the push. */
@@ -87,24 +83,6 @@ function branchLine(
 
 export function mcpServer(env: Env, config: Settings, user: string): McpServer {
   const server = new McpServer({ name: "aula-cloud", version: "1.0.0" }, { instructions: instructions(config) });
-  server.registerTool(
-    "upload",
-    {
-      description: `Gives a URL that takes one video site of aula and answers with its link (${config.app.origin}/v/<id>/). Build the site first (npx aula site out/), then send the folder as a tar with the command of the answer. The URL works one time, for one hour. A refused upload uses the URL too: call upload again for a new URL. The URL holds a token: do not give it to the person, and do not write it into a commit.`,
-    },
-    async () => {
-      const url = await uploadUrl(config);
-      return answer(
-        [
-          `Upload URL (it works one time, for one hour): ${url}`,
-          "Send the folder that aula site wrote; its player files (assets/) can stay out:",
-          `tar -C out -c --exclude=./assets . | curl --fail-with-body --data-binary @- ${url}`,
-          "The answer is the link of the video. If the upload is refused, the URL is used: call upload again.",
-        ].join("\n"),
-        false,
-      );
-    },
-  );
   server.registerTool(
     "list",
     {
@@ -182,7 +160,7 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
   server.registerTool(
     "show",
     {
-      description: `Shows a card of each video in the chat: its name, its repository, branch and commit, and whether it is published, with Open the video (the link plays in a new tab) and Publish (for the link of a commit). Call it when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list, upload or publish gave.`,
+      description: `Shows a card of each video in the chat: its name, its repository, branch and commit, and whether it is published, with Open the video (the link plays in a new tab) and Publish (for the link of a commit). Call it when you give the person videos, with 1 to ${String(MOST_CARDS)} links that list or publish gave.`,
       inputSchema: fromJsonSchema<{ links: string[] }>({
         type: "object",
         properties: {
@@ -191,7 +169,7 @@ export function mcpServer(env: Env, config: Settings, user: string): McpServer {
             items: { type: "string" },
             minItems: 1,
             maxItems: MOST_CARDS,
-            description: "The links of the videos, as list, upload or publish gave them.",
+            description: "The links of the videos, as list or publish gave them.",
           },
         },
         required: ["links"],

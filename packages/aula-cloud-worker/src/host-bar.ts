@@ -42,17 +42,7 @@ export async function hostBar(
   const email = user != null && user !== "" && user.includes("@") ? user : null;
   const developerMode = user != null && user !== "" ? await developerModeOf(env.DB, user) : false;
   const build = await buildOfSite(env.DB, site);
-  if (build == null) {
-    return {
-      name: "aula-cloud",
-      home: `${app}/`,
-      trail: [],
-      user: name,
-      email,
-      developerMode,
-      signIn: signedIn ? null : `${app}/login?next=${encodeURIComponent(`${app}/v/${site}/`)}`,
-    };
-  }
+  if (build == null) throw new Error(`the site ${site} has no build`);
   const trail: { label: string; href: string }[] = [
     { label: build.repository, href: `${app}/repositories/${encodeURIComponent(build.repository)}` },
   ];

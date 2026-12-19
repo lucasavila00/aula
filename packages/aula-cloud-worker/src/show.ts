@@ -9,7 +9,6 @@ import type { Card } from "aula-cloud-core";
 import { readBuild } from "./build.ts";
 import type { Env, Settings } from "./env.ts";
 import { branches, mainOf, repository, validRepository } from "./repos.ts";
-import { readSite } from "./site.ts";
 
 /** The HTML of the view: scripts/build.ts defines it. */
 declare const CARD_HTML: string;
@@ -28,15 +27,7 @@ async function card(env: Env, config: Settings, link: string): Promise<Card | { 
   const url = URL.canParse(link) ? new URL(link) : null;
   const no = (why: string) => ({ refused: `${link} ${why}` });
   if (url?.origin !== config.app.origin || url.search !== "" || url.hash !== "") {
-    return no(
-      `is not a link of this app: give a link of a video that list, upload or publish gave (${config.app.origin}/…)`,
-    );
-  }
-  const upload = /^\/v\/([a-z2-7]+)\/$/.exec(url.pathname)?.[1];
-  if (upload != null) {
-    const site = await readSite(env.BUNDLES, upload);
-    if (site == null) return no("is no video: no upload has this link");
-    return { kind: "upload", link, video: site.open.replace(/\/$/, "") || upload };
+    return no(`is not a link of this app: give a link of a video that list or publish gave (${config.app.origin}/…)`);
   }
   const built = /^\/r\/([^/]+)\/(?:@([0-9a-f]{40})\/)?(?:([^/]+)\/)?$/.exec(url.pathname);
   const named = built?.[1];

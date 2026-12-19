@@ -20,7 +20,7 @@ const MEDIA_COOKIE = "aula-media";
 const GRANT_PARAM = "grant";
 /** How long the signed grant in a link works: enough to load the page at the media origin. */
 const GRANT_SECONDS = 60;
-/** How long the cookie of the media origin keeps one site open: one hour, as the upload URL. */
+/** How long the cookie of the media origin keeps one site open: one hour. */
 const COOKIE_SECONDS = 3600;
 
 const seconds = (): number => Math.floor(Date.now() / 1000);
@@ -38,7 +38,7 @@ export async function mediaUrl(
   const base = `${config.media.origin}/s/${site}/${path}`;
   const signedIn = userOf(user) != null;
   if (config.visibility !== "private" && !signedIn) return base;
-  const grant = await signToken(config.secret, {
+  const grant = await signToken(config.clientSecret, {
     kind: "media-grant",
     site,
     user: userOf(user),
@@ -55,7 +55,7 @@ async function validMediaToken(
   kind: "media-grant" | "media-session",
   site: string,
 ): Promise<{ readonly user: string | null | undefined } | null | undefined> {
-  const claims = await readToken(config.secret, token);
+  const claims = await readToken(config.clientSecret, token);
   if (claims == null) return null;
   const exp = Reflect.get(claims, "exp");
   if (
@@ -72,7 +72,7 @@ async function validMediaToken(
 
 /** The Set-Cookie header of a new media session for `site`, with the `user` claim. */
 async function mediaCookie(config: Settings, site: string, user: string | null | undefined): Promise<string> {
-  const token = await signToken(config.secret, {
+  const token = await signToken(config.clientSecret, {
     kind: "media-session",
     site,
     user: userOf(user),

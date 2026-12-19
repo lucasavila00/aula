@@ -1,7 +1,7 @@
 // The players of each aula version, in R2 at players/<version>/.
 //
 // The Worker's static assets hold no player, and no step before the deploy fills R2. The first
-// time an upload or a build meets an aula version that R2 does not have
+// time a build meets an aula version that R2 does not have
 // (`players/<version>/aula-player.json` is absent), `player()` gets `@beff/aula-player@<version>`
 // from npm, unpacks its `package/` into `players/<version>/`, and copies the hosted files of
 // `AULA_LANGUAGE` that R2 does not have into `hosted/<sha256>/<name>`. A request of a hosted file

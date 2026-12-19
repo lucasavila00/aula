@@ -1,20 +1,9 @@
-import { spawn, spawnSync } from "node:child_process";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import {
-  cp,
-  mkdir,
-  mkdtempDisposable,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  symlink,
-  utimes,
-  writeFile,
-} from "node:fs/promises";
+import { cp, mkdir, mkdtempDisposable, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { join } from "node:path";
 import process from "node:process";
 
 import { expect } from "@playwright/test";
@@ -22,7 +11,6 @@ import { expect } from "@playwright/test";
 import {
   APP,
   install,
-  fixtureSite,
   ISSUER,
   MEDIA,
   mcp,
@@ -31,15 +19,11 @@ import {
   r2Has,
   ROOT,
   run,
-  SECRET,
   setDevVar,
   signIn,
   webSession,
-  tar,
   test,
   appToken,
-  upload,
-  uploadUrl,
   wrangler,
   wranglerDev,
 } from "../cloud-setup.ts";
@@ -50,27 +34,25 @@ import { rpc, showInHost } from "../mcp-host.ts";
 // @beff/aula-cloud with the packed package, the hosted files of English put into the local R2
 // from the site of the fixtures (so the first player downloads none of them), the packed player
 // served by a local fake npm registry, and `wrangler dev` with the local URLs (on this machine,
-// with its Containers in Docker). The Worker starts with no player in R2: the first
-// upload gets the player of this checkout from the fake registry and stores it in R2, and the
-// site plays from R2. The app is the OAuth server of the MCP clients, and a real Keycloak (Docker,
-// the realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
+// with its Containers in Docker). The Worker starts with no player in R2: the first build gets
+// the player of this checkout from the fake registry and stores it in R2, and the site plays
+// from R2. The app is the OAuth server of the MCP clients, and a real Keycloak (Docker, the
+// realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
 // its token and calls again, and a refresh fails once the session at Keycloak ended.
-// Through the MCP tool `upload` the test sends sites of `aula site` (the site of the fixtures, with
-// one video each), checks each refusal, and Playwright plays a link. With no route to
-// aula.lucasavila.com, the CLI of this checkout checks a repository whose aula.json has the app as
-// its `cloud`, and its site plays with the voice weights of the app. Then real `git` pushes a repository
-// of two videos of the fixtures (npm ci gets the packed aula and CLI from R2) to branches with the
-// clone command of `remote`, whose token is in an Authorization header and not in the URL. Each push
-// is built in a Container: the test plays a preview link of `list`,
-// sees the errors of a broken commit and of a repository of another language, the requests that code in
-// the Container can make, the card of `show` in a host of MCP Apps (../mcp-host.ts: Open plays the
-// commit, Publish makes the first main), and `publish` (a fast-forward, a merge and a conflict).
-// A second repository of one video, "onboarding", is built and published too. The web app signs in at
-// Keycloak, creates a repository, lists the published videos of each repository and plays one,
-// plays a video of main in a frame, shows a branch (its check, its code diff, its video beside the
-// video of main), publishes it (the home page shows its new title), deletes a branch and deletes a
-// repository. Only in Chromium: the other browsers play the same player in
-// player-package.spec.ts.
+// With no route to aula.lucasavila.com, the CLI of this checkout checks a repository whose
+// aula.json has the app as its `cloud`, and downloads its hosted files from the app. Then real
+// `git` pushes a repository of two videos of the fixtures (npm ci gets the packed aula and CLI
+// from R2) to branches with the clone command of `remote`, whose token is in an Authorization
+// header and not in the URL. Each push is built in a Container: the test plays a preview link
+// of `list`, sees the errors of a broken commit and of a repository of another language, the
+// requests that code in the Container can make, the card of `show` in a host of MCP Apps
+// (../mcp-host.ts: Open plays the commit, Publish makes the first main), and `publish` (a
+// fast-forward, a merge and a conflict). A second repository of one video, "onboarding", is
+// built and published too. The web app signs in at Keycloak, creates a repository, lists the
+// published videos of each repository and plays one, plays a video of main in a frame, shows a
+// branch (its check, its code diff, its video beside the video of main), publishes it (the home
+// page shows its new title), deletes a branch and deletes a repository. Only in Chromium: the
+// other browsers play the same player in player-package.spec.ts.
 
 /** The CLI of this checkout. */
 const CLI = join(ROOT, "packages/aula-cli/src/cli.ts");
@@ -292,24 +274,6 @@ async function remoteGit(bearer: string, repository: string): Promise<{ url: str
   return { url, token: writeToken, command };
 }
 
-/** Runs `script` with `sh` and the positional arguments `args`, and gives its standard output
- * when it succeeds. The child is asynchronous: the fake npm registry runs in this process, and
- * the Worker asks it for a player while the upload runs. */
-function shell(script: string, ...args: string[]): Promise<string> {
-  const child = spawn("sh", ["-c", script, "sh", ...args], { stdio: ["ignore", "pipe", "inherit"] });
-  let output = "";
-  child.stdout.on("data", (chunk: Buffer) => {
-    output += chunk.toString();
-  });
-  return new Promise((resolve, reject) => {
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code === 0) resolve(output);
-      else reject(new Error(`sh stopped with exit code ${String(code)}`));
-    });
-  });
-}
-
 /** The environment of `git` in `cwd`, with no config of this machine or of a person. */
 function gitEnv() {
   return {
@@ -353,29 +317,7 @@ function gitShellOk(cwd: string, script: string): string {
 /** A string for the shell, in single quotes. */
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
-/** The largest file of the site in `folder`, except the player's files: its path and its bytes. */
-async function largestFile(folder: string): Promise<{ path: string; bytes: Uint8Array }> {
-  let best: { path: string; size: number } | null | undefined = null;
-  for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue;
-    const full = join(entry.parentPath, entry.name);
-    const path = relative(folder, full).split(sep).join("/");
-    if (/^(assets\/|isolation\.js$)/.test(path)) continue;
-    const size = (await stat(full)).size;
-    if (best == null || size > best.size) best = { path, size };
-  }
-  if (best == null) throw new Error(`there is no file in ${folder}`);
-  return { path: best.path, bytes: new Uint8Array(await readFile(join(folder, best.path))) };
-}
-
-/** The path of a file of a site in a URL: each segment encoded, the `/` kept. */
-const mediaPath = (path: string): string =>
-  path
-    .split("/")
-    .map((segment) => encodeURIComponent(segment))
-    .join("/");
-
-test("aula-cloud: an upload gives a link that plays, and git keeps a repository, with the tokens of the app", async ({
+test("aula-cloud: builds give links that play, and git keeps a repository, with the tokens of the app", async ({
   browser,
   page,
   cloud,
@@ -399,16 +341,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   const onboardingSource = await testRepository(temp.path, hosted, "onboarding", ONBOARDING);
   const short = join(onboardingSource, SHORT);
   await writeFile(short, (await readFile(short, "utf8")).replace("say`Two Columns Short`", "say`Your First Week`"));
-
-  const site = (name: string, video: string) => fixtureSite(join(temp.path, name), video);
-  /** The site of two-columns with its manifest changed by `change`, as a tar. */
-  const edited = async (name: string, change: (manifest: string) => Promise<void>) => {
-    const folder = await site(name, "two-columns");
-    await change(join(folder, "two-columns/aula-bundle.json"));
-    return tar(folder);
-  };
-  const first = await site("first", "two-columns");
-  const second = await site("second", "two-columns-short");
 
   const keycloakServer = await cloud.issuer;
   // Keycloak's own start time, for the log of CI.
@@ -448,7 +380,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
 
   await test.step("the MCP server refuses each tool with no token", async () => {
     const calls: [string, object][] = [
-      ["upload", {}],
       ["list", {}],
       ["remote", { repository: "finance" }],
       ["publish", { repository: "finance", commit: "0".repeat(40) }],
@@ -460,7 +391,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
 
   await test.step("the MCP server refuses a call with no token or a wrong token", async () => {
     for (const [what, bearer] of Object.entries({ none: null, "not a token": "abc" })) {
-      const answer = await mcp(bearer, "tools/call", { name: "upload", arguments: {} });
+      const answer = await mcp(bearer, "tools/call", { name: "list", arguments: {} });
       expect(answer.status, what).toBe(401);
       expect(answer.headers.get("www-authenticate"), what).toContain(
         `resource_metadata="${APP}/.well-known/oauth-protected-resource/mcp"`,
@@ -541,17 +472,20 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       // The tokens.
       "the git URL holds no token",
       "If git says that the token expired, call remote again and run the git config command that it gives.",
-      "Do not give a token or the upload URL to the person",
+      "Do not give a token to the person",
       "do not write it into a commit",
-      // The three forms of a link.
+      // The two forms of a link.
       `${APP}/r/<repository>/@<commit>/<video>/`,
       `${APP}/r/<repository>/<video>/`,
-      `${APP}/v/<id>/`,
     ]) {
       expect(instructions).toContain(phrase);
     }
     expect(instructions).not.toContain("<video> part");
+    expect(instructions).not.toContain("/v/<id>/");
+    expect(instructions).not.toContain("A video with no repository");
     const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
+    const names: string[] = Array.isArray(tools) ? tools.map((one) => String(Reflect.get(Object(one), "name"))) : [];
+    expect(names).not.toContain("upload");
     const description = (name: string): string => {
       const found: unknown = Array.isArray(tools)
         ? tools.find((one) => Reflect.get(Object(one), "name") === name)
@@ -565,42 +499,10 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       expect(description("list")).toContain(phrase);
     }
     expect(description("list")).not.toContain("<video> part");
-    for (const phrase of ["A refused upload uses the URL too", "holds a token"]) {
-      expect(description("upload")).toContain(phrase);
-    }
-  });
-
-  const links: string[] = [];
-
-  await test.step("the first upload gets the player from npm and stores it in R2, and its URL works one time", async () => {
-    const tools = await mcp(bearer, "tools/list", {});
-    expect(tools.status).toBe(200);
-    expect(await tools.text()).toContain('"name":"upload"');
-    const url = await uploadUrl(bearer);
-    // The command of the tool's answer.
-    const link = (
-      await shell(
-        'tar -C "$1" -c --exclude=./assets . | curl --silent --show-error --fail-with-body --data-binary @- "$2"',
-        first,
-        url,
-      )
-    ).trim();
-    expect(link).toMatch(new RegExp(`^${APP}/v/[a-z2-7]+/$`));
-    links.push(link);
-    expect(cloud.registry.requests).toEqual([`/@beff/aula-player/-/aula-player-${version}.tgz`]);
-    const id = link.slice(`${APP}/v/`.length, -1);
-    const player = await fetch(`${MEDIA}/s/${id}/isolation.js`);
-    expect(player.status).toBe(200);
-    expect(player.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
-    expect(player.headers.get("content-type")).toBe("text/javascript");
-    const again = await upload(url, tar(first));
-    expect(again.status).toBe(401);
-    expect(again.text).toContain("was used");
   });
 
   // The source in git: the repository "finance", cloned and pushed with real git through the Worker.
-  // Each push to a branch is built in a Container (Docker, of `wrangler dev`). The pushes come
-  // first: the builds run while the test checks the uploads.
+  // Each push to a branch is built in a Container (Docker, of `wrangler dev`).
   const work = join(temp.path, "finance");
   const main = () => git(work, "ls-remote", "origin", "refs/heads/main").output.split("\t")[0] ?? "";
   const commits: Record<string, string> = {};
@@ -732,70 +634,14 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
       .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
       .toContain('"state":"building"');
   });
-  await test.step("an upload URL that expired or was changed is refused", async () => {
-    const url = await uploadUrl(bearer);
-    const [payload = "", signature = ""] = url.slice(`${APP}/upload/`.length).split(".");
-    const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
-    const changed = Buffer.from(JSON.stringify({ ...Object(claims), exp: 4_000_000_000 })).toString("base64url");
-    // The app refuses both URLs before it reads the body: a small body is enough.
-    const tampered = await upload(`${APP}/upload/${changed}.${signature}`, "x");
-    expect(tampered.status).toBe(401);
-    expect(tampered.text).toContain("not an upload URL");
-    const old = Buffer.from(JSON.stringify({ id: "expiredlinkx", exp: 1 })).toString("base64url");
-    const signed = createHmac("sha256", SECRET).update(old).digest("base64url");
-    const expired = await upload(`${APP}/upload/${old}.${signed}`, "x");
-    expect(expired.status).toBe(401);
-    expect(expired.text).toContain("expired");
-  });
-
-  await test.step("the app refuses an upload that is not a site of aula with a player here", async () => {
-    const bundle = await readFile(join(first, "two-columns/aula-bundle.json"), "utf8");
-    const old = bundle.replace(`"aula":"${version}"`, `"aula":"0.0.1"`);
-    expect(old).not.toBe(bundle);
-    const refused: [BodyInit, number, string][] = [
-      [await edited("no-manifest", (file) => rm(file)), 400, "no aula-bundle.json"],
-      [await edited("bad-manifest", (file) => writeFile(file, '{"format":1}')), 400, "is not the manifest"],
-      [await edited("no-player", (file) => writeFile(file, old)), 400, "no player for aula 0.0.1"],
-    ];
-    for (const [body, status, message] of refused) {
-      const answer = await upload(await uploadUrl(bearer), body);
-      expect(answer.text).toContain(message);
-      expect(answer.status).toBe(status);
-    }
-    expect(cloud.registry.requests.some((path) => path.endsWith("aula-player-0.0.1.tgz"))).toBe(true);
-    expect(cloud.registry.requests.filter((path) => path.endsWith(`aula-player-${version}.tgz`))).toHaveLength(1);
-  });
-
-  await test.step("a second upload gives another link, the player is not fetched again, and each link keeps its video", async () => {
-    const fetched = cloud.registry.requests.filter((path) => path.endsWith(`aula-player-${version}.tgz`)).length;
-    const answer = await upload(await uploadUrl(bearer), tar(second));
-    expect(answer.status).toBe(201);
-    links.push(answer.text.trim());
-    expect(new Set(links).size).toBe(2);
-    expect(cloud.registry.requests.filter((path) => path.endsWith(`aula-player-${version}.tgz`))).toHaveLength(fetched);
-    for (const [link, video] of [
-      [links[0] ?? "", "two-columns"],
-      [links[1] ?? "", "two-columns-short"],
-    ] as const) {
-      const moved = await fetch(link, { redirect: "manual" });
-      expect(moved.status).toBe(302);
-      const id = link.slice(`${APP}/v/`.length, -1);
-      expect(moved.headers.get("location")).toBe(`${MEDIA}/s/${id}/${video}/`);
-      const bundle = await fetch(`${MEDIA}/s/${id}/${video}/aula-bundle.json`);
-      expect(await bundle.json()).toMatchObject({ id: video });
-    }
-    expect((await fetch(`${APP}/v/nosuchlinkxx/`)).status).toBe(404);
-    // A Range request of the largest file of the site is a 206 with those bytes; a path that the
-    // index does not have is 404.
-    const siteId = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
-    const largest = await largestFile(first);
-    const ranged = await fetch(`${MEDIA}/s/${siteId}/${mediaPath(largest.path)}`, {
-      headers: { Range: "bytes=0-99" },
+  await test.step("the upload route and the old upload links are gone", async () => {
+    expect((await fetch(`${APP}/v/nosuchlinkxx/`, { redirect: "manual" })).status).toBe(404);
+    const upload = await fetch(`${APP}/upload/anything`, {
+      method: "POST",
+      body: "x",
+      redirect: "manual",
     });
-    expect(ranged.status).toBe(206);
-    expect(ranged.headers.get("content-range")).toBe(`bytes 0-99/${String(largest.bytes.length)}`);
-    expect(Buffer.from(await ranged.arrayBuffer()).equals(Buffer.from(largest.bytes.subarray(0, 100)))).toBe(true);
-    expect((await fetch(`${MEDIA}/s/${siteId}/not-in-the-site`)).status).toBe(404);
+    expect([404, 405]).toContain(upload.status);
   });
 
   await test.step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
@@ -843,6 +689,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(await listed("finance", "portuguese")).toContain(
       "the repository is in pt-BR: this app builds repositories in en (AULA_LANGUAGE=en of wrangler.jsonc), and R2 has only their hosted files",
     );
+    // The first build got the player of this checkout from the fake registry and stored it in R2.
+    expect(cloud.registry.requests).toContain(`/@beff/aula-player/-/aula-player-${version}.tgz`);
+    expect(r2Has(app, `players/${version}/aula-player.json`)).toBe(true);
   });
 
   await test.step("the builds list has the passed and failed states, and a failed build names its step", async () => {
@@ -852,24 +701,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(html).toContain('"step":"aula check"');
   });
 
-  // After the builds: the first Container start makes Docker change the machine's network, and
-  // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load.
-  await test.step("the first link plays, with no token, from the media origin", async () => {
-    const asked: string[] = [];
-    page.on("request", (request) => asked.push(request.url()));
-    const answer = await page.goto(links[0] ?? "");
-    const id = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
-    expect(page.url()).toBe(`${MEDIA}/s/${id}/two-columns/`);
-    expect(answer?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
-    expect(answer?.headers()["cross-origin-embedder-policy"]).toBe("require-corp");
-    await plays(page);
-    const bundle = asked.filter((url) => url.includes("aula-bundle.json") || url.includes("/code/"));
-    expect(bundle.length).toBeGreaterThan(0);
-    for (const url of bundle) expect(url.startsWith(`${MEDIA}/s/${id}/two-columns/`), url).toBe(true);
-    expect(asked.filter((url) => url.startsWith(APP))).toEqual([links[0]]);
-  });
-
-  await test.step("with no route to aula.lucasavila.com, a repository whose cloud is the app checks and plays", async () => {
+  await test.step("with no route to aula.lucasavila.com, a repository whose cloud is the app checks with the hosted files of the app", async () => {
     // A repository of two-columns whose aula.json names the app as its cloud, with the packages of the
     // fixtures, and an empty asset cache: the CLI must download the voice weights.
     const root = join(temp.path, "cloud-root");
@@ -896,23 +728,6 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     };
     aula("check");
     expect(existsSync(join(cache, hostedSha256, hostedName))).toBe(true);
-    const out = join(temp.path, "cloud-site");
-    aula("site", out);
-    const answer = await upload(await uploadUrl(bearer), tar(out));
-    expect(answer.status, answer.text).toBe(201);
-
-    // The browser has no route to aula.lucasavila.com either: the player loads the weights from
-    // the app.
-    const context = page.context();
-    await context.route("https://aula.lucasavila.com/**", (route) => route.abort());
-    const loaded: string[] = [];
-    context.on("response", (response) => {
-      if (response.ok()) loaded.push(response.url());
-    });
-    await page.goto(answer.text.trim());
-    await plays(page);
-    expect(loaded).toContain(`${APP}/${hostedSha256}/${hostedName}`);
-    await context.unroute("https://aula.lucasavila.com/**");
   });
 
   await test.step("code in the Container reaches only npm's registry and the hosted files of R2", async () => {
@@ -936,11 +751,15 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     }
   });
 
+  // After the builds: the first Container start makes Docker change the machine's network, and
+  // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load.
   await test.step("the preview link of a commit plays", async () => {
     const target = await fetch(preview("maria/two-columns", "two-columns"), { redirect: "manual" });
     expect(target.status).toBe(302);
     expect(target.headers.get("location")).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/(?:\\?.*)?$`));
-    await page.goto(preview("maria/two-columns", "two-columns"));
+    const answer = await page.goto(preview("maria/two-columns", "two-columns"));
+    expect(answer?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
+    expect(answer?.headers()["cross-origin-embedder-policy"]).toBe("require-corp");
     await plays(page);
     // The built site serves a Range request of a file of its tar and a 404 for a missing path.
     const id = /\/s\/([a-z2-7]+)\//.exec(target.headers.get("location") ?? "")?.[1] ?? "";
@@ -1513,6 +1332,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
   });
 
   await test.step("a private install sends every link to sign-in, and the media origin refuses a direct request", async () => {
+    const previewLocation = await fetch(preview("maria/two-columns", "two-columns"), { redirect: "manual" });
+    const site = /\/s\/([a-z2-7]+)\//.exec(previewLocation.headers.get("location") ?? "")?.[1] ?? "";
+    expect(site).not.toBe("");
     await setDevVar(app, "VISIBILITY", "private");
     // Wrangler dev reads .dev.vars again when the config changes: no second startup and Docker
     // pull of a Container image.
@@ -1527,8 +1349,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
         { timeout: 30_000 },
       )
       .toBe(true);
-    const uploadId = (links[0] ?? "").slice(`${APP}/v/`.length, -1);
-    for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns"), links[0] ?? ""]) {
+    for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns")]) {
       const path = new URL(link).pathname;
       const answer = await fetch(link, { redirect: "manual" });
       expect(answer.status, link).toBe(302);
@@ -1540,11 +1361,7 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     expect(series.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/r/finance/")}`);
     // The media origin checks the sign-in before it reads the site: no grant or cookie gets 403,
     // also for a site that does not exist.
-    for (const path of [
-      `/s/${uploadId}/two-columns/`,
-      `/s/${uploadId}/two-columns/aula-bundle.json`,
-      "/s/nosuchlinkxx/",
-    ]) {
+    for (const path of [`/s/${site}/two-columns/`, `/s/${site}/two-columns/aula-bundle.json`, "/s/nosuchlinkxx/"]) {
       expect((await fetch(`${MEDIA}${path}`)).status, path).toBe(403);
     }
   });
@@ -1557,11 +1374,9 @@ test("aula-cloud: an upload gives a link that plays, and git keeps a repository,
     await page.locator("#kc-login").click();
     await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/`));
     await plays(page);
-    for (const link of [preview("maria/two-columns", "two-columns"), links[0] ?? ""]) {
-      await page.goto(link);
-      await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/`));
-      await plays(page);
-    }
+    await page.goto(preview("maria/two-columns", "two-columns"));
+    await page.waitForURL(new RegExp(`^${MEDIA}/s/[a-z2-7]+/`));
+    await plays(page);
     // The branch page frames the media origin from the app origin: the grant's cookie works in
     // that cross-site iframe too.
     await page.goto(`${APP}/repositories/finance/branches/bob/columns`);
