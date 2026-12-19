@@ -1321,8 +1321,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       "href",
       `/builds/finance@${base}`,
     );
-    // A build of main is a version: it links to the version.
-    await expect(page.getByRole("link", { name: "version 1", exact: true })).toHaveAttribute(
+    // A build of main is a version: it links to the version, in its repository's row (onboarding
+    // has a version 1 too).
+    const versionRow = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("link", { name: "finance", exact: true }) })
+      .filter({ has: page.getByRole("link", { name: "version 1", exact: true }) });
+    await expect(versionRow.getByRole("link", { name: "version 1", exact: true })).toHaveAttribute(
       "href",
       "/projects/finance/history/1",
     );
