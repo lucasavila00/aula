@@ -86,6 +86,9 @@ export type StoryArtifacts = {
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
 const PAGE = "font-app text-[14px] leading-5 text-app-default";
+/** The focus ring of every control of a page: 2 px, 2 px out, in the brand colour. */
+const FOCUS =
+  "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-app-brand";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-8 px-10 py-6 upto640:gap-5 upto640:p-4";
 /** The shell of the page of a repository, with room under the cards. */
@@ -207,7 +210,7 @@ function Shell({
   return (
     <>
       <TopBar data={bar} current={current} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
-      <main className={`app-page ${PAGE} ${SHELL}`}>
+      <main className={`app-page ${PAGE} ${SHELL} ${FOCUS}`}>
         {tabs != null && <div className="-mb-4">{tabs}</div>}
         {children}
       </main>
@@ -406,7 +409,7 @@ export function Repository({ bar, current, repository, kind, series }: Repositor
   return (
     <>
       <TopBar data={bar} current={current} onSignOut={signOut} onDeveloperModeChange={changeDeveloperMode} />
-      <main className={`app-page ${PAGE}`}>
+      <main className={`app-page ${PAGE} ${FOCUS}`}>
         <div className={SHELL}>
           <RepositoryTabs repository={repository} current="videos" />
         </div>

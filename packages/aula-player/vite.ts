@@ -10,7 +10,6 @@ import { fileURLToPath } from "node:url";
 
 import { AULA_VOICE_RELEASE } from "aula-voice";
 import { BROWSER_TARGETS, BROWSERS } from "aula-project";
-import tailwindcss from "@tailwindcss/vite";
 import compat from "core-js-compat";
 import type { Plugin, UserConfig } from "vite";
 
@@ -48,6 +47,27 @@ const FOLDER = "aula-build-folder-id";
 /** The source of aula's mark (#1532): the favicon and the splash derive their forms from it. */
 const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-engine/mark.svg"), "utf8");
 
+/** The one Tailwind build of the repository (#2156), from aula-ui. The build copies it byte for
+ * byte as an asset of its own, named by the hash of its content; no app runs Tailwind itself. */
+const STYLESHEET = here("../aula-ui/generated/app.css");
+const stylesheetBytes = (): Buffer => readFileSync(STYLESHEET);
+const stylesheetName = (): string =>
+  `assets/app-${createHash("sha256").update(stylesheetBytes()).digest("hex").slice(0, 8)}.css`;
+
+/** Copies the one stylesheet of the repository into the site and links it from the page. */
+function stylesheet(): Plugin {
+  return {
+    name: "aula-stylesheet",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: stylesheetName(), source: stylesheetBytes() });
+    },
+    transformIndexHtml: () => [
+      { tag: "link", attrs: { rel: "stylesheet", href: `./${stylesheetName()}` }, injectTo: "head" },
+    ],
+  };
+}
+
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
  * page's favicon (aula's mark), the page's data element (src/page-data.ts) and the request for the
@@ -76,7 +96,8 @@ function splash(): Plugin {
         injectTo: "head-prepend",
       },
       // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
-      // SPLASH_STYLE (and, later, app.css, which maps them to Tailwind theme values) uses them.
+      // SPLASH_STYLE (and, later, the one stylesheet, which maps them to Tailwind theme values)
+      // uses them.
       { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
@@ -258,9 +279,9 @@ function thirdPartyNotices(): Plugin {
  * `<id>` is the build's id (`buildFolder`). The other chunks and assets have a hash of their
  * content in their names, in `assets/`. Thus `index.html` is the only file with a fixed name, and
  * a browser that has an old copy of a file in its cache never mixes it with the files of a new
- * build (#504). One Tailwind CSS build, from src/app.css. The React part of the page (src/pages/,
- * #1281) goes through the React Compiler (Babel, before Oxc strips the types and makes the JSX
- * calls of the automatic runtime). The base is `./`: each page of a site
+ * build (#504). The build copies the one Tailwind CSS file of the repository (#2156). The React
+ * part of the page (src/pages/, #1281) goes through the React Compiler (Babel, before Oxc strips
+ * the types and makes the JSX calls of the automatic runtime). The base is `./`: each page of a site
  * has a `<base href>` at the site root, so the build works at each path. The site has a page for
  * each video, and no other path (`appType: "mpa"`): `vite preview` answers an unknown path with
  * 404, as a static host does. */
@@ -286,7 +307,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
     },
     plugins: [
       reactCompiler(/\/src\/pages\/[^?]*\.tsx?$/),
-      tailwindcss(),
+      stylesheet(),
       splash(),
       polyfills(),
       isolationWorker(),

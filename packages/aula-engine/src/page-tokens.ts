@@ -1,7 +1,7 @@
 // The colours of the page in each mode (#1214, #1270): the one copy. The player's build puts
 // `PAGE_STYLE` inline in the head before the splash's style (aula-player's vite.ts, from
 // splash/markup.ts), so the splash paints with them before the app's stylesheet loads, and
-// `app.css` does not declare them again. Each page of a site is the same app page (#1281). In
+// the one stylesheet does not declare them again. Each page of a site is the same app page (#1281). In
 // this lowest package (all their users import it), so the engine's accent check
 // (`PAGE_BACKGROUND` of theme.ts) and the splash read the same values.
 //

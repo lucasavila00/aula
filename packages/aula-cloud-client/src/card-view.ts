@@ -29,14 +29,48 @@ function lineOf(card: Card): string {
   return `${card.repository} · ${state}`;
 }
 
+/** The classes of the root of the card view: the host's style variables, with a fallback for
+ * each. It applies only to the card, not to the rest of the page that shows it. */
+export const CARD_CLASS =
+  "aula-card flex flex-col gap-2 bg-transparent [color-scheme:light_dark] [font-family:var(--font-sans,system-ui,sans-serif)] [font-size:var(--font-text-sm-size,14px)] [line-height:var(--font-text-sm-line-height,1.4)] text-[color:var(--color-text-primary,CanvasText)]";
+/** The classes of the box of one card. */
+const CARD_BOX =
+  "card rounded-[var(--border-radius-lg,10px)] border-solid border-[color:var(--color-border-primary,color-mix(in_srgb,CanvasText_20%,transparent))] [border-width:var(--border-width-regular,1px)] bg-[color:var(--color-background-primary,Canvas)] px-[14px] py-[12px]";
+/** The classes of the text lines of a card. */
+export const CARD_RESULT =
+  "result mx-0 mt-2 mb-0 whitespace-pre-wrap wrap-anywhere text-[color:var(--color-text-secondary,inherit)] empty:hidden";
+/** The classes of a refused answer of the tool. */
+export const CARD_REFUSED = "refused text-[color:var(--color-text-danger,#c62828)]";
+
 /** The article of one card, with its link and its warning of an older aula. */
 export function cardView(card: Card, actions: CardActions): HTMLElement {
-  const root = element("article", "card", "");
-  root.append(element("h2", "title", card.title), element("p", "line", lineOf(card)));
+  const root = element("article", CARD_BOX, "");
+  root.append(
+    element(
+      "h2",
+      "title m-0 wrap-anywhere [font-size:var(--font-heading-sm-size,16px)] [font-weight:var(--font-weight-semibold,600)]",
+      card.title,
+    ),
+    element(
+      "p",
+      "line mx-0 mt-[2px] mb-2 wrap-anywhere text-[color:var(--color-text-secondary,color-mix(in_srgb,CanvasText_65%,transparent))]",
+      lineOf(card),
+    ),
+  );
   if (card.kind === "commit" && card.behind != null && card.behind !== "") {
-    root.append(element("p", "behind", card.behind));
+    root.append(
+      element(
+        "p",
+        "behind mx-0 mt-0 mb-[10px] wrap-anywhere text-[color:var(--color-text-warning,#8a5a00)]",
+        card.behind,
+      ),
+    );
   }
-  const link = element("a", "link", `Watch: ${card.link}`);
+  const link = element(
+    "a",
+    "link wrap-anywhere underline-offset-2 text-[color:var(--color-text-link,LinkText)]",
+    `Watch: ${card.link}`,
+  );
   link.href = card.link;
   link.addEventListener("click", (event) => {
     event.preventDefault();

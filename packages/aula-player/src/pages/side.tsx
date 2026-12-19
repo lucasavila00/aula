@@ -10,9 +10,8 @@
 // In the player, the panel is the one box with its own scroll. It scrolls itself (never the page)
 // to keep the current chapter, block or video in view (`useReveal` of dom-effects.ts). The list of
 // the article is a part of the page, but in the two columns of the wide layout (`ArticleChapters`).
-// Each element has its look in Tailwind classes, from the tokens of the page (`@theme` of
-// app.css); the class names without a utility (`side`, `row`, `playlist`…) name the parts for the
-// tests.
+// Each element has its look in Tailwind classes, from the tokens of the one stylesheet (#2156);
+// the class names without a utility (`side`, `row`, `playlist`…) name the parts for the tests.
 
 import { Link, useMatches } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
@@ -30,6 +29,7 @@ import type { Transcribed } from "../player.ts";
 import { clock } from "../timeline.ts";
 import { diagnosticText } from "../build/protocol.ts";
 import { isTabKey, type ListPanel, TABS } from "../ui/state.ts";
+import { PAGE_FOCUS } from "../focus.ts";
 import { useReveal } from "./dom-effects.ts";
 import { AllVideos } from "./library.tsx";
 import type { ViewData } from "./router.tsx";
@@ -659,7 +659,7 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
   // print has the view only.
   return (
     <aside
-      className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-3 wide:pr-wide-right wide:pb-aula-6 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none short:h-auto short:overflow-visible print:hidden!"}`}
+      className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-3 wide:pr-wide-right wide:pb-aula-6 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none short:h-auto short:overflow-visible print:hidden!"} ${PAGE_FOCUS}`}
     >
       <AllVideos shell={shell} />
       <Playlist shell={shell} view={view} series={series} meta={meta} />

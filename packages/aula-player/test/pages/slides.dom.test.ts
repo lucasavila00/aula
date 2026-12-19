@@ -346,7 +346,7 @@ test("a slow chapter shows the player's loading ring text after its delay, until
     expect(busyText()).toBe("Drawing chapter 2…");
   });
   // The player's indicator markup: the `.busy` status line (its ring is the `.busy::before`
-  // of app.css, the player's ring, checked in the web tests where the CSS loads).
+  // of the one stylesheet, the player's ring, checked in the web tests where the CSS loads).
   const busy = section().querySelector(".slides-frame .busy");
   expect(busy?.getAttribute("role")).toBe("status");
   expect(section().getAttribute("data-settled")).toBe("c1p2");

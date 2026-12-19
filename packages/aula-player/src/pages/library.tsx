@@ -20,6 +20,7 @@ import type { Listing, Series, Video } from "aula-engine";
 import { chapterCount, listedVideos, nextSeries, type Shown, shownAt } from "../library.ts";
 import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 
+import { PAGE_FOCUS } from "../focus.ts";
 import type { Shell } from "../shell.ts";
 import type { ThumbnailAsk, ThumbnailImage } from "../stills.ts";
 import type { ViewData } from "./router.tsx";
@@ -285,7 +286,7 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
   return (
     <div
       ref={settles}
-      className="landing mx-auto box-border flex leading-[normal] w-full max-w-[1360px] flex-col gap-9 pt-aula-6 pr-gutter-right pb-10 pl-gutter-left medium:gap-11 medium:px-10 medium:pt-12 medium:pb-16 wide:col-span-2"
+      className={`landing mx-auto box-border flex leading-[normal] w-full max-w-[1360px] flex-col gap-9 pt-aula-6 pr-gutter-right pb-10 pl-gutter-left medium:gap-11 medium:px-10 medium:pt-12 medium:pb-16 wide:col-span-2 ${PAGE_FOCUS}`}
     >
       <header className="flex flex-col gap-aula-2">
         <h1 className="m-0 text-display leading-tight font-bold">{listing.title}</h1>
@@ -371,7 +372,7 @@ function SeriesPage({
   return (
     <div
       ref={settles}
-      className="series-page mx-auto box-border flex leading-[normal] w-full max-w-[1240px] flex-col gap-aula-6 pt-aula-6 pr-gutter-right pb-10 pl-gutter-left medium:px-10 medium:pt-8 medium:pb-16 wide:col-span-2"
+      className={`series-page mx-auto box-border flex leading-[normal] w-full max-w-[1240px] flex-col gap-aula-6 pt-aula-6 pr-gutter-right pb-10 pl-gutter-left medium:px-10 medium:pt-8 medium:pb-16 wide:col-span-2 ${PAGE_FOCUS}`}
     >
       {listing.root === "library" ? (
         <nav

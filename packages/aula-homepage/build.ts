@@ -10,7 +10,8 @@
 // Nothing of the page is a committed copy (#1533). Each form is derived here from its one source,
 // and shell.html holds a comment in the place of each:
 // - the favicon and the mark of the header, from aula's mark (`aula-engine/mark.svg`, #1532);
-// - the styles, from app.css (Tailwind) with the page tokens of the app (`aula-engine`, #1969);
+// - the styles, from the one Tailwind build of the repository (generated/app.css of aula-ui,
+//   #2156) with the page tokens of the app (`aula-engine`, #1969);
 // - the picture, from a real video: the second argument is the folder where
 //   `aula preview <posters>/<lang> <number> --video <video> --no-guides` in projects/<lang> wrote
 //   its stills in the folder of the chapter id. A picture is the still of one move of its chapter, by the number of the move in
@@ -20,7 +21,6 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { faviconLink, inlineMark, PAGE_STYLE_MEDIA } from "aula-engine";
-import { compileWebCss } from "aula-engine/web";
 
 /** The video that the pictures come from: the first video of each language. */
 const VIDEO = "from-request-to-video";
@@ -56,13 +56,11 @@ const postersFolder = resolve(base, posters);
 
 const read = (file: string): string => readFileSync(new URL(file, import.meta.url), "utf8");
 const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8");
-const css = await compileWebCss(fileURLToPath(new URL("./app.css", import.meta.url)), {
-  root: fileURLToPath(new URL(".", import.meta.url)),
-});
+const css = readFileSync(fileURLToPath(new URL("../aula-ui/generated/app.css", import.meta.url)), "utf8");
 const forms: [place: string, form: string][] = [
   ["<!-- aula:favicon -->", faviconLink(mark)],
   ["<!-- aula:mark -->", inlineMark(mark, "mark size-[1.5em] flex-none")],
-  ["<!-- aula:styles -->", `<style>${PAGE_STYLE_MEDIA}\n${css}</style>`],
+  ["<!-- aula:styles -->", `<style>${PAGE_STYLE_MEDIA}</style><style>${css}</style>`],
 ];
 const shell = forms.reduce((text, [place, form]) => {
   if (!text.includes(place)) throw new Error(`shell.html has no ${place}`);

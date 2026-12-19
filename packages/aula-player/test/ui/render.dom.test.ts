@@ -370,7 +370,7 @@ test("the page takes the accent of the theme of the video in its mode, and the p
   const root = document.documentElement;
   const accent = () => root.style.getPropertyValue("--aula-accent");
   const stage = () => dom.player.style.getPropertyValue("--aula-stage");
-  // Before the build loads a video, app.css has the colours.
+  // Before the build loads a video, the one stylesheet has the colours.
   render(dom, choosing({}, {}), writes, ENGLISH);
   expect([accent(), stage()]).toEqual(["", ""]);
   const look = {

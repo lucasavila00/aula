@@ -17,8 +17,7 @@
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",
     "./mark.svg": "./src/mark.svg",
-    "./web": "./scripts/web.ts",
-    "./web.css": "./src/web.css"
+    "./web": "./scripts/web.ts"
   },
   "scripts": {
     "prepare": "node scripts/engine-build.ts",
@@ -36,9 +35,6 @@
   "devDependencies": {
     "@babel/core": "^8.1.5",
     "@rolldown/plugin-babel": "^0.3.2",
-    "@tailwindcss/node": "^4.3.5",
-    "@tailwindcss/oxide": "^4.3.5",
-    "babel-plugin-react-compiler": "^1.0.0",
-    "tailwindcss": "^4.3.5"
+    "babel-plugin-react-compiler": "^1.0.0"
   }
 }

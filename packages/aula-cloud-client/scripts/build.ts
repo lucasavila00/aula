@@ -1,8 +1,10 @@
 // `pnpm build`: builds the web app (src/main.tsx) with Vite into dist/app/ (`app.js`, its chunks,
 // `app.css` and the licenses of the packages that it inlines in dist/licenses/), then bundles the
 // view of the tool show (src/card.html with src/card.ts inside) into dist/card.html, which the
-// Worker gets as the constant CARD_HTML (src/show.ts of aula-cloud-worker). A package with no
-// license file gets a note of its license field; a package with neither stops the build.
+// Worker gets as the constant CARD_HTML (src/show.ts of aula-cloud-worker). Both carry the one
+// Tailwind build of the repository (#2156): dist/app/app.css is a copy of it, and card.html
+// inlines its exact text. A package with no license file gets a note of its license field; a
+// package with neither stops the build.
 // aula-cloud-worker's build copies this output into the dist/ of @beff/aula-cloud.
 import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,7 +35,7 @@ const card = await esbuild.build({
 });
 await esbuild.stop();
 const script = card.outputFiles[0]?.text.replaceAll("</script", "<\\/script") ?? "";
-const style = readFileSync(join(PACKAGE, "src/card.css"), "utf8");
+const style = readFileSync(join(PACKAGE, "../aula-ui/generated/app.css"), "utf8");
 const page = readFileSync(join(PACKAGE, "src/card.html"), "utf8");
 for (const marker of ["/* CARD_STYLE */", "/* CARD_SCRIPT */"]) {
   if (!page.includes(marker)) throw new Error(`src/card.html has no ${marker}`);

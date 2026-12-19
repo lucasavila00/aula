@@ -14,3 +14,4 @@ pnpm build-storybook   # CI runs this
 - If the app paints a state with its timing, split the painting into a function, and call it from the app and from the story.
 - The cloud page stories render the Inertia pages with fixture props from `src/cloud/fixtures.ts`, and the Artifacts blocks read the fake `fetch` that answers from the fixture repository in that file.
 - The Storybook build uses the shared React Compiler plugin (`aula-engine/web`) for its own React source and the aula-cloud client pages (ADR 28). Kumo stays as vendored.
+- It ships the one Tailwind stylesheet of the repository (`generated/app.css` of `aula-ui`, #2156) as `aula-app.css`, linked by `.storybook/preview-head.html`. It runs no Tailwind itself.

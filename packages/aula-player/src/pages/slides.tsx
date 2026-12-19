@@ -27,6 +27,7 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { useRef } from "react";
 
+import { PAGE_FOCUS } from "../focus.ts";
 import { type SlideRef, slideRefs } from "../slide-text.ts";
 
 import { waitText } from "../view.ts";
@@ -84,7 +85,9 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
   const beforeChapter = groupChapters.filter((chapter) => chapter < current.chapter).at(-1);
   const afterChapter = groupChapters.find((chapter) => chapter > current.chapter);
   return (
-    <div className="pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left">
+    <div
+      className={`pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left ${PAGE_FOCUS}`}
+    >
       <section
         className="slides mx-auto w-full wide:max-w-none"
         aria-label={shell.strings.views.slides}

@@ -37,7 +37,7 @@ export function page<Name extends keyof Pages>(request: Request, component: Name
 <link rel="stylesheet" href="${APP}/app.css">
 <script type="module" src="${APP}/app.js"></script>
 </head>
-<body>
+<body class="bg-kumo-base">
 <script data-page="app" type="application/json">${json}</script>
 <div id="app"></div>
 </body>

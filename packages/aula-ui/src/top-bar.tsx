@@ -16,6 +16,11 @@ export interface TopBarProps {
   readonly onDeveloperModeChange?: ((developerMode: boolean) => void) | null | undefined;
 }
 
+const FOCUS =
+  "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-app-brand";
+const BUTTON =
+  "inline-flex h-8 cursor-pointer items-center justify-center rounded-[6px] border-0 bg-transparent text-app-default [font:inherit] no-underline whitespace-nowrap hover:bg-app-tint";
+
 export function TopBar({ data, current, onSignOut, onDeveloperModeChange }: TopBarProps): ReactNode {
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -23,47 +28,60 @@ export function TopBar({ data, current, onSignOut, onDeveloperModeChange }: TopB
     if (event.key === "Escape") setOpen(false);
   };
   return (
-    <header className="aula-top-bar">
-      <div className="aula-top-bar-inner">
-        <nav className="aula-top-bar-nav" aria-label="Breadcrumbs">
-          <a className="aula-top-bar-name" href={data.home}>
+    <header
+      className={`aula-top-bar w-full min-h-12 border-b border-app-line bg-app-base font-app text-[14px] leading-5 font-medium text-app-default ${FOCUS}`}
+    >
+      <div className="mx-auto flex min-h-12 w-full max-w-[1360px] items-center gap-3 px-10 upto640:px-4">
+        <nav
+          className="flex min-w-0 flex-1 items-center gap-[6px] overflow-hidden whitespace-nowrap"
+          aria-label="Breadcrumbs"
+        >
+          <a className="flex-none text-app-strong no-underline" href={data.home}>
             {data.name}
           </a>
           {data.trail.map((crumb, index) => (
             <Fragment key={`${crumb.href}-${String(index)}`}>
-              <span className="aula-top-bar-separator" aria-hidden="true">
+              <span className="flex-none text-app-subtle" aria-hidden="true">
                 /
               </span>
-              <a className="aula-top-bar-link" href={crumb.href}>
+              <a
+                className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-app-subtle no-underline hover:text-app-default"
+                href={crumb.href}
+              >
                 {crumb.label}
               </a>
             </Fragment>
           ))}
           {current != null && current !== "" && (
             <>
-              <span className="aula-top-bar-separator" aria-hidden="true">
+              <span className="flex-none text-app-subtle" aria-hidden="true">
                 /
               </span>
-              <span className="aula-top-bar-current" aria-current="page">
+              <span
+                className="flex-none max-w-[40vw] min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-app-strong"
+                aria-current="page"
+              >
                 {current}
               </span>
             </>
           )}
         </nav>
-        <div className="aula-top-bar-user">
+        <div className="ml-auto flex flex-none items-center gap-2">
           {data.user != null ? (
-            <div className="aula-top-bar-profile">
+            <div className="relative">
               <button
                 type="button"
-                className="aula-top-bar-button aula-top-bar-profile-button"
+                className={`${BUTTON} gap-1 px-2`}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-controls={open ? menuId : undefined}
                 onClick={() => setOpen((shown) => !shown)}
                 onKeyDown={closeOnEscape}
               >
-                <span className="aula-top-bar-name-user">{data.user}</span>
-                <svg viewBox="0 0 12 12" aria-hidden="true" className="aula-top-bar-chevron">
+                <span className="max-w-[32vw] overflow-hidden text-ellipsis whitespace-nowrap text-app-subtle">
+                  {data.user}
+                </span>
+                <svg viewBox="0 0 12 12" aria-hidden="true" className="size-3 flex-none text-app-subtle">
                   <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
                 </svg>
               </button>
@@ -72,34 +90,39 @@ export function TopBar({ data, current, onSignOut, onDeveloperModeChange }: TopB
                   id={menuId}
                   role="menu"
                   aria-label="Profile"
-                  className="aula-top-bar-menu"
+                  className="absolute top-[calc(100%_+_6px)] right-0 z-50 flex min-w-[220px] flex-col rounded-lg bg-app-base p-[6px] text-app-default shadow-[0_0_0_1px_oklch(14.5%_0_0/0.1),0_8px_24px_oklch(0%_0_0/0.12)]"
                   tabIndex={-1}
                   onKeyDown={closeOnEscape}
                 >
-                  <div className="aula-top-bar-menu-identity">
-                    <span className="aula-top-bar-menu-name">{data.user}</span>
+                  <div className="flex flex-col gap-0.5 px-2 py-1.5">
+                    <span className="wrap-anywhere font-semibold text-app-strong">{data.user}</span>
                     {data.email != null && data.email !== "" && data.email !== data.user && (
-                      <span className="aula-top-bar-menu-email">{data.email}</span>
+                      <span className="wrap-anywhere font-normal text-app-subtle">{data.email}</span>
                     )}
                   </div>
-                  <div role="separator" className="aula-top-bar-menu-separator" />
-                  <div className="aula-top-bar-menu-row">
+                  <div role="separator" className="my-1 -mx-1.5 h-px bg-app-line" />
+                  <div className="flex min-h-8 items-center justify-between gap-4 px-2">
                     <span id={`${menuId}-developer-mode`}>Developer mode</span>
                     <button
                       type="button"
                       role="switch"
                       aria-checked={data.developerMode}
                       aria-labelledby={`${menuId}-developer-mode`}
-                      className="aula-top-bar-switch"
+                      className="group relative inline-flex h-[18px] w-8 flex-none cursor-pointer items-center rounded-full border border-[oklch(48%_0_0/0.4)] bg-app-fill p-0 aria-checked:border-app-brand aria-checked:bg-app-brand"
                       onClick={() => onDeveloperModeChange?.(!data.developerMode)}
                     >
-                      <span className="aula-top-bar-switch-thumb" />
+                      <span className="ml-0.5 block size-3 rounded-full bg-white transition-transform duration-150 ease-[ease] group-aria-checked:translate-x-[14px]" />
                     </button>
                   </div>
                   {onSignOut == null ? null : (
                     <>
-                      <div role="separator" className="aula-top-bar-menu-separator" />
-                      <button type="button" role="menuitem" className="aula-top-bar-menu-item" onClick={onSignOut}>
+                      <div role="separator" className="my-1 -mx-1.5 h-px bg-app-line" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="flex min-h-8 w-full cursor-pointer items-center rounded-[6px] border-0 bg-transparent px-2 text-left text-app-default [font:inherit] hover:bg-app-tint"
+                        onClick={onSignOut}
+                      >
                         Sign out
                       </button>
                     </>
@@ -108,7 +131,7 @@ export function TopBar({ data, current, onSignOut, onDeveloperModeChange }: TopB
               )}
             </div>
           ) : data.signIn != null ? (
-            <a className="aula-top-bar-button" href={data.signIn}>
+            <a className={`${BUTTON} px-3`} href={data.signIn}>
               Sign in
             </a>
           ) : null}

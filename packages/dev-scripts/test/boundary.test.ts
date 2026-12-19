@@ -12,7 +12,10 @@
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-engine/wit/engine.wit. A type that names a class
 //   of its file is a wrapper, not a mirror;
-// - an import of a core package does no async work: no top-level await in its module graph.
+// - an import of a core package does no async work: no top-level await in its module graph;
+// - packages/ has one stylesheet, the one Tailwind entry of aula-ui (#2156): no second
+//   `@import "tailwindcss"`, and the entry holds only `@import`, `@source`, `@theme` and
+//   `@custom-variant`, with no selector rules.
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -144,6 +147,73 @@ function namesFrom(text: string, module: string): string[] {
     )
     .filter((name) => name !== "");
 }
+
+/** The entry of the one Tailwind build of the repository (#2156). */
+const TAILWIND_ENTRY = "packages/aula-ui/src/app.css";
+
+/** The top-level rules of a stylesheet: each at-rule statement or block, without its nested
+ * rules, comments or strings. */
+function topLevelRules(css: string): string[] {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules: string[] = [];
+  let depth = 0;
+  let start = 0;
+  let quote: string | null | undefined = null;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quote != null) {
+      if (char === "\\") i++;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (char === "{") {
+      if (depth === 0) rules.push(text.slice(start, i).trim());
+      depth++;
+      start = i + 1;
+    } else if (char === "}") {
+      depth--;
+      if (depth === 0) start = i + 1;
+    } else if (char === ";" && depth === 0) {
+      const rule = text.slice(start, i).trim();
+      if (rule !== "") rules.push(rule);
+      start = i + 1;
+    }
+  }
+  return rules.filter((rule) => rule !== "");
+}
+
+test("packages/ has one stylesheet: the Tailwind entry, with no selector rules", () => {
+  const files = execFileSync("git", ["ls-files", "--", "*.css"], { cwd: ROOT, encoding: "utf8" })
+    .split("\n")
+    .filter((file) => file.startsWith("packages/"));
+  expect(files).toEqual([TAILWIND_ENTRY]);
+  const rules = topLevelRules(readFileSync(path.join(ROOT, TAILWIND_ENTRY), "utf8"));
+  expect(rules.length).toBeGreaterThan(0);
+  expect(rules.filter((rule) => !/^@(?:import|source|theme|custom-variant)\b/.test(rule))).toEqual([]);
+  expect(rules).toContain('@import "tailwindcss"');
+  expect(topLevelRules('a { color: red; } @import "tailwindcss";')).toEqual(["a", '@import "tailwindcss"']);
+  expect(topLevelRules('/* x */ @theme { --x: 1px; } @source "a";')).toEqual(["@theme", '@source "a"']);
+});
+
+test('packages/ has one @import "tailwindcss"', () => {
+  const run = spawnSync(
+    "git",
+    ["grep", "-n", "-E", "^[[:space:]]*@import[[:space:]]+[\"']tailwindcss[\"']", "--", "packages/"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+    },
+  );
+  expect(run.error).toBeUndefined();
+  const lines = run.stdout.split("\n").filter((line) => line !== "");
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toMatch(new RegExp(`^${TAILWIND_ENTRY}:\\d+:@import "tailwindcss";$`));
+  expect(run.status).toBe(0);
+});
 
 test("only @beff/aula holds the global of a run: no other source imports engine, tts or music", () => {
   // Each other package gets the engine from the bag, with `getEngineMemoized` or `getEngine`.
