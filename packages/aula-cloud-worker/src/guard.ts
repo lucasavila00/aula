@@ -5,12 +5,13 @@
 // draft (refs/heads/), deletes a draft, or moves a draft to a commit that does not have its head
 // in its history (a force push, or a new draft on a name that is taken). To see the history of an
 // update, it reads the commits of the pack (pack.ts), and the repository only for a commit that
-// the pack does not have. Else it sends the push to Artifacts as it is.
+// the pack does not have. It also refuses a new commit whose committer email is not the email of
+// the person of its write token. Else it sends the push to Artifacts as it is.
 
 import { type Env, text } from "./env.ts";
 import { archivedRepository } from "./records.ts";
-import { packCommits } from "./pack.ts";
-import { descends, MAIN, password, repository as openRepository, validRepository } from "./repos.ts";
+import { type PackCommit, packCommits } from "./pack.ts";
+import { descends, MAIN, password, repository as openRepository, tokenEmail, validRepository } from "./repos.ts";
 import { concat, FLUSH, pkt } from "./pkt.ts";
 
 const PROTECTED = "main is protected: push a draft, then publish";
@@ -107,6 +108,60 @@ const notAppend = (ref: string): string => {
   return `the draft ${draft} has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example ${draft}-2`;
 };
 
+/** The message of a refused push whose commit has another committer email than the token's. */
+function wrongCommitter(commit: string, committer: string, email: string): string {
+  return `commit ${commit.slice(0, 7)} has the committer ${committer}, but this token is for ${email}.\nRun: git config user.email ${email}, then amend the commit and push again.`;
+}
+
+/** A git receive-pack answer with an ERR pkt-line, in the side band when the client asked for
+ * it: git prints the message as "fatal: remote error: <message>", lines included. */
+function pushError(features: readonly string[], message: string): Response {
+  const error = pkt(`ERR ${message}\n`);
+  const sideBand = features.find((one) => one === "side-band-64k" || one === "side-band");
+  let body = error;
+  if (sideBand != null) {
+    const size = sideBand === "side-band-64k" ? 65515 : 995;
+    const parts: Uint8Array[] = [];
+    for (let at = 0; at < error.length; at += size) {
+      parts.push(pkt(concat([Uint8Array.of(1), error.subarray(at, at + size)])));
+    }
+    body = concat([...parts, FLUSH]);
+  }
+  return new Response(body, {
+    headers: { "Content-Type": "application/x-git-receive-pack-result", "Cache-Control": "no-cache" },
+  });
+}
+
+/** Why the commits of a push are refused, or null. A commit must have the token's email as its
+ * committer. A thin pack can keep a new commit as a delta of a commit that it does not have: such
+ * a commit cannot be read here, so every commit of a ref that the pack does not have must already
+ * be in the repository; else the push is refused. */
+async function refusedCommits(
+  commands: readonly Command[],
+  commits: ReadonlyMap<string, PackCommit>,
+  email: string,
+  inRepository: (commit: string) => Promise<boolean>,
+): Promise<string | null | undefined> {
+  for (const [commit, parsed] of commits) {
+    if (parsed.committer !== email) return wrongCommitter(commit, parsed.committer, email);
+  }
+  const seen = new Set<string>();
+  const stack = commands.flatMap(({ next }) => (next === ZERO ? [] : [next]));
+  for (let commit = stack.pop(); commit != null; commit = stack.pop()) {
+    if (seen.has(commit)) continue;
+    seen.add(commit);
+    const parsed = commits.get(commit);
+    if (parsed != null) {
+      stack.push(...parsed.parents);
+      continue;
+    }
+    if (!(await inRepository(commit))) {
+      return `commit ${commit.slice(0, 7)} of this push could not be read: push again as a normal git push`;
+    }
+  }
+  return null;
+}
+
 /** The rest of a body after the bytes read. */
 async function rest(read: Uint8Array, reader: ReadableStreamDefaultReader<Uint8Array>): Promise<Uint8Array> {
   const parts = [read];
@@ -134,7 +189,7 @@ function packOffset(body: Uint8Array, { end, features }: PushStart): number {
  * commit that the pack does not have, from the repository. */
 async function keepsHead(
   { old, next }: Command,
-  commits: ReadonlyMap<string, readonly string[]>,
+  commits: ReadonlyMap<string, PackCommit>,
   inRepository: (commit: string) => Promise<boolean>,
 ): Promise<boolean> {
   const outside = new Set<string>();
@@ -144,7 +199,7 @@ async function keepsHead(
     const commit = stack.pop() ?? "";
     if (seen.has(commit)) continue;
     seen.add(commit);
-    const parents = commits.get(commit);
+    const parents = commits.get(commit)?.parents;
     if (parents == null) outside.add(commit);
     else stack.push(...parents);
   }
@@ -185,22 +240,32 @@ export async function guard(request: Request, env: Env, repository: string, path
       return refuse(start, refused);
     }
     const moves = start.commands.filter(({ old, next }) => old !== ZERO && old !== next);
+    const adds = start.commands.filter(({ old, next }) => next !== ZERO && old !== next);
+    const email = await tokenEmail(env.OAUTH_KV, headers.get("authorization"));
     headers.delete("content-length");
-    if (moves.length === 0) {
+    if (start.commands.length === 0 || (moves.length === 0 && (email == null || adds.length === 0))) {
       // The body goes on in chunks, as git sends a large push.
       body = replay(start.read, reader);
     } else {
       const whole = await rest(start.read, reader);
       const commits = await packCommits(whole.subarray(packOffset(whole, start)));
-      const token = await repo.createToken("read", 60);
-      const auth = { username: "x", password: password(token) };
-      for (const move of moves) {
-        if (!(await keepsHead(move, commits, (commit) => descends(upstream, auth, move.old, commit)))) {
-          refused.set(move.ref, notAppend(move.ref));
-        }
+      if (email != null && adds.length > 0) {
+        const wrong = await refusedCommits(start.commands, commits, email, async (commit) => {
+          return (await repo.readCommit(commit)) != null;
+        });
+        if (wrong != null) return pushError(start.features, wrong);
       }
-      await repo.revokeToken(token.id);
-      if (refused.size > 0) return refuse(start, refused);
+      if (moves.length > 0) {
+        const token = await repo.createToken("read", 60);
+        const auth = { username: "x", password: password(token) };
+        for (const move of moves) {
+          if (!(await keepsHead(move, commits, (commit) => descends(upstream, auth, move.old, commit)))) {
+            refused.set(move.ref, notAppend(move.ref));
+          }
+        }
+        await repo.revokeToken(token.id);
+        if (refused.size > 0) return refuse(start, refused);
+      }
       body = whole;
     }
   }
