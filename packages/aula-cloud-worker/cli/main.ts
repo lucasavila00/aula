@@ -1,6 +1,6 @@
 // `aula-cloud wrangler`, the command of @beff/aula-cloud (dist/cli.js): in the folder of an install,
 // it writes .aula-cloud/wrangler.jsonc from the base config of this release and aula-cloud.jsonc
-// (with `--dev`, the binding `AI` is the entrypoint `DevAI` of the Worker, narration.ts),
+// (with `--dev`, the binding `AI` is the entrypoint `DevAI` of the Worker, narration-worker.ts),
 // and points Wrangler at it with .wrangler/deploy/config.json (Wrangler's redirected config). Then
 // `wrangler deploy`, `wrangler dev` and `wrangler secret put` read the generated file.
 
