@@ -1,4 +1,6 @@
-// The bindings and the settings of the Worker (wrangler.jsonc of the project, and .dev.vars).
+// The bindings and the settings of the Worker. `aula-cloud deploy` writes the bindings into
+// wrangler.jsonc and sends the settings of the company's .env as secrets; `aula-cloud dev` writes
+// them into .dev.vars. MAX_UPLOAD_BYTES is a constant of wrangler.jsonc.
 
 import type { Builder } from "./build.ts";
 
@@ -18,7 +20,7 @@ export interface Env {
   readonly OIDC_ISSUER?: string | null | undefined;
   readonly UPLOAD_SECRET?: string | null | undefined;
   readonly MAX_UPLOAD_BYTES?: string | null | undefined;
-  readonly LANGUAGE?: string | null | undefined;
+  readonly AULA_LANGUAGE?: string | null | undefined;
   /** The players: public/ of the project. */
   readonly ASSETS: Fetcher;
   /** The uploads. */
@@ -42,11 +44,11 @@ export interface Settings {
 
 function setting(
   env: Env,
-  name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "UPLOAD_SECRET" | "MAX_UPLOAD_BYTES" | "LANGUAGE",
+  name: "APP_URL" | "MEDIA_URL" | "OIDC_ISSUER" | "UPLOAD_SECRET" | "MAX_UPLOAD_BYTES" | "AULA_LANGUAGE",
 ): string {
   const value = env[name];
   if (value == null || value === "") {
-    throw new Error(`${name} is not set: set it in wrangler.jsonc (a secret: npx wrangler secret put ${name})`);
+    throw new Error(`${name} is not set: add it to .env, then run npx aula-cloud deploy`);
   }
   return value;
 }
@@ -61,7 +63,7 @@ export function settings(env: Env): Settings {
     issuer: setting(env, "OIDC_ISSUER"),
     secret: setting(env, "UPLOAD_SECRET"),
     maxBytes: Number(setting(env, "MAX_UPLOAD_BYTES")),
-    language: setting(env, "LANGUAGE"),
+    language: setting(env, "AULA_LANGUAGE"),
   };
 }
 

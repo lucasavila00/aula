@@ -1,7 +1,8 @@
 // `pnpm build`, after the build of the Worker (packages/aula-cloud-worker) and after `tsc` compiles
 // src/ into dist/: copies the Worker and its licenses into dist/, and writes the manifest of the
 // published package (package.publish.json, which `prepack` puts in place of package.json): the
-// bin of dist/, no dependency and no script.
+// bin of dist/, no script, and the dependencies of package.json (Wrangler and each released
+// player) with the player of this version, `aula-player-<version>`.
 import { chmodSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,9 +16,10 @@ cpSync(join(WORKER, "licenses"), join(PACKAGE, "dist/licenses"), { recursive: tr
 const json: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
 if (typeof json !== "object" || json == null) throw new Error("package.json is not an object");
 const field = (key: string): unknown => Reflect.get(json, key);
+const version = String(field("version"));
 const published = {
   name: field("name"),
-  version: field("version"),
+  version,
   type: field("type"),
   description: field("description"),
   license: field("license"),
@@ -26,6 +28,10 @@ const published = {
   bin: { "aula-cloud": "dist/cli.js" },
   files: field("files"),
   engines: field("engines"),
+  dependencies: {
+    ...Object(field("dependencies")),
+    [`aula-player-${version}`]: `npm:@beff/aula-player@${version}`,
+  },
   publishConfig: { access: "public" },
 };
 writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");

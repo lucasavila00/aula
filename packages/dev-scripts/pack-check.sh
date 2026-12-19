@@ -15,7 +15,7 @@
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
 # - the player has `aula-player.json`, an `index.html` with its slots unfilled and no dependency;
-# - aula-cloud from its tarball runs `init`;
+# - aula-cloud from its tarball runs `init`, and an install of it `deploy --dry-run`;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball match its JS, and their comments have no issue
@@ -114,18 +114,31 @@ grep -F '{{aula:data}}' <(tar -xOzf "$out/aula-player.tgz" package/index.html) >
 grep -F '<title>{{aula:title}}</title>' <(tar -xOzf "$out/aula-player.tgz" package/index.html) > /dev/null
 if tar -xOzf "$out/aula-player.tgz" package/package.json | grep -F '"dependencies"'; then exit 1; fi
 
-# aula-cloud from its tarball runs `init`: the written package.json lists the player of its
-# version. cloud.spec.ts of the web tests installs and runs such a project.
+# aula-cloud from its tarball: its manifest depends on Wrangler and on the player of its version;
+# `init` writes package.json (one exact version), .env and .gitignore; an install of it, with the
+# packed player in place of the one on npm, writes .aula-cloud/ with `deploy --dry-run`.
+# cloud.spec.ts and cloud-upgrade.spec.ts of the web tests run such an install.
 cloud=$(mktemp -d)
 (
   cd "$cloud"
   tar -xzf "$out/aula-cloud.tgz"
   version=$(node -p 'require("./package/package.json").version')
-  if node -e 'process.exit(require("./package/package.json").dependencies ? 0 : 1)'; then exit 1; fi
+  [ "$(node -p 'require("./package/package.json").dependencies["aula-player-" + process.argv[1]]' "$version")" = "npm:@beff/aula-player@$version" ]
+  node -e 'process.exit(require("./package/package.json").dependencies.wrangler ? 0 : 1)'
   node package/dist/cli.js init videos-app --language en
-  [ "$(node -p 'require("./videos-app/package.json").dependencies["aula-player-" + process.argv[1]]' "$version")" = "npm:@beff/aula-player@$version" ]
-  for file in wrangler.jsonc src/worker.js copy-players.js copy-hosted.js container/Dockerfile .dev.vars .gitignore README.md; do test -f "videos-app/$file"; done
-  test -d videos-app/licenses
+  [ "$(node -p 'require("./videos-app/package.json").dependencies["@beff/aula-cloud"]')" = "$version" ]
+  [ "$(ls -A videos-app | sort | tr '\n' ' ')" = ".env .gitignore package.json " ]
+  cd videos-app
+  node -e '
+    const p = require("./package.json");
+    p.dependencies["@beff/aula-cloud"] = "file:" + process.argv[1];
+    p.overrides = { ["aula-player-" + process.argv[3]]: "file:" + process.argv[2] };
+    require("fs").writeFileSync("package.json", JSON.stringify(p));
+  ' "$out/aula-cloud.tgz" "$out/aula-player.tgz" "$version"
+  npm install --no-audit --no-fund
+  CLOUDFLARE_ACCOUNT_ID=pack-check CLOUDFLARE_API_TOKEN=pack-check npx aula-cloud deploy --dry-run
+  for file in wrangler.jsonc src/worker.js container/Dockerfile "public/players/$version/aula-player.json"; do test -f ".aula-cloud/$file"; done
+  test -d .aula-cloud/licenses
 )
 rm -rf "$cloud"
 

@@ -567,10 +567,11 @@ export default defineConfig({
         "packages/web-tests/tests/pool.spec.ts",
         "packages/web-tests/tests/isolation.spec.ts",
         "packages/web-tests/tests/cloud.spec.ts",
+        "packages/web-tests/tests/cloud-upgrade.spec.ts",
+        "packages/web-tests/cloud-setup.ts",
         "packages/web-tests/pool-harness/page.ts",
         "packages/aula-player/src/main.ts",
         "packages/aula-cloud/src/cli.ts",
-        "packages/aula-cloud/template/copy-hosted.js",
         // The Worker of aula-cloud runs in workerd, which gives each request the globals: every
         // file of it is its entry.
         "packages/aula-cloud-worker/src/*.ts",
@@ -621,7 +622,6 @@ export default defineConfig({
         "packages/aula-engine/src/errors.ts",
         // aula-cloud ships with no dependency but the players: it cannot import aula-engine.
         "packages/aula-cloud/src/*.ts",
-        "packages/aula-cloud/template/*.js",
         "packages/aula-cloud-worker/src/*.ts",
         "packages/aula-player/src/splash/markup.ts",
       ],

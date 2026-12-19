@@ -1,0 +1,205 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { appendFile, cp, mkdir, mkdtempDisposable, readdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";
+
+import { expect, test } from "@playwright/test";
+
+import {
+  APP,
+  aulaCloudDev,
+  fixtureSite,
+  install,
+  keycloak,
+  MEDIA,
+  packApp,
+  playerVersion,
+  putHosted,
+  run,
+  SECRET,
+  setEnv,
+  tar,
+  token,
+  upload,
+  uploadUrl,
+  wrangler,
+} from "../cloud-setup.ts";
+import { plays } from "../host-page.ts";
+
+// An upgrade of aula-cloud, as a company does it (../cloud-setup.ts): `aula-cloud init` at the
+// packed version N of this checkout, `aula-cloud dev`, an upload of two-columns, stop. Then the
+// same checkout packed as version N+1, with one more D1 migration, one more Durable Object and a
+// player of N+1, goes in with `npm install`. `deploy --dry-run` prints the plan and writes nothing
+// to the state; `dev` again plays the link of version N and keeps its data. A setting that .env
+// does not have stops `dev` and `deploy --dry-run` before they write anything. Only in Chromium,
+// in a CI shard of its own.
+
+/** The output of `npx aula-cloud <args>` in `app`: its exit code, and its output. */
+function aulaCloud(app: string, ...args: string[]): { status: number | null | undefined; output: string } {
+  const done = spawnSync("npx", ["aula-cloud", ...args], {
+    cwd: app,
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" },
+    encoding: "utf8",
+    timeout: 180_000,
+  });
+  return { status: done.status, output: done.stdout + done.stderr };
+}
+
+/** A hash of each file of `folder` and its path: it changes when a file of it changes. */
+async function folderHash(folder: string): Promise<string> {
+  const hash = createHash("sha256");
+  const files = (await readdir(folder, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .toSorted();
+  for (const file of files) hash.update(file).update(await readFile(file));
+  return hash.digest("hex");
+}
+
+/** Changes the JSON file `file` with `change`. */
+async function editJson(file: string, change: (json: Record<string, unknown>) => void): Promise<void> {
+  const json: Record<string, unknown> = JSON.parse(await readFile(file, "utf8"));
+  change(json);
+  await writeFile(file, JSON.stringify(json, null, 2));
+}
+
+test("aula-cloud: an upgrade keeps the links and the data, and a missing setting stops before it writes", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "one browser runs Wrangler");
+  test.setTimeout(420_000);
+  await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-upgrade-"));
+  const issuer = keycloak();
+  await using stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
+
+  packApp(temp.path);
+  const { version, manifest } = await playerVersion();
+  const [major, minor, patch] = version.split(".").map(Number);
+  const next = `${String(major)}.${String(minor)}.${String((patch ?? 0) + 1)}`;
+  const migration = "CREATE TABLE upgrade_test (note TEXT NOT NULL);\n";
+
+  // Version N: the packed aula-cloud with one D1 migration, so that it has data in D1.
+  const n = join(temp.path, "n");
+  await mkdir(n);
+  run("tar", ["-xzf", join(temp.path, "aula-cloud.tgz"), "-C", n], temp.path);
+  await mkdir(join(n, "package/migrations"));
+  await writeFile(join(n, "package/migrations/0001_upgrade_test.sql"), migration);
+  run("tar", ["-czf", join(temp.path, "cloud-n.tgz"), "package"], n);
+
+  // Version N+1: one more D1 migration, one more Durable Object, and the player of N+1.
+  const n1 = join(temp.path, "n1");
+  await cp(n, n1, { recursive: true });
+  await writeFile(
+    join(n1, "package/migrations/0002_upgrade_test.sql"),
+    "ALTER TABLE upgrade_test ADD COLUMN later TEXT;\n",
+  );
+  await editJson(join(n1, "package/package.json"), (json) => {
+    json["version"] = next;
+    Object(json["dependencies"])[`aula-player-${next}`] = `npm:@beff/aula-player@${next}`;
+  });
+  const config = join(n1, "package/template/wrangler.jsonc");
+  const exportLine = '"Builder": { "type": "durable-object", "storage": "sqlite" },';
+  const upgradeLine = '"Upgrade": { "type": "durable-object", "storage": "sqlite" },';
+  const template = await readFile(config, "utf8");
+  expect(template).toContain(exportLine);
+  await writeFile(config, template.replace(exportLine, `${exportLine}\n    ${upgradeLine}`));
+  await appendFile(
+    join(n1, "package/dist/worker.js"),
+    '\nimport { DurableObject as UpgradeBase } from "cloudflare:workers";\nexport class Upgrade extends UpgradeBase {}\n',
+  );
+  run("tar", ["-czf", join(temp.path, "cloud-n1.tgz"), "package"], n1);
+  const player = join(temp.path, "player-n1");
+  await mkdir(player);
+  run("tar", ["-xzf", join(temp.path, "aula-player.tgz"), "-C", player], temp.path);
+  await editJson(join(player, "package/aula-player.json"), (json) => {
+    json["aula"] = next;
+  });
+  await editJson(join(player, "package/package.json"), (json) => {
+    json["version"] = next;
+  });
+  run("tar", ["-czf", join(temp.path, "player-n1.tgz"), "package"], player);
+  const players = { [version]: join(temp.path, "aula-player.tgz"), [next]: join(temp.path, "player-n1.tgz") };
+
+  const app = join(temp.path, "videos-app");
+  run("node", [join(n, "package/dist/cli.js"), "init", app, "--language", "en"], temp.path);
+  await install(app, join(temp.path, "cloud-n.tgz"), players);
+
+  await test.step("a setting that .env does not have stops dev and deploy --dry-run before they write", async () => {
+    await setEnv(app, "UPLOAD_SECRET", null);
+    const error = "UPLOAD_SECRET is not set: add UPLOAD_SECRET=<a long random value> to .env";
+    for (const args of [["dev"], ["deploy", "--dry-run"]]) {
+      const { status, output } = aulaCloud(app, ...args);
+      expect(status, output).toBe(1);
+      expect(output).toContain(error);
+    }
+    expect(existsSync(join(app, ".aula-cloud/wrangler.jsonc"))).toBe(false);
+    await setEnv(app, "UPLOAD_SECRET", SECRET);
+  });
+
+  await putHosted(app, manifest);
+  await issuer;
+  let link = "";
+  await test.step(`version ${version}: an upload gives a link, and D1 has its data`, async () => {
+    await using dev = await aulaCloudDev(app, "aula-cloud-dev-n.log");
+    const answer = await upload(
+      await uploadUrl(await token("aula", "claude")),
+      tar(await fixtureSite(join(temp.path, "first"), "two-columns")),
+    );
+    expect(answer.status, answer.text).toBe(201);
+    link = answer.text.trim();
+    expect((await fetch(`${APP}/players/${next}/`)).status).toBe(404);
+    wrangler(app, [
+      "d1",
+      "execute",
+      "aula-cloud",
+      "--local",
+      "--command",
+      "INSERT INTO upgrade_test (note) VALUES ('from N')",
+    ]);
+    await dev[Symbol.asyncDispose]();
+  });
+
+  await test.step(`npm install of ${next}, then deploy --dry-run prints the plan and writes nothing to the state`, async () => {
+    await install(app, join(temp.path, "cloud-n1.tgz"), players);
+    await setEnv(app, "CLOUDFLARE_ACCOUNT_ID", "the account of the test");
+    await setEnv(app, "CLOUDFLARE_API_TOKEN", "the token of the test");
+    const state = join(app, ".aula-cloud/.wrangler/state");
+    const before = await folderHash(state);
+    const { status, output } = aulaCloud(app, "deploy", "--dry-run");
+    expect(status, output).toBe(0);
+    for (const line of [
+      `aula-cloud ${version} → ${next} (.aula-cloud/, nothing deployed)`,
+      `  players     + ${next}`,
+      "  R2          0 hosted files of en to copy",
+      "  D1          1 migration to apply: 0002_upgrade_test.sql",
+      "--- wrangler.jsonc",
+      `+     ${upgradeLine}`,
+    ]) {
+      expect(output, line).toContain(line);
+    }
+    expect(await folderHash(state)).toBe(before);
+  });
+
+  await test.step(`version ${next}: the link of ${version} plays, the player of ${next} answers, and D1 has the data of ${version}`, async () => {
+    await using dev = await aulaCloudDev(app, "aula-cloud-dev-n1.log");
+    expect((await fetch(`${APP}/players/${next}/`)).status).toBe(200);
+    await page.goto(link);
+    expect(page.url()).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
+    await plays(page);
+    const rows = wrangler(app, [
+      "d1",
+      "execute",
+      "aula-cloud",
+      "--local",
+      "--json",
+      "--command",
+      "SELECT note, later FROM upgrade_test",
+    ]);
+    expect(JSON.parse(rows)).toMatchObject([{ results: [{ note: "from N", later: null }] }]);
+    await dev[Symbol.asyncDispose]();
+  });
+});
