@@ -27,14 +27,15 @@ The contract has a number: `CONTRACT` of `aula-cloud-core/src/contract.ts`. It i
 The host runs one command, in the folder of the repository:
 
 ```sh
-aula site dist --narration <url> --json-metadata aula-build.json --thumbnails <folder>
+aula site dist --narration --narrator-url <url> --json-metadata aula-build.json --thumbnails <folder>
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | The current folder | The repository. It has `aula.json`, `package.json` and `package-lock.json`. |
 | `dist` | The folder where the command writes the site. |
-| `--narration <url>` | The base URL of the narration service of the host. |
+| `--narration` | Narrate the site in this build. |
+| `--narrator-url <url>` | The base URL of the narration service of the host. It needs `--narration`. |
 | `--json-metadata <file>` | The file where the command writes the metadata (`BuildMetadata`). |
 | `--thumbnails <folder>` | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
 
@@ -48,7 +49,7 @@ The command checks the repository, narrates it, writes the site and draws the th
 
 ### The narration service
 
-The host serves it at the URL of `--narration`. Each JSON body has a Beff type. An error is a status of 400 or more, with one line of text.
+The host serves it at the URL of `--narrator-url`. `--narration` turns the narration of this build on. `--narrator-url` needs `--narration`. Each JSON body has a Beff type. An error is a status of 400 or more, with one line of text.
 
 | Request | Body | Answer | Why it is needed |
 | --- | --- | --- | --- |

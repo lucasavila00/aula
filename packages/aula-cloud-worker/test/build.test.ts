@@ -13,6 +13,7 @@ test("the job runs npm ci and aula site only", () => {
     "site",
     "dist",
     "--narration",
+    "--narrator-url",
     "http://narration",
     "--json-metadata",
     "aula-build.json",

@@ -1,6 +1,8 @@
-// `aula site --narration <url>`: the narration of the voice of aula-cloud in the build of a commit
-// on aula-cloud. The build gives the narration service of its Worker at <url>: the Container of the
-// build has no Internet, and only the Worker holds the `AI` binding of Cloudflare AI.
+// `aula site --narration --narrator-url <url>`: the narration of the voice of aula-cloud in the
+// build of a commit on aula-cloud. `--narration` turns the narration on. `--narrator-url` is the
+// base URL of the narration service of the host. The build gives the narration service of its
+// Worker at <url>: the Container of the build has no Internet, and only the Worker holds the `AI`
+// binding of Cloudflare AI.
 //
 // The narration service is the build API of contract 1 (docs/contracts/build-play.md):
 // - `POST <url>/start` with `NarrationStart` (the contract, the version of aula and the language):

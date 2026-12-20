@@ -42,6 +42,7 @@ import { collectingLog, fakeNarrator, lineLog, oneNarrator, testFs } from "./fix
 import { stillClock } from "./fixtures/clock.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
 import { parseArgs } from "../src/args.ts";
+import { siteOptions } from "../src/run.ts";
 import { runSite, site } from "../src/site.ts";
 import { withRepository } from "../src/workspace-load.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -1819,12 +1820,27 @@ test("a refusal of POST /start stops aula site with its line, before the check",
   await expect(fs.access(out)).rejects.toThrow("ENOENT");
 });
 
-test("aula site takes --narration, --json-metadata and --thumbnails, and each is optional", () => {
+test("aula site takes --narration, --narrator-url, --json-metadata and --thumbnails, and each is optional", () => {
   expect(parseArgs("site", ["out"]).values.size).toBe(0);
-  expect(parseArgs("site", ["out", "--narration", "http://n"]).values.get("--narration")).toBe("http://n");
+  expect(parseArgs("site", ["out", "--narration"]).flags.has("--narration")).toBe(true);
+  expect(parseArgs("site", ["out", "--narration", "--narrator-url", "http://n"]).values.get("--narrator-url")).toBe(
+    "http://n",
+  );
   expect(parseArgs("site", ["out", "--json-metadata", "a.json"]).values.get("--json-metadata")).toBe("a.json");
   expect(parseArgs("site", ["out", "--thumbnails", "thumbs"]).values.get("--thumbnails")).toBe("thumbs");
   expect(parseArgs("site", ["out", "--copy-cdn"]).flags.has("--copy-cdn")).toBe(true);
+});
+
+test("--narrator-url without --narration is a wrong argument", () => {
+  expect(() => siteOptions("/tmp", parseArgs("site", ["out", "--narrator-url", "http://n"]))).toThrow(
+    "--narrator-url needs --narration",
+  );
+  expect(() => siteOptions("/tmp", parseArgs("site", ["out", "--narration"]))).toThrow(
+    "--narration needs --narrator-url",
+  );
+  expect(siteOptions("/tmp", parseArgs("site", ["out", "--narration", "--narrator-url", "http://n"])).narration).toBe(
+    "http://n",
+  );
 });
 
 test("each file of a site is in aula-npm/, in aula-cdn/ with --copy-cdn, or is user content", async () => {
