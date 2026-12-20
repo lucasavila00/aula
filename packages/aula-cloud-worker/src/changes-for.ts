@@ -1,8 +1,9 @@
-// What a commit changes, for the pages and list: the snapshot of the commit and the snapshot of
-// its base, diffed on demand with the engine of aula (the Rust `diff-snapshots` that the Worker
-// bundles, diff-engine.ts); no diff is stored in R2. The base is the version before it for a
-// commit of main, and for a draft commit the newest version whose commit of main or whose source
-// is in its history (the same base that publish uses, `publishBase`); null when it has none.
+// What a commit changes, for the pages and list: the snapshot of the current job of the commit
+// and the snapshot of the current job of its base, diffed on demand with the engine of aula (the
+// Rust `diff-snapshots` that the Worker bundles, diff-engine.ts); no diff is stored in R2. The
+// base is the version before it for a commit of main, and for a draft commit the newest version
+// whose commit of main or whose source is in its history (the same base that publish uses,
+// `publishBase`); null when it has none.
 
 import { type Changes, Parsers, videoLinks } from "aula-cloud-core";
 
@@ -11,6 +12,7 @@ import { versionsOfRepository } from "./cache.ts";
 import { changesOf } from "./changes.ts";
 import { diffSnapshots } from "./diff-engine.ts";
 import type { Env } from "./env.ts";
+import { currentJob } from "./records.ts";
 import { historyOf, repository as openRepository } from "./repos.ts";
 import { publishBase } from "./squash.ts";
 
@@ -31,6 +33,12 @@ async function baseCommitOf(env: Env, repository: string, commit: string): Promi
   return publishBase(before, history)?.commit;
 }
 
+/** The snapshot of the newest passed build job of `commit`, or null when it has none. */
+async function snapshotOf(env: Env, repository: string, commit: string) {
+  const job = await currentJob(env.DB, "build", repository, commit);
+  return job == null ? null : await readSnapshot(env.BUNDLES, job.id);
+}
+
 /** What the build of `commit` changes from its base, or null while it has none: the build runs or
  * failed, it has no snapshot, or its base has none. The link of a video is of this commit, or of
  * main for a removed video. */
@@ -40,10 +48,10 @@ export async function changesFor(
   repository: string,
   commit: string,
 ): Promise<Changes | null | undefined> {
-  const head = await readSnapshot(env.BUNDLES, repository, commit);
+  const head = await snapshotOf(env, repository, commit);
   if (head == null) return null;
   const baseCommit = await baseCommitOf(env, repository, commit);
-  const base = baseCommit == null ? null : await readSnapshot(env.BUNDLES, repository, baseCommit);
+  const base = baseCommit == null ? null : await snapshotOf(env, repository, baseCommit);
   if (baseCommit != null && base == null) return null;
   const baseText = base == null ? null : JSON.stringify(base);
   const json = await diffSnapshots(baseText, JSON.stringify(head));

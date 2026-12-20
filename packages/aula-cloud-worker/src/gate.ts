@@ -1,7 +1,7 @@
-// The gate of the builds that run at once in an install (`buildsAtOnce`). Each build asks the one
-// Durable Object `BuildGate` for a slot before it starts its Container and releases it when the
-// build ends. A build that finds no free slot waits in FIFO order for the next release: there is
-// no other queue and no retry of a refused build.
+// The gate of the jobs that run at once in an install (`buildsAtOnce`). Each job asks the one
+// Durable Object `BuildGate` for a slot, keyed by its job id, before it starts its Container and
+// releases it when the job ends. A job that finds no free slot waits in FIFO order for the next
+// release: there is no other queue and no retry of a refused job.
 
 import { DurableObject } from "cloudflare:workers";
 

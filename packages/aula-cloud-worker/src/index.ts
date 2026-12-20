@@ -32,9 +32,9 @@ import { web } from "./web.ts";
 import { PLAYER_FILES } from "./upload.ts";
 import { blobKey, readPlayer } from "./player-files.ts";
 
-// The Durable Object of the builds, its Workflow, and the entrypoints of the Container's requests
-// (build.ts). The gate of `buildsAtOnce` (gate.ts).
-export { Build, Builder, Hosted, Registry, Source } from "./build.ts";
+// The Durable Objects of the jobs and the publish lock, the Workflow, and the entrypoints of the
+// Container's requests (build.ts). The gate of `buildsAtOnce` (gate.ts).
+export { Build, Hosted, Job, Publisher, Registry, Source } from "./build.ts";
 export { BuildGate } from "./gate.ts";
 // The narration of `cloud/voice` in the Container, and the `AI` binding of `aula-cloud wrangler
 // --dev` (narration-worker.ts, narration.ts).
