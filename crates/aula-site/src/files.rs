@@ -1911,7 +1911,7 @@ mod tests {
             .map(|one| (one.id.as_str(), one.page.as_str(), one.chapters))
             .collect();
         assert_eq!(pages, vec![("start-here", "start-here/", 1), ("next", "next/", 1)]);
-        // Each hosted file by its key on aula's host: the path of its host, its SHA-256 and its
+        // Each hosted file by its key on aula's host: the folder of its host, its SHA-256 and its
         // name. The site bundles only phonon/maeve of the voices.
         let keys: Vec<String> = built.hosted.iter().map(|file| masked(&file.key)).collect();
         assert!(
@@ -1957,15 +1957,15 @@ mod tests {
                 "next/code/next/one-4.js | text/javascript | code next/one-4.js @beff/aula=../aula-provide-beff-aula.js\n",
                 "next/code/next/one-4.js.map | application/json | source map next/one-4.js\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
-                "aula-cdn/aula-ost/stems/<sha256>/major-125-pulse-0.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-pulse-0.wav\n",
-                "aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw | application/octet-stream | hosted <origin>/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\n",
-                "aula-cdn/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted <origin>/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors\n",
-                "aula-cdn/aula-ost/stems/<sha256>/major-125-pad-0.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-pad-0.wav\n",
-                "aula-cdn/aula-models/phonon/<sha256>/tokenizer.json | application/json | hosted <origin>/aula-models/phonon/<sha256>/tokenizer.json\n",
-                "aula-cdn/aula-ost/stems/<sha256>/major-125-piano-1.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-piano-1.wav\n",
-                "aula-cdn/aula-models/phonon/<sha256>/model.q8.gguf | application/octet-stream | hosted <origin>/aula-models/phonon/<sha256>/model.q8.gguf\n",
-                "aula-cdn/aula-models/phonon/<sha256>/config.json | application/json | hosted <origin>/aula-models/phonon/<sha256>/config.json\n",
-                "aula-cdn/aula-ost/stems/<sha256>/major-125-bass-3.wav | audio/wav | hosted <origin>/aula-ost/stems/<sha256>/major-125-bass-3.wav\n",
+                "aula-cdn/aula-ost/stems/<sha256>/major-125-pulse-0.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-pulse-0.wav\n",
+                "aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\n",
+                "aula-cdn/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/6PWnV0Nq4wu7RVBT.safetensors\n",
+                "aula-cdn/aula-ost/stems/<sha256>/major-125-pad-0.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-pad-0.wav\n",
+                "aula-cdn/aula-models/phonon/<sha256>/tokenizer.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/tokenizer.json\n",
+                "aula-cdn/aula-ost/stems/<sha256>/major-125-piano-1.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-piano-1.wav\n",
+                "aula-cdn/aula-models/phonon/<sha256>/model.q8.gguf | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/model.q8.gguf\n",
+                "aula-cdn/aula-models/phonon/<sha256>/config.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/<sha256>/config.json\n",
+                "aula-cdn/aula-ost/stems/<sha256>/major-125-bass-3.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/<sha256>/major-125-bass-3.wav\n",
             )
         );
         assert_eq!(
@@ -1973,7 +1973,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-0a1b2c3d.json\",",
-                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/emma\",\"phonon/maeve\"],\"narrator\":null,\"host\":null}</script>\n",
+                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/emma\",\"phonon/maeve\"],\"narrator\":null,\"host\":null}</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",

@@ -219,8 +219,8 @@ export async function localState(app: string): Promise<LocalState> {
 }
 
 /** A fake aula host of the cloud tests (in place of aula's host): it serves each hosted file
- * (`…/<sha256>/<name>`) of the asset cache, and other bytes for a file that the cache does not
- * have. It records each path that the Worker asks for. */
+ * (`…/aula-cdn/…/<sha256>/<name>`) of the asset cache, and other bytes for a file that the cache
+ * does not have. It records each path that the Worker asks for. */
 export interface FakeHost {
   readonly url: string;
   /** The paths requested, in order. */
@@ -236,7 +236,7 @@ async function fakeHost(): Promise<{ host: FakeHost; [Symbol.asyncDispose]: () =
   const server = createServer((request, response) => {
     const path = request.url ?? "";
     requests.push(path);
-    const match = /\/([0-9a-f]{64})\/([^/]+)$/.exec(path);
+    const match = path.startsWith("/aula-cdn/") ? /\/([0-9a-f]{64})\/([^/]+)$/.exec(path) : null;
     if (match == null) {
       response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       response.end("not found\n");

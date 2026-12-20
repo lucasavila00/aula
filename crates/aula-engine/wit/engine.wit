@@ -2425,8 +2425,8 @@ interface music {
 /// calls this interface.
 interface site {
   use types.{diagnostic, narration-language};
-  /// A file that aula loads from a host, as it is pinned: its host (a base URL that ends with
-  /// `/`), its name on the host, its size and its SHA-256.
+  /// A file that aula loads from a host, as it is pinned: its host (the base URL of its CDN folder
+  /// on the host, which ends with `/`), its name on the host, its size and its SHA-256.
   record pinned-file { host: string, name: string, bytes: u32, sha256: string }
   /// The duck of each instrument of a bed under speech and clips, in decibels.
   record bed-ducks { pulse: f64, piano: f64, pad: f64, bass: f64 }
@@ -2448,8 +2448,8 @@ interface site {
   record music-instrument { name: string, takes: list<pinned-file> }
   /// One track of the stem library: its id and its instruments, in the order of a bed.
   record music-track { id: string, instruments: list<music-instrument> }
-  /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place on its host
-  /// and in the asset cache), `url` its host and its path, and `key` its key on aula's host
+  /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place in the asset
+  /// cache), `url` is `<origin>/aula-cdn/<key>`, and `key` is its key on aula's CDN
   /// (`<prefix><sha256>/<name>`, ADR 38); aula-cloud serves it at `aula-cdn/<key>`.
   record hosted-file { path: string, url: string, key: string, bytes: u32, sha256: string }
   /// A video of a site: its id, the path of each of its views below its folder (`""` for the
@@ -2475,9 +2475,8 @@ interface site {
 
   /// The paths of the site of `videos`.
   site-paths: func(videos: list<site-video>, options: site-options) -> paths;
-  /// Each of `files` at its place on its host (`<host><sha256>/<name>`), or at its key in the CDN
-  /// folder of the aula-cloud install `cloud` (`<cloud>/aula-cdn/<key>`), the `cloud` field of
-  /// the root's `aula.json`.
+  /// Each of `files` at `<origin>/aula-cdn/<key>`, where the origin is the `cloud` of the root's
+  /// `aula.json` when `cloud` is given, else the origin of aula's host.
   hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }

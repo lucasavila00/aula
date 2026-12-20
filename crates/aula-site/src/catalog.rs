@@ -49,10 +49,11 @@ pub enum Gender {
     Male,
 }
 
-/// The pinned file `pin` as a [`PinnedFile`]: its host is the origin of aula's host and the prefix.
+/// The pinned file `pin` as a [`PinnedFile`]: its host is the origin of aula's host, the CDN
+/// folder and the prefix.
 pub fn pinned_file(pin: &Pin) -> PinnedFile {
     PinnedFile {
-        host: format!("{HOSTED_ORIGIN}/{}", pin.prefix),
+        host: format!("{HOSTED_ORIGIN}/{}{}", crate::SITE_CDN, pin.prefix),
         name: pin.name.to_string(),
         bytes: pin.bytes,
         sha256: pin.sha256.to_string(),

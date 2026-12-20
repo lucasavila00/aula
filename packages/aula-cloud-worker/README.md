@@ -23,7 +23,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types. It is
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
 | `src/site.ts` | The record of a site in R2 (`sites/<id>.json`: what the metadata file said, the player id and the index of the files): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`) and `byteRange`. |
 | `src/player-files.ts`, `src/mime.ts` | The players of the sites (`aula-npm/`), one copy of each file in R2 (`npm/blobs/<sha256>`, `npm/<player id>.json`), and the content type of each stored file. |
-| `src/hosted.ts` | The mirror of aula's CDN at `cdn/<key>`: a file that R2 does not have comes from aula's CDN (`hosted-origin` of the cloud component), with its SHA-256 checked, and a build mirrors each row of `cdn` of its metadata file. |
+| `src/hosted.ts` | The mirror of aula's CDN at `cdn/<key>`: a file that R2 does not have comes from `<origin>/aula-cdn/<key>` of aula's CDN (`hosted-origin` of the cloud component), with its SHA-256 checked, and a build mirrors each row of `cdn` of its metadata file. |
 | `src/repos.ts` | The repositories in Artifacts: their names, `remote` (a plain git URL and a write token that records its person's email in the KV `OAUTH_KV` for one hour, and a clone command that sets `user.name` and `user.email`), and the git of `publish`, `Close` and the guard (`pushRefs`, `historyOf`, `descends`, `tokenEmail`). |
 | `src/cache.ts` | The refs of each repository and the versions of each `main`, in the KV namespace `CACHE`, from git on a miss; the archive refs, and the state of a draft. |
 | `src/squash.ts` | The squash commit of a publish: its bytes, its one-object pack, its base version and the commits that it squashes. |
