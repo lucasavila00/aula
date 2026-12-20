@@ -1,4 +1,4 @@
-// The hold of a job that is not ended, in the storage of its Durable Object `Job` (ADR 38). The
+// The hold of a job that is not ended, in the storage of its Durable Object `Job` (ADR 39). The
 // hold has the job, its deadline `until` and whether a run took the job. The Job writes the hold
 // and sets its alarm before it writes the row of a state, so a row that is not ended always has a
 // hold and an alarm. The alarm wakes the Job each minute. It ends the hold when the time is after

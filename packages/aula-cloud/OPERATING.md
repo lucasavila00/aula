@@ -99,7 +99,7 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
   A refused build is not built later by itself: push a new commit after the time, or retry the job. The install counts the builds of each person that started in D1 (`pushed_by`, `queued_at`): a job that stopped before it started does not count.
 
 - A build job waits `queued` when `buildsAtOnce` jobs run in the install. The Worker gives the free slot to the oldest queued job (the Durable Object `BuildGate`, keyed by the job id).
-- Each job that is not ended has a deadline ([ADR 38](../../docs/adr/38-cloud-job-states.md)). At the deadline, the job gets the state `stopped` with its cause in its error, its Container stops and its slot is free. Retry the job: the app does not start it again by itself.
+- Each job that is not ended has a deadline ([ADR 39](../../docs/adr/39-cloud-job-states.md)). At the deadline, the job gets the state `stopped` with its cause in its error, its Container stops and its slot is free. Retry the job: the app does not start it again by itself.
 
   | State | Deadline | The error at the deadline |
   | --- | --- | --- |

@@ -2,7 +2,7 @@
 // Job in a Container, and publish merges in one. Artifacts sends a push event to the Workflow
 // `Build`, which asks the Durable Object `Job` of the first job of the commit to accept it (the git
 // proxy accepted it already when the push came through it) and to run it. The Job owns its job
-// (job.ts, ADR 38): its states, its deadlines and its row. The Job starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
+// (job.ts, ADR 39): its states, its deadlines and its row. The Job starts a Container (container/Dockerfile of @beff/aula-cloud) that runs the
 // normal CLI: `npm ci`, then `aula build --json-metadata aula-build.json --narration
 // http://narration` (after a check of the `language` of aula.json). The Worker reads only the
 // metadata file (metadata.ts, contract 1: reference/build.md of @beff/aula-method): the errors,
@@ -433,7 +433,7 @@ const HOLD_KEY = "hold";
 /** How often the alarm of a Job checks the hold of its job. */
 const HOLD_CHECK_MS = 60_000;
 
-/** One Durable Object per job, named by its job id: it owns its job (job.ts, ADR 38), runs the kind
+/** One Durable Object per job, named by its job id: it owns its job (job.ts, ADR 39), runs the kind
  * of the job in its Container, and records its state, step, site and error in D1. The narration
  * service also asks it for the progress of its build. */
 export class Job extends DurableObject<Env> {

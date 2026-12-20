@@ -63,7 +63,7 @@ export type VideoLink = {
 /** The kind of work of a job. */
 export type JobKind = "build";
 
-/** The state of a job, the same for every kind (ADR 38): `accepted`, `queued` and `running` are not
+/** The state of a job, the same for every kind (ADR 39): `accepted`, `queued` and `running` are not
  * ended; `passed`, `failed`, `refused` and `stopped` are ended. */
 export type JobState = "accepted" | "queued" | "running" | "passed" | "failed" | "refused" | "stopped";
 

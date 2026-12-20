@@ -1,4 +1,4 @@
-// The owner of one job (ADR 38): the Durable Object `Job` whose name is the job id writes the row
+// The owner of one job (ADR 39): the Durable Object `Job` whose name is the job id writes the row
 // of its job, with its hold (hold.ts) first. The states are `accepted` → `queued` → `running` →
 // `passed`, `failed`, `refused` or `stopped`, and each state that is not ended has a deadline:
 //

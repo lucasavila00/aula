@@ -9,7 +9,7 @@
 // the kind (kind, project, commit and video). The newest job that passed is the current job of its
 // input: its site is the link of the commit.
 //
-// The states of a job (ADR 38): `accepted` → `queued` → `running` → `passed`, `failed`, `refused`
+// The states of a job (ADR 39): `accepted` → `queued` → `running` → `passed`, `failed`, `refused`
 // or `stopped`. Only the Durable Object `Job` of a job writes its row (job.ts), and each write of a
 // state is one `UPDATE … WHERE id = ? AND state = <from>`: a write from another state changes no
 // row, so an ended job never changes. An archived repository row marks a repository as hidden and closed:
@@ -22,7 +22,7 @@ import { type WallClockCapability, isoTime } from "./capabilities.ts";
 /** The kind of work of a job. `mp4` will be another kind. */
 export type JobKind = "build";
 
-/** The state of a job, the same for every kind (ADR 38). `accepted`: the app wrote its row, and no
+/** The state of a job, the same for every kind (ADR 39). `accepted`: the app wrote its row, and no
  * run has it. `queued`: its run has it and waits for a slot of `buildsAtOnce`. `running`: it has a
  * slot. The four others are ended. A job over `buildsPerPersonPerHour` is `refused`: it does not
  * run. `stopped` is a job with no result whose cause is the install: it did not start, its run

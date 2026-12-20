@@ -1,4 +1,4 @@
-// The writes of the job states (records.ts, ADR 38): each write changes a row only from its own
+// The writes of the job states (records.ts, ADR 39): each write changes a row only from its own
 // state, so a late write does nothing and an ended job never changes.
 
 import { expect, test } from "vitest";

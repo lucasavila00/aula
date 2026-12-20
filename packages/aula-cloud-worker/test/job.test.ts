@@ -1,4 +1,4 @@
-// The state machine of a job (job.ts, ADR 38): each job that is not ended has one owner, its Job,
+// The state machine of a job (job.ts, ADR 39): each job that is not ended has one owner, its Job,
 // and one deadline. The tests run the owners of a whole install on fakes: D1 (SQLite), R2, the
 // gate, the storage and the alarm of each Job, and its Container. An instance that stops (a deploy,
 // a crash) is an owner whose calls never return; its storage stays for the next instance.
