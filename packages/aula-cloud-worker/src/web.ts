@@ -274,7 +274,7 @@ type Where =
       readonly job: JobRecord;
       readonly title: string;
       readonly href: string;
-      /** True when the link is `/r/<repository>/@<commit>/<video>/`. */
+      /** True when the link is `/r/<repository>/@<commit>/` or `/r/<repository>/@<commit>/<video>/`. */
       readonly pinned: boolean;
     };
 
@@ -447,11 +447,23 @@ async function videoLinkPage(
       if (known == null) return text(404, "no video at this link");
       const frame = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, known.page, user);
       const props = { repository, video: known.id, title: known.title, frame };
-      return page(request, env, "Video", props, { page: "video", job: current, title: known.title, href });
+      return page(request, env, "Video", props, {
+        page: "video",
+        job: current,
+        title: known.title,
+        href,
+        pinned: true,
+      });
     }
     const frame = await mediaUrl(capabilities, env.OAUTH_KV, config, build.site, "", user);
     const props = { repository, video: "", title: repository, frame };
-    return page(request, env, "Video", props, { page: "video", job: current, title: repository, href });
+    return page(request, env, "Video", props, {
+      page: "video",
+      job: current,
+      title: repository,
+      href,
+      pinned: true,
+    });
   }
   if ("errors" in build || !build.videos.includes(video)) {
     if (commit == null && path === "") return repositoryPage(repository);
