@@ -384,13 +384,6 @@ export async function install(app: string, cloud: string, limits?: InstallLimits
   await writeWrangler(app);
 }
 
-/** Changes `limits` in aula-cloud.jsonc of the install `app`, and writes the generated Wrangler
- * config again (a new `wrangler dev` reads the new vars and rate limits). */
-export async function setLimits(app: string, limits: InstallLimits): Promise<void> {
-  await writeLimits(app, limits);
-  await writeWrangler(app);
-}
-
 /** aula's asset cache (`AULA_CACHE`, or ~/.cache/aula/assets): CI keeps it between runs. */
 const ASSETS = process.env["AULA_CACHE"] ?? join(homedir(), ".cache/aula/assets");
 
