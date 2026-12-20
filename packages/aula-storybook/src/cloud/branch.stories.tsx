@@ -1,6 +1,6 @@
-// The page of a draft in the aula-cloud web app. The Real stories show pages of a live install
-// (real.ts): a draft that builds, one that passed, one that failed, one that was published and one
-// with many commits. The other stories (fixtures.ts, with developer mode on) are the states that the
+// The page of a draft in the aula-cloud web app. RealPublished is the page of a draft of the live
+// install (real.ts); the Derived stories are the same draft before Publish (8 commits), building and
+// failed. The other stories (fixtures.ts, with developer mode on) are the states that the
 // live install does not have: no video, long names, a refused Publish, an older aula, and each case
 // of the changes section.
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -19,13 +19,7 @@ import {
   branchPublishRefused,
 } from "./fixtures.ts";
 import { PageStory } from "./inertia.tsx";
-import {
-  realDraftBuilding,
-  realDraftFailed,
-  realDraftManyCommits,
-  realDraftPassed,
-  realDraftPublished,
-} from "./real.ts";
+import { realDraftBuilding, realDraftFailed, realDraftPassed, realDraftPublished } from "./real.ts";
 
 const meta = {
   title: "Cloud/Branch",
@@ -38,11 +32,10 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const RealBuilding: Story = { args: realDraftBuilding };
-export const RealPassed: Story = { args: realDraftPassed };
-export const RealFailed: Story = { args: realDraftFailed };
 export const RealPublished: Story = { args: realDraftPublished };
-export const RealManyCommits: Story = { args: realDraftManyCommits };
+export const DerivedPassed: Story = { args: realDraftPassed };
+export const DerivedBuilding: Story = { args: realDraftBuilding };
+export const DerivedFailed: Story = { args: realDraftFailed };
 export const Empty: Story = { args: branchEmptyWriter };
 export const LongNames: Story = { args: branchLongNames };
 export const PublishRefused: Story = { args: branchPublishRefused };

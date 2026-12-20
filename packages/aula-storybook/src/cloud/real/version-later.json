@@ -1,4 +1,5 @@
 {
+  "errors": {},
   "bar": {
     "name": "aula-cloud",
     "home": "/",
@@ -12,8 +13,8 @@
         "href": "/projects/test123/history"
       }
     ],
-    "user": "Lucas",
-    "email": "owner@example.com",
+    "user": "lucas@example.com",
+    "email": "lucas@example.com",
     "developerMode": false,
     "signIn": null
   },
@@ -21,138 +22,183 @@
   "repository": "test123",
   "version": {
     "number": 2,
-    "title": "aula 0.43.0",
-    "draft": "lucas-aula-0-43-0-1220",
-    "source": "8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f",
-    "publishedBy": "Lucas Avila",
+    "title": "Narration: one place for the videos",
+    "draft": "lucas-narration-1221",
+    "source": "4d1e8b0c72a95f3e6b10d4c8a2f7e93b5c06d1a4",
+    "publishedBy": "lucas@example.com",
     "aula": "0.43.0",
     "squashed": [
       {
-        "commit": "91d091d091d091d091d091d091d091d091d091d0",
-        "subject": "aula 0.43.0"
-      },
-      {
-        "commit": "8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f8c4f",
-        "subject": "aula 0.43.0: the tour says what the cloud does"
+        "commit": "4d1e8b0c72a95f3e6b10d4c8a2f7e93b5c06d1a4",
+        "subject": "Narration: one place for the videos"
       }
     ],
-    "date": "2026-12-20T15:30:00.000Z",
-    "commit": "b72e4d1a09c3f58e6a7d2b4c0f9e1a8d3c5b7e60"
+    "date": "2026-12-21T10:12:40.000Z",
+    "commit": "e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72"
   },
   "check": {
     "state": "passed"
   },
   "videos": [
     {
-      "video": "aula-tour",
-      "title": "A tour of aula",
-      "link": "https://videos.lucasavila.com/r/test123/aula-tour/"
-    },
-    {
-      "video": "aula-0-43",
-      "title": "What is new in aula 0.43",
-      "link": "https://videos.lucasavila.com/r/test123/aula-0-43/"
+      "video": "what-is-aula-cloud",
+      "title": "What is aula-cloud?",
+      "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/"
     }
   ],
   "changes": {
-    "base": "3f1c9a7e52d04b8a9e6f0c2d71b84a5e9c0d3f12",
     "aula": null,
     "videos": [
       {
-        "id": "aula-tour",
-        "title": "A tour of aula",
+        "id": "what-is-aula-cloud",
+        "title": "What is aula-cloud?",
         "state": "changed",
         "whole": false,
         "head": {
           "changed": false,
-          "before": null,
-          "after": null
+          "after": "7e5894171e59db3d8d5c7fcef5e8254c414679dafabc17163c11aaa4fdd79521"
         },
-        "link": "https://videos.lucasavila.com/r/test123/aula-tour/",
+        "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/",
         "chapters": [
           {
-            "id": "what-aula-is",
-            "heading": "What aula is",
+            "id": "one-place",
+            "heading": "One place for the team's videos",
             "state": "changed",
-            "fingerprint": {
-              "before": "a41f0c2",
-              "after": "c93e11d"
-            },
             "lines": [
+              {
+                "change": "same",
+                "kind": "paragraph",
+                "seconds": 3.1166666666666667,
+                "text": ""
+              },
               {
                 "change": "removed",
                 "kind": "say",
-                "seconds": 0,
-                "text": "aula turns a script into a video.",
-                "timing": null
+                "seconds": 3.2666666666666666,
+                "text": "aula-cloud keeps the videos of a whole team in one place."
               },
               {
                 "change": "added",
                 "kind": "say",
-                "seconds": 0,
-                "text": "aula turns a TypeScript script into a narrated video.",
-                "timing": null
+                "seconds": 3.2666666666666666,
+                "text": "aula-cloud keeps all the videos of a team in one place."
               },
               {
                 "change": "same",
                 "kind": "show",
-                "seconds": 2.5,
-                "text": "the title card",
-                "timing": "1.2s"
-              }
-            ]
-          },
-          {
-            "id": "the-cloud",
-            "heading": "The cloud",
-            "state": "new",
-            "fingerprint": {
-              "before": null,
-              "after": "77ab03e"
-            },
-            "lines": [
-              {
-                "change": "added",
-                "kind": "paragraph",
-                "seconds": 0,
-                "text": "Publish from a draft",
-                "timing": null
+                "seconds": 3.1666666666666665,
+                "text": "the amber aula-cloud box appears in the centre, with three grey people in a row under it",
+                "timing": "25%"
               },
               {
-                "change": "added",
+                "change": "same",
                 "kind": "say",
-                "seconds": 0.4,
-                "text": "An agent pushes a draft, and the cloud builds it.",
-                "timing": null
+                "seconds": 7.066666666666666,
+                "text": "Each person asks Claude for a video, and the videos land in the same box."
+              },
+              {
+                "change": "same",
+                "kind": "show",
+                "seconds": 6.966666666666667,
+                "text": "a video screen rises from each person into the box, and the three screens sit side by side in it",
+                "timing": "100%"
+              },
+              {
+                "change": "same",
+                "kind": "say",
+                "seconds": 12.066666666666666,
+                "text": "Each video has its own link, and it plays in the browser."
+              },
+              {
+                "change": "same",
+                "kind": "show",
+                "seconds": 11.966666666666667,
+                "text": "a thin line runs from one screen in the box out to a larger screen at the right, and its play triangle turns into a moving bar",
+                "timing": "50%"
+              },
+              {
+                "change": "same",
+                "kind": "paragraph",
+                "seconds": 16.7,
+                "text": ""
+              },
+              {
+                "change": "same",
+                "kind": "say",
+                "seconds": 16.85,
+                "text": "Each video lives in a repository, a folder with the file aula.json at its top."
+              },
+              {
+                "change": "same",
+                "kind": "show",
+                "seconds": 16.75,
+                "text": "the people, the link, the large screen and two screens leave; the middle screen opens into a folder with four file rows, and the top row is named aula.json",
+                "timing": "50%"
+              },
+              {
+                "change": "same",
+                "kind": "say",
+                "seconds": 22.666666666666668,
+                "text": "aula-cloud keeps each folder as its own git repository."
+              },
+              {
+                "change": "same",
+                "kind": "show",
+                "seconds": 22.566666666666666,
+                "text": "a blue main line grows under the folder, and three blue commit dots appear on it from left to right",
+                "timing": "100%"
+              },
+              {
+                "change": "same",
+                "kind": "paragraph",
+                "seconds": 27.566666666666666,
+                "text": ""
+              },
+              {
+                "change": "same",
+                "kind": "say",
+                "seconds": 27.716666666666665,
+                "text": "It is free and open source, and each company hosts its own copy."
+              },
+              {
+                "change": "same",
+                "kind": "show",
+                "seconds": 27.616666666666667,
+                "text": "a dashed grey outline named company grows around the box, the folder and the main line, with a gap in its right side",
+                "timing": "50%"
+              },
+              {
+                "change": "same",
+                "kind": "say",
+                "seconds": 32.166666666666664,
+                "text": "On a private install, each person signs in through the sign-in page of the company."
+              },
+              {
+                "change": "same",
+                "kind": "show",
+                "seconds": 32.06666666666667,
+                "text": "a grey person outside walks to the gap, a green lamp fills above the gap, and the person steps inside next to the box",
+                "timing": "100%"
               }
-            ]
+            ],
+            "fingerprint": {
+              "before": "f87ee97293b74585e997f3c5b506d855fee5d18841f2728f537367474e4c3140",
+              "after": "3b9e04c7d1a65f28e0c4b7a93d1f56e2a8c40b97d3e15f6a2c89b04d7e1a3c65"
+            }
           },
           {
-            "id": "install",
-            "heading": "Install",
+            "id": "from-request-to-link",
+            "heading": "From a request to a published link",
             "state": "same",
+            "lines": null,
             "fingerprint": {
-              "before": "0be41a9",
-              "after": "0be41a9"
-            },
-            "lines": null
+              "before": "f05a8dce9ba6b7c35cf1f92a02675fb324712e4daf65a7dcec3bd6888e594217",
+              "after": "f05a8dce9ba6b7c35cf1f92a02675fb324712e4daf65a7dcec3bd6888e594217"
+            }
           }
         ]
-      },
-      {
-        "id": "aula-0-43",
-        "title": "What is new in aula 0.43",
-        "state": "new",
-        "whole": false,
-        "head": {
-          "changed": false,
-          "before": null,
-          "after": null
-        },
-        "link": "https://videos.lucasavila.com/r/test123/aula-0-43/",
-        "chapters": []
       }
-    ]
-  },
-  "errors": {}
+    ],
+    "base": "96909c2857523fefae9184faf631f3e925d805e1"
+  }
 }

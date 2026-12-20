@@ -1,5 +1,5 @@
-// The page of one version in the aula-cloud web app. The Real stories show pages of a live install
-// (real.ts): the first version of a project and a later one. The other stories (fixtures.ts, with
+// The page of one version in the aula-cloud web app. RealFirst is the page of the first version of the
+// live install (real.ts); DerivedLater is a version 2 derived from it. The other stories (fixtures.ts, with
 // developer mode on) are the states that the live install does not have: a version that builds, and
 // each case of the changes section.
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -22,7 +22,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const RealFirst: Story = { args: realVersionFirst };
-export const RealLater: Story = { args: realVersionLater };
+export const DerivedLater: Story = { args: realVersionLater };
 export const WholeAndRemoved: Story = { args: versionWholeAndRemoved };
 export const NoChange: Story = { args: versionNoChange };
 export const Building: Story = { args: versionBuilding };

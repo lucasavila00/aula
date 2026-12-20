@@ -1,14 +1,19 @@
-// The props of pages of a live aula-cloud install, as `packages/dev-scripts/cloud-fixtures.ts`
-// saved them in real/: the draft and version pages show the data of real work. The app trusts the
-// props of the Worker (main.tsx of aula-cloud-client), and so do the stories. The Storybook has no
-// copy of their repositories, so the stories of the code diff (developer mode) use fixtures.ts.
-// Until a signed-in person runs the script on the live install, real/ holds props that were written
-// by hand in the shape of those pages (#2236).
+// The props of pages of the live aula-cloud install (project test123), in real/: the draft and
+// version pages show the data of real work. The app trusts the props of the Worker (main.tsx of
+// aula-cloud-client), and so do the stories. The Storybook has no copy of their repositories, so
+// the stories of the code diff (developer mode) use fixtures.ts.
+//
+// The install has one draft (published) and one version. draft-published and version-first are
+// its pages, mapped to the props of this page shape: the author is the person who pushed, the time
+// is the start of the build of the head, and the builds, commits and version come from its Builds,
+// Job and History pages. The other files are derived from them with the smallest change:
+// draft-passed is the same draft before Publish (its 8 real commits), draft-building and
+// draft-failed are that draft with its build running or failed, and version-later is a version 2
+// that rewrites one line. `packages/dev-scripts/cloud-fixtures.ts` saves the pages again.
 import type { BranchProps, VersionProps } from "aula-cloud-core";
 
 import draftBuilding from "./real/draft-building.json" with { type: "json" };
 import draftFailed from "./real/draft-failed.json" with { type: "json" };
-import draftManyCommits from "./real/draft-many-commits.json" with { type: "json" };
 import draftPassed from "./real/draft-passed.json" with { type: "json" };
 import draftPublished from "./real/draft-published.json" with { type: "json" };
 import versionFirst from "./real/version-first.json" with { type: "json" };
@@ -37,6 +42,5 @@ export const realDraftBuilding = branch(draftBuilding);
 export const realDraftPassed = branch(draftPassed);
 export const realDraftFailed = branch(draftFailed);
 export const realDraftPublished = branch(draftPublished);
-export const realDraftManyCommits = branch(draftManyCommits);
 export const realVersionFirst = version(versionFirst);
 export const realVersionLater = version(versionLater);

@@ -1,4 +1,5 @@
 {
+  "errors": {},
   "bar": {
     "name": "aula-cloud",
     "home": "/",
@@ -12,38 +13,38 @@
         "href": "/projects/test123/drafts"
       }
     ],
-    "user": "Lucas",
-    "email": "owner@example.com",
+    "user": "lucas@example.com",
+    "email": "lucas@example.com",
     "developerMode": false,
     "signIn": null
   },
   "current": "lucas-aula-0-43-0-1220",
   "repository": "test123",
   "branch": "lucas-aula-0-43-0-1220",
-  "commit": "5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a",
-  "author": "Lucas Avila",
-  "time": "2026-12-20T14:01:52.000Z",
-  "main": "b72e4d1a09c3f58e6a7d2b4c0f9e1a8d3c5b7e60",
+  "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
+  "author": "lucas@example.com",
+  "time": "2026-12-20T02:24:56.000Z",
+  "main": null,
   "state": "open",
   "version": null,
   "check": {
     "state": "building",
-    "step": "aula build"
+    "step": "narration"
   },
   "builds": [
     {
-      "id": "test123@5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a/build/1",
+      "id": "test123@0c5dd18e557c8532c23e8022ab497068cb1a7b55/build/1",
       "kind": "build",
       "project": "test123",
       "branch": "lucas-aula-0-43-0-1220",
-      "commit": "5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a",
+      "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
       "video": null,
       "n": 1,
       "state": "running",
-      "step": "aula build",
+      "step": "narration",
       "site": null,
       "error": null,
-      "started_at": "2026-12-20T14:02:11.000Z",
+      "started_at": "2026-12-20T02:24:56.298Z",
       "ended_at": null,
       "time": "1 min ago",
       "version": null
@@ -52,18 +53,41 @@
   "retryable": false,
   "commits": [
     {
-      "commit": "91d091d091d091d091d091d091d091d091d091d0",
-      "subject": "aula 0.43.0"
+      "commit": "830d959c975284a4aac35638f2c1422cc0223b91",
+      "subject": "A first video: what aula-cloud is for"
     },
     {
-      "commit": "5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a5e2a",
-      "subject": "aula 0.43.0: the tour says what the cloud does"
+      "commit": "af54fa6e2dfa8bb4db19701e5cd9edb5749c0083",
+      "subject": "Narration: each video has its own link"
+    },
+    {
+      "commit": "4ef615473b5322e6056140ea71ac70be2e8faa89",
+      "subject": "Narration: any browser"
+    },
+    {
+      "commit": "a95a676856cacacc5e5fb346b9e732cb981c522e",
+      "subject": "Narration: the browser"
+    },
+    {
+      "commit": "f3ff422a55b37a7ef39e26615a1c945c949b6793",
+      "subject": "Narration: any browser"
+    },
+    {
+      "commit": "ffc7b0dbb89ef303f38bb2c70079b7b0d464e6dc",
+      "subject": "Narration: the browser"
+    },
+    {
+      "commit": "b5d7c6c58e69d6b557a0bd773a6e8b402447036f",
+      "subject": "aula 0.41.0"
+    },
+    {
+      "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
+      "subject": "aula 0.43.0"
     }
   ],
-  "title": "aula 0.43.0: the tour says what the cloud does",
+  "title": "aula 0.43.0",
   "videos": [],
   "changes": null,
   "refused": null,
-  "behind": null,
-  "errors": {}
+  "behind": null
 }
