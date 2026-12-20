@@ -223,7 +223,7 @@ const FINANCE = [
 const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
 
 /** The packed aula and CLI of this checkout (no version of them is on npm), put into the local R2 of
- * the install as CDN files (`cdn/<key>`): the Worker serves them to the Container at `origin`,
+ * the install as CDN files (`cdn/<key>`): the Worker serves them to the Container at `<origin>/aula-cdn/<key>`,
  * as it serves npm's registry. Gives the path and the URL of each. */
 async function hostPacked(local: LocalState, origin: string, packed: { aula: string; cli: string }) {
   const hosted: Record<string, { path: string; url: string }> = {};
@@ -234,7 +234,7 @@ async function hostPacked(local: LocalState, origin: string, packed: { aula: str
     const bytes = await readFile(path);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     await local.r2Put(`cdn/npm/${sha256}/${name}.tgz`, bytes);
-    hosted[name] = { path, url: `${origin}/npm/${sha256}/${name}.tgz` };
+    hosted[name] = { path, url: `${origin}/${CDN_FOLDER}npm/${sha256}/${name}.tgz` };
   }
   return hosted;
 }
