@@ -21,3 +21,4 @@ bar of every page of aula-cloud and the playlist of videos of a project (#2155).
 - `pnpm --filter aula-ui typecheck` checks it; `pnpm build:parsers` makes its parser;
   `pnpm --filter aula-ui build:css` makes the stylesheet.
 - A component is generic: it takes its data as props and names no host.
+- Only the cloud parts (the top bar) use Kumo. `src/playlist.tsx` imports no `@cloudflare/kumo`: the player imports it ([ADR 37](../../docs/adr/37-one-design-system.md)).
