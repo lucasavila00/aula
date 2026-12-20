@@ -2872,6 +2872,8 @@ world aula {
 /// engine, and nothing else. It calls the same Rust as the engine. A new need of the Worker is a
 /// new function here.
 world cloud {
+  /// The local voices of a language tag, as id, name and description.
+  export local-voices: func(tag: string) -> list<tuple<string, string, string>>;
   use types.{diagnostic};
   /// The `diff-snapshots` of `engine` (`aula diff`).
   export diff-snapshots: func(base: option<string>, head: string) -> result<string, diagnostic>;
