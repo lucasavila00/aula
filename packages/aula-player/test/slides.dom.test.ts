@@ -19,7 +19,7 @@ function showDocument(): Document {
   const data = document.createElement("script");
   data.id = PAGE_DATA_ID;
   data.type = "application/json";
-  data.textContent = pageDataJson("en", ["aula/aula"]);
+  data.textContent = pageDataJson("en", ["aula/emma"]);
   const splash = document.createElement("div");
   splash.id = "splash";
   document.body.append(data, splash);

@@ -204,7 +204,7 @@ test("check gives the same notes whatever narrator the theme recommends (#1385, 
   );
 });
 
-test("check gives the same lines when the recommended narrator changes from aula/aula to a non-commercial voice", async () => {
+test("check gives the same lines when the recommended narrator changes from the default aula voice to a non-commercial voice", async () => {
   await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "casa",
@@ -224,7 +224,7 @@ test("check gives the same lines when the recommended narrator changes from aula
     id: "notes-voice",
     music: false,
     title: say`Título`,
-    theme: m.mergeTheme(notes.theme, { narration: { narrator: "aula/aula" } }),
+    theme: m.mergeTheme(notes.theme, { narration: { narrator: "aula/dora-pt" } }),
     chapters: [lazy(chapter)],
   });
   const nonCommercial: AulaVideo = {

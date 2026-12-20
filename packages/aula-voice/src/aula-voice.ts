@@ -4,7 +4,7 @@
 // speaks a cue in one call (`speakCue` and `timeCue` of `aula-voice-tts.ts`): the G2P of the
 // language, the token batches, the model, the word times from the frames of the tokens, and the
 // pace. This module has the raw files of each release and the clock of a cue. The weight file of
-// each language is pinned in the registry of the engine (`LanguageInfo.aulaVoice` of the catalog).
+// each aula voice is pinned in the registry of the engine (`Voice.files` of the catalog).
 
 import type { KeptClock, KeptTiming as GeneratedTiming, NoSpeech } from "aula-engine";
 

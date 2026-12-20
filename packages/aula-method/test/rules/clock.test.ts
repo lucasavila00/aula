@@ -66,7 +66,7 @@ async function drawn(
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(tested, project, [read.value])[1] ?? []);
-  return renderChapter(project, 1, { voice: "aula/aula", narration, lint: true }).diagnostics.map(
+  return renderChapter(project, 1, { voice: "aula/emma", narration, lint: true }).diagnostics.map(
     (d) => `${String(d.code)}: ${d.message}`,
   );
 }

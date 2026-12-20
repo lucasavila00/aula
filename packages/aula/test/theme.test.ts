@@ -16,7 +16,7 @@ test("m.theme gives every field of every group", async () => {
   // The core has no style rule (#1392): a kit gives them.
   expect(m.theme.rules).toEqual({});
   expect(m.theme.narration).toEqual({
-    narrator: "aula/aula",
+    narrator: "aula/emma",
     paragraphPauseSeconds: 2,
     sentencePauseSeconds: 1,
     lexicon: {},

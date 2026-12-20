@@ -8,7 +8,14 @@
 import { readFile } from "node:fs/promises";
 
 import type { Capabilities } from "@beff/diy";
-import { catalogLanguage, getEngine, type PinnedFile, memoryStorage, type RunStorageCapability } from "aula-engine";
+import {
+  catalogLanguage,
+  catalogVoice,
+  getEngine,
+  type PinnedFile,
+  memoryStorage,
+  type RunStorageCapability,
+} from "aula-engine";
 import { packagedFiles, requireTex } from "aula-engine/node";
 import { videoRun } from "../aula/src/run-engine.ts";
 
@@ -38,8 +45,10 @@ export const CATALOG = getEngine(bag).site.catalog();
 /** The origin of aula's host, from the engine. */
 export const HOSTED_ORIGIN = getEngine(bag).site.hostedOrigin();
 
-/** aula-voice's English weight file: the sites of the tests are English. */
-export const ENGLISH_WEIGHTS = catalogLanguage(CATALOG, "en").aulaVoice;
+/** The English default aula voice's weight file: the sites of the tests are English. */
+const englishWeights = catalogVoice(CATALOG, catalogLanguage(CATALOG, "en").defaultVoice).files[0];
+if (englishWeights == null) throw new Error("the English default voice has no weight file");
+export const ENGLISH_WEIGHTS = englishWeights;
 
 /** The path of aula-voice's weight file on a site or on `aula web`, from the site root. */
 export const SITE_WEIGHTS = await siteUrlOf(bag, ENGLISH_WEIGHTS);
@@ -63,5 +72,5 @@ export const isSiteWeights = (url: string): boolean => new URL(url).pathname.end
 const STEM_HOST = CATALOG.tracks[0]?.instruments[0]?.takes[0]?.host ?? "";
 
 export const isHosted = (url: string): boolean =>
-  CATALOG.languages.some((row) => url.startsWith(row.aulaVoice.host)) ||
+  CATALOG.voices.some((voice) => voice.files.some((file) => url.startsWith(file.host))) ||
   (STEM_HOST !== "" && url.startsWith(STEM_HOST));

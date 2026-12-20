@@ -1,5 +1,5 @@
 // `check`, `timeline` and `preview` time the narration only with aula-voice's durations (#1384):
-// they ask the narrators capability only for `aula/aula`, never call `speak` (nor the clock of the
+// they ask the narrators capability only for `aula/emma`, never call `speak` (nor the clock of the
 // sound, `time`/`tryTime`), and never read the narrator of the theme. So `check` and `timeline`
 // give the same result with a Phonon narrator in the theme and with none (aula-voice, the default).
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
@@ -110,7 +110,7 @@ function capabilities(state: ReturnType<typeof counting>, out: string[], temp: s
 
 /** Only aula-voice was asked for, its durations timed the cues, and no sound was made. */
 function expectPredictorOnly(state: ReturnType<typeof counting>): void {
-  expect(state.asked).toEqual(["aula/aula", "aula/aula"]);
+  expect(state.asked).toEqual(["aula/emma", "aula/emma"]);
   expect(state.spoken).toBe(0);
   expect(state.sound).toBe(0);
   expect(state.predicted).toBeGreaterThan(0);
@@ -140,10 +140,10 @@ test("check and timeline give the same result with a Phonon narrator in the them
   await using run = await videoRun(await nodeEngine());
   const phonon = await voicePhonon();
   // The example recommends `phonon/maeve` in its theme. With no narrator in the theme, the voice
-  // is aula-voice, the default of `m.theme`: the same theme with `aula/aula` in that place.
+  // is aula-voice, the default of `m.theme`: the same theme with `aula/emma` in that place.
   const noPhonon: ResolvedVideo = {
     ...phonon,
-    theme: m.mergeTheme(phonon.theme, { narration: { narrator: "aula/aula" } }),
+    theme: m.mergeTheme(phonon.theme, { narration: { narrator: "aula/emma" } }),
   };
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-same-"));
 

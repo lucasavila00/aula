@@ -40,7 +40,7 @@ function setup() {
       soundStarts: [],
       errors: [],
       stems: null,
-      voice: "aula/aula" as const,
+      voice: "aula/emma" as const,
       speed: 1,
       theme: null,
       speeches: [],

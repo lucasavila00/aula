@@ -115,8 +115,8 @@ export type NarratorCapability = Capability<"narrator", Narrators>;
 
 /** The narrators of one process: a command asks for the narrator of each project's voice. */
 export interface Narrators {
-  /** The narrator of `voice` speaking `language` (`"en"` by default): `aula/aula` is a voice
-   * of every language, and the language gives its model and its G2P (#1429). */
+  /** The narrator of `voice` speaking `language` (`"en"` by default): an aula voice of the
+   * language has its own weight file, and the language gives its G2P (#1429). */
   of(voice: string, language: NarrationLanguage): Narrator;
   /** Gets the files of `voice` speaking `language` and of aula-voice into the models folder, and
    * checks their size and SHA-256. A Left is the file that could not be had: `aula` reports it as
@@ -141,7 +141,7 @@ export function voiceNarrator(
     const { provider } = catalogVoice(await getCatalogMemoized(capabilities), voice);
     if (provider === "cloud") return fault(`only aula-cloud speaks ${voice}`, "give a voice of aula");
     return provider === "aula"
-      ? getAulaVoiceNarratorMemoized(capabilities, language)
+      ? getAulaVoiceNarratorMemoized(capabilities, voice, language)
       : getPhononNarratorMemoized(capabilities, voice, language);
   };
   return {

@@ -118,7 +118,7 @@ test("the toast shows its text, and is empty with none", () => {
 });
 
 test("a click on the banner, on 'Cancel' or on 'Use aula-voice' is an event", () => {
-  render(dom, onMaeve("aula/aula", {}), new Writes(), ENGLISH);
+  render(dom, onMaeve("aula/emma", {}), new Writes(), ENGLISH);
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -349,7 +349,7 @@ test("the mode of the page is the `data-mode` of the root (#1214)", () => {
   render(dom, choosing({ mode: viewer("light") }, dark), writes, ENGLISH);
   expect(root.getAttribute("data-mode")).toBe("light");
   const theme = {
-    narrator: "aula/aula",
+    narrator: "aula/emma",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
@@ -374,7 +374,7 @@ test("the page takes the accent of the theme of the video in its mode, and the p
   render(dom, choosing({}, {}), writes, ENGLISH);
   expect([accent(), stage()]).toEqual(["", ""]);
   const look = {
-    narrator: "aula/aula",
+    narrator: "aula/emma",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "viewer",

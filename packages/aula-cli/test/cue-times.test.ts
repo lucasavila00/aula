@@ -116,7 +116,7 @@ test("a changed word times only its cue", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const time = async (cues: string[][]): Promise<string[]> => {
     const timed: string[] = [];
-    const narrator = narrators(folder.path, timed, []).of("aula/aula", "en");
+    const narrator = narrators(folder.path, timed, []).of("aula/emma", "en");
     for (const words of cues) await narrator.tryTime(words, textOf(words));
     return timed;
   };
@@ -138,7 +138,7 @@ test("the predicted clock of a cue is kept apart from the clock of its sound", a
   const words = ["A", "square."];
   const first: string[] = [];
   const firstPredicted: string[] = [];
-  const narrator = narrators(folder.path, first, firstPredicted).of("aula/aula", "en");
+  const narrator = narrators(folder.path, first, firstPredicted).of("aula/emma", "en");
   const clock = await narrator.tryTime(words, textOf(words));
   const predicted = await narrator.predict(words, textOf(words));
   expect(first).toEqual(["A square."]);
@@ -159,12 +159,12 @@ test("a damaged entry fails with its path", async () => {
   await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
-  await narrators(folder.path, [], []).of("aula/aula", "en").tryTime(words, textOf(words));
+  await narrators(folder.path, [], []).of("aula/emma", "en").tryTime(words, textOf(words));
   const [entry] = await fs.readdir(folder.path);
   if (entry == null) throw new Error("no entry was kept");
   const file = path.join(folder.path, entry);
   await fs.writeFile(file, '{"_tag": "Ri');
-  await expect(narrators(folder.path, [], []).of("aula/aula", "en").tryTime(words, textOf(words))).rejects.toThrow(
+  await expect(narrators(folder.path, [], []).of("aula/emma", "en").tryTime(words, textOf(words))).rejects.toThrow(
     file,
   );
 });
@@ -173,7 +173,7 @@ test("a cache entry of another shape fails with its path and is not timed from i
   await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
-  await narrators(folder.path, [], []).of("aula/aula", "en").tryTime(words, textOf(words));
+  await narrators(folder.path, [], []).of("aula/emma", "en").tryTime(words, textOf(words));
   const [entry] = await fs.readdir(folder.path);
   if (entry == null) throw new Error("no entry was kept");
   const file = path.join(folder.path, entry);
@@ -181,7 +181,7 @@ test("a cache entry of another shape fails with its path and is not timed from i
   // instead of the wrong shape becoming timings.
   await fs.writeFile(file, '{"_tag": "Right", "right": {"samples": "x"}}');
   const timed: string[] = [];
-  await expect(narrators(folder.path, timed, []).of("aula/aula", "en").tryTime(words, textOf(words))).rejects.toThrow(
+  await expect(narrators(folder.path, timed, []).of("aula/emma", "en").tryTime(words, textOf(words))).rejects.toThrow(
     file,
   );
   expect(timed).toEqual([]);
@@ -194,12 +194,12 @@ test("concurrent writes of one key leave a valid entry", async () => {
   const timed: string[] = [];
   const results = await Promise.all(
     Array.from({ length: 8 }, () =>
-      narrators(folder.path, timed, []).of("aula/aula", "en").tryTime(words, textOf(words)),
+      narrators(folder.path, timed, []).of("aula/emma", "en").tryTime(words, textOf(words)),
     ),
   );
   expect(await fs.readdir(folder.path)).toHaveLength(1);
   const again: string[] = [];
-  const kept = await narrators(folder.path, again, []).of("aula/aula", "en").tryTime(words, textOf(words));
+  const kept = await narrators(folder.path, again, []).of("aula/emma", "en").tryTime(words, textOf(words));
   expect(again).toEqual([]);
   expect(kept).toEqual(results[0]);
 });
@@ -227,19 +227,19 @@ function countingNarrators(calls: { count: number }): Narrators {
     predict: () => Promise.reject(new Error("keepingCueTimes test uses tryTime")),
   });
   return {
-    of: (voice) => narratorFor(voice === "aula/aula" ? aulaTiming : phononTiming),
+    of: (voice) => narratorFor(voice === "aula/emma" ? aulaTiming : phononTiming),
     files: () => Promise.resolve({ _tag: "Right" as const, right: undefined }),
   };
 }
 
-test("tryTime of phonon/hugh then of aula/aula on the same cue calls the inner narrator once", async () => {
+test("tryTime of phonon/hugh then of aula/emma on the same cue calls the inner narrator once", async () => {
   await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const calls = { count: 0 };
   const kept = keepingCueTimes(countingNarrators(calls), folder.path);
   const words = ["A", "square."];
   const phonon = await kept.of("phonon/hugh", "en").tryTime(words, textOf(words));
-  const aula = await kept.of("aula/aula", "en").tryTime(words, textOf(words));
+  const aula = await kept.of("aula/emma", "en").tryTime(words, textOf(words));
   expect(calls.count).toBe(1);
   expect(phonon).toEqual({ tag: "timing", val: phononTiming });
   expect(aula).toEqual({ tag: "timing", val: aulaTiming });
@@ -252,12 +252,12 @@ test("warm kept cue times serve the aula clock from the Phonon entry", async () 
   const firstCalls = { count: 0 };
   const first = keepingCueTimes(countingNarrators(firstCalls), folder.path);
   await first.of("phonon/hugh", "en").tryTime(words, textOf(words));
-  await first.of("aula/aula", "en").tryTime(words, textOf(words));
+  await first.of("aula/emma", "en").tryTime(words, textOf(words));
   expect(firstCalls.count).toBe(1);
   const warmCalls = { count: 0 };
   const warm = keepingCueTimes(countingNarrators(warmCalls), folder.path);
   const phonon = await warm.of("phonon/hugh", "en").tryTime(words, textOf(words));
-  const aula = await warm.of("aula/aula", "en").tryTime(words, textOf(words));
+  const aula = await warm.of("aula/emma", "en").tryTime(words, textOf(words));
   expect(warmCalls.count).toBe(0);
   expect(phonon).toEqual({ tag: "timing", val: phononTiming });
   expect(aula).toEqual({ tag: "timing", val: aulaTiming });
@@ -268,7 +268,7 @@ test("one run times a cue one time, and a new run on the same folder times it no
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
   const predicted: string[] = [];
-  const narrator = narrators(folder.path, [], predicted).of("aula/aula", "en");
+  const narrator = narrators(folder.path, [], predicted).of("aula/emma", "en");
   const [first, second] = await Promise.all([
     narrator.predict(words, textOf(words)),
     narrator.predict(words, textOf(words)),
@@ -276,6 +276,6 @@ test("one run times a cue one time, and a new run on the same folder times it no
   expect(second).toEqual(first);
   expect(predicted).toEqual(["A square."]);
   const again: string[] = [];
-  expect(await narrators(folder.path, [], again).of("aula/aula", "en").predict(words, textOf(words))).toEqual(first);
+  expect(await narrators(folder.path, [], again).of("aula/emma", "en").predict(words, textOf(words))).toEqual(first);
   expect(again).toEqual([]);
 });

@@ -55,7 +55,7 @@ The player has eight settings: narrator, captions, caption colours, spoken word,
 
 | Setting | Theme field | Default |
 | --- | --- | --- |
-| Narrator | `theme.narration.narrator` | the recommended voice (`aula/aula` by default) |
+| Narrator | `theme.narration.narrator` | the recommended voice (the default voice of the language by default: `aula/emma`, `aula/dora-pt` or `aula/dora-es`) |
 | Captions | `theme.captions` (`on`, `size`, `colors`) | on, medium, white on dark |
 | Pauses | `theme.narration.paragraphPauseSeconds`, `sentencePauseSeconds` | [Pauses](./narration.md#pauses) |
 | Mode | `theme.mode` (forces the mode) | the browser's mode |
@@ -123,10 +123,10 @@ A Phonon voice needs a cross-origin isolated page. A static host cannot send the
 
 ## The model file
 
-The narrator's weight file (aula-voice, about 17 MB, Apache-2.0) and the music stems are not in the site or in an npm package. aula's host serves each at `<sha256>/<file>` of its folder. The site list (`site-<build>.json`) has the URL of each hosted file of the site.
+The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.0) and the music stems are not in the site or in an npm package. aula's host serves each at `<sha256>/<file>` of its folder. The site list (`site-<build>.json`) has the URL of each hosted file of the site.
 
 - The CLI downloads them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - `aula web` serves them from the asset cache, so it works offline after the first download.
-- `aula site --copy-assets` copies them into `aula-assets/`: aula-voice, the voices in `bundle.voices` of `aula.json`, the files of the tagger of a pt-BR or es video, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the build.
+- `aula site --copy-assets` copies them into `aula-assets/`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the tagger of a pt-BR or es video, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the build.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
 - Only a page that plays a video downloads the weight file. A failed download stops the app. There is no fallback voice.

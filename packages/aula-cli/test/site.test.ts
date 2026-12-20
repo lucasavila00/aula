@@ -45,13 +45,18 @@ import { nodeEngine } from "@beff/aula/node";
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-/** The engine's catalog, aula-voice's English weight file, and the voices of an English site. */
+/** The engine's catalog, the English aula voice's weight file, and the voices of an English site. */
 const catalogNow = () => getEngine(tested).site.catalog();
-const aulaVoiceWeights = () => catalogLanguage(catalogNow(), "en").aulaVoice;
+const aulaVoiceWeights = () => {
+  const catalog = catalogNow();
+  const file = catalogVoice(catalog, catalogLanguage(catalog, "en").defaultVoice).files[0];
+  if (file == null) throw new Error("the English default voice has no file");
+  return file;
+};
 const englishVoices = () => {
   const catalog = catalogNow();
   return catalog.voices
-    .filter((voice) => voice.provider === "aula" || catalogLanguage(catalog, "en").locales.includes(voice.locale))
+    .filter((voice) => voice.provider !== "cloud" && catalogLanguage(catalog, "en").locales.includes(voice.locale))
     .map((voice) => voice.id);
 };
 /** The `weights` of the page data, with the weight file at `url`. */
@@ -977,7 +982,7 @@ test("a site list in the output folder that lists no files is an error, before t
 });
 
 test(
-  "--copy-assets: the site has the files of aula-voice and the stems of each bed, and the page loads them from there",
+  "--copy-assets: the site has the files of the default aula voice and the stems of each bed, and the page loads them from there",
   { timeout: 60_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
@@ -1017,7 +1022,7 @@ test(
         list: LIST,
         weights: weightsAt(copyOf(aulaVoiceWeights())),
         language: "en",
-        voices: ["aula/aula"],
+        voices: ["aula/emma"],
       });
     }
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
@@ -1057,7 +1062,7 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
   ].map(copyOf);
   for (const file of files) expect(existsSync(path.join(out, file))).toBe(true);
   expect(pageDataOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
-    voices: englishVoices().filter((voice) => ["aula/aula", "phonon/maeve", "phonon/hugh"].includes(voice)),
+    voices: englishVoices().filter((voice) => ["aula/emma", "phonon/maeve", "phonon/hugh"].includes(voice)),
   });
   // `"all"` bundles every voice.
   await write(repository, aulaJson({ voices: "all" }));
@@ -1251,7 +1256,7 @@ test(
         const drawn = renderChapter(video, index, {
           host: reading,
           narration: estimateNarration(tested, cues, "en"),
-          voice: "aula/aula",
+          voice: "aula/emma",
         });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       });
@@ -1370,7 +1375,7 @@ test("each file of the built page, and each kind of media file, has a content ty
     article: false,
     slides: false,
     language: "en" as const,
-    narrator: "aula/aula",
+    narrator: "aula/emma",
     file: "a.ts",
     chapters: [],
   };

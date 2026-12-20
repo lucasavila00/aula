@@ -61,7 +61,7 @@ import { ASSETS, sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getEngine, catalogLanguage, getCatalogMemoized } from "aula-engine";
+import { catalogLanguage, catalogVoice, getEngine, getCatalogMemoized } from "aula-engine";
 
 /** The root bag of the tests. */
 const tested = await nodeEngine();
@@ -247,7 +247,8 @@ test(
     ];
     const catalog = await getCatalogMemoized(tested);
     for (const kase of cases) {
-      const weights = catalogLanguage(catalog, kase.language).aulaVoice;
+      const weights = catalogVoice(catalog, catalogLanguage(catalog, kase.language).defaultVoice).files[0];
+      if (weights == null) throw new Error(`the ${kase.name} aula voice has no weight file`);
       const downloaded = await capabilities.assets.hosted(weights);
       if (downloaded._tag === "Left") throw new Error(downloaded.left);
       const avw = downloaded.right;

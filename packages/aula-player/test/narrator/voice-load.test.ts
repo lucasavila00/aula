@@ -7,7 +7,7 @@ import { CATALOG } from "../fixtures/catalog.ts";
 import { type VoiceLoad, voiceLoads } from "../../src/narrator/voice-load.ts";
 
 /** The voices of the tests, from the catalog. */
-const aula = catalogVoice(CATALOG, "aula/aula");
+const aula = catalogVoice(CATALOG, "aula/emma");
 const maeve = catalogVoice(CATALOG, "phonon/maeve");
 const hugh = catalogVoice(CATALOG, "phonon/hugh");
 

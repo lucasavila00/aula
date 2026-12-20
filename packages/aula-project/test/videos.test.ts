@@ -159,7 +159,7 @@ function setup(options: {
     title: name,
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed, track: "major-125" } : false,
-    narrator: "aula/aula",
+    narrator: "aula/emma",
     language: "en",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -409,7 +409,7 @@ describe("the app's build", () => {
     // The state gives the player the fields of the theme for the video's value of its settings, and
     // the mode that the video forces, and the colours of the page.
     expect(state("demo").theme).toEqual({
-      narrator: "aula/aula",
+      narrator: "aula/emma",
       language: "en",
       captions: { on: true, size: "medium", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -419,7 +419,7 @@ describe("the app's build", () => {
       notice: undefined,
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
-    expect(new Set(voices)).toEqual(new Set(["speak aula/aula"]));
+    expect(new Set(voices)).toEqual(new Set(["speak aula/emma"]));
   });
 
   test("after a change of the voice, each cue of the window is spoken again with the new voice, without resolving the entry again", async () => {
@@ -432,12 +432,12 @@ describe("the app's build", () => {
     await settle();
     // The key of a cue has its voice: no speech of aula-voice stands for the new voice.
     expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(START.length);
-    expect(voices.filter((call) => call.endsWith(" aula/aula"))).toEqual([]);
+    expect(voices.filter((call) => call.endsWith(" aula/emma"))).toEqual([]);
     // The projects of the workspace stay: the build resolves the entry no more for a new voice.
     expect(loads.count).toBe(1);
   });
 
-  test.each(["aula/aula", "phonon/maeve"] as const)(
+  test.each(["aula/emma", "phonon/maeve"] as const)(
     "with %s, the state counts the cues of each chapter that is not drawn that have their speech",
     async (voice) => {
       await using run = await videoRun(await nodeEngine());

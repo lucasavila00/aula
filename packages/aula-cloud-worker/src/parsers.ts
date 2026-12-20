@@ -29,11 +29,24 @@ interface BuildSiteList {
   };
 }
 
-/** The part of a site list that names its hosted files and the voices of its catalog. */
+/** The part of a site list that names its hosted files, the voices of its catalog and the
+ * default voice of each language. */
 interface SiteListHosted {
   right: {
     paths: { hosted: unknown[] };
-    catalog?: { voices: unknown[] } | null | undefined;
+    catalog?:
+      | {
+          voices: unknown[];
+          languages?:
+            | {
+                tag?: string | null | undefined;
+                defaultVoice?: string | null | undefined;
+              }[]
+            | null
+            | undefined;
+        }
+      | null
+      | undefined;
   };
 }
 

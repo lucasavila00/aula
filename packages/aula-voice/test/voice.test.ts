@@ -5,5 +5,5 @@ import { effectiveVoice } from "../src/voice.ts";
 test("the player's voice: the picked voice, else the project's", () => {
   expect(effectiveVoice("phonon/hugh", { picked: null })).toBe("phonon/hugh");
   expect(effectiveVoice("phonon/hugh", { picked: "phonon/maeve" })).toBe("phonon/maeve");
-  expect(effectiveVoice("aula/aula", { picked: null })).toBe("aula/aula");
+  expect(effectiveVoice("aula/emma", { picked: null })).toBe("aula/emma");
 });

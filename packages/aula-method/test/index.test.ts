@@ -225,7 +225,7 @@ async function moveStarts(first: TimelineItem): Promise<number[]> {
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(tested, narrationScript(tested, project, [text])[1] ?? [], "en");
-  const drawn = renderChapter(project, 1, { voice: "aula/aula", host, narration, lint: true }).value;
+  const drawn = renderChapter(project, 1, { voice: "aula/emma", host, narration, lint: true }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
   return [...drawn.timeline.moves];
 }
@@ -290,7 +290,7 @@ test("method is the theme part of the rules of the method, and nothing else", as
   expect(complete).toEqual({ ...m.theme, rules });
   // A repository with `export default method` keeps the narrator, the pauses and the look of `m.theme`.
   expect(complete.narration).toEqual(m.theme.narration);
-  expect(complete.narration.narrator).toBe("aula/aula");
+  expect(complete.narration.narrator).toBe("aula/emma");
   expect(complete.narration.paragraphPauseSeconds).toBe(2);
   expect(complete.narration.sentencePauseSeconds).toBe(1);
   expect(complete.picture).toEqual(m.theme.picture);

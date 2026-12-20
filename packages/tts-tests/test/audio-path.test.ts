@@ -22,7 +22,7 @@ import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { fit } from "../src/residual.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { getEngine, catalogLanguage, getCatalogMemoized } from "aula-engine";
+import { catalogLanguage, catalogVoice, getEngine, getCatalogMemoized } from "aula-engine";
 
 /** The root bag of the tests. */
 const tested = await nodeEngine();
@@ -57,7 +57,9 @@ test(
     ]);
     if (!rawModel || !rawConfig) throw new Error("no raw release files");
     const float32 = load(tested, getEngine(tested).tts.weightFile(rawModel, rawConfig));
-    const english = catalogLanguage(await getCatalogMemoized(tested), "en").aulaVoice;
+    const catalog = await getCatalogMemoized(tested);
+    const english = catalogVoice(catalog, catalogLanguage(catalog, "en").defaultVoice).files[0];
+    if (english == null) throw new Error("the English aula voice has no weight file");
     const weights = await capabilities.assets.hosted(english);
     if (weights._tag === "Left") throw new Error(weights.left);
     const model = load(tested, weights.right);

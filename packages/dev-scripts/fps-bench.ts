@@ -79,7 +79,7 @@ const effects = {
   spawn,
 };
 await using aulaRun = await videoRun(effects);
-const narrator = voiceNarrator(effects, "aula/aula", "en");
+const narrator = voiceNarrator(effects, "aula/emma", "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;
 /** The time of one frame of a 60 Hz display, in milliseconds. */

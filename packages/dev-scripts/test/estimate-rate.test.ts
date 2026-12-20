@@ -66,7 +66,7 @@ test(
   async () => {
     await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
-    const narrator = voiceNarrator(voiceBag(sharedStorage), "aula/aula", "en");
+    const narrator = voiceNarrator(voiceBag(sharedStorage), "aula/emma", "en");
     const found = projects();
     expect(found.length).toBeGreaterThan(0);
     let characters = 0;

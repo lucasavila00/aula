@@ -126,7 +126,7 @@ const notes = (script: ScriptCue[][]): string[] =>
       name: "",
       title: "",
       storyboard: "",
-      voice: "aula/aula",
+      voice: "aula/emma",
       findings: [],
       titleCard: { read: [], rules: [], timing: [], unspoken: [] },
       targets: [],

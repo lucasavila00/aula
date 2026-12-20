@@ -100,7 +100,7 @@ async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
     cues,
     cues.map((cue) => clock(cue.words)),
   );
-  const drawn = renderChapter(project, chapter, { voice: "aula/aula", host: disk, narration });
+  const drawn = renderChapter(project, chapter, { voice: "aula/emma", host: disk, narration });
   if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   return drawn.value.scene;
 }

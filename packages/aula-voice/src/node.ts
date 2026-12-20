@@ -363,7 +363,7 @@ export async function keptTryTime(
 ): Promise<SpeechTiming> {
   const result = getCueTimeMemoized(capabilities, cues, cueKeyOf(voice, language, words, text), make);
   const { site } = await getEngineMemoized(capabilities);
-  const { defaultVoice } = site.catalog();
+  const defaultVoice = site.defaultVoice(language);
   if (voice === defaultVoice) return result;
   const referenceKey = cueKeyOf(defaultVoice, language, words, text);
   void once(capabilities, cueKey(referenceKey), () =>

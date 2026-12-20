@@ -115,18 +115,19 @@ async function putChecked(
   }
 }
 
-/** The URLs of the hosted files that the voices `bundled` need: `aula/aula` and each voice in the
- * list, with the shared files of those voices. `bundled` null means every voice. A hosted file
- * that is a catalogue voice file of another voice than those is left out, then R2 gets no file
- * of a voice that the site does not use. */
+/** The URLs of the hosted files that the voices `bundled` need: the default voice `defaultVoice`
+ * of the repository's language and each voice in the list, with the shared files of those voices.
+ * `bundled` null means every voice. A hosted file that is a catalogue voice file of another voice
+ * than those is left out, then R2 gets no file of a voice that the site does not use. */
 export function hostedUrls(
   hosted: readonly unknown[],
   catalogVoices: readonly unknown[],
   bundled: readonly string[] | null | undefined,
+  defaultVoice: string | null | undefined,
 ): string[] {
   let otherFiles: ReadonlySet<string> | null | undefined = null;
   if (bundled != null) {
-    const allowed = new Set(["aula/aula", ...bundled]);
+    const allowed = new Set([...(defaultVoice == null ? [] : [defaultVoice]), ...bundled]);
     const allowedFiles = new Set<string>();
     const everyOther = new Set<string>();
     for (const voice of catalogVoices) {

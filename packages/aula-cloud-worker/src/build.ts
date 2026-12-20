@@ -390,16 +390,24 @@ async function repositoryBundledVoices(container: Container): Promise<readonly s
 }
 
 /** The URL of each hosted file that the site list `text` (`site-<build>.json` of `aula build`)
- * names for the bundled `voices`, or why it is not a site list. */
-function siteHostedUrls(text: string, bundled: readonly string[] | null | undefined): readonly string[] | string {
+ * names for the default voice of `language` and the bundled `voices`, or why it is not a site
+ * list. */
+function siteHostedUrls(
+  text: string,
+  bundled: readonly string[] | null | undefined,
+  language: string | null | undefined,
+): readonly string[] | string {
   const json = parseJson(text);
   if (json._tag === "Left") return "the site has no site list (site-<build>.json) that the app reads";
   const list = Parsers.SiteListHosted.safeParse(json.right);
   if (!list.success) return "the site list (site-<build>.json) has no hosted files";
   const { paths, catalog } = list.data.right;
-  if (bundled == null) return hostedUrls(paths.hosted, [], bundled);
+  if (bundled == null) return hostedUrls(paths.hosted, [], bundled, null);
   if (catalog == null) return "the site list (site-<build>.json) has no voices";
-  return hostedUrls(paths.hosted, catalog.voices, bundled);
+  const defaultVoice = catalog.languages?.find((row) => row.tag === language)?.defaultVoice;
+  if (typeof defaultVoice !== "string")
+    return `the site list (site-<build>.json) has no default voice for ${String(language)}`;
+  return hostedUrls(paths.hosted, catalog.voices, bundled, defaultVoice);
 }
 
 /** Waits for a slot of the build gate for the job `key`; closing the slot releases it. The gate is
@@ -885,7 +893,7 @@ export class Job extends DurableObject<Env> {
     const list = await run(container, ["sh", "-c", `cat ${OUT}/site-*.json`], SOURCE, COMMAND_TIMEOUT_MS);
     if (list.code !== 0) return failed("aula build", "the site has no site list (site-<build>.json)");
     const bundled = await repositoryBundledVoices(container);
-    const urls = siteHostedUrls(list.output, bundled);
+    const urls = siteHostedUrls(list.output, bundled, await repositoryLanguage(container));
     if (typeof urls === "string") return failed("aula build", urls);
     for (const url of urls) {
       const got = await mirrorHosted(this.capabilities, this.env, new URL(url).pathname);

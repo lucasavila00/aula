@@ -107,7 +107,7 @@ function pictures(project: ResolvedVideo, index: number, hostFiles?: Host | null
     narrationScript(tested, project, texts(project, files))[index] ?? [],
     "en",
   );
-  const drawn = renderChapter(project, index, { voice: "aula/aula", host: files, narration });
+  const drawn = renderChapter(project, index, { voice: "aula/emma", host: files, narration });
   if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   const { scene } = drawn.value;
   using loaded = samplerModule.load(scene);

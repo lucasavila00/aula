@@ -110,7 +110,7 @@ const check = (chapters: CheckedChapter[], findings: Diagnostic[], more: Partial
     name: "v",
     title: "How speech is made",
     storyboard: "bars for phonemes",
-    voice: getEngine(tested).site.catalog().defaultVoice,
+    voice: getEngine(tested).site.defaultVoice("en"),
     findings,
     titleCard: { read: [], rules: [], timing: [], unspoken: [] },
     targets: chapters.map((_, chapter) => ({ chapter })),

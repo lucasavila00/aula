@@ -113,8 +113,8 @@ async function predictedClock(
   only: readonly number[] | null | undefined,
 ): Promise<Clocked | null | undefined> {
   if (timedChapters(project, only).length === 0) return null;
-  const { defaultVoice } = (await getEngineMemoized(capabilities)).site.catalog();
-  const narrator = await projectNarrator(capabilities, project, defaultVoice, host);
+  const { site } = await getEngineMemoized(capabilities);
+  const narrator = await projectNarrator(capabilities, project, site.defaultVoice(project.language), host);
   return clockPredicted(capabilities, project.language, narrator, cues, only);
 }
 
@@ -149,7 +149,7 @@ function clockRuns(
   if (clocked == null) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
   const { narrations, unclear, unspoken } = clocked;
   if (unspoken.size > 0) return { runs, unclear: null, unspoken };
-  const voice = getEngine(capabilities).site.catalog().defaultVoice;
+  const voice = getEngine(capabilities).site.defaultVoice(project.language);
   for (const index of timedChapters(project, only)) {
     const media = new Map<string, MediaSource>();
     const run = renderChapter(project, index, {
@@ -264,7 +264,7 @@ async function checkTimelineOf(
     name: project.id,
     title: project.title,
     storyboard: project.storyboard ?? "",
-    voice: engine.site.catalog().defaultVoice,
+    voice: engine.site.defaultVoice(project.language),
     findings: checked.video,
     titleCard: { ...(checked.chapters.get(0) ?? NO_FINDINGS), unspoken: unspoken.get(0) ?? [] },
     targets: checkTargets,
@@ -282,7 +282,7 @@ async function checkTimelineOf(
     if (run?.scene == null || run.files == null) return { model, snapshot: null };
     snapshotChapters.push({ scene: run.scene, script: cues[index] ?? [], files: run.files });
   }
-  const voice = engine.site.catalog().defaultVoice;
+  const voice = engine.site.defaultVoice(project.language);
   const titleNarration = clocked?.narrations.get(0) ?? estimateNarration(capabilities, cues[0] ?? [], project.language);
   const titleCard = renderChapter(project, 0, { host, narration: titleNarration, lint: true, voice });
   if (!titleCard.ok || titleCard.value == null) return { model, snapshot: null };

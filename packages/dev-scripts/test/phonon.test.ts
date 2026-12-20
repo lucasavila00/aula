@@ -7,7 +7,6 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import {
-  catalogLanguage,
   catalogVoice,
   getCatalogMemoized,
   narrationScript,
@@ -146,9 +145,9 @@ test("each voice speaks the reading of the lexicon for its provider", { timeout:
   const written = await cueOf(say`Felix runs.`, {});
   const aulaOnly = await cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`, {});
   const phononOnly = await cueOf(say`Fee-lix runs.`, {});
-  const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
+  const speak = async (voice: "aula/emma" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
     hash((await voiceNarrator(voiceBag(sharedStorage), voice, "en").speak(cue.words, cue)).samples);
-  const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/aula", cue)));
+  const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/emma", cue)));
   expect(aula[0]).toBe(aula[1]);
   expect(aula[0]).not.toBe(aula[2]);
   const phonon = await Promise.all([both, phononOnly, written].map((cue) => speak(PHONON_TEST_VOICE, cue)));
@@ -195,9 +194,7 @@ test(
     const voiceFiles = [filesOf(PHONON_TEST_VOICE)[3], filesOf(PHONON_SECOND_VOICE)[3]];
     expect(filesOf(PHONON_SECOND_VOICE).slice(0, 3)).toEqual(model);
     expect(Object.fromEntries(reads)).toEqual(
-      Object.fromEntries(
-        [catalogLanguage(catalog, "en").aulaVoice, ...model, ...voiceFiles].map((pinned) => [pinned?.sha256 ?? "", 1]),
-      ),
+      Object.fromEntries([filesOf("aula/emma")[0], ...model, ...voiceFiles].map((pinned) => [pinned?.sha256 ?? "", 1])),
     );
   },
 );

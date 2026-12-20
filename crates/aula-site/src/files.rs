@@ -472,28 +472,26 @@ fn video_head(title: &str, description: Option<&str>) -> String {
     head
 }
 
-/// The voices of a site, in the order of the registry ([`catalog::voices`]): the first
-/// (`aula/aula`, the voice of every site, whose file in the language of the repository is the weight
-/// file of the page), and each voice of `bundled` (every voice with no `bundled`). A site never
-/// has `cloud/voice`: only the player of aula-cloud adds it.
-fn site_voices(options: &SiteFilesOptions) -> Vec<&'static Voice> {
-    catalog::voices()
-        .iter()
-        .enumerate()
-        .filter(|(at, voice)| {
-            *at == 0
-                || voice.provider != catalog::Provider::Cloud
-                    && options
-                        .bundled
-                        .as_ref()
-                        .is_none_or(|bundled| bundled.iter().any(|id| id == voice.id))
-        })
-        .map(|(_, voice)| voice)
+/// The voices of a site, the default voice of `language` first, then each voice of `bundled`
+/// (every voice with no `bundled`). A site never has `cloud/voice`: only the player of aula-cloud
+/// adds it.
+fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&'static Voice> {
+    let default = catalog::default_voice(language);
+    let first = catalog::voice(default).into_iter();
+    first
+        .chain(catalog::voices().iter().filter(move |voice| {
+            voice.id != default
+                && voice.provider != catalog::Provider::Cloud
+                && options
+                    .bundled
+                    .as_ref()
+                    .is_none_or(|bundled| bundled.iter().any(|id| id == voice.id))
+        }))
         .collect()
 }
 
 /// The hosted files of a site with `videos`, sorted by SHA-256, each one time: the weight file of
-/// the first voice in the language of the repository, the files of each voice of the site in the
+/// the default voice of the language of the repository, the files of each voice of the site in the
 /// language of each video, the files of the tagger of the language of each video, and the stems
 /// of each video. A voice that a video recommends and that the site does not bundle is an error.
 fn hosted_files(
@@ -501,7 +499,7 @@ fn hosted_files(
     options: &SiteFilesOptions,
     language: NarrationLanguage,
 ) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
-    let in_site = site_voices(options);
+    let in_site = site_voices(options, language);
     for video in videos {
         if in_site.iter().any(|one| one.id == video.narrator) {
             continue;
@@ -513,7 +511,12 @@ fn hosted_files(
         .code("wrong-argument")
         .hint(format!("add \"{}\" to bundle.voices of aula.json", video.narrator)));
     }
-    let weights = language.info().aula_voice.file();
+    let weights = catalog::voice(catalog::default_voice(language))
+        .and_then(|voice| voice.files_in(language).into_iter().next())
+        .ok_or_else(|| {
+            Diagnostic::error(format!("the default voice of {} has no weight file", language.tag()))
+                .code("site-page")
+        })?;
     let mut files = vec![weights.clone()];
     for video in videos {
         for voice in &in_site {
@@ -770,8 +773,9 @@ pub fn site_files(
         .zip(&paths.hosted)
         .find(|(file, _)| file.sha256 == weights.sha256)
         .map_or("", |(_, at)| at.url.as_str());
-    // The voices of the dialog of the voices: the voices of the site that speak its language.
-    let voices = site_voices(options)
+    // The voices of the dialog of the voices: the voices of the site that speak its language,
+    // the default voice first.
+    let voices = site_voices(options, language)
         .into_iter()
         .filter(|voice| voice.speaks(language))
         .map(|voice| voice.id.to_owned())
@@ -1283,8 +1287,8 @@ fn push_catalog(out: &mut String) {
         let locales: Vec<String> =
             language.locales.iter().map(|locale| (*locale).to_owned()).collect();
         push_strings(out, &locales);
-        out.push_str(",\"aulaVoice\":");
-        push_pinned(out, &language.aula_voice.file());
+        out.push_str(",\"defaultVoice\":");
+        push_string(out, language.default_voice);
         out.push('}');
     }
     out.push_str("],\"voices\":[");
@@ -1334,13 +1338,12 @@ fn push_catalog(out: &mut String) {
         out.push_str("]}");
     }
     out.push_str(&format!(
-        "],\"sampleRate\":{},\"fps\":{},\"sentenceWords\":{},\"defaultVoice\":",
+        "],\"sampleRate\":{},\"fps\":{},\"sentenceWords\":{},",
         catalog::SAMPLE_RATE,
         catalog::FPS,
         catalog::SENTENCE_WORDS
     ));
-    push_string(out, catalog::default_voice());
-    out.push_str(",\"taggers\":[");
+    out.push_str("\"taggers\":[");
     for (index, (language, tagger)) in crate::taggers::taggers().into_iter().enumerate() {
         if index > 0 {
             out.push(',');
@@ -1597,7 +1600,7 @@ mod tests {
             slides: false,
             notice: None,
             language: NarrationLanguage::En,
-            narrator: "aula/aula".into(),
+            narrator: "aula/emma".into(),
             music: article.then(|| ("major-125".into(), "seed".into())),
             file: format!("{id}/index.ts"),
         }
@@ -1715,10 +1718,11 @@ mod tests {
     #[test]
     fn a_site_has_every_voice_but_cloud_voice() {
         let every = SiteFilesOptions { bundled: None, ..options() };
-        let ids: Vec<&str> = site_voices(&every).iter().map(|voice| voice.id).collect();
+        let ids: Vec<&str> =
+            site_voices(&every, NarrationLanguage::En).iter().map(|voice| voice.id).collect();
         assert_eq!(ids.len(), catalog::voices().len() - 1);
         assert!(!ids.contains(&"cloud/voice"));
-        assert_eq!(ids.first(), Some(&"aula/aula"));
+        assert_eq!(ids.first(), Some(&"aula/emma"));
     }
 
     #[test]
@@ -1798,7 +1802,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-0a1b2c3d.json\",",
-                "\"weights\":{\"url\":\"aula-assets/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/aula\",\"phonon/maeve\"]}</script>\n",
+                "\"weights\":{\"url\":\"aula-assets/<sha256>/aula-voice.avw\",\"host\":\"<origin>/aula-voice/models/aula-voice/\",\"name\":\"aula-voice.avw\",\"bytes\":17204864,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/emma\",\"phonon/maeve\"]}</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",
@@ -1833,7 +1837,7 @@ mod tests {
             text,
             concat!(
                 "{\"format\":1,\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
-                "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/aula\",",
+                "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/emma\",",
                 "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},\"views\":[\"video\",\"article\"],",
                 "\"chapters\":1,\"entry\":\"code/index-1.js\",\"files\":[{\"path\":\"code/index-1.js\",",
                 "\"sha256\":\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\",\"bytes\":3}]}",
@@ -1896,7 +1900,7 @@ mod tests {
                 weights_url: "https://host.example/w".into(),
                 weights: pinned("w", "ab"),
                 language: NarrationLanguage::En,
-                voices: vec!["aula/aula".into()],
+                voices: vec!["aula/emma".into()],
             },
         };
         let html = player_page(PAGE, &page).unwrap();

@@ -490,14 +490,13 @@ impl Guest for Component {
                     language: language.language.into(),
                     tag: language.tag.to_string(),
                     locales: language.locales.iter().map(|locale| locale.to_string()).collect(),
-                    aula_voice: wit_pinned(language.aula_voice.file()),
+                    default_voice: language.default_voice.to_string(),
                 })
                 .collect(),
             voices: catalog::voices().iter().map(voice).collect(),
             sample_rate: catalog::SAMPLE_RATE,
             fps: catalog::FPS,
             sentence_words: catalog::SENTENCE_WORDS as u32,
-            default_voice: catalog::default_voice().to_string(),
             taggers: aula_site::taggers::taggers()
                 .into_iter()
                 .map(|(language, tagger)| LanguageFiles {
@@ -525,6 +524,10 @@ impl Guest for Component {
                 .collect(),
             mix: bed_mix(),
         }
+    }
+
+    fn default_voice(language: NarrationLanguage) -> String {
+        catalog::default_voice(language.into()).to_string()
     }
 
     fn voice_files(voice: String, language: NarrationLanguage) -> Result<VoicePins, Diagnostic> {
