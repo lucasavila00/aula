@@ -2,7 +2,7 @@
 // on aula-cloud. The build gives the narration service of its Worker at <url>: the Container of the
 // build has no Internet, and only the Worker holds the `AI` binding of Cloudflare AI.
 //
-// The narration service is the build API of contract 1 (reference/build.md of @beff/aula-method):
+// The narration service is the build API of contract 1 (docs/contracts/build-play.md):
 // - `POST <url>/start` with `NarrationStart` (the contract, the version of aula and the language):
 //   `NarrationVoice` (the voice id and the voice of the cue keys), or 409 and a one-line refusal.
 // - `POST <url>/cues` with `{ cues }`: the hashes of the cues that aula-cloud does not have.
