@@ -19,6 +19,7 @@
 
 import { createMcpHandler } from "agents/mcp/server";
 
+import { create } from "./capabilities.ts";
 import { decodePath, type Env, type Settings, settings, text } from "./env.ts";
 import { guard } from "./guard.ts";
 import { HOSTED_PATH, readHosted } from "./hosted.ts";
@@ -40,6 +41,9 @@ export { BuildGate } from "./gate.ts";
 // --dev` (narration-worker.ts, narration.ts).
 export { DevAI, Narration } from "./narration-worker.ts";
 
+/** The bag of the `fetch` handler (ADR 19): made one time, and passed down. */
+const capabilities = create();
+
 // The headers of a cross-origin isolated page (isolation-headers of aula's engine).
 const ISOLATION = [
   ["Cross-Origin-Opener-Policy", "same-origin"],
@@ -53,9 +57,9 @@ const ISOLATION = [
 const mcp: ExportedHandlerFetchHandler<Env> = async (request, env, ctx) => {
   const config = settings(env);
   const user = grantUser(ctx.props);
-  const limited = await limitMcpRequest(env.DB, config.limits, user, request, Date.now());
+  const limited = await limitMcpRequest(env.DB, config.limits, user, request, capabilities.clock.wall());
   if (limited != null) return limited;
-  return createMcpHandler(() => mcpServer(env, config, user, grantName(ctx.props)), { route: "/mcp" })(
+  return createMcpHandler(() => mcpServer(capabilities, env, config, user, grantName(ctx.props)), { route: "/mcp" })(
     request,
     env,
     ctx,
@@ -67,18 +71,19 @@ const app: ExportedHandlerFetchHandler<Env> = async (request, env) => {
   const config = settings(env);
   const url = new URL(request.url);
   if (url.host === config.media.host) return media(request, url, env, config);
-  if (url.pathname === "/authorize") return authorize(request, env, config);
+  if (url.pathname === "/authorize") return authorize(capabilities, request, env, config);
   const repository = /^\/git\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
-  if (repository?.[1] != null && repository[2] != null) return guard(request, env, repository[1], repository[2]);
+  if (repository?.[1] != null && repository[2] != null)
+    return guard(capabilities, request, env, repository[1], repository[2]);
   // The web app: its pages are isolated too, so that the players in their frames are.
-  const page = await web(request, url, env, config);
+  const page = await web(capabilities, request, url, env, config);
   if (page != null) return isolated(page);
   if (HOSTED_PATH.test(url.pathname)) return hostedFile(request, env, url.pathname);
   return isolated(await env.ASSETS.fetch(request));
 };
 
 export default {
-  fetch: (request, env, ctx) => oauthServer(settings(env), { mcp, app }).fetch(request, env, ctx),
+  fetch: (request, env, ctx) => oauthServer(capabilities, settings(env), { mcp, app }).fetch(request, env, ctx),
 } satisfies ExportedHandler<Env>;
 
 /** The headers of a file of the card URL (`/card/<token>/s/<id>/`) and of the player
@@ -96,14 +101,14 @@ async function media(request: Request, url: URL, env: Env, config: Settings): Pr
   if (player?.[1] != null) return playerFile(request, env, player[1], player[2] ?? "");
   const card = /^\/card\/([^/]+)\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   if (card?.[1] != null && card[2] != null) {
-    if (!(await validCardToken(card[1], config, card[2])))
+    if (!(await validCardToken(capabilities, card[1], config, card[2])))
       return text(403, "this card link is not valid or has expired");
     return siteResponse(request, env, card[2], card[3] ?? "", null, OPEN);
   }
   const match = /^\/s\/([a-z2-7]+)\/(.*)$/.exec(url.pathname);
   const id = match?.[1];
   if (id == null) return text(404, "not found");
-  const access = await authorizeMedia(env.OAUTH_KV, request, url, config, id);
+  const access = await authorizeMedia(capabilities, env.OAUTH_KV, request, url, config, id);
   if ("denied" in access) return access.denied;
   const { setCookie, redirect } = access;
   if (redirect != null) return mediaRedirect(redirect, setCookie);
@@ -251,7 +256,7 @@ function markCloudVoice(page: Response): Response {
  * players of its pages on other origins (CORS). 404 when aula's host does not have it either. */
 async function hostedFile(request: Request, env: Env, path: string): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return text(405, "get a hosted file with GET");
-  const hosted = await readHosted(env, path);
+  const hosted = await readHosted(capabilities, env, path);
   if (hosted == null) return text(404, "not found");
   if ("refused" in hosted) return text(404, `this app cannot get this hosted file: ${hosted.refused.message}`);
   const { object } = hosted;
