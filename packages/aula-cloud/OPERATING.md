@@ -169,7 +169,7 @@ Git only grows. No ref is deleted or moved back: a force push, a deletion and a 
 
 A draft name stays taken forever. Tell each person to name a draft with their name, what it changes and the date: `lucas-video-01-edit-1219`. Two people who pick the same name collide: the second push is refused, and that person pushes to a new name.
 
-A video link stays on the app: the address bar keeps `/r/<repository>/<video>/`, `/r/<repository>/@<commit>/<video>/` or `/r/<repository>/@<commit>/`, the app's top bar shows above the video, and the media domain is only the frame. The trail goes back to the project, the version or draft, and the build with code mode on. The top bar works for every video, including videos made with an older aula.
+A video link stays on the app: the address bar keeps `/r/<repository>/<video>/`, `/r/<repository>/@<commit>/<video>/` or `/r/<repository>/@<commit>/`, the app's top bar fills the window above the video, and the media domain is only the frame. The trail goes back to the project, the version or draft, and the build with code mode on. The top bar works for every video, including videos made with an older aula.
 
 ## Archive a repository
 
