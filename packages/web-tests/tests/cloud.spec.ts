@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { CONTRACT_AULA } from "aula-cloud-core";
 
 import {
@@ -545,6 +545,39 @@ const taken = (draft: string) =>
 const linear = (v: number) => (v / 255 <= 0.040_45 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
 const onWhite = ([r = 0, g = 0, b = 0]: number[]) =>
   1.05 / (0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05);
+
+/** Kumo's emphasis `button` ends its gradient on the colour of `token`, and its white text is
+ * 4.5:1 or more on the top and the bottom of the gradient, at rest and on hover (ADR 37). */
+const expectWhiteText = async (button: Locator, token: string) => {
+  const colours = () =>
+    button.evaluate((element, name) => {
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
+      const rgb = (colour: string): number[] => {
+        const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        if (!canvas) throw new Error("no canvas");
+        canvas.fillStyle = colour;
+        canvas.fillRect(0, 0, 1, 1);
+        return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      const gradient = getComputedStyle(element.querySelector('[aria-hidden="true"]') ?? element);
+      return {
+        text: rgb(getComputedStyle(element).color),
+        end: rgb(getComputedStyle(document.body).getPropertyValue(name)),
+        stops: [
+          rgb(gradient.getPropertyValue("--tw-gradient-from")),
+          rgb(gradient.getPropertyValue("--tw-gradient-to")),
+        ],
+      };
+    }, token);
+  const rest = await colours();
+  await button.hover();
+  const hover = await colours();
+  for (const { text, end, stops } of [rest, hover]) {
+    expect(text).toEqual([255, 255, 255]);
+    expect(stops[1]).toEqual(end);
+    for (const stop of stops) expect(onWhite(stop)).toBeGreaterThanOrEqual(4.5);
+  }
+};
 
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
@@ -1748,34 +1781,7 @@ document.body.append(frame);
     // Kumo's primary button ends its gradient on aula's accent, and its white text is 4.5:1 or
     // more on the top and the bottom of the gradient, at rest and on hover (ADR 37).
     const publish = page.getByRole("button", { name: "Publish" });
-    const colours = () =>
-      publish.evaluate((button) => {
-        // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
-        const rgb = (colour: string): number[] => {
-          const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-          if (!canvas) throw new Error("no canvas");
-          canvas.fillStyle = colour;
-          canvas.fillRect(0, 0, 1, 1);
-          return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
-        };
-        const gradient = getComputedStyle(button.querySelector('[aria-hidden="true"]') ?? button);
-        return {
-          text: rgb(getComputedStyle(button).color),
-          accent: rgb(getComputedStyle(document.body).getPropertyValue("--aula-accent")),
-          stops: [
-            rgb(gradient.getPropertyValue("--tw-gradient-from")),
-            rgb(gradient.getPropertyValue("--tw-gradient-to")),
-          ],
-        };
-      });
-    const rest = await colours();
-    await publish.hover();
-    const hover = await colours();
-    for (const { text, accent, stops } of [rest, hover]) {
-      expect(text).toEqual([255, 255, 255]);
-      expect(stops[1]).toEqual(accent);
-      for (const stop of stops) expect(onWhite(stop)).toBeGreaterThanOrEqual(4.5);
-    }
+    await expectWhiteText(publish, "--aula-accent");
     await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
     await page.goto(`${APP}/projects/finance/commit/${bob}`);
@@ -2449,6 +2455,8 @@ document.body.append(frame);
     await expect(archiveButton).toBeDisabled();
     await dialog.getByRole("textbox").fill("onboarding");
     await expect(archiveButton).toBeEnabled();
+    // The danger button ends its gradient on aula's error red (#2218).
+    await expectWhiteText(archiveButton, "--aula-error");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
     await expect(section("onboarding")).toBeVisible();

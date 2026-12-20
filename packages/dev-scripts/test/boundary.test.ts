@@ -265,7 +265,7 @@ test("each Kumo token of the @theme that Kumo's code reads with var() has the sa
     .map((file) => readFileSync(path.join(dist, file), "utf8"))
     .join("\n");
   const read = bound.filter(([, token]) => code.includes(`var(${token})`));
-  expect(read.map(([, token]) => token)).toContain("--color-kumo-brand");
+  expect(read.map(([, token]) => token)).toEqual(expect.arrayContaining(["--color-kumo-brand", "--color-kumo-danger"]));
   const body = KUMO_BODY.split(" ");
   expect(read.filter(([, token, value]) => !body.includes(`[${token}:${value}]`)).map(([line]) => line.trim())).toEqual(
     [],
