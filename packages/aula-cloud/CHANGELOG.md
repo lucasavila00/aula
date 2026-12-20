@@ -1,5 +1,18 @@
 # @beff/aula-cloud
 
+## 0.43.2
+
+### Patch Changes
+
+- 4ce37ee: Every file of aula's host is a row of one manifest, and the origin of the host is in one place, in the engine. The CLI and aula-cloud get the same files from the same URLs as before.
+- cd39a01: A video with music plays in the card of Claude. The media origin of aula-cloud now serves the hosted files (the music stems, the taggers), and the player in the card gets them from the media origin. Claude lets the card connect only to that origin.
+- f9d271e: In the profile menu, Developer mode is a switch, not a checkbox. A click on the row or on the switch, Space or Enter turns it on or off.
+- 9a4af42: The page of a draft and the page of a version read in the order of a review. A draft shows its title, state, author and time; its newest build with a link to the build page and Retry; the links of its videos or the errors of its build; what it changes; Publish; and the commits that Publish squashes. A version shows who published it and when, the links of its videos, its draft and the commits that it squashed, and what it changed. With Developer mode on, both pages also show the code diff, and the draft page every build of its head commit. The draft page links to its videos and no longer frames them.
+- e8fc152: A build whose run stops before it ends (a deploy, a crash, `wrangler dev` stopped) no longer keeps its slot of `buildsAtOnce` forever. Within about one minute, the job gets the state `stopped` with a message to retry it, its Container stops, and the next build gets the slot. Before, the job stayed `running` and every later build waited.
+- 815564c: The Videos page of a project has no banner. It shows the tabs, one heading line (the project name, the count of its series and videos, History and the project menu), then the grid of its videos.
+- fd07f39: A git request with two `Authorization` headers (a clone that keeps a token, and a `git -c` with another) gets a clear git error: keep one token per clone, and set a new token with `git config`. Before, git showed only `The requested URL returned error: 400`. `list` shows a new draft as soon as the app accepts its push (`building: waiting, <seconds> s`), and no longer waits for the push event. `remote` and the instructions of the MCP server say: one token per clone.
+- 544a996: The top bar of the aula-cloud web app is one line on each width: a home icon, the icon of the type of the page, the name of the page, one options button and the avatar. The options button opens the path of the page, the actions of the page (Publish, Close draft, Retry build, Archive project) and the other projects. Below 640 px it opens a bottom sheet. The row of tabs shows only on the pages of a project.
+
 ## 0.43.1
 
 ### Patch Changes
