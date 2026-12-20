@@ -187,6 +187,11 @@ export async function showInHost(
   page.on("console", (message) => {
     if (message.text().includes("violates the following Content Security Policy")) log.blocked.push(message.text());
   });
+  // The host and the proxy are documents that Playwright fulfills: Chromium gives them the public
+  // address space, so its Local Network Access check blocks their fetches of the media origin on
+  // loopback (claude.ai and a real media origin are both public). Allow those fetches, from the
+  // proxy, the card's `blob:` frame and its workers.
+  await page.context().grantPermissions(["local-network-access"]);
   await page.route(`${HOST}/**`, (route) =>
     route.fulfill({
       contentType: "text/html",
