@@ -51,6 +51,9 @@ export interface PlaylistProps {
   readonly strings: PlaylistStrings;
   /** Whether each series shows its heading, its count and "See the series" (default: true). */
   readonly showSeriesTitles?: boolean | null | undefined;
+  /** The heading of each series title: 2 (default) or 3, when the row sits in a parent that has
+   * a title. At 3 the title uses `text-row font-semibold`. */
+  readonly headingLevel?: 2 | 3 | null | undefined;
   /** Called on a plain click on a video card: the host plays the video (the browser's link
    * stays in the `href`). */
   readonly onPlay?: ((video: PlaylistVideo) => void) | null | undefined;
@@ -222,6 +225,7 @@ function Row({
   series,
   strings,
   showTitle,
+  headingLevel,
   renderThumbnail,
   onPlay,
   onSeries,
@@ -229,6 +233,7 @@ function Row({
   readonly series: PlaylistSeries;
   readonly strings: PlaylistStrings;
   readonly showTitle: boolean;
+  readonly headingLevel: 2 | 3;
   readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
   readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
   readonly onSeries?: PlaylistProps["onSeries"] | null | undefined;
@@ -277,9 +282,15 @@ function Row({
     >
       {showTitle ? (
         <div className="flex flex-wrap items-baseline gap-aula-3">
-          <h2 id={heading} className="m-0 text-title leading-title font-bold">
-            {title}
-          </h2>
+          {headingLevel === 3 ? (
+            <h3 id={heading} className="m-0 text-row font-semibold">
+              {title}
+            </h3>
+          ) : (
+            <h2 id={heading} className="m-0 text-title leading-title font-bold">
+              {title}
+            </h2>
+          )}
           <span className="text-meta text-page-fg-2">{strings.videosCount(series.videos.length)}</span>
           {href == null || href === "" ? null : (
             <Anchor
@@ -330,12 +341,14 @@ export function Playlist({
   series,
   strings,
   showSeriesTitles,
+  headingLevel,
   onPlay,
   onSeries,
   renderThumbnail,
   className,
 }: PlaylistProps) {
   const showTitle = showSeriesTitles !== false;
+  const level = headingLevel === 3 ? 3 : 2;
   return (
     <div className={`flex flex-col gap-9 medium:gap-10 ${className ?? ""}`}>
       {series.map((one) => (
@@ -344,6 +357,7 @@ export function Playlist({
           series={one}
           strings={strings}
           showTitle={showTitle}
+          headingLevel={level}
           renderThumbnail={renderThumbnail}
           onPlay={onPlay}
           onSeries={onSeries}
