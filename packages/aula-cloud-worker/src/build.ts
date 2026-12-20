@@ -862,8 +862,8 @@ export class Job extends DurableObject<Env> {
         "-C",
         OUT,
         "-c",
-        "--anchored",
-        "--no-wildcards",
+        // The tar of the Container is BusyBox's: it has no --anchored, and an --exclude of `./path`
+        // matches only that path from OUT.
         ...metadata.player.files.map((file) => `--exclude=./${file.path}`),
         ".",
       ],
