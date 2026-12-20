@@ -1657,7 +1657,7 @@ test(
     if (!("value" in read) || read.value.result !== "built")
       throw new Error(`not a built metadata file: ${JSON.stringify(read)}`);
     expect(read.value.snapshot.videos[0]?.id).toBe("two-columns");
-    expect(read.value.videos[0]?.thumbnail).toBeNull();
+    expect(read.value.videos.map((video) => video.thumbnail)).toEqual(read.value.videos.map(() => null));
     expect(read.value.times.narration).toBeNull();
     expect(read.value.narration).toBeNull();
   },
@@ -1708,7 +1708,9 @@ test(
     const request = CloudParsers.NarrationCuesRequest.safeParse(JSON.parse(asks[0]?.body ?? "null"));
     if (!request.success) throw new Error("the cues request is not a NarrationCuesRequest");
 
-    const read = readMetadata(JSON.parse(await fs.readFile(metadataFile, "utf8")), "");
+    const raw: unknown = JSON.parse(await fs.readFile(metadataFile, "utf8"));
+    expect(CloudParsers.BuildBuilt.safeParse(raw).success).toBe(true);
+    const read = readMetadata(raw, "");
     if (!("value" in read) || read.value.result !== "built")
       throw new Error(`not a built metadata file: ${JSON.stringify(read)}`);
     const metadata: BuildBuilt = read.value;
@@ -1716,6 +1718,7 @@ test(
     expect(metadata).toMatchObject({
       contract: 1,
       aula: JSON.parse(first?.body ?? "null").aula,
+      result: "built",
       site: { root: "video", series: [{ title: expect.any(String), videos: ["two-columns"] }] },
       videos: [
         {
@@ -1733,9 +1736,38 @@ test(
         cueBuild: expect.stringMatching(/\S/),
         cueHashes: request.data.cues,
       },
-      snapshot: { videos: [{ id: "two-columns", title: "Two Columns" }] },
+      snapshot: {
+        aula: metadata.aula,
+        videos: [
+          {
+            id: "two-columns",
+            title: "Two Columns",
+            head: expect.stringMatching(/^[0-9a-f]{64}$/),
+            chapters: [
+              {
+                id: expect.any(String),
+                heading: expect.any(String),
+                fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
+                picture: expect.stringMatching(/^[0-9a-f]{64}$/),
+                items: expect.any(Array),
+              },
+            ],
+          },
+        ],
+      },
       times: { check: expect.any(Number), narration: expect.any(Number), site: expect.any(Number) },
     });
+    expect(metadata.cdn.length).toBeGreaterThan(0);
+    for (const file of metadata.cdn) {
+      expect(file).toEqual({
+        key: expect.stringMatching(/\S/),
+        sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+        bytes: expect.any(Number),
+      });
+      expect(file.bytes).toBeGreaterThan(0);
+    }
+    const description = metadata.videos[0]?.description;
+    expect(description == null || typeof description === "string").toBe(true);
     expect(isPng(await fs.readFile(thumb))).toBe(true);
     // The npm id: the SHA-256 of the `sha256sum` lines of the files of `aula-npm/`, sorted by path.
     expect(metadata.npm.lite).toBe("lite.html");
@@ -1793,6 +1825,86 @@ test(
       times: { check: expect.any(Number) },
     });
     expect(service.calls.map((call) => call.path)).toEqual(["/start"]);
+    await expect(fs.access(out)).rejects.toThrow("ENOENT");
+  },
+);
+
+test(
+  "aula site --json-metadata with a check error: the CLI writes a failed file and exits with 0",
+  { timeout: 120_000 },
+  async () => {
+    await using folder = await temp();
+    const repository = await twoColumns(folder.path, true);
+    const out = path.join(folder.path, "dist");
+    const metadataFile = path.join(folder.path, "aula-build.json");
+    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+    const ran = spawnSync("node", [cli, "site", out, "--json-metadata", metadataFile], {
+      cwd: repository,
+      encoding: "utf8",
+    });
+    expect(ran.status).toBe(0);
+    const metadata: unknown = JSON.parse(await fs.readFile(metadataFile, "utf8"));
+    expect(CloudParsers.BuildFailed.safeParse(metadata).success).toBe(true);
+    expect(readMetadata(metadata, "")).toEqual({ value: metadata });
+    expect(metadata).toEqual({
+      contract: 1,
+      aula: expect.any(String),
+      result: "failed",
+      errors: [
+        {
+          video: "two-columns",
+          chapter: 1,
+          message: expect.stringContaining("say"),
+          fix: expect.any(String),
+        },
+      ],
+      times: { check: expect.any(Number) },
+    });
+    expect(existsSync(out)).toBe(false);
+  },
+);
+
+test(
+  "aula site --json-metadata with a thumbnail that cannot be drawn: result failed",
+  { timeout: 120_000 },
+  async () => {
+    await using run = await videoRun(await nodeEngine());
+    await using folder = await temp();
+    const repository = await twoColumns(folder.path, false);
+    await fs.writeFile(
+      path.join(repository, "thumbnail.ts"),
+      'import { AulaThumbnail } from "@beff/aula";\nexport default AulaThumbnail(() => {\n  throw new Error("the thumbnail cannot be drawn");\n});\n',
+    );
+    const out = path.join(folder.path, "dist");
+    const metadataFile = path.join(folder.path, "aula-build.json");
+    const thumbs = path.join(folder.path, "thumbs");
+    const caps = commandCapabilities(folder.path, narration(false), [], []);
+    expect(
+      await runSite(caps, folder.path, {
+        folder: repository,
+        out,
+        base: null,
+        jsonMetadata: metadataFile,
+        thumbnails: thumbs,
+      }),
+    ).toBe(true);
+    const metadata: unknown = JSON.parse(await fs.readFile(metadataFile, "utf8"));
+    expect(CloudParsers.BuildFailed.safeParse(metadata).success).toBe(true);
+    expect(readMetadata(metadata, "")).toEqual({ value: metadata });
+    expect(metadata).toEqual({
+      contract: 1,
+      aula: expect.any(String),
+      result: "failed",
+      errors: [
+        {
+          video: "two-columns",
+          chapter: null,
+          message: expect.stringContaining("thumbnail"),
+          fix: null,
+        },
+      ],
+      times: { check: expect.any(Number) },
+    });
     await expect(fs.access(out)).rejects.toThrow("ENOENT");
   },
 );

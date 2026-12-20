@@ -2,11 +2,19 @@
 // CLI says whether it writes contract 1, the metadata file is read with the contract-1 types of
 // aula-cloud-core, and each refusal is one line.
 
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
 import { expect, test } from "vitest";
 
 import { CONTRACT_AULA } from "aula-cloud-core";
 
 import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "../src/metadata.ts";
+
+const ROOT = path.resolve(import.meta.dirname, "../../..");
+const CLI = path.join(ROOT, "packages/aula-cli/src/cli.ts");
 
 const failed = {
   contract: 1,
@@ -60,3 +68,53 @@ test("the errors of the check become one line for each error, with its fix", () 
     ]),
   ).toBe("the repository: no aula.json\nvideo: the video failed\nvideo chapter 2: bad say\n  fix the say");
 });
+
+test(
+  "the Worker accepts a real metadata file of aula site, and refuses a file of another contract",
+  { timeout: 120_000 },
+  async () => {
+    await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-metadata-"));
+    const repository = path.join(folder.path, "repository");
+    await fs.cp(path.join(ROOT, "fixtures/two-columns"), repository, { recursive: true });
+    await fs.mkdir(path.join(repository, "node_modules/@beff"), { recursive: true });
+    await fs.symlink(path.join(ROOT, "packages/aula"), path.join(repository, "node_modules/@beff/aula"));
+    await fs.symlink(path.join(ROOT, "examples/example-kit"), path.join(repository, "node_modules/example-kit"));
+    await fs.writeFile(
+      path.join(repository, "aula.json"),
+      JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
+    );
+    await fs.writeFile(path.join(repository, "theme.ts"), "export default {};\n");
+    const metadataFile = path.join(folder.path, "aula-build.json");
+    const ran = spawnSync(
+      "node",
+      [
+        CLI,
+        "site",
+        path.join(folder.path, "dist"),
+        "--json-metadata",
+        metadataFile,
+        "--thumbnails",
+        path.join(folder.path, "thumbs"),
+      ],
+      { cwd: repository, encoding: "utf8" },
+    );
+    expect(ran.status, `${ran.stdout}${ran.stderr}`).toBe(0);
+    const text = await fs.readFile(metadataFile, "utf8");
+    const version: unknown = Reflect.get(
+      Object(JSON.parse(await fs.readFile(path.join(ROOT, "packages/aula-cli/package.json"), "utf8"))),
+      "version",
+    );
+    if (typeof version !== "string") throw new Error("the CLI package has no version");
+    const read = parseMetadata(text, version);
+    if (!("value" in read) || read.value.result !== "built")
+      throw new Error(`the Worker refused a real metadata file: ${JSON.stringify(read)}\n${ran.stdout}${ran.stderr}`);
+    expect(read.value.contract).toBe(1);
+    expect(read.value.aula).toBe(version);
+    expect(read.value.videos[0]?.id).toBe("two-columns");
+    const other: unknown = JSON.parse(text);
+    if (other == null || typeof other !== "object") throw new Error("the metadata file is not an object");
+    expect(parseMetadata(JSON.stringify({ ...other, contract: 2 }), version)).toEqual({
+      refused: `aula ${version} writes contract 2: this install reads contract 1: update aula-cloud`,
+    });
+  },
+);
