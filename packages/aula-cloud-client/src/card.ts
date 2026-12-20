@@ -22,8 +22,10 @@ interface ToolResult<T = { readonly cards?: readonly Card[] | null | undefined }
   readonly isError?: boolean | null | undefined;
 }
 
-/** What watch gives: the URL of the video on its site, and the URL of `lite.html` of its player. */
+/** What watch gives: the state of the build, and when it is ready, the URL of the video on its
+ * site and the URL of `lite.html` of its player. */
 interface Watched {
+  readonly state?: "ready" | "loading" | "error" | null | undefined;
   readonly site?: string | null | undefined;
   readonly player?: string | null | undefined;
 }
@@ -65,12 +67,17 @@ function applyContext(context: unknown): void {
   }
 }
 
-/** The `blob:` document of the player of the video of `link`, or why it does not play. */
-async function playerFrame(link: string): Promise<{ readonly frame: string } | { readonly refused: string }> {
+/** The `blob:` document of the player of the video of `link`, the state of a build that is not
+ * ready, or why it does not play. */
+async function playerFrame(
+  link: string,
+): Promise<{ readonly frame: string } | { readonly state: "loading" | "error" } | { readonly refused: string }> {
   const answer = await request("tools/call", { name: "watch", arguments: { link } });
   if (answer.error != null) return { refused: answer.error.message ?? "the host refused the call of watch" };
   const result: ToolResult<Watched> = Object(answer.result);
   if (result.isError === true) return { refused: text(result) };
+  const state = result.structuredContent?.state;
+  if (state === "loading" || state === "error") return { state };
   const site = result.structuredContent?.site;
   const player = result.structuredContent?.player;
   if (site == null || player == null) return { refused: "watch gave no URL of the video" };

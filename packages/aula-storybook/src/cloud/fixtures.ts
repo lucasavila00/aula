@@ -15,6 +15,8 @@ import type {
   CommitProps,
   CommitRow,
   CommitsProps,
+  DeploymentRow,
+  DeploymentsProps,
   DraftState,
   HistoryProps,
   JobDetail,
@@ -22,6 +24,7 @@ import type {
   JobRow,
   PageProps,
   RepositoryBuildsProps,
+  RepositoryDeploymentsProps,
   RepositoryProps,
   Version,
   VersionProps,
@@ -85,6 +88,7 @@ const branchRow = (
   author,
   time,
   check,
+  link: check.state === "passed" ? "about:blank" : null,
 });
 
 const typicalBranches: BranchRow[] = [
@@ -1017,6 +1021,56 @@ export const repositoryBuildsLongNames: RepositoryBuildsProps = {
       "aula check failed in chapter a-very-long-chapter-name:",
     ),
   ],
+};
+
+// The deployments: the build jobs of main, one for each publish, with the draft of the version.
+const deploymentRow = (
+  project: string,
+  draft: string,
+  commit: string,
+  state: JobRow["state"],
+  time: string,
+  version: number,
+): DeploymentRow => ({
+  ...jobRow(project, "main", commit, 1, state, time, null, version),
+  draft,
+});
+
+const typicalDeployments: DeploymentRow[] = [
+  deploymentRow("demo-videos", "feature/add-docs", DEMO_MAIN, "passed", "2 min ago", 3),
+  deploymentRow("product-launch", "maya-cut-1215", LONG_MAIN, "passed", "1 h ago", 1),
+];
+
+export const deploymentsEmptyWriter: DeploymentsProps = {
+  ...page("Deployments"),
+  repository: null,
+  deployments: [],
+};
+export const deploymentsTypicalWriter: DeploymentsProps = {
+  ...page("Deployments"),
+  repository: null,
+  deployments: typicalDeployments,
+};
+export const deploymentsLongNames: DeploymentsProps = {
+  ...page("Deployments", { user: LONG_AUTHOR }),
+  repository: null,
+  deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
+};
+
+export const repositoryDeploymentsEmptyWriter: RepositoryDeploymentsProps = {
+  ...page("Deployments", { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  deployments: [],
+};
+export const repositoryDeploymentsTypicalWriter: RepositoryDeploymentsProps = {
+  ...page("Deployments", { trail: repoTrail("demo-videos") }),
+  repository: "demo-videos",
+  deployments: typicalDeployments.filter(({ project }) => project === "demo-videos"),
+};
+export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
+  ...page("Deployments", { trail: repoTrail(longRepository), user: LONG_AUTHOR }),
+  repository: longRepository,
+  deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
 
 const jobTrail = (repository: string, branch: string): Crumb[] => [
