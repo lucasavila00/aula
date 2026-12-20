@@ -6,10 +6,10 @@ import { readFileSync } from "node:fs";
 import { parse } from "jsonc-parser";
 import { expect, test } from "vitest";
 
-import { wranglerConfig } from "../../cli/config.ts";
+import { wranglerConfig } from "../src/config.ts";
 
-const BASE = readFileSync(new URL("../../../aula-cloud/wrangler.base.jsonc", import.meta.url), "utf8");
-const EXAMPLE = readFileSync(new URL("../../../aula-cloud/example/aula-cloud.jsonc", import.meta.url), "utf8");
+const BASE = readFileSync(new URL("../wrangler.base.jsonc", import.meta.url), "utf8");
+const EXAMPLE = readFileSync(new URL("../example/aula-cloud.jsonc", import.meta.url), "utf8");
 
 const LIMITS = {
   buildsPerPersonPerHour: 20,
