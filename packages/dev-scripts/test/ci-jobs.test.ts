@@ -17,14 +17,13 @@ const PLAYER_JOBS = [
     browser: "chromium",
     shard: 1,
     shards: 2,
-    select: "--project=node-chromium --project=edit-chromium --workers=2",
+    select: "--project=node-chromium --project=edit-chromium --project=pages-chromium --workers=2",
   },
   {
     browser: "chromium",
     shard: 2,
     shards: 2,
-    select:
-      "--project=pages-chromium --project=site-chromium --project=base-chromium --project=offline-chromium --workers=2",
+    select: "--project=site-chromium --project=base-chromium --project=offline-chromium --workers=2",
   },
   {
     browser: "firefox",

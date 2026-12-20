@@ -5,7 +5,13 @@ import { appendFileSync, globSync, readdirSync, readFileSync, statSync } from "n
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { COMPONENT_INPUTS, COMPONENT_OUTPUTS, componentsCacheKey } from "./components.ts";
+import {
+  COMPONENT_INPUTS,
+  COMPONENT_OUTPUTS,
+  COMPONENT_PACKAGES,
+  componentsCacheKey,
+  lockedPackages,
+} from "./components.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const outputs = Object.values(COMPONENT_OUTPUTS);
@@ -26,10 +32,12 @@ if (process.argv.includes("--check")) {
   const files = globSync([...COMPONENT_INPUTS], { cwd: ROOT })
     .filter((path) => statSync(join(ROOT, path)).isFile())
     .map((path) => ({ path, bytes: readFileSync(join(ROOT, path)) }));
+  const locked = lockedPackages(readFileSync(join(ROOT, "pnpm-lock.yaml"), "utf8"), COMPONENT_PACKAGES);
+  files.push({ path: "pnpm-lock.yaml#components", bytes: Buffer.from(locked) });
   const key = componentsCacheKey(files);
   const out = process.env["GITHUB_OUTPUT"];
   const text = `key=${key}\npaths<<END_OF_PATHS\n${outputs.join("\n")}\nEND_OF_PATHS\n`;
   if (out == null) process.stdout.write(text);
   else appendFileSync(out, text);
-  console.log(`${key} from ${String(files.length)} files`);
+  console.log(`${key} from ${String(files.length - 1)} files and the locked npm packages of the build`);
 }
