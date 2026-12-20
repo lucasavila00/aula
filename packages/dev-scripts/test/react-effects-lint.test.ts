@@ -6,8 +6,8 @@
 // and a real video), and a package with the base rules only. The one exception is the file of
 // the DOM hooks of the pages (dom-effects.ts): it imports an effect hook with no ban, and a file
 // beside it still fails. React context (`createContext`, `useContext`) fails in every file, also
-// in dom-effects.ts. Manual memoization (`useCallback`, `useMemo`, `memo`) fails only in the page
-// code, which the React Compiler compiles. The test runs the real oxlint with the real config, in a temporary copy
+// in dom-effects.ts. Manual memoization (`useCallback`, `useMemo`, `memo`) fails in every file of
+// packages/, which the React Compiler compiles, and not in the video code. The test runs the real oxlint with the real config, in a temporary copy
 // of the layout (the config's globs are relative to its folder), one time for all three sets of rules.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
@@ -158,11 +158,11 @@ test(
   },
 );
 
-/** The files of the page code, which the React Compiler compiles (vite.ts). */
-const COMPILED = new Set(["packages/aula-player/src/pages/effects.tsx", DOM_EFFECTS]);
+/** The files that the React Compiler compiles (aula-engine/web): every file of packages/. */
+const COMPILED = new Set([...FILES, DOM_EFFECTS].filter((file) => file.startsWith("packages/")));
 
 test(
-  "manual memoization fails the lint in the page code that the React Compiler compiles, and only there",
+  "manual memoization fails the lint in every file of packages/, which the React Compiler compiles, and only there",
   { timeout: 60_000 },
   async () => {
     const each = [
