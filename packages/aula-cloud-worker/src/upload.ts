@@ -1,12 +1,12 @@
-// Stores the site of a build: one multipart upload of the tar of its `dist/` (but the files of its
-// player) into R2 at sites/<id>.tar, and its record at sites/<id>.json last: what the metadata file
-// of the build said (contract 1), the id of its player (player-files.ts) and the index of its
+// Stores the site of a build: one multipart upload of the tar of its `dist/` (but `aula-npm/` and
+// `aula-cdn/`) into R2 at sites/<id>.tar, and its record at sites/<id>.json last: what the metadata
+// file of the build said (contract 1), the id of its player (player-files.ts) and the index of its
 // files. The Worker reads no file of the site: it checks that each video has its page. The id of a
 // site comes from the job that made it (`siteId`): R2 is immutable (ADR 33), so a job has one
 // site, written one time. The app runs none of the code of the site.
 
 import type { Capabilities } from "@beff/diy";
-import type { BuildBuilt } from "aula-cloud-core";
+import { type BuildBuilt, CDN_FOLDER, NPM_FOLDER } from "aula-cloud-core";
 import type { Either } from "aula-engine/errors";
 
 import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
@@ -69,8 +69,8 @@ export async function keptSite(
 
 /** Stores the tar of `dist/` of the build `metadata` at sites/<id>.tar and checks the site, or
  * gives why it is refused as a `Left` (then nothing of it stays in R2). Each build of the app goes
- * through it: the output of a Container is user input. A file of the player (`player.files` of the
- * metadata file, which the player `player` stores) is not kept in the tar. The record goes to
+ * through it: the output of a Container is user input. A path in `aula-npm/` (the player `player`,
+ * which player-files.ts stores) or in `aula-cdn/` (the CDN files, hosted.ts) is refused. The record goes to
  * sites/<id>.json last. R2 has no condition for a multipart upload, so the store fails when R2 has
  * the tar already: a tar with no record is of a store that stopped, and R2 never replaces an
  * object. */
@@ -83,7 +83,6 @@ export async function storeSite(
 ): Promise<Either<Refusal, StoredSite>> {
   const config = settings(capabilities.bindings);
   const files = new Map<string, SiteTarFile>();
-  const playerFiles = new Set(metadata.player.files.map((file) => file.path));
   const time: StoreTime = { read: 0, upload: 0, bytes: 0 };
   const started = capabilities.clock.wall();
   if ((await capabilities.bindings.BUNDLES.head(`sites/${id}.tar`)) != null) {
@@ -105,7 +104,9 @@ export async function storeSite(
   const tooLarge = tooLargeRefusal(config.maxBytes);
   const stream = indexedStream(capabilities, body, parts, time);
   const read = await readTar(stream, config.maxBytes, tooLarge, async (path, size, offset) => {
-    if (playerFiles.has(path)) return null;
+    // The player and the CDN files are not in the tar of a site: aula-cloud keeps one copy of each.
+    const folder = [NPM_FOLDER, CDN_FOLDER].find((one) => path.startsWith(one));
+    if (folder != null) return new Refusal(400, `the tar of the site has the path ${path}, in ${folder}`);
     time.bytes += size;
     files.set(path, { offset, size, type: contentType(path) });
     return null;
@@ -290,7 +291,7 @@ function check(
       site: metadata.site,
       videos: metadata.videos,
       player,
-      lite: metadata.player.lite,
+      lite: metadata.npm.lite,
       narration,
       files: Object.fromEntries(files),
     },

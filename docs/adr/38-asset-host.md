@@ -49,7 +49,7 @@ A file that aula loads has the key `<prefix><sha256>/<name>`, so its URL never c
 | --- | --- |
 | `crates/aula-cdn` | `build.rs` reads the manifest into the table that `hosted("…")` reads. |
 | `crates/aula-site` | `voices.rs`, `taggers.rs` and `stems.rs` name each file by its SHA-256 with `hosted("…")`. A file that is not in the manifest with the role `engine` does not compile. |
-| The origin | `HOSTED_ORIGIN` of `crates/aula-cdn` is the one copy. The engine gives it (`hosted-origin` of the `site` interface). The URL of a file is the origin, or the `cloud` of `aula.json`, and its key. |
+| The origin | `HOSTED_ORIGIN` of `crates/aula-cdn` is the one copy. The engine gives it (`hosted-origin` of the `site` interface). The URL of a file is the origin and its key, or `<cloud>/aula-cdn/<key>` with the `cloud` of `aula.json`. |
 | `packages/dev-scripts/phonon-voices.ts` | It writes `voices.rs` from the manifest. |
 | `cargo run -p aula-cdn -- <command>` | The commands below. |
 

@@ -9,9 +9,10 @@
 // the installed @beff/aula-cli: an aula older than the first of contract 1 cannot write a metadata
 // file. Then it reads only the metadata file (metadata.ts). `POST /start` of the narration service
 // refuses another contract or language in one line, which becomes the error of the build. Before
-// the build passes, R2 gets each hosted file of `hosted` of the metadata file (hosted.ts). The
-// Worker stores the files of `player.files` one time each (player-files.ts) and the other files of
-// `dist/` with `storeSite` (upload.ts), with what the metadata file says of the site, and writes
+// the build passes, R2 gets each CDN file of `cdn` of the metadata file (hosted.ts). The Worker
+// stores the player (`aula-npm/` of `dist/`) one time for each `npm.id` (player-files.ts) and the
+// files of `dist/` but `aula-npm/` and `aula-cdn/` with `storeSite` (upload.ts), with what the
+// metadata file says of the site, and writes
 // the job in R2 at jobs/<job id>.json: the site and its videos, or the errors, its snapshot at
 // jobs/<job id>.snapshot.json, each thumbnail at jobs/<job id>/<video>/thumbnail.png, and records
 // the job in D1 (records.ts). A commit has a list of `build` jobs; the newest one that passed is
@@ -20,10 +21,10 @@
 //
 // The Container runs code that a chat wrote, so:
 // - it starts with no Internet. Its requests go through the Worker, which lets through only reads
-//   of registry.npmjs.org (for `npm ci`) and GET requests of aula's hosted files (`aula site`
-//   narrates with the voice weights of aula's host, or of the app when the root's aula.json names
-//   it as its `cloud`): each such URL ends in /<sha256>/<name>, and the Worker answers it from R2,
-//   which gets a missing file from aula's host (`readHosted`);
+//   of registry.npmjs.org (for `npm ci`) and GET requests of aula's CDN files (`aula site`
+//   narrates with the voice weights of aula's CDN at `/<key>`, or of the app at `/aula-cdn/<key>`
+//   when the root's aula.json names it as its `cloud`), which the Worker answers from R2, which
+//   gets a missing file from aula's CDN (`readCdn`);
 // - it asks the Worker for the speech of Cloudflare AI at http://narration/ (narration-worker.ts), and
 //   gives it each finished cue there;
 // - it gets the commit with git from http://source/, which the Worker answers with a read token of
@@ -47,8 +48,10 @@ import {
 
 import {
   type BuildMetadata,
+  CDN_FOLDER,
   METADATA_FILE as METADATA,
   noMetadata,
+  NPM_FOLDER,
   parseVersion,
   type Snapshot,
   type Version,
@@ -64,8 +67,8 @@ import { displayDraftName } from "./drafts.ts";
 import { readVideoThumbnails, STEPS } from "./build-steps.ts";
 import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "./metadata.ts";
 import { type HoldState, type Lock, locked } from "./hold.ts";
-import { HOSTED_PATH, hostedHost, mirrorHosted, readHosted } from "./hosted.ts";
-import { hasPlayer, playerId, storePlayer } from "./player-files.ts";
+import { hostedHost, mirrorCdn, readCdn } from "./hosted.ts";
+import { readPlayer, storePlayer } from "./player-files.ts";
 import { once } from "./r2.ts";
 import { jobOwner, QUEUED_MS, RUNNING_MS, type Results } from "./job.ts";
 import {
@@ -848,18 +851,12 @@ export class Job extends DurableObject<Env> {
     if ([...narration.asked].some((hash) => !narration.made.has(hash))) {
       return refuse("it did not give each missing cue with PUT /cue/<hash>");
     }
-    if (!metadata.player.files.some((file) => file.path === metadata.player.lite)) {
-      return refuse(`its lite page ${metadata.player.lite} is not a file of its player`);
-    }
     await steps.next("hosted files");
-    // Each hosted file of the site is in R2 before the build passes: a viewer never waits for
-    // aula's host.
-    for (const file of metadata.hosted) {
-      if (HOSTED_PATH.exec(`/${file.key}`)?.[1] !== file.sha256) {
-        return refuse(`the hosted file ${file.key} is not a key of aula's host with its SHA-256`);
-      }
-      const got = await mirrorHosted(this.capabilities, `/${file.key}`);
-      if (got != null && "refused" in got) {
+    // Each CDN file of the site is in R2 with the SHA-256 of its row before the build passes: a
+    // viewer never waits for aula's CDN.
+    for (const file of metadata.cdn) {
+      const got = await mirrorCdn(this.capabilities, file.key, file.sha256);
+      if ("refused" in got) {
         return {
           built: { errors: `hosted files failed:\n${got.refused.message}`, state: "failed", steps: timedSteps() },
           merge,
@@ -868,18 +865,19 @@ export class Job extends DurableObject<Env> {
       }
     }
     await steps.next("store");
-    // The player files: one copy of each in R2, by the SHA-256 of its bytes. The Worker sends for
-    // them only when R2 does not have the player, and checks each against the metadata file.
-    const player = await playerId(metadata.player.files);
-    if (!(await hasPlayer(this.capabilities, player))) {
-      const files = await container.exec(
-        ["tar", "-C", OUT, "-c", "--", ...metadata.player.files.map((file) => `./${file.path}`)],
-        { stderr: "ignore" },
-      );
-      if (files.stdout == null) throw new Error("the Container gave no output for the tar of the player files");
-      const stored = await storePlayer(this.capabilities, files.stdout, metadata.player.files, player);
+    // The player: one copy of each file in R2, by the SHA-256 of its bytes. The Container sends
+    // `aula-npm/` only when R2 does not have the player `npm.id`.
+    const player = metadata.npm.id;
+    if ((await readPlayer(this.capabilities, player)) == null) {
+      const files = await container.exec(["tar", "-C", `${OUT}/${NPM_FOLDER}`, "-c", "."], { stderr: "ignore" });
+      if (files.stdout == null) throw new Error("the Container gave no output for the tar of aula-npm/");
+      const stored = await storePlayer(this.capabilities, files.stdout, player);
       if (stored._tag === "Left") return refuse(stored.left.message);
-      if ((await files.exitCode) !== 0) return refuse("the tar of its player files failed in the Container");
+      if ((await files.exitCode) !== 0) return refuse(`the tar of ${NPM_FOLDER} failed in the Container`);
+    }
+    const npm = await readPlayer(this.capabilities, player);
+    if (npm == null || !Object.hasOwn(npm, metadata.npm.lite)) {
+      return refuse(`its lite page ${metadata.npm.lite} is not a file of ${NPM_FOLDER}`);
     }
     // The site of the job (ADR 33): a key that R2 has is not written again.
     const id = await siteId(siteOf());
@@ -900,8 +898,9 @@ export class Job extends DurableObject<Env> {
         OUT,
         "-c",
         // The tar of the Container is BusyBox's: it has no --anchored, and an --exclude of `./path`
-        // matches only that path from OUT.
-        ...metadata.player.files.map((file) => `--exclude=./${file.path}`),
+        // matches only that path from OUT, with the files in it.
+        `--exclude=./${NPM_FOLDER.slice(0, -1)}`,
+        `--exclude=./${CDN_FOLDER.slice(0, -1)}`,
         ".",
       ],
       { stderr: "ignore" },
@@ -1286,15 +1285,20 @@ export class Registry extends WorkerEntrypoint<Env> {
   }
 }
 
-/** aula's hosted files for the Container: a GET of <path>/<sha256>/<name> of aula's host or of the
- * app, from R2, which gets a missing file from aula's host (`readHosted`). Nothing else. */
+/** aula's CDN files for the Container: a GET of /<key> of aula's CDN or of /aula-cdn/<key> of the
+ * app, from R2, which gets a missing file from aula's CDN (`readCdn`). Nothing else. */
 export class Hosted extends WorkerEntrypoint<Env> {
   private readonly capabilities = create(this.env);
 
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const host = url.hostname === (await hostedHost()) || url.host === settings(this.capabilities.bindings).app.host;
-    const hosted = host && request.method === "GET" ? await readHosted(this.capabilities, url.pathname) : null;
+    const key =
+      url.hostname === (await hostedHost())
+        ? url.pathname.slice(1)
+        : url.host === settings(this.capabilities.bindings).app.host && url.pathname.startsWith(`/${CDN_FOLDER}`)
+          ? url.pathname.slice(CDN_FOLDER.length + 1)
+          : null;
+    const hosted = key != null && request.method === "GET" ? await readCdn(this.capabilities, key) : null;
     if (hosted == null) return new Response("the Container may only get aula's hosted files\n", { status: 403 });
     if ("refused" in hosted) return new Response(`${hosted.refused.message}\n`, { status: 404 });
     return new Response(hosted.object.body);

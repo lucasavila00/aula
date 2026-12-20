@@ -61,22 +61,17 @@ export interface BuildVideo {
   readonly thumbnail: string | null | undefined;
 }
 
-/** A file of the player in `dist/`: its path from the site root, its SHA-256 and its size. */
-export interface BuildPlayerFile {
-  readonly path: string;
-  readonly sha256: string;
-  readonly bytes: number;
-}
-
-/** The files of the player, and the path of the page of the lite player (one of `files`). */
-export interface BuildPlayer {
-  readonly files: readonly BuildPlayerFile[];
+/** The player of the site (the `aula-npm/` folder of `dist/`): its id, the SHA-256 of the lines
+ * `<sha256>  <path>` of its files sorted by path (`npmId`), and the path of the page of the lite
+ * player in that folder. */
+export interface BuildNpm {
+  readonly id: string;
   readonly lite: string;
 }
 
-/** A hosted file that a player of the site can load: its key on aula's host
- * (`<prefix><sha256>/<name>`, ADR 38), its SHA-256 and its size. */
-export interface BuildHosted {
+/** A file of aula's CDN that a player of the site can load: its key on the CDN
+ * (`crates/aula-cdn/hosted.tsv`, ADR 38), its SHA-256 and its size. */
+export interface BuildCdn {
   readonly key: string;
   readonly sha256: string;
   readonly bytes: number;
@@ -112,8 +107,8 @@ export interface BuildBuilt {
   };
   readonly site: BuildSite;
   readonly videos: readonly BuildVideo[];
-  readonly player: BuildPlayer;
-  readonly hosted: readonly BuildHosted[];
+  readonly npm: BuildNpm;
+  readonly cdn: readonly BuildCdn[];
   readonly narration: BuildNarration | null | undefined;
   readonly snapshot: Snapshot;
 }
@@ -121,11 +116,11 @@ export interface BuildBuilt {
 /** The metadata file of `aula site --json-metadata`: a union on `result`. */
 export type BuildMetadata = BuildBuilt | BuildFailed;
 
-/** The host data `aula-host.json`: the base URL of the hosted files and the cloud voice of the
+/** The host data `aula-host.json`: the base URL of the CDN files and the cloud voice of the
  * site. A URL is absolute, or relative to the URL of `aula-host.json`. */
 export interface HostData {
   readonly contract: number;
-  readonly hosted: string;
+  readonly cdn: string;
   readonly narration: {
     readonly narrator: string;
     readonly cueVoice: string;

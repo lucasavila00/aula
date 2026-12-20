@@ -1,7 +1,7 @@
 // The host data of a page (`aula-host.json`, contract 1: the player API of reference/build.md of
 // @beff/aula-method): what the host of a site of `aula site` gives its built player. The page data
 // names it (`PageData.host`); the player reads it one time when the page opens, checks `contract`
-// first and parses it with the Beff type of aula-cloud-core. It gives the base URL of the hosted
+// first and parses it with the Beff type of aula-cloud-core. It gives the base URL of the CDN
 // files and the cloud voice of the site: its narrator, the voice and the build of its cues, and the
 // folder of its cues. A page of `aula site` or `aula web` has no host data.
 //
@@ -13,8 +13,8 @@ import { parseJson } from "aula-engine";
 
 /** The host data of a page, with each URL absolute. */
 export interface PageHost {
-  /** The base URL of the hosted files: the URL of a file is this and then its key. */
-  readonly hosted: string;
+  /** The base URL of the CDN files: the URL of a file is this and then its key. */
+  readonly cdn: string;
   readonly narration: {
     /** The voice id of the cues: the player uses the cues only for this voice. */
     readonly narrator: string;
@@ -38,10 +38,10 @@ export async function pageHost(
   const json = parseJson(await download(url));
   const read = readHostData(json._tag === "Left" ? null : json.right);
   if ("refused" in read) throw new Error(read.refused);
-  const { hosted, narration } = read.value;
+  const { cdn, narration } = read.value;
   // A URL of the host data is absolute, or relative to the URL of the host data.
   return {
-    hosted: new URL(hosted, url).href,
+    cdn: new URL(cdn, url).href,
     narration: { ...narration, cueFolder: new URL(narration.cueFolder, url).href },
   };
 }

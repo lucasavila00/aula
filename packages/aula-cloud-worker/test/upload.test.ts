@@ -1,7 +1,7 @@
 // The site store of a build (src/upload.ts): a site over the limit of bytes is refused with 413,
 // also when its tar is streamed in chunks with no Content-Length, and a stream that is not a tar
-// with 400. Each refusal aborts the upload. The record keeps what the metadata file said, the tar
-// keeps no player file, and a video with no page is refused. R2 is immutable (ADR 33): a second
+// with 400. Each refusal aborts the upload. The record keeps what the metadata file said, a tar
+// with a path in aula-npm/ or aula-cdn/ is refused, and a video with no page is refused. R2 is immutable (ADR 33): a second
 // store of the site of a job keeps it and writes no object.
 
 import { spawnSync } from "node:child_process";
@@ -16,15 +16,15 @@ import type { BuildBuilt } from "aula-cloud-core";
 import { keptSite, siteId, storeSite, type StorePartSession } from "../src/upload.ts";
 import { bindingsOf, clockAt, NOW } from "./capabilities.ts";
 
-/** The metadata file of a build of one video, `v`, with the player file lite.html. */
+/** The metadata file of a build of one video, `v`. */
 const metadata: BuildBuilt = {
   contract: 1,
   aula: "1.2.3",
   result: "built",
   site: { root: "video", series: [{ title: "S", videos: ["v"] }] },
   videos: [{ id: "v", title: "V", description: null, chapters: 1, page: "v/", thumbnail: null }],
-  player: { files: [{ path: "lite.html", sha256: "0".repeat(64), bytes: 15 }], lite: "lite.html" },
-  hosted: [],
+  npm: { id: "0".repeat(64), lite: "lite.html" },
+  cdn: [],
   narration: { narrator: "cloud-aura2/pandora", cueVoice: "voice", cueBuild: "build", cueHashes: [] },
   snapshot: { aula: "1.2.3", videos: [] },
   times: { check: 1, narration: 2, site: 3 },
@@ -150,13 +150,16 @@ class FakeR2 {
   }
 }
 
-/** The tar of `dist/` of a build with one video, `v` (with its page when `page`), and the player
- * file lite.html, as the Container sends it. */
-async function siteTar(page: boolean): Promise<ReadableStream<Uint8Array>> {
+/** The tar of `dist/` of a build with one video, `v` (with its page when `page`), and the file
+ * `extra` when it is given, as the Container sends it. */
+async function siteTar(page: boolean, extra?: string | null | undefined): Promise<ReadableStream<Uint8Array>> {
   await using folder = await mkdtempDisposable(join(tmpdir(), "aula-site-"));
   await mkdir(join(folder.path, "v"));
   if (page) await writeFile(join(folder.path, "v/index.html"), "<!doctype html><title>V</title>");
-  await writeFile(join(folder.path, "lite.html"), "<!doctype html>");
+  if (extra != null) {
+    await mkdir(join(folder.path, extra, ".."), { recursive: true });
+    await writeFile(join(folder.path, extra), "<!doctype html>");
+  }
   const tar = spawnSync("tar", ["-C", folder.path, "-c", "."]);
   if (tar.status !== 0) throw new Error(`tar failed: ${String(tar.stderr)}`);
   return new Response(new Uint8Array(tar.stdout)).body ?? new ReadableStream();
@@ -176,7 +179,7 @@ test("the site of a job is stored one time: a second store keeps it and writes n
   const stored = await storeSite(capabilities, await siteTar(true), id, metadata, "0".repeat(64));
   expect(stored).toEqual({ _tag: "Right", right: { id, videos: ["v"] } });
   expect([...bucket.objects.keys()].toSorted()).toEqual([`sites/${id}.json`, `sites/${id}.tar`]);
-  // The record keeps what the metadata file said, and no file of the player.
+  // The record keeps what the metadata file said.
   const record: unknown = JSON.parse(new TextDecoder().decode(bucket.objects.get(`sites/${id}.json`)));
   expect(record).toMatchObject({
     contract: 1,
@@ -206,4 +209,17 @@ test("a site with no page of a video of the metadata file is refused", async () 
   if (stored._tag === "Right") throw new Error("no refusal");
   expect(stored.left.message).toBe("the site has no page v/index.html of the video v");
   expect(bucket.objects.has("sites/x.json")).toBe(false);
+});
+
+test("a site with a path in aula-npm/ or aula-cdn/ is refused", async () => {
+  for (const [path, folder] of [
+    ["aula-npm/lite.html", "aula-npm/"],
+    ["aula-cdn/aula-ost/stems/a/pad.wav", "aula-cdn/"],
+  ] as const) {
+    const bucket = new FakeR2();
+    const stored = await storeSite(capabilitiesOf(bucket), await siteTar(true, path), "x", metadata, "0".repeat(64));
+    if (stored._tag === "Right") throw new Error("no refusal");
+    expect(stored.left.message).toBe(`the tar of the site has the path ${path}, in ${folder}`);
+    expect(bucket.objects.has("sites/x.json")).toBe(false);
+  }
 });

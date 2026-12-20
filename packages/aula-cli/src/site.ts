@@ -37,6 +37,8 @@ import {
   CONTRACT,
   HOST_FILE,
   type NarrationVoice,
+  NPM_FOLDER,
+  npmId,
   Parsers as CloudParsers,
   type Snapshot,
 } from "aula-cloud-core";
@@ -355,15 +357,15 @@ function filesOf(
     listed.map((file) => [file.path, { contentType: file.contentType, read: read(file.path, file.content) }]),
   );
   // The files of the player: the copies of the built page in `aula-npm/`.
-  const player = new Set(listed.flatMap((file) => (file.path.startsWith("aula-npm/") ? [file.path] : [])));
+  const player = new Set(listed.flatMap((file) => (file.path.startsWith(NPM_FOLDER) ? [file.path] : [])));
   return { files, copied, player, built };
 }
 
-/** What a written site is: what the engine says of it (`built`), and the path, the SHA-256 and
- * the size of each file of its player. */
+/** What a written site is: what the engine says of it (`built`), and the path in `aula-npm/` and
+ * the SHA-256 of each file of its player. */
 interface SiteWritten {
   readonly built: SiteBuilt;
-  readonly player: readonly { readonly path: string; readonly sha256: string; readonly bytes: number }[];
+  readonly npm: readonly { readonly path: string; readonly sha256: string }[];
 }
 
 /** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. When a chapter
@@ -413,18 +415,17 @@ async function writeSite(
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
   const written = await Promise.all([...files].map(async ([file, { read }]) => ({ file, bytes: await read() })));
-  const players =
+  const npm =
     options.hashPlayer === true
       ? written
           .filter(({ file }) => player.has(file))
           .map(({ file, bytes }) => ({
-            path: file,
+            path: file.slice(NPM_FOLDER.length),
             sha256: createHash("sha256").update(bytes).digest("hex"),
-            bytes: bytes.length,
           }))
       : [];
   // A site with no videos has no files: it is a success and changes nothing.
-  if (written.length === 0) return { built, player: players };
+  if (written.length === 0) return { built, npm };
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The files of the earlier run, then each parent of theirs that is empty, deepest first.
@@ -445,7 +446,7 @@ async function writeSite(
     bytes += data.length;
   }
   capabilities.log.out(engine.site.siteLine(out, projects.length, copied, BigInt(bytes)));
-  return { built, player: players };
+  return { built, npm };
 }
 
 /** The options of `aula site <out>` from the command line: the site, and the optional cloud
@@ -469,8 +470,8 @@ type SiteCommandCapabilities = Capabilities<
   | RunStorageCapability
 >;
 
-/** The page of the lite player, among the files of the player. */
-const LITE = "aula-npm/lite.html";
+/** The page of the lite player, among the files of the player (a path in `aula-npm/`). */
+const LITE = "lite.html";
 
 /** Reads the JSON snapshot file that the check wrote, or gives a defect of aula. */
 async function readSnapshot(capabilities: Capabilities<FsCapability>, file: string): Promise<Snapshot> {
@@ -630,8 +631,8 @@ export async function runSite(
   }
 
   if (jsonMetadata != null) {
-    const { built, player } = written;
-    if (!player.some((file) => file.path === LITE)) fault(`the player has no ${LITE}`, "report it");
+    const { built, npm } = written;
+    if (!npm.some((file) => file.path === LITE)) fault(`the player has no ${NPM_FOLDER}${LITE}`, "report it");
     const snapshot = await readSnapshot(capabilities, headSnapshot ?? fault("no snapshot of the check", "report it"));
     const metadata: BuildMetadata = {
       contract: CONTRACT,
@@ -654,8 +655,8 @@ export async function runSite(
         page,
         thumbnail: thumbnailPaths.get(id) == null ? null : thumbnailPaths.get(id),
       })),
-      player: { files: player, lite: LITE },
-      hosted: built.hosted.map(({ key, sha256, bytes }) => ({ key, sha256, bytes })),
+      npm: { id: await npmId(npm), lite: LITE },
+      cdn: built.hosted.map(({ key, sha256, bytes }) => ({ key, sha256, bytes })),
       narration,
       snapshot,
     };
