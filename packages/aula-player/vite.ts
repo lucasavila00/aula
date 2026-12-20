@@ -239,6 +239,30 @@ function buildFolder(): Plugin {
   };
 }
 
+/** Puts the player in `aula-npm/`. The page template (`index.html`) and `isolation.js` stay at
+ * the root: the service worker of isolation controls only the pages below its own folder. The
+ * root page names the files of `aula-npm/`. */
+function npmFolder(): Plugin {
+  return {
+    name: "aula-npm-folder",
+    apply: "build",
+    enforce: "post",
+    async writeBundle(output) {
+      if (output.dir == null) this.error("the build has no output folder");
+      const keep = new Set(["index.html", "isolation.js", "aula-npm"]);
+      const npm = join(output.dir, "aula-npm");
+      await fs.mkdir(npm, { recursive: true });
+      for (const name of await fs.readdir(output.dir)) {
+        if (keep.has(name) || name.startsWith(".")) continue;
+        await fs.rename(join(output.dir, name), join(npm, name));
+      }
+      const page = join(output.dir, "index.html");
+      const html = await fs.readFile(page, "utf8");
+      await fs.writeFile(page, html.replaceAll("./assets/", "./aula-npm/assets/"));
+    },
+  };
+}
+
 /** The packages that the player provides to the code of a video bundle, by the name of their
  * entry chunk (`assets/<id>/<name>.js`). */
 const PROVIDED_CHUNKS: Readonly<Record<string, string>> = { "@beff/aula": "aula", "@beff/aula-method": "aula-method" };
@@ -342,6 +366,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       phononSimdOnly(),
       providedModules(),
       buildFolder(),
+      npmFolder(),
       thirdPartyNotices(),
     ],
     oxc: { jsx: { runtime: "automatic", importSource: "react" } },

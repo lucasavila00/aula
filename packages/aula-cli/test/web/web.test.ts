@@ -80,8 +80,8 @@ interface Manifest {
  * chunk the list page names (#1314). */
 async function listNameAt(url: string): Promise<string> {
   const html = await (await fetch(`${url}/`)).text();
-  const id = /<script type="module"[^>]*src="[^"]*assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
-  if (id == null) throw new Error("the list page has no entry chunk under assets/<id>/");
+  const id = /<script type="module"[^>]*src="[^"]*aula-npm\/assets\/([^/]+)\/index\.js"/.exec(html)?.[1];
+  if (id == null) throw new Error("the list page has no entry chunk under aula-npm/assets/<id>/");
   return `site-${id}.json`;
 }
 
@@ -232,14 +232,14 @@ describe("aula web", () => {
       }
 
       // Each hosted file of the site (`paths` of its list), from the asset cache, at
-      // `/aula-assets/<sha256>/<file>`; no other path there.
+      // `/aula-cdn/<key>`; no other path there.
       const { hosted: files } = rightOf(bundled).paths;
       const weights = files.find((file) => file.sha256 === aulaVoiceWeights().sha256);
       expect(weights?.url).toBe(servedAt(aulaVoiceWeights()).slice(1));
       const weightsRes = await fetch(`${url}${servedAt(aulaVoiceWeights())}`);
       expect(weightsRes.status).toBe(200);
       expect(await weightsRes.text()).toBe(`voice ${weights?.path ?? ""}`);
-      expect((await fetch(`${url}/aula-assets/${"0".repeat(64)}/${aulaVoiceWeights().name}`)).status).toBe(404);
+      expect((await fetch(`${url}/aula-cdn/${"0".repeat(64)}/${aulaVoiceWeights().name}`)).status).toBe(404);
       // An en repository: the weight files of the other languages are not in the site.
       for (const language of ["pt-br", "es"] as const) {
         expect((await fetch(`${url}${servedAt(defaultVoiceFile(language))}`)).status).toBe(404);
@@ -414,7 +414,7 @@ describe("aula web", () => {
 /** The example projects: `aula web` in fixtures. */
 const FIXTURES = fileURLToPath(new URL("../../../../fixtures", import.meta.url));
 /** The built page of the CLI's npm package (aula-player builds it). */
-const PAGE_ASSETS = fileURLToPath(new URL("../../web/site/assets/", import.meta.url));
+const PAGE_ASSETS = fileURLToPath(new URL("../../web/site/aula-npm/assets/", import.meta.url));
 /** The asset cache: the server gets the weight file there, as the CLI does. */
 const CACHE = assetCache(process.env, os.homedir());
 /** The element of the data of a page: the one part of a page that differs from `aula site` (the
@@ -513,7 +513,7 @@ describe("aula web in fixtures", () => {
             ...right,
             paths: { ...right.paths, hosted: right.paths.hosted.map((one) => one.path) },
             // aula web has the copies of the hosted files; this site does not.
-            files: right.files.filter((one) => !one.startsWith("aula-assets/")),
+            files: right.files.filter((one) => !one.startsWith("aula-cdn/")),
           };
         };
         return JSON.stringify(sameSite(served)) === JSON.stringify(sameSite(own)) ? "same" : "other bytes";
@@ -600,7 +600,7 @@ describe("aula web in fixtures", () => {
       "/nothing/",
       "/nothing",
       "/x.png",
-      "/assets/00000000/index.js",
+      "/aula-npm/assets/00000000/index.js",
       "/isolation.jsx",
       "/a/b/c",
       // The site list has no fixed name (#1314): only `site-<id>.json`, from the entry chunk.

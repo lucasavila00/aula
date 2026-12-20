@@ -826,7 +826,7 @@ test("the Narrator row closes the menu and opens the dialog of the voices, with 
 const rows = (): (string | null | undefined)[] =>
   [...document.body.querySelectorAll(".voices-list [data-voice]")].map((row) => row.getAttribute("data-voice"));
 
-test("a site of aula site --copy-assets lists only the voices it bundles in the dialog (#1560); another site lists every voice", () => {
+test("a site of aula site --copy-cdn lists only the voices it bundles in the dialog (#1560); another site lists every voice", () => {
   open(fakeEdge(memory()), null, ["aula/emma", "phonon/hugh"]);
   settingsButton().click();
   menuItem("narrator").click();

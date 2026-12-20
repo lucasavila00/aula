@@ -2,8 +2,8 @@
 // `aula site`, all at the same time. The `test` script runs it before `playwright test`, and CI
 // runs it in its own step, with the selected projects in `SELECT` or the arguments: only the
 // sites that their groups read are built. The servers of playwright.config.ts only serve the
-// folders. Each site is built with `--copy-assets`: it serves the voice, Phonon and
-// music files from its own `aula-assets/`, which `aula site` fills from the asset cache with the
+// folders. Each site is built with `--copy-cdn`: it serves the voice, Phonon and
+// music files from its own `aula-cdn/`, which `aula site` fills from the asset cache with the
 // product's download. So the web tests never download from the internet (#1530). A failed build
 // stops with its error and its exit code.
 import { spawn } from "node:child_process";
@@ -20,10 +20,10 @@ type Site = "pages" | "fixtures" | "base" | "offline";
 
 /** The repository of each site, and the arguments of `aula site` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
-  ["pages", "fixtures/pages", [PAGES_SITE, "--copy-assets"]],
-  ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-assets"]],
-  ["base", "fixtures/series", [BASE_SITE, "--base", BASE_PATH, "--copy-assets"]],
-  ["offline", "packages/aula-cli/test/fixtures/offline-site", [OFFLINE_SITE, "--copy-assets"]],
+  ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
+  ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
+  ["base", "fixtures/series", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
+  ["offline", "packages/aula-cli/test/fixtures/offline-site", [OFFLINE_SITE, "--copy-cdn"]],
 ];
 
 /** The sites that each group of tests reads. */

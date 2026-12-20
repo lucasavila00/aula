@@ -191,7 +191,7 @@ const capabilities = Capabilities.create<CliCapability>({
     files: (voice, language) => getPooledNarratorsMemoized().files(voice, language),
   },
   // The hosted files of a site, from the asset cache: `aula web` serves them and `aula site
-  // --copy-assets` copies them.
+  // --copy-cdn` copies them.
   hostedFiles: (files): Promise<Uint8Array[]> => hostedFiles(capabilities, cache, files),
   // `aula web` watches the folders of the files that the page reads.
   watch: (folder, changed) => {

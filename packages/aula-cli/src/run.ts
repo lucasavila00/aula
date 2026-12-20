@@ -156,7 +156,7 @@ export function webOptions(
 }
 
 /** The options of `site`: the repository and the output folder (absolute), the base path (null: the
- * site works at any path), `--include-drafts`, `--copy-assets`, and the optional cloud options
+ * site works at any path), `--include-drafts`, `--copy-cdn`, and the optional cloud options
  * `--narration`, `--json-metadata` and `--thumbnails`. */
 export function siteOptions(
   cwd: string,
@@ -166,7 +166,7 @@ export function siteOptions(
   out: string;
   base: string | null | undefined;
   includeDrafts: boolean;
-  copyAssets: boolean;
+  copyCdn: boolean;
   narration: string | null | undefined;
   jsonMetadata: string | null | undefined;
   thumbnails: string | null | undefined;
@@ -180,7 +180,7 @@ export function siteOptions(
     out: path.resolve(cwd, argumentAt(args, 0)),
     base: typeof base === "string" ? base : null,
     includeDrafts: args.flags.has("--include-drafts"),
-    copyAssets: args.flags.has("--copy-assets"),
+    copyCdn: args.flags.has("--copy-cdn"),
     narration: typeof narration === "string" ? narration : null,
     jsonMetadata: typeof jsonMetadata === "string" ? path.resolve(cwd, jsonMetadata) : null,
     thumbnails: typeof thumbnails === "string" ? path.resolve(cwd, thumbnails) : null,

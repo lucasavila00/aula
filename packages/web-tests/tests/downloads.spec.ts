@@ -7,8 +7,8 @@ import { siteServer } from "../site-server.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // The page's download of aula-voice's weight file (#1530): one try, with no retry and no fallback.
-// A real HTTP server of the test serves the site of the fixtures (`aula site --copy-assets`, with
-// the headers of `aula web`), and breaks the answer for the weight file in `aula-assets/`: a body
+// A real HTTP server of the test serves the site of the fixtures (`aula site --copy-cdn`, with
+// the headers of `aula web`), and breaks the answer for the weight file in `aula-cdn/`: a body
 // with another SHA-256, or a connection that closes in the middle of the body. Each stops the app
 // with the error screen, which names the URL of the file, and the page keeps no copy.
 

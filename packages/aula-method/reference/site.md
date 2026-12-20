@@ -95,11 +95,15 @@ A series that wants one look for its site gives `page` in the repository theme.
 
 ### The files of a site
 
-| Path | What it has |
-| --- | --- |
-| `assets/<build>/` | The player: the same files for each repository. |
-| `site-<build>.json` | The site list: the series, their videos and the bundle folder of each video. |
-| `<video>/` | The bundle of the video, and its pages. |
+| Path | Kind | What it has |
+| --- | --- | --- |
+| `aula-npm/` | npm | The player, `lite.html` and the license texts. The same files for each repository. |
+| `aula-cdn/<key>` | CDN | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN. |
+| `isolation.js`, the pages, `site-<build>.json`, `<video>/`, `llms.txt` | User content | Always. |
+
+`isolation.js` stays at the site root: a service worker controls only the pages below its own folder.
+
+The URL of a CDN file is a base and its key: aula's CDN, `aula-cdn/` of the site, or the install of `cloud` in `aula.json`.
 
 The bundle of a video has these files:
 
@@ -118,7 +122,8 @@ The bundle of a video has these files:
 | Files | `Cache-Control` |
 | --- | --- |
 | `index.html`, `site-<build>.json`, `<video>/aula-bundle.json`, `<video>/code/`, `<video>/media/`, `llms.txt`, `isolation.js` | `no-cache` |
-| `assets/` | a long `max-age`, with `immutable` |
+| `aula-npm/` | a long `max-age`, with `immutable` |
+| `aula-cdn/` | a long `max-age`, with `immutable` |
 
 ### Phonon voices on a static host
 
@@ -129,7 +134,7 @@ A Phonon voice needs a cross-origin isolated page. A static host cannot send the
 The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.0) and the music stems are not in the site or in an npm package. aula's host serves each at `<sha256>/<file>` of its folder. The site list (`site-<build>.json`) has the URL of each hosted file of the site.
 
 - The CLI downloads them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
-- `aula web` serves them from the asset cache, so it works offline after the first download.
-- `aula site --copy-assets` copies them into `aula-assets/`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the tagger of a pt-BR or es video, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the build.
+- `aula web` serves them from the asset cache at `aula-cdn/<key>`, so it works offline after the first download.
+- `aula site --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the tagger of a pt-BR or es video, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the build.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
 - Only a page that plays a video downloads the weight file. A failed download stops the app. There is no fallback voice.

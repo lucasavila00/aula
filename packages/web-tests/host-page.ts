@@ -13,7 +13,7 @@ import { FIXTURES_SITE } from "./sites.ts";
 
 /** Where the host puts what the page loads: its base (the folder of the player), its list, the
  * folder of the bundle of each video (other videos of the list get a folder with nothing) and the
- * folder of the hosted files (`aula-assets/` of the site of the fixtures). Each is a path. */
+ * folder of the hosted files (`aula-cdn/` of the site of the fixtures). Each is a path. */
 export interface HostPaths {
   base: string;
   list: string;
@@ -30,7 +30,7 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
   const videos: { id: string; bundle: string }[] = Reflect.get(Object(sitePaths), "videos");
   for (const video of videos) video.bundle = paths.bundles[video.id] ?? "/nowhere/";
   const hostedFiles: { url: string }[] = Reflect.get(Object(sitePaths), "hosted");
-  for (const file of hostedFiles) file.url = `${paths.hosted}${file.url.replace(/^aula-assets\//, "")}`;
+  for (const file of hostedFiles) file.url = `${paths.hosted}${file.url.replace(/^aula-cdn\//, "")}`;
   // The weight file and the voices of the site of the fixtures.
   const site = await readFile(join(FIXTURES_SITE, "index.html"), "utf8");
   const data: unknown = JSON.parse(
@@ -45,7 +45,7 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
     head: "",
     data: {
       list: paths.list,
-      weightsUrl: `${paths.hosted}${weights.url.replace(/^aula-assets\//, "")}`,
+      weightsUrl: `${paths.hosted}${weights.url.replace(/^aula-cdn\//, "")}`,
       weights: { host: weights.host, name: weights.name, bytes: weights.bytes, sha256: weights.sha256 },
       language: "en",
       voices,

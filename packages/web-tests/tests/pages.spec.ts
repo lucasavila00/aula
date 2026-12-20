@@ -953,15 +953,16 @@ const DIST = PAGES_SITE;
 /** The built index.html. */
 const builtPage = (): string => readFileSync(join(DIST, "index.html"), "utf8");
 
-/** The build's id: the folder of the entry chunks in `assets/`. */
+/** The build's id: the folder of the entry chunks in `aula-npm/assets/`. */
 function buildId(): string {
-  const id = /src="\.\/assets\/([\da-f]{8})\/index\.js"/.exec(builtPage())?.[1];
-  if (id == null) throw new Error("index.html has no entry script in assets/<id>/");
+  const id = /src="\.\/aula-npm\/assets\/([\da-f]{8})\/index\.js"/.exec(builtPage())?.[1];
+  if (id == null) throw new Error("index.html has no entry script in aula-npm/assets/<id>/");
   return id;
 }
 
 /** index.html as an old build made it: its entry script is a file that is not on the server. */
-const oldPage = (): string => builtPage().replace(`./assets/${buildId()}/index.js`, "./assets/0ld0b11d/index.js");
+const oldPage = (): string =>
+  builtPage().replace(`./aula-npm/assets/${buildId()}/index.js`, "./aula-npm/assets/0ld0b11d/index.js");
 
 /** The row of `VIDEO` in the list of the page of the series at the site root (#1642): the root of
  * fixtures/pages is a series. */
@@ -1026,7 +1027,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
   browser,
 }) => {
   const id = buildId();
-  const assets = join(DIST, "assets");
+  const assets = join(DIST, "aula-npm", "assets");
   for (const entry of [
     "index",
     "pool-worker",
@@ -1127,7 +1128,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
   // engine loads, the first video is chosen paused and its build may await MathJax.
   expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
   // The page starts the workers of its pool from the build's folder.
-  expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/pool-worker.js`);
+  expect(new URL((await started).url()).pathname).toBe(`/aula-npm/assets/${id}/pool-worker.js`);
   // The page behind the splash is laid out already: the player and the side column do not move
   // when the splash goes. (The side column is as high as the viewport, #1202, and the first scene
   // gives the player its height: #1039. The player is centred in its column, #1204: its middle

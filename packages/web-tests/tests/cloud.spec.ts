@@ -283,9 +283,9 @@ function hostedPathsOfVoice(id: string): string[] {
   });
 }
 
-/** The player id of the card URL of `watch`'s player (`/public/player/<id>/lite.html`). */
+/** The player id of the card URL of `watch`'s player (`/public/player/<id>/aula-npm/lite.html`). */
 const playerIdOf = (player: string): string =>
-  new RegExp(`^${MEDIA}/public/player/([0-9a-f]{64})/lite\\.html$`).exec(player)?.[1] ?? "";
+  new RegExp(`^${MEDIA}/public/player/([0-9a-f]{64})/aula-npm/lite\\.html$`).exec(player)?.[1] ?? "";
 
 /** The aula and CLI of a test repository: a version on npm, or the packed ones of this checkout
  * at their hosted URLs (hostPacked). */
@@ -1363,13 +1363,13 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(String(Reflect.get(Object(sameBytes["structuredContent"]), "player"))).toBe(player);
     const html = await (await openFile(card)).text();
     // The page of a video sets its base at the site root (`../` from `<video>/`): the player
-    // files it names relative to that base are served at /card/<token>/s/<id>/assets/.
+    // files it names relative to that base are served at /card/<token>/s/<id>/aula-npm/assets/.
     const baseHref = /<base href="([^"]*)" \/>/.exec(html)?.[1];
     expect(baseHref, "the page of the video names the site root as its base").toBe("../");
-    const asset = /(?:src|href)="([^"]*assets\/[^"]+\.js)"/.exec(html)?.[1] ?? "";
+    const asset = /(?:src|href)="([^"]*aula-npm\/assets\/[^"]+\.js)"/.exec(html)?.[1] ?? "";
     expect(asset, "the page of the video loads a player file").not.toBe("");
     const assetUrl = new URL(asset, new URL(baseHref ?? "", card)).href;
-    expect(assetUrl.startsWith(`${MEDIA}/card/${token}/s/${site}/assets/`), assetUrl).toBe(true);
+    expect(assetUrl.startsWith(`${MEDIA}/card/${token}/s/${site}/aula-npm/assets/`), assetUrl).toBe(true);
     const assetBytes = Buffer.from(await (await openFile(assetUrl)).arrayBuffer());
     const bundle: unknown = await (await openFile(`${card}aula-bundle.json`)).json();
     expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
@@ -1407,7 +1407,9 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     ).toBe(200);
     // /s/<id>/ still needs the grant or the cookie.
     expect((await fetch(`${MEDIA}/s/${site}/two-columns/aula-bundle.json`)).status).toBe(403);
-    expect((await fetch(`${MEDIA}/s/${site}/assets/${assetUrl.split("/assets/")[1] ?? ""}`)).status).toBe(403);
+    expect(
+      (await fetch(`${MEDIA}/s/${site}/aula-npm/assets/${assetUrl.split("/aula-npm/assets/")[1] ?? ""}`)).status,
+    ).toBe(403);
     // watch refuses a link that is not a video of the app.
     const other = "https://example.com/r/finance/two-columns/";
     const refused = await tool(bearer, "watch", { link: other });

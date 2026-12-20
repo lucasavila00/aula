@@ -10,10 +10,10 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { profileContext } from "../profile.ts";
 import { PAGES_SITE } from "../sites.ts";
 
-const ASSETS = join(PAGES_SITE, "assets");
+const ASSETS = join(PAGES_SITE, "aula-npm", "assets");
 const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
 
-// The worker of the pool of the Pages build: the entry chunk `assets/<id>/pool-worker.js`. The
+// The worker of the pool of the Pages build: the entry chunk `aula-npm/assets/<id>/pool-worker.js`. The
 // pool posts a task as soon as the worker says that it is ready, but a page or a test can post
 // before. A worker that is not ready to take a message when its module starts (a top-level await
 // under its imports, #384) loses it, and the page waits for ever. The test posts a task at once,
@@ -22,9 +22,9 @@ const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instrume
 /** The worker of the pool: the entry chunk in the build's folder, which index.html names. */
 function poolWorker(): string {
   const page = readFileSync(join(ASSETS, "../index.html"), "utf8");
-  const id = /src="\.\/assets\/([\da-f]{8})\/index\.js"/.exec(page)?.[1];
-  if (id == null) throw new Error("index.html has no entry script in assets/<id>/");
-  return `/assets/${id}/pool-worker.js`;
+  const id = /src="\.\/aula-npm\/assets\/([\da-f]{8})\/index\.js"/.exec(page)?.[1];
+  if (id == null) throw new Error("index.html has no entry script in aula-npm/assets/<id>/");
+  return `/aula-npm/assets/${id}/pool-worker.js`;
 }
 
 test("the worker of the pool reads a task posted when it starts", async ({ page }) => {
@@ -54,7 +54,7 @@ test("the worker of the pool reads a task posted when it starts", async ({ page 
 });
 
 // The page downloads aula-voice's weight file and the stems of the first video's music from the
-// site's copy (`aula site --copy-assets`), one time, and checks their SHA-256. It keeps them in
+// site's copy (`aula site --copy-cdn`), one time, and checks their SHA-256. It keeps them in
 // Cache Storage by their URL (#961, #1101). A later visit takes the kept copies, with no request.
 // The test runs in a browser profile on disk (profile.ts), as a viewer's browser does, and opens
 // it again for the later visit.

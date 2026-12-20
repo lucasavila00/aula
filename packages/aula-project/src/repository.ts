@@ -37,7 +37,7 @@ export interface DeclaredRepository {
   /** The language of the narration: the required `language` field of `aula.json` (#1429,
    * #1449, #1418). Every video of the repository has this language. */
   language: NarrationLanguage;
-  /** What `aula site --copy-assets` bundles (#1560): the `bundle` field of `aula.json`, or
+  /** What `aula site --copy-cdn` bundles (#1560): the `bundle` field of `aula.json`, or
    * undefined when it has none. */
   bundle: { voices: "all" | string[] } | null | undefined;
   /** The `warningsAreErrors` field of `aula.json`, false when it has none: `aula check` reports

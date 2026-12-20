@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { CATALOG, isHosted, SITE_WEIGHTS } from "../hosts.ts";
 import { press, twiceSpeed } from "../controls.ts";
 
-// A site that `aula site --copy-assets` made of a project with music (sites.ts, #958). The test
+// A site that `aula site --copy-cdn` made of a project with music (sites.ts, #958). The test
 // blocks the hosts of aula: the page loads aula-voice's weight file and the stems of the bed from
 // the site, and plays the video to its end with the real narrator.
 
@@ -22,7 +22,7 @@ test("with the hosts of aula blocked, the page loads the voice and the music fro
   // A route sees the requests of the page's workers too: the stems load in the build's worker.
   const fromSite: string[] = [];
   await context.route(
-    (url) => url.pathname.startsWith("/aula-assets/"),
+    (url) => url.pathname.startsWith("/aula-cdn/"),
     async (route) => {
       fromSite.push(new URL(route.request().url()).pathname.slice(1));
       await route.continue();

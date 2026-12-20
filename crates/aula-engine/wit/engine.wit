@@ -2457,7 +2457,7 @@ interface site {
   record site-video { id: string, views: list<string> }
   /// What a site is made with besides its videos: the id of the page's build (the folder of its
   /// entry chunk), the ids of the series with a page, the hosted files that the page can load,
-  /// whether the page loads them from the site (`aula-assets/`), and the aula-cloud install that
+  /// whether the page loads them from the site (`aula-cdn/`), and the aula-cloud install that
   /// it loads them from when they are not in the site (`cloud` of `aula.json`; none: their hosts).
   record site-options { build: string, series: list<string>, hosted: list<pinned-file>, local-assets: bool, cloud: option<string> }
   /// A file of a site: its URL from the site root (`href`, the ids percent-encoded as

@@ -80,7 +80,7 @@ export interface Bundle {
 }
 
 /** The module of a package that the player provides, in `provided.json` of the player's build
- * (`assets/<build>/`): its file there, and the names that it exports. */
+ * (`aula-npm/assets/<build>/`): its file there, and the names that it exports. */
 interface PlayerModule {
   file: string;
   exports: string[];

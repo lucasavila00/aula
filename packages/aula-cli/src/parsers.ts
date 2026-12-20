@@ -53,7 +53,7 @@ export interface Snapshot {
   videos: SnapshotVideoEntry[];
 }
 
-/** `assets/<build>/provided.json` of the page (written by its Vite build): for each package that
+/** `aula-npm/assets/<build>/provided.json` of the page (written by its Vite build): for each package that
  * the player provides, its module in the build's folder and the names that it exports. */
 export type ProvidedModules = Record<string, { file: string; exports: string[] }>;
 

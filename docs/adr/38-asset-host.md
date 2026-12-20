@@ -23,6 +23,7 @@ No delete means no decision about which old aula is still in use, and no broken 
 
 - The host grows with each new file. Storage is cheap next to a broken release.
 - A mistake in an uploaded file is fixed with a new file and a new key, never by a replacement.
+- A copy of a CDN file in a site keeps the key. `aula site --copy-cdn` writes the copy at `aula-cdn/<key>`. `aula web` serves the same path.
 
 ## The manifest and the files
 
