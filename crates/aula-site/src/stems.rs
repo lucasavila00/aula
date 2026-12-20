@@ -2,8 +2,7 @@
 //! takes. The values of each track (its loop length, the gain and entry of each instrument) are
 //! in `aula-stage`'s `music` module; the mix is the engine's. TypeScript has no copy.
 
-use crate::catalog::Pin;
-use crate::hosted::hosted;
+use aula_cdn::{Pin, hosted};
 
 /// One instrument of a track: its name (`pulse`, `piano`, `pad` or `bass`) and the pinned files
 /// of its takes.

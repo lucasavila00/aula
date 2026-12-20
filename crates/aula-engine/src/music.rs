@@ -38,7 +38,7 @@ impl Guest for Component {
             let file = instrument.takes.get(pick as usize).ok_or_else(|| {
                 fail(format!("the music library has no take of {} in {track_id}", instrument.name))
             })?;
-            let file = file.file();
+            let file = aula_site::catalog::pinned_file(file);
             files.push(PinnedFile {
                 host: file.host,
                 name: file.name,

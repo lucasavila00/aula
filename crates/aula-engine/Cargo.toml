@@ -20,6 +20,7 @@ aula-install.workspace = true
 aula-media.workspace = true
 aula-scene = { workspace = true, features = ["svg"] }
 aula-script.workspace = true
+aula-cdn.workspace = true
 aula-site.workspace = true
 aula-voice-tts.workspace = true
 serde_json.workspace = true

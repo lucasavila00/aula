@@ -4,8 +4,9 @@
 //! Phonon models, and the facts and the files of each voice. The rules that read it are in
 //! [`crate::catalog`].
 
-use crate::catalog::{Gender, Language, Pin, Provider, Voice};
-use crate::hosted::hosted;
+use aula_cdn::{Pin, hosted};
+
+use crate::catalog::{Gender, Language, Provider, Voice};
 
 /// A narration language: the required `language` of a repository's `aula.json`. `En` narrates in
 /// English (its voices are British and American English), `PtBr` in Brazilian Portuguese and
