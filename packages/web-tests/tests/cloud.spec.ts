@@ -1680,7 +1680,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // more on the top and the bottom of the gradient, at rest and on hover (ADR 37).
     const publish = page.getByRole("button", { name: "Publish" });
     await expectWhiteText(publish, "--aula-accent");
-    await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
     // A failed draft has a greyed Error button, with no job or error details outside code
     // mode.

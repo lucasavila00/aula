@@ -251,7 +251,7 @@ function VideoRow({ video, codeMode, many }: { video: VideoChange; codeMode: boo
         <div className="flex flex-wrap items-center gap-2 px-4 py-3">
           <Collapsible.Trigger
             className="flex items-center text-left"
-            aria-label={`${open ? "Close" : "Open"} ${video.title}`}
+            aria-label={`${open ? "Hide" : "Show"} ${video.title}`}
           >
             <Icon name={open ? "caret-down" : "caret-right"} className="size-4 text-kumo-subtle" />
           </Collapsible.Trigger>
