@@ -9,8 +9,12 @@
 // | --- | --- |
 // | `GET /voice` | The voice of the cue keys: `cloud/voice`, the model and the speaker of the language of the install. |
 // | `POST /cues` with `{ build, cues }` | `{ missing }`: the hashes whose cue R2 does not have. |
-// | `POST /speech` with a sentence | Its speech from Cloudflare AI, a 24 kHz WAV file. 502 with the error of a failed call. |
+// | `POST /speech` with a sentence | Its speech from Cloudflare AI, a WAV file at the rate of the model. 502 with the error of a failed call. |
 // | `PUT /cue/<hash>` | Stores the finished cue at `cues/<hash>` in R2: only a hash of `missing`. |
+//
+// The Worker gives the speech as the model gives it; it only frames a raw PCM answer (`audio/l16`)
+// as a WAV file. The engine in the Container reads the WAV file and resamples it to the rate of the
+// voices (`speech-wav` of the engine, ADR 21): the Worker keeps no second copy of that logic.
 //
 // R2 keeps each finished cue at `cues/<hash>` for every commit, video and project of the install:
 // a cue is made one time. The player reads it at `/s/<site>/aula-cue/<hash>` on the media origin.
@@ -135,17 +139,6 @@ export function pcmWav(pcm: Uint8Array, rate: number): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-/** A WAV file of 16-bit mono PCM from float samples at `rate`. */
-function samplesWav(samples: Float32Array, rate: number): Uint8Array<ArrayBuffer> {
-  const pcm = new Uint8Array(samples.length * 2);
-  const view = new DataView(pcm.buffer);
-  for (let i = 0; i < samples.length; i++) {
-    const sample = Math.max(-1, Math.min(1, samples[i] ?? 0));
-    view.setInt16(i * 2, Math.round(sample * 32_767), true);
-  }
-  return pcmWav(pcm, rate);
-}
-
 /** The bytes of a base64 text. */
 const base64Bytes = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
@@ -196,140 +189,8 @@ async function answerBytes(answer: unknown, model: string): Promise<Uint8Array<A
   throw new Error(`${model} gave no audio`);
 }
 
-/** One chunk of a RIFF file: its id, size and body offset. */
-interface WavChunk {
-  readonly id: string;
-  readonly size: number;
-  readonly body: number;
-}
-
-/** The chunks of the RIFF file `bytes`, from its 12-byte header. */
-function* wavChunks(bytes: Uint8Array): Generator<WavChunk> {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const id = (at: number): string => {
-    let text = "";
-    for (let i = 0; i < 4; i++) text += String.fromCharCode(bytes[at + i] ?? 0);
-    return text;
-  };
-  let at = 12;
-  while (at + 8 <= bytes.length) {
-    const chunk: WavChunk = { id: id(at), size: view.getUint32(at + 4, true), body: at + 8 };
-    yield chunk;
-    at = chunk.body + chunk.size + (chunk.size % 2);
-  }
-}
-
-/** The format of a WAV file. */
-interface WavFormat {
-  readonly code: number;
-  readonly channels: number;
-  readonly rate: number;
-  readonly bits: number;
-  readonly blockAlign: number;
-}
-
-/** The mono samples of `bytes`, a WAV file at its own rate, and that rate. */
-function wavSamples(bytes: Uint8Array, model: string): { readonly rate: number; readonly samples: Float32Array } {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const ascii = (at: number): string => {
-    let text = "";
-    for (let i = 0; i < 4; i++) text += String.fromCharCode(bytes[at + i] ?? 0);
-    return text;
-  };
-  if (bytes.length < 12 || ascii(0) !== "RIFF" || ascii(8) !== "WAVE") {
-    throw new Error(`the speech of ${model} is not a WAV file`);
-  }
-  let format: WavFormat | null | undefined = undefined;
-  for (const chunk of wavChunks(bytes)) {
-    const end = Math.min(chunk.body + chunk.size, bytes.length);
-    if (chunk.id === "fmt ") {
-      if (end - chunk.body < 16) throw new Error(`the speech of ${model} has a cut fmt chunk`);
-      let code = view.getUint16(chunk.body, true);
-      if (code === 0xfffe && end - chunk.body >= 26) code = view.getUint16(chunk.body + 24, true);
-      format = {
-        code,
-        channels: view.getUint16(chunk.body + 2, true),
-        rate: view.getUint32(chunk.body + 4, true),
-        blockAlign: view.getUint16(chunk.body + 12, true),
-        bits: view.getUint16(chunk.body + 14, true),
-      };
-    } else if (chunk.id === "data") {
-      if (format == null) throw new Error(`the speech of ${model} has no format before its data`);
-      return decodeWav(bytes, chunk.body, end, format, model);
-    }
-  }
-  throw new Error(`the speech of ${model} has no data`);
-}
-
-/** The mono samples of the `data` chunk of a WAV file in `format`. */
-function decodeWav(
-  bytes: Uint8Array,
-  body: number,
-  end: number,
-  format: WavFormat,
-  model: string,
-): { readonly rate: number; readonly samples: Float32Array } {
-  const { code, channels, rate, bits } = format;
-  if (channels === 0 || rate === 0) throw new Error(`the speech of ${model} has no channel or no rate`);
-  const width = Math.floor(bits / 8);
-  const frameBytes = format.blockAlign >= channels * width ? format.blockAlign : channels * width;
-  const frames = frameBytes === 0 ? 0 : Math.floor((end - body) / frameBytes);
-  const samples = new Float32Array(frames);
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  for (let frame = 0; frame < frames; frame++) {
-    let sum = 0;
-    for (let channel = 0; channel < channels; channel++) {
-      const at = body + frame * frameBytes + channel * width;
-      let value: number;
-      if (code === 1 && bits === 8) {
-        value = ((bytes[at] ?? 0) - 128) / 128;
-      } else if (code === 1 && bits === 16) {
-        value = view.getInt16(at, true) / 32_768;
-      } else if (code === 1 && bits === 24) {
-        let raw = (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8) | ((bytes[at + 2] ?? 0) << 16);
-        if ((raw & 0x80_0000) !== 0) raw -= 0x100_0000;
-        value = raw / 8_388_608;
-      } else if (code === 1 && bits === 32) {
-        value = view.getInt32(at, true) / 2_147_483_648;
-      } else if (code === 3 && bits === 32) {
-        value = view.getFloat32(at, true);
-      } else {
-        throw new Error(`the speech of ${model} is not 16-bit PCM or 32-bit float`);
-      }
-      sum += value;
-    }
-    samples[frame] = sum / channels;
-  }
-  return { rate, samples };
-}
-
-/** `samples` at `from` samples a second, resampled to `to` samples a second. */
-function resample(samples: Float32Array, from: number, to: number): Float32Array {
-  if (from === to || samples.length === 0) return samples;
-  const length = Math.max(1, Math.round((samples.length * to) / from));
-  const out = new Float32Array(length);
-  const step = from / to;
-  for (let i = 0; i < length; i++) {
-    const at = i * step;
-    const left = Math.floor(at);
-    const frac = at - left;
-    const a = samples[left] ?? 0;
-    const b = samples[left + 1] ?? a;
-    out[i] = a + (b - a) * frac;
-  }
-  return out;
-}
-
-/** The speech of an answer of the model as a 24 kHz WAV file: the output of a model that gives
- * another sample rate is resampled to the rate of the voices of aula. */
-async function speechWav(answer: unknown, model: string): Promise<Uint8Array<ArrayBuffer>> {
-  const bytes = await answerBytes(answer, model);
-  const { rate, samples } = wavSamples(bytes, model);
-  return samplesWav(resample(samples, rate, RATE), RATE);
-}
-
 /** The speech of `text` from the `AI` binding, with the model and speaker of the language of the
- * install, as a 24 kHz WAV file, or the error of the call. */
+ * install, as the WAV file of the model, or the error of the call. */
 export async function speak(
   env: NarrationEnv,
   text: string,
@@ -344,7 +205,7 @@ export async function speak(
       adapter.raw === true
         ? await env.AI.run(pick.model, input, { returnRawResponse: true })
         : await env.AI.run(pick.model, input);
-    return { wav: await speechWav(answer, pick.model) };
+    return { wav: await answerBytes(answer, pick.model) };
   } catch (error) {
     const who = pick == null ? "Cloudflare AI" : `Cloudflare AI (${pick.model})`;
     return { failed: `${who}: ${error instanceof Error ? error.message : String(error)}` };

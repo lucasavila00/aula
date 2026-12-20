@@ -40,7 +40,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // of the asset cache, and `wrangler dev` with the local URLs (on this machine, with its Containers
 // in Docker). The Worker starts with no player and no hosted file in R2: the first build gets
 // each hosted file that its site names from the fake host one time, each build sends the player
-// files that its `aula site` wrote, R2 keeps one copy of each file, and the site plays from R2.
+// files that its `aula build` wrote, R2 keeps one copy of each file, and the site plays from R2.
 // The app is the OAuth server of the MCP clients, and a real Keycloak (Docker, the
 // realm of ../keycloak/) is its sign-in: a client registers, signs in, calls a tool, refreshes
 // its token and calls again, and a refresh fails once the session at Keycloak ended.
@@ -1004,7 +1004,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // none of them.
     for (const path of hostedPathsOfVoice("phonon/zoey")) cloud.host.corrupt.add(path);
     await branch("zoey", base, () => edit("aula.json", '"phonon/maeve"', '"phonon/zoey"'));
-    // The dev AI fails a text with the word xyzzy: the build fails at the step narration.
+    // The dev AI fails a text with the word xyzzy: the build fails at the narration phase of aula build.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // Code of the repository: npm ci runs the preinstall script of the repository's package.json.
     // The branch has no package, so its Container installs nothing.
@@ -1124,7 +1124,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(portuguese).toContain(
       "the repository is in pt-BR: this app builds repositories in en (language en of aula-cloud.jsonc)",
     );
-    expect(portuguese).not.toContain("aula check failed");
+    expect(portuguese).not.toContain("aula build failed");
     // A hosted file with other bytes fails the build before it passes, and R2 does not keep it.
     const zoey = await listed("finance", "zoey");
     expect(zoey).toContain("hosted files failed");
@@ -2229,6 +2229,10 @@ document.body.append(frame);
     expect(mainLine).toBe(`  main @${fourth.commit}: ${published("two-columns")} ${published("two-columns-short")}`);
     // The build of the merge has a step more: the merge.
     expect(mainSteps).toMatch(/^ {4}wait \d+ s · Container start \d+ s · git checkout \d+ s · merge \d+ s · npm ci /);
+    // The site of the merge is named by the job of the merge, not by the job of the draft (ADR 33).
+    const mergeSite = Reflect.get(Object(r2Json(app, `jobs/finance@${fourth.commit}/build/1.json`)), "site");
+    expect(mergeSite).toMatch(/^[a-z2-7]{52}$/);
+    expect(mergeSite).not.toBe(Reflect.get(Object(r2Json(app, `jobs/finance@${alice}/build/1.json`)), "site"));
   });
 
   await test.step("two branches that changed the same line conflict", async () => {

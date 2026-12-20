@@ -377,3 +377,18 @@ pub(crate) fn keep(
     let path = file.to_string_lossy().into_owned();
     crate::files::write_atomic(&path, &bytes).map_err(failure)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::speech_wav;
+
+    #[test]
+    fn a_speech_at_another_rate_comes_back_at_the_rate_of_the_voices() {
+        let rate = 2 * aula_site::catalog::SAMPLE_RATE;
+        let samples: Vec<f32> = (0..1000).map(|i| (i as f32 / 10.0).sin() / 4.0).collect();
+        assert_eq!(speech_wav(&aula_media::float_wav(&samples, rate)).unwrap().len(), 500);
+        let same = aula_media::float_wav(&samples, aula_site::catalog::SAMPLE_RATE);
+        assert_eq!(speech_wav(&same).unwrap(), samples);
+        assert!(speech_wav(&[0; 10]).is_err());
+    }
+}

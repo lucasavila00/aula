@@ -6,6 +6,7 @@
 import { type NarrationCuesAnswer, Parsers } from "aula-cloud-core";
 
 import { CUE_HASH, cueKey, cueVoice, type NarrationEnv, speak } from "./narration.ts";
+import { once } from "./r2.ts";
 
 /** The largest finished cue that the Worker stores: 50 MB. */
 const MAX_CUE_BYTES = 50_000_000;
@@ -73,7 +74,7 @@ export async function handleNarration(
     // cue at the same time, the first one that R2 stored is the cue of both.
     await env.BUNDLES.put(cueKey(hash), bytes, {
       httpMetadata: { contentType: "application/octet-stream" },
-      onlyIf: new Headers({ "If-None-Match": "*" }),
+      ...once(),
     });
     await builder.narratedCue(hash);
     return new Response(null, { status: 204 });

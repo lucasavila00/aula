@@ -17,7 +17,8 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/mcp.ts` | The MCP server and its tools `list` (the latest version, the open drafts, the diff line of a draft, and the older-aula line), `remote`, `publish` and `show`. |
 | `src/behind.ts` | Whether a site was made with an older aula than this app, and the warning and the list line of that build. |
 | `src/show.ts` | The tool `show`: the cards of the links that it reads, with the title, project, draft or published, and link, from `aula-cloud-core`. The card view itself is in `aula-cloud-client`. |
-| `src/upload.ts` | The store of a site of `aula build` from a build: one multipart upload of its tar into R2 and the checks of the site. |
+| `src/upload.ts` | The store of a site of `aula build` from a build: one multipart upload of its tar into R2 and the checks of the site. The id of a site comes from the id of its job (`siteId`). |
+| `src/r2.ts` | The put options of every R2 write (`once`, `If-None-Match: *`): R2 is immutable (ADR 33). |
 | `src/tar.ts` | Reads a tar stream one file at a time, with the offset of each file's data in the archive. |
 | `src/site.ts` | The index of a site in R2 (`sites/<id>.json`): `readSite`, `fileBody` (a ranged get of `sites/<id>.tar`), `byteRange` and `fileJson`. |
 | `src/player-files.ts`, `src/mime.ts` | The player files of the sites, one copy of each in R2 (`blobs/<sha256>`, `players/<player id>.json`), and the content type of each stored file. |
@@ -33,7 +34,7 @@ The Cloudflare Worker of aula-cloud, as TypeScript with the Workers types, and t
 | `src/limits.ts` | The one list of the limits (`LimitsOf`, used by the Worker and the settings schema), the var of each limit, the check of a limit (a whole number of 1 or more), the clock of the messages and the messages of a build, a write token or an MCP tool call over a limit. |
 | `src/gate.ts`, `src/slots.ts` | The Durable Object `BuildGate` and the FIFO slots of `buildsAtOnce`: a job waits for a free slot, keyed by its job id, before it starts a Container. |
 | `src/rate.ts` | The MCP limits of `tokensPerPersonPerHour` and `toolCallsPerPersonPerHour`: the `starts` table of D1, made on first use, counts the calls of each person in the last hour. A call over a limit gets HTTP 429 with the message and the time to try again. |
-| `src/narration.ts` | The voice `cloud/voice` (ADR 32): the table of the model and the speaker of each language, one adapter for the input shape of each model, the call of Cloudflare AI, and the speech as a 24 kHz WAV file. |
+| `src/narration.ts` | The voice `cloud/voice` (ADR 32): the table of the model and the speaker of each language, one adapter for the input shape of each model, the call of Cloudflare AI, and the speech as the WAV file of the model (the engine in the Container resamples it). |
 | `src/narration-worker.ts` | The entrypoints of the narration: `Narration` (the service of contract 1 for the Container) and `DevAI`, the `AI` binding of `aula-cloud wrangler --dev`. |
 | `src/narration-service.ts` | The request handler of the narration service: parses each request with the Beff types of contract 1, answers the missing cues, the speech of Cloudflare AI and the store of each finished cue at `cues/<sha256>`. |
 | `src/records.ts` | The `jobs` and `archived_repositories` tables of D1, made on first use: the job ids `<project>@<commit>/<kind>/<n>`, the lists, the pages and the top bar of a video page; `newJob` and `newJobOnce`, `currentJob` (the newest job that passed), `jobsOf`, the claim of a push under `buildsPerPersonPerHour` (`pushed_by`, `started_at`) and its refusal. |

@@ -70,7 +70,11 @@ function stylesheet(): Plugin {
 export default defineConfig({
   root: PACKAGE,
   base: "./",
-  plugins: [reactCompiler(/\/packages\/aula-cloud-client\/src\/(?!kumo\/)[^?]*\.tsx?$/), stylesheet(), licenses()],
+  plugins: [
+    reactCompiler(/\/packages\/(?:aula-cloud-client|aula-ui)\/src\/(?!kumo\/)[^?]*\.tsx?$/),
+    stylesheet(),
+    licenses(),
+  ],
   oxc: { jsx: { runtime: "automatic", importSource: "react" } },
   build: {
     outDir: join(PACKAGE, "dist/app"),
