@@ -5,6 +5,7 @@
 import { printErrors } from "@beff/client";
 import { applyEdits, modify, type ParseError, parse, printParseErrorCode } from "jsonc-parser";
 
+import { LIMIT_VARS, limitsOf } from "../src/limits.ts";
 import { type InstallSettings, Parsers } from "./parsers.ts";
 
 /** The file of the install's settings. */
@@ -50,26 +51,8 @@ export function wranglerConfig(base: string, settings: string, dev: boolean): st
         OIDC_ISSUER: issuer,
         OIDC_CLIENT_ID: clientId,
         AULA_LANGUAGE: language,
-        BUILDS_PER_PERSON_PER_HOUR: limits.buildsPerPersonPerHour,
-        BUILDS_AT_ONCE: limits.buildsAtOnce,
-        TOKENS_PER_PERSON_PER_HOUR: limits.tokensPerPersonPerHour,
-        TOOL_CALLS_PER_PERSON_PER_HOUR: limits.toolCallsPerPersonPerHour,
+        ...Object.fromEntries(Object.values(limitsOf((name) => [LIMIT_VARS[name], limits[name]]))),
       },
-    ],
-    [
-      "ratelimits",
-      [
-        {
-          name: "TOKEN_LIMIT",
-          namespace_id: "2132001",
-          simple: { limit: limits.tokensPerPersonPerHour, period: 60 },
-        },
-        {
-          name: "TOOL_CALL_LIMIT",
-          namespace_id: "2132002",
-          simple: { limit: limits.toolCallsPerPersonPerHour, period: 60 },
-        },
-      ],
     ],
   ];
   if (dev) {

@@ -2450,13 +2450,14 @@ document.body.append(frame);
       )
       .toContain(`@${afterHour}: ${APP}/r/finance/@${afterHour}/two-columns/`);
 
-    // A write token of remote over tokensPerPersonPerHour (1) gets HTTP 429 with the time.
-    let tokenRefused = "";
-    for (let at = 0; at < 4 && tokenRefused === ""; at += 1) {
-      const answer = await mcp(bearer, "tools/call", { name: "remote", arguments: { repository: "finance" } });
-      if (answer.status === 429) tokenRefused = await answer.text();
-      else expect(answer.status).toBe(200);
-    }
+    // A write token of remote over tokensPerPersonPerHour (1) gets HTTP 429 with the time. The
+    // tokens of the steps before are in the hour: age them, as the builds above.
+    d1Execute(app, `UPDATE starts SET at = at - ${String(2 * 60 * 60 * 1000)} WHERE person = '${email}'`);
+    const remote = { name: "remote", arguments: { repository: "finance" } };
+    expect((await mcp(bearer, "tools/call", remote)).status).toBe(200);
+    const refusedToken = await mcp(bearer, "tools/call", remote);
+    expect(refusedToken.status).toBe(429);
+    const tokenRefused = await refusedToken.text();
     expect(tokenRefused).toContain(
       `Token limit reached: 1 write token in one hour (tokensPerPersonPerHour) for ${email}.`,
     );

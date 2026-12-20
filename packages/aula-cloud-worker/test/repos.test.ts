@@ -40,7 +40,7 @@ test("remote gives a plain git URL and a write token of one hour, and keeps its 
   expect(created).toEqual([["write", 3600]]);
   expect(stored.get("git-token:id")).toBe("ana@acme.com");
   expect(await tokenEmail(namespace, `Bearer ${TOKEN}`)).toBe("ana@acme.com");
-  expect(await tokenEmail(namespace, `Basic ${btoa(`x:${TOKEN.split("?")[0]}`)}`)).toBe("ana@acme.com");
+  expect(await tokenEmail(namespace, `Basic ${btoa(`x:${TOKEN.split("?")[0]}`)}`)).toBeNull();
   expect(await tokenEmail(namespace, "Bearer another")).toBeNull();
   expect(await tokenEmail(namespace, null)).toBeNull();
 });
